@@ -6,7 +6,7 @@ import { useOfferIssue } from './IssueOffer';
 import { useNavigate } from '@tanstack/react-router';
 import type { Currency, ExternalInvoice, HostedProfile, SettleReceivableResponse, UndocumentedAmount } from '../api/client';
 import { EntryDocumentAction } from './documentFirst/EntryDocumentAction';
-import { incomeAffordancesFor, redateAffordancesFor } from '../data/incomeAffordances';
+import { canWriteOff, incomeAffordancesFor, redateAffordancesFor } from '../data/incomeAffordances';
 import type { IncomeDrawerSearch } from '../data/filters';
 import { IncomeCaptureDrawer } from './IncomeCaptureDrawer';
 import { YouIncomeDrawer } from './moneyIn/YouIncomeDrawer';
@@ -97,6 +97,7 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
   const navigate = useNavigate();
   const userId = useMe().user.id;
   const writeOffOn = useWriteOffOn();
+  const writesOff = writeOffOn && canWriteOff(profile);
   // MUT-648: the save toast's "Issue …" opens the issue drawer for the entry just saved. The profile's layout owns that
   // drawer (IssueOfferProvider), so the button still works after this page is left inside the toast's six seconds.
   const onOfferIssue = useOfferIssue() ?? undefined;
@@ -119,7 +120,7 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
     );
   }
   // MUT-1662: Won't be paid, opened from the owed item drawer's footer; closes back to the list. Off with WRITE_OFF.
-  if (drawer.writeOff && canSettle && writeOffOn) return <WriteOffDrawer key={drawer.writeOff} profile={profile} receivableId={drawer.writeOff} onClose={onClose} />;
+  if (drawer.writeOff && canSettle && writesOff) return <WriteOffDrawer key={drawer.writeOff} profile={profile} receivableId={drawer.writeOff} onClose={onClose} />;
   // MUT-1025: one payment for several of this client's entries; closes back to the header's Record payment.
   if (drawer.settleClient && canSettle && defaultCustomerId) {
     const currency = drawer.settleClient;
@@ -164,7 +165,7 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
         userId={userId}
         officeView={officeView}
         onRecordPayment={canSettle ? (receivableId) => onOpen({ settle: receivableId }) : undefined}
-        onWriteOff={canSettle && writeOffOn ? (receivableId) => onOpen({ writeOff: receivableId }) : undefined}
+        onWriteOff={canSettle && writesOff ? (receivableId) => onOpen({ writeOff: receivableId }) : undefined}
         onClose={onClose}
         onOpenPayment={(paymentId) => onOpen({ payment: paymentId })}
         documentAction={documentFor && documentFor.id === redateTarget.id ? <EntryDocumentAction profile={profile} entry={documentFor} onIssuing={onClose} onAttach={(existing = []) => setAttaching({ entry: documentFor, existing })} /> : undefined}

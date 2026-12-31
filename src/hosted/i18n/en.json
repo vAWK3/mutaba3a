@@ -8238,7 +8238,13 @@
       }
     },
     "madeIn": {
-      "malafat": "From Malafat"
+      "malafat": "From Malafat",
+      "mtb3a": "From MTB3A"
+    },
+    "lookalike": {
+      "title": "Already recorded?",
+      "different": "Different payment",
+      "saved": "Recorded as one payment"
     },
     "phone": {
       "title": "Phone",

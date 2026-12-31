@@ -8522,7 +8522,13 @@
       }
     },
     "madeIn": {
-      "malafat": "מ-Malafat"
+      "malafat": "מ-Malafat",
+      "mtb3a": "מ-MTB3A"
+    },
+    "lookalike": {
+      "title": "כבר נרשם?",
+      "different": "תשלום אחר",
+      "saved": "נרשמו כתשלום אחד"
     },
     "phone": {
       "title": "טלפון",

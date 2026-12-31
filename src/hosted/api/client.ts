@@ -563,6 +563,9 @@ export type UpdatePaymentRequest = Schemas['UpdatePaymentRequest'];
 export type SettleReceivableResponse = Schemas['SettleReceivableResponse'];
 export type SettleAndIssueRequest = Schemas['SettleAndIssueRequest'];
 /** MUT-85 (ADR-372): one payment over several Owed entries of a client, one document per entry in the same step. */
+export type LookalikePayment = Schemas['LookalikePayment'];
+export type LookalikePayments = Schemas['LookalikePayments'];
+export type LookalikesQuery = Query<'/v1/payments/lookalikes'>;
 export type SettleBatchRequest = Schemas['SettleBatchRequest'];
 export type SettleBatchResponse = Schemas['SettleBatchResponse'];
 /** MUT-1015 (ADR-373): apply money logged as Received to Owed entries (an allocation of that payment). */
@@ -2111,6 +2114,8 @@ export const api = {
     request<IncomeResponse>('PATCH', `/v1/income/${encodeURIComponent(incomeId)}`, { profileId, body, ifMatchVersion: version }),
   redatePayment: (profileId: string, paymentId: string, body: UpdatePaymentRequest, version: string) =>
     request<Payment>('PATCH', `/v1/payments/${encodeURIComponent(paymentId)}`, { profileId, body, ifMatchVersion: version }),
+  /** MUT-2560: payments already recorded that may be the same money. */
+  lookalikes: (profileId: string, query: LookalikesQuery) => request<LookalikePayments>('GET', '/v1/payments/lookalikes', { profileId, query }),
   /** MUT-1956 (ADR-558): write the chosen client to a Received recorded with no client (If-Match on the version read). */
   linkPaymentClient: (profileId: string, paymentId: string, customerId: string, version: string) =>
     request<Payment>('PUT', `/v1/payments/${encodeURIComponent(paymentId)}/client`, { profileId, body: { customerId }, ifMatchVersion: version }),

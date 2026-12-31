@@ -8794,7 +8794,13 @@
       }
     },
     "madeIn": {
-      "malafat": "من Malafat"
+      "malafat": "من Malafat",
+      "mtb3a": "من MTB3A"
+    },
+    "lookalike": {
+      "title": "هل سُجّلت سابقًا؟",
+      "different": "دفعة أخرى",
+      "saved": "سُجّلتا دفعة واحدة"
     },
     "phone": {
       "title": "الهاتف",

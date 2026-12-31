@@ -1,5 +1,5 @@
 import { parseAmountInput } from '../../lib/utils';
-import { isMalafatMoney, ownsItsMoneyInMtb3a, ownsItsRecords, writesItsMoney } from './profileRules';
+import { isMalafatFirm, isMalafatMoney, ownsItsRecords, roleCorrects, worksItsMoneyInMtb3a, writesItsMoney } from './profileRules';
 import { offers } from './jurisdiction';
 import type { HostedProfile, Payment, Receivable, Schemas } from '../api/client';
 
@@ -57,17 +57,34 @@ export function incomeAffordancesFor(profile: HostedProfile, writable = true): I
  * Every local profile is owned.
  */
 export function canAddClient(profile: HostedProfile, writable = true): boolean {
-  return writable && (ownsItsRecords(profile) || ownsItsMoneyInMtb3a(profile)) && profile.writerOfRecord === null;
+  return writable && (ownsItsRecords(profile) || worksItsMoneyInMtb3a(profile)) && profile.writerOfRecord === null;
 }
 
 /**
  * A row the settle routes accept: captured through POST /v1/income (origin
  * ADJUSTMENT; anything Malafat posted answers 404), or a tax invoice's own Owed
- * (MUT-661), and still open.
+ * (MUT-661), and still open. Where MTB3A owns a Malafat firm's money, an installment or a retainer charge too (MUT-2786).
  */
-export function isSettleable(receivable: Receivable, profile?: Pick<HostedProfile, 'jurisdiction'>): boolean {
+export function isSettleable(receivable: Receivable, profile?: Pick<HostedProfile, 'jurisdiction'> & Partial<Pick<HostedProfile, 'moneyInMtb3a'>>): boolean {
   // MUT-661: an Owed a tax invoice posted is paid too, by the receipt that records the payment (ADR-280). MUT-2420: in any currency where no country names one.
-  return (receivable.origin === 'ADJUSTMENT' || (receivable.origin === 'ISSUED_DOCUMENT' && (receivable.currency === 'ILS' || !offers(profile, 'STATUTORY_VAT')))) && !CLOSED_STATUSES.has(receivable.status);
+  return (isWorkableCharge(receivable, profile) || (receivable.origin === 'ISSUED_DOCUMENT' && (receivable.currency === 'ILS' || !offers(profile, 'STATUTORY_VAT')))) && !CLOSED_STATUSES.has(receivable.status);
+}
+
+/** MUT-2786 (ADR-815 d4): an Owed a person recorded; where MTB3A owns a Malafat firm's money, also what Malafat posted. */
+export function workableOrigins(profile?: Partial<Pick<HostedProfile, 'moneyInMtb3a'>>): readonly Receivable['origin'][] {
+  return profile?.moneyInMtb3a === true ? FIRM_CHARGES : OWN_CHARGES;
+}
+
+const OWN_CHARGES: readonly Receivable['origin'][] = ['ADJUSTMENT'];
+const FIRM_CHARGES: readonly Receivable['origin'][] = ['ADJUSTMENT', 'INSTALLMENT', 'RETAINER_CHARGE'];
+
+function isWorkableCharge(receivable: Receivable, profile?: Partial<Pick<HostedProfile, 'moneyInMtb3a'>>): boolean {
+  return workableOrigins(profile).includes(receivable.origin);
+}
+
+/** ADR-815 d2: writing off is a partner's on a Malafat firm, as crediting is. */
+export function canWriteOff(profile: HostedProfile): boolean {
+  return roleCorrects(profile, 'owed');
 }
 
 /**
@@ -78,7 +95,8 @@ export function isSettleable(receivable: Receivable, profile?: Pick<HostedProfil
  */
 export function canRedateOwed(profile: HostedProfile, receivable: Receivable, userId: string, writable = true): boolean {
   // MUT-712: on a Malafat firm any Owed entry is the role's to re-date, whichever app made it.
-  const maker = isMalafatMoney(profile) || receivable.capturedByUserId === userId;
+  // Where MTB3A owns the money a Bookkeeper re-dates their own only.
+  const maker = (isMalafatFirm(profile) && roleCorrects(profile, 'owed')) || receivable.capturedByUserId === userId;
   return redateAffordancesFor(profile, writable).owed && receivable.origin === 'ADJUSTMENT' && receivable.status !== 'VOID' && maker;
 }
 
@@ -102,7 +120,7 @@ export function redateAffordancesFor(profile: HostedProfile, writable = true): {
  * looks exactly as before; the server would answer 403 there anyway.
  */
 export function canRedatePayment(profile: HostedProfile, payment: Payment, userId: string, writable = true): boolean {
-  const maker = isMalafatMoney(profile) || (payment.origin === 'capture' && payment.capturedBy?.userId === userId);
+  const maker = isMalafatFirm(profile) || (payment.origin === 'capture' && payment.capturedBy?.userId === userId);
   return redateAffordancesFor(profile, writable).payments && maker && payment.status === 'POSTED';
 }
 
@@ -113,19 +131,18 @@ export function canRedatePayment(profile: HostedProfile, payment: Payment, userI
  * partner's row on a shared profile counts too (D2): the history and the audit say who corrected it.
  */
 function correctable(profile: HostedProfile, writable: boolean, kind: 'owed' | 'received' = 'received'): boolean {
-  const roleAllows = !isMalafatMoney(profile) || profile.income[kind];
-  return writable && writesItsMoney(profile) && profile.access.payments === 'read-write' && roleAllows;
+  return writable && writesItsMoney(profile) && profile.access.payments === 'read-write' && roleCorrects(profile, kind);
 }
 
 /** Whether a payment offers Reverse payment: one a person recorded, still posted (a reversal is whole and final). */
 export function canReversePayment(profile: HostedProfile, payment: Payment, writable = true): boolean {
   // MUT-712: on a Malafat firm any posted payment, whichever app made it; elsewhere one a person recorded.
-  return correctable(profile, writable) && (isMalafatMoney(profile) || payment.origin === 'capture') && payment.status === 'POSTED';
+  return correctable(profile, writable) && (isMalafatFirm(profile) || payment.origin === 'capture') && payment.status === 'POSTED';
 }
 
 /** Whether an Owed entry offers Reduce amount owed and Cancel: one a person recorded with something still left. */
 export function canCreditOwed(profile: HostedProfile, receivable: Receivable, writable = true): boolean {
-  return correctable(profile, writable, 'owed') && receivable.origin === 'ADJUSTMENT' && !CLOSED_STATUSES.has(receivable.status) && minorOf(receivable.outstanding, receivable) > 0;
+  return correctable(profile, writable, 'owed') && isWorkableCharge(receivable, profile) && !CLOSED_STATUSES.has(receivable.status) && minorOf(receivable.outstanding, receivable) > 0;
 }
 
 /** The reason a person's own Undo records (server CAPTURE_UNDO_REASON): an undone capture is gone, not "reversed". */
@@ -136,12 +153,14 @@ const CAPTURE_UNDO_REASON = 'capture_undo';
  * reversed payment a person recorded still opens, read-only, so its reason can be read; one they undid does not.
  */
 export function canOpenPayment(profile: HostedProfile, payment: Payment, userId: string, writable = true): boolean {
-  return canRedatePayment(profile, payment, userId, writable) || (correctable(profile, writable) && (isMalafatMoney(profile) || payment.origin === 'capture') && payment.reversalReason !== CAPTURE_UNDO_REASON);
+  return canRedatePayment(profile, payment, userId, writable) || (correctable(profile, writable) && (isMalafatFirm(profile) || payment.origin === 'capture') && payment.reversalReason !== CAPTURE_UNDO_REASON);
 }
 
 /** MUT-453: whether an Owed row opens its drawer: to change its date, to credit it, or to show its payments and credits. */
 export function canOpenOwed(profile: HostedProfile, receivable: Receivable, userId: string, writable = true): boolean {
-  return canRedateOwed(profile, receivable, userId, writable) || (correctable(profile, writable, 'owed') && receivable.origin === 'ADJUSTMENT' && receivable.status !== 'VOID');
+  // A Bookkeeper on a firm whose money MTB3A owns corrects no one else's Owed, but still records its payment here.
+  const paysHere = profile.moneyInMtb3a === true && incomeAffordancesFor(profile, writable).canSettle && isSettleable(receivable, profile);
+  return paysHere || canRedateOwed(profile, receivable, userId, writable) || (correctable(profile, writable, 'owed') && isWorkableCharge(receivable, profile) && receivable.status !== 'VOID');
 }
 
 /** MUT-453: an Owed credited in full with nothing paid reads "Cancelled" (the server keeps it SETTLED). */

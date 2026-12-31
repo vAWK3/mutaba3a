@@ -65,16 +65,27 @@ export function isMalafatMoney(profile: Pick<HostedProfile, 'writerOfRecord'>): 
 }
 
 /** Whether the portal may offer money writes here at all: a Malafat firm by role (the published rules decide which), anything else by ownership. */
-export function writesItsMoney(profile: Pick<HostedProfile, 'owned' | 'managedInMalafat' | 'writerOfRecord' | 'moneyInMtb3a'>): boolean {
-  return isMalafatMoney(profile) || ownsItsRecords(profile) || ownsItsMoneyInMtb3a(profile);
+export function writesItsMoney(profile: Pick<HostedProfile, 'owned' | 'managedInMalafat' | 'writerOfRecord' | 'moneyInMtb3a' | 'role'>): boolean {
+  return isMalafatMoney(profile) || ownsItsRecords(profile) || worksItsMoneyInMtb3a(profile);
 }
 
 /**
- * MUT-1899 (ADR-662): a Malafat-synced profile whose money MTB3A owns: the partner who owns it writes its income, clients
- * and receipts here; its members and matters stay Malafat's.
+ * MUT-1899 (ADR-662): a Malafat-synced profile whose money MTB3A owns: its partners and bookkeepers (ADR-815 d3) write
+ * its income, clients and receipts here; its members and matters stay Malafat's.
  */
-export function ownsItsMoneyInMtb3a(profile: Pick<HostedProfile, 'owned' | 'moneyInMtb3a'>): boolean {
-  return profile.owned && profile.moneyInMtb3a === true;
+export function worksItsMoneyInMtb3a(profile: Pick<HostedProfile, 'owned' | 'moneyInMtb3a' | 'role'>): boolean {
+  return profile.moneyInMtb3a === true && (profile.owned || profile.role === 'BOOKKEEPER');
+}
+
+/** ADR-815: a firm connected to Malafat, whoever owns its money: the role decides corrections, whichever app made the record. */
+export function isMalafatFirm(profile: Pick<HostedProfile, 'writerOfRecord' | 'moneyInMtb3a'>): boolean {
+  return isMalafatMoney(profile) || profile.moneyInMtb3a === true;
+}
+
+/** ADR-815 d2: whether the role may record or correct this side of a Malafat firm's money. Crediting and writing off an Owed is a partner's. */
+export function roleCorrects(profile: Pick<HostedProfile, 'writerOfRecord' | 'moneyInMtb3a' | 'owned' | 'income'>, kind: 'owed' | 'received'): boolean {
+  if (profile.moneyInMtb3a === true) return kind === 'received' || profile.owned;
+  return !isMalafatMoney(profile) || profile.income[kind];
 }
 
 /**
