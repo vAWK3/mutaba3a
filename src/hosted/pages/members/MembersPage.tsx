@@ -10,7 +10,7 @@ import { mayManageMembers, maySeeTeam, maySeeTeamPage } from '../../data/roleAcc
 import { ownersSectionVisible } from '../../data/profileRules';
 import { ProfileOwnersSection } from '../../components/ProfileOwnersSection';
 import { useLeftProfile } from '../../session/useLeftProfile';
-import { useChangeRole, useMembers, useRemoveMember, useResendInvite, useRevokeInvite, useSeatCap, useSetMemberPayroll } from '../../data/memberQueries';
+import { useChangeRole, useMembers, useRemoveMember, useResendInvite, useRevokeInvite, useSetMemberPayroll } from '../../data/memberQueries';
 import { useWriteGate } from '../../session/me';
 import { destinationPath } from '../../shell/destinations';
 import { useBusinessBack } from '../../shell/nav/useBusinessBack';
@@ -23,12 +23,12 @@ import { SectionTabs } from '../../components/SectionTabs';
 import { RowGroup, RowSwitch } from '../../components/YouRows';
 import { useSetFirmApproval } from '../../data/approvalQueries';
 import { MemberRow } from './MemberRow';
-import { isInvitation, isLastOwner, memberFailure, seatsUsed, type MemberFailure } from './memberRules';
+import { isInvitation, isLastOwner, memberFailure, type MemberFailure } from './memberRules';
 
 /**
  * MUT-1130 (MUT-298 DR1, DR7, ux §3.1): Firm › Members, `/p/$profileId/firm`. The owner sees every row and acts on it;
  * the bookkeeper reads the same list with nothing to press (access comes from GET /v1/me's role, never a role list
- * here). Invite opens a drawer; the seat count sits beside it ("4 of 5", counting members and pending invitations).
+ * here). Invite opens a drawer.
  * A firm Malafat manages is a list to read, and says so: its changes happen there (MUT-2618: it was also the profile's
  * Members section).
  * MUT-2617: everyone who can sign in is here, so a business that can be co-owned lists its owners first (invite, remove,
@@ -50,7 +50,6 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
   const owners = ownersSectionVisible(profile);
   const leftProfile = useLeftProfile();
   const members = useMembers(profile.id);
-  const cap = useSeatCap(mayManageMembers(profile));
   const changeRole = useChangeRole(profile.id);
   const remove = useRemoveMember(profile.id);
   const resend = useResendInvite(profile.id);
@@ -64,8 +63,6 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
   const managed = members.data?.managedInMalafat === true;
   const editable = mayManageMembers(profile) && !managed && writable;
   const items = members.data?.items ?? [];
-  const used = seatsUsed(items);
-  const full = cap !== null && used >= cap ? { limit: 'members' as const, used, cap, nextPlan: null, canUpgrade: false } : null;
   const rowKey = (member: ProfileMember) => member.userId ?? member.invitationId ?? member.name;
 
   function onRole(member: ProfileMember, role: FirmRole) {
@@ -135,7 +132,6 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
       <PageHeader title={t('hosted.profilePage.sections.firm')} back={back}>
         {editable && (
           <div className="hp-member-head">
-            {cap !== null && <span className="hp-option-sub" data-testid="seat-count">{t('hosted.members.seats', { n: String(used), max: String(cap) })}</span>}
             <Button onClick={() => setInviting(true)}>{t('hosted.members.invite')}</Button>
           </div>
         )}
@@ -180,7 +176,6 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
           profileId={profile.id}
           office={profile.accountantOffice === true}
           items={items}
-          full={full}
           onRevokeOne={() => setInviting(false)}
           onClose={() => setInviting(false)}
         />

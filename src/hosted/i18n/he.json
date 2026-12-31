@@ -3520,7 +3520,7 @@
       "reload": "טעינה מחדש"
     },
     "billing": {
-      "business": {"monthly": "חודשי", "yearly": "שנתי", "aMonth": "{price} בחודש", "aYear": "{price} בשנה", "renewsOn": "מתחדש ב-{date}", "endsOn": "מסתיים ב-{date}", "meter": {"documents": "מסמכים החודש", "receipts": "קבלות החודש", "aiReads": "קריאות AI החודש"}, "staff": "צוות: עד {count}", "buy": "שדרוג למקצועי", "packs": "תוספות", "add": "הוספה", "remove": "הסרה", "addOne": "הוספת אחד", "removeOne": "הסרת אחד", "fromNextMonth": "{count} מהחודש הבא", "charge": "לחיוב עכשיו: {now}. אחר כך {next} מ-{date}.", "removeConfirm": "להסיר את «{name}» מהחודש הבא? ללא החזר.", "failed": "לא הצלחנו לשנות את התוספת", "pack": {"documents": {"name": "מסמכים", "adds": "+250 מסמכים שהופקו"}, "receipts": {"name": "קבלות", "adds": "+500 קבלות ו-+250 קריאות AI"}, "seat": {"name": "מושב", "adds": "+1 שותף או עובד"}}},
+      "business": {"monthly": "חודשי", "yearly": "שנתי", "aMonth": "{price} בחודש", "aYear": "{price} בשנה", "renewsOn": "מתחדש ב-{date}", "endsOn": "מסתיים ב-{date}", "meter": {"documents": "מסמכים החודש", "receipts": "קבלות החודש", "aiReads": "קריאות AI החודש"}, "buy": "שדרוג למקצועי", "packs": "תוספות", "add": "הוספה", "remove": "הסרה", "addOne": "הוספת אחד", "removeOne": "הסרת אחד", "fromNextMonth": "{count} מהחודש הבא", "charge": "לחיוב עכשיו: {now}. אחר כך {next} מ-{date}.", "removeConfirm": "להסיר את «{name}» מהחודש הבא? ללא החזר.", "failed": "לא הצלחנו לשנות את התוספת", "pack": {"documents": {"name": "מסמכים", "adds": "+250 מסמכים שהופקו"}, "receipts": {"name": "קבלות", "adds": "+500 קבלות ו-+250 קריאות AI"}}},
       "title": "חיוב",
       "chip": {
         "trial": "ניסיון חינם",
@@ -3876,7 +3876,6 @@
         },
         "aMonth": "בחודש",
         "aYear": "בשנה",
-        "staffSoon": "צוות: בקרוב",
         "firstYear": "השנה הראשונה {price}"
       },
       "address": {
@@ -4079,17 +4078,7 @@
         "offer": "{percent}% הנחה על השנה הראשונה",
         "until": "עד {date}",
         "vat": "המחירים אינם כוללים מע״מ",
-        "continueWith": "ממשיכים עם {plan}",
-        "partners": {
-          "one": "{count} שותף",
-          "two": "{count} שותפים",
-          "other": "{count} שותפים"
-        },
-        "members": {
-          "one": "{count} חבר צוות",
-          "two": "{count} חברי צוות",
-          "other": "{count} חברי צוות"
-        }
+        "continueWith": "ממשיכים עם {plan}"
       }
     },
     "recover": {
@@ -6302,7 +6291,6 @@
       "sent": "ההזמנה נשלחה אל {email}",
       "expires": "בתוקף עד {date}",
       "done": "סיום",
-      "seats": "{n} מתוך {max}",
       "invitedUntil": "הוזמן · בתוקף עד {date}",
       "invitedExpired": "הוזמן · פג תוקף",
       "resend": "שליחה חוזרת",

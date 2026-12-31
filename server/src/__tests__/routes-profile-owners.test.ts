@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import pino from 'pino';
 import { createApp } from '../app.js';
-import { MAX_PROFILE_OWNERS } from '../co-owners.js';
 import { CURRENT_TERMS } from '../legal.js';
 import { termsAcceptedAudit } from '../terms-acceptance.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
@@ -120,14 +119,9 @@ describe('the operator adds a co-owner (role OWNER)', () => {
     expect(await h.store.memberships.find(lina.userId, target)).toBeNull();
   });
 
-  it(`stops at ${MAX_PROFILE_OWNERS} owners, the creator included`, async () => {
+  it('an operator adds a partner past the third: people aren’t counted (MUT-2634)', async () => {
     const { h, id } = await shared();
-    const third = await person(h);
-    expect((await grant(h, third.userId, id, 'OWNER')).status).toBe(201);
-    const fourth = await person(h);
-    const res = await grant(h, fourth.userId, id, 'OWNER');
-    expect(res.status).toBe(409);
-    expect((await read(res)).error.details).toEqual({ reason: 'OWNER_LIMIT', limit: MAX_PROFILE_OWNERS });
+    for (let i = 0; i < 3; i += 1) expect((await grant(h, (await person(h)).userId, id, 'OWNER')).status).toBe(201);
   });
 
   it('refuses a disabled account (USER_DISABLED, qa-reconcile D2), and writes nothing', async () => {

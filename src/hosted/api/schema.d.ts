@@ -52606,7 +52606,7 @@ export interface paths {
         put?: never;
         /**
          * What switching a pack on charges now
-         * @description MUT-2634: charged in full, whatever the day. `quantity` is how many are on after it (seats only). Additive since 1.653.0.
+         * @description MUT-2634: charged in full, whatever the day. Additive since 1.653.0.
          */
         post: {
             parameters: {
@@ -52614,7 +52614,7 @@ export interface paths {
                 header?: never;
                 path: {
                     profileId: string;
-                    pack: "documents" | "receipts" | "seat";
+                    pack: "documents" | "receipts";
                 };
                 cookie?: never;
             };
@@ -52686,7 +52686,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Switch a pack on, or change how many seats
+         * Switch a pack on
          * @description MUT-2634: more starts now and is charged now in full; fewer applies from next month. Event `pack_added` or `pack_removed`. Additive since 1.653.0.
          */
         put: {
@@ -52695,7 +52695,7 @@ export interface paths {
                 header?: never;
                 path: {
                     profileId: string;
-                    pack: "documents" | "receipts" | "seat";
+                    pack: "documents" | "receipts";
                 };
                 cookie?: never;
             };
@@ -52763,7 +52763,7 @@ export interface paths {
                 header?: never;
                 path: {
                     profileId: string;
-                    pack: "documents" | "receipts" | "seat";
+                    pack: "documents" | "receipts";
                 };
                 cookie?: never;
             };
@@ -97324,6 +97324,7 @@ export interface components {
                 paused?: boolean;
                 planLimit?: boolean;
                 detailsDue?: boolean;
+                onBill?: boolean;
             } | null;
         };
         /** @enum {string} */
@@ -111376,12 +111377,13 @@ export interface components {
                 used: number;
                 limit: number | null;
             }[];
+            /** @description Null: people aren’t counted (every paid plan, MUT-2634). */
             staffLimit: number | null;
             packs: components["schemas"]["BusinessPack"][];
         };
         BusinessPack: {
             /** @enum {string} */
-            pack: "documents" | "receipts" | "seat";
+            pack: "documents" | "receipts";
             quantity: number;
             /** @description Fewer from next month. */
             nextQuantity?: number;
@@ -115273,6 +115275,7 @@ export interface components {
             paused: boolean;
             planLimit?: boolean;
             detailsDue?: boolean;
+            onBill?: boolean;
         };
         SiteAcquisition: {
             /** @enum {string} */

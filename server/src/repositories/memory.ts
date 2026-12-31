@@ -469,9 +469,9 @@ import { todayIn, type IsoDate } from '../dates.js';
 import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf, moneyDateOf } from '../entries/merge.js';
 import { allocationStateOf } from '../payments/allocation-state.js';
 import { isBusinessProfile, issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail, currenciesWrite } from '../personal-profile.js';
-import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
+import { OWNERS_CEILING, grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { firmAuditRow, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal } from '../firm.js';
-import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
+import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import { memberSyncRoleChangeAudit, membershipRoleOf, SYSTEM_ACTOR } from '../malafat-members.js';
 import { resolveClaim } from './idempotency-claim.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
@@ -1951,7 +1951,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const organization = this.orgs.get(found.organizationId);
       if (!organization) return { kind: 'unusable', reason: 'not_found' };
       const members = [...this.members.values()].filter((m) => m.organizationId === found.organizationId);
-      const refusal = grantOwnerRefusal(organization, null, ownerIdsOf(organization, members).length, ownerCapOf(organization));
+      const refusal = grantOwnerRefusal(organization, null, ownerIdsOf(organization, members).length, OWNERS_CEILING);
       if (refusal) return refusal.kind === 'role_conflict' ? { kind: 'unusable', reason: 'not_found' } : refusal;
       this.assertUidFree(input.identityLink);
       const { user, personalOrganization } = this.insertPerson({
@@ -2086,7 +2086,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const members = [...this.members.values()].filter((m) => m.organizationId === invite.organizationId);
     const role = this.members.get(membershipKey(userId, invite.organizationId))?.role ?? null;
     if (role === 'OWNER' || profileOwnerOf(organization) === userId) return { kind: 'already_owner' };
-    return grantOwnerRefusal(organization, role, ownerIdsOf(organization, members).length, ownerCapOf(organization));
+    return grantOwnerRefusal(organization, role, ownerIdsOf(organization, members).length, OWNERS_CEILING);
   }
 
   /** MUT-1098: the writes of an accept (refusals already checked): membership, invite, the accountant grant it ends, audits. */

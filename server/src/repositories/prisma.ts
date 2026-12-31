@@ -131,8 +131,8 @@ import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
 import { issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail, currenciesWrite } from '../personal-profile.js';
 import { firmAuditRow, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal, withOwnerTeamAccessOne } from '../firm.js';
-import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
-import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
+import { OWNERS_CEILING, grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
+import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import type { DealerType } from '../issuing/types.js';
 import { dealerTypeOf } from '../tax-identity/business-type.js';
 import { withYearlyLatest, YEARLY_KEY_END } from '../vat-periods/pack.js';
@@ -9901,7 +9901,7 @@ async function ownerSeatRefusalTx(tx: Tx, invite: OwnerInviteRecord, userId: str
   const members = await tx.membership.findMany({ where: { organizationId: invite.organizationId }, select: { userId: true, role: true } });
   const role = userId ? (members.find((m) => m.userId === userId)?.role ?? null) : null;
   if (userId && (role === 'OWNER' || profileOwnerOf(organization) === userId)) return { kind: 'already_owner' };
-  return grantOwnerRefusal(organization, role, ownerIdsOf(organization, members).length, ownerCapOf(organization));
+  return grantOwnerRefusal(organization, role, ownerIdsOf(organization, members).length, OWNERS_CEILING);
 }
 
 /** MUT-1098: the writes of an accept (refusals already checked, row lock held): membership, invite, the accountant grant it ends, audits. */

@@ -10,15 +10,14 @@ import { ErrorIcon } from '../../../components/icons/generated';
 import { Drawer } from '../../components/Drawer';
 import { PlanLimitNotice } from '../../components/PlanLimitNotice';
 import { useInviteMember, useResendInvite } from '../../data/memberQueries';
-import type { PlanLimit } from '../../data/planUsage';
 import { inviteEnds } from '../accountant-invite/inviteState';
 import { FIRM_ROLES, memberFailure, pendingFor, type MemberFailure } from './memberRules';
 
 /**
  * MUT-1130 (MUT-298 ux §3.1, DR12): invite to the firm. Email, the role (Submitter by default) and Send invitation. The
  * answer is always "Invitation sent to {email}", whether or not the address has an account (D3). An address that
- * already has a pending invitation turns Send into Resend. At the seat limit the form is not offered: the plan-limit
- * notice is (a 409 PLAN_LIMIT from a race lands in the same notice).
+ * already has a pending invitation turns Send into Resend. People aren't counted on a paid plan (MUT-2634); a 409
+ * PLAN_LIMIT (Starter) shows the plan-limit notice.
  */
 
 const FORM_ID = 'hosted-invite-member-form';
@@ -30,13 +29,11 @@ export interface InviteDrawerProps {
   /** MUT-1551: the profile is an accountant office (its invites count as `office_member_invited`). */
   office?: boolean;
   items: readonly ProfileMember[];
-  /** Set when the firm's seats are already full: the notice replaces the form. */
-  full: PlanLimit | null;
   onRevokeOne: () => void;
   onClose: () => void;
 }
 
-export function InviteDrawer({ profileId, office, items, full, onRevokeOne, onClose }: InviteDrawerProps) {
+export function InviteDrawer({ profileId, office, items, onRevokeOne, onClose }: InviteDrawerProps) {
   const { t, language } = useLanguage();
   const tp = useTp();
   const ids = useId();
@@ -50,7 +47,7 @@ export function InviteDrawer({ profileId, office, items, full, onRevokeOne, onCl
   const [sent, setSent] = useState<{ email: string; expiresAt: string } | null>(null);
 
   const existing = pendingFor(items, email);
-  const limit = full ?? (failure?.kind === 'planLimit' ? failure.limit : null);
+  const limit = failure?.kind === 'planLimit' ? failure.limit : null;
   const hasPending = items.some((item) => item.kind === 'invitation');
   const busy = invite.isPending || resend.isPending;
 

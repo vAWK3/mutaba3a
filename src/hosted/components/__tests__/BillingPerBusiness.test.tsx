@@ -40,7 +40,7 @@ const studio: BusinessBill = {
   billPage: true,
   line: { interval: 'month', amountMinor: 3900, totalMinor: 4602, currency: 'ILS', renewsOn: '2027-02-01' },
   meters: [{ meter: 'documents', used: 42, limit: 100 }],
-  staffLimit: 3,
+  staffLimit: null,
   packs: [{ pack: 'documents', quantity: 0, priceMinor: 1900, currency: 'ILS', interval: 'month', many: false }],
 };
 

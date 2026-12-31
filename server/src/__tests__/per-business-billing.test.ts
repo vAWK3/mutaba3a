@@ -172,7 +172,7 @@ describe('a business with its own line is metered on its own', () => {
     expect(await stamp(free)).toMatchObject({ subjectKey: `user:${p.userId}`, plan: 'starter' });
     const before = await stamp(paid);
     expect(before).toMatchObject({ subjectKey: `org:${paid}`, plan: 'solo' });
-    for (const [line, body] of [['mtb3a.pack_documents', {}], ['mtb3a.pack_receipts', {}], ['mtb3a.pack_seat', { quantity: 2 }]] as const)
+    for (const [line, body] of [['mtb3a.pack_documents', {}], ['mtb3a.pack_receipts', {}]] as const)
       expect((await h.engine.call('PUT', `/engine/v1/orgs/${paid}/lines/${line}`, { uid: p.uid, body })).status).toBeLessThan(300);
     const base = before.limits!.solo, after = (await stamp(paid)).limits!.solo;
     expect(after).toMatchObject({
@@ -180,7 +180,6 @@ describe('a business with its own line is metered on its own', () => {
       scansPerMonth: base.scansPerMonth + 500,
       aiReadsPerMonth: base.aiReadsPerMonth + 250,
       aiReadsPerWeek: base.aiReadsPerWeek + 250,
-      members: base.members + 2,
     });
     // Pro's own row is the business's alone: the person-wide one is as it was.
     expect(base).toMatchObject({ documentsPerMonth: 100, scansPerMonth: 200, members: 3, partners: 1 });
@@ -314,16 +313,17 @@ describe('Billing by business, and its pack switches (wireframe A)', () => {
     await buy(h, p, paid);
     expect((await bills(h, p)).items).toMatchObject([
       { profileId: free, plan: 'starter', readOnly: false, packs: [] },
-      { profileId: paid, plan: 'solo', billPage: true, line: { interval: 'month', amountMinor: 3900, totalMinor: 4602 }, staffLimit: 3, meters: [{ meter: 'documents', limit: 100 }, { meter: 'receipts', limit: 200 }, { meter: 'aiReads', limit: 200 }], packs: [{ pack: 'documents', quantity: 0, priceMinor: 1900, many: false }, { pack: 'receipts', quantity: 0 }, { pack: 'seat', quantity: 0, priceMinor: 1500, many: true }] },
+      { profileId: paid, plan: 'solo', billPage: true, line: { interval: 'month', amountMinor: 3900, totalMinor: 4602 }, staffLimit: null, meters: [{ meter: 'documents', limit: 100 }, { meter: 'receipts', limit: 200 }, { meter: 'aiReads', limit: 200 }], packs: [{ pack: 'documents', quantity: 0, priceMinor: 1900, many: false }, { pack: 'receipts', quantity: 0 }] },
     ]);
     expect(await read(await packAt(h, p, paid, 'documents', 'POST', {}, '/preview'))).toMatchObject({ amountMinor: 1900, totalMinor: 2242, currency: 'ILS' });
 
-    const on = await read(await packAt(h, p, paid, 'seat', 'PUT', { quantity: 2 }));
-    expect(on.packs.find((x: { pack: string }) => x.pack === 'seat')).toMatchObject({ quantity: 2 });
-    expect(on.staffLimit).toBe(5);
-    expect(h.engine.collector.bills.at(-1)!.totalMinor).toBe(3540);
-    const off = await read(await packAt(h, p, paid, 'seat', 'DELETE'));
-    expect(off.packs.find((x: { pack: string }) => x.pack === 'seat')).toMatchObject({ quantity: 2, endsOn: '2027-01-31' });
+    const on = await read(await packAt(h, p, paid, 'documents', 'PUT', {}));
+    expect(on.packs.find((x: { pack: string }) => x.pack === 'documents')).toMatchObject({ quantity: 1 });
+    expect(h.engine.collector.bills.at(-1)!.totalMinor).toBe(2242);
+    const off = await read(await packAt(h, p, paid, 'documents', 'DELETE'));
+    expect(off.packs.find((x: { pack: string }) => x.pack === 'documents')).toMatchObject({ quantity: 1, endsOn: '2027-01-31' });
+    // MUT-2634: no Seat pack is sold.
+    expect((await packAt(h, p, paid, 'seat', 'PUT', {})).status).toBe(422);
   });
 
   it('a pack needs the business’s plan, another’s business isn’t found, and with the engine off there is nothing', async () => {

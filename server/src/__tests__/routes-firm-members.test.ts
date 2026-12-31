@@ -143,41 +143,22 @@ describe('the owner invites (AC1, D3, D10)', () => {
   });
 });
 
-describe('the seat limit (AC4: owner + 5 staff)', () => {
-  it('refuses the 6th staff seat (members and pending invitations) with 409 PLAN_LIMIT members; owners never count', async () => {
+// MUT-2634 (Basel, 2026-12-31): MTB3A isn't sold per person.
+describe('people aren’t counted on a paid plan', () => {
+  it.each(['SOLO', 'BUSINESS', 'FIRM'])('%s: staff are invited past the number its limits row has', async (tier) => {
     const { h, rana, firmId } = await firmHarness();
-    await onFirmPlan(h, rana);
+    expect((await h.app.request('/admin/v1/billing/grants', json({ userId: rana.userId, tier, reason: 'MUT-2634 test' }, ADMIN))).status).toBe(201);
     await joined(h, rana, firmId, 'BOOKKEEPER', 'Lina');
     await joined(h, rana, firmId, 'SUBMITTER', 'Omar');
-    await joined(h, rana, firmId, 'OWNER', 'Sami');
-    for (const n of [1, 2, 3]) expect((await invite(h, rana, firmId, `staff${n}@studio.ps`)).status).toBe(202);
-    const sixth = await invite(h, rana, firmId, 'staff4@studio.ps', 'SUBMITTER');
-    expect(sixth.status).toBe(409);
-    expect(await errorOf(sixth)).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'members', plan: 'firm', used: 5, cap: 5, nextPlan: null } });
-    // An OWNER invitation takes no seat.
-    expect((await invite(h, rana, firmId, 'partner@studio.ps', 'OWNER')).status).toBe(202);
-    // Revoking an invitation frees its seat.
-    const pending = (await members(h, rana, firmId)).items.find((i: Loose) => i.name === 'staff1@studio.ps');
-    expect((await h.app.request(`/v1/members/invitations/${pending.invitationId}/revoke`, json({}, rana.on(firmId)))).status).toBe(204);
-    expect((await invite(h, rana, firmId, 'staff4@studio.ps', 'SUBMITTER')).status).toBe(202);
+    for (let n = 0; n < 6; n += 1) expect((await invite(h, rana, firmId, `staff${n}@studio.ps`)).status).toBe(202);
   });
 
-  it('gives a firm whose owner is on the Business plan 2 staff seats (MUT-959, B4)', async () => {
-    const { h, rana, firmId } = await firmHarness();
-    expect((await h.app.request('/admin/v1/billing/grants', json({ userId: rana.userId, tier: 'BUSINESS', reason: 'x' }, ADMIN))).status).toBe(201);
-    for (const n of [1, 2]) expect((await invite(h, rana, firmId, `s${n}@studio.ps`)).status).toBe(202);
-    const res = await invite(h, rana, firmId, 'a@studio.ps');
+  it('the free Starter still refuses staff with 409 PLAN_LIMIT members; an owner’s invitation takes no seat', async () => {
+    const { h, rana, firmId } = await firmHarness({ store: new MemoryLedgerStore({ starterPlan: true }) });
+    const res = await invite(h, rana, firmId, 'staff@studio.ps');
     expect(res.status).toBe(409);
-    expect(await errorOf(res)).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'members', plan: 'business', cap: 2, nextPlan: null } });
+    expect(await errorOf(res)).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'members', plan: 'starter', cap: 0 } });
     expect((await invite(h, rana, firmId, 'partner@studio.ps', 'OWNER')).status).toBe(202);
-  });
-
-  it('never lets two concurrent invitations pass the limit', async () => {
-    const { h, rana, firmId } = await firmHarness();
-    await onFirmPlan(h, rana);
-    for (const n of [1, 2, 3, 4]) expect((await invite(h, rana, firmId, `s${n}@studio.ps`)).status).toBe(202);
-    const raced = await Promise.all([invite(h, rana, firmId, 'r1@studio.ps'), invite(h, rana, firmId, 'r2@studio.ps')]);
-    expect(raced.map((r) => r.status).sort()).toEqual([202, 409]);
   });
 });
 
@@ -432,19 +413,6 @@ describe('MUT-959: team access opens a team on a plain Business profile', () => 
     const res = await invite(h, rana, personal.id as string, 'x@studio.ps');
     expect(res.status).toBe(409);
     expect(await errorOf(res)).toMatchObject({ code: 'CONFLICT', details: { reason: 'PERSONAL_PROFILE' } });
-  });
-
-  it('holds Business to 2 members: the third is 409 PLAN_LIMIT members, and Firm is closed; owners take no seat', async () => {
-    const h = accountantHarness();
-    const rana = await person(h);
-    const studio = await businessOf(h, rana, 'Saleh Studio');
-    await grantTeam(h, rana);
-    await onBusinessPlan(h, rana);
-    await joined(h, rana, studio, 'BOOKKEEPER', 'Lina Odeh');
-    expect((await invite(h, rana, studio, 'omar@studio.ps', 'SUBMITTER')).status).toBe(202);
-    const third = await invite(h, rana, studio, 'sami@studio.ps', 'SUBMITTER');
-    expect(third.status).toBe(409);
-    expect(await errorOf(third)).toMatchObject({ code: 'PLAN_LIMIT', details: { limit: 'members', nextPlan: null } });
   });
 
   it('keeps members and their roles when the owner\'s team access is removed, and stops new invites (D6)', async () => {

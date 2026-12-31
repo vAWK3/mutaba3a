@@ -149,8 +149,6 @@ export function PricingSection({ plans, portalUrl, signupUrl }: { plans: readonl
                       {limits.aiReadsPerMonth > 0 && <li>{tp('landing.pricing.limits.aiReads', limits.aiReadsPerMonth)}</li>}
                       {limits.emailReceiptsPerMonth > 0 && <li>{tp('landing.pricing.limits.emailReceipts', limits.emailReceiptsPerMonth)}</li>}
                       {limits.accountantMessagesPerMonth > 0 && <li>{tp('landing.pricing.limits.accountantMessages', limits.accountantMessagesPerMonth)}</li>}
-                      {limits.partners > 0 && <li>{tp('landing.pricing.limits.partners', limits.partners)}</li>}
-                      {limits.members > 0 && <li>{tp('landing.pricing.limits.staff', limits.members)}</li>}
                       <li>{t('landing.pricing.accountantFree')}</li>
                     </>
                   ) : (

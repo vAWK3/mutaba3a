@@ -184,9 +184,9 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
     return auth;
   }
 
-  /** The plan's staff seats for this firm: its payer's `members` limit (Malafat: Firm's, MUT-1722), or null where no plan row applies. */
+  /** The plan's staff seats for this firm: Starter's `members`; null for a paid plan and under Malafat (MUT-2634: people aren't counted) and where no plan row applies. */
   async function seatsOf(organization: Organization, now: Date): Promise<{ cap: number | null; plan: Awaited<ReturnType<typeof payerPlanOf>> }> {
-    // MUT-2634: a business with a line of its own has its own seats, the seat add-ons included.
+    // MUT-2634: a business with a line of its own is on its own plan.
     const own = await ownLineMeterOf(store, organization, now);
     const plan = own?.plan ?? (await payerPlanOf(store, organization, now));
     return { plan, cap: stockLimitOf(plan, 'members', own?.limits ?? (await limitsOf(store, now))) };
