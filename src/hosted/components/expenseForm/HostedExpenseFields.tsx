@@ -85,6 +85,8 @@ export interface HostedExpenseFieldsProps {
    * edit leave it off, and nothing changes there.
    */
   vendorSuggestions?: boolean;
+  /** MUT-1576: read from a bank transfer confirmation: the name is who was paid, not a supplier. */
+  payee?: boolean;
   /** MUT-574: the saved expense's kept allocation check (an edit); only a problem shows, under the number. */
   keptCheck?: ExpenseAllocationCheck | null;
   /** MUT-2138: which form the category picker's New category is used in (the `category_created` event). */
@@ -112,7 +114,7 @@ const AMOUNT_SETTLE_MS = 300;
 /** MUT-303: the values a vendor's defaults put in the form, so they can be said and later replaced. */
 export type VendorFilled = { currency?: string; vatTreatment?: string; categoryId?: string };
 
-export function HostedExpenseFields({ expenseForm, eventLine, profileId, timezone, canAddClient = false, readOnly = false, idPrefix = 'hosted-expense', hints, unreadHints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill, paidHow, vendorSuggestions = false, keptCheck = null, categoryPlace = 'expense_form' }: HostedExpenseFieldsProps) {
+export function HostedExpenseFields({ expenseForm, eventLine, profileId, timezone, canAddClient = false, readOnly = false, idPrefix = 'hosted-expense', hints, unreadHints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill, paidHow, vendorSuggestions = false, keptCheck = null, categoryPlace = 'expense_form', payee = false }: HostedExpenseFieldsProps) {
   const { t, language } = useLanguage();
   const mattersOn = useMattersOn();
   const categorySetup = useCategorySetup();
@@ -343,7 +345,7 @@ export function HostedExpenseFields({ expenseForm, eventLine, profileId, timezon
         vendorField={
           <>
             <label className="form-label" htmlFor={`${idPrefix}-vendor`}>
-              {t('hosted.expenses.drawer.vendor')}
+              {t(payee ? 'hosted.cheques.fields.payeeName' : 'hosted.expenses.drawer.vendor')}
             </label>
             <div data-suggested={vendorHint ? 'true' : undefined}>
               <Controller

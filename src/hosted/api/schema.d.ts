@@ -105666,6 +105666,10 @@ export interface components {
                 source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
                 confidence: number;
             };
+            /** @description MUT-1576: read as a bank transfer confirmation: `vendorName` is the payee. Since 1.682.0-mut1576. */
+            transfer?: boolean;
+            /** @description MUT-1576: a transfer that is no spending (rejected, cancelled, future-dated or money received). Since 1.682.0-mut1576. */
+            transferNotSpent?: boolean;
         } | null;
         /** @description What approval wrote into the expense, in minor units like the suggestion */
         ApprovedReceiptFields: {

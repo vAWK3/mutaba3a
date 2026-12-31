@@ -33,6 +33,10 @@
 - Added (server, 1.675.0-mut2793, additive): POST /v1/income-invoices/daily-totals/{receivableId}/undo (all or nothing; a repeat writes nothing; ENTRY_CHANGED, INVOICED, PERIOD_CLOSED); To review's invoice copies carry `paper` (type, number) and walk-in receipts `dayTotal` (day, VAT rate, total, ids); the Income list's `external.papers` when more than one. Counts still count papers.
 - Added (portal): one row per day (per VAT rate) with one Confirm, Leave out, Undo; papers named by type and number; Income says "Daily total · n".
 - Phone: later, separately.
+## 2026-12-31 - A bank transfer confirmation is read as who was paid, how much and when (MUT-1576)
+- Added (server, 1.682.0-mut1576, additive): `receipts/extract/transfer.ts` (he/ar/en); `suggested.transfer`; a transfer keeps no account, ID or document number and takes no layout fingerprint; rejected, cancelled, future-dated and money received fill no payee or amount, and the AI fills no payee, amount or date on them (`suggested.transferNotSpent`, no paid call). Books check R5 offers the one Salaries expense of that amount from that month or the one before.
+- Portal: the review says Payee instead of Supplier.
+- Not done: the phone's label; the reference number (waits for MUT-2764); no receipt bench run.
 
 ## 2026-12-31 - Tax withheld at source on a payment already recorded: server (MUT-2763, API 1.669.0)
 - Why: a payment recorded at what reached the bank could not be told afterwards that part of it was withheld.
