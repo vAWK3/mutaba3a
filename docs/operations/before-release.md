@@ -33,6 +33,7 @@ Never two on the same evening without a check between them.
 
 `payments_open` isn't one of these: it stays off until Basel opens payments (ADR-811, below).
 
+- [x] 2026-12-31: Basel approved two new texts in English, Arabic and Hebrew: "Older than 12 months" (`hosted.waiting.older`) and "Mark {count} expenses Without receipt?" (`hosted.waiting.confirmNoReceipt`).
 - [x] 2026-12-30: Basel approved two new texts in English, Arabic and Hebrew: "Subscriptions aren't open yet." (`hosted.billing.openSoon`) and "Required while you issue documents." (`hosted.twoFactor.requiredNoteIssuing`).
 
 ### MUT-2598/2599/2600: new accounts through Barmajiyat only (not on; Basel says when)

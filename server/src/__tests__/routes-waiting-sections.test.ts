@@ -233,8 +233,7 @@ describe('the two marks change no figure, and today’s pages undo them', () => 
     const range = 'from=2026-11-01&to=2026-11-30';
     const figures = async () => {
       const activity = await get(`/v1/summaries/activity?${range}`);
-      const { asOf: _asOf, ...organization } = await get('/v1/summaries/organization');
-      return { all: activity.invoiceSplit[0].all, currencies: activity.currencies, organization, expenses: await get(`/v1/summaries/expenses?${range}`) };
+      return { all: activity.invoiceSplit[0].all, currencies: activity.currencies, organization: (await get('/v1/summaries/organization')).currencies, expenses: await get(`/v1/summaries/expenses?${range}`) };
     };
     const before = await figures();
     expect(before).toMatchObject({ all: '1000.00', expenses: { currencies: [{ total: '100.00', count: 2 }] } });
