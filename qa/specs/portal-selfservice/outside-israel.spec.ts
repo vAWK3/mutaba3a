@@ -6,8 +6,8 @@ import { address, appCode, chooseLanguage, declineMarketingAsk, enableTwoFactor,
 import { stubTurnstile } from '../../support/turnstile';
 
 /**
- * MUT-2420 (ADR-785): businesses outside Israel, on the live API. Needs the API started with QA_CORE_INVOICING=true
- * (support/selfservice-live.mjs). Owners sign in with the second step, as the issuing gate asks.
+ * MUT-2420 (ADR-785): businesses outside Israel, on the live API. Needs the API started with CORE_INVOICING on and no
+ * BILLING_DETAILS_DUE (support/selfservice-live.mjs). Owners sign in with the second step, as the issuing gate asks.
  */
 const PASSWORD = 'Qa-outside-israel-2026!';
 const ISRAELI_WORDING = /tax invoice|allocation number|dealer|shekel|₪/i;
@@ -280,11 +280,11 @@ test('A business that never confirmed its billing address is asked on Home until
   const o = await signedIn(page, 'confirm');
   const id = await business(o, 'Nour Studio');
   await post(o, '/v1/customers', { name: 'Harbour Books' }, id);
-  await step('Open Home: billing details to confirm by 1 March 2027, everything else as before', async () => {
+  await step('Open Home: billing details to confirm, with no last day, everything else as before', async () => {
     await home(page, id);
     await expect(page.getByRole('main')).toContainText(NO_TAX_NUMBER);
-    await expect(page.getByTestId('billing-address-notice')).toContainText('Confirm billing details by');
-    await expect(page.getByTestId('billing-address-notice')).toContainText('2027');
+    await expect(page.getByTestId('billing-address-notice')).toContainText('Confirm billing details');
+    await expect(page.getByTestId('billing-address-notice')).not.toContainText('Confirm billing details by');
     await attachScreenshot(page, 'outside-israel-confirm-prompt');
   });
   await step('Choose Confirm: no country is chosen for you', async () => {

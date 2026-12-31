@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
-import { reachHome, address, asksBillingAddress, fillBusinessAddress, liveSession, liveState, mailTo, passSetupAiStep, requestSignupLink, setupLinkIn, skipSetupPasskey, SETUP_AI_STEP, SETUP_CATEGORIES_STEP } from '../../support/selfService';
+import { reachHome, address, fillBusinessAddress, liveSession, liveState, mailTo, passSetupAiStep, requestSignupLink, setupLinkIn, skipSetupPasskey, SETUP_AI_STEP, SETUP_CATEGORIES_STEP } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 
 /**
@@ -60,7 +60,7 @@ test('A person chooses a business, fills the business screen with a full address
     await page.goto('/setup');
     await signUp(page, email, 'en', 'business');
   });
-  await step('Fill Business name, Address, City, Postal code and Country and press Continue', async () => {
+  await step('Fill Business name, then Country, Legal name, Address, City and Postal code, and press Continue', async () => {
     await fillBusiness(page, 'en', '12345');
   });
   await step('Home opens on the business; the Get started card leads with "Add a client" and "Record an expense"', async () => {
@@ -267,7 +267,7 @@ test('In Arabic the receipt screens read right to left: scans 2 and 3 take the m
   });
 });
 
-test('The business screen asks for the name, address, city and country, and the postal code is optional', { tag: '@portal-selfservice.signup-path.signup-business-required' }, async ({ page, step }) => {
+test('The business screen asks for the name, country, legal name, address and city, and the postal code is optional', { tag: '@portal-selfservice.signup-path.signup-business-required' }, async ({ page, step }) => {
   const email = address('mut788-required');
   const c = COPY.en;
   const created: string[] = [];
@@ -282,9 +282,8 @@ test('The business screen asks for the name, address, city and country, and the 
   });
   await step('Press Continue empty: every required error shows, and no profile is created', async () => {
     await page.getByRole('button', { name: c.next }).click();
-    // MUT-2420: with CORE_INVOICING on the billing address asks for a legal name too.
-    const errors = [...c.errors, ...((await asksBillingAddress(page)) ? ['Enter the legal name.'] : [])];
-    for (const message of errors) await expect(page.getByText(message)).toBeVisible();
+    // MUT-2420: the billing address asks for a legal name too.
+    for (const message of [...c.errors, 'Enter the legal name.']) await expect(page.getByText(message)).toBeVisible();
     expect(created).toHaveLength(0);
   });
   await step('Filling a field takes its own error away, and nothing else', async () => {

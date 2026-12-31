@@ -44,10 +44,10 @@ features:
       - Open the signup mail's link
       - Press "For a business"
       - Type a password, tick the terms, press Create account; press Not now on the passkey offer
-      - Fill Business name, Address, City, Postal code and Country; press Continue
+      - Fill Business name, then Country, Legal name, Address, City and Postal code; press Continue
     expect:
       - The choice is the first screen, with no password field until a tile is chosen
-      - The business screen asks name, currency (ILS), address and country; the postal code is optional
+      - The business screen asks the name, the billing address (country, legal name, address, city) and the currency; the postal code and tax number are optional
       - Home opens on the new business profile with the "Get started" card and its two items
       - /v1/me says the account has the business role and not the accountant role
   - id: signup-issues-elsewhere
@@ -163,7 +163,7 @@ features:
       - Scan 1 has the neutral drawing; scans 2 and 3 have the right-to-left drawing
       - Scan 3 says "12 مسحًا في الشهر"
   - id: signup-business-required
-    title: The business screen asks for the name, address, city and country, and the postal code is optional
+    title: The business screen asks for the name, country, legal name, address and city, and the postal code is optional
     tier: secondary
     tickets: [MUT-788]
     paths:
@@ -173,10 +173,10 @@ features:
     steps:
       - Sign up on the business path and reach "Your business"
       - Press Continue with nothing filled
-      - Fill the name, then the address, city and country, leaving the postal code empty; press Continue
+      - Fill the name, then the country, legal name, address and city, leaving the postal code empty; press Continue
     expect:
       - The currency starts at ILS
-      - Four errors show (name, address, city, country) and no business is created
+      - Five errors show (name, country, legal name, address, city) and no business is created
       - Filling a field removes only its own error
       - With the postal code empty the business is created once and Home opens
   - id: home-get-started

@@ -3,8 +3,8 @@ area: outside-israel
 title: Businesses outside Israel, on the live API (MUT-2420)
 tier: secondary
 tickets: [MUT-2420, MUT-2754, MUT-2743]
-# ADR-785. Needs the live API started with QA_CORE_INVOICING=true (support/selfservice-live.mjs): CORE_INVOICING is off in
-# production, and on it asks every new business for its billing address.
+# ADR-785. Needs the live API started with CORE_INVOICING on and no BILLING_DETAILS_DUE (support/selfservice-live.mjs):
+# it asks every new business for its billing address.
 paths:
   - src/hosted/components/BillingAddress*.tsx
   - src/hosted/components/OwnTaxFields.tsx
@@ -20,7 +20,6 @@ paths:
   - src/hosted/components/{AlsoUseCurrencies,CurrencyChoicePrompt}.tsx
   - src/hosted/data/currencyChoice.ts
 features:
-  # For the CORE_INVOICING switch, not for this release (production has it off).
   - id: uk-invoice
     title: A business in the United Kingdom issues an invoice with its own 20% tax, beside an Israeli one on the same billing account
     tier: core
@@ -56,7 +55,6 @@ features:
       - Issue the tax invoice
     expect:
       - A tax invoice at 18% VAT, with no rate field
-  # For the CORE_INVOICING switch, not for this release (production has it off).
   - id: israel-not-confirmed
     title: An Israeli business that never confirmed its billing details still issues a tax invoice, a receipt and a credit note
     tier: core
@@ -80,7 +78,7 @@ features:
       - Choose Confirm, then a country and the address
       - Open Home again
     expect:
-      - Home asks to confirm by 1 March 2027 and no country is chosen beforehand
+      - Home asks to confirm the billing details, with no last day, and no country is chosen beforehand
       - The prompt is gone after confirming
       - The client without a tax number is suggested on Home before and after confirming Israel
   - id: confirm-prompt-abroad
