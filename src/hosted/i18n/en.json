@@ -2548,6 +2548,8 @@
         "business": "Office rent, software, travel, taxes…"
       },
       "currency": "Currency",
+      "defaultCurrency": "Default currency",
+      "alsoUse": "Also use",
       "currencyHintEdit": "Only new records use it.",
       "timezone": "Time zone",
       "timezoneChange": "Change",

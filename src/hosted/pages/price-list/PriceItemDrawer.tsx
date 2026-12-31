@@ -1,3 +1,4 @@
+import { useOfferedCurrencies } from '../../data/currencyChoice';
 import { useState, type ChangeEvent } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { Input, Select } from '../../../components/ui/Input';
@@ -9,7 +10,6 @@ import { useToast } from '../../components/Toast';
 import { useSavedItemMutations } from '../../data/savedItemQueries';
 import type { DocLanguage, SavedItem } from '../../data/priceList';
 
-const CURRENCIES: readonly Currency[] = ['ILS', 'USD', 'EUR', 'JOD'];
 const LANGS: readonly DocLanguage[] = ['ar', 'en', 'he'];
 const PRICE = /^\d{1,13}(\.\d{1,3})?$/;
 
@@ -25,6 +25,7 @@ export function PriceItemDrawer({ profileId, defaultCurrency = 'ILS', item, writ
   const [names, setNames] = useState<Record<DocLanguage, string>>({ ar: item?.names.ar ?? '', en: item?.names.en ?? '', he: item?.names.he ?? '' });
   const [price, setPrice] = useState(item?.unitPrice ?? '');
   const [currency, setCurrency] = useState<Currency>((item?.currency as Currency | undefined) ?? defaultCurrency);
+  const offered = useOfferedCurrencies(currency);
   const [kind, setKind] = useState<'SERVICE' | 'GOODS'>(item?.kind ?? 'SERVICE');
   const [exempt, setExempt] = useState(item?.vatExempt ?? false);
   const [includesVat, setIncludesVat] = useState(item?.pricesIncludeVat ?? false);
@@ -94,7 +95,7 @@ export function PriceItemDrawer({ profileId, defaultCurrency = 'ILS', item, writ
         <div className="hp-price-item-money">
           <Input label={t('hosted.issue.price')} id="hp-price-item-price" value={price} dir="ltr" inputMode="decimal" onChange={(e) => setPrice(e.target.value)} error={tried && !PRICE.test(price.trim()) ? t('hosted.issue.numberInvalid') : undefined} />
           <Select label={t('hosted.priceList.currency')} id="hp-price-item-currency" value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
-            {CURRENCIES.map((c) => (
+            {offered.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>

@@ -2595,6 +2595,8 @@
         "business": "שכירות מקום עבודה, תוכנה, נסיעות, מסים…"
       },
       "currency": "מטבע",
+      "defaultCurrency": "מטבע ברירת מחדל",
+      "alsoUse": "מטבעות נוספים",
       "currencyHintEdit": "רק רשומות חדשות משתמשות בו.",
       "timezone": "אזור זמן",
       "timezoneChange": "שינוי",

@@ -1,3 +1,4 @@
+import { offeredCurrencies } from '../../data/currencyChoice';
 import { useEffect, type ReactNode } from 'react';
 import { Controller, useWatch } from 'react-hook-form';
 import { Select } from '../../../components/ui/Input';
@@ -5,7 +6,6 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { addDays, termChips, termDaysOf } from '../../data/billRules';
 import { useOptionalProfile } from '../../session/me';
 import { useExpenseCategories } from '../../data/expenseQueries';
-import { HOSTED_CURRENCIES } from '../../format/currencies';
 import { VendorPicker } from '../VendorPicker';
 import { CategoryPicker } from '../categoryPicker/CategoryPicker';
 import { useCategorySetup } from '../categoryPicker/useCategorySetup';
@@ -34,7 +34,8 @@ export interface BillFieldsProps {
 
 export function BillFields({ form, profileId, idPrefix = 'hosted-bill', locked = false, readOnly = false, showTerms = false, hints = {} }: BillFieldsProps) {
   const { t } = useLanguage();
-  const termDays = termDaysOf(useOptionalProfile() ?? {});
+  const profile = useOptionalProfile();
+  const termDays = termDaysOf(profile ?? {});
   const { control, formState, setValue, getFieldState } = form;
   const errors = formState.errors;
   const categories = useExpenseCategories(profileId).data ?? [];
@@ -103,7 +104,7 @@ export function BillFields({ form, profileId, idPrefix = 'hosted-bill', locked =
             control={control}
             render={({ field }) => (
               <Select id={id('currency')} disabled={moneyDisabled} {...field}>
-                {HOSTED_CURRENCIES.map((code) => (
+                {offeredCurrencies(profile, field.value).map((code) => (
                   <option key={code} value={code}>
                     {code}
                   </option>
