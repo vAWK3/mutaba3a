@@ -1640,5 +1640,5 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
   5. Only then may Malafat turn `SUITE_MONEY` on (MAL-1946's release steps).
   - **Off again:** first `SUITE_MONEY=off` in Malafat, then `malafat_pays = false`. The grants stay: MTB3A's own access is as today, and the shared bill's answer goes on showing MTB3A as on for those firms, with the switch on or off.
   - The grants have no end date. Their 14 days of notice start only on Basel's word, once payments are open and billing runs through Barmajiyat (with MAL-1943's).
-  - To end them (MAL-1943, on Basel's word only): `npm run billing:malafat-grants-end -- --last-day <day> --businesses <file>` prints counts; add `--apply`. The day and the file come from Malafat's notice script, and this runs **before** Malafat's emails go out. `without the free grant` must be 0.
+  - To end them (MAL-1943, on Basel's word only): `npm run billing:malafat-grants-end -- --file <file>` prints counts; add `--apply`. Malafat's `pnpm billing:notice` writes the file, with the day in it, and this runs **before** Malafat's emails go out. `without the free grant` must be 0.
   - The Seat pack is not shown or sold here any more. Before the deploy, check that no business has a `mtb3a.pack_seat` line: it could no longer be taken off on this page.

@@ -8,29 +8,32 @@ import type { LedgerStore } from '../repositories/ports.js';
 /**
  * MAL-1943: the last day of MTB3A free with Malafat (the grants of MUT-2812), for the firms Malafat is about to tell.
  *
- *   DATABASE_URL=… npm run billing:malafat-grants-end -- --last-day 2027-02-20 --businesses firms.txt            # dry run: counts
- *   DATABASE_URL=… npm run billing:malafat-grants-end -- --last-day 2027-02-20 --businesses firms.txt --apply
+ *   DATABASE_URL=… npm run billing:malafat-grants-end -- --file ends.txt            # dry run: counts
+ *   DATABASE_URL=… npm run billing:malafat-grants-end -- --file ends.txt --apply
  *
- * The file has one MTB3A business id a line, as Malafat's notice script writes it with the same day: a firm it doesn't
+ * Malafat's `pnpm billing:notice` writes the file: `last-day YYYY-MM-DD`, then one Malafat firm id a line. A firm it doesn't
  * name (exempt, or with a price of its own) keeps its grant without an end. The day is at least 14 days ahead. A grant
  * that has an end already is left alone, so re-running changes nothing. Output is counts only.
  */
 export const NOTICE_DAYS = 14;
 
-export interface MalafatGrantsEndResult { businesses: number; toEnd: number; ended: number; hadEnd: number; without: number }
+export interface MalafatGrantsEndResult { firms: number; toEnd: number; ended: number; hadEnd: number; without: number }
 
 export async function runMalafatGrantsEnd(
-  deps: { store: Pick<LedgerStore, 'billing'>; now: Date; out: (line: string) => void },
-  options: { lastDay: string; businesses: readonly string[]; apply: boolean },
+  deps: { store: Pick<LedgerStore, 'billing' | 'integrations'>; now: Date; out: (line: string) => void },
+  options: { lastDay: string; firms: readonly string[]; apply: boolean },
 ): Promise<MalafatGrantsEndResult> {
   const { store, now, out } = deps;
   const earliest = addDays(dayOf(now), NOTICE_DAYS);
   if (options.lastDay < earliest) throw new Error(`The last day must be ${earliest} or later: ${NOTICE_DAYS} days' notice`);
   // On through the whole last day.
   const expiresAt = startOfDay(addDays(options.lastDay, 1));
-  const ids = [...new Set(options.businesses)];
-  const result: MalafatGrantsEndResult = { businesses: ids.length, toEnd: 0, ended: 0, hadEnd: 0, without: 0 };
-  for (const organizationId of ids) {
+  const ids = [...new Set(options.firms)];
+  const result: MalafatGrantsEndResult = { firms: ids.length, toEnd: 0, ended: 0, hadEnd: 0, without: 0 };
+  for (const firmId of ids) {
+    const integration = await store.integrations.findByProviderAndTenant('MALAFAT', firmId);
+    if (!integration) { result.without += 1; continue; }
+    const { organizationId } = integration;
     const grants = (await store.billing.listGrants({ organizationId })).filter((g) => g.grantedBy === MALAFAT_GRANTED_BY && !g.revokedAt);
     const open = grants.find((g) => g.expiresAt === null);
     if (!open) {
@@ -46,24 +49,24 @@ export async function runMalafatGrantsEnd(
     if (done) result.ended += 1;
   }
   const tag = '[malafat-grants-end]';
-  out(`${tag} businesses in the file: ${result.businesses}`);
+  out(`${tag} firms in the file: ${result.firms}`);
   out(`${tag} ${options.apply ? `end set: ${result.ended}` : `would get an end: ${result.toEnd}`}; had one: ${result.hadEnd}; without the free grant: ${result.without}`);
   if (!options.apply) out(`${tag} dry run: nothing written.`);
   return result;
 }
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/** The file Malafat wrote: its day, then its firms. Null when it is anything else. */
+export function readEndsFile(text: string): { lastDay: string; firms: string[] } | null {
+  const [first = '', ...firms] = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const lastDay = /^last-day (\d{4}-\d{2}-\d{2})$/.exec(first)?.[1];
+  return lastDay && firms.length > 0 && firms.every((f) => /^[\w-]{1,128}$/.test(f)) ? { lastDay, firms } : null;
+}
 
 async function main(argv: string[]): Promise<number> {
-  const { values } = parseArgs({ args: argv, options: { apply: { type: 'boolean', default: false }, 'last-day': { type: 'string' }, businesses: { type: 'string' } } });
-  const lastDay = values['last-day'];
-  if (!lastDay || !/^\d{4}-\d{2}-\d{2}$/.test(lastDay) || !values.businesses) {
-    console.error('usage: npm run billing:malafat-grants-end -- --last-day <YYYY-MM-DD> --businesses <file> [--apply]');
-    return 2;
-  }
-  const businesses = readFileSync(values.businesses, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
-  if (businesses.length === 0 || !businesses.every((b) => UUID.test(b))) {
-    console.error('The file must have one MTB3A business id a line, and at least one.');
+  const { values } = parseArgs({ args: argv, options: { apply: { type: 'boolean', default: false }, file: { type: 'string' } } });
+  const ends = values.file ? readEndsFile(readFileSync(values.file, 'utf8')) : null;
+  if (!ends) {
+    console.error("usage: npm run billing:malafat-grants-end -- --file <the file Malafat's billing:notice wrote> [--apply]   (it must name at least one firm)");
     return 2;
   }
   const url = process.env.DATABASE_URL;
@@ -74,7 +77,7 @@ async function main(argv: string[]): Promise<number> {
   const [{ PrismaClient }, { PrismaLedgerStore }] = await Promise.all([import('@prisma/client'), import('../repositories/prisma.js')]);
   const prisma = new PrismaClient({ datasources: { db: { url } } });
   try {
-    const result = await runMalafatGrantsEnd({ store: new PrismaLedgerStore(prisma), now: new Date(), out: (l) => console.log(l) }, { lastDay, businesses, apply: values.apply ?? false });
+    const result = await runMalafatGrantsEnd({ store: new PrismaLedgerStore(prisma), now: new Date(), out: (l) => console.log(l) }, { ...ends, apply: values.apply ?? false });
     // Malafat would tell a firm about a grant it doesn't have.
     return result.without > 0 ? 3 : 0;
   } finally {
