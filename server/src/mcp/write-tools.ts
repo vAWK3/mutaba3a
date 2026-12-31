@@ -12,7 +12,7 @@ import { SUPPORTED_CURRENCIES, formatMoney, type Currency } from '../money.js';
 import type { ExpenseRecord } from '../repositories/ports.js';
 import { assertUnderWriteCap, recordWrite, type WriteCapOptions } from './write-cap.js';
 import { agentProfile, assertAgentMayWrite, hasScope, personalInboxRefusal, idempotencyKeyInput, runTool, withToolIdempotency, type McpContext } from './context.js';
-import { INBOX_NOTE_SEPARATOR, LOOK_ALIKE_ITEM, RECORDS_ARE_DATA, STATEMENT_LINES, findLookAlikes, type LookAlike } from './read-tools.js';
+import { INBOX_NOTE_SEPARATOR, LOOK_ALIKE_ITEM, RECORDS_ARE_DATA, STATEMENT_LINES, findLookAlikes, numbersGiven, numbersInput, type LookAlike } from './read-tools.js';
 
 /**
  * MUT-436: the write tools. `add_expense` takes a required `destination` with no default, so the agent must ask the
@@ -154,6 +154,7 @@ export function registerWriteTools(server: McpServer, ctx: McpContext, options: 
         categoryId: z.string().uuid().optional().describe('Profile destination only (list_categories).'),
         customerId: z.string().uuid().optional().describe('Profile destination only, when the person says it is for a client (list_clients).'),
         projectId: z.string().uuid().optional().describe('Profile destination only.'),
+        numbers: numbersInput,
         notDuplicateOf: notDuplicateOfInput,
         idempotencyKey: idempotencyKeyInput,
       },
@@ -163,8 +164,10 @@ export function registerWriteTools(server: McpServer, ctx: McpContext, options: 
     (args) =>
       runTool(ctx, 'add_expense', WRITE_OUTPUT, async () => {
         // notDuplicateOf is the person's answer, not the request: it stays out of the fingerprint so the retry reuses the key.
-        const { destination, idempotencyKey, notDuplicateOf = [], ...fields } = args;
-        const meaning = { destination, idempotencyKey, ...fields };
+        const { destination, idempotencyKey, notDuplicateOf = [], numbers, ...fields } = args;
+        // MUT-2764: read for the look-alike check only; an expense gets its numbers from the receipt attached to it.
+        const printed = numbersGiven(numbers);
+        const meaning = { destination, idempotencyKey, ...fields, ...(numbers ? { numbers } : {}) };
         if (destination.kind === 'inbox') {
           const personal = personalInboxRefusal(ctx);
           if (personal) throw personal;
@@ -178,7 +181,7 @@ export function registerWriteTools(server: McpServer, ctx: McpContext, options: 
             if (note.length > NOTE_MAX) throw new ApiError('VALIDATION_FAILED', `vendor, title and notes together exceed ${NOTE_MAX} characters for an inbox note`, { field: 'notes' });
             const amountMinor = parseInboxAmount(fields.amount, fields.currency as Currency);
             const occurredOn = inboxDate(fields.occurredOn, ctx.now());
-            await assertNoLookAlikes(ctx, { amountMinor, currency: fields.currency, occurredOn, vendor: fields.vendor }, notDuplicateOf);
+            await assertNoLookAlikes(ctx, { amountMinor, currency: fields.currency, occurredOn, vendor: fields.vendor, numbers: printed }, notDuplicateOf);
             await assertUnderWriteCap(ctx, options.writeCap);
             const entry = await ctx.store.inboxEntries.create(
               { userId, kind: 'EXPENSE', amountMinor, currency: fields.currency, occurredOn, note: note || null, captureSource: CAPTURE_SOURCE_MCP },
@@ -196,7 +199,7 @@ export function registerWriteTools(server: McpServer, ctx: McpContext, options: 
         await agentWriteGate(ctx.gateStore, organization, now, ctx.billingGate);
         return guardedWrite(ctx, { kind: 'profile', organizationId: organization.id }, 'add_expense', meaning, async () => {
           const prepared = await prepareExpenseCreate(ctx.store, organization.id, userId, todayFor(organization, now), { ...fields, currency: fields.currency as Currency, captureSource: CAPTURE_SOURCE_MCP });
-          await assertNoLookAlikes(ctx, { amountMinor: prepared.amountMinor, currency: prepared.currency, occurredOn: prepared.occurredOn, vendor: fields.vendor }, notDuplicateOf);
+          await assertNoLookAlikes(ctx, { amountMinor: prepared.amountMinor, currency: prepared.currency, occurredOn: prepared.occurredOn, vendor: fields.vendor, numbers: printed }, notDuplicateOf);
           await assertUnderWriteCap(ctx, options.writeCap);
           // MUT-254: after the check, so a matched answer never leaves a vendor behind.
           // MUT-2236 (ADR-708): it waits To review for the person; Confirm applies their approval rule then (MUT-307 §5.1).

@@ -103794,7 +103794,7 @@ export interface components {
              */
             confidence: "EXACT" | "SUGGESTED";
             action: components["schemas"]["BooksCheckAction"];
-            /** @description Ids and field values the action needs. */
+            /** @description Ids and field values the action needs. Since 1.685.0-mut2764, R2 and R6 may add `sameNumber` and `sameNumberKind` (the number the two documents carry) and `relation` `invoice_receipt` (an invoice and the receipt that pays it). */
             actionArgs: {
                 [key: string]: string | number | string[] | unknown;
             };
@@ -105826,6 +105826,20 @@ export interface components {
             };
             /** @description MUT-1799: on a credit note, the number of the invoice it corrects, as printed. Used only to suggest a match. */
             referencedNumber?: {
+                value: string;
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
+                confidence: number;
+            };
+            /** @description MUT-2764: the order's number as printed, apart from the document's own. Since 1.685.0-mut2764. */
+            orderNumber?: {
+                value: string;
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
+                confidence: number;
+            };
+            /** @description MUT-2764: the payment's confirmation, reference or transaction number as printed. Since 1.685.0-mut2764. */
+            paymentNumber?: {
                 value: string;
                 /** @enum {string} */
                 source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
@@ -113099,6 +113113,11 @@ export interface components {
             /** Format: date */
             occurredOn: string;
             vendor: string | null;
+            /** @description Since 1.685.0-mut2764: the number the line’s receipt and the entry both carry, with its kind (INVOICE, RECEIPT, CREDIT_NOTE, ORDER, PAYMENT, DOCUMENT). */
+            sameNumber?: {
+                kind: string;
+                value: string;
+            };
         };
         /** @description What the person chose; it wins over the suggestion. Null: they have not. */
         StatementChoice: {

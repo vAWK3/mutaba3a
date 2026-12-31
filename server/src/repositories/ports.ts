@@ -8184,6 +8184,10 @@ export interface ReceiptSuggestion {
   time?: SuggestedField<string> | undefined;
   /** MUT-1059: the receipt's or invoice's own number as printed. */
   documentNumber?: SuggestedField<string> | undefined;
+  /** MUT-2764: the order's number where the document prints one, apart from its own. */
+  orderNumber?: SuggestedField<string> | undefined;
+  /** MUT-2764: the payment's confirmation, reference or transaction number. */
+  paymentNumber?: SuggestedField<string> | undefined;
   /** MUT-1421: what kind of document it is (a `ReceiptDocumentKind`); only a confident reading is kept, never OTHER. */
   documentKind?: SuggestedField<Exclude<ReceiptDocumentKind, 'OTHER'>> | undefined;
   /** MUT-1799: on a credit note, the number of the invoice it corrects as printed («בגין חשבונית מס' 12345»); used only to suggest a match. */
@@ -8591,7 +8595,19 @@ export interface BellReceipt {
   unknownAt: Date | null;
 }
 
+/** MUT-2764: the reading of one live READY receipt that sits on a live expense. */
+export interface ExpensePaperRead {
+  organizationId: string;
+  expenseId: string;
+  documentKind: ReceiptDocumentKind | null;
+  suggested: ReceiptSuggestion | null;
+}
+
 export interface ExpenseReceiptRepository {
+  /** MUT-2764: what was read on the papers of these expenses, in these profiles only. */
+  papersOnExpenses(organizationIds: readonly string[], expenseIds: readonly string[]): Promise<ExpensePaperRead[]>;
+  /** MUT-2764: the papers on expenses that carry one of `keys` (`numberKeys`), in these profiles only, newest first. */
+  papersCarrying(organizationIds: readonly string[], keys: readonly string[]): Promise<ExpensePaperRead[]>;
   /** Created with a placeholder key; the caller derives the real key from the id and `setKey`s it (as M6). */
   create(input: CreateExpenseReceiptInput, at: Date): Promise<ExpenseReceiptRecord>;
   setKey(organizationId: string, id: string, storageKey: string): Promise<ExpenseReceiptRecord | null>;
@@ -12012,6 +12028,8 @@ export interface BooksCheckSiblingFilter {
   hashes: readonly string[];
   /** Minor units; the engine narrows to (currency, amount) itself. */
   amounts: readonly bigint[];
+  /** MUT-2764: expenses to read whatever their amount (their papers carry one of the profile's numbers), same window. */
+  expenseIds?: readonly string[];
   bounds: Pick<BooksCheckSnapshotBounds, 'expensesFrom' | 'receiptsCreatedSince'>;
 }
 

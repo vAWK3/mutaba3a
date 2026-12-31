@@ -252,6 +252,29 @@ describe('Confirm and Undo (MUT-1391)', () => {
   });
 });
 
+describe('a line’s receipt and the books by their numbers (MUT-2764)', () => {
+  it('links the expense whose paper carries the number of the line’s receipt, in any of the person’s profiles', async () => {
+    const { h, p, office, bearer, attachments } = await setup();
+    const field = { value: '47820', source: 'ocr' as const, confidence: 0.95 };
+    const filed = await expense(h, p, office, { vendor: 'Static Sites', amount: '74.00', occurredOn: '2026-10-21' });
+    const paper = await h.store.expenseReceipts.create({ organizationId: office, expenseId: filed, filename: 'i.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2026-10-21', uploadedByUserId: p.userId, requestId: 'req', suggested: { readerVersion: 't', documentNumber: field } }, new Date());
+    await h.store.expenseReceipts.complete(office, paper.id, new Date());
+
+    const bytes = new TextEncoder().encode('%PDF-1.4\n%%EOF');
+    const started = await tool(h, bearer, 'start_receipt_upload', { profileId: p.personalId, target: { kind: 'to_review' }, filename: 'r.pdf', mimeType: 'application/pdf', sizeBytes: bytes.length, idempotencyKey: key() });
+    const receipt = (await h.store.expenseReceipts.getById(p.personalId, started.receiptId))!;
+    await attachments.write(receipt.storageKey, bytes, 'application/pdf');
+    await tool(h, bearer, 'complete_receipt_upload', { profileId: p.personalId, receiptId: started.receiptId });
+    // The reading, as the reader would have left it (nothing is read in this harness).
+    const stored = (h.store as unknown as { expReceipts: Map<string, { suggested: unknown }> }).expReceipts.get(started.receiptId)!;
+    stored.suggested = { readerVersion: 't', documentNumber: field };
+
+    const out = await send(h, bearer, [line('Static Sites', '270.00', { receiptUploadId: started.receiptId })]);
+    const doc = await read(await getRead(h, on(p, office), out.reviewId));
+    expect(doc.reading.transactions[0]).toMatchObject({ suggestion: { choice: 'LINK', link: { kind: 'expense', id: filed } }, matches: [{ sameNumber: { kind: 'DOCUMENT', value: '47820' } }] });
+  });
+});
+
 describe('expiry and the push (MUT-1391)', () => {
   const at = (h: Harness, iso: string) => h.setNow(new Date(iso));
 

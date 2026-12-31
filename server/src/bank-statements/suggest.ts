@@ -1,3 +1,4 @@
+import type { DocumentNumber } from '../expenses/identifiers.js';
 import { createHash } from 'node:crypto';
 import { chequeWindow } from '../books-check/reconcile.js';
 import { daysBetween, isIsoDate, type IsoDate } from '../dates.js';
@@ -65,6 +66,8 @@ export interface RowMatch {
   daysApart: number;
   reasons: MatchReason[];
   vendorMatch: VendorMatch;
+  /** MUT-2764: the number both documents carry, when one decided. */
+  sameNumber?: { kind: string; value: string };
   occurredOn: IsoDate;
   /** The expense's or receipt's vendor; a payment's client. */
   vendor: string | null;
@@ -114,9 +117,13 @@ export interface SuggestCandidate {
   occurredOn: IsoDate;
   vendor: string | null;
   categoryId: string | null;
+  /** MUT-2764: what is printed on its papers. */
+  numbers?: DocumentNumber[];
 }
 
 export interface SuggestContext {
+  /** MUT-2764: row key → the numbers on the receipt the line came with. A bank row's own reference is not one. */
+  rowNumbers?: ReadonlyMap<string, DocumentNumber[]>;
   /** SHA-256 of a row key → the earlier statement it came from. */
   priorKeys: ReadonlyMap<string, { statementMonth: string }>;
   /** The last four digits of the profile's other accounts (earlier uploads). */
@@ -240,6 +247,7 @@ function matchesOf(rows: Array<{ item: SuggestCandidate; match: MatchResult }>):
     vendorMatch: match.vendorMatch,
     occurredOn: item.occurredOn,
     vendor: item.vendor,
+    ...(match.sameNumber ? { sameNumber: { kind: match.sameNumber.kind, value: match.sameNumber.value } } : {}),
   }));
 }
 
@@ -388,7 +396,7 @@ function suggestRow(row: RowInput, kind: StatementKind, accountTail: string | nu
   }
 
   if (row.direction === -1) {
-    const ranked = rankedLinks({ amountMinor: row.amountMinor, currency: row.currency, occurredOn: row.date as IsoDate, vendor: row.description }, context, taken.receipts);
+    const ranked = rankedLinks({ amountMinor: row.amountMinor, currency: row.currency, occurredOn: row.date as IsoDate, vendor: row.description, numbers: context.rowNumbers?.get(row.rowKey) }, context, taken.receipts);
     const best = ranked[0];
     if (best) {
       if (isReceipt(best.item)) taken.receipts.add(best.item.id);

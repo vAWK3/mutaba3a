@@ -1,3 +1,13 @@
+## 2026-12-31 - A document's own numbers in Books check, first part (MUT-2764, ADR-824, contract 1.685.0-mut2764)
+
+- Order and payment confirmation numbers are read from printed text (he/ar/en) into the receipt's reading (`orderNumber`, `paymentNumber`); no migration.
+- Books check: two expenses whose documents carry one number are raised whatever the amount, currency or date (`sameNumber`, `sameNumberKind`); numbers of one kind that differ are neither raised (R6) nor grouped (R2).
+- The Claude connector's look-alike search takes the numbers a document prints, looks them up whatever the amount or date in every profile the person can open (naming it), and says `relation: invoice_receipt` or `credit_note`. No migration.
+- A statement line that came with its receipt is matched by that receipt's numbers; a bank row's own reference is never one. Books check across profiles (R8) raises one number whatever the amount and date, and not two that differ.
+- Held back: the AI reader returning `orderNumber` and `paymentNumber`, until a measured run.
+- Bench: `server/scripts/bench-document-numbers.ts`, 30 invented he, ar and en samples: everything read was right; document numbers found 67% (he, en) and 80% (ar), order numbers in en 50%, the rest 100%.
+- A receipt that arrives (uploaded, shared or by email) and carries the number of a paper already on an expense is offered onto that expense, whatever the amount, currency or date (R2; suggested, never in Fix all, when the totals differ). A number the vendor prints on bills of different totals in one currency decides nothing. A credit note is never offered as another paper of a purchase. R2 and R6 say `relation: invoice_receipt` for an invoice and its receipt. Books check engine version 12.
+
 ## 2026-12-31 - Allocation numbers added after issuing; Original, Copy or Certified copy on a download (MUT-2799, MUT-2800, ADR-823)
 - Why: a number requested by hand had nowhere to be kept, nothing said which documents lacked one, and the zip handed the same kept original to every download without recording it.
 - Changed: `GET /v1/issued-documents/without-allocation`, `POST /v1/issued-documents/download-check`, `POST /v1/issued-documents/{id}/allocation-number`; `mark` on the copy and zip requests; every zip file is a recorded copy and there is never a second original; a zip that breaks off owes its originals again. Portal: Income filter and list, Add number, the notice before Download and Send, the choice on Download. Rules in `server/src/jurisdictions/il/after-issue.ts`. Contract 1.674.0-mut2799.

@@ -15,6 +15,8 @@ import { prismaBusinessTeams } from './prisma-business-teams.js';
 import { confirmedAtCreation } from '../billing-details/records.js';
 import { lockBillingCountryTx, prismaBillingDetails } from './prisma-billing-details.js';
 import { prismaBusinessSetup } from './prisma-business-setup.js';
+import { carriesNumber } from '../expenses/identifiers.js';
+import type { ExpensePaperRead } from './ports.js';
 import type { BarmajiyatIdentityRecord, BarmajiyatIdentityRepository, IdentityProof, PendingIdentityLink } from './ports.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, periodLockApplies, watermarkAfterReopen } from '../close/period.js';
 import type { StatementScheduleReadRecord, ContactImportRepository } from './ports.js';
@@ -8071,6 +8073,32 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       return pickFirstReceipts(rows.flatMap((r) => (r.expenseId ? [{ id: r.id, expenseId: r.expenseId, documentKind: r.documentKind as ReceiptDocumentKind | null }] : [])));
     },
+    papersOnExpenses: async (organizationIds, expenseIds) => {
+      if (organizationIds.length === 0 || expenseIds.length === 0) return [];
+      const rows = await this.prisma.expenseReceipt.findMany({
+        where: { organizationId: { in: [...organizationIds] }, expenseId: { in: [...expenseIds] }, status: 'READY', deletedAt: null, expense: { is: { deletedAt: null } } },
+        select: { organizationId: true, expenseId: true, documentKind: true, suggested: true },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      });
+      return rows.map(toExpensePaperRead);
+    },
+    papersCarrying: async (organizationIds, keys) => {
+      // The database narrows by the digits (Arabic and full-width ones read as 0-9); `carriesNumber` decides. No index
+      // of its own: it reads the receipts of these profiles, by (organizationId, …).
+      const patterns = keys.map((k) => k.replace(/\D/g, '')).filter(Boolean).map((digits) => `%${digits}`);
+      if (organizationIds.length === 0 || patterns.length === 0) return [];
+      const rows = await this.prisma.$queryRaw<PaperRow[]>`
+        SELECT r."organizationId", r."expenseId", r."documentKind", r."suggested"
+        FROM "expense_receipts" r JOIN "expenses" e ON e."id" = r."expenseId" AND e."deletedAt" IS NULL
+        WHERE r."organizationId" = ANY(${[...organizationIds]}::uuid[]) AND r."status" = 'READY' AND r."deletedAt" IS NULL
+          AND EXISTS (
+            SELECT 1 FROM unnest(ARRAY[r."suggested"->'documentNumber'->>'value', r."suggested"->'referencedNumber'->>'value', r."suggested"->'orderNumber'->>'value', r."suggested"->'paymentNumber'->>'value']) AS n(value)
+            WHERE regexp_replace(translate(n.value, '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹０１２３４５６７８９', '012345678901234567890123456789'), '[^0-9]', '', 'g') LIKE ANY(${patterns}::text[])
+          )
+        ORDER BY r."createdAt" DESC, r."id"`;
+      const wanted = new Set(keys);
+      return rows.map(toExpensePaperRead).filter((p) => carriesNumber(p.suggested, wanted));
+    },
     countReadyByExpenseIds: async (organizationIds, expenseIds) => {
       if (expenseIds.length === 0) return new Map();
       const groups = await this.prisma.expenseReceipt.groupBy({
@@ -10440,6 +10468,12 @@ export function toExpenseReceipt(row: Prisma.ExpenseReceiptGetPayload<object>): 
     readIdentifiers: row.readIdentifiers as unknown as ReadIdentifiers | null,
     aiRecheck: row.aiRecheck as unknown as AiRecheck | null,
   };
+}
+
+type PaperRow = { organizationId: string; expenseId: string | null; documentKind: string | null; suggested: unknown };
+
+function toExpensePaperRead(row: PaperRow): ExpensePaperRead {
+  return { organizationId: row.organizationId, expenseId: row.expenseId!, documentKind: row.documentKind as ReceiptDocumentKind | null, suggested: (row.suggested ?? null) as ReceiptSuggestion | null };
 }
 
 function toExpenseReceiptOrNull(row: Prisma.ExpenseReceiptGetPayload<object> | null): ExpenseReceiptRecord | null {

@@ -774,6 +774,9 @@ export const STORE_ACCESS: StoreAccess = {
     softDelete: { write: 'expenses' },
     // MUT-270: counts for the entries feed, across the person's own profiles (the route resolves them from memberships).
     countReadyByExpenseIds: { read: 'expenses' },
+    // MUT-2764: the numbers on the papers of the profiles a look-alike search covers.
+    papersOnExpenses: { read: 'expenses' },
+    papersCarrying: { read: 'expenses' },
     // MUT-314: a period's receipts, for the report's file names and the receipts zip.
     listReadyByExpenseIds: { read: 'expenses' },
     // MUT-1664: the receipt each list row shows.
@@ -2071,6 +2074,8 @@ export const AGENT_STORE_METHODS: ReadonlySet<string> = new Set([
   'inboxEntries.getById',
   'inboxEntries.fileAsExpense',
   'expenseReceipts.countReadyByExpenseIds',
+  'expenseReceipts.papersOnExpenses',
+  'expenseReceipts.papersCarrying',
   // MUT-1391: send_for_review and list_reviews: the person's own reviews and what their profiles' books say about the lines.
   'bankStatementReads.createAgentReview',
   'bankStatementReads.listAgentReviews',

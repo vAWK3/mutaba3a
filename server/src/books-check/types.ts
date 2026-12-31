@@ -1,3 +1,4 @@
+import type { DocumentNumber } from '../expenses/identifiers.js';
 import type { ReceiptDocumentKind } from '../repositories/ports.js';
 import type { IsoDate } from '../dates.js';
 import type { LedgerFacts } from '../general-ledger/audit.js';
@@ -9,7 +10,7 @@ import type { VatAtRisk } from '../expenses/vat-at-risk.js';
  */
 
 /** Bump when a rule changes what it finds: a new version re-emits findings; dismissals hold while the fingerprint does. */
-export const ENGINE_VERSION = 11;
+export const ENGINE_VERSION = 12;
 
 /** R8 is MUT-1364's (copies across the person's own profiles, ADR-502); R9 is MUT-1409's (the business type is missing). */
 export const RULES = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R19', 'R20', 'R21', 'R22', 'R23', 'R24', 'R25', 'R26', 'R27'] as const;
@@ -132,6 +133,8 @@ export interface SnapReceipt {
   vendorName: string | null;
   registrationNo: string | null;
   documentNumber: string | null;
+  /** MUT-2764: every number the reading holds, by kind. */
+  numbers?: readonly DocumentNumber[];
   vatMinor: bigint | null;
   vatRateBasisPoints: number | null;
   /** MUT-1421: the stored kind (reader or person); null = never read. */
@@ -302,6 +305,8 @@ export interface SnapSibling {
   profileId: string;
   receipts: SnapReceipt[];
   expenses: SnapExpense[];
+  /** MUT-2764: what is printed on the papers of those expenses. */
+  papers?: Array<Pick<SnapReceipt, 'expenseId' | 'numbers'>>;
 }
 
 export interface Snapshot {

@@ -329,6 +329,31 @@ export function describeLedgerStoreExpensesContract(name: string, makeStore: () 
       expect(removed!.removedReceipts.map((r) => r.id).sort()).toEqual([kept.id, half.id].sort());
       expect(await store.expenseReceipts.getById(w.a.id, kept.id)).toBeNull();
     });
+    it('MUT-2764: reads the numbers on expenses’ papers, by number or by expense, only in the profiles asked', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const mine = await store.expenses.create(w.expense(), at(0));
+      const theirs = await store.expenses.create({ ...w.expense(), organizationId: w.b.id }, at(0));
+      const paper = async (organizationId: string, expenseId: string, suggested: Record<string, unknown>, minute: number) => {
+        const r = await store.expenseReceipts.create({ organizationId, expenseId, filename: 'r.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2026-10-11', uploadedByUserId: w.user.id, requestId: 'req', suggested: { readerVersion: 't', ...suggested } }, at(minute));
+        await store.expenseReceipts.complete(organizationId, r.id, at(minute));
+        return r;
+      };
+      const field = (value: string) => ({ value, source: 'ocr', confidence: 0.9 });
+      await paper(w.a.id, mine.id, { documentNumber: field('INV-2026/0042'), paymentNumber: field('٨٨٠٠١٤') }, 1);
+      await paper(w.b.id, theirs.id, { orderNumber: field('2026-0042') }, 2);
+      const gone = await paper(w.a.id, mine.id, { documentNumber: field('99999') }, 3);
+      await store.expenseReceipts.softDelete(w.a.id, gone.id, at(4));
+
+      const ids = async (orgs: string[], keys: string[]) => (await store.expenseReceipts.papersCarrying(orgs, keys)).map((p) => p.expenseId);
+      expect(await ids([w.a.id], ['20260042'])).toEqual([mine.id]);
+      expect(await ids([w.a.id, w.b.id], ['20260042'])).toEqual([theirs.id, mine.id]);
+      expect(await ids([w.a.id], ['880014'])).toEqual([mine.id]);
+      expect(await ids([w.a.id], ['99999'])).toEqual([]);
+      expect(await ids([w.a.id], ['0042'])).toEqual([]);
+      expect(await ids([], ['20260042'])).toEqual([]);
+      expect((await store.expenseReceipts.papersOnExpenses([w.a.id], [mine.id, theirs.id])).map((p) => [p.expenseId, p.suggested?.documentNumber?.value])).toEqual([[mine.id, 'INV-2026/0042']]);
+    });
     it('MUT-437: filters by exact amount, so a look-alike read returns same-currency, same-amount rows only', async () => {
       const store = await makeStore();
       const w = await world(store);
