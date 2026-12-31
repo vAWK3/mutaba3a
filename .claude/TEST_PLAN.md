@@ -1,3 +1,6 @@
+## 2026-12-31 - Outdated QA flows and the sign-out race
+- Release-QA, stubbed: 8 updated `portal` flows pass; `usage-analytics.sign-out-resets` 10 of 10. `documents-list.search-sort-month`, `.side-panel`, `.empty` and `guides.invoice-from-issued-and-setup` fail for the earlier reason (MUT-2539).
+
 ## Release switches in QA (2026-12-31)
 - Live `portal-selfservice`: signup and confirm-prompt flows with CORE_INVOICING on; an accountant office's owner is asked on Home once.
 - BARMAJIYAT_REQUIRED stays false in the local stack; `portal/barmajiyat-door` (stubbed) and server `routes-barmajiyat-door` cover it, the real sign-in is checked by hand on the live site.

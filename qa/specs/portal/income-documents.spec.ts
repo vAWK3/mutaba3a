@@ -79,14 +79,15 @@ test('A client page lists the client income documents with their state word', { 
   });
 });
 
-test('A profile without business_terms keeps Owed, Received and the documents table', { tag: '@portal.income-documents.documents-personal-unchanged' }, async ({ page, step }) => {
-  const api = world(DOCS, { extraFeatures: [] });
-  await step('Open Income on a profile where the server does not name business_terms', async () => {
-    await api.open(page, `${INCOME}?view=documents`, 'en');
+// ADR-763 (MUT-2539): every business that issues here has the one list; Personal keeps its Owed and Received views.
+test('A Personal profile keeps Owed and Received, not the business list', { tag: '@portal.income-documents.documents-personal-unchanged' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Personal'), type: 'PERSONAL', personalDefault: true }] });
+  await step('Open Income on a Personal profile', async () => {
+    await api.open(page, INCOME, 'en');
     await expect(page.getByRole('tab', { name: 'Owed' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Received' })).toBeVisible();
-    await expect(page.getByTestId('income-document-row')).toHaveCount(0);
-    await expect(page.getByTestId('issued-row').first()).toBeVisible();
+    await expect(page.getByTestId('income-row')).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'To issue' })).toHaveCount(0);
   });
 });
 

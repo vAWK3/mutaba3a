@@ -4,6 +4,10 @@
 - Order: the phone needs the four codes first (installed builds skip or fail on them, ADR-816). One `make release server` (the portal ships inside it), then the website.
 - Files: server/src/{money,fx-rates,fx-history}.ts, general-ledger/fx.ts, receipts/extract/currency.ts, bank-statements/tokens.ts, statements/pdf/labels.ts; src/{lib/utils.ts,hosted/format/currencies.ts}; docs/analytics/events.json
 
+## 2026-12-31 - Outdated QA flows brought up to what is live; the sign-out count flow no longer races
+- QA only. 8 flows follow the named change: one Income and Expenses list (ADR-763), the Projects tab (ADR-475), You cannot be hidden (ADR-775). Four documents flows stay failing: sorting, previous/next, the empty drawing and "How to issue" are not on the new Income list, live too.
+- `qa/support/you.ts`: openYou no longer reloads a settings list still drawing, which sent the page's counts after the sign-out click.
+
 ## 2026-12-31 - QA runs with the next release's switches: CORE_INVOICING on, payments closed
 - Why: flows are recorded the way they will be published (ADR-785, ADR-811).
 - Changed (QA only; production.tfvars untouched): `server/.env.next-release-flags` has CORE_INVOICING=true; BILLING_DETAILS_DUE unset unless a run gives it; PAYMENTS_OPEN false in the live-API env and in the stubs' GET /v1/billing (QA_PAYMENTS_OPEN=true opens them). Live flows make businesses with billing details; new flow `accountant-desk.office-billing-prompt`.

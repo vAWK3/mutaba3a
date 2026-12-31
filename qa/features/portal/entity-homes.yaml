@@ -35,12 +35,12 @@ features:
       - The card appears in the list; removed accounts sit behind "Removed (n)"
       - The card's page shows this month's spending and the expenses paid with it, with Edit
   - id: client-matters
-    title: A client with matters has a Matters tab; a matter opens read-only with its money and entries
+    title: A client’s Projects tab lists their projects; one opens its own page
     tier: secondary
-    tickets: [MUT-2253]
+    tickets: [MUT-2253, MUT-1457]
     steps:
-      - Open a Malafat-linked client with a matter, Matters tab
-      - Choose a matter
+      - Open a client with two projects, Projects tab
+      - Choose a project
     expect:
-      - Each matter shows what is outstanding and what was received
-      - The drawer shows Agreed, the entries, "Managed in Malafat", and no edit action
+      - Both projects are listed
+      - The project’s own page opens

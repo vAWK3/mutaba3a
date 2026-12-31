@@ -125,13 +125,13 @@ features:
       - The page is right to left, says فواتير الموردين and علينا, and has no horizontal overflow
   # 2026-11-29: Claude Design's art and motion (.claude/designs/mut-309-motion-notes.md)
   - id: empty-art
-    title: The empty Bills list shows its scene, the nuqta dropping in
+    title: To pay with no bills shows the bills scene, the nuqta dropping in
     tier: secondary
-    tickets: [MUT-309]
+    tickets: [MUT-309, MUT-2539]
     steps:
-      - Open Spent › Bills on a firm profile with no bills
+      - Open Expenses, To pay, on a firm profile with no bills
     expect:
-      - The bills-empty scene sits above "No bills yet" and Add bill
+      - The bills-empty scene sits above "Nothing here." and Add bill is in the header
   - id: paid-moment
     title: Paying what is left turns the pill to Paid and shows the paid spot once
     tier: secondary
