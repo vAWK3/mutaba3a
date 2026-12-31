@@ -38,10 +38,8 @@ const DAY_S = 24 * 60 * 60;
 
 async function openBilling(page: import('@playwright/test').Page, personalId: string) {
   await page.goto(`/p/${personalId}`);
-  // MUT-1577: Billing is the one row of Settings › Plan (was a row on You › Account)
+  // MUT-2620: the Plan row of Settings opens Billing itself
   await openYou(page, 'plan');
-  // the page's banner has its own Billing button, so the row is picked by its class
-  await page.locator('button.hp-you-row').filter({ hasText: /^(Billing|الاشتراك)/ }).click();
   return page.getByRole('dialog', { name: /^Billing$|^الاشتراك$/ });
 }
 
@@ -85,7 +83,8 @@ test('Subscribe to Pro in shekels from Israel on Starter, pay with a test card, 
     await expect(page.getByText(/39\.00/).first()).toBeVisible();
   });
   // Payment goes through Stripe's API below (its page blocks automated payment, TD-201), so the page is read, not typed in
-  await step('Stripe’s page sells MTB3A Pro at ₪39.00 a month, with no 18% VAT', async () => {
+  // The caption is burned into the page, so it must not contain what the step looks for.
+  await step('Stripe’s page sells MTB3A Pro at ₪39.00 a month, with no VAT added', async () => {
     await expect(page.getByText(/MTB3A Pro/).first()).toBeVisible();
     await expect(page.getByText('₪39.00').first()).toBeVisible();
     await expect(page.getByText(/18%|46\.02/)).toHaveCount(0);
