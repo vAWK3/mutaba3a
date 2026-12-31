@@ -59,6 +59,12 @@ the plan and a client that office staff don't manage are never read, shown or co
 
 Confirming a VAT period inside the client's book is MUT-2543; D2 opens today's period drawer.
 
+## One thing, counted once (MUT-2767)
+
+The total leaves out rows another group already holds: a Books check finding about something in To review, To issue, To attach,
+Needs receipt or Bills; a Needs receipt row that also waits for approval or, for statement income, in To attach. Each group keeps
+its own count. `GET /v1/waiting/{to_issue|to_attach|needs_receipt}` reads one of those whole.
+
 ## Left out, and why
 
 - **Delivery notes not invoiced** (in the design). Nothing stored links an invoice to a delivery note, so the server cannot

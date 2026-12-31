@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useRouterState } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
@@ -19,6 +19,7 @@ import { useOnline } from '../../data/useOnline';
 import { useProfile, useWriteGate } from '../../session/me';
 import { PageHeader } from '../views/shared';
 import { PageExpenseDrawer } from '../../components/PageExpenseDrawer';
+import { focusHead, type Bulk } from '../waiting/WaitingSections';
 import { AgentExpenses } from './AgentExpenses';
 import { ReviewDrawer } from './ReviewDrawer';
 import { ReviewRow } from './ReviewRow';
@@ -53,11 +54,11 @@ export function ReviewInline({ open, setOpen }: { open: string | undefined; setO
 }
 
 /** MUT-2542: To review as Waiting for you's Check part: its kinds, rows and drawer, under that page's own header. */
-export function ReviewPart({ view, open, setView, setOpen }: { view: ReviewView; open: string | undefined; setView: (view: ReviewView) => void; setOpen: (id: string | undefined) => void }) {
-  return <ReviewBody view={view} open={open} setView={setView} setOpen={setOpen} part />;
+export function ReviewPart({ view, open, setView, setOpen, head }: { view: ReviewView; open: string | undefined; setView: (view: ReviewView) => void; setOpen: (id: string | undefined) => void; head: (bulk: Bulk | null) => ReactNode }) {
+  return <ReviewBody view={view} open={open} setView={setView} setOpen={setOpen} part head={head} />;
 }
 
-function ReviewBody({ view, open, setView, setOpen, embedded, part }: { view: ReviewView; open: string | undefined; setView: (view: ReviewView) => void; setOpen: (id: string | undefined) => void; embedded?: boolean; part?: boolean }) {
+function ReviewBody({ view, open, setView, setOpen, embedded, part, head }: { view: ReviewView; open: string | undefined; setView: (view: ReviewView) => void; setOpen: (id: string | undefined) => void; embedded?: boolean; part?: boolean; head?: (bulk: Bulk | null) => ReactNode }) {
   const profile = useProfile();
   const { t } = useLanguage();
   const tp = useTp();
@@ -105,7 +106,23 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part }: { view: Re
     alsoInSeen.current = alsoInOpenId;
     void trackPortal('review_also_in_opened', { place: 'drawer' });
   }, [alsoInOpenId]);
-  const chosen = items.filter((i) => selected.has(i.id) && isConfirmable(i));
+  const clean = items.filter(isConfirmable);
+  const chosen = clean.filter((i) => selected.has(i.id));
+  // MUT-2767: Select all takes every clean one, so the pages not read yet are read first
+  const [reading, setReading] = useState(false);
+  const selectAll = async () => {
+    if (clean.length > 0 && chosen.length === clean.length && !list.hasNextPage) return setSelected(new Set());
+    setReading(true);
+    let all = items;
+    for (let more = list.hasNextPage; more; ) {
+      const page = await list.fetchNextPage();
+      if (page.isError) break;
+      all = page.data ?? all;
+      more = page.hasNextPage;
+    }
+    setReading(false);
+    setSelected(new Set(all.filter((i) => isConfirmable(i) && !held.has(i.id)).map((i) => i.id)));
+  };
 
   const settle = (results: Array<{ status: string }>) => {
     const ok = results.filter((r) => r.status === 'confirmed').length;
@@ -114,7 +131,7 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part }: { view: Re
     const parts = [ok > 0 ? tp('hosted.review.confirmed', ok) : null, refused > 0 ? tp('hosted.review.refused', refused) : null].filter(Boolean).join(' · ');
     if (parts) showToast(parts, refused > 0 ? undefined : { tone: 'info' });
   };
-  const confirmItems = (rows: ReviewItem[]) => {
+  const confirmItems = (rows: ReviewItem[], after?: () => void) => {
     // The drawer walks on after Confirm: to the next item (or the previous when this was the last), or closes with none left.
     const opening = open !== undefined && rows.some((r) => r.id === open);
     const next = opening ? afterConfirm(items, open) : null;
@@ -129,6 +146,7 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part }: { view: Re
           if (result?.status === 'confirmed') void trackPortal('review_item_confirmed', { source: eventSource(row), kind: eventKind(row), direction: lower(row.direction === 'UNKNOWN' ? 'out' : row.direction), changed_kind: false, changed_direction: false, bulk: rows.length > 1 });
         }
         setSelected(new Set());
+        after?.();
       },
       onError: () => showToast(t('hosted.review.failed')),
     });
@@ -282,8 +300,26 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part }: { view: Re
         />
       )}
       {editing && <PageExpenseDrawer profile={profile} expenseId={editing} onClose={() => setEditing(null)} />}
+      {head?.(
+        writable && clean.length > 0
+          ? {
+              all: clean.length,
+              more: list.hasNextPage,
+              selected: chosen.length,
+              state: chosen.length === 0 ? 'none' : chosen.length === clean.length && !list.hasNextPage ? 'all' : 'some',
+              onAll: () => void selectAll(),
+              onClear: () => {
+                setSelected(new Set());
+                focusHead();
+              },
+              action: tp('hosted.review.confirmN', chosen.length),
+              onAct: () => confirmItems(chosen, focusHead),
+              busy: busy || reading,
+            }
+          : null,
+      )}
       {!embedded && <SegmentedTabs<ReviewView> label={t('hosted.review.views.label')} options={chips} value={view} onChange={setView} />}
-      {chosen.length > 0 && (
+      {!head && chosen.length > 0 && (
         <div className="hp-review-bulk">
           <Button onClick={() => confirmItems(chosen)} disabled={busy}>
             {tp('hosted.review.confirmN', chosen.length)}

@@ -121,9 +121,12 @@ export function ToConfirmGroup({ profile, writable, opened }: { profile: HostedP
   if (!writable || rows.length === 0) return null;
   return (
     <section data-group="confirm" data-testid="to-confirm">
-      <h3 className="hp-cheque-group-title">
-        {t('hosted.cheques.toConfirm.title')} · {rows.length}
-      </h3>
+      {/* Under Waiting for you the section's own heading names it */}
+      {!opened && (
+        <h3 className="hp-cheque-group-title">
+          {t('hosted.cheques.toConfirm.title')} · {rows.length}
+        </h3>
+      )}
       <HostedTable label={t('hosted.cheques.toConfirm.title')} columns={columns} rows={rows} rowKey={(row) => row.id} />
       {open && <ConfirmChequeDrawer key={open.id} profile={profile} intake={open} writable={writable} onClose={() => setOpen(null)} />}
     </section>

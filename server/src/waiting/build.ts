@@ -16,9 +16,10 @@ const ORDER = new Map(WAITING_SOURCES.map((id, i) => [id, i]));
 export async function buildWaiting<Ctx extends { now: Date }>(ctx: Ctx, sources: readonly WaitingSource<Ctx>[], deps: WaitingDeps = {}): Promise<WaitingPayload> {
   const open = sources.filter((s) => s.open(ctx));
   const results = await Promise.all(
-    open.map(async (source): Promise<WaitingGroup | null> => {
+    open.map(async (source): Promise<{ group: WaitingGroup; elsewhere: number } | null> => {
       try {
-        return { source: source.id, filter: source.filter, ...(await withBudget(source.find(ctx), deps.budgetMs ?? SOURCE_BUDGET_MS)) };
+        const { elsewhere = 0, ...rest } = await withBudget(source.find(ctx), deps.budgetMs ?? SOURCE_BUDGET_MS);
+        return { group: { source: source.id, filter: source.filter, ...rest }, elsewhere };
       } catch (err) {
         deps.onSourceFailed?.(source.id, err instanceof SourceTimeout ? 'timeout' : 'error', err);
         return null;
@@ -26,6 +27,8 @@ export async function buildWaiting<Ctx extends { now: Date }>(ctx: Ctx, sources:
     }),
   );
   const failed = open.filter((_, i) => results[i] === null).map((s) => ({ source: s.id, filter: s.filter }));
-  const groups = results.filter((g): g is WaitingGroup => g !== null && g.count > 0).sort((a, b) => ORDER.get(a.source)! - ORDER.get(b.source)!);
-  return { status: failed.length > 0 ? 'partial' : 'ok', failed, total: groups.reduce((sum, g) => sum + g.count, 0), groups, generatedAt: ctx.now.toISOString() };
+  const stand = results.filter((r): r is { group: WaitingGroup; elsewhere: number } => r !== null && r.group.count > 0);
+  const total = stand.reduce((sum, r) => sum + Math.max(0, r.group.count - r.elsewhere), 0);
+  const groups = stand.map((r) => r.group).sort((a, b) => ORDER.get(a.source)! - ORDER.get(b.source)!);
+  return { status: failed.length > 0 ? 'partial' : 'ok', failed, total, groups, generatedAt: ctx.now.toISOString() };
 }

@@ -13,6 +13,9 @@ export type WaitingGroup = Waiting['groups'][number];
 export type WaitingItem = Schemas['WaitingItem'];
 export type WaitingSource = WaitingGroup['source'];
 
+/** MUT-2767: To issue, To attach or Needs receipt, whole. */
+export type WaitingSection = Schemas['WaitingSection'];
+
 const STALE_MS = 15_000;
 
 /** The last part of both keys: what a finished write looks for. */
@@ -27,6 +30,13 @@ export function useWaitingOn(): boolean {
 
 export function useWaitingList(profileId: string, enabled = true) {
   return useQuery({ queryKey: waitingKey(profileId), queryFn: ({ signal }) => api.waiting(profileId, signal), enabled, staleTime: STALE_MS });
+}
+
+/** Under the list's own key, so whatever re-reads the list re-reads the open section too. */
+export const waitingSectionKey = (profileId: string, source: WaitingSection['source']) => [...waitingKey(profileId), 'section', source] as const;
+
+export function useWaitingSection(profileId: string, source: WaitingSection['source'] | null) {
+  return useQuery({ queryKey: waitingSectionKey(profileId, source ?? 'to_issue'), queryFn: ({ signal }) => api.waitingSection(profileId, source ?? 'to_issue', signal), enabled: source !== null, staleTime: STALE_MS });
 }
 
 /** Null where the server has accountant access off (404). */

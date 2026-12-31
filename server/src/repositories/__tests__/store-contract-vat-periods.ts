@@ -91,7 +91,7 @@ export function describeLedgerStoreVatPeriodContract(name: string, makeStore: ()
     it('MUT-603: period counts, unsorted, overdue clients and the newest phone session, without amounts', async () => {
       const store = await makeStore();
       const { organizationId, ownerId } = await client(store);
-      expect(await store.reminders.periodCounts(organizationId, [{ startDate: '2026-11-01', endDate: '2026-11-30' }])).toEqual([{ expenses: 0, withReceipt: 0 }]);
+      expect(await store.reminders.periodCounts(organizationId, [{ startDate: '2026-11-01', endDate: '2026-11-30' }])).toEqual([{ expenses: 0, withReceipt: 0, waived: 0 }]);
       expect(await store.reminders.unsortedCount(ownerId)).toBe(0);
       expect(await store.reminders.overdueCustomerCount(organizationId, '2026-11-28')).toBe(0);
       expect(await store.reminders.latestDeviceSessionId(ownerId, at(3))).toBeNull();

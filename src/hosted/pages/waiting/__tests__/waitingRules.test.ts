@@ -32,6 +32,10 @@ describe('the address', () => {
     expect(parseWaitingPage({ filter: 'check', view: 'income', item: `receipt:${ORG_A}` })).toEqual({ filter: 'check', view: 'income', item: `receipt:${ORG_A}` });
     expect(parseWaitingPage({ filter: 'vat', item: '<script>' })).toEqual({});
     expect(parseDeskWaiting({ filter: 'vat' })).toEqual({ filter: 'vat' });
+    expect(parseWaitingPage({ section: 'to_issue' })).toEqual({ section: 'to_issue' });
+    expect(parseWaitingPage({ section: 'review', view: 'income' })).toEqual({ section: 'review', view: 'income' });
+    expect(parseWaitingPage({ section: 'To issue<' })).toEqual({});
+    expect(parseDeskWaiting({ section: 'vat_missing' })).toEqual({ section: 'vat_missing' });
   });
 });
 
@@ -76,9 +80,9 @@ describe('where a row opens', () => {
 describe('Home’s doors', () => {
   it('leads each list to its filter and leaves every other address alone', () => {
     const p = `/p/${ORG_A}`;
-    expect(waitingDoor({ to: `${p}/expenses/bills` })).toEqual({ to: `${p}/waiting`, search: { filter: 'pay' } });
-    expect(waitingDoor({ to: `${p}/documents/to-issue` })).toEqual({ to: `${p}/waiting`, search: { filter: 'documents' } });
-    expect(waitingDoor({ to: `${p}/review`, search: { view: 'income' } })).toEqual({ to: `${p}/waiting`, search: { filter: 'check', view: 'income' } });
+    expect(waitingDoor({ to: `${p}/expenses/bills` })).toEqual({ to: `${p}/waiting`, search: { filter: 'pay', section: 'bill' } });
+    expect(waitingDoor({ to: `${p}/documents/to-issue` })).toEqual({ to: `${p}/waiting`, search: { filter: 'documents', section: 'to_issue' } });
+    expect(waitingDoor({ to: `${p}/review`, search: { view: 'income' } })).toEqual({ to: `${p}/waiting`, search: { filter: 'check', section: 'review', view: 'income' } });
     expect(waitingDoor({ to: `${p}/firm/close` })).toEqual({ to: `${p}/firm/close`, search: undefined });
     expect(waitingDoor({ to: p })).toEqual({ to: p, search: undefined });
   });

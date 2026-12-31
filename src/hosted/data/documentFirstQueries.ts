@@ -86,6 +86,20 @@ export function useWaiveNeedsMonth(profileId: string) {
   });
 }
 
+/** MUT-2767: chosen Needs receipt rows marked Without receipt, one or up to 500 together; answers the ids for the undo. */
+export function useWaiveReceipts(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (ids: string[]): Promise<{ ids: string[] }> => {
+      const [only] = ids;
+      if (only === undefined || ids.length > 1) return api.waiveReceipts(profileId, ids);
+      await api.setReceiptWaived(profileId, only, true);
+      return { ids };
+    },
+    onSettled: () => refreshAfterMark(queryClient, profileId),
+  });
+}
+
 /** The undo of the month mark, and a bucket row's Needs a receipt: the mark comes off these ids. */
 export function useUnwaiveReceipts(profileId: string) {
   const queryClient = useQueryClient();

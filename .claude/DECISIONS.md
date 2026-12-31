@@ -591,6 +591,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-809 | The tax on our own price is a layer per country, off until a setting switches it on (MUT-2740; amends ADR-286 d2, ADR-288 d4, ADR-290 d1, d3 and d4, ADR-160 point 1, ADR-786 d4), 2026-12-29 | Accepted (Basel, 2026-12-29). Built, off. Number re-checked at merge. | 2026-12-29 |
 | ADR-810 | No MTB3A without a Barmajiyat account: one compulsory step at the door, behind a switch, phones from a build (amends ADR-720, ADR-782, ADR-800), 2026-12-30 | Accepted (Basel, 2026-12-30: "nobody should have access to any malafat/mtb3a/mthool/makhzan service unless they are prompted to create a barmajiyat identity fi… | 2026-12-30 |
 | ADR-811 | Payments are closed by one switch, in front of every other one (amends ADR-288), 2026-12-30 | Accepted (Basel, 2026-12-30: "no cards and no payment until we have a stable release for good"). Built, closed. Number re-checked at merge. | 2026-12-30 |
+| ADR-812 | Waiting for you is a list of sections beside the open one, and rows are marked together (extends ADR-758; amends MUT-307's DR11), 2026-12-31 | Accepted (Basel, 2026-12-31: layout B; no reason stored; old items count; Not for invoice allowed unless a country says no; Select all leaves out the older gro… | 2026-12-31 |
 <!-- index:end -->
 
 ---
@@ -14139,6 +14140,24 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 10. `billing:tax-remove` takes our rate off subscriptions sold with it where the country is off, from the next charge. A schedule is sent back whole or not touched. It changes only the exact list somebody read (`--list`), and only when its setting is the server's.
 
 **Consequences.** Decision 5 means an engine account in Israel gains the tax on its next charge after switch-on; `docs/operations/billing-tax.md` says to tell them first. Keeping the old tax there would need a tax field on the engine's subscriptions. A country where Barmajiyat registers later needs a layer: Stripe Tax won't pick it up. Subscriptions sold with automatic tax on keep it until a change of plan; the script counts them.
+
+## ADR-812: Waiting for you is a list of sections beside the open one, and rows are marked together (extends ADR-758; amends MUT-307's DR11), 2026-12-31
+
+**Status:** Accepted (Basel, 2026-12-31: layout B; no reason stored; old items count; Not for invoice allowed unless a country says no; Select all leaves out the older group). Built on `feature/mut-2767-waiting-sections`. Number re-checked at merge.
+
+**Context.** Sections were small headings over boxed rows, a Latin name started on the wrong side of an Arabic page, and a list of old papers could only be cleared one by one.
+
+**Decision.**
+1. The page lists its sections in one order (a day or a person waiting, then approve and check, then documents, Books check last) and opens one. The address holds it (`section`); one that isn't there opens the first. The accountant's desk uses the same parts and marks nothing.
+2. `GET /v1/waiting/{source}` reads `to_issue`, `to_attach` or `needs_receipt` whole: up to 500 of the last 12 months, and the older ones apart. `GET /v1/waiting` stays at 50 a group.
+3. `POST /v1/expenses/needs-receipt/waive` marks chosen expenses, at most 500, all or nothing; a refusal names the id. Not for invoice uses MUT-660's bulk mark. Neither stores a reason. Every mark has one Undo.
+4. Without receipt asks for the number above 20. Not for invoice on ticked rows always asks; on one row it acts at once.
+5. Whether income may be marked Not for invoice is the country pack's (`issuing.notForInvoiceAllowed`); bringing one back always works.
+6. `total` counts each thing once: a source says how many of its rows another group already holds (`elsewhere`, never sent). A group's own count stays its rows.
+7. An expense marked Without receipt isn't a missing receipt anywhere the period is counted, the accountant's number included.
+
+**Override log.**
+- **MUT-307 DR11 (no bulk approve):** Waiting for you approves ticked expenses, one request each, no Undo as today. The page without the sidebar is unchanged.
 
 ## ADR-811: Payments are closed by one switch, in front of every other one (amends ADR-288), 2026-12-30
 

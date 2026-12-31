@@ -15,6 +15,7 @@ const approved: ApprovedReceiptFields = { occurredOn: '2026-12-05', amountMinor:
 
 // Customers
 write('customers.create', ({ s, org }) => s.customers.create({ organizationId: org, name: 'New', email: null, phone: null, notes: null }, at(20)));
+read('customers.namesOf', ({ s, org, w }) => s.customers.namesOf(org, [w.customer.id]));
 read('customers.getById', ({ s, org, w }) => s.customers.getById(org, w.customer.id));
 read('customers.list', ({ s, org }) => s.customers.list(org, { q: MARK }, PAGE));
 write('customers.update', ({ s, org, w }) => s.customers.update(org, w.customer.id, w.customer.version, { name: 'Changed' }, at(20)));
@@ -138,6 +139,7 @@ read('expenses.needsReceiptIds', ({ s, org }) => s.expenses.needsReceiptIds(org,
 read('expenses.needsReceiptTotals', ({ s, org }) => s.expenses.needsReceiptTotals([org]));
 read('expenses.withoutReceiptSummaries', ({ s, org }) => s.expenses.withoutReceiptSummaries([org]));
 read('expenses.withoutReceiptItems', ({ s, org }) => s.expenses.withoutReceiptItems(org, PAGE));
+write('expenses.waiveReceipts', ({ s, org, w }) => s.expenses.waiveReceipts(org, [w.bareExpense.id], at(20)), undefined, (w) => [w.bareExpense.id]);
 write('expenses.unwaiveReceipts', ({ s, org, w }) => s.expenses.unwaiveReceipts(org, [w.waivedExpense.id], at(20)));
 write('expenses.setPaidWith', ({ s, org, w }) => s.expenses.setPaidWith(org, w.expense.id, w.expense.version, 'CASH', at(20)));
 read('expenses.lastPaymentForVendor', ({ s, org, w }) => s.expenses.lastPaymentForVendor(org, w.vendor.id));
