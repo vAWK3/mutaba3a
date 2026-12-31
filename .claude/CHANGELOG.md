@@ -1,3 +1,8 @@
+## 2026-12-31 - The QA flow for deleting several To-review files is retired (MUT-2814)
+- Why: with To review on, the files are not in the Receipts gallery, and bulk delete there was dropped (Basel, 2026-12-27).
+- Changed (QA only): `portal.receipts.selection-delete` and its spec removed. No code removed: the gallery's To-review filter and its Delete still work where the server has REVIEW_INBOX off.
+- Files: qa/features/portal/receipts.yaml, qa/specs/portal/receipts.spec.ts.
+
 ## 2026-12-31 - A rejected expense reads Rejected in the Expenses list, not Paid (MUT-2822)
 - Why: the mark was given only to a row with no document, and only with "Show without document" on; every other rejected expense read Paid.
 - Changed (portal only): the row's state is the existing Rejected mark, with or without a document. Totals unchanged: rejected expenses are not in "spent" (the server counts approved ones only).
