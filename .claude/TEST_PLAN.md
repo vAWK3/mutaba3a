@@ -1,3 +1,7 @@
+## MUT-2690 (2026-12-31): the client's side of a document request
+- `components/asked/__tests__/asked.test.tsx`: the drawer, the code, a failed sending under one key, read-only, decline, signer, Arabic, Home's section.
+- Flow `portal.document-requests.answer` (`qa/specs/portal/document-requests-answer.spec.ts`, stub `AskedStub`). Not covered: a real PNG/HEIC conversion, a real signing tab.
+
 ## 2026-12-31 - Outdated QA flows and the sign-out race
 - Release-QA, stubbed: 8 updated `portal` flows pass; `usage-analytics.sign-out-resets` 10 of 10. `documents-list.search-sort-month`, `.side-panel`, `.empty` and `guides.invoice-from-issued-and-setup` fail for the earlier reason (MUT-2539).
 

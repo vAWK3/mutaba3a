@@ -596,6 +596,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-815 | On a connected firm the connection and the person's role decide, not who owns the money (MUT-1894; amends ADR-662 d7, ADR-367, ADR-369), 2026-12-31 | Accepted (Basel, 2026-12-31). Built, behind the per-firm switch (`moneyOwnerMtb3aAt`), which stays off. Number re-checked at merge. | 2026-12-31 |
 | ADR-816 | GBP, EGP, LBP and KWD; three of them have no exchange rate (MUT-2421; narrows ADR-166), 2026-12-31 | Accepted (Basel approved MUT-2421, 2026-12-31). The handling of a missing rate is the builder's and waits for Basel. | 2026-12-31 |
 | ADR-821 | The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31 | Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31). | 2026-12-31 |
+| ADR-826 | The client's side of a document request on the website (MUT-2690; extends ADR-817), 2026-12-31 |  | 2026-12-31 |
 <!-- index:end -->
 
 ---
@@ -14100,6 +14101,12 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 10. **The logo is set here too** (MUT-2731, Basel, 2026-12-29): the raw file, through the one logo upload, with no confirmation, as MTB3A's own screen asks none. Its version is the stored upload's id. The signature and the stamp stay view only.
 
 **Consequences.** Mthool has to send its HR managers before they can use the page. The flag stays off until Barmajiyat's side of the page is live. A member of an operator-made firm who does not own it reads it as a bookkeeper does.
+
+## ADR-826: The client's side of a document request on the website (MUT-2690; extends ADR-817), 2026-12-31
+- The drawer is `?asked=<id>`, a shell overlay over the open profile's pages, for owners only. No new switch: the server answers 404 while CLIENT_ANSWERS is off, and Home's section shows only with `document_requests` in `/v1/me`.
+- Home › Your accountant reads `GET /v1/document-requests`, not the Home payload's `openDocumentRequests`: the payload is refused off a business Home, and the section stands on all three Homes.
+- The portal now gets the bell and Waiting for you rows without naming `requests` in `X-Mutaba3a-Notices`; an older phone still has to.
+- A sending keeps its files and Idempotency-Key in the drawer's memory until the server takes it; closing the drawer drops them. The signing address is opened in a tab made by the press and never kept.
 
 ## ADR-815: On a connected firm the connection and the person's role decide, not who owns the money (MUT-1894; amends ADR-662 d7, ADR-367, ADR-369), 2026-12-31
 

@@ -12,6 +12,9 @@ paths:
   - server/src/routes/own-document-requests.ts
   - server/src/routes/document-request-batches.ts
   - server/src/routes/signature-requests.ts
+  - src/hosted/components/asked/**
+  - src/hosted/data/asked*.ts
+  - src/hosted/pages/home/YourAccountant.tsx
 features:
   - id: ask-email
     title: Ask a client for documents by email, with a saved document and a new one
@@ -78,3 +81,15 @@ features:
     expect:
       - The drawer says the month is used up and when the next one starts, with no form and no button
       - The earlier request opens as before
+  - id: answer
+    title: The client answers a request on the website, with the emailed code, and can decline
+    tier: secondary
+    tickets: [MUT-2690]
+    steps:
+      - Open the request from Home, Your accountant
+      - Choose files, confirm it's you with the emailed code, try a failed sending again
+      - Open it on a small phone in Arabic, go Back, then decline with a reason
+    expect:
+      - Nothing is sent twice, and each document says where it stands
+      - Back returns to the page under the request
+      - A declined request says so

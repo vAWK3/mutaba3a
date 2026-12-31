@@ -1,3 +1,9 @@
+## 2026-12-31 - The client answers an accountant's document request on the website (MUT-2690; ADR-826, API 1.681.0)
+- Why: a request could be answered on the accountant's link or the phone only.
+- Website: the request over any page (`?asked=`), the emailed code before an office's first answer, decline, read-only, and Home › Your accountant.
+- Changed (API, behaviour): the portal gets the bell and Waiting for you rows of document requests.
+- Off until CLIENT_ANSWERS is on. Signing is built and stays off. No migration.
+
 ## 2026-12-31 - Tax withheld at source on a payment already recorded: server (MUT-2763, API 1.669.0)
 - Why: a payment recorded at what reached the bank could not be told afterwards that part of it was withheld.
 - Changed (API, additive): `withholding` on correct and its preview; left out it stays, null removes it, and an amount it no longer fits in is refused. New `PUT /v1/payments/{paymentId}/withholding` for a person, on a payment they may reverse: the whole amount and the withheld part, on the same entries. A payment with an issued receipt is refused (HAS_DOCUMENT).

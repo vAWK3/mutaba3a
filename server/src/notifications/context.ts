@@ -37,13 +37,13 @@ export type ClientNotices = Pick<NotificationContext, 'approvalNotices' | 'joinN
 
 /**
  * MUT-2525 (ADR-767), MUT-2528, MUT-2519, MUT-2523, MUT-2575: a phone (X-App-Platform) from before it can word a bell row would light its dot for nothing,
- * so it gets the row only once it names it in `X-Mutaba3a-Notices` (`approvals`, `joined`, `taken`, `invoices`, `money`, `requests`, `hours`). The portal always does,
- * but for `requests`: it has no page for them before MUT-2690, so it says nothing of them (MUT-1851).
+ * so it gets the row only once it names it in `X-Mutaba3a-Notices` (`approvals`, `joined`, `taken`, `invoices`, `money`, `requests`, `hours`). The portal always does
+ * (document requests since MUT-2690, which gave it their page).
  */
 export function clientNotices(header: (name: string) => string | undefined): ClientNotices {
   const portal = !header('x-app-platform');
   const named = namedNotices(header);
-  return { approvalNotices: portal || named.has('approvals'), joinNotices: portal || named.has('joined'), takenNotices: portal || named.has('taken'), invoiceNotices: portal || named.has('invoices'), moneyNotices: portal || named.has('money'), requestNotices: named.has('requests'), hoursNotices: portal || named.has('hours') };
+  return { approvalNotices: portal || named.has('approvals'), joinNotices: portal || named.has('joined'), takenNotices: portal || named.has('taken'), invoiceNotices: portal || named.has('invoices'), moneyNotices: portal || named.has('money'), requestNotices: portal || named.has('requests'), hoursNotices: portal || named.has('hours') };
 }
 
 /** What the client names in `X-Mutaba3a-Notices`. MUT-2514: `channels` on `POST /v1/push-devices` = it has the Android channels. */

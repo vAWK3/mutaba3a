@@ -123,3 +123,59 @@ export const arrived = (): StubRequest => ({
     { id: uid(6), documentType: 'bank_confirmation', name: null, status: 'SUBMITTED', current: null, added: false },
   ],
 });
+
+/**
+ * MUT-2690: the client's side (server routes own-document-requests.ts): the same stand-in seen by the business that was
+ * asked. The first answer to the office is refused until the emailed code (MAKHZAN_CODE) is given; a sending can be
+ * made to fail once. Plug into ClientBooksApi with `businessProfile`, `features: ['document_requests']`.
+ */
+export class AskedStub {
+  confirmed = false;
+  failNext = false;
+  declined = false;
+  readonly sent: string[] = [];
+  constructor(readonly documents: { id: string; documentType: string; status: 'PENDING' | 'SUBMITTED' | 'REJECTED'; rejectReason?: string }[], readonly id = uid(2)) {}
+
+  private view() {
+    const left = this.documents.filter((d) => d.status !== 'SUBMITTED').length;
+    return {
+      id: this.id, officeName: 'Hanna Accounting', status: this.declined ? 'DECLINED' : left === 0 ? 'COMPLETED' : 'PENDING', dueOn: '2099-01-15', overdue: false, createdAt: '2026-12-20T09:00:00.000Z', toSign: false, signer: null, signerIsYou: false, fresh: true,
+      documents: this.documents.map((d) => ({ id: d.id, kind: 'UPLOAD', documentType: d.documentType, name: null, status: d.status, rejectReason: d.rejectReason ?? null, problem: null, checking: d.status === 'SUBMITTED', submission: 1, tooLate: false })),
+    };
+  }
+
+  handle = (method: string, path: string, _url: URL, body: Record<string, unknown> | null) => {
+    if (path === '/v1/document-requests') return json({ requests: [this.view()] });
+    const base = `/v1/document-requests/${this.id}`;
+    if (!path.startsWith(base)) return null;
+    const rest = path.slice(base.length).split('/').filter(Boolean);
+    const refused = (status: number, details: unknown, code = 'CONFLICT') => json({ error: { code, message: code, details, requestId: 'qa' } }, status);
+    if (rest.length === 0) return json(this.view());
+    if (rest.join('/') === 'confirmation/code') return json({ confirmed: false, email: 'r•••@example.test', minutes: 10 });
+    if (rest[0] === 'confirmation') {
+      if (body?.code !== MAKHZAN_CODE) return refused(422, { reason: 'CODE_WRONG', triesLeft: 4 }, 'VALIDATION_FAILED');
+      this.confirmed = true;
+      return json({ confirmed: true });
+    }
+    if (method !== 'POST') return null;
+    if (!this.confirmed) return refused(409, { reason: 'CONFIRM_FIRST', ways: ['EMAIL_CODE'], email: 'r•••@example.test' });
+    if (rest[0] === 'decline') {
+      this.declined = true;
+      return json(this.view());
+    }
+    if (this.failNext) {
+      this.failNext = false;
+      return refused(503, { reason: 'MAKHZAN_BUSY' }, 'SERVICE_UNAVAILABLE');
+    }
+    const document = this.documents.find((d) => d.id === rest[1])!;
+    document.status = 'SUBMITTED';
+    delete document.rejectReason;
+    this.sent.push(document.id);
+    return json(this.view());
+  };
+}
+
+export const askedDocuments = () => [
+  { id: uid(21), documentType: 'id_card', status: 'PENDING' as const },
+  { id: uid(22), documentType: 'bank_confirmation', status: 'REJECTED' as const, rejectReason: 'Not readable' },
+];

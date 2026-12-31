@@ -1,3 +1,7 @@
+## AskedDrawer, YourAccountant (MUT-2690, ADR-826)
+- `src/hosted/components/asked/`: `AskedDrawer({ profile, requestId, onClose })`, `useAskedAnswers` (send, retry, decline, resume after the code), `useCodeStep`, `ChooseFile`, `SignAction`.
+- `pages/home/YourAccountant.tsx`: Home's section; `data/askedRules.ts`: states, counts, file checks and PNG/HEIC to JPEG.
+
 ## Billing tax layers (MUT-2740, ADR-809)
 - `server/src/billing/jurisdictions/index.ts`: `billingTaxes(codes)` (`live(country)`, `list()`, `known(country)`), `NO_BILLING_TAXES`, `BILLING_TAX_LAYERS`, `parseBillingTaxJurisdictions`, `isRateOf`. A country is `<cc>/index.ts`. For our own prices only; a customer's invoice VAT is `server/src/jurisdictions/`.
 - `server/src/scripts/billing-tax-check.ts`: `taxCheck(layer, facts)`, the read-only list before a switch.

@@ -32,6 +32,7 @@ import { MarkSection } from './MarkSection';
 import { NextOffer, WaitingFilters, WaitingRow, WaitingStates } from './WaitingParts';
 import { PlainSection, SectionHead, WaitingSections } from './WaitingSections';
 import { clearOpened, noteOpened, useOffer } from './nextOffer';
+import { rememberAskedFrom } from '../../data/askedDoor';
 import { OWN_PART, chipsOf, doorOf, filterKeyOf, groupPageOf } from './waitingRules';
 import { isMarkSource, openSection, sectionsOf } from './sectionRules';
 import { offers } from '../../data/jurisdiction';
@@ -118,6 +119,7 @@ function WaitingBody({ profile, search, setSearch }: { profile: HostedProfile; s
     const door = doorOf(group.source, item, profile.id);
     if (door.at === 'page') return;
     if (door.at === 'here') return go({ ...(filter ? { filter } : {}), section: group.source, item: item.id });
+    if (door.search.asked) rememberAskedFrom(door.search.asked, 'waiting');
     if (door.search.thread) return conversations.openThread(door.search.thread, 'list');
     void navigate({ to: '.', search: (prev: Raw) => ({ ...clearOverlay(prev), ...door.search }) } as never);
   };

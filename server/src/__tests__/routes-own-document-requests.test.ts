@@ -714,8 +714,8 @@ describe('telling the owners (MUT-2687)', () => {
     // A phone from before it can word the row gets none, and no dot.
     expect(await bell(w, w.owner, PHONE)).toEqual([]);
     expect(await dot(w, w.owner, PHONE)).toBe(false);
-    // Nor does the portal, which has no page for it before MUT-2690.
-    expect([await bell(w, w.owner, {}), await dot(w, w.owner, {})]).toEqual([[], false]);
+    // MUT-2690: the portal has its page, so it gets the row without naming anything.
+    expect([(await bell(w, w.owner, {})).map((i) => i.id), await dot(w, w.owner, {})]).toEqual([[`document_request:${id}`], true]);
     const staff = await memberOf(w, 'BOOKKEEPER');
     expect(await bell(w, staff)).toEqual([]);
     const readOne = (who: Person) => w.h.app.request(`/v1/me/notifications/${encodeURIComponent(`document_request:${id}`)}/read`, { method: 'POST', headers: { ...who.auth, ...KNOWS } });
@@ -744,8 +744,8 @@ describe('telling the owners (MUT-2687)', () => {
     const waiting = async (who = w.owner, profileId = w.profileId) => (await read(await w.h.app.request('/v1/waiting', { headers: { ...who.on(profileId), ...PHONE } }))).groups.find((g: Loose) => g.source === 'document_request');
     expect(await home()).toMatchObject({ latest: null, openDocumentRequests: [{ requestId: id, officeName: 'Hadi Office', dueOn: '2026-11-20', overdue: false, waiting: 1, toSign: false }] });
     expect(await waiting()).toMatchObject({ filter: 'DOCUMENTS', count: 1, items: [{ id: `document_request:${id}`, action: 'OPEN', opens: { kind: 'DOCUMENT_REQUEST', id, params: { kind: 'UPLOAD' } }, party: 'Hadi Office', dueOn: '2026-11-20', count: 1 }] });
-    // The portal has no page for the row before MUT-2690.
-    expect(JSON.stringify(await read(await w.h.app.request('/v1/waiting', { headers: w.owner.on(w.profileId) })))).not.toContain('document_request');
+    // MUT-2690: the portal shows it too.
+    expect(JSON.stringify(await read(await w.h.app.request('/v1/waiting', { headers: w.owner.on(w.profileId) })))).toContain(`document_request:${id}`);
     const staff = await memberOf(w, 'BOOKKEEPER');
     expect([await home(staff), await waiting(staff)]).toEqual([null, undefined]);
     w.makhzan.toSign(theirs(w), 1);
