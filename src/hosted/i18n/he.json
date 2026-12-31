@@ -3237,6 +3237,7 @@
       "deleted": "נמחק",
       "deleteReceipt": "למחוק את הקבלה?",
       "openRecord": "פתיחת {kind}: {vendor}, {amount}, {date}",
+      "compare": { "after": "אחרי השמירה", "deleted": "תימחק", "keepPicture": "השארת התמונה", "inclVat": "כולל מע״מ {amount}", "closeReceipt": "סגירת הקבלה" },
       "ask": { "copy": "להשאיר אחת", "match": "צירוף כל קבלה להוצאה שלה", "unfiled": "רישום או צירוף", "noreceipt": "הוספת מה שחסר", "profiles": "להשאיר בפרופיל אחד", "paywith": "לציין איך שולם", "detail": "תיקון הפרטים" }
     },
     "linkedDocs": {

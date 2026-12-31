@@ -469,6 +469,9 @@ export type BooksCheckLatest = Schemas['BooksCheckLatest'];
 export type BooksCheckWindow = Schemas['BooksCheckWindow'];
 export type BooksCheckRun = Schemas['BooksCheckRun'];
 export type BooksCheckFinding = Schemas['BooksCheckFinding'];
+/** MUT-2819: what the side-by-side comparison of a finding draws, and the choices it saves. */
+export type BooksCheckComparison = Schemas['BooksCheckComparison'];
+export type ResolveBooksCheckFindingRequest = Schemas['ResolveBooksCheckFindingRequest'];
 export type BooksCheckRule = Schemas['BooksCheckRule'];
 export type ReceiptCheck = Schemas['ReceiptCheck'];
 export type BooksCheckSubjects = Schemas['BooksCheckSubjects'];
@@ -1909,6 +1912,9 @@ export const api = {
     request<BooksCheckBatch>('GET', `/v1/books-check/batches/${encodeURIComponent(batchId)}`, { profileId, signal }),
   booksCheckApply: (profileId: string, findingId: string, idempotencyKey: string, body?: { expenseId: string } | { keepIn: 'here' | 'other' } | { excludeReceiptIds: string[] }) =>
     request<BooksCheckApplied>('POST', `/v1/books-check/findings/${encodeURIComponent(findingId)}/apply`, { profileId, idempotencyKey, ...(body ? { body } : {}) }),
+  /** MUT-2819: every choice of one comparison, saved together or not at all. */
+  booksCheckResolve: (profileId: string, findingId: string, body: ResolveBooksCheckFindingRequest, idempotencyKey: string) =>
+    request<Schemas['BooksCheckResolved']>('POST', `/v1/books-check/findings/${encodeURIComponent(findingId)}/resolve`, { profileId, body, idempotencyKey }),
   booksCheckDismiss: (profileId: string, findingId: string, idempotencyKey: string) =>
     request<{ finding: BooksCheckFinding }>('POST', `/v1/books-check/findings/${encodeURIComponent(findingId)}/dismiss`, { profileId, idempotencyKey }),
   booksCheckRestore: (profileId: string, findingId: string, idempotencyKey: string) =>

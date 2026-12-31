@@ -2,6 +2,10 @@
 - Why: a number requested by hand had nowhere to be kept, nothing said which documents lacked one, and the zip handed the same kept original to every download without recording it.
 - Changed: `GET /v1/issued-documents/without-allocation`, `POST /v1/issued-documents/download-check`, `POST /v1/issued-documents/{id}/allocation-number`; `mark` on the copy and zip requests; every zip file is a recorded copy and there is never a second original; a zip that breaks off owes its originals again. Portal: Income filter and list, Add number, the notice before Download and Send, the choice on Download. Rules in `server/src/jurisdictions/il/after-issue.ts`. Contract 1.674.0-mut2799.
 - Order: apply migration `20261231200000_mut2800_certified_copies` (additive) and deploy the API before the portal. Phone: MUT-2801.
+## 2026-12-31 - Books check: choose what to keep, side by side, website (MUT-2819, ADR-818)
+- Changed: an expense and its receipt, two expenses that look the same, and two documents of one payment open side by side: the pictures, one choice for each detail that differs, the expense's note, and "After saving". One save, one Undo. Three documents or more, and an older server, keep the pane as it was.
+- An amount from a statement, a closed month and an expense a bill payment posted are shown and locked.
+- Files: src/hosted/data/{comparisonRules,booksCheckQueries}.ts, src/hosted/pages/check/{ComparePane,ComparePictures,BooksCheck}.tsx, booksCheck.css, src/hosted/api/{client,schema.d}.ts, i18n, qa portal/books-check (`compare`).
 
 ## 2026-12-31 - The accountant who asked hears once that a request is answered, server and portal (MUT-2696, ADR-817)
 - Why: nobody heard that a client had sent everything, or had declined.
