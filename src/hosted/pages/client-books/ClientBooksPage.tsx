@@ -663,12 +663,12 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
           <>
             {row.client && row.state !== 'ended' && !needsPlan(row.client) ? (
               <Link to="/client-books/$profileId" params={{ profileId: row.client.profileId }} aria-label={t('hosted.clientBooks.open', { profile: row.name })}>
-                <Lit on={matchOf.get(row.key) === 'name'}>
+                <Lit on={searched && matchOf.get(row.key) === 'name'}>
                   <bdi dir="auto">{row.name}</bdi>
                 </Lit>
               </Link>
             ) : (
-              <Lit on={matchOf.get(row.key) === 'name'}>
+              <Lit on={searched && matchOf.get(row.key) === 'name'}>
                 <bdi dir="auto">{row.name}</bdi>
               </Lit>
             )}

@@ -315,7 +315,7 @@ export class ClientBooksApi {
 
   private profiles(): StubProfile[] {
     const own: StubProfile = this.options.businessProfile ? office(OFFICE_A, 'Sami Khoury') : { ...office(OFFICE_A, 'Sami Khoury'), type: 'PERSONAL' };
-    return this.office ? [own, { ...office(OFFICE_PROFILE, this.officeName), firm: true, accountantOffice: true, role: this.office.role }] : [own];
+    return this.office ? [own, { ...office(OFFICE_PROFILE, this.officeName), firm: true, accountantOffice: true, role: this.office.role, owned: this.office.role === 'OWNER' }] : [own];
   }
 
   private me(language: 'en' | 'ar' | 'he') {

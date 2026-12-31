@@ -51,6 +51,13 @@ afterEach(() => {
 const rowsOf = () => within(screen.getByRole('table', { name: 'Client books' })).getAllByRole('row');
 
 describe('the desk search', () => {
+  it('lights nothing while nothing is searched', async () => {
+    portal('/client-books');
+    const table = await screen.findByRole('table', { name: 'Client books' });
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(table.querySelectorAll('mark.hp-desk-hit')).toHaveLength(0);
+  });
+
   it('uses the new placeholder only where the server has the flag, and finds a client by its number', async () => {
     const { user } = portal('/client-books');
     await screen.findByRole('table', { name: 'Client books' });

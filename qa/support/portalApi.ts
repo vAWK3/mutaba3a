@@ -2859,6 +2859,7 @@ export class FakeApi {
         this.payments.filter(
           (p) =>
             (!q('status') || p.status === q('status')) &&
+            (!q('receivableId') || p.allocations.some((a) => a.receivableId === q('receivableId'))) &&
             (!q('customerId') || p.customerId === q('customerId')) &&
             (!q('projectId') || (p as { projectId?: string | null }).projectId === q('projectId')) &&
             (!q('origin') || p.origin === q('origin')) &&

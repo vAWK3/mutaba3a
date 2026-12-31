@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
 import { useLanguage, useT } from '../../lib/i18n/core';
+import { useTp } from '../../lib/i18n/plural';
 import type { HostedProfile, Me, OwnerInvite, ProfileOwner } from '../api/client';
 import { trackPortal } from '../analytics/portalAnalytics';
 import { ownerActions, ownerLabel, ownersSectionVisible } from '../data/profileRules';
@@ -54,10 +55,13 @@ export interface ProfileOwnersSectionProps {
   onLeaveConfirmChange: (open: boolean) => void;
   /** On the profile page the pane's own title is the heading; this one stays for focus and the region name (MUT-1657). */
   quietHeading?: boolean;
+  /** MUT-1551: on an accountant office, how many clients each person manages; owners are listed here, not as members. */
+  clientCounts?: Map<string, number> | null;
 }
 
-export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveConfirmChange, quietHeading = false }: ProfileOwnersSectionProps) {
+export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveConfirmChange, quietHeading = false, clientCounts }: ProfileOwnersSectionProps) {
   const t = useT();
+  const tp = useTp();
   const support = useSupportDrawers();
   const { language } = useLanguage();
   const ids = useId();
@@ -281,9 +285,9 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
 
   return (
     <section className="hp-owners" aria-labelledby={`${ids}-heading`}>
-      <h3 id={`${ids}-heading`} ref={headingRef} tabIndex={-1} className={quietHeading ? 'sr-only' : 'form-label'}>
+      <h2 id={`${ids}-heading`} ref={headingRef} tabIndex={-1} className={quietHeading ? 'sr-only' : 'form-label'}>
         {t('hosted.profiles.owners.title')}
-      </h3>
+      </h2>
       {banner && <ProfileBanner banner={banner} />}
       {offer && (
         <div className="hp-confirm hp-owner-takeover" role="group" aria-labelledby={`${ids}-takeover`}>
@@ -337,6 +341,11 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
                     {owner.name && owner.creator && ' · '}
                     {owner.creator && t('hosted.profiles.owners.creator')}
                   </span>
+                  {clientCounts && (
+                    <span className="hp-option-sub" data-testid="member-client-count">
+                      {tp('hosted.office.clients', clientCounts.get(owner.userId) ?? 0)}
+                    </span>
+                  )}
                 </span>
                 {removable && !confirming && exiting !== owner.userId && (
                   <button

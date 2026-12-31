@@ -22,6 +22,11 @@ const addInvoices = async (page: Page, api: IncomeInvoicesApi) => {
 /** The address a waiting invoice's Open leads to (data/reviewRows.ts), with the inbox's sheet under the drawer. */
 const at = (id: string) => `${INVOICES}?invoice=${id}`;
 const ID = { '3381': 'a0000000-0000-4000-8000-000000003381', '3382': 'a0000000-0000-4000-8000-000000003382', '3383': 'a0000000-0000-4000-8000-000000003383', '3375': 'd0000000-0000-4000-8000-000000003375', 'B-77': 'e0000000-0000-4000-8000-0000000000b7' } as const;
+/** MUT-2542: where the invoices wait today, their section and one invoice copy's row (its title opens the row's drawer). */
+const WAITING = `/p/${PROFILE}/waiting`;
+const waitingInvoices = (page: Page, name: RegExp = /Invoices/) => page.getByRole('region', { name });
+const copyRows = (page: Page, party: string) => waitingInvoices(page).getByRole('button', { name: `Invoice copy ${party}` });
+const confirmBodies = (api: IncomeInvoicesApi) => api.calls('POST', /\/review\/confirm$/).map((c) => (c.body as { items: { id: string }[] }).items.map((i) => i.id));
 const openInvoice = async (page: Page, number: string) => page.getByRole('button', { name: new RegExp(`^(Tax invoice|Tax invoice/receipt|Receipt|Document) ${number}`) }).click();
 
 test('Drop a tax invoice, watch it read, open it beside the original and approve it as Owed', { tag: '@portal.invoices.upload-approve-owed' }, async ({ page, step }) => {
@@ -56,24 +61,22 @@ test('Drop a tax invoice, watch it read, open it beside the original and approve
   });
 });
 
-test('An tax invoice/receipt is approved as Received and listed in Registered', { tag: '@portal.invoices.approve-invoice-receipt' }, async ({ page, step }) => {
+test('A tax invoice/receipt is confirmed from Waiting for you and leaves the list', { tag: '@portal.invoices.approve-invoice-receipt' }, async ({ page, step }) => {
   const api = new IncomeInvoicesApi();
 
-  await step('Open the tax invoice/receipt 3382: Collected is chosen from its type', async () => {
-    await api.open(page, at(ID['3382']));
-    await expect(drawer(page).getByRole('tab', { name: 'Collected' })).toHaveAttribute('aria-selected', 'true');
+  await step('Open Waiting for you and open the tax invoice/receipt 3382', async () => {
+    await api.open(page, WAITING);
+    await expect(copyRows(page, CLIENT_NAME)).toHaveCount(4);
+    await copyRows(page, CLIENT_NAME).nth(1).click();
+    await expect(page.getByRole('dialog', { name: CLIENT_NAME })).toBeVisible();
   });
 
-  await step('Approve and next', async () => {
-    await drawer(page).getByRole('button', { name: 'Approve and next' }).click();
-    await expect(page.getByText('Added as Collected')).toBeVisible();
+  await step('Confirm: it leaves the list', async () => {
+    await page.getByRole('dialog', { name: CLIENT_NAME }).getByRole('button', { name: 'Confirm', exact: true }).click();
+    await expect(page.getByTestId('toast-live').getByText('1 confirmed')).toBeVisible();
     await page.keyboard.press('Escape');
-  });
-
-  await step('Registered lists it as Added as Collected', async () => {
-    await page.getByRole('tab', { name: 'Registered' }).click();
-    const row = page.getByRole('table', { name: 'Registered' }).getByRole('row').filter({ hasText: '3382' });
-    await expect(row.getByText('Added as Collected')).toBeVisible();
+    await expect(copyRows(page, CLIENT_NAME)).toHaveCount(3);
+    expect(confirmBodies(api)).toEqual([[`invoice:${ID['3382']}`]]);
   });
 });
 
@@ -109,45 +112,29 @@ test('An invoice that matches an open Owed is attached to it', { tag: '@portal.i
   });
 });
 
-test('Review in the table, fix a cell, move with the keys and approve the checked rows', { tag: '@portal.invoices.bulk-approve' }, async ({ page, step }) => {
+test('The invoices ready to confirm are ticked together and confirmed in one request', { tag: '@portal.invoices.bulk-approve' }, async ({ page, step }) => {
   const api = new IncomeInvoicesApi();
+  const section = waitingInvoices(page);
 
-  await step('Open Income › Invoices: the filter chips count the inbox', async () => {
-    await api.open(page);
-    const chips = page.getByRole('group', { name: 'Filter' });
-    for (const name of ['All 7', 'Needs attention 1', 'Matched 1', 'New 4', 'Duplicates 1']) await expect(chips.getByRole('button', { name })).toBeVisible();
+  await step('Open Waiting for you: the invoices have their section', async () => {
+    await api.open(page, WAITING);
+    await expect(section.getByRole('listitem')).toHaveCount(9);
   });
 
-  await step('Filter Needs attention, then All', async () => {
-    await page.getByRole('button', { name: 'Needs attention 1' }).click();
-    await expect(page).toHaveURL(/filter=attention/);
-    await expect(page.getByRole('table', { name: 'To review' }).getByText('B-77')).toBeVisible();
-    await page.getByRole('button', { name: 'All 7' }).click();
+  await step('Tick Select all: only the ones ready to confirm are taken', async () => {
+    await section.getByRole('checkbox', { name: 'Select all · 3' }).check();
+    await expect(section.getByRole('checkbox', { name: `Select Invoice copy Sahar Bakery` })).toBeChecked();
   });
 
-  await step("Correct invoice 3383's number in the table", async () => {
-    await page.getByRole('button', { name: 'Edit Invoice number: 3383' }).click();
-    await page.getByRole('textbox', { name: 'Edit Invoice number: 3383' }).fill('3390');
-    await page.keyboard.press('Enter');
-    await expect.poll(() => api.calls('PATCH', /income-invoices\//).length).toBe(1);
-    expect(api.calls('PATCH', /income-invoices\//)[0]!.headers['if-match']).toBe('1');
-  });
-
-  await step('Confident rows are checked; move with J and K', async () => {
-    await expect(page.getByRole('checkbox', { name: 'Select 3381' })).toBeChecked();
-    await expect(page.getByRole('checkbox', { name: 'Select 3375' })).not.toBeChecked();
-    await page.getByRole('checkbox', { name: 'Select 3381' }).focus();
-    await page.keyboard.press('j');
-    await expect(page.getByRole('checkbox', { name: 'Select 3382' })).toBeFocused();
-  });
-
-  await step('Approve selected: one request, one summary', async () => {
-    await page.getByRole('button', { name: 'Approve selected · 5' }).click();
-    await expect(page.getByTestId('toast-live').getByText('Attached 1 · Added 2 · Daily totals 2')).toBeVisible();
-    expect(approveBodies(api)).toHaveLength(1);
+  await step('Confirm them: one request, one summary', async () => {
+    await section.getByRole('button', { name: 'Confirm 3' }).click();
+    await expect(page.getByTestId('toast-live').getByText('3 confirmed')).toBeVisible();
+    await expect(section.getByRole('listitem')).toHaveCount(6);
+    expect(confirmBodies(api)).toEqual([[`invoice:${ID['3381']}`, `invoice:${ID['3382']}`, `invoice:${ID['3383']}`]]);
   });
 });
 
+// MUT-2793: with To review on, nothing in the portal leads to the sheet that combines a day's receipts. Fails until Basel's pick.
 test("A day's walk-in receipts become one daily total, without the receipt left out", { tag: '@portal.invoices.daily-total' }, async ({ page, step }) => {
   const api = new IncomeInvoicesApi();
 
@@ -234,19 +221,18 @@ test('Without the inbox there is no Invoices tab, and its link goes back to Owed
   });
 });
 
-test('Income › Invoices in Arabic, right to left', { tag: '@portal.invoices.arabic' }, async ({ page, step }) => {
+test('The waiting invoices in Arabic, right to left', { tag: '@portal.invoices.arabic' }, async ({ page, step }) => {
   const api = new IncomeInvoicesApi();
+  const section = waitingInvoices(page, /الفواتير/);
 
-  await step('Open Income › Invoices in Arabic', async () => {
-    await api.open(page, INVOICES, 'ar');
+  await step('Open Waiting for you in Arabic', async () => {
+    await api.open(page, WAITING, 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('table')).toBeVisible();
-    await expect(page.getByText(/03.{1,2}12.{1,2}2026/).first()).toBeVisible();
+    await expect(section.getByRole('listitem').first()).toContainText('₪');
   });
 
-  await step('Open one invoice', async () => {
-    await page.getByRole('table').getByRole('button', { name: /3383/ }).first().click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+  await step('Open the review of one invoice', async () => {
+    await section.getByRole('link', { name: 'مراجعة' }).first().click();
     await expect(page.getByRole('dialog').getByRole('figure')).toBeVisible();
   });
 });
@@ -395,10 +381,9 @@ test('Emailed invoice copies arrive To review with the email mark, and Recent em
     await expect(drawer(page).getByLabel('Invoice number')).toHaveValue('3390');
   });
 
-  await step('Close it: 3390 is in the inbox with the email mark', async () => {
+  await step('Close it: it waits in Waiting for you, marked as email', async () => {
     await page.keyboard.press('Escape');
-    const row = page.getByRole('row').filter({ hasText: '3390' });
-    await expect(row.getByRole('img', { name: 'From email' })).toBeVisible();
+    await expect(waitingInvoices(page).getByRole('listitem').filter({ hasText: 'Nujoum Trading' })).toContainText('Email');
   });
 });
 

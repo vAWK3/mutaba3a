@@ -74,9 +74,6 @@ export interface RedateDrawerProps {
 }
 
 const FORM_ID = 'hosted-redate-form';
-/** Statuses with money applied: only then does the drawer look up the entry's payment lines (R4). */
-const PAID_STATUSES: ReadonlySet<string> = new Set(['PAID', 'PARTIALLY_PAID']);
-
 export function RedateDrawer({ kind, profile, id, userId, onClose, onOpenPayment, officeView = false, onRecordPayment, onWriteOff, documentAction }: RedateDrawerProps) {
   const { t } = useLanguage();
   // Both are called every render (rules of hooks); `enabled` runs only the one this kind needs.
@@ -355,9 +352,7 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
         </div>
         {moneyIn && pay && pay.status === 'POSTED' && <MoneyKindSection profile={profile} payment={pay} />}
         {receivable && dateEditable && <DueNote dueDate={receivable.dueDate} date={date} />}
-        {receivable && PAID_STATUSES.has(receivable.status) && (
-          <EntryPayments profile={profile} receivable={receivable} onOpenPayment={onOpenPayment} />
-        )}
+        {receivable && <EntryPayments profile={profile} receivable={receivable} onOpenPayment={onOpenPayment} />}
         {receivable && hasCredits(receivable) && <EntryCredits profile={profile} receivable={receivable} />}
         {documentAction}
         {corrections.length > 0 && (
@@ -399,7 +394,7 @@ function EntryPayments({
 }) {
   const { t, language } = useLanguage();
   const entryPayments = usePaymentsForEntry(profile.id, receivable.id, true);
-  if (!entryPayments.data) return null;
+  if (!entryPayments.data || entryPayments.data.length === 0) return null;
   const payments = entryPayments.data;
   return (
     <section className="hp-redate-payments" aria-labelledby="hosted-redate-payments">
@@ -412,6 +407,9 @@ function EntryPayments({
             <Button type="button" variant="ghost" size="sm" onClick={() => onOpenPayment(p.id)}>
               {t('hosted.redate.paymentLine', { date: formatDay(p.receivedOn, language), amount: isolateAmount(formatDecimal(p.amount, p.currency, language)) })}
             </Button>
+            {p.status === 'REVERSED' && (
+              <p className="hp-settle-note">{t('hosted.correct.reversedLine', { date: formatInstant(p.reversedAt, language), reason: p.reversalReason ?? '—' })}</p>
+            )}
           </li>
         ))}
       </ul>
