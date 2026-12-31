@@ -447,7 +447,7 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-2554: the partner door and the operator's CLI, on the raw store.
   partnerProfiles: { provision: 'operator', connectOwned: 'operator', listConnectable: 'operator', listOwnerless: 'operator', assignOwner: 'operator' },
   partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator', entityChanged: 'control', moneySetupChanged: 'control', connectedProfiles: 'operator', registerWebhook: 'operator', removeWebhook: 'operator', claimDue: 'operator', pushed: 'operator', pushFailed: 'operator', pushList: 'operator', pushAgain: 'operator' },
-  audit: { append: 'control', listByOrganization: 'read', list: 'read', countSince: 'read' },
+  audit: { append: 'control', listByOrganization: 'read', list: 'read', countSince: 'read', changedSince: 'read' },
   idempotency: { claim: 'control', get: 'read', complete: 'control', fail: 'control' },
   // MUT-131: partitioned by user, not organization — an API key has no person behind it (MUT-66's rationale for inboxEntries, below).
   userIdempotency: { claim: 'sessionOnly', get: 'sessionOnly', complete: 'sessionOnly', fail: 'sessionOnly' },
@@ -1537,6 +1537,8 @@ export const STORE_ACCESS: StoreAccess = {
     createFixAll: { write: 'expenses' },
     getFixAll: { read: 'expenses' },
     markFixAllUndone: { write: 'expenses' },
+    // MUT-2819: a resolution and its Undo.
+    commit: { write: 'expenses' },
     deleteReceipt: { write: 'expenses' },
     restoreReceipt: { write: 'expenses' },
     unfileReceipt: { write: 'expenses' },
@@ -1688,6 +1690,9 @@ export const STORE_ACCESS: StoreAccess = {
     findByMakhzanId: 'operator',
     applyReading: 'operator',
     remindInApp: 'operator',
+    waitingForOffice: 'operator',
+    markFileOpened: 'operator',
+    markDeclineSeen: 'operator',
     filesOf: 'operator',
     claimFile: 'operator',
     storeFile: 'operator',
@@ -1899,6 +1904,7 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-507 slice 5: approving inbox items writes income (Owed, Received, credits, links): the payments domain.
   incomeInvoiceApprovals: {
     approve: { write: 'payments' },
+    undoDaily: { write: 'payments' },
     walkInCustomerOf: { read: 'payments' },
   },
 };

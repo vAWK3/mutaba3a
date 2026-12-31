@@ -15,6 +15,8 @@ export interface ExternalOfEntry {
   documentDate: IsoDate;
   /** What it is, in the issued documents' own words; null for a day's total. */
   docType: IssuedDocType | null;
+  /** MUT-2793: how many originals stand behind the entry (a day's total), when more than one. */
+  papers?: number;
 }
 
 export type IncomeRowKind = 'owed' | 'received' | 'written_off';
@@ -38,7 +40,8 @@ const EXTERNAL_TYPES: Readonly<Record<ExternalInvoiceDocType, IssuedDocType | nu
 export function externalOf(records: ReadonlyArray<{ entryKind: string; number: string; documentDate: string; part: boolean; docType: ExternalInvoiceDocType | null }>): ExternalOfEntry | null {
   const shown = records.find((r) => !r.part) ?? records[0];
   if (!shown) return null;
-  return { number: shown.number, documentDate: shown.documentDate, docType: shown.docType ? EXTERNAL_TYPES[shown.docType] : shown.entryKind === 'OWED' ? 'TAX_INVOICE' : 'TAX_INVOICE_RECEIPT' };
+  const papers = shown.part && records.length > 1 ? { papers: records.length } : {};
+  return { number: shown.number, documentDate: shown.documentDate, docType: shown.docType ? EXTERNAL_TYPES[shown.docType] : shown.entryKind === 'OWED' ? 'TAX_INVOICE' : 'TAX_INVOICE_RECEIPT', ...papers };
 }
 
 /** Every row that is not one of the profile's own documents, newest first (`compareRows`). */

@@ -102,7 +102,7 @@ if (!url || !hasPsql) {
       await expense(ids.testDeletedExpense, ids.test, 'QAR', 7_000n, { deletedAt: at });
       const r = currencyRows(env, 'count');
       expect(r.status, r.err).toBe(0);
-      expect(r.out).toContain('no rows outside ILS,USD,EUR,JOD');
+      expect(r.out).toContain('no rows outside ILS,USD,EUR,JOD,GBP,EGP,LBP,KWD');
       await db.organization.update({ where: { id: ids.testAed }, data: { defaultCurrency: 'AED' } });
     });
 

@@ -34,6 +34,8 @@ import { createEventPush } from './push/event-push.js';
 import { sendReceiptsReady } from './receipts/receipts-ready.js';
 import { createClientTeller } from './document-requests/client-news.js';
 import { askedReader, openRequestsReader, type AnsweredOffices } from './document-requests/client-side.js';
+import { answeredRequestReader, createOfficeTeller } from './document-requests/office-news.js';
+import { officeRequestsReader } from './document-requests/office-side.js';
 import { OWN_DOCUMENT_REQUEST_ENDPOINTS, ownDocumentRequestRoutes } from './routes/own-document-requests.js';
 import { createApprovalNotices, NO_APPROVAL_NOTICES } from './expenses/approval-notices.js';
 import { CLIENT_ALLOCATION_HOLD_ORGANIZATION_INDEPENDENT_ROUTES, clientAllocationHoldRoutes } from './routes/client-allocation-holds.js';
@@ -1231,9 +1233,13 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   const clientAnswersOn = Boolean(answeredOffices.length > 0 && accountantAccess && deps.makhzan);
   const clientRequests = clientAnswersOn ? openRequestsReader(deps.store, answeredOffices) : undefined;
   const asked = clientAnswersOn ? askedReader(deps.store, answeredOffices) : undefined;
+  // MUT-2696: who may still open an answered request, for the push and its bell row.
+  const officeAccess = { store: deps.store, plan: accountantPlan, officeOn: deps.accountantOffice ?? false };
+  const answeredRequest = accountantAccess && deps.makhzan ? answeredRequestReader(officeAccess) : undefined;
   app.use('*', (c, next) => {
     if (clientRequests) c.set('clientRequests', clientRequests);
     if (asked) c.set('askedForDocuments', asked);
+    if (answeredRequest) c.set('answeredRequest', answeredRequest);
     c.set('approvalNotices', approvalNotices);
     return next();
   });
@@ -1938,7 +1944,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // visitor's page and the daily sweep on the base store.
   // MUT-2398: the office's document types come from Makhzan where it is configured, else from the stand-in (development, QA).
   const documentTypes = deps.documentTypes ?? (deps.makhzan ? makhzanDocumentTypes(deps.makhzan.client) : null);
-  const documentRequests = deps.makhzan && documentTypes ? new DocumentRequests({ store: deps.store, client: deps.makhzan.client, library: documentTypes, storage: deps.attachments ?? null, logger: deps.logger, now, events: deps.serverEvents ?? loggedServerEvents(deps.logger), tellClient: clientAnswersOn ? createClientTeller({ store: deps.store, eventPush, logger: deps.logger, now, billingGate: deps.billingGate ?? false, offices: answeredOffices }) : null }) : null;
+  const documentRequests = deps.makhzan && documentTypes ? new DocumentRequests({ store: deps.store, client: deps.makhzan.client, library: documentTypes, storage: deps.attachments ?? null, logger: deps.logger, now, events: deps.serverEvents ?? loggedServerEvents(deps.logger), tellClient: clientAnswersOn ? createClientTeller({ store: deps.store, eventPush, logger: deps.logger, now, billingGate: deps.billingGate ?? false, offices: answeredOffices }) : null, tellOffice: createOfficeTeller({ ...officeAccess, eventPush, logger: deps.logger, now }) }) : null;
   app.route('/', businessPaperRoutes({ store, baseStore: deps.store, library: documentTypes, logger: deps.logger, storage: deps.attachments ?? null, settings: sessions, uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900 }));
   // MUT-2617: the card states of the portal's Business page, each part behind that card's own rule.
   app.route('/', businessSummaryRoutes(store));
@@ -2706,6 +2712,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
     accountantPlan,
     vatPeriods: deps.vatPeriodReminders ?? false,
     taxAuthority: Boolean(deps.taxAuthority),
+    officeRequests: documentRequests ? officeRequestsReader(deps.store, deps.accountantOffice ?? false) : null,
   }));
   // MUT-2546 (ADR-765): the one search, on a profile, over a person's businesses and over an accountant's clients.
   app.route('/', searchRoutes({ store, accountantPlan, limiter: limiterFor('search', SEARCHES_PER_MINUTE) }));

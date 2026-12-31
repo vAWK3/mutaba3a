@@ -19,7 +19,7 @@ export type WaitingFilter = (typeof WAITING_FILTERS)[number];
 export const WAITING_SOURCES = [
   'review', 'invoice_copy', 'sent_back', 'cheque_intake', 'form_101', 'books_check',
   'expense_approval', 'handover', 'accountant_request', 'budget',
-  'document_request', 'vat_period', 'period_request', 'to_issue', 'to_attach', 'quote_changes_asked', 'quote_accepted', 'allocation_hold', 'payroll_hours', 'needs_receipt', 'month_not_closed',
+  'document_request', 'vat_period', 'period_request', 'to_issue', 'to_attach', 'quote_changes_asked', 'quote_accepted', 'allocation_hold', 'payroll_hours', 'needs_receipt', 'month_not_closed', 'statements',
   'bill', 'cheque_out', 'cheque_in',
   'conversation', 'inquiry',
   'vat_ready', 'vat_missing',
@@ -134,6 +134,8 @@ export interface ProfileWaitingContext extends HomeContext {
     /** Statement income with no invoice counts in Needs receipt: the business issues elsewhere, or not at all. */
     needsInvoices: boolean;
   };
+  /** MUT-2817: the caller shows the books steps (`books=1`): statements apart, and Books check without what another step counts. */
+  books?: boolean;
 }
 
 export const EMPTY: WaitingFound = Object.freeze({ count: 0, items: [] }) as WaitingFound;

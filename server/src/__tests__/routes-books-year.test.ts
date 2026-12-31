@@ -81,11 +81,11 @@ describe('GET /v1/profiles/{profileId}/books-year', () => {
     }
   });
 
-  it('counts the books check’s findings by their day, without its own no-receipt list and the undated ones', async () => {
+  it('counts the books check’s findings by their day, without what Needs receipt or To review counts, and without the undated ones', async () => {
     const store = new MemoryLedgerStore();
     const finding = (rule: string, subjectOn: string | null) => ({ rule, subjectOn });
     store.booksCheck.latest = async () => ({ run: {}, findings: [finding('R1', '2026-09-30'), finding('R5', '2026-10-02'), finding('R4', '2026-10-02'), finding('R2', null)] }) as never;
-    for (const [booksCheck, september, october] of [[true, 1, 1], [false, 0, 0]] as const) {
+    for (const [booksCheck, september, october] of [[true, 1, 0], [false, 0, 0]] as const) {
       const h = accountantHarness({ store, vatPeriodReminders: true, ...(booksCheck ? { booksCheck: { fx: null } } : {}) });
       const owner = await person(h);
       const profileId = await businessOf(h, owner);

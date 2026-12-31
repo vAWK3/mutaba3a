@@ -1,3 +1,5 @@
+import { loadComparisons, type Comparison } from '../books-check/compare.js';
+import { resolveFinding } from '../books-check/resolve.js';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Form101Source, LedgerSource } from '../books-check/snapshot.js';
 import type { Context } from 'hono';
@@ -18,11 +20,12 @@ import type { BooksCheckFindingRecord, BooksCheckRunRecord, LedgerStore, Organiz
 import { ownsProfile } from '../personal-profile.js';
 import { mayRecordReceived, mtb3aOwnsFirmMoney } from '../income/compose.js';
 import { ownedSiblings } from '../books-check/siblings.js';
-import { BooksCheckActionSchema, BooksCheckCandidateSchema, BooksCheckRuleSchema, BooksCheckSubjectsSchema, BooksCheckWindowSchema, ErrorEnvelopeSchema, type ReceiptCheckSchema } from '../schemas.js';
+import { PaymentMethodSchema, BooksCheckActionSchema, BooksCheckCandidateSchema, BooksCheckRuleSchema, BooksCheckSubjectsSchema, BooksCheckWindowSchema, ErrorEnvelopeSchema, type ReceiptCheckSchema } from '../schemas.js';
 import { checkRole, liveFindings, loadSubjects, subjectsOfFinding, type Subjects } from '../books-check/subjects.js';
 import { PERSON } from './security.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse } from './shared.js';
 import { idempotent } from '../idempotency.js';
+import { findingStep } from '../books/steps.js';
 import { applyFinding, dismissFinding, fixAll, restoreFinding, undoFinding, undoFixAll, type ApplyContext } from '../books-check/apply.js';
 import { batchSummary } from '../books-check/batch.js';
 import type { VatAtRiskRates } from '../expenses/vat-at-risk-load.js';
@@ -49,6 +52,7 @@ export const BOOKS_CHECK_ENDPOINTS: ReadonlySet<string> = new Set([
   'GET /v1/books-check/batches/:batchId',
   // MUT-1094: apply, dismiss, Undo, Fix all.
   'POST /v1/books-check/findings/:findingId/apply',
+  'POST /v1/books-check/findings/:findingId/resolve',
   'POST /v1/books-check/findings/:findingId/dismiss',
   'POST /v1/books-check/findings/:findingId/undo',
   'POST /v1/books-check/findings/:findingId/restore',
@@ -104,9 +108,49 @@ const NewestRunSchema = z
   })
   .openapi('BooksCheckNewestRun');
 
+const LockReasonSchema = z.enum(['POSTED_BY_BILL', 'PERIOD_CLOSED', 'MATCHED_TO_STATEMENT']).nullable();
+
+const CompareSchema = z
+  .object({
+    expenseId: z.string().uuid().nullable().openapi({ description: 'The expense that changes on save; null when saving records a new one.' }),
+    sides: z.array(
+      z.object({
+        id: z.string().uuid().openapi({ description: 'The expense’s or the receipt’s id: what `amountFrom`, `dateFrom` and `supplierFrom` name.' }),
+        role: z.enum(['expense', 'receipt', 'original', 'copy', 'invoice', 'document']),
+        amountMinor: z.string().nullable(),
+        currency: z.string().nullable(),
+        date: z.string().nullable(),
+        supplier: z.string().nullable(),
+        note: z.string().nullable().openapi({ description: 'The expense’s own note.' }),
+        vatMinor: z.string().nullable().openapi({ description: 'The VAT recorded on the expense, or read off the receipt.' }),
+        pictureIds: z.array(z.string().uuid()).openapi({ description: 'Which of `pictures` belong to this record.' }),
+      }),
+    ),
+    pictures: z.array(z.object({ id: z.string().uuid().openapi({ description: 'The receipt’s id.' }), mimeType: z.enum(['application/pdf', 'image/jpeg', 'image/png']), hasPreview: z.boolean() })),
+    locks: z.object({ amount: LockReasonSchema, date: LockReasonSchema, supplier: LockReasonSchema }).openapi({ description: 'Why a detail cannot change.' }),
+    blocked: LockReasonSchema.openapi({ description: 'Why the step as a whole cannot be saved: the pictures cannot change, or the second expense cannot go.' }),
+  })
+  .openapi('BooksCheckComparison');
+
+const ResolveBodySchema = z
+  .object({
+    amountFrom: z.string().uuid().optional().openapi({ description: 'The side (`compare.sides[].id`) whose amount wins; absent keeps it as it is.' }),
+    dateFrom: z.string().uuid().optional(),
+    supplierFrom: z.string().uuid().optional(),
+    removeReceiptIds: z.array(z.string().uuid()).max(20).optional().openapi({ description: 'The unticked pictures, deleted (restorable for 30 days). At least one must stay.' }),
+    categoryId: z.string().uuid().nullable().optional().openapi({ description: 'Only when a new expense is recorded; absent = the supplier’s usual one.' }),
+    paidWith: PaymentMethodSchema.optional().openapi({ description: 'Only when a new expense is recorded.' }),
+    paymentAccountId: z.string().uuid().nullable().optional().openapi({ description: 'Only when a new expense is recorded.' }),
+  })
+  .strict()
+  .openapi('ResolveBooksCheckFindingRequest');
+
 const BooksCheckFindingSchema = z
   .object({
     id: z.string().uuid(),
+    subjectKey: z.string().openapi({ description: 'MUT-2818: stable across runs for the same records; the finding’s `id` is not.' }),
+    compare: CompareSchema.optional().openapi({ description: 'MUT-2819: on an open R7 amount, R6 or R2 finding in `latest`, what the side-by-side comparison draws.' }),
+    step: z.enum(['TO_REVIEW', 'NEEDS_RECEIPT', 'BOOKS_CHECK']).openapi({ description: 'MUT-2817: the month step that counts it. A screen with the steps draws only BOOKS_CHECK ones under Books check. Since 1.672.0-mut2817.' }),
     rule: BooksCheckRuleSchema,
     confidence: z.enum(['EXACT', 'SUGGESTED']).openapi({ description: 'Only EXACT findings of R1, R2 and R5 are applied by Fix all (MUT-1094).' }),
     action: BooksCheckActionSchema,
@@ -188,6 +232,8 @@ const ApplyBodySchema = z
   .openapi('BooksCheckApplyRequest');
 const planRequired = { 403: { description: 'PLAN_REQUIRED {feature: booksCheck, nextPlan} on a free or trial plan; ROLE_NOT_PERMITTED for a firm’s submitter; READ_ONLY_PROFILE for an accountant', content: { 'application/json': { schema: ErrorEnvelopeSchema } } } } as const;
 
+const ResolvedSchema = AppliedSchema.extend({ expenseId: z.string().uuid().openapi({ description: 'The expense the records ended up on.' }) }).openapi('BooksCheckResolved');
+
 const forbidden = { 403: { description: 'ROLE_NOT_PERMITTED for a firm’s submitter', content: { 'application/json': { schema: z.object({ error: z.object({ code: z.string(), message: z.string() }) }) } } } } as const;
 
 export function serializeRun(run: BooksCheckRunRecord) {
@@ -209,8 +255,9 @@ export interface PairView {
   ownsHere: boolean;
 }
 
-export function serializeFinding(f: BooksCheckFindingRecord, pairs?: PairView) {
-  const base = { id: f.id, rule: f.rule, confidence: f.confidence, action: f.action, actionArgs: f.actionArgs, receiptIds: f.refs.receiptIds, expenseIds: f.refs.expenseIds, candidates: f.refs.candidates, subjectOn: f.subjectOn, status: f.status };
+export function serializeFinding(f: BooksCheckFindingRecord, pairs?: PairView, comparisons?: ReadonlyMap<string, Comparison>) {
+  const compare = comparisons?.get(f.id);
+  const base = { ...(compare ? { compare } : {}), id: f.id, subjectKey: f.subjectKey, step: findingStep(f.rule), rule: f.rule, confidence: f.confidence, action: f.action, actionArgs: f.actionArgs, receiptIds: f.refs.receiptIds, expenseIds: f.refs.expenseIds, candidates: f.refs.candidates, subjectOn: f.subjectOn, status: f.status };
   const otherId = f.actionArgs.otherProfileId;
   if (f.action !== 'KEEP_ONE_OF_PAIR' || typeof otherId !== 'string' || !pairs) return base;
   const name = pairs.owned.get(otherId) ?? null;
@@ -349,6 +396,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
       const dismissed = subjects ? liveFindings(windowedDismissed, subjects) : windowedDismissed;
       const anyPair = [...(latest?.findings ?? []), ...dismissed].some((f) => f.action === 'KEEP_ONE_OF_PAIR');
       const pairs = access === 'full' && anyPair ? await pairViewOf(store, organization, sessionAuth(c).user.id, sessionAuth(c).membershipRole) : undefined;
+      const comparisons = access === 'full' && latest ? await loadComparisons(store, organization, latest.findings, options.scanning !== false) : undefined;
       return c.json(
         {
           access,
@@ -357,7 +405,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
           run: latest ? serializeRun(withWindowCounts(latest, window)) : null,
           running: newestView?.status === 'RUNNING',
           newestRun: newestView ? { id: newestView.run.id, status: newestView.status, trigger: newestView.run.trigger, startedAt: newestView.run.startedAt.toISOString(), finishedAt: newestView.run.finishedAt?.toISOString() ?? null, failure: newestView.failure } : null,
-          ...(access === 'full' ? { findings: (latest?.findings ?? []).map((f) => serializeFinding(f, pairs)), dismissed: dismissed.map((f) => serializeFinding(f, pairs)) } : {}),
+          ...(access === 'full' ? { findings: (latest?.findings ?? []).map((f) => serializeFinding(f, pairs, comparisons)), dismissed: dismissed.map((f) => serializeFinding(f, pairs)) } : {}),
           ...(subjects ? { subjects } : {}),
         },
         200,
@@ -450,6 +498,24 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
       return c.json({ finding: serializeFinding(applied.finding), affected: applied.affected }, 200);
     },
   );
+
+  const resolveRoute = createRoute({
+    method: 'post',
+    path: '/v1/books-check/findings/{findingId}/resolve',
+    tags: ['Books check'],
+    summary: 'Save every choice of one comparison (MUT-2819)',
+    description:
+      'For a finding with `compare`: applies all the choices together or nothing. R7: the chosen details go onto the expense, its VAT split again at the same rate. R6: the two expenses become one (the first stays, its empty category, notes, payment method and project are filled from the second, the kept pictures are on it). R2: the documents are filed on their expense, or on a new one recorded from the chosen details. ' +
+      'One `undo` takes the whole step back. 409 CONFLICT `details.reason` POSTED_BY_BILL, PERIOD_CLOSED (thrown as PERIOD_CLOSED), MATCHED_TO_STATEMENT, TOO_MANY_RECEIPTS or RECEIPT_IS_CREDIT_NOTE; 409 BOOKS_CHECK_STALE when a record changed since the check; 422 VALIDATION_FAILED `details.reason` NOT_A_SIDE, NO_VALUE, NOT_A_PICTURE, KEEP_ONE_PICTURE, NOTHING_CHOSEN (keep as is: dismiss), NOT_FOR_THIS_FINDING or NOT_APPLICABLE. Since 1.671.0-mut2819.',
+    security: PERSON,
+    middleware: [requireScope('expenses:write'), idempotent(store, 'books-check.resolve')] as const,
+    request: { params: FindingParam, headers: IdempotencyHeaderSchema, body: { required: true, content: { 'application/json': { schema: ResolveBodySchema } } } },
+    responses: { 200: { description: 'Saved', content: { 'application/json': { schema: ResolvedSchema } } }, ...planRequired, ...conflictResponse, ...notFoundResponse, ...validationResponse, ...errorResponses },
+  });
+  app.openapi(resolveRoute, async (c) => {
+    const resolved = await resolveFinding(await writerOf(c), store, c.req.valid('param').findingId, c.req.valid('json'));
+    return c.json({ finding: serializeFinding(resolved.finding), affected: resolved.affected, expenseId: resolved.expenseId }, 200);
+  });
 
   app.openapi(
     fixRoute(

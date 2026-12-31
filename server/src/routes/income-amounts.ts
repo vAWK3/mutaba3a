@@ -95,7 +95,7 @@ const EntrySchema = z
     currency: CurrencySchema,
     state: z.enum([...UNDOCUMENTED_STATES, 'WRITTEN_OFF']),
     mark: z.enum([...UNDOCUMENTED_MARKS, 'ISSUED_ELSEWHERE']).openapi({ description: 'TO_ISSUE (TO_ATTACH while the profile issues its invoices elsewhere) when the entry, or a payment on it, has a document due; else WITHOUT_DOCUMENT. ISSUED_ELSEWHERE (only with `list=full`): its invoice was issued in another program.' }),
-    external: z.object({ number: z.string(), documentDate: IsoDateSchema, docType: z.string().nullable() }).optional().openapi({ description: `The other program's invoice. Only with \`list=full\`. ${FULL_SINCE}` }),
+    external: z.object({ number: z.string(), documentDate: IsoDateSchema, docType: z.string().nullable(), papers: z.number().int().min(2).optional().openapi({ description: 'MUT-2793 (since -mut2793): how many originals stand behind the entry, a day\'s total; absent for one.' }) }).optional().openapi({ description: `The other program's invoice. Only with \`list=full\`. ${FULL_SINCE}` }),
     writtenOff: WrittenOffSchema.optional(),
     openInquiry: OpenInquirySchema.optional(),
   })
