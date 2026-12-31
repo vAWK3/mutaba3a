@@ -400,6 +400,7 @@ import type {
   IdempotencyClaim,
   IdempotencyRecord,
   IdempotencyRepository,
+  RequestKeyMatch,
   IncomeInvoiceMatchFacts,
   IncomeInvoiceMatchFactsQuery,
   IncomeInvoiceRecord,
@@ -7205,7 +7206,8 @@ export class MemoryLedgerStore implements LedgerStore {
   };
 
   readonly payments: PaymentRepository = {
-    create: async (input: CreatePaymentInput, at) => {
+    create: async (input: CreatePaymentInput, at, options) => {
+      if (options?.onlyReplacement && input.replacesPaymentId && this.standingReplacementOf(input.organizationId, input.replacesPaymentId)) throw new StateConflict('payment', 'ALREADY_REPLACED');
       // All-or-nothing: check every receivable before touching any.
       this.assertPaymentRefs(input);
       this.assertCapacity(input.organizationId, input.allocations);
@@ -7280,11 +7282,17 @@ export class MemoryLedgerStore implements LedgerStore {
       if (clientRequestKey) this.allocationKeys.set(`${organizationId}:${clientRequestKey}`, allocations.map((a) => a.id));
       return { payment: { ...payment }, allocations };
     },
-    allocationsByRequestKey: async (organizationId, clientRequestKey) =>
-      (this.allocationKeys.get(`${organizationId}:${clientRequestKey}`) ?? []).flatMap((id) => {
-        const a = this.allocs.get(id);
-        return a ? [{ ...a }] : [];
-      }),
+    allocationsByRequestKey: async (organizationId, key) => {
+      const own = `${organizationId}:`;
+      return [...this.allocationKeys].flatMap(([id, rows]) => {
+        const clientRequestKey = id.startsWith(own) ? id.slice(own.length) : null;
+        if (!matchesRequestKey(clientRequestKey, key)) return [];
+        return rows.flatMap((row) => {
+          const a = this.allocs.get(row);
+          return a ? [{ ...a, clientRequestKey }] : [];
+        });
+      });
+    },
     reverse: async (organizationId, paymentId, reason, at, options) => {
       const payment = this.pays.get(paymentId);
       if (!payment || payment.organizationId !== organizationId) return null;
@@ -7310,7 +7318,9 @@ export class MemoryLedgerStore implements LedgerStore {
       const input: CreatePaymentInput = { ...replacement, ...(payment.moneyKind ? { moneyKind: payment.moneyKind } : {}), ...(payment.payer ? { payer: payment.payer } : {}), replacesPaymentId: paymentId };
       this.assertPaymentRefs(input);
       this.assertCapacity(organizationId, input.allocations, this.releasedBy(paymentId));
-      if (input.allocations.some((a) => this.recs.get(a.receivableId)?.origin === 'ISSUED_DOCUMENT')) throw new ForeignKeyViolation('payment_allocations.receivableId');
+      const released = [...this.allocs.values()].filter((a) => a.paymentId === paymentId && !a.releasedAt);
+      // A document's own payment is refused by the route; its correction here takes it off the document's entry (MUT-2390).
+      if ([...(payment.origin === 'ISSUED_DOCUMENT' ? [] : released), ...input.allocations].some((a) => this.recs.get(a.receivableId)?.origin === 'ISSUED_DOCUMENT')) throw new ForeignKeyViolation('payment_allocations.receivableId');
       this.assertOpenMonths(organizationId, [payment.receivedOn, input.receivedOn]);
       this.reverseNow(payment, reason, reasonCode, at);
       const created = this.insertPayment(input, new Date(at.getTime() + 1));
@@ -7326,7 +7336,7 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       return { reversed: { ...payment }, ...created };
     },
-    findByClientRequestKey: async (organizationId, clientRequestKey) => clone([...this.pays.values()].find((p) => p.organizationId === organizationId && p.clientRequestKey === clientRequestKey)),
+    findByClientRequestKey: async (organizationId, clientRequestKey) => clone([...this.pays.values()].find((p) => p.organizationId === organizationId && matchesRequestKey(p.clientRequestKey, clientRequestKey))),
     describe: async (organizationId, paymentId, patch, at) => {
       const p = this.pays.get(paymentId);
       if (!p || p.organizationId !== organizationId || p.status !== 'POSTED') return null;
@@ -7374,6 +7384,7 @@ export class MemoryLedgerStore implements LedgerStore {
         ),
       ),
     findReplacedBy: async (organizationId, paymentId) => clone([...this.pays.values()].find((p) => p.organizationId === organizationId && p.replacesPaymentId === paymentId && p.status === 'POSTED')),
+    findStandingReplacement: async (organizationId, paymentId) => clone(this.standingReplacementOf(organizationId, paymentId)),
     capture: async (input, at) => {
       const { payment } = await this.payments.create({ ...input, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [] }, at);
       // Counted up to this payment in insertion order, as Postgres's counter lock serializes it: captures in flight at
@@ -7429,6 +7440,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.assertOpenMonths(organizationId, [keep.receivedOn, drop.receivedOn]);
       if (this.hasRefundSource(dropId)) throw new StateConflict('payment', 'PAYMENT_HAS_REFUND');
       const paid = [...this.allocs.values()].filter((a) => a.paymentId === dropId && !a.releasedAt);
+      // As Postgres, whose transaction would roll back: only a document pays what an invoice took.
+      if (paid.some((a) => this.recs.get(a.receivableId)?.origin === 'ISSUED_DOCUMENT')) throw new ForeignKeyViolation('payment_allocations.receivableId');
       const before = keptValuesOf(keep);
       this.reverseNow(drop, SAME_PAYMENT_REASON, null, at);
       Object.assign(keep, takenFrom(keep, drop), { version: keep.version + 1, updatedAt: at });
@@ -7514,6 +7527,18 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!customer || customer.organizationId !== input.organizationId) throw new ForeignKeyViolation('payments.customerId');
     }
     if (input.projectId && !this.projs.has(input.projectId)) throw new ForeignKeyViolation('payments.projectId');
+  }
+
+  private standingReplacementOf(organizationId: string, paymentId: string): PaymentRecord | undefined {
+    let first = paymentId;
+    for (let above = this.pays.get(first)?.replacesPaymentId; above; above = this.pays.get(first)?.replacesPaymentId) first = above;
+    for (let named = new Set([first]); named.size > 0; ) {
+      const next = [...this.pays.values()].filter((p) => p.organizationId === organizationId && p.replacesPaymentId !== null && named.has(p.replacesPaymentId));
+      const standing = next.find((p) => p.status === 'POSTED');
+      if (standing) return standing;
+      named = new Set(next.map((p) => p.id));
+    }
+    return undefined;
   }
 
   /** Numbers, stores and allocates a payment whose checks have passed. */
@@ -7835,7 +7860,7 @@ export class MemoryLedgerStore implements LedgerStore {
       return { kind: 'recorded', view: views[0]!, views };
     },
     findPaymentByClientRequestKey: async (organizationId, clientRequestKey) => {
-      const p = [...this.billPaymentMap.values()].find((x) => x.organizationId === organizationId && x.clientRequestKey === clientRequestKey);
+      const p = [...this.billPaymentMap.values()].find((x) => x.organizationId === organizationId && matchesRequestKey(x.clientRequestKey, clientRequestKey));
       return p ? this.billPaymentView(p) : null;
     },
     getPayment: async (organizationId, id) => {
@@ -12375,6 +12400,11 @@ function cloneIssued(d: IssuedDocumentRecord): IssuedDocumentRecord {
 function settle(r: ReceivableRecord): void {
   r.status = outstanding(r) <= 0n ? 'SETTLED' : 'OPEN';
   r.version += 1;
+}
+
+/** Postgres's `requestKeyWhere`. */
+function matchesRequestKey(stored: string | null | undefined, key: RequestKeyMatch): boolean {
+  return typeof key === 'string' ? stored === key : (stored?.startsWith(key.prefix) ?? false);
 }
 
 function clone<T extends object>(value: T | undefined): T | null {

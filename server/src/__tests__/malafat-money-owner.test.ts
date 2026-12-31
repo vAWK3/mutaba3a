@@ -217,6 +217,34 @@ describe('MUT-1899 (ADR-662 d3, d5): the two-way link on a switched profile', ()
     expect((await read(second)).error.details).toMatchObject({ reason: 'ALREADY_LINKED' });
   });
 
+  it('a client and matter Malafat made from these, by their ids, are linked by whatever it sends next: no second one (MAL-1935)', async () => {
+    const { h, firm, as } = await firmWithInbox();
+    await switchOn(h, firm);
+    const made = async (path: string, body: object) => (await read(await h.app.request(path, json(body, { ...as, ...idem() })))).id as string;
+    const send = (path: string, body: object) => h.app.request(path, json(body, { ...keyOf(firm), ...idem() }));
+    const named = (externalId: string) => ({ externalReference: { provider: 'MALAFAT', externalId } });
+
+    const client = await made('/v1/customers', { name: 'Haddad' });
+    const matter = await made('/v1/projects', { name: 'Lease', customerId: client, currency: 'ILS' });
+    const linked = await send('/v1/customers', { name: 'Haddad (renamed)', ...named(client) });
+    expect(linked.status, await linked.clone().text()).toBe(200);
+    expect((await read(linked)).id).toBe(client);
+    const under = await send('/v1/projects', { name: '9/2 — Lease', customerId: client, currency: 'ILS', ...named(matter) });
+    expect(under.status, await under.clone().text()).toBe(200);
+    expect((await read(under)).id).toBe(matter);
+
+    const other = await made('/v1/customers', { name: 'Levi' });
+    const lease = await made('/v1/projects', { name: 'Lease', customerId: other, currency: 'ILS' });
+    const rows = [
+      { entityType: 'CUSTOMER', externalId: other, name: 'Levi' },
+      { entityType: 'PROJECT', externalId: lease, name: 'Lease', currency: 'ILS', customerExternalId: other },
+    ];
+    const { previewToken } = await read(await send('/v1/import/preview', { provider: 'MALAFAT', rows }));
+    const commit = await read(await send('/v1/import/commit', { provider: 'MALAFAT', rows, previewToken }));
+    expect(commit.rows).toMatchObject([{ outcome: 'linked', id: other }, { outcome: 'linked', id: lease }]);
+    expect((await read(await h.app.request('/v1/customers', { headers: as }))).items).toHaveLength(2);
+  });
+
   it('GET /v1/integration tells Malafat whether MTB3A owns the money', async () => {
     const { h, firm } = await firmWithInbox();
     expect((await read(await h.app.request('/v1/integration', { headers: keyOf(firm) }))).moneyInMtb3a).toBe(false);

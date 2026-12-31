@@ -559,6 +559,7 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-443: a reversal and its replacement in one write; the same domain as each half.
     correct: { write: 'payments' },
     findReplacedBy: 'read',
+    findStandingReplacement: 'read',
     findByClientRequestKey: 'read',
     // MUT-2622: what a received entry is and who it came from; the same write as its date.
     describe: { write: 'capture' },

@@ -2,10 +2,11 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { keyAuth, requireScope, type AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { idempotent } from '../idempotency.js';
+import { adoptionTarget } from '../malafat/two-way.js';
 import { planImport, type ImportRow, type ImportState, type PlanRow } from '../import/plan.js';
 import { previewToken, verifyPreviewToken } from '../import/preview-token.js';
 import { UniqueViolation } from '../repositories/memory.js';
-import type { IntegrationProvider, LedgerStore } from '../repositories/ports.js';
+import type { IntegrationProvider, LedgerStore, Organization } from '../repositories/ports.js';
 import { ImportCommitRequestSchema, ImportCommitResponseSchema, ImportPreviewRequestSchema, ImportPreviewResponseSchema } from '../schemas.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, requireConnectedIntegration, validationResponse } from './shared.js';
 
@@ -76,7 +77,7 @@ export function importRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       }
 
       const plan = planImport(body.rows, await loadState(store, organization.id, body.provider, body.rows));
-      const executor = new ImportExecutor(store, organization.id, apiKey.id, body.provider, body.rows, c.get('now')(), c.get('requestId'));
+      const executor = new ImportExecutor(store, organization, apiKey.id, body.provider, body.rows, c.get('now')(), c.get('requestId'));
       const results = await executor.run(plan);
       const totals = { created: countOutcome(results, 'created'), linked: countOutcome(results, 'linked'), failed: countOutcome(results, 'failed') };
 
@@ -102,13 +103,30 @@ class ImportExecutor {
 
   constructor(
     private readonly store: LedgerStore,
-    private readonly organizationId: string,
+    private readonly organization: Organization,
     private readonly apiKeyId: string,
     private readonly provider: IntegrationProvider,
     private readonly rows: readonly ImportRow[],
     private readonly now: Date,
     private readonly requestId: string,
   ) {}
+
+  private get organizationId(): string {
+    return this.organization.id;
+  }
+
+  /** The unlinked customer or project this row was made from (MAL-1935), now linked to it; null to create one. */
+  private async adopted(entityType: 'CUSTOMER' | 'PROJECT', externalId: string, customerId?: string): Promise<string | null> {
+    const id = await adoptionTarget(this.store, this.organization, entityType, this.provider, { externalId });
+    if (!id) return null;
+    if (entityType === 'PROJECT') {
+      const project = await this.store.projects.getById(this.organizationId, id);
+      if (!project?.isMatter || project.customerId !== customerId) return null;
+    }
+    await this.store.externalReferences.link({ organizationId: this.organizationId, entityType, entityId: id, provider: this.provider, externalId }, this.now);
+    await this.audit(entityType === 'CUSTOMER' ? 'customer.linked' : 'project.linked', entityType.toLowerCase(), id, { externalId });
+    return id;
+  }
 
   async run(plan: PlanRow[]): Promise<CommitRow[]> {
     const results: CommitRow[] = [];
@@ -127,6 +145,11 @@ class ImportExecutor {
     const input = this.rows[row.index];
     if (!input || input.entityType !== 'CUSTOMER') return { ...base, outcome: 'failed', reason: 'VALIDATION' };
     try {
+      const own = await this.adopted('CUSTOMER', row.externalId);
+      if (own) {
+        this.createdCustomers.set(row.externalId, own);
+        return { ...base, outcome: 'linked', id: own };
+      }
       const created = await this.store.customers.create(
         { organizationId: this.organizationId, name: input.name.trim(), email: input.email ?? null, phone: input.phone ?? null, notes: null },
         this.now,
@@ -150,6 +173,8 @@ class ImportExecutor {
     const customerId = row.customer?.kind === 'existing' ? row.customer.id : row.customer ? this.createdCustomers.get(row.customer.externalId) : undefined;
     if (!customerId) return { ...base, outcome: 'failed', reason: 'UNKNOWN_CUSTOMER' };
     try {
+      const own = await this.adopted('PROJECT', row.externalId, customerId);
+      if (own) return { ...base, outcome: 'linked', id: own };
       const created = await this.store.projects.create(
         { organizationId: this.organizationId, customerId, name: input.name.trim(), currency: input.currency, isMatter: this.provider === 'MALAFAT' },
         this.now,

@@ -17,6 +17,16 @@ export function assertNoInvoicedEntry(entries: readonly Pick<ReceivableRecord, '
   if (invoiced) throw new ApiError('CONFLICT', 'An invoice was issued for what this payment paid; issue a credit note first', { reason: 'HAS_DOCUMENT', receivableId: invoiced.id });
 }
 
+/** The same, for whatever the payment pays now: also what a write lost to an invoice issued at the same moment answers. */
+export async function assertPaysNoInvoicedEntry(store: LedgerStore, organizationId: string, paymentId: string): Promise<void> {
+  assertNoInvoicedEntry(await entriesPaidBy(store, organizationId, paymentId));
+}
+
+export async function entriesPaidBy(store: Pick<LedgerStore, 'payments' | 'receivables'>, organizationId: string, paymentId: string): Promise<ReceivableRecord[]> {
+  const paid = await store.payments.listAllocations(organizationId, paymentId);
+  return store.receivables.getByIds(organizationId, [...new Set(paid.map((a) => a.receivableId))]);
+}
+
 /**
  * MUT-712: refuses (409 HAS_DOCUMENT) to re-date or credit an Owed an issued invoice stands on. As for a payment, the
  * way out is a credit note, which an owner or a bookkeeper issues.

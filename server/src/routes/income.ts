@@ -12,7 +12,7 @@ import { resolvePaymentAccount } from '../payment-accounts/compose.js';
 import { ApiError } from '../errors.js';
 import { formatMoney, type Currency } from '../money.js';
 import { loggedAtOf } from '../expenses/streak.js';
-import { idempotent, paymentRequestKey } from '../idempotency.js';
+import { assertSameRequest, idempotent, paymentRequestKey } from '../idempotency.js';
 import { assertNoInvoiceDocument, assertNoMoneyDocument } from '../payments/document-guard.js';
 import { CAPTURE_UNDO_REASON, type LedgerStore, type PaymentRecord } from '../repositories/ports.js';
 import { isYou } from '../personal-profile.js';
@@ -80,8 +80,10 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (body.kind === 'received') {
         // MUT-709: an earlier attempt of this request recorded it and then failed (a 5xx releases the key): answer with
         // that payment and record nothing. receivedCount is left out: it is the count right after a new capture.
-        const clientRequestKey = paymentRequestKey(c);
-        const earlier = clientRequestKey ? await store.payments.findByClientRequestKey(organization.id, clientRequestKey) : null;
+        const request = paymentRequestKey(c);
+        const clientRequestKey = request?.value ?? null;
+        const earlier = request ? await store.payments.findByClientRequestKey(organization.id, { prefix: request.prefix }) : null;
+        assertSameRequest(request, earlier?.clientRequestKey);
         if (earlier) return c.json({ ...serializeIncomeEntry({ kind: 'received', payment: earlier }), ...(isYou(organization, user.id) ? moneyFields(earlier) : {}), ...(await chequeField(store, organization.id, earlier.id, body.cheque !== undefined)), next: await nextOf(earlier.id) }, 201);
         const method = body.method ?? 'CASH';
         // MUT-1443: a cheque's details, saved with the payment in one write.

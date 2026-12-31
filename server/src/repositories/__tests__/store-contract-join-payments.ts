@@ -36,6 +36,22 @@ export function describeLedgerStoreJoinPaymentsContract(name: string, makeStore:
       expect(await w.owes(fee.id)).toMatchObject({ paidMinor: 50_000n, status: 'SETTLED' });
     });
 
+    it('MUT-2824: a payment and an apply are found by the first half of their request key, on their own profile', async () => {
+      const w = await setup();
+      const fee = await w.charge(50_000n);
+      for (const end of ['0', '9', 'a', 'f']) {
+        const half = unique();
+        const key = half + end.repeat(32);
+        const paid = await w.pay({ customerId: w.customer.id, clientRequestKey: key });
+        expect(await w.store.payments.findByClientRequestKey(w.org.id, { prefix: half })).toMatchObject({ id: paid.id, clientRequestKey: key });
+        expect(await w.store.payments.findByClientRequestKey(crypto.randomUUID(), { prefix: half })).toBeNull();
+        const applied = await w.store.payments.allocate(w.org.id, paid.id, [{ receivableId: fee.id, amountMinor: 100n }], at(6), key);
+        expect(await w.store.payments.allocationsByRequestKey(w.org.id, { prefix: half })).toMatchObject([{ id: applied!.allocations[0]!.id, clientRequestKey: key }]);
+        expect(await w.store.payments.allocationsByRequestKey(w.org.id, key)).toHaveLength(1);
+      }
+      expect(await w.store.payments.findByClientRequestKey(w.org.id, { prefix: unique() })).toBeNull();
+    });
+
     it('two that each paid the same entry: it is paid once, and what is over is open again', async () => {
       const w = await setup();
       const fee = await w.charge(100_000n);

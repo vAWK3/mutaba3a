@@ -301,6 +301,7 @@ import type {
   ExternalReferenceRepository,
   IdempotencyClaim,
   IdempotencyRepository,
+  RequestKeyMatch,
   UserIdempotencyClaim,
   UserIdempotencyRepository,
   IntegrationRecord,
@@ -6055,7 +6056,16 @@ export class PrismaLedgerStore implements LedgerStore {
   }
 
   readonly payments: PaymentRepository = {
-    create: (input, at) => this.paymentWrite(() => this.prisma.$transaction((tx) => createPaymentTx(tx, input, at))),
+    create: (input, at, options) =>
+      this.paymentWrite(() =>
+        this.prisma.$transaction(async (tx) => {
+          if (input.replacesPaymentId) {
+            await lockPaymentsInIdOrder(tx, input.organizationId, [await firstReplacedBy(tx, input.organizationId, input.replacesPaymentId)]);
+            if (options?.onlyReplacement && await standingReplacementOf(tx, input.organizationId, input.replacesPaymentId)) throw new StateConflict('payment', 'ALREADY_REPLACED');
+          }
+          return createPaymentTx(tx, input, at);
+        }),
+      ),
     // MUT-1443: one transaction; each payment takes the year counter then its receivables, as `create` does.
     createMany: (inputs, at) =>
       this.paymentWrite(() =>
@@ -6142,7 +6152,7 @@ export class PrismaLedgerStore implements LedgerStore {
     // MUT-443 (R1): one transaction in the order a plain create locks (the year counter, then receivables in id order),
     // after the original's own row: so a correction and a create can't deadlock. Any throw rolls back both halves.
     correct: async (organizationId, paymentId, { expectedVersion, reason, reasonCode, replacement }, at) => {
-      const exists = await this.prisma.payment.findFirst({ where: { id: paymentId, organizationId }, select: { id: true, moneyKind: true, payer: true } });
+      const exists = await this.prisma.payment.findFirst({ where: { id: paymentId, organizationId }, select: { id: true, moneyKind: true, payer: true, origin: true } });
       if (!exists) return null;
       // MUT-2622: what the money is and who it came from stay with its correction.
       const input: CreatePaymentInput = { ...replacement, ...(exists.moneyKind ? { moneyKind: exists.moneyKind } : {}), ...(exists.payer ? { payer: exists.payer } : {}), replacesPaymentId: paymentId };
@@ -6158,6 +6168,9 @@ export class PrismaLedgerStore implements LedgerStore {
           const number = await nextPaymentNumberTx(tx, input.organizationId, input.receivedOn);
           const released = await tx.paymentAllocation.findMany({ where: { paymentId, releasedAt: null } });
           await lockReceivablesInIdOrder(tx, [...released.map((a) => a.receivableId), ...input.allocations.map((a) => a.receivableId)]);
+          // A document's own payment is refused by the route; its correction here takes it off the document's entry (MUT-2390).
+          // One that became a document's since it was read has a newer version, so it never gets here.
+          if (exists.origin !== 'ISSUED_DOCUMENT') await assertNoneInvoicedTx(tx, released);
           await releaseAllocationsTx(tx, released);
           // R8: a millisecond after the reversal, so the replacement's statement line sorts after it on the same day.
           const created = await insertPaymentTx(tx, input, number, new Date(at.getTime() + 1));
@@ -6180,7 +6193,7 @@ export class PrismaLedgerStore implements LedgerStore {
         throw isTransactionTimeout(err) ? new LockConflict() : err;
       });
     },
-    findByClientRequestKey: (organizationId, clientRequestKey) => this.prisma.payment.findFirst({ where: { organizationId, clientRequestKey } }),
+    findByClientRequestKey: (organizationId, clientRequestKey) => this.prisma.payment.findFirst({ where: { organizationId, clientRequestKey: requestKeyWhere(clientRequestKey) } }),
     describe: async (organizationId, paymentId, patch, at) => {
       const { count } = await this.prisma.payment.updateMany({ where: { id: paymentId, organizationId, status: 'POSTED' }, data: { ...patch, version: { increment: 1 }, updatedAt: at } });
       return count === 1 ? this.prisma.payment.findFirst({ where: { id: paymentId, organizationId } }) : null;
@@ -6239,8 +6252,9 @@ export class PrismaLedgerStore implements LedgerStore {
             AND NOT EXISTS (SELECT 1 FROM "external_invoices" x WHERE x."organizationId" = p."organizationId" AND x."entryKind" = 'RECEIVED' AND x."entryId" = p."id" AND x."removedAt" IS NULL)`,
       ),
     allocationsByRequestKey: (organizationId, clientRequestKey) =>
-      this.prisma.paymentAllocation.findMany({ where: { organizationId, clientRequestKey }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+      this.prisma.paymentAllocation.findMany({ where: { organizationId, clientRequestKey: requestKeyWhere(clientRequestKey) }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     findReplacedBy: (organizationId, paymentId) => this.prisma.payment.findFirst({ where: { organizationId, replacesPaymentId: paymentId, status: 'POSTED' } }),
+    findStandingReplacement: (organizationId, paymentId) => standingReplacementOf(this.prisma, organizationId, paymentId),
     capture: (input, at) =>
       this.paymentWrite(() =>
         this.prisma.$transaction(async (tx) => {
@@ -6305,6 +6319,7 @@ export class PrismaLedgerStore implements LedgerStore {
           await assertNoRefundTx(tx, dropId);
           const paid = await tx.paymentAllocation.findMany({ where: { paymentId: dropId, releasedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
           await lockReceivablesInIdOrder(tx, paid.map((a) => a.receivableId));
+          await assertNoneInvoicedTx(tx, paid);
           await markReversedTx(tx, dropId, dropVersion, SAME_PAYMENT_REASON, null, at);
           await releaseAllocationsTx(tx, paid);
           const taken = await tx.payment.update({ where: { id: keepId }, data: { ...takenFrom(keep, drop), version: { increment: 1 }, updatedAt: at } });
@@ -6932,7 +6947,7 @@ export class PrismaLedgerStore implements LedgerStore {
           return { kind: 'recorded' as const, view: views[0]!, views };
         }, RECEIPT_TX_OPTIONS),
       ),
-    findPaymentByClientRequestKey: async (organizationId, clientRequestKey) => billPaymentViewOf(await this.prisma.billPayment.findFirst({ where: { organizationId, clientRequestKey }, include: BILL_PAYMENT_WITH_ALLOCATIONS })),
+    findPaymentByClientRequestKey: async (organizationId, clientRequestKey) => billPaymentViewOf(await this.prisma.billPayment.findFirst({ where: { organizationId, clientRequestKey: requestKeyWhere(clientRequestKey) }, include: BILL_PAYMENT_WITH_ALLOCATIONS })),
     getPayment: async (organizationId, id) => billPaymentViewOf(await this.prisma.billPayment.findFirst({ where: { id, organizationId }, include: BILL_PAYMENT_WITH_ALLOCATIONS })),
     listPayments: async (organizationId, filter, page) => {
       const and: Prisma.BillPaymentWhereInput[] = [];
@@ -10919,6 +10934,28 @@ async function nextReceivableNumberTx(tx: Tx, organizationId: string, postingDat
   return receivableNumber(year, counter.next);
 }
 
+/** MUT-2763: up the chain of corrections to the payment it all began with. */
+async function firstReplacedBy(db: Pick<Tx, 'payment'>, organizationId: string, paymentId: string): Promise<string> {
+  const seen = new Set([paymentId]);
+  for (let id = paymentId; ; ) {
+    const above = (await db.payment.findFirst({ where: { id, organizationId }, select: { replacesPaymentId: true } }))?.replacesPaymentId;
+    if (!above || seen.has(above)) return id;
+    seen.add(above);
+    id = above;
+  }
+}
+
+/** MUT-2763: the payment that stands for this money: from the first payment, down every correction of it, one read per step. */
+async function standingReplacementOf(db: Pick<Tx, 'payment'>, organizationId: string, paymentId: string): Promise<PaymentRecord | null> {
+  for (let named = [await firstReplacedBy(db, organizationId, paymentId)]; named.length > 0; ) {
+    const next = await db.payment.findMany({ where: { organizationId, replacesPaymentId: { in: named } } });
+    const standing = next.find((p) => p.status === 'POSTED');
+    if (standing) return standing;
+    named = next.map((p) => p.id);
+  }
+  return null;
+}
+
 async function createPaymentTx(tx: Tx, input: CreatePaymentInput, at: Date): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[] }> {
   await assertPaymentRefsTx(tx, input);
   return insertPaymentTx(tx, input, await nextPaymentNumberTx(tx, input.organizationId, input.receivedOn), at);
@@ -11021,15 +11058,22 @@ async function createAdjustmentTx(tx: Tx, input: CreateAdjustmentReceivableInput
 }
 
 /** Allocation rows + receivable sums + payment allocated total, all inside the caller's transaction; capacity checked under row locks. */
+/** Hex, so everything that starts with the prefix sorts before `<prefix>g`: a range the (organizationId, clientRequestKey) index answers. */
+const requestKeyWhere = (key: RequestKeyMatch) => (typeof key === 'string' ? key : { gte: key.prefix, lt: `${key.prefix}g` });
+
+/** None of these entries is an issued invoice's: its payment is only recorded, or taken off, by a document. Call with them locked. */
+async function assertNoneInvoicedTx(tx: Tx, on: ReadonlyArray<{ receivableId: string }>): Promise<void> {
+  if (on.length === 0) return;
+  const owned = await tx.receivable.count({ where: { id: { in: on.map((a) => a.receivableId) }, origin: 'ISSUED_DOCUMENT' } });
+  if (owned > 0) throw new ForeignKeyViolation('payment_allocations.receivableId');
+}
+
 async function applyAllocations(tx: Tx, payment: PaymentRecord, requested: readonly AllocationInput[], at: Date, allowDocumentOwned = false, clientRequestKey: string | null = null): Promise<AllocationRecord[]> {
   const created: AllocationRecord[] = [];
   let total = 0n;
   await lockReceivablesInIdOrder(tx, requested.map((a) => a.receivableId));
   // MUT-568 (review fix 2): only issuing pays a document's Owed (a 320, or a 400 naming its invoice); any other payment can't.
-  if (!allowDocumentOwned && requested.length > 0) {
-    const owned = await tx.receivable.count({ where: { id: { in: requested.map((a) => a.receivableId) }, origin: 'ISSUED_DOCUMENT' } });
-    if (owned > 0) throw new ForeignKeyViolation('payment_allocations.receivableId');
-  }
+  if (!allowDocumentOwned) await assertNoneInvoicedTx(tx, requested);
   for (const a of requested) {
     created.push(await allocateRowTx(tx, { organizationId: payment.organizationId, paymentId: payment.id, ...a, ...(clientRequestKey ? { clientRequestKey } : {}) }, at));
     total += a.amountMinor;
