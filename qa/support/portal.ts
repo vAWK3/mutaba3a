@@ -56,6 +56,8 @@ export interface StubProfile {
   role?: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER';
   /** MUT-727: Malafat names the firm's members (`managedInMalafat` on the profile); with FakeApi's `malafatIssuing`, its invoicing setup is managed there. */
   managedInMalafat?: boolean;
+  /** MUT-1894: MTB3A owns this connected firm's money (the per-firm switch is on). */
+  moneyInMtb3a?: boolean;
   /** MUT-712: the person's money role on a Malafat firm: what /v1/me publishes. Default SUBMITTER (expenses only). */
   moneyRole?: 'PARTNER' | 'BOOKKEEPER' | 'SUBMITTER';
   /** MUT-373: who owns it, creator first; an owned profile defaults to the signed-in person alone. */
@@ -99,6 +101,9 @@ export interface StubRoles {
 export const office = (id: string, name: string): StubProfile => ({ id, name, type: 'BUSINESS', owned: true, writerOfRecord: null });
 export const malafatFirm = (): StubProfile => ({ id: FIRM, name: 'Haddad & Partners', type: null, owned: false, writerOfRecord: 'MALAFAT' });
 
+/** MUT-1894: the same firm once MTB3A owns its money: the role decides, and nothing is read-only. */
+export const malafatFirmOn = (role: 'OWNER' | 'BOOKKEEPER' = 'OWNER'): StubProfile => ({ id: FIRM, name: 'Haddad & Partners', type: 'BUSINESS', owned: role === 'OWNER', writerOfRecord: null, firm: true, role, managedInMalafat: true, moneyInMtb3a: true });
+
 /** MUT-305: what /v1/me's `access` and `income` say for a firm SUBMITTER (firm-books.md §4.2). */
 const SUBMITTER_ACCESS = { payments: 'none', expenses: 'read-write', capture: 'none', customers: 'read', projects: 'read', summaries: 'none', conversions: 'none', issuing: 'none', attachments: 'none', agreements: 'none' };
 
@@ -141,6 +146,7 @@ export function hostedProfile(p: StubProfile) {
     // MUT-960: `firm` repeats `team`; the books-grade fields follow the type (`business`), as the server says.
     firm: p.firm ?? false,
     managedInMalafat: p.managedInMalafat ?? false,
+    ...(p.moneyInMtb3a ? { moneyInMtb3a: true } : {}),
     team: p.firm ?? false,
     business: !(p.personalDefault ?? false) && p.type !== 'PERSONAL',
     ...(p.accountantOffice ? { accountantOffice: true } : {}),
