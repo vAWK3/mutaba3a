@@ -1,3 +1,4 @@
+import { exponentOfCode } from '../../../money.js';
 import { CARD_DEAL_TYPES } from '../../../repositories/ports.js';
 import type { IssuedCardDetails, IssuedDocumentRecord, PaymentMethod } from '../../../repositories/ports.js';
 import { roundHalfUpDiv } from '../../../vat.js';
@@ -14,7 +15,7 @@ import { countryName } from '../../../issuing/pdf/model.js';
 
 /** An amount in `currency`'s minor units as the file's two implied decimals (JOD's third rounded half up). */
 function twoDecimals(minor: bigint, currency: string): bigint {
-  const exponent = currency === 'JOD' ? 3 : 2;
+  const exponent = exponentOfCode(currency);
   return exponent === 2 ? minor : roundHalfUpDiv(minor, 10n ** BigInt(exponent - 2));
 }
 

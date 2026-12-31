@@ -127,6 +127,12 @@ describe('the month', () => {
     expect(screen.queryByTestId('budget-rates')).not.toBeInTheDocument();
   });
 
+  it('MUT-2421: a blended rate is not put under the ECB\u2019s name', async () => {
+    portal({ ...built(), [`GET /v1/budgets/${BUDGET}/month/${NOW}`]: () => ok(month({ totals: [{ currency: 'ILS', ...figures }, { currency: 'EGP', ...figures }], base: { currency: 'ILS', ...figures }, rates: { date: '2026-12-18', source: 'ECB', stale: false, rates: [{ currency: 'EGP', rate: 14.5, source: 'BLEND', rateDate: '2026-12-18' }] } })) });
+    expect(await screen.findByTestId('budget-rates')).toHaveTextContent('EGP 1');
+    expect(screen.getByTestId('budget-rates')).not.toHaveTextContent('European Central Bank');
+  });
+
   it('spending with no line can become one, with its category filled', async () => {
     const { user, api } = portal({ ...built(), [`GET /v1/budgets/${BUDGET}/month/${NOW}`]: () => ok(month({ lines: [], notBudgeted: [{ direction: 'OUT', currency: 'USD', categoryId: ADS, customerId: null, total: '45.00', count: 1 }] })), [`POST /v1/budgets/${BUDGET}/lines`]: () => ok({ lines: [] }, 201) });
     await user.click(await screen.findByRole('button', { name: 'Add line: Ads' }));

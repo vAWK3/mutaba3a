@@ -3,10 +3,10 @@ import { getLocale } from './i18n/core';
 import { formatLocalDate, todayLocalISO, daysUntilDue, paymentLocalDay } from './dates';
 
 /** The currencies an amount can be in (ADR-004; the server's SUPPORTED_CURRENCIES are separate). */
-export type Currency = 'USD' | 'ILS' | 'EUR' | 'JOD';
+export type Currency = 'USD' | 'ILS' | 'EUR' | 'JOD' | 'GBP' | 'EGP' | 'LBP' | 'KWD';
 
-// Fractional digits each currency carries in minor-unit arithmetic. JOD is
-// 3-decimal; every other one is 2-decimal. Mirrors
+// Fractional digits each currency carries in minor-unit arithmetic. JOD and KWD
+// are 3-decimal; every other one is 2-decimal. Mirrors
 // server/src/money.ts's EXPONENT -- kept as a separate client-side constant
 // (client and server already duplicate Currency/SUPPORTED_CURRENCIES
 // independently, with no shared package between them).
@@ -15,6 +15,10 @@ const CURRENCY_EXPONENT: Record<Currency, number> = {
   ILS: 2,
   EUR: 2,
   JOD: 3,
+  GBP: 2,
+  EGP: 2,
+  LBP: 2,
+  KWD: 3,
 };
 
 /** The number of decimal places a currency's minor units carry (2, or 3 for JOD). */
@@ -103,8 +107,8 @@ export function isolateAmount(text: string): string {
 const GROUP_SPACES = /[ \u00A0\u2009\u202F]+/g;
 // The only words an amount may carry: one currency symbol or code, before or after it.
 // The suffix has no leading \s* (trimmed after instead), so a long run of spaces can't backtrack.
-const CURRENCY_PREFIX = /^(US\$|USD|ILS|NIS|EUR|JOD|[$\u20AA\u20AC])\s*/i;
-const CURRENCY_SUFFIX = /(US\$|USD|ILS|NIS|EUR|JOD|[$\u20AA\u20AC])$/i;
+const CURRENCY_PREFIX = /^(US\$|USD|ILS|NIS|EUR|JOD|GBP|EGP|LBP|KWD|E\u00A3|KD|[$\u20AA\u20AC\u00A3])\s*/i;
+const CURRENCY_SUFFIX = /(US\$|USD|ILS|NIS|EUR|JOD|GBP|EGP|LBP|KWD|E\u00A3|KD|[$\u20AA\u20AC\u00A3])$/i;
 const CURRENCY_TOKENS: Record<string, Currency> = {
   $: 'USD',
   US$: 'USD',
@@ -115,6 +119,13 @@ const CURRENCY_TOKENS: Record<string, Currency> = {
   '\u20AC': 'EUR',
   EUR: 'EUR',
   JOD: 'JOD',
+  '\u00A3': 'GBP',
+  GBP: 'GBP',
+  'E\u00A3': 'EGP',
+  EGP: 'EGP',
+  LBP: 'LBP',
+  KD: 'KWD',
+  KWD: 'KWD',
 };
 // No amount anyone types is longer; anything longer is refused before any pattern runs
 const MAX_AMOUNT_INPUT_LENGTH = 64;

@@ -37693,8 +37693,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Reference exchange rates for every supported currency against a base, for display
-         * @description ECB reference rates (via Frankfurter), cached per server instance for FX_RATES_TTL_MINUTES. JOD is derived from the USD peg. Rates whose ECB rate date is more than 7 days old (or more than a day in the future) are never served. When a refresh fails the last good rates come back with source=stale while they are within that age; with nothing servable cached the route answers 503 FX_RATES_UNAVAILABLE, never a zero rate. Display only: no record stores these rates.
+         * Reference exchange rates against a base, for display
+         * @description ECB reference rates (via Frankfurter), cached per server instance for FX_RATES_TTL_MINUTES. JOD is derived from the USD peg. EGP, LBP and KWD (MUT-2421) come from a blend of central banks and other official sources (Frankfurter v2); their rows carry `source` and `rateDate`. With no sound figure they get no row, and against one of them only the base itself comes back. Rates whose ECB rate date is more than 7 days old (or more than a day in the future) are never served. When a refresh fails the last good rates come back with source=stale while they are within that age; with nothing servable cached the route answers 503 FX_RATES_UNAVAILABLE, never a zero rate. Display only: no record stores these rates.
          */
         get: {
             parameters: {
@@ -97315,7 +97315,11 @@ export interface components {
              *       "ILS",
              *       "USD",
              *       "EUR",
-             *       "JOD"
+             *       "JOD",
+             *       "GBP",
+             *       "EGP",
+             *       "LBP",
+             *       "KWD"
              *     ]
              */
             currencies: string[];
@@ -97520,7 +97524,7 @@ export interface components {
             } | null;
         };
         /** @enum {string} */
-        Currency: "ILS" | "USD" | "EUR" | "JOD";
+        Currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
         IncomeCaptureRules: {
             received: boolean;
             owed: boolean;
@@ -98063,6 +98067,11 @@ export interface components {
             starterPlan: boolean;
             openSignup: boolean;
             emailReceipts?: boolean;
+            /**
+             * @description MUT-2421: present only while MORE_CURRENCIES is on: GBP, EGP, LBP and KWD are accepted. Since 1.670.0-mut2421.
+             * @enum {boolean}
+             */
+            newCurrencies?: true;
             booksCheck?: boolean;
             support: boolean;
             deviceSignupCaptcha: boolean;
@@ -98496,7 +98505,7 @@ export interface components {
         } | null;
         WithoutBucketCurrency: {
             /** @enum {string} */
-            currency: "ILS" | "USD" | "EUR" | "JOD";
+            currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
             totalMinor: string;
             /** @description The same total as a canonical decimal amount. */
             total: string;
@@ -102177,7 +102186,7 @@ export interface components {
                 /** @description Receipts and invoices together, per currency, the most first. Identical on every page. */
                 byCurrency: {
                     /** @enum {string} */
-                    currency: "ILS" | "USD" | "EUR" | "JOD";
+                    currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
                     count: number;
                 }[];
             };
@@ -102202,7 +102211,7 @@ export interface components {
             id: string;
             amount: string;
             /** @enum {string} */
-            currency: "ILS" | "USD" | "EUR" | "JOD";
+            currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
             /** Format: date */
             occurredOn: string;
             /** Format: uuid */
@@ -102281,7 +102290,7 @@ export interface components {
             /** @description The official rates the recorded VAT was converted at (ADR-004): shekels per 1 unit, the source (BOI) and the day it was published for the expense’s day. */
             fx: {
                 /** @enum {string} */
-                currency: "USD" | "EUR" | "JOD";
+                currency: "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
                 /** Format: date */
                 date: string;
                 rate: string;
@@ -108302,6 +108311,13 @@ export interface components {
              * @example 0.322356
              */
             rate: number;
+            /**
+             * @description MUT-2421: present when either side is EGP, LBP or KWD: the figure is a blend of central banks and other official sources (Frankfurter v2), not the ECB’s. Since 1.670.0-mut2421.
+             * @enum {string}
+             */
+            source?: "BLEND";
+            /** @description MUT-2421: with `source`, the newest day a source of this row published, YYYY-MM-DD. Since 1.670.0-mut2421. */
+            rateDate?: string;
             /** @description True when either side of the pair is pegged to the US dollar (never base→base): the ECB publishes no rate for it, so the rate comes from its USD peg (1 USD = 0.709 JOD) */
             derived: boolean;
         };
@@ -108585,6 +108601,13 @@ export interface components {
                 currency: components["schemas"]["Currency"];
                 /** @description Units of the currency per 1 of the base currency. */
                 rate: number;
+                /**
+                 * @description MUT-2421: the row is EGP, LBP, KWD or crosses one: not the ECB’s figure. Since 1.670.0-mut2421.
+                 * @enum {string}
+                 */
+                source?: "BLEND";
+                /** @description MUT-2421: with `source`, the day of this row’s figure. */
+                rateDate?: string;
             }[];
         } | null;
         SavingsGoalList: {
@@ -108672,7 +108695,7 @@ export interface components {
         SavingsGoalRate: {
             rate: number;
             /** @enum {string} */
-            source: "ECB";
+            source: "ECB" | "BLEND";
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             date: string;
         } | null;
@@ -111972,7 +111995,7 @@ export interface components {
              * @description The currency `total` is in.
              * @enum {string|null}
              */
-            currency: "ILS" | "USD" | "EUR" | "JOD" | null;
+            currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD" | null;
             /** @description The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.379.0-mut1495 (its file went at Confirm). */
             hasFile: boolean;
             reading: {
@@ -111982,7 +112005,7 @@ export interface components {
                 accountTail: string | null;
                 statementDate: string | null;
                 /** @enum {string|null} */
-                currency: "ILS" | "USD" | "EUR" | "JOD" | null;
+                currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD" | null;
                 transactions: components["schemas"]["StatementTransaction"][];
                 unreadable: components["schemas"]["StatementUnreadableRow"][];
                 /** @description MUT-792: rows whose date and amount were read but whose sign was not (amends ADR-362 d5). Suggested SKIP `sign`; a choice must carry `sign` to become an Expense or an Income. */
@@ -111997,7 +112020,7 @@ export interface components {
                      * @description MUT-1391: the total’s currency when it is not the reading’s own.
                      * @enum {string}
                      */
-                    currency?: "ILS" | "USD" | "EUR" | "JOD";
+                    currency?: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
                 }[];
             } | null;
             /** @description MUT-1358: the profiles a row may go to: this one and the others where the person writes expenses. Show the picker only with 2 or more. Since 1.380.0-mut1358. */
@@ -112024,12 +112047,12 @@ export interface components {
             /** @description Signed, in minor units of `currency`: negative is money out, positive money in. */
             amountMinor: string;
             /** @enum {string} */
-            currency: "ILS" | "USD" | "EUR" | "JOD";
+            currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
             /** @description What was spent before it was charged: a purchase in another currency, or an instalment purchase’s full price. */
             original: {
                 amountMinor: string;
                 /** @enum {string} */
-                currency: "ILS" | "USD" | "EUR" | "JOD";
+                currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
             } | null;
             installment: {
                 number: number;
@@ -112180,7 +112203,7 @@ export interface components {
             /** @description Unsigned, in minor units of `currency`: the reader could not tell money in from money out. */
             amountMinor: string;
             /** @enum {string} */
-            currency: "ILS" | "USD" | "EUR" | "JOD";
+            currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
             rowKey: string;
             suggestion: components["schemas"]["StatementSuggestion"];
             /** @description Entries that look like the same purchase (MUT-437’s matcher): expenses first, then To-review receipts no earlier row was given (MUT-1831), best first, at most 5. Money in (MUT-2558): the payments it may already be, left out when another row was linked to them; on a refund, the expenses it may be for first. */
@@ -112259,7 +112282,7 @@ export interface components {
              * @description The currency `total` is in.
              * @enum {string|null}
              */
-            currency: "ILS" | "USD" | "EUR" | "JOD" | null;
+            currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD" | null;
             /** @description The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.379.0-mut1495 (its file went at Confirm). */
             hasFile: boolean;
         };
@@ -112270,7 +112293,7 @@ export interface components {
                 description: string;
                 amountMinor: string;
                 /** @enum {string} */
-                currency: "ILS" | "USD" | "EUR" | "JOD";
+                currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
                 /** @enum {string|null} */
                 outcome: "expense" | "income" | "link" | "skip" | null;
                 record: components["schemas"]["StatementRowRecord"];
@@ -112287,7 +112310,7 @@ export interface components {
             name: string | null;
             amountMinor: string;
             /** @enum {string} */
-            currency: "ILS" | "USD" | "EUR" | "JOD";
+            currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
         } | null;
         UpdateStatementReadRequest: {
             /**
@@ -113905,10 +113928,11 @@ export interface components {
              * @example 2026-10-15
              */
             rateDate: string;
-            /** @description Units of each currency per 1 EUR, as the ECB publishes them. Every other supported currency derives from these and the USD pegs. */
+            /** @description Units of each currency per 1 EUR, as the ECB publishes them. Every other priced currency derives from these and the USD pegs; EGP, LBP and KWD are not in this snapshot. */
             perEur: {
                 USD: number;
                 ILS: number;
+                GBP?: number;
             };
             /**
              * Format: date-time
@@ -115111,7 +115135,7 @@ export interface components {
             /** @description The day it belongs to in the books, in the profile’s timezone. */
             occurredOn: string;
             /** @enum {string} */
-            currency: "ILS" | "USD" | "EUR" | "JOD";
+            currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
             reference: {
                 /** @description The app’s own number for it, such as the Z number. */
                 externalId: string;
@@ -117853,7 +117877,7 @@ export interface components {
             /** @description The quote in minor units (agorot, cents). */
             quoteMinor: number;
             /** @enum {string} */
-            quoteCurrency: "ILS" | "USD" | "EUR" | "JOD";
+            quoteCurrency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
             note?: string | null;
         };
         OperatorSupportCallBookedRequest: {
@@ -120660,7 +120684,7 @@ export interface components {
                 debit?: string;
                 credit?: string;
                 /** @enum {string} */
-                currency: "ILS" | "USD" | "EUR" | "JOD";
+                currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
                 /** @description Home currency per 1 of `currency`; absent: the day’s published rate. Ignored in the home currency. */
                 rate?: string;
                 /** Format: uuid */

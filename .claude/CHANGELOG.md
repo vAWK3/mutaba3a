@@ -50,6 +50,13 @@
 - Changed (portal only): a late bill on Expenses says how many days late; a Late filter on All and To pay (bills past due, totals follow, "Nothing late"; an old `?status=overdue` link turns it on); a late Owed on a project page carries Late; an entry MTB3A can issue for offers Attach invoice beside Issue document; the empty Income list has the documents drawing again.
 - Not restored, by the same decision: Income's state counts, sort, month menu, previous/next and "How to issue" on the empty list, and bulk delete of waiting receipts (MUT-2814 asks for it again; Basel to say). Their QA flows are rewritten; `receipts.selection-delete` is left as it was.
 - Files: src/hosted/{pages/{expenses,income,views},components/documentFirst,data}; tests; qa/{features,specs}/portal/{bills,shell,documents-list,guides,income-documents}. Specs not run or recorded.
+## 2026-12-31 - GBP, EGP, LBP and KWD (MUT-2421, ADR-816)
+- Why: only ILS, USD, EUR and JOD were supported; a UK company could not keep its books in its own currency.
+- Changed: the four join the server list and the portal pickers. KWD has 3 decimals. GBP is priced by the ECB; EGP, LBP and KWD come from a second source (below) and are not converted when it has no sound figure. Receipt and bank-statement reading, statements, documents, ledger posting and the analytics contract (2.309.0) follow. API 1.670.0-mut2421. Fixed money columns on invoice and statement PDFs widen for amounts past 12 characters. No migration.
+- Rates for EGP, LBP and KWD: Frankfurter v2 blend, with source and day per row; behind the same switch. GBP and the earlier currencies are unchanged.
+- Switch: `MORE_CURRENCIES` (Terraform `more_currencies`), off by default; off, the server answers as before the four. The portal follows /v1/me `currencies`, the website GET /v1/self-service `newCurrencies`.
+- Order: release with it off; turn it on only after the phone build with MUT-2820 is out (docs/operations/before-release.md).
+- Files: server/src/{money,fx-rates,fx-history}.ts, general-ledger/fx.ts, receipts/extract/currency.ts, bank-statements/tokens.ts, statements/pdf/labels.ts; src/{lib/utils.ts,hosted/format/currencies.ts}; docs/analytics/events.json
 
 ## 2026-12-31 - Outdated QA flows brought up to what is live; the sign-out count flow no longer races
 - QA only. 8 flows follow the named change: one Income and Expenses list (ADR-763), the Projects tab (ADR-475), You cannot be hidden (ADR-775). Four documents flows stay failing: sorting, previous/next, the empty drawing and "How to issue" are not on the new Income list, live too.

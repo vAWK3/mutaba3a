@@ -74,7 +74,7 @@ export function monthShown(months: readonly string[], asked: string | undefined,
 export const finiteCap = (cap: number | null): number | null => (cap === null || cap >= OPEN_CAP ? null : cap);
 
 const TYPED = /^\d{1,13}(\.\d{1,3})?$/;
-const DECIMALS: Record<Currency, number> = { ILS: 2, USD: 2, EUR: 2, JOD: 3 };
+const DECIMALS: Record<Currency, number> = { ILS: 2, USD: 2, EUR: 2, JOD: 3, GBP: 2, EGP: 2, LBP: 2, KWD: 3 };
 
 /** What was typed as the wire's canonical amount, or null: digits, a dot, thousands commas; Arabic-Indic digits too. */
 export function amountOf(typed: string, currency: Currency): string | null {

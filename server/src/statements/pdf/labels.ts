@@ -74,7 +74,7 @@ export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels
     reversal: EXPORT_TERMS.he.receiptReversed,
     chequeBounced: 'שיק חוזר',
     refund: EXPORT_TERMS.he.refund,
-    currencies: { ILS: 'שקל חדש (₪)', USD: 'דולר אמריקאי ($)', EUR: 'אירו (€)', JOD: 'דינר ירדני (JD)' },
+    currencies: { ILS: 'שקל חדש (₪)', USD: 'דולר אמריקאי ($)', EUR: 'אירו (€)', JOD: 'דינר ירדני (JD)', GBP: 'לירה שטרלינג (£)', EGP: 'לירה מצרית (EGP)', LBP: 'לירה לבנונית (LBP)', KWD: 'דינר כוויתי (KWD)' },
   },
   ar: {
     title: 'بطاقة حساب الزبون',
@@ -105,7 +105,7 @@ export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels
     reversal: EXPORT_TERMS.ar.receiptReversed,
     chequeBounced: 'شيك مرتجع',
     refund: EXPORT_TERMS.ar.refund,
-    currencies: { ILS: 'شيكل جديد (₪)', USD: 'دولار أمريكي ($)', EUR: 'يورو (€)', JOD: 'دينار أردني (JD)' },
+    currencies: { ILS: 'شيكل جديد (₪)', USD: 'دولار أمريكي ($)', EUR: 'يورو (€)', JOD: 'دينار أردني (JD)', GBP: 'جنيه إسترليني (£)', EGP: 'جنيه مصري (EGP)', LBP: 'ليرة لبنانية (LBP)', KWD: 'دينار كويتي (KWD)' },
   },
   en: {
     title: 'Client ledger card',
@@ -136,9 +136,9 @@ export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels
     reversal: EXPORT_TERMS.en.receiptReversed,
     chequeBounced: 'Cheque bounced',
     refund: EXPORT_TERMS.en.refund,
-    currencies: { ILS: 'new shekel (₪)', USD: 'US dollar ($)', EUR: 'euro (€)', JOD: 'Jordanian dinar (JD)' },
+    currencies: { ILS: 'new shekel (₪)', USD: 'US dollar ($)', EUR: 'euro (€)', JOD: 'Jordanian dinar (JD)', GBP: 'pound sterling (£)', EGP: 'Egyptian pound (EGP)', LBP: 'Lebanese pound (LBP)', KWD: 'Kuwaiti dinar (KWD)' },
   },
 };
 
 /** The currency's sign printed beside an amount: after the number in Hebrew and Arabic, before it in English (D-PDF4). */
-export const CURRENCY_SIGNS: Readonly<Record<Currency, string>> = { ILS: '₪', USD: '$', EUR: '€', JOD: 'JD' };
+export const CURRENCY_SIGNS: Readonly<Record<Currency, string>> = { ILS: '₪', USD: '$', EUR: '€', JOD: 'JD', GBP: '£', EGP: 'EGP', LBP: 'LBP', KWD: 'KWD' };

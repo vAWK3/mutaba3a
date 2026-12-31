@@ -67,7 +67,7 @@ describe('guardEvent: event properties', () => {
   it('keeps a contract currency and a boolean, and drops values of the wrong type', () => {
     const kept = guardEvent(capture('income_recorded', { currency: 'JOD', paid: true }), PORTAL);
     expect(kept?.properties).toMatchObject({ currency: 'JOD', paid: true });
-    const dropped = guardEvent(capture('income_recorded', { currency: 'GBP', paid: 'yes' }), PORTAL);
+    const dropped = guardEvent(capture('income_recorded', { currency: 'CHF', paid: 'yes' }), PORTAL);
     expect(dropped?.properties).not.toHaveProperty('currency');
     expect(dropped?.properties).not.toHaveProperty('paid');
   });

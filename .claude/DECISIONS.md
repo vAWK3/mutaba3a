@@ -594,6 +594,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-812 | Waiting for you is a list of sections beside the open one, and rows are marked together (extends ADR-758; amends MUT-307's DR11), 2026-12-31 | Accepted (Basel, 2026-12-31: layout B; no reason stored; old items count; Not for invoice allowed unless a country says no; Select all leaves out the older gro… | 2026-12-31 |
 | ADR-813 | Contacts are held on the profile until the invoicing details exist (MUT-2791; narrows ADR-542 d2 and ADR-554 d1), 2026-12-31 | Built, not released. | 2026-12-31 |
 | ADR-815 | On a connected firm the connection and the person's role decide, not who owns the money (MUT-1894; amends ADR-662 d7, ADR-367, ADR-369), 2026-12-31 | Accepted (Basel, 2026-12-31). Built, behind the per-firm switch (`moneyOwnerMtb3aAt`), which stays off. Number re-checked at merge. | 2026-12-31 |
+| ADR-816 | GBP, EGP, LBP and KWD; three of them have no exchange rate (MUT-2421; narrows ADR-166), 2026-12-31 | Accepted (Basel approved MUT-2421, 2026-12-31). The handling of a missing rate is the builder's and waits for Basel. | 2026-12-31 |
 <!-- index:end -->
 
 ---
@@ -14231,3 +14232,23 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Alternatives rejected:** nullable columns on `business_brand` (holding a contact would create the brand row, fixing its document language before the details choose one, and move the version the Identity tab saves the colour with); making `issuer_details`' name, number and type nullable (every document reader assumes them).
 
+
+---
+
+## ADR-816: GBP, EGP, LBP and KWD; three of them have no exchange rate (MUT-2421; narrows ADR-166), 2026-12-31
+
+**Status:** Accepted (Basel approved MUT-2421, 2026-12-31). The handling of a missing rate is the builder's and waits for Basel.
+
+**Decision.**
+1. The four join `SUPPORTED_CURRENCIES`, appended. GBP, EGP and LBP have 2 decimals (ISO 4217), KWD 3.
+2. GBP comes from the ECB through Frankfurter, like USD and ILS, with the ECB's date.
+3. EGP, LBP and KWD have no ECB rate: they use the blend below; with no sound figure none is made up. `/v1/fx-rates` gives them no row (against one of them, only the base), converted figures are null, totals stay per currency (ADR-004), a savings goal refuses a foreign amount with `FX_RATES_UNAVAILABLE`, and a books entry that would need the rate waits without one (a hand-written line takes the person's rate).
+4. The Israel pack's foreign issuing currencies are unchanged (USD, EUR, JOD). Elsewhere the core rules offer every supported currency.
+
+**The switch.** `MORE_CURRENCIES` (Terraform `more_currencies`), off unless exactly "true". Off, `SUPPORTED_CURRENCIES` is the earlier four, so every schema, list and reader is what it was; a stored row of the others still prints at its own decimals. It is read once as `money.ts` loads, because schemas are built then. The portal offers what /v1/me lists; the website names what GET /v1/self-service `newCurrencies` allows. The committed contract is generated with the switch on. Turning it off after records exist leaves those records readable.
+
+**Rates for EGP, LBP and KWD** (approved by Basel, 31 December 2026): Frankfurter's blended v2 feed (`fx-blend.ts`), only while the switch is on; every other currency stays on the v1 ECB feed. Each row carries `source: BLEND` and its own day (the newest source used). No rate when the newest source is more than 7 days old, fewer than 3 sources are used, or, for LBP, before 1 March 2024 (the feed then held the old official 15,000). Stored days are per USD with source `BLEND`. The central banks' own feeds were not used: their sites refuse automated reads or forbid commercial use. The portal hides its "European Central Bank" line when a rate shown is blended.
+
+**Installed phones** have none of the four codes. Their lists that parse tolerantly (MUT-279: the feed, expenses, inbox, approvals, income amounts) leave such a record out; the currency pickers drop the codes; some reads do not tolerate them (the Owed list, the Expenses and Income filter sheet of a profile whose default is one of the four). So the phone release that knows the codes (MUT-2820) goes first, then the switch.
+
+**Alternatives rejected:** a second rate provider (Frankfurter v2 blends or filters central banks and has all three; a new source of truth is Basel's call); fixing LBP or KWD as a peg (neither has a published fixed dollar rate this server can rely on).
