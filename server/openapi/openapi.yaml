@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.667.0-mut2560
+  version: 1.669.0-mut2763
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -699,6 +699,9 @@ components:
               $ref: "#/components/schemas/TrialPrompt"
             passkeyPrompt:
               $ref: "#/components/schemas/PasskeyPrompt"
+            barmajiyatId:
+              type: string
+              description: "MAL-1837: the person’s Barmajiyat account. Only under a delegated token, and only when they have one. Since 1.668.0-mut2438."
             identity:
               type: object
               properties:
@@ -9170,6 +9173,11 @@ components:
                 type: string
                 pattern: ^\d{4}-\d{2}-\d{2}$
                 description: Calendar date in the organization timezone, YYYY-MM-DD
+              dueDateOverride:
+                type: string
+                nullable: true
+                pattern: ^\d{4}-\d{2}-\d{2}$
+                description: A due date agreed on its own, not from the payment terms; null = the terms decide. A corrected line keeps it only when it is sent back as `dueDate`. Since 1.668.0-mut2438 (MAL-1439).
               status:
                 $ref: "#/components/schemas/ItemStatus"
               isCommission:
@@ -9186,6 +9194,7 @@ components:
               - trigger
               - paymentTerms
               - dueDate
+              - dueDateOverride
               - status
               - isCommission
         previewToken:
@@ -9546,6 +9555,11 @@ components:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
           description: Calendar date in the organization timezone, YYYY-MM-DD
+        dueDateOverride:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: A due date agreed on its own, not from the payment terms; null = the terms decide. A corrected line keeps it only when it is sent back as `dueDate`. Since 1.668.0-mut2438 (MAL-1439).
         status:
           $ref: "#/components/schemas/ItemStatus"
         postedAt:
@@ -9573,6 +9587,7 @@ components:
         - trigger
         - paymentTerms
         - dueDate
+        - dueDateOverride
         - status
         - postedAt
         - receivableId
@@ -17863,6 +17878,28 @@ components:
           description: "MUT-1472: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472."
         cheque:
           $ref: "#/components/schemas/ChequeInput"
+        withholding:
+          anyOf:
+            - type: object
+              properties:
+                percent:
+                  type: string
+                  maxLength: 6
+                  description: Above 0 and below 100, at most two decimals ("5", "10", "7.5"); of the payment's amount, half up to the minor unit.
+              required:
+                - percent
+              additionalProperties: false
+            - type: object
+              properties:
+                amount:
+                  type: string
+                  pattern: ^-?\d+(\.\d+)?$
+                  description: The amount withheld, above 0 and below the payment's amount.
+              required:
+                - amount
+              additionalProperties: false
+            - nullable: true
+          description: "MUT-2763: tax withheld at source, of `amount` (the whole payment, which is what the allocations settle). With replacesPaymentId, left out keeps what the replaced payment withheld and null removes it. Not in the preview. Since 1.669.0-mut2763."
       required:
         - customerId
         - currency
@@ -17909,6 +17946,10 @@ components:
           type: string
           pattern: ^-?\d+(\.\d+)?$
           description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        unallocated:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: What it has not paid anything with yet.
         currency:
           $ref: "#/components/schemas/Currency"
         receivedOn:
@@ -17967,6 +18008,7 @@ components:
         - number
         - amount
         - withheld
+        - unallocated
         - currency
         - receivedOn
         - method
@@ -18109,6 +18151,28 @@ components:
           maxItems: 200
         strategy:
           $ref: "#/components/schemas/AllocationStrategy"
+        withholding:
+          anyOf:
+            - type: object
+              properties:
+                percent:
+                  type: string
+                  maxLength: 6
+                  description: Above 0 and below 100, at most two decimals ("5", "10", "7.5"); of the payment's amount, half up to the minor unit.
+              required:
+                - percent
+              additionalProperties: false
+            - type: object
+              properties:
+                amount:
+                  type: string
+                  pattern: ^-?\d+(\.\d+)?$
+                  description: The amount withheld, above 0 and below the payment's amount.
+              required:
+                - amount
+              additionalProperties: false
+            - nullable: true
+          description: "MUT-2763: tax withheld at source, of the corrected amount. Left out, the corrected payment keeps what the original withheld (422 WITHHOLDING_INVALID when that no longer fits in the new amount); null removes it. Since 1.669.0-mut2763."
         reasonCode:
           $ref: "#/components/schemas/CreditReasonCode"
         note:
@@ -18163,6 +18227,28 @@ components:
           maxItems: 200
         strategy:
           $ref: "#/components/schemas/AllocationStrategy"
+        withholding:
+          anyOf:
+            - type: object
+              properties:
+                percent:
+                  type: string
+                  maxLength: 6
+                  description: Above 0 and below 100, at most two decimals ("5", "10", "7.5"); of the payment's amount, half up to the minor unit.
+              required:
+                - percent
+              additionalProperties: false
+            - type: object
+              properties:
+                amount:
+                  type: string
+                  pattern: ^-?\d+(\.\d+)?$
+                  description: The amount withheld, above 0 and below the payment's amount.
+              required:
+                - amount
+              additionalProperties: false
+            - nullable: true
+          description: "MUT-2763: tax withheld at source, of the corrected amount. Left out, the corrected payment keeps what the original withheld (422 WITHHOLDING_INVALID when that no longer fits in the new amount); null removes it. Since 1.669.0-mut2763."
         reasonCode:
           $ref: "#/components/schemas/CreditReasonCode"
         note:
@@ -18177,6 +18263,20 @@ components:
         - receivedOn
         - method
         - previewToken
+    SetPaymentWithholdingRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: The whole payment, before tax withheld. Left out, it stays.
+        withholding:
+          allOf:
+            - $ref: "#/components/schemas/WithholdingInput"
+            - description: Of that whole amount; null when nothing was withheld.
+      required:
+        - withholding
+      additionalProperties: false
     OrganizationSummary:
       type: object
       properties:
@@ -43429,6 +43529,13 @@ components:
         teamRegistered:
           type: boolean
           description: "Only with owner SET: whether the Team service has the business with this owner now. False = MTB3A’s reconciler does it within minutes. Since 1.638.0-mut2554."
+        country:
+          type: string
+          nullable: true
+          description: As the business identity’s `country`. Since 1.668.0-mut2438.
+        countryConfirmed:
+          type: boolean
+          description: As the business identity’s `countryConfirmed`. Since 1.668.0-mut2438.
         businessIdentityApplied:
           type: boolean
           description: Whether the sent `businessIdentity` became the new profile’s; false for a profile that existed (its details are kept). Present only when it was sent. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970.
@@ -43437,6 +43544,8 @@ components:
         - created
         - integration
         - owner
+        - country
+        - countryConfirmed
     ProvisionPartnerProfileRequest:
       type: object
       properties:
@@ -43520,6 +43629,10 @@ components:
           nullable: true
           maxLength: 400
           description: "The VAT file number, when it differs from the company or ID number: 9 digits with the check digit."
+        country:
+          type: string
+          pattern: ^[A-Z]{2}$
+          description: "The business’s country (ISO 3166-1 alpha-2), confirmed by its owner. Needs an address: the one sent, or the one the business has (422 ADDRESS_REQUIRED). It does not change after the first issued document (409 COUNTRY_LOCKED). On PATCH, send it alone or with `address`. Since 1.668.0-mut2438."
         address:
           allOf:
             - $ref: "#/components/schemas/OrganizationAddress"
@@ -43872,6 +43985,13 @@ components:
               type: integer
               minimum: 0
               description: Send it back as If-Match on PATCH. 0 until the first change. Moves on every change, from any app.
+            country:
+              type: string
+              nullable: true
+              description: "The business’s country (ISO 3166-1 alpha-2), the one MTB3A’s own rules use. Null = not known: never read it as a default country. It can differ from `address.country`. Since 1.668.0-mut2438."
+            countryConfirmed:
+              type: boolean
+              description: True once the owner confirmed `country`; false while it is only assumed from the invoicing details, or not known. Since 1.668.0-mut2438.
             tradeName:
               type: string
               nullable: true
@@ -43893,6 +44013,8 @@ components:
           required:
             - profileId
             - version
+            - country
+            - countryConfirmed
             - tradeName
             - incomeTaxTrack
             - companyNumber
@@ -75853,6 +75975,88 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/payments/{paymentId}/withholding:
+    put:
+      tags:
+        - Payments
+      summary: Set, change or remove the tax withheld at source on a payment recorded in MTB3A
+      description: "For a person correcting a payment they may reverse: on a profile they own, one recorded here that pays only entries recorded here; on a firm whose money MTB3A owns, by role. In one transaction the original is REVERSED and the same payment is recorded again (replacesPaymentId, a new number) with the whole `amount` and its withheld part. It pays the same entries: more money tops them up to what they owe, less leaves the last one short. Everything else stays, its bank statement row included. 409 HAS_DOCUMENT when an issued receipt or invoice-receipt stands on it, or an invoice was issued for what it paid; 422 PAYMENT_NOT_CORRECTABLE for one by cheque, marked not for invoice, or with no client; 422 NOTHING_TO_CORRECT when nothing changes. Malafat corrects its own through POST /v1/payments/{paymentId}/correct. Since 1.669.0-mut2763."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: paymentId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetPaymentWithholdingRequest"
+      responses:
+        "200":
+          description: Both payments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CorrectPaymentResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/summaries/organization:
     get:
       tags:
@@ -105326,13 +105530,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion)
+          description: CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion) or COUNTRY_LOCKED (the first document is issued)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
-          description: "VALIDATION_FAILED: If-Match, or Business details’ refusals (TAX_ID_INVALID, ID_NUMBER_INVALID, WITHHOLDING_FILE_INVALID, FIELD_NOT_FOR_TYPE, ISSUER_FIELD_REQUIRED), details.field"
+          description: "VALIDATION_FAILED: If-Match, the country’s (COUNTRY_INVALID, JURISDICTION_NOT_LIVE, ADDRESS_REQUIRED, COUNTRY_ALONE), or Business details’ refusals (TAX_ID_INVALID, ID_NUMBER_INVALID, WITHHOLDING_FILE_INVALID, FIELD_NOT_FOR_TYPE, ISSUER_FIELD_REQUIRED), details.field"
           content:
             application/json:
               schema:
