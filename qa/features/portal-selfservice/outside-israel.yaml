@@ -17,6 +17,8 @@ paths:
   - server/src/routes/billing-details.ts
   - src/hosted/data/noTaxId.ts
   - server/src/home/sources/customers.ts
+  - src/hosted/components/{AlsoUseCurrencies,CurrencyChoicePrompt}.tsx
+  - src/hosted/data/currencyChoice.ts
 features:
   # For the CORE_INVOICING switch, not for this release (production has it off).
   - id: uk-invoice
@@ -91,3 +93,45 @@ features:
     expect:
       - Home asks to confirm the billing details and suggests the missing tax number
       - After confirming, neither the prompt nor the tax number suggestion shows
+  - id: currencies-signup
+    title: A new business outside Israel chooses its currencies at sign-up
+    tier: core
+    tickets: [MUT-2773]
+    steps:
+      - Sign up for a business and set a password
+      - Give a billing address in Jordan, choose JOD and also USD
+      - Continue
+      - Start a new expense
+    expect:
+      - The business is created with JOD and USD
+      - The expense starts in JOD and offers only those two
+  - id: currencies-existing
+    title: An existing business outside Israel is asked once which currencies it works with
+    tier: core
+    tickets: [MUT-2773]
+    steps:
+      - Open Home
+      - Choose JOD and also ILS, then Save
+      - Open Home again, then the business settings
+    expect:
+      - Nothing is chosen for you
+      - Home does not ask again
+      - The settings show the choice
+  - id: currencies-locked
+    title: The default currency stays while accounting books are open
+    tier: secondary
+    tickets: [MUT-2773]
+    steps:
+      - Open Home
+      - Choose another default and Save
+    expect:
+      - The default goes back, with the reason
+  - id: currencies-not-saved
+    title: A choice that does not save says so and can be saved again
+    tier: secondary
+    tickets: [MUT-2773]
+    steps:
+      - Save while the server fails
+      - Save again
+    expect:
+      - It says it was not saved, then saves
