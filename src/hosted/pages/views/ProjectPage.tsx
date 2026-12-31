@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
+import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
@@ -259,6 +260,14 @@ function EntryName({ entry, onOpen }: { entry: ProjectEntry; onOpen: (() => void
     <>
       <span dir="auto">{entry.title || t(`hosted.projects.kind.${entry.kind}`)}</span>
       <span className="hp-project-entry-meta"> {formatDay(entry.date, language)}</span>
+      {entry.late && (
+        <>
+          {' '}
+          <Badge variant="overdue" size="sm" data-testid="project-entry-late">
+            {t('hosted.status.item.OVERDUE')}
+          </Badge>
+        </>
+      )}
     </>
   );
   return onOpen ? (

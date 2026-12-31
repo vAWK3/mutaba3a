@@ -255,6 +255,15 @@ describe('Income of the new navigation (MUT-2539)', () => {
     expect(await screen.findByRole('button', { name: /try again|retry/i }, { timeout: 12_000 })).toBeInTheDocument();
   }, 20_000);
 
+  it('MUT-2595: draws the empty-documents drawing on an empty list, not on an empty state tab', async () => {
+    const { user } = setup([]);
+    const title = await screen.findByText('No income yet.');
+    expect(title.parentElement!.querySelector('[data-scene="documents-empty"]')).not.toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'Collected' }));
+    await screen.findByText('Nothing here.');
+    expect(window.document.querySelector('[data-scene="documents-empty"]')).toBeNull();
+  });
+
   it('gives a read-only person the list and no actions', async () => {
     const reader = { ...BUSINESS, owned: false, role: 'ACCOUNTANT', access: { payments: 'read', expenses: 'read', capture: 'read' } } as never;
     setup([{ source: 'document', document: doc(3, { docType: 'DELIVERY_NOTE' }), toInvoice: true }, owed({ state: 'WRITTEN_OFF', writtenOff: { receivableId: 'r', amount: '1.00', on: null, reason: null } })], { p: reader });

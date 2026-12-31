@@ -18,6 +18,7 @@ import { IssueDocumentDrawer } from '../../components/IssueDocumentDrawer';
 import { IssuedSelectionBar } from '../../components/IssuedSelectionBar';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
+import { Scene } from '../../components/Scene';
 import { useToast } from '../../components/Toast';
 import { ExportListButton } from '../../components/transfer/ExportListButton';
 import { INCOME_DOC_TYPES, splitIncomeDrawer, type IncomePageSearch } from '../../data/filters';
@@ -184,6 +185,7 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
             <NoMatch onClear={() => setSearch(incomeSearchOf({ state }))} />
           ) : (
             <Empty
+              {...(state === 'all' ? { className: 'hp-documents-empty', art: <Scene name="documents-empty" size={120} motion="drop-in" /> } : {})}
               title={t(state === 'all' ? 'hosted.moneyPages.noIncome' : 'hosted.moneyPages.nothing')}
               action={
                 state === 'all' && canIssue ? (

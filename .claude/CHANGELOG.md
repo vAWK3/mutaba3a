@@ -1,3 +1,9 @@
+## 2026-12-31 - The new Expenses and Income lists give back what they lost (MUT-2595)
+- Why: the lists of MUT-2539 dropped marks and actions people need; Basel chose what returns (2026-12-27). The allocation marks returned earlier.
+- Changed (portal only): a late bill on Expenses says how many days late; a Late filter on All and To pay (bills past due, totals follow, "Nothing late"; an old `?status=overdue` link turns it on); a late Owed on a project page carries Late; an entry MTB3A can issue for offers Attach invoice beside Issue document; the empty Income list has the documents drawing again.
+- Not restored, by the same decision: Income's state counts, sort, month menu, previous/next and "How to issue" on the empty list, and bulk delete of waiting receipts (MUT-2814 asks for it again; Basel to say). Their QA flows are rewritten; `receipts.selection-delete` is left as it was.
+- Files: src/hosted/{pages/{expenses,income,views},components/documentFirst,data}; tests; qa/{features,specs}/portal/{bills,shell,documents-list,guides,income-documents}. Specs not run or recorded.
+
 ## 2026-12-31 - Outdated QA flows brought up to what is live; the sign-out count flow no longer races
 - QA only. 8 flows follow the named change: one Income and Expenses list (ADR-763), the Projects tab (ADR-475), You cannot be hidden (ADR-775). Four documents flows stay failing: sorting, previous/next, the empty drawing and "How to issue" are not on the new Income list, live too.
 - `qa/support/you.ts`: openYou no longer reloads a settings list still drawing, which sent the page's counts after the sign-out click.

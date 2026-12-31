@@ -61,10 +61,10 @@ describe('Expenses on layout C (MUT-2070)', () => {
     expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('shows the Overdue chip instead of the word, never both', async () => {
+  it('says how many days late instead of the word, never both', async () => {
     setup(['business_terms'], { 'GET /v1/bills': () => ok(page([toPayBill(B1, { overdue: true, daysOverdue: 3 })])) });
     const row = (await screen.findAllByTestId('expense-document-row'))[0]!;
-    expect(within(row).getByTestId('expense-document-overdue')).toHaveTextContent('Late');
+    expect(within(row).getByTestId('expense-document-overdue')).toHaveTextContent('3 days late');
     expect(within(row).queryByTestId('expense-document-state')).toBeNull();
   });
 
