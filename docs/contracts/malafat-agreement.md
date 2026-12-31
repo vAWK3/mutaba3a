@@ -13,21 +13,22 @@ needs a run with it on before it counts here.
 | # | Case | Done in Malafat, read in MTB3A | Done in MTB3A, read in Malafat | Must be the same |
 |---|---|---|---|---|
 | 1 | Agreement: fixed fee, installments, retainer, contingency | `web.money.fee-agreement`, `fee-agreement-split`, `retainer-agreement`, `contingency-agreement`; reading it in MTB3A: missing | Agreements are made in Malafat only (its matter owns them) | Client, matter, each installment's amount, currency, due date, VAT basis |
-| 2 | Payment | `web.money.payment-one-item`, `payment-several-items`; reading it in MTB3A: missing | `portal.malafat-firm-money.pays-installment` (not run); reading it in Malafat: missing | Amount, date, method, what it paid, what is left ready to apply |
+| 2 | Payment | `web.money.payment-one-item`, `payment-several-items`; reading it in MTB3A: missing | `portal.malafat-firm-money.pays-installment` (not run); read in Malafat: `web.money.both-apps-agree` (not run) | Amount, date, method, what it paid, what is left ready to apply |
 | 3 | Correct and reverse a payment | `web.money.payment-correct`, `payment-reverse` | Missing | The entry is owed again once; one reversal |
 | 4 | Credit and write-off | `web.money.lower-credit`, `lower-owed-invoice`, `lower-owed-retainer` | Missing: credit an installment from the portal | Owed after the credit, and its reason |
-| 5 | Expense with its receipt | `web.money.add-expense`, `matter-expenses`, `receipt-review` | Missing: added in the portal, read in Malafat with its file | Amount, currency, category, matter, file |
+| 5 | Expense with its receipt | `web.money.add-expense`, `matter-expenses`, `receipt-review` | `web.money.both-apps-agree` (not run) for the amount and matter; its file: missing | Amount, currency, category, matter, file |
 | 6 | Issued invoice, receipt, credit note | `web.money.issue-documents`, `issue-credit-note-paid` | Missing: issued in the portal, listed in Malafat | Number, type, total, allocation number, PDF |
 | 7 | Client tax ID | `web.money.client-tax-id-to-mtb3a` | Part of `web.money.two-way-from-mtb3a`: check the number too | The number |
 | 8 | Client and matter | `web.money.two-way-from-malafat` | `web.money.two-way-from-mtb3a` | One client on each side, one General matter |
-| 9 | Income with no client, or before the matter exists | n/a | Missing (MUT-2788, MAL-1935) | Goes on the General matter once Malafat sends it; nothing entered again |
+| 9 | Income with no client, or before the matter exists | n/a | With a client and no matter: `web.money.both-apps-agree` (not run). With no client: missing (MAL-1935's list) | Goes on the General matter once Malafat sends it; nothing entered again |
 | 10 | Tax withheld at source | After MAL-1906 | After MUT-2763's screens | Received, withheld, the entry settled by both |
 
 ## Totals
 
 Read in both apps after rows 1 to 10, per currency: owed, overdue, received, withheld, ready to apply, expenses; for one
-client, one matter and the firm. No flow compares the two apps' figures today: **missing**, and it is the one that matters
-most. Do it as one flow at the end of the run, with figures read from both screens.
+client, one matter and the firm. `web.money.both-apps-agree` (**not run**) does it for owed, overdue, ready to apply and a
+matter's expenses. Malafat's figures are read from its screens, MTB3A's from the calls its portal makes, since Malafat's QA
+environment does not serve the portal. Received and withheld are not in it yet (withheld waits for MAL-1906).
 
 ## Once, never twice
 
