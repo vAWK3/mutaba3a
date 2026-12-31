@@ -92,11 +92,11 @@ describe('the plan picker (AC1)', () => {
     expect(within(step).getByRole('radio', { name: /^Business/ })).toBeChecked();
   });
 
-  it('opens on the plan an Upgrade asked for, and Firm says staff is coming', async () => {
+  it('opens on the plan an Upgrade asked for, and Firm’s limits name no people (MUT-2634)', async () => {
     portal(`/p/${ORG_B}?billing=true&step=subscribe&billingPlan=firm`, { billing: overview() });
     const step = await screen.findByRole('dialog', { name: 'Subscribe' });
     expect(within(step).getByRole('radio', { name: /^Firm/ })).toBeChecked();
-    expect(within(step).getByText('6 businesses · 1000 documents · 2000 scans a month · Staff: coming soon')).toBeInTheDocument();
+    expect(within(step).getByText('6 businesses · 1000 documents · 2000 scans a month')).toBeInTheDocument();
   });
 });
 
