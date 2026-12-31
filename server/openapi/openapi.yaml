@@ -15180,6 +15180,18 @@ components:
         id:
           type: string
           format: uuid
+        subjectKey:
+          type: string
+          description: "MUT-2818: stable across runs for the same records; the finding’s `id` is not."
+        compare:
+          $ref: "#/components/schemas/BooksCheckComparison"
+        step:
+          type: string
+          enum:
+            - TO_REVIEW
+            - NEEDS_RECEIPT
+            - BOOKS_CHECK
+          description: "MUT-2817: the month step that counts it. A screen with the steps draws only BOOKS_CHECK ones under Books check. Since 1.672.0-mut2817."
         rule:
           $ref: "#/components/schemas/BooksCheckRule"
         confidence:
@@ -15258,6 +15270,8 @@ components:
           description: "MUT-1364: on an R8 finding only, the profile holding the other copy. Never its amount, vendor or date. Since 1.375.0-mut1364."
       required:
         - id
+        - subjectKey
+        - step
         - rule
         - confidence
         - action
@@ -15267,6 +15281,137 @@ components:
         - candidates
         - subjectOn
         - status
+    BooksCheckComparison:
+      type: object
+      properties:
+        expenseId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The expense that changes on save; null when saving records a new one.
+        sides:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+                description: "The expense’s or the receipt’s id: what `amountFrom`, `dateFrom` and `supplierFrom` name."
+              role:
+                type: string
+                enum:
+                  - expense
+                  - receipt
+                  - original
+                  - copy
+                  - invoice
+                  - document
+              amountMinor:
+                type: string
+                nullable: true
+              currency:
+                type: string
+                nullable: true
+              date:
+                type: string
+                nullable: true
+              supplier:
+                type: string
+                nullable: true
+              note:
+                type: string
+                nullable: true
+                description: The expense’s own note.
+              vatMinor:
+                type: string
+                nullable: true
+                description: The VAT recorded on the expense, or read off the receipt.
+              pictureIds:
+                type: array
+                items:
+                  type: string
+                  format: uuid
+                description: Which of `pictures` belong to this record.
+            required:
+              - id
+              - role
+              - amountMinor
+              - currency
+              - date
+              - supplier
+              - note
+              - vatMinor
+              - pictureIds
+        pictures:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+                description: The receipt’s id.
+              mimeType:
+                type: string
+                enum:
+                  - application/pdf
+                  - image/jpeg
+                  - image/png
+              hasPreview:
+                type: boolean
+            required:
+              - id
+              - mimeType
+              - hasPreview
+        locks:
+          type: object
+          properties:
+            amount:
+              type: string
+              nullable: true
+              enum:
+                - POSTED_BY_BILL
+                - PERIOD_CLOSED
+                - MATCHED_TO_STATEMENT
+                - null
+            date:
+              type: string
+              nullable: true
+              enum:
+                - POSTED_BY_BILL
+                - PERIOD_CLOSED
+                - MATCHED_TO_STATEMENT
+                - null
+            supplier:
+              type: string
+              nullable: true
+              enum:
+                - POSTED_BY_BILL
+                - PERIOD_CLOSED
+                - MATCHED_TO_STATEMENT
+                - null
+          required:
+            - amount
+            - date
+            - supplier
+          description: Why a detail cannot change.
+        blocked:
+          type: string
+          nullable: true
+          enum:
+            - POSTED_BY_BILL
+            - PERIOD_CLOSED
+            - MATCHED_TO_STATEMENT
+            - null
+          description: "Why the step as a whole cannot be saved: the pictures cannot change, or the second expense cannot go."
+      required:
+        - expenseId
+        - sides
+        - pictures
+        - locks
+        - blocked
+      description: "MUT-2819: on an open R7 amount, R6 or R2 finding in `latest`, what the side-by-side comparison draws."
     BooksCheckRule:
       type: string
       enum:
@@ -15566,6 +15711,52 @@ components:
           minItems: 1
           maxItems: 50
           description: "MUT-2091: receipts taken out of a same-number group (R2, FILE_TOGETHER) before it is filed; they stay as they are. 422 VALIDATION_FAILED reason NOT_A_GROUP on another action, NOT_IN_GROUP for an id the group doesn’t name, NOTHING_LEFT when no receipt would be left. Since 1.474.0-mut2091."
+      additionalProperties: false
+    BooksCheckResolved:
+      allOf:
+        - $ref: "#/components/schemas/BooksCheckApplied"
+        - type: object
+          properties:
+            expenseId:
+              type: string
+              format: uuid
+              description: The expense the records ended up on.
+          required:
+            - expenseId
+    ResolveBooksCheckFindingRequest:
+      type: object
+      properties:
+        amountFrom:
+          type: string
+          format: uuid
+          description: The side (`compare.sides[].id`) whose amount wins; absent keeps it as it is.
+        dateFrom:
+          type: string
+          format: uuid
+        supplierFrom:
+          type: string
+          format: uuid
+        removeReceiptIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 20
+          description: The unticked pictures, deleted (restorable for 30 days). At least one must stay.
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Only when a new expense is recorded; absent = the supplier’s usual one.
+        paidWith:
+          allOf:
+            - $ref: "#/components/schemas/PaymentMethod"
+            - description: Only when a new expense is recorded.
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Only when a new expense is recorded.
       additionalProperties: false
     BooksCheckDismissed:
       type: object
@@ -56565,6 +56756,7 @@ components:
                   - payroll_hours
                   - needs_receipt
                   - month_not_closed
+                  - statements
                   - bill
                   - cheque_out
                   - cheque_in
@@ -56631,6 +56823,7 @@ components:
             - payroll_hours
             - needs_receipt
             - month_not_closed
+            - statements
             - bill
             - cheque_out
             - cheque_in
@@ -56852,6 +57045,140 @@ components:
         - items
         - older
         - notForInvoiceAllowed
+    BooksMonths:
+      type: object
+      properties:
+        year:
+          type: integer
+        closedThrough:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        check:
+          type: object
+          nullable: true
+          properties:
+            lastRunAt:
+              type: string
+              nullable: true
+              format: date-time
+            changed:
+              type: boolean
+              description: "Something changed since the last check, or none ran: start one (POST /v1/books-check/runs)."
+          required:
+            - lastRunAt
+            - changed
+        months:
+          type: array
+          items:
+            $ref: "#/components/schemas/BooksMonth"
+        undated:
+          type: object
+          properties:
+            review:
+              type: integer
+              minimum: 0
+            statements:
+              type: integer
+              minimum: 0
+            booksCheck:
+              type: integer
+              minimum: 0
+          required:
+            - review
+            - statements
+            - booksCheck
+          description: Things with no date, in no month.
+        otherYears:
+          type: integer
+          minimum: 0
+          description: Things dated in another year.
+      required:
+        - year
+        - closedThrough
+        - check
+        - months
+        - undated
+        - otherYears
+    BooksMonth:
+      type: object
+      properties:
+        month:
+          type: string
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        current:
+          type: boolean
+        closed:
+          type: boolean
+        closable:
+          type: boolean
+          description: POST /v1/close takes this month now (waiting approvals still refuse it).
+        steps:
+          type: object
+          properties:
+            review:
+              type: integer
+              nullable: true
+              minimum: 0
+            statements:
+              type: integer
+              nullable: true
+              minimum: 0
+            needsReceipt:
+              type: integer
+              nullable: true
+              minimum: 0
+            booksCheck:
+              type: integer
+              nullable: true
+              minimum: 0
+            close:
+              type: string
+              nullable: true
+              enum:
+                - OPEN
+                - CLOSED
+                - null
+          required:
+            - review
+            - statements
+            - needsReceipt
+            - booksCheck
+            - close
+        left:
+          type: integer
+          minimum: 0
+          description: The counted steps added.
+        missingStatements:
+          type: array
+          items:
+            type: object
+            properties:
+              accountId:
+                type: string
+                format: uuid
+              kind:
+                type: string
+              label:
+                type: string
+                nullable: true
+              tail:
+                type: string
+                nullable: true
+            required:
+              - accountId
+              - kind
+              - label
+              - tail
+          description: Named, never counted.
+      required:
+        - month
+        - current
+        - closed
+        - closable
+        - steps
+        - left
+        - missingStatements
     SearchResults:
       type: object
       properties:
@@ -73078,6 +73405,80 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BooksCheckApplied"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/books-check/findings/{findingId}/resolve:
+    post:
+      tags:
+        - Books check
+      summary: Save every choice of one comparison (MUT-2819)
+      description: "For a finding with `compare`: applies all the choices together or nothing. R7: the chosen details go onto the expense, its VAT split again at the same rate. R6: the two expenses become one (the first stays, its empty category, notes, payment method and project are filled from the second, the kept pictures are on it). R2: the documents are filed on their expense, or on a new one recorded from the chosen details. One `undo` takes the whole step back. 409 CONFLICT `details.reason` POSTED_BY_BILL, PERIOD_CLOSED (thrown as PERIOD_CLOSED), MATCHED_TO_STATEMENT, TOO_MANY_RECEIPTS or RECEIPT_IS_CREDIT_NOTE; 409 BOOKS_CHECK_STALE when a record changed since the check; 422 VALIDATION_FAILED `details.reason` NOT_A_SIDE, NO_VALUE, NOT_A_PICTURE, KEEP_ONE_PICTURE, NOTHING_CHOSEN (keep as is: dismiss), NOT_FOR_THIS_FINDING or NOT_APPLICABLE. Since 1.671.0-mut2819."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: findingId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveBooksCheckFindingRequest"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BooksCheckResolved"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:
@@ -90013,7 +90414,7 @@ paths:
       tags:
         - Month close
       summary: "The firm’s month close: closed through, the next month to close, and what blocks it (MUT-312)"
-      description: OWNER and BOOKKEEPER (403 ROLE_NOT_PERMITTED, details.domain close, otherwise; 409 CONFLICT NOT_FIRM on a profile with no team features and no accountant).
+      description: OWNER and BOOKKEEPER (403 ROLE_NOT_PERMITTED, details.domain close, otherwise; 409 CONFLICT NOT_FIRM on a personal profile with no team features; every business since 1.672.0-mut2817).
       security:
         - session: []
         - deviceSession: []
@@ -119716,6 +120117,16 @@ paths:
       security:
         - session: []
         - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - "1"
+            description: "MUT-2817, since 1.672.0-mut2817: statements in their own group (`statements`) instead of inside `review`, and `books_check` as the month pages count it (every month, without receipts to review and missing receipts). Without it, nothing changes."
+          required: false
+          description: "MUT-2817, since 1.672.0-mut2817: statements in their own group (`statements`) instead of inside `review`, and `books_check` as the month pages count it (every month, without receipts to review and missing receipts). Without it, nothing changes."
+          name: books
+          in: query
       responses:
         "200":
           description: What waits
@@ -119781,6 +120192,56 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/books/months:
+    get:
+      tags:
+        - Books check
+      summary: Each month’s five steps and what is left in each (MUT-2817)
+      description: A step that does not apply to this profile is null (a personal profile has no Needs receipt and no close). Each thing is counted in one step. The year’s months up to this one. 403 for a firm’s submitter and for an accountant. Since 1.672.0-mut2817.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+            description: "Absent: this year."
+          required: false
+          description: "Absent: this year."
+          name: year
+          in: query
+      responses:
+        "200":
+          description: The months
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BooksMonths"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
           content:
             application/json:
               schema:

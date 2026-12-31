@@ -9,6 +9,17 @@
 - Changed: `GET /v1/clients/waiting` has `document_request` for apps: one row per request with documents nobody of the office opened, declined, or whose email did not arrive. `document_request_files.firstOpenedAt` and `document_requests.declineSeenAt` (migration `20261231210000_mut2694_request_waiting`, additive; what came before counts as seen). A request of the office carries `linkExpired` (API 1.673.0-mut2694).
 - Order: the migration, then the API. No flag: it follows Makhzan being connected. The portal's row opens the request on the client's page (`view=documents&docRequest=`).
 - Files: server/prisma; server/src/{document-requests/{records,office-side}.ts,repositories/*document-requests.ts,routes/{document-requests,waiting}.ts,waiting/desk-sources.ts,auth/store-guard.ts,app.ts}; tests.
+## 2026-12-31 - Books check: choose what to keep, side by side, server (MUT-2819, ADR-818, contract 1.671.0-mut2819)
+- Changed: findings carry `subjectKey` and, for R7 amount, R6 and R2, `compare`; `POST /v1/books-check/findings/{id}/resolve` saves every choice in one transaction (`booksCheck.commit`), one Undo takes it back. R6 now raises two expenses that both have a picture; R7 is silent when the note names the receipt's total (ENGINE_VERSION 11). The one-button amount fix re-splits VAT and refuses a statement-matched expense.
+- No migration. Screens follow (web, phone).
+- Files: server/src/books-check/{compare,resolve,note-amount,apply}.ts, rules/{r6,r7}, repositories/{ports,prisma,memory,*books-check*}.ts, routes/books-check.ts, auth/store-guard.ts.
+
+## 2026-12-31: MUT-2817, one page per month with five steps (server)
+
+- `GET /v1/books/months`: each month's To review, Statements, Needs receipt, Books check and Month close, each thing counted in one step; missing statements named, not counted; `check.changed` since the last run.
+- `GET /v1/waiting?books=1`: statements in their own group; Books check as the months count it. Without the flag, phones in use see what they did, except a VAT-at-risk finding no longer counts twice in the total.
+- Every business has a month close, one person alone too. Books by month no longer counts a receipt to review or a missing receipt under Books check.
+- Contract `1.672.0-mut2817`. No migration.
 
 ## 2026-12-31 - Tax withheld at source on a payment already recorded: server (MUT-2763, API 1.669.0)
 - Why: a payment recorded at what reached the bank could not be told afterwards that part of it was withheld.

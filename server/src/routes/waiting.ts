@@ -7,6 +7,10 @@ import { ACCOUNTANT_PLAN_OFF, clientCapOf, resolveAccountantPlan, type Accountan
 import type { OfficeRequestsReader } from '../document-requests/office-side.js';
 import { ApiError } from '../errors.js';
 import { featureOn } from '../feature-grants.js';
+import { booksMonths } from '../books/months.js';
+import { booksCheckAccess } from '../books-check/access.js';
+import { roleNotPermitted } from '../auth/firm-roles.js';
+import { booksMonthsRoute } from './books-months.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { isBusinessProfile } from '../personal-profile.js';
 import { payrollClientsOf } from '../payroll/access.js';
@@ -31,7 +35,7 @@ import { errorResponses, notFoundResponse, validationResponse } from './shared.j
  *
  * `/v1/review` and `/v1/review/counts` are untouched: a client that reads those counts gets what it always got.
  */
-export const WAITING_ENDPOINTS: ReadonlySet<string> = new Set(['GET /v1/waiting', 'GET /v1/waiting/:source']);
+export const WAITING_ENDPOINTS: ReadonlySet<string> = new Set(['GET /v1/waiting', 'GET /v1/waiting/:source', 'GET /v1/books/months']);
 export const CLIENTS_WAITING_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/clients/waiting']);
 
 const SINCE = 'Since 1.591.0-mut2542.';
@@ -106,7 +110,7 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
     c.get('reportError')(reason === 'timeout' ? new Error(`waiting source ${source} ran out of time`) : new Error(`waiting source ${source} failed`, { cause: err }));
 
   /** Everything a profile's sources ask about; an accountant on a client's profile is refused. */
-  async function profileContext(c: Context<AppEnv>): Promise<ProfileWaitingContext> {
+  async function profileContext(c: Context<AppEnv>, books = false): Promise<ProfileWaitingContext> {
     const { organization, user, membershipRole } = sessionAuth(c);
     if (!membershipRole) throw new ApiError('ROLE_NOT_PERMITTED', 'Waiting for you is for the people of the profile', { action: 'waiting', role: 'ACCOUNTANT' });
     const home = await homeContextFor(c, store, organization, { role: membershipRole });
@@ -117,6 +121,7 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
       clientRequests: c.req.header('x-app-platform') ? (home.clientRequests ?? null) : null,
       userId: user.id,
       business,
+      books,
       reads: profileWaitingReads(store, organization.id),
       review: options.reviewInbox ? await reviewScopeOf(c, store, options.review) : null,
       on: {
@@ -139,11 +144,12 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
       description: `One group per list with something in it, in the page’s order: its count and its first ${WAITING_ITEMS} rows, from one read. Only what your role can open; a submitter gets their own expenses that came back. A source that fails or runs late is in \`failed\` and the rest are answered. 403 for an accountant (GET /v1/clients/waiting is theirs). \`Cache-Control: private, no-store\`. ${SINCE}`,
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
+      request: { query: z.object({ books: z.literal('1').optional().openapi({ description: 'MUT-2817, since 1.672.0-mut2817: statements in their own group (`statements`) instead of inside `review`, and `books_check` as the month pages count it (every month, without receipts to review and missing receipts). Without it, nothing changes.' }) }) },
       responses: { 200: { description: 'What waits', content: { 'application/json': { schema: WaitingSchema } } }, ...errorResponses },
     }),
     async (c) => {
       const payload = await buildWaiting(
-        await profileContext(c),
+        await profileContext(c, c.req.valid('query').books === '1'),
         PROFILE_WAITING_SOURCES,
         { onSourceFailed: report(c) },
       );
@@ -172,6 +178,13 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
       return c.json({ source, ...section } as z.infer<typeof WaitingSectionSchema>, 200);
     },
   );
+
+  booksMonthsRoute(app, async (c, year) => {
+    const ctx = await profileContext(c);
+    const { organization, firmRole } = sessionAuth(c);
+    if ((await booksCheckAccess(store, organization, firmRole, ctx.now)) === 'none') throw roleNotPermitted('SUBMITTER', { action: 'books' });
+    return booksMonths({ store, organization, year: year ?? Number(ctx.today.slice(0, 4)), today: ctx.today, now: ctx.now, business: ctx.business, review: ctx.review, booksCheck: ctx.flags.booksCheck, needsInvoices: ctx.on.needsInvoices });
+  });
 
   app.openapi(
     createRoute({

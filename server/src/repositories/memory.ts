@@ -2147,6 +2147,8 @@ export class MemoryLedgerStore implements LedgerStore {
     receivables: () => this.recs.values(),
     issuedDocuments: () => this.issuedDocMap.values(),
     customers: () => this.custs.values(),
+    assertOpenMonths: (organizationId, dates) => this.assertOpenMonths(organizationId, dates),
+    createExpense: (input, at) => this.expenses.create(input, at),
   });
 
   /** MUT-1093: past ECB rates. */
@@ -5731,6 +5733,8 @@ export class MemoryLedgerStore implements LedgerStore {
       ),
     countSince: async (filter, since) =>
       this.events.filter((e) => e.entityType === filter.entityType && e.entityId === filter.entityId && e.action === filter.action && e.createdAt.getTime() >= since.getTime()).length,
+    changedSince: async (organizationId, entityTypes, since) =>
+      this.events.some((e) => e.organizationId === organizationId && entityTypes.includes(e.entityType) && e.createdAt.getTime() > since.getTime()),
   };
 
   /** MUT-2547: a live, uploaded paper on no issued document (never a cheque's photo or an attached invoice, which others point at). */

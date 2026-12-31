@@ -18685,6 +18685,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/books-check/findings/{findingId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save every choice of one comparison (MUT-2819)
+         * @description For a finding with `compare`: applies all the choices together or nothing. R7: the chosen details go onto the expense, its VAT split again at the same rate. R6: the two expenses become one (the first stays, its empty category, notes, payment method and project are filled from the second, the kept pictures are on it). R2: the documents are filed on their expense, or on a new one recorded from the chosen details. One `undo` takes the whole step back. 409 CONFLICT `details.reason` POSTED_BY_BILL, PERIOD_CLOSED (thrown as PERIOD_CLOSED), MATCHED_TO_STATEMENT, TOO_MANY_RECEIPTS or RECEIPT_IS_CREDIT_NOTE; 409 BOOKS_CHECK_STALE when a record changed since the check; 422 VALIDATION_FAILED `details.reason` NOT_A_SIDE, NO_VALUE, NOT_A_PICTURE, KEEP_ONE_PICTURE, NOTHING_CHOSEN (keep as is: dismiss), NOT_FOR_THIS_FINDING or NOT_APPLICABLE. Since 1.671.0-mut2819.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    findingId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ResolveBooksCheckFindingRequest"];
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksCheckResolved"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/books-check/findings/{findingId}/dismiss": {
         parameters: {
             query?: never;
@@ -41588,7 +41690,7 @@ export interface paths {
         };
         /**
          * The firm’s month close: closed through, the next month to close, and what blocks it (MUT-312)
-         * @description OWNER and BOOKKEEPER (403 ROLE_NOT_PERMITTED, details.domain close, otherwise; 409 CONFLICT NOT_FIRM on a profile with no team features and no accountant).
+         * @description OWNER and BOOKKEEPER (403 ROLE_NOT_PERMITTED, details.domain close, otherwise; 409 CONFLICT NOT_FIRM on a personal profile with no team features; every business since 1.672.0-mut2817).
          */
         get: {
             parameters: {
@@ -85793,7 +85895,10 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description MUT-2817, since 1.672.0-mut2817: statements in their own group (`statements`) instead of inside `review`, and `books_check` as the month pages count it (every month, without receipts to review and missing receipts). Without it, nothing changes. */
+                    books?: "1";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -85897,6 +86002,84 @@ export interface paths {
                 };
                 /** @description No such entity in this organization */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/books/months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Each month’s five steps and what is left in each (MUT-2817)
+         * @description A step that does not apply to this profile is null (a personal profile has no Needs receipt and no close). Each thing is counted in one step. The year’s months up to this one. 403 for a firm’s submitter and for an accountant. Since 1.672.0-mut2817.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Absent: this year. */
+                    year?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The months */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksMonths"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -103028,6 +103211,14 @@ export interface components {
         BooksCheckFinding: {
             /** Format: uuid */
             id: string;
+            /** @description MUT-2818: stable across runs for the same records; the finding’s `id` is not. */
+            subjectKey: string;
+            compare?: components["schemas"]["BooksCheckComparison"];
+            /**
+             * @description MUT-2817: the month step that counts it. A screen with the steps draws only BOOKS_CHECK ones under Books check. Since 1.672.0-mut2817.
+             * @enum {string}
+             */
+            step: "TO_REVIEW" | "NEEDS_RECEIPT" | "BOOKS_CHECK";
             rule: components["schemas"]["BooksCheckRule"];
             /**
              * @description Only EXACT findings of R1, R2 and R5 are applied by Fix all (MUT-1094).
@@ -103063,6 +103254,57 @@ export interface components {
                 /** @description `keepIn` is not empty. */
                 actionable: boolean;
             };
+        };
+        /** @description MUT-2819: on an open R7 amount, R6 or R2 finding in `latest`, what the side-by-side comparison draws. */
+        BooksCheckComparison: {
+            /**
+             * Format: uuid
+             * @description The expense that changes on save; null when saving records a new one.
+             */
+            expenseId: string | null;
+            sides: {
+                /**
+                 * Format: uuid
+                 * @description The expense’s or the receipt’s id: what `amountFrom`, `dateFrom` and `supplierFrom` name.
+                 */
+                id: string;
+                /** @enum {string} */
+                role: "expense" | "receipt" | "original" | "copy" | "invoice" | "document";
+                amountMinor: string | null;
+                currency: string | null;
+                date: string | null;
+                supplier: string | null;
+                /** @description The expense’s own note. */
+                note: string | null;
+                /** @description The VAT recorded on the expense, or read off the receipt. */
+                vatMinor: string | null;
+                /** @description Which of `pictures` belong to this record. */
+                pictureIds: string[];
+            }[];
+            pictures: {
+                /**
+                 * Format: uuid
+                 * @description The receipt’s id.
+                 */
+                id: string;
+                /** @enum {string} */
+                mimeType: "application/pdf" | "image/jpeg" | "image/png";
+                hasPreview: boolean;
+            }[];
+            /** @description Why a detail cannot change. */
+            locks: {
+                /** @enum {string|null} */
+                amount: "POSTED_BY_BILL" | "PERIOD_CLOSED" | "MATCHED_TO_STATEMENT" | null;
+                /** @enum {string|null} */
+                date: "POSTED_BY_BILL" | "PERIOD_CLOSED" | "MATCHED_TO_STATEMENT" | null;
+                /** @enum {string|null} */
+                supplier: "POSTED_BY_BILL" | "PERIOD_CLOSED" | "MATCHED_TO_STATEMENT" | null;
+            };
+            /**
+             * @description Why the step as a whole cannot be saved: the pictures cannot change, or the second expense cannot go.
+             * @enum {string|null}
+             */
+            blocked: "POSTED_BY_BILL" | "PERIOD_CLOSED" | "MATCHED_TO_STATEMENT" | null;
         };
         /**
          * @description R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662) · R15 an employee with no accepted Form 101 for the tax year (MUT-1903, since 1.422.0-mut1903; only while FORM_101 is on) · R16 a Salaries expense no payslip proves (MUT-1575; only while PAYROLL is on) · R17 VAT at risk: expenses on Needs receipt in the VAT period whose return is next due (MUT-1795; only while VAT_AT_RISK_ENABLED is on) · R13 a cheque with no photo (since MUT-1804) · R18 a money-out statement row no expense or cheque stands for · R19 a card or bank expense not on its account’s statement · R20 an expense whose method or account disagrees with its statement row · R21 a cleared cheque with no bank row (R18-R21: MUT-1804, only while BOOKS_RECONCILE_ENABLED is on) · R22 a control account differs from the open balances · R23 a record is not what the books hold · R24 a journal entry whose record is gone · R25 partner events held · R26 a record posted at an old exchange rate or left out for lack of one (R22-R26: MUT-1284, only while GENERAL_LEDGER is on and the books are open) · R27 two entries that may be one payment, on a firm connected to Malafat whose money MTB3A owns (MUT-2560, since 1.667.0-mut2560)
@@ -103179,6 +103421,37 @@ export interface components {
             keepIn?: "here" | "other";
             /** @description MUT-2091: receipts taken out of a same-number group (R2, FILE_TOGETHER) before it is filed; they stay as they are. 422 VALIDATION_FAILED reason NOT_A_GROUP on another action, NOT_IN_GROUP for an id the group doesn’t name, NOTHING_LEFT when no receipt would be left. Since 1.474.0-mut2091. */
             excludeReceiptIds?: string[];
+        };
+        BooksCheckResolved: components["schemas"]["BooksCheckApplied"] & {
+            /**
+             * Format: uuid
+             * @description The expense the records ended up on.
+             */
+            expenseId: string;
+        };
+        ResolveBooksCheckFindingRequest: {
+            /**
+             * Format: uuid
+             * @description The side (`compare.sides[].id`) whose amount wins; absent keeps it as it is.
+             */
+            amountFrom?: string;
+            /** Format: uuid */
+            dateFrom?: string;
+            /** Format: uuid */
+            supplierFrom?: string;
+            /** @description The unticked pictures, deleted (restorable for 30 days). At least one must stay. */
+            removeReceiptIds?: string[];
+            /**
+             * Format: uuid
+             * @description Only when a new expense is recorded; absent = the supplier’s usual one.
+             */
+            categoryId?: string | null;
+            paidWith?: components["schemas"]["PaymentMethod"] & unknown;
+            /**
+             * Format: uuid
+             * @description Only when a new expense is recorded.
+             */
+            paymentAccountId?: string | null;
         };
         BooksCheckDismissed: {
             finding: components["schemas"]["BooksCheckFinding"];
@@ -119453,7 +119726,7 @@ export interface components {
             /** @description The sources that could not be read this time: say so, never "nothing waits". */
             failed: {
                 /** @enum {string} */
-                source: "review" | "invoice_copy" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "document_request" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "payroll_hours" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+                source: "review" | "invoice_copy" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "document_request" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "payroll_hours" | "needs_receipt" | "month_not_closed" | "statements" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
                 /** @enum {string} */
                 filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
             }[];
@@ -119465,7 +119738,7 @@ export interface components {
         };
         WaitingGroup: {
             /** @enum {string} */
-            source: "review" | "invoice_copy" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "document_request" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "payroll_hours" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+            source: "review" | "invoice_copy" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "document_request" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "payroll_hours" | "needs_receipt" | "month_not_closed" | "statements" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
             /** @enum {string} */
             filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
             count: number;
@@ -119532,6 +119805,50 @@ export interface components {
             };
             /** @description Whether the country’s rules let income be marked Not for invoice; null on Needs receipt. */
             notForInvoiceAllowed: boolean | null;
+        };
+        BooksMonths: {
+            year: number;
+            closedThrough: string | null;
+            check: {
+                /** Format: date-time */
+                lastRunAt: string | null;
+                /** @description Something changed since the last check, or none ran: start one (POST /v1/books-check/runs). */
+                changed: boolean;
+            } | null;
+            months: components["schemas"]["BooksMonth"][];
+            /** @description Things with no date, in no month. */
+            undated: {
+                review: number;
+                statements: number;
+                booksCheck: number;
+            };
+            /** @description Things dated in another year. */
+            otherYears: number;
+        };
+        BooksMonth: {
+            month: string;
+            current: boolean;
+            closed: boolean;
+            /** @description POST /v1/close takes this month now (waiting approvals still refuse it). */
+            closable: boolean;
+            steps: {
+                review: number | null;
+                statements: number | null;
+                needsReceipt: number | null;
+                booksCheck: number | null;
+                /** @enum {string|null} */
+                close: "OPEN" | "CLOSED" | null;
+            };
+            /** @description The counted steps added. */
+            left: number;
+            /** @description Named, never counted. */
+            missingStatements: {
+                /** Format: uuid */
+                accountId: string;
+                kind: string;
+                label: string | null;
+                tail: string | null;
+            }[];
         };
         SearchResults: {
             groups: components["schemas"]["SearchGroup"][];

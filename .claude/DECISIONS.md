@@ -14266,3 +14266,12 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 4. The portal gets the rows too: they open the request on the client's page (MUT-1850), in the words that page has. The accountant's many-client screens stay in MUT-2402.
 5. The push `document_request_answered` is one per request, for its first end (completed or declined): the mark (`officeTold` in the snapshot) is made under the row's lock, and the bell's event key is the claim. It goes to who asked, if the request's own door still opens for them at that moment; to nobody else instead.
 6. The bell row has its own target, `client_document_request`: installed phones open `document_request` as the client's side. An app gets the row once it names `answered`; the portal always, and opens the request on the client's page.
+## ADR-818: A side-by-side comparison is saved by one store transaction (MUT-2819), 2026-12-31
+- `apply` undoes its own earlier steps when a later one fails (compensating). A comparison writes several records, so `booksCheck.commit` writes them, the finding's status and the dismissal together; its Undo is the same write reversed, never partial.
+- The client names the side that wins each detail and only the pictures to delete, so nothing it has not seen is deleted by omission.
+- R7 with the amount kept is remembered as a dismissal at the versions the write leaves, and Undo drops it.
+- Merging two expenses also fills VAT and the allocation number when the first has none (equal amounts), so a tax record is not lost.
+
+## ADR-819: the books month is computed from the lists that already exist (MUT-2817, 2026-12-31)
+
+`books/months.ts` reads To review, statement reads, Needs receipt and the newest Books check run, so a step's number and its list cannot drift. A finding about a receipt to review (R3, R5) or a missing receipt (R4, R17) belongs to that step, not to Books check (`books/steps.ts`). "Changed since the check" is one indexed read of the audit log, so no write path has to remember to mark anything. New waiting shapes are behind `books=1`, so a phone in use never meets a group it does not know. Month close is every business's: `closeAvailable` no longer needs a team or an accountant.

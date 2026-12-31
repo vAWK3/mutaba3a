@@ -18,6 +18,8 @@ import { invoiceSource } from '../review/sources/income-invoices.js';
 import type { ReviewSource } from '../review/types.js';
 import { IN_SIDE, LIST_LIMIT as INTAKE_LIMIT } from '../routes/cheque-intake.js';
 import { APPROVAL_QUEUE_LIMIT } from '../home/sources/firm.js';
+import { stepFindings } from '../books/steps.js';
+import { statementSource } from '../review/sources/bank-statements.js';
 import { form101Items } from './form-101.js';
 import { EMPTY, found, item, OLDER_MONTHS, SECTION_ITEMS, WAITING_ITEMS, WAITING_READ, type ProfileWaitingContext as Ctx, type WaitingItem, type WaitingPeriod, type WaitingSource } from './types.js';
 
@@ -33,7 +35,7 @@ const expenseFacts = (e: ExpenseRecord): Partial<WaitingItem> => ({ party: e.ven
 const periodFacts = (p: PeriodView): WaitingPeriod => ({ key: p.key, kind: p.kind, year: p.year, firstMonth: p.firstMonth, lastMonth: p.lastMonth });
 
 /** A part of To review: the same rows and counts, from the adapters it names (`review/sources`). */
-const reviewPart = (id: 'review' | 'invoice_copy', sources: readonly ReviewSource[]): WaitingSource<Ctx> => ({
+const reviewPart = (id: 'review' | 'invoice_copy' | 'statements', sources: readonly ReviewSource[]): WaitingSource<Ctx> => ({
   id,
   filter: 'CHECK',
   open: (ctx) => ctx.review !== null && ctx.role !== 'SUBMITTER',
@@ -47,7 +49,12 @@ const reviewPart = (id: 'review' | 'invoice_copy', sources: readonly ReviewSourc
   },
 });
 
-const review = reviewPart('review', REVIEW_SOURCES_REGISTRY.filter((s) => s !== invoiceSource));
+const toReview = reviewPart('review', REVIEW_SOURCES_REGISTRY.filter((s) => s !== invoiceSource));
+const toReviewWithoutStatements = reviewPart('review', REVIEW_SOURCES_REGISTRY.filter((s) => s !== invoiceSource && s !== statementSource));
+/** MUT-2817: with `books=1` statements stand apart from To review; without it (phones in use) they stay inside it. */
+const review: WaitingSource<Ctx> = { ...toReview, find: (ctx) => (ctx.books ? toReviewWithoutStatements : toReview).find(ctx) };
+const statementPart = reviewPart('statements', [statementSource]);
+const statements: WaitingSource<Ctx> = { ...statementPart, open: (ctx) => ctx.books === true && statementPart.open(ctx) };
 /** MUT-2523: invoice copies from another program, apart from the rest of To review: the phone shows them under Documents. */
 const invoiceCopies = reviewPart('invoice_copy', [invoiceSource]);
 
@@ -96,7 +103,7 @@ const BILLS_READ = 50;
  * receipt (R12). Every other finding is a thing of its own.
  */
 async function countedElsewhere(ctx: Ctx, findings: readonly Finding[]): Promise<number> {
-  const again = new Set<Finding['rule']>([...(ctx.review ? (['R3'] as const) : []), ...(works(ctx) ? (['R4', 'R5', 'R11'] as const) : [])]);
+  const again = new Set<Finding['rule']>([...(ctx.review ? (['R3'] as const) : []), ...(works(ctx) ? (['R4', 'R5', 'R11', 'R17'] as const) : [])]);
   const paidBills = works(ctx) ? findings.filter((f) => f.rule === 'R12').slice(0, BILLS_READ) : [];
   if (paidBills.length === 0) return findings.filter((f) => again.has(f.rule)).length;
   const waiting = new Set(await ctx.reads.needsReceiptIds());
@@ -113,7 +120,8 @@ const booksCheck: WaitingSource<Ctx> = {
   open: (ctx) => ctx.role !== 'SUBMITTER' && ctx.flags.booksCheck,
   async find(ctx) {
     const latest = await ctx.store.booksCheck.latest(ctx.organization.id);
-    const findings = latest ? filterByWindow(latest.findings, ctx.today, DEFAULT_BOOKS_CHECK_WINDOW) : [];
+    // MUT-2817: with `books=1` the number is the month pages' own: every month, without what another step counts.
+    const findings = !latest ? [] : ctx.books ? stepFindings(latest.findings, { review: ctx.review !== null, needsReceipt: works(ctx) }) : filterByWindow(latest.findings, ctx.today, DEFAULT_BOOKS_CHECK_WINDOW);
     const count = findings.length;
     return count === 0 ? EMPTY : { count, elsewhere: await countedElsewhere(ctx, findings), items: [item({ id: 'books_check:latest', action: 'OPEN', opens: { kind: 'BOOKS_CHECK', id: 'latest' }, count })] };
   },
@@ -407,7 +415,7 @@ const threads = (id: 'conversation' | 'inquiry', kind: 'accountant' | 'document_
 });
 
 export const PROFILE_WAITING_SOURCES: readonly WaitingSource<Ctx>[] = [
-  review, invoiceCopies, sentBack, chequeIntake, form101, booksCheck,
+  review, statements, invoiceCopies, sentBack, chequeIntake, form101, booksCheck,
   expenseApproval, handover, accountantRequest, budget,
   documentRequest, vatPeriod, periodRequest, dueEntries('to_issue'), dueEntries('to_attach'), quoteChangesAsked, quoteAccepted, needsReceipt, monthOpen,
   bill, cheques('cheque_out', 'ISSUED'), cheques('cheque_in', 'RECEIVED'),

@@ -1002,6 +1002,8 @@ export interface AuditRepository {
   list(organizationId: string, filter: AuditFilter, page: PageRequest): Promise<Page<AuditEventRecord>>;
   /** MUT-2236: rows of one action on one entity created at or after `since`, across profiles (a grant's daily write count). */
   countSince(filter: { entityType: string; entityId: string; action: string }, since: Date): Promise<number>;
+  /** MUT-2817: whether the profile has a row on any of these entities written after `since`. */
+  changedSince(organizationId: string, entityTypes: readonly string[], since: Date): Promise<boolean>;
 }
 
 // ---- Milestone 6: attachments ----------------------------------------------------
@@ -12039,7 +12041,65 @@ export type BooksCheckUndoStep = (
   | { op: 'restoreReceipt'; receiptId: string; version: number }
   | { op: 'restoreExpense'; expenseId: string; version: number; receipts: Array<{ id: string; version: number }> }
   | { op: 'patch'; expenseId: string; version: number; before: Record<string, string | number | null> }
+  | ({ op: 'resolution' } & BooksCheckResolutionUndo)
 ) & { organizationId?: string };
+
+/** MUT-2819: one expense as a resolution writes it. Listed with no change, it is only checked (its version, and its pictures). */
+export interface BooksCheckExpenseChange {
+  id: string;
+  version: number;
+  patch?: UpdateExpensePatch;
+  /** Soft-delete it; every READY receipt on it must be listed in the receipts, or the write is stale. */
+  remove?: boolean;
+  /** Undo of `remove`. */
+  restore?: boolean;
+}
+
+/** MUT-2819: one receipt as a resolution writes it. */
+export interface BooksCheckReceiptChange {
+  id: string;
+  version: number;
+  /** The expense it is filed on after the write; null puts it back To review; `'new'` the expense this write creates. */
+  expenseId?: string | null;
+  /** Soft-delete it (restorable until `purgeAfter`). */
+  remove?: boolean;
+  restore?: boolean;
+  approved?: ApprovedReceiptFields;
+}
+
+/** MUT-2819: what takes a resolution back, as stored on the finding (money as decimal strings). */
+export interface BooksCheckResolutionUndo {
+  expenses: Array<{ id: string; version: number; before?: Record<string, string | number | null>; remove?: boolean; restore?: boolean }>;
+  receipts: Array<{ id: string; version: number; expenseId?: string | null; remove?: boolean; restore?: boolean }>;
+  /** The subject whose dismissal the resolution wrote, to drop again. */
+  forget?: string;
+}
+
+export interface BooksCheckResolutionInput {
+  organizationId: string;
+  userId: string;
+  at: Date;
+  /** OPEN → APPLIED on a resolve, APPLIED → UNDONE on its Undo; the whole write is refused when it moved. */
+  finding: { id: string; from: 'OPEN' | 'APPLIED' };
+  create?: CreateExpenseInput;
+  expenses: BooksCheckExpenseChange[];
+  receipts: BooksCheckReceiptChange[];
+  /** Deleted receipts stay restorable until this. */
+  purgeAfter: Date;
+  maxReceipts: number;
+  remember?: { subjectKey: string; dataFingerprint: string };
+  forget?: string;
+}
+
+export type BooksCheckResolutionResult =
+  | { kind: 'done'; createdExpenseId: string | null }
+  /** A record moved, or is not there as expected. */
+  | { kind: 'stale' }
+  /** A deleted receipt is past its restore window. */
+  | { kind: 'gone' }
+  | { kind: 'not_open' }
+  | { kind: 'posted' }
+  | { kind: 'too_many_receipts' };
 
 export interface BooksCheckFixAllRecord {
   id: string;
@@ -12063,6 +12123,13 @@ export type BooksCheckExpenseSubjectRow = Pick<ExpenseRecord, 'id' | 'vendor' | 
   billId: string | null;
   billPaymentId: string | null;
   readyReceipts: number;
+  /** MUT-2819: what the side-by-side comparison draws and locks. */
+  notes: string | null;
+  vatMinor: bigint | null;
+  statementConfirmId: string | null;
+  statementLinkConfirmId: string | null;
+  /** Its READY receipts, oldest first. */
+  pictures: Array<Pick<ExpenseReceiptRecord, 'id' | 'mimeType' | 'status' | 'scanStatus'>>;
 };
 
 /** MUT-1094: a guarded write's outcome: done, the version moved (`stale`), or the row is gone or not in that state. */
@@ -12163,6 +12230,12 @@ export interface BooksCheckRepository {
    * only expenses with a READY receipt.
    */
   subjects(organizationId: string, receiptIds: readonly string[], expenseIds: readonly string[], options?: { expensesWithReceipt?: boolean }): Promise<{ receipts: BooksCheckReceiptSubjectRow[]; expenses: BooksCheckExpenseSubjectRow[] }>;
+  /**
+   * MUT-2819: every write of one resolution (or of its Undo) in one transaction, with the finding's status: all or
+   * nothing. Each listed record must still be at its version. Throws PeriodClosed when a month it touches is closed.
+   * The stored Undo step is built from what each record was.
+   */
+  commit(input: BooksCheckResolutionInput): Promise<BooksCheckResolutionResult>;
   /** The daily prune: receipts whose kept file may go now. */
   receiptsDuePurge(now: Date, limit: number): Promise<Array<{ id: string; storageKey: string }>>;
   /** After the file went: `purgeAfter` cleared, so the receipt can no longer be restored. */
