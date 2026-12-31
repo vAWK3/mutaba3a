@@ -1,0 +1,60 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { MALAFAT_GRANTED_BY } from '../../billing/entitlement.js';
+import { MemoryLedgerStore } from '../../repositories/memory.js';
+import { runMalafatGrants } from '../malafat-grants.js';
+
+/** MUT-2812: every business connected to Malafat keeps what it has when MALAFAT_PAYS goes on. */
+const NOW = new Date('2027-01-20T09:00:00Z');
+const BEFORE = new Date('2027-01-10T09:00:00Z');
+
+describe('billing:malafat-grants', () => {
+  let store: MemoryLedgerStore;
+  let out: string[];
+  let connected: { organizationId: string; connectedAt: Date }[];
+  const firm = async (name: string, connectedAt = BEFORE) => {
+    const { id } = await store.organizations.create({ name, slug: name, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+    await store.integrations.connect({ organizationId: id, provider: 'MALAFAT', externalTenantId: `t-${name}`, displayName: name, connectedByApiKeyId: null, at: connectedAt });
+    connected.push({ organizationId: id, connectedAt });
+    return id;
+  };
+  const run = (apply: boolean, connectedBefore: Date | null = NOW) => runMalafatGrants({ store, connected: async () => connected, now: NOW, out: (l) => void out.push(l) }, { apply, connectedBefore });
+  const grantsOf = (organizationId: string) => store.billing.listGrants({ organizationId });
+
+  beforeEach(() => {
+    store = new MemoryLedgerStore();
+    out = [];
+    connected = [];
+  });
+
+  it('a dry run writes nothing and prints counts only', async () => {
+    const id = await firm('secret-firm');
+    expect(await run(false)).toMatchObject({ connected: 1, toGrant: 1, granted: 0, same: 1, different: 0 });
+    expect(await grantsOf(id)).toEqual([]);
+    expect(out.join('\n')).toContain('nothing written');
+    expect(out.join('\n')).not.toContain('secret-firm');
+    expect(out.join('\n')).not.toContain(id);
+  });
+
+  it('gives each one grant with no end, audited, once', async () => {
+    const id = await firm('a');
+    expect(await run(true)).toMatchObject({ granted: 1, same: 1, different: 0 });
+    expect(await grantsOf(id)).toMatchObject([{ grantedBy: MALAFAT_GRANTED_BY, tier: 'FIRM', expiresAt: null, revokedAt: null }]);
+    expect((await store.audit.listByOrganization(id, 10)).map((e) => e.action)).toContain('billing.grant_created');
+    expect(await run(true)).toMatchObject({ had: 1, granted: 0, same: 1, different: 0 });
+    expect(await grantsOf(id)).toHaveLength(1);
+  });
+
+  it('a business connected from the switch on gets none, and is told apart', async () => {
+    const late = await firm('late', NOW);
+    expect(await run(true)).toMatchObject({ later: 1, granted: 0, same: 0, different: 1 });
+    expect(await grantsOf(late)).toEqual([]);
+  });
+
+  it('a grant that was ended never comes back', async () => {
+    const id = await firm('ended');
+    await run(true);
+    await store.billing.revokeGrant((await grantsOf(id))[0]!.id, NOW, []);
+    expect(await run(true)).toMatchObject({ had: 1, granted: 0, different: 1 });
+    expect(await grantsOf(id)).toHaveLength(1);
+  });
+});

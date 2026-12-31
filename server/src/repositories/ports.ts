@@ -3996,6 +3996,8 @@ export interface BillingRepository {
    * 7-day pilot grace (billing/entitlement.ts PILOT_GRACE) and the pilot-end series runs. Not a call.
    */
   readonly pilotEnd: boolean;
+  /** MUT-2812: the server's MALAFAT_PAYS. On, a Malafat connection covers a business only while its Malafat grant runs. Not a call. */
+  readonly malafatPays: boolean;
   /**
    * MUT-1102 (plan T5): records one pilot-end notice, once per (userId, grantId, stage, channel). A new key inserts; an
    * existing row whose outcome is `sent` is final and comes back unchanged (`changed` false); any other outcome is

@@ -113,6 +113,7 @@
     "billing:plans": "tsx src/scripts/stripe-plans.ts",
     "billing:tax-check": "tsx src/scripts/billing-tax-check.ts",
     "billing:tax-remove": "tsx src/scripts/billing-tax-remove.ts",
+    "billing:malafat-grants": "tsx src/scripts/malafat-grants.ts",
     "accounts:purge": "tsx src/scripts/users.ts accounts-purge",
     "issuing:retained": "tsx src/scripts/issuing-retained.ts",
     "report:income-backing": "tsx src/scripts/report-income-backing.ts",

@@ -6,6 +6,7 @@ import { ownedProfilesOf } from '../personal-profile.js';
 import { ownLineMeterOf, personPlanOf } from '../usage/plan-of.js';
 import { stockLimitOf } from '../usage/caps.js';
 import type { UsagePlan } from '../usage/kinds.js';
+import { malafatCovered } from './malafat-cover.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 
 /**
@@ -36,7 +37,7 @@ export async function creatorOwnerCap(store: OwnerCapStore, userId: string, now:
  * every other follows its creator's plan (`creatorOwnerCap`).
  */
 export async function profileOwnerCap(store: OwnerCapStore, organization: Pick<Organization, 'id'>, creatorUserId: string, now: Date): Promise<{ cap: number | null; plan: UsagePlan }> {
-  const malafat = (await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT'))?.status === 'CONNECTED';
+  const malafat = (await malafatCovered(store, [organization.id], now)).has(organization.id);
   if (!malafat) {
     const business = store.billing.paidBusinessCaps ? await store.organizations.getById(organization.id) : null;
     const own = business ? await ownLineMeterOf(store, business, now) : null;
@@ -87,13 +88,12 @@ export async function planBusinessCountOf(store: Parameters<typeof businessCapFo
 }
 
 /**
- * The businesses `userId` created that don't count against their plan: Malafat covers them (MUT-1722, a CONNECTED
- * integration) or they pay with a line of their own (MUT-2630). Never their personal profile.
+ * The businesses `userId` created that don't count against their plan: Malafat covers them (MUT-1722,
+ * `malafatCovered`) or they pay with a line of their own (MUT-2630). Never their personal profile.
  */
 export async function uncountedBusinessesOf(store: Pick<LedgerStore, 'memberships' | 'organizations' | 'integrations' | 'billing'>, userId: string, now: Date): Promise<Set<string>> {
   const ids = (await ownedProfilesOf(store, userId)).filter((p) => p.personalOwnerUserId === null).map((p) => p.id);
-  const connected = await Promise.all(ids.map(async (id) => (await store.integrations.findByOrganizationAndProvider(id, 'MALAFAT'))?.status === 'CONNECTED'));
-  return new Set([...ids.filter((_, i) => connected[i]), ...(await businessesWithOwnLine(store, userId, ids, now))]);
+  return new Set([...(await malafatCovered(store, ids, now)), ...(await businessesWithOwnLine(store, userId, ids, now))]);
 }
 
 /** MUT-1722: the cap a store-side count of owned businesses is checked against (a handover): Malafat's are added back. */

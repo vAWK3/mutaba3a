@@ -5,6 +5,7 @@
  * Rules run in order and the first that matches wins (mut-358-billing-core.md §2.2):
  *
  *   1 MALAFAT   CONNECTED Malafat integration          → ACTIVE (Malafat's add-on pays, MAL-870)
+ *               MUT-2812, with MALAFAT_PAYS on: only while its Malafat grant runs (`isMalafatGrant`), else as any business
  *   2 OPERATOR  an unrevoked, unexpired grant           → ACTIVE
  *   3 STRIPE    a covering subscription, active/past_due → ACTIVE / GRACE (until its period end + 7 days, MUT-360)
  *     ORGANIZATION (MUT-2571, BILLING_ENGINE on) the profile's own mtb3a.* line, if no plan of the person's
@@ -153,6 +154,8 @@ export interface GrantFact {
   revokedAt: Date | null;
   /** MUT-752 (ADR-296): set = a pilot grant. Absent reads as null (MUT-1102's grace needs it; older doubles omit it). */
   cohort?: string | null;
+  /** MUT-2812: `MALAFAT_GRANTED_BY` marks a firm's Malafat grant. */
+  grantedBy?: string;
 }
 
 /** MUT-2571: the plan an organization has by its own line in Barmajiyat's billing (billing/engine). `until`: when it ends, if that is known. */
@@ -187,6 +190,24 @@ export interface ResolveOptions {
   starter: boolean;
   /** MUT-1102 (ADR-388, plan T16): the server's PILOT_END. Off (or absent) resolves exactly as before the pilot grace. */
   pilotEnd?: boolean;
+  /** MUT-2812: the server's MALAFAT_PAYS. Off (or absent): being connected to Malafat covers the profile, as before. */
+  malafatPays?: boolean;
+}
+
+/**
+ * MUT-2812: what a firm connected to Malafat had free on the day MTB3A became a paid add-on (scripts/malafat-grants.ts).
+ * It keeps the MALAFAT answer itself, limits included, and only while the firm stays connected. It is never an operator's
+ * plan grant: every reader of those leaves it out, so MTB3A can be bought while it runs.
+ */
+export const MALAFAT_GRANTED_BY = 'migration:mut2812';
+
+export function isMalafatGrant(grant: Pick<GrantFact, 'grantedBy'>): boolean {
+  return grant.grantedBy === MALAFAT_GRANTED_BY;
+}
+
+/** The organization's live Malafat grant, the one that lasts longest. */
+export function malafatGrantOf<G extends GrantFact>(organizationId: string, grants: readonly G[], now: Date): G | undefined {
+  return bestGrant(grants.filter((g) => isMalafatGrant(g) && g.organizationId === organizationId && grantIsLive(g, now)));
 }
 
 /** MUT-731: Stripe ends a trial cancelled at its end seconds after `trial_end`; within a day it never was paid for. */
@@ -225,7 +246,11 @@ export function resolveEntitlement(profile: ProfileFacts, allFacts: BillingFacts
   // MUT-565: every row below the covering ones reads the profile plans only (no ACCOUNTANT fact).
   const filtered = profileFacts(withMovedGrants(allFacts, profile.organizationId));
   const facts = { ...filtered, subscriptions: filtered.subscriptions as readonly ProfileSubscriptionFact[], grants: filtered.grants as readonly ProfileGrantFact[] };
-  if (profile.malafatConnected) return { state: 'ACTIVE', source: 'MALAFAT', tier: null, until: null };
+  if (profile.malafatConnected) {
+    if (!options.malafatPays) return { state: 'ACTIVE', source: 'MALAFAT', tier: null, until: null };
+    const kept = malafatGrantOf(profile.organizationId, allFacts.grants, now);
+    if (kept) return { state: 'ACTIVE', source: 'MALAFAT', tier: null, until: kept.expiresAt };
+  }
 
   // MUT-1724: a live ACCOUNTANT grant or covering subscription competes on rank for the subscriber's own businesses.
   const accountant = accountantCovers(profile) ? withMovedGrants(allFacts, profile.organizationId) : NO_FACTS;
@@ -378,6 +403,7 @@ export function liveGrantsOver<G extends GrantFact>(profile: ProfileFacts, grant
 }
 
 function grantCovers(grant: GrantFact, profile: ProfileFacts): boolean {
+  if (isMalafatGrant(grant)) return false;
   if (grant.organizationId !== null) return grant.organizationId === profile.organizationId;
   return grant.userId !== null && grant.userId === profile.ownerUserId;
 }

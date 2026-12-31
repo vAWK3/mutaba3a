@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { MemoryLedgerStore } from '../../../repositories/memory.js';
 import { entitlementsFor } from '../../coverage.js';
-import { resolveEntitlement, wireSource, type BillingFacts, type GrantFact, type SubscriptionFact } from '../../entitlement.js';
+import { MALAFAT_GRANTED_BY, resolveEntitlement, wireSource, type BillingFacts, type GrantFact, type SubscriptionFact } from '../../entitlement.js';
 import { SUITE_CATALOG } from '../catalog.js';
 import { personFacts } from '../facts.js';
 import { emptyOrg, type OrgState } from '../ledger.js';
@@ -73,6 +73,22 @@ describe('what a person’s own plan already gives', () => {
     s.facts.grants = [grant(s.userId)];
     s.store.integrations.listByOrganizationsAndProvider = async () => [{ organizationId: s.orgId, status: 'CONNECTED' }] as never;
     expect((await s.of()).given).toEqual([]);
+  });
+  it('a firm’s Malafat grant turns MTB3A on in the bill’s answer while it is connected, and leaves it for sale (MUT-2812)', async () => {
+    const s = await setup();
+    s.facts.grants = [grant(s.userId, { userId: null, organizationId: s.orgId, tier: 'FIRM', grantedBy: MALAFAT_GRANTED_BY })];
+    // Not connected: nothing, and never told as an operator’s plan, which would stop the sale.
+    expect(await s.of()).toEqual({ covered: [], granted: [], given: [] });
+    await s.store.integrations.connect({ organizationId: s.orgId, provider: 'MALAFAT', externalTenantId: 't-kept', displayName: 'Firm', connectedByApiKeyId: null, at: NOW });
+    for (const on of [false, true]) {
+      s.store.setMalafatPays(on);
+      const f = await s.of();
+      expect(f).toMatchObject({ covered: [], given: [] });
+      expect(f.granted.length).toBeGreaterThan(0);
+      expect(f.granted.every((g) => g.key.startsWith('mtb3a.'))).toBe(true);
+    }
+    s.facts.grants = [];
+    expect((await s.of()).granted).toEqual([]);
   });
   it('a grant moved away no longer hides the plan its owner pays for', async () => {
     const s = await setup();

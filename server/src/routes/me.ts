@@ -421,7 +421,8 @@ export async function buildMe(
   const hosted = new Map(
     loaded.map(({ organization: row, membership, malafatConnected }) => {
       const organization = teamOrganizations.get(row.id) ?? row;
-      return [organization.id, hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, malafatConnected ? malafatOwnerCap : planOwnerCap)] as const;
+      const malafatCovers = entitlements?.get(row.id)?.source === 'MALAFAT';
+      return [organization.id, hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, malafatCovers ? malafatOwnerCap : planOwnerCap)] as const;
     }),
   );
   // MUT-2612: where each profile has Malafat's matters, the connections read once.

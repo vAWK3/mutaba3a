@@ -234,6 +234,12 @@ const envSchema = z.object({
    */
   PILOT_END: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2812 (Basel, 2026-12-31): a business connected to Malafat pays for MTB3A like any other. Only exactly "true" turns it on:
+   * the connection then covers a business only while its Malafat grant runs. Off is today's product exactly. The grants
+   * come first (`npm run billing:malafat-grants`), or every connected business loses its plan at once.
+   */
+  MALAFAT_PAYS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1104 (ADR-388, plan T9): the pilot-end mail run's own budget inside MAIL_DAILY_CAP, which every mail shares: at most this
    * many mails per run, and the run stops early when the global window's room (daily cap less the security reserve less what
    * was sent in the last 24 hours) falls under PILOT_END_MAIL_HEADROOM, so sign-up and recovery mail keep room. Unsent

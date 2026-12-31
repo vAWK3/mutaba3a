@@ -4,6 +4,7 @@ import { harness as engineHarness, CARD } from '../billing/engine/__tests__/harn
 import { organizationLines } from '../billing/engine/lines.js';
 import { MemoryEngineStore } from '../billing/engine/store.js';
 import { entitlementsFor } from '../billing/coverage.js';
+import { MALAFAT_GRANTED_BY } from '../billing/entitlement.js';
 import { FakeCheckoutGateway, FakeStripeGateway } from '../billing/stripe/__tests__/fake.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { usageStampFor } from '../usage/plan-of.js';
@@ -181,6 +182,53 @@ describe('a business with its own line is metered on its own', () => {
     // Pro's own row is the business's alone: the person-wide one is as it was.
     expect(base).toMatchObject({ documentsPerMonth: 100, scansPerMonth: 200, members: 3, partners: 1 });
     expect((await stamp(free)).limits!.solo).toEqual(PLAN_LIMITS.solo);
+  });
+});
+
+describe('a business connected to Malafat, with MALAFAT_PAYS on (MUT-2812)', () => {
+  const connect = (h: Setup, organizationId: string) => h.store.integrations.connect({ organizationId, provider: 'MALAFAT', externalTenantId: `t-${organizationId}`, displayName: 'Firm', connectedByApiKeyId: null, at: NOW });
+  const verdict = async (h: Setup, organizationId: string) => (await entitlementsFor(h.store, [{ organization: (await h.store.organizations.getById(organizationId))!, malafatConnected: true }], NOW)).get(organizationId)!;
+  const stamp = async (h: Setup, organizationId: string, principal: Parameters<typeof usageStampFor>[1]['principal']) => usageStampFor(h.store, { organization: (await h.store.organizations.getById(organizationId))!, principal, actorUserId: null }, NOW);
+  const DELEGATED = { kind: 'session', sessionKind: null, delegated: true } as const;
+
+  it('buys Pro and a pack on the bill, is charged once for each, and is metered by them', async () => {
+    const h = setup();
+    h.store.setMalafatPays(true);
+    const p = await owner(h);
+    const firm = await created(h, p, 'Firm');
+    await connect(h, firm);
+    expect(await verdict(h, firm)).toMatchObject({ source: 'STARTER' });
+    await buy(h, p, firm);
+    expect(h.engine.collector.bills).toHaveLength(1);
+    expect((await h.engine.call('PUT', `/engine/v1/orgs/${firm}/lines/mtb3a.pack_documents`, { uid: p.uid, body: {} })).status).toBeLessThan(300);
+    expect(h.engine.collector.bills).toHaveLength(2);
+    expect(await verdict(h, firm)).toMatchObject({ state: 'ACTIVE', source: 'ORGANIZATION', tier: 'SOLO' });
+    // Its people in Malafat have the plan's limits; Malafat's own sync is never refused.
+    expect(await stamp(h, firm, DELEGATED)).toMatchObject({ plan: 'solo', subjectKey: `org:${firm}`, limits: { solo: { documentsPerMonth: 350 } } });
+    expect(await stamp(h, firm, { kind: 'apiKey' })).toMatchObject({ plan: 'malafat' });
+  });
+
+  it('a firm nobody created has its packs too', async () => {
+    const h = setup();
+    h.store.setMalafatPays(true);
+    const firm = (await h.store.organizations.create({ name: 'Firm', slug: 'firm', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' })).id;
+    await connect(h, firm);
+    expect(await verdict(h, firm)).toMatchObject({ state: 'READ_ONLY', source: 'NONE' });
+    h.store.organizationLines = async () => [{ organizationId: firm, tier: 'SOLO', until: null, packs: { documentsPerMonth: 250 } }];
+    expect(await stamp(h, firm, DELEGATED)).toMatchObject({ plan: 'solo', limits: { solo: { documentsPerMonth: 350 } } });
+  });
+
+  it('with its Malafat grant nothing changes: the same answer, limits and seats, and it counts against nobody’s plan', async () => {
+    const h = setup();
+    const p = await owner(h);
+    const firm = await created(h, p, 'Firm');
+    await connect(h, firm);
+    const read3 = async () => [await verdict(h, firm), await stamp(h, firm, DELEGATED), await stamp(h, firm, { kind: 'job' }), (await me(h, p)).limits.businesses, (await me(h, p)).profiles];
+    const before = await read3();
+    await h.store.billing.createGrant({ id: crypto.randomUUID(), userId: null, organizationId: firm, tier: 'FIRM', reason: 'test', expiresAt: null, grantedBy: MALAFAT_GRANTED_BY, at: NOW, audit: [] });
+    expect(await read3()).toEqual(before);
+    h.store.setMalafatPays(true);
+    expect(await read3()).toEqual(before);
   });
 });
 

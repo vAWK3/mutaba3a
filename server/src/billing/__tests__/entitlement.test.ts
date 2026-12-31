@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MALAFAT_GRANTED_BY,
   PERIOD_GRACE_DAYS,
   resolveEntitlement,
   TRIAL_DAYS,
@@ -39,6 +40,43 @@ describe('resolveEntitlement', () => {
       const malafat = { ...FIRM_BY_OPERATOR, malafatConnected: true };
       const result = resolveEntitlement(malafat, facts({ subscriptions: [sub({ organizationId: malafat.organizationId, status: 'canceled' })] }), NOW);
       expect(result).toEqual({ state: 'ACTIVE', source: 'MALAFAT', tier: null, until: null });
+    });
+  });
+
+  describe('MALAFAT_PAYS on (MUT-2812)', () => {
+    const ON = { starter: false, malafatPays: true };
+    const firm = { ...FIRM_BY_OPERATOR, malafatConnected: true };
+    const kept = (partial: Partial<GrantFact> = {}) => grant({ userId: null, organizationId: firm.organizationId, tier: 'FIRM', grantedBy: MALAFAT_GRANTED_BY, ...partial });
+
+    it('a connected firm with no line, grant or trial is not active', () => {
+      expect(resolveEntitlement(firm, facts(), NOW, ON)).toEqual({ state: 'READ_ONLY', source: 'NONE', tier: null, until: null });
+      // One with an owner is on the free plan, as any business of theirs is.
+      expect(resolveEntitlement({ ...BUSINESS, malafatConnected: true }, facts(), NOW, { ...ON, starter: true }).source).toBe('STARTER');
+    });
+
+    it('its Malafat grant gives the very answer it had before', () => {
+      const before = resolveEntitlement(firm, facts(), NOW);
+      expect(resolveEntitlement(firm, facts({ grants: [kept()] }), NOW, ON)).toEqual(before);
+      expect(resolveEntitlement(firm, facts({ grants: [kept({ expiresAt: daysFromNow(14) })] }), NOW, ON)).toEqual({ ...before, until: daysFromNow(14) });
+    });
+
+    it.each([
+      ['ended', { expiresAt: NOW }],
+      ['revoked', { revokedAt: NOW }],
+      ['another firm’s', { organizationId: 'org-other' }],
+    ])('a grant that is %s gives nothing', (_, partial) => {
+      expect(resolveEntitlement(firm, facts({ grants: [kept(partial)] }), NOW, ON).state).toBe('READ_ONLY');
+    });
+
+    it('the grant is worth nothing without the connection, on or off', () => {
+      for (const options of [ON, { starter: false }]) expect(resolveEntitlement(FIRM_BY_OPERATOR, facts({ grants: [kept()] }), NOW, options).state).toBe('READ_ONLY');
+    });
+
+    it('its own line, an operator’s grant and a trial count as for any business', () => {
+      const line = { organizationId: firm.organizationId, tier: 'SOLO' as const, until: null };
+      expect(resolveEntitlement(firm, facts({ lines: [line] }), NOW, ON)).toMatchObject({ state: 'ACTIVE', source: 'ORGANIZATION', tier: 'SOLO' });
+      expect(resolveEntitlement(firm, facts({ grants: [kept({ grantedBy: 'admin' })] }), NOW, ON)).toMatchObject({ state: 'ACTIVE', source: 'OPERATOR', tier: 'FIRM' });
+      expect(resolveEntitlement({ ...BUSINESS, malafatConnected: true }, facts({ trialStarts: new Map([[OWNER, daysFromNow(-1)]]) }), NOW, ON)).toMatchObject({ state: 'ACTIVE', source: 'TRIAL' });
     });
   });
 

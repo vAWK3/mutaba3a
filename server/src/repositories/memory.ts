@@ -2,7 +2,7 @@ import { firstContacts, NO_CONTACTS, patchContacts, type Contacts } from '../iss
 import { bellFieldsOf } from '../receipts/bell-target.js';
 import { firmOwnerAudit, isUncreatedFirm, settledFirmOwner } from '../firm-owner.js';
 import { FirmMembers } from './memory-firm-owner.js';
-import type { OrganizationLineFact } from '../billing/entitlement.js';
+import { malafatGrantOf, type OrganizationLineFact } from '../billing/entitlement.js';
 import { isWalkInSalesCustomer, walkInSalesCustomer, walkInSalesCustomerIdOf } from '../customers/walk-in.js';
 import { linesOfDocument } from '../issuing/payment-lines.js';
 import { dayCloseFigures, dayCloseWindow, type DayCloseCash, type DayCloseDocument } from '../issuing/day-close.js';
@@ -636,9 +636,10 @@ export interface MemoryMoneyRows {
 
 export class MemoryLedgerStore implements LedgerStore {
   /** MUT-731 (ADR-284): `starterPlan` is the server's STARTER_PLAN (BillingRepository.starterPlan). Absent = off. */
-  constructor(options: { billingDetailsDue?: Date | null; starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean } = {}) {
+  constructor(options: { billingDetailsDue?: Date | null; starterPlan?: boolean; pilotEnd?: boolean; malafatPays?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean } = {}) {
     if (options.starterPlan) this.setStarterPlan(true);
     if (options.pilotEnd) this.setPilotEnd(true);
+    if (options.malafatPays) this.setMalafatPays(true);
     if (options.paidBusinessCaps) this.setPaidBusinessCaps(true);
     if (options.paidHardCaps) this.setPaidHardCaps(true);
     if (options.billingDetailsDue) this.setBillingDetailsDue(options.billingDetailsDue);
@@ -662,6 +663,11 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-734: turns PAID_BUSINESS_CAPS on or off for this store. */
   setPaidBusinessCaps(on: boolean): void {
     (this.billing as { paidBusinessCaps: boolean }).paidBusinessCaps = on;
+  }
+
+  /** MUT-2812: turns MALAFAT_PAYS on or off for this store. */
+  setMalafatPays(on: boolean): void {
+    (this.billing as { malafatPays: boolean }).malafatPays = on;
   }
 
   /** MUT-1102: turns PILOT_END on or off for this store (tests switch it on an existing store). */
@@ -9878,6 +9884,7 @@ export class MemoryLedgerStore implements LedgerStore {
     memberships: this.members,
     people: this.people,
     choices: this.activeBusinessChoices,
+    malafatCovers: (organizationId, at) => !this.billing.malafatPays || malafatGrantOf(organizationId, [...this.grants.values()], at) !== undefined,
     hasLiveKey: (organizationId) => [...this.keys.values()].some((k) => k.organizationId === organizationId && !k.revokedAt),
     audit: (events, at) => this.pushEvents(events, at),
   });
@@ -11185,6 +11192,7 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly billing: BillingRepository = {
     starterPlan: false,
     pilotEnd: false,
+    malafatPays: false,
     paidBusinessCaps: false,
     paidHardCaps: false,
     overCapGiftOf: async (userId) => {
