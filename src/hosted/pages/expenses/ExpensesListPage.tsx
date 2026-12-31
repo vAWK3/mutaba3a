@@ -14,6 +14,7 @@ import { WithoutReceipt } from '../../components/documentFirst/WithoutReceipt';
 import { ExpenseDrawer } from '../../components/ExpenseDrawer';
 import { ClientFilter, CurrencyFilter, DateFilter, FilterBar, PickFilter } from '../../components/FilterControls';
 import { MoneyTotals } from '../../components/MoneyTotals';
+import { FilterToggle } from '../../components/FilterToggle';
 import { MoveExpenseDrawer } from '../../components/MoveExpenseDrawer';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
@@ -37,7 +38,7 @@ import '../views/expenseDocuments.css';
 import '../income/incomeList.css';
 import { bucketsShown, composeDocumentRows, type DocumentRow } from './expenseDocumentRows';
 import { ExpensesNav } from './ExpensesNav';
-import { expensesFiltersOf, expensesNarrowed, expensesReads, expensesSearchOf, expensesTotals, type ExpensesFilters } from './expensesPlace';
+import { expensesFiltersOf, expensesNarrowed, expensesReads, expensesSearchOf, expensesTotals, lateTotals, type ExpensesFilters } from './expensesPlace';
 import { offers } from '../../data/jurisdiction';
 
 const STATE_WORD: Record<ExpenseDocState, string> = { all: 'all', 'to-pay': 'toPayState', paid: 'paid' };
@@ -68,7 +69,7 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
   const suppliers = useSupplierDirectory(profile.id);
   const categories = useExpenseCategories(profile.id);
   const categoriesById = useMemo(() => new Map((categories.data ?? []).map((c) => [c.id, c])), [categories.data]);
-  const bills = useBills(profile.id, { q: filters.q, vendorId: filters.vendorId, categoryId: filters.categoryId, currency: filters.currency, from: filters.from, to: filters.to }, reads.bills);
+  const bills = useBills(profile.id, { ...(filters.late ? { status: 'overdue' as const } : {}), q: filters.q, vendorId: filters.vendorId, categoryId: filters.categoryId, currency: filters.currency, from: filters.from, to: filters.to }, reads.bills);
   const expenses = useExpenses(profile.id, filters, false, reads.expenses);
   const showVat = useIssuer(profile.id, issuingEligible(profile, me)).data?.dealerType !== 'EXEMPT';
   useExpenseListViewed(state, true);
@@ -114,7 +115,7 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
         label={t('hosted.destinations.expenses')}
         options={EXPENSE_DOC_STATES.map((value) => ({ value, label: t(`hosted.moneyPages.${STATE_WORD[value]}`) }))}
         value={state}
-        onChange={(next) => change({ state: next, ...(next === 'to-pay' ? { projectId: undefined, customerId: undefined } : {}) })}
+        onChange={(next) => change({ state: next, ...(next === 'to-pay' ? { projectId: undefined, customerId: undefined } : {}), ...(next === 'paid' ? { late: undefined } : {}) })}
       />
       <FilterBar className="hp-money-filters">
         <div className="hp-search">
@@ -128,7 +129,8 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
         {/* Only a link sets the customer: shown so the person sees why the list is short, and can clear it. */}
         {filters.customerId && <ClientFilter value={filters.customerId} options={customers.data} onChange={(customerId) => change({ customerId })} />}
         {(filters.currency || manyCurrencies) && <CurrencyFilter value={filters.currency} onChange={(currency) => change({ currency })} />}
-        {state !== 'to-pay' && (
+        {state !== 'paid' && !filters.projectId && !filters.customerId && <FilterToggle label={t('hosted.moneyPages.lateFilter')} on={filters.late === true} onChange={(on) => change({ late: on ? true : undefined })} testId="expenses-filter-late" />}
+        {state !== 'to-pay' && !filters.late && (
           <ExportListButton
             profile={profile}
             list="expenses"
@@ -143,7 +145,9 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
         loading={<Skeleton rows={4} />}
         isEmpty={(r) => r.length === 0}
         empty={
-          narrowed ? (
+          filters.late && !expensesNarrowed({ ...filters, late: undefined }) ? (
+            <Empty title={t('hosted.remind.noLate')} />
+          ) : narrowed ? (
             <NoMatch onClear={() => setSearch(expensesSearchOf({ state }))} />
           ) : (
             <Empty
@@ -240,6 +244,7 @@ function useExpensesTotals(profile: HostedProfile, filters: ExpensesFilters) {
   // Under `expenses`, so every expense write reads it again.
   const spent = useQuery({ queryKey: profileKey(profile.id, 'expenses', 'spent', { ...only, ...ofProject }), queryFn: () => api.expenseSummary(profile.id, { ...only, ...ofProject }) });
   // Half a line would read as a whole one: the totals wait for both.
+  if (filters.late) return payables.data ? lateTotals(payables.data.currencies, filters.currency, t('hosted.moneyPages.toPay')) : [];
   if (!spent.data || (withBills && !payables.data)) return [];
   return expensesTotals(withBills ? payables.data!.currencies : null, spent.data.currencies, filters.currency, { toPay: t('hosted.moneyPages.toPay'), spent: t('hosted.moneyPages.spentIn', { month: formatMonthName(today, language) }) });
 }

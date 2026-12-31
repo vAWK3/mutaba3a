@@ -232,7 +232,7 @@ Every word a person reads comes from `docs/i18n/glossary.md` / `glossary.json` (
 | Client Management | ✅ Complete | Index, detail, archive |
 | Project Management | ✅ Complete | Index, detail, linked transactions |
 | Document Generation | 🗑️ Retired (MUT-145) | The app records what happened and issues no documents; tables retained (ADR-067) |
-| Multi-Currency | ✅ Complete | USD, ILS, EUR, JOD (income/expense entry); per-currency reports |
+| Multi-Currency | ✅ Complete | ILS, USD, EUR, JOD, GBP, EGP, LBP, KWD (MUT-2421; no exchange rate for EGP, LBP, KWD, ADR-816); per-currency reports |
 | Expense Tracking | ✅ Complete | Profile-scoped, receipts, categories |
 | Retainer Agreements (local) | 🗑️ Retired (MUT-226) | Page, drawers and matching deleted; Dexie v24 dropped `retainerAgreements`/`projectedIncome` (ADR-082). Server Money v1 retainers (`/v1/retainers*`) are a separate feature and stay |
 | Financial Planning | 🗑️ Retired (MUT-226) | Page and projections deleted; Dexie v24 dropped `plans`/`planAssumptions`/`planScenarios` (ADR-082) |

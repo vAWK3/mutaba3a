@@ -1,6 +1,7 @@
 import { QuestionMark } from '../../inquiries/QuestionMark';
 import { Badge } from '../../../components/ui/Badge';
 import { useLanguage } from '../../../lib/i18n/core';
+import { useTp } from '../../../lib/i18n/plural';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { problemLine } from '../../lib/allocationProblem';
@@ -10,7 +11,7 @@ import './expenseDocuments.css';
 /**
  * MUT-2070 (layout C): one supplier document. Desktop is a grid: Document · Supplier (What for under it) · Date · Due (MUT-1793) ·
  * State · Deductible VAT · Amount; a narrow list folds it: document and amount, supplier and state, then the one date that matters. The state
- * is a quiet word, or the Overdue chip when overdue, never both. Deductible VAT is the figure or a dash, and the column is
+ * is a quiet word, or how many days late the bill is (MUT-2595), never both. Deductible VAT is the figure or a dash, and the column is
  * absent for an exempt dealer. Amounts sit in `<bdi>` (DecimalAmount) so they read the same in right-to-left.
  */
 /** The sentence's two amounts are placed by the dictionary's own word order, then drawn as amounts. */
@@ -31,6 +32,7 @@ export interface ExpenseDocumentRowProps {
 
 export function ExpenseDocumentRow({ row, showVat, showAllocation, onOpen }: ExpenseDocumentRowProps) {
   const { t, language } = useLanguage();
+  const tp = useTp();
   const word = t(`hosted.bills.state.${STATE_KEY[row.state]}`);
   const mark = row.mark ? (
     <Badge variant={row.mark === 'NEEDS_RECEIPT' ? 'warning' : row.mark === 'REJECTED' ? 'overdue' : 'neutral'} size="sm" data-testid="expense-document-mark" data-mark={row.mark}>
@@ -40,7 +42,7 @@ export function ExpenseDocumentRow({ row, showVat, showAllocation, onOpen }: Exp
   const problem = showAllocation ? problemLine(t, row.allocationCheck, language) : null;
   const state = row.overdue ? (
     <Badge variant="overdue" size="sm" data-testid="expense-document-overdue">
-      {t('hosted.expenseDocuments.overdue')}
+      {tp('hosted.bills.due.late', row.daysOverdue)}
     </Badge>
   ) : (
     mark ?? <span className="hp-xdoc-state" data-testid="expense-document-state" data-state={row.state}>

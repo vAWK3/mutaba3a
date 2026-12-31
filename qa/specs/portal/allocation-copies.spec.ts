@@ -31,7 +31,8 @@ test('the documents without an allocation number are listed, and Add number reco
   const add = async () => {
     await rows.first().getByTestId('allocation-add').click();
     await page.getByTestId('allocation-input').fill('123456789');
-    await page.getByTestId('allocation-save').click();
+    // Enter, not a press on Save: the drawer is still sliding in, and a press on a moving button can miss.
+    await page.getByTestId('allocation-input').press('Enter');
   };
 
   await step('Open Income on a profile with two documents that still need an allocation number', async () => {

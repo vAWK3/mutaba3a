@@ -1,4 +1,4 @@
-import { currencyExponent, MAX_AMOUNT_MINOR, type Currency } from '../money.js';
+import { MORE_CURRENCIES_ON, currencyExponent, MAX_AMOUNT_MINOR, type Currency } from '../money.js';
 
 /**
  * MUT-791: the dates and the money a statement line prints. Pure.
@@ -85,19 +85,20 @@ export interface MoneyToken {
   currency: Currency | 'other' | null;
 }
 
-const SYMBOL = '₪$€£';
+// `¤` stands in for `E£` (the Egyptian pound), so its `£` is not read as sterling (MUT-2421).
+const SYMBOL = MORE_CURRENCIES_ON ? '₪$€£¤' : '₪$€£';
 const MONEY = new RegExp(
   String.raw`(\()?([-−])?\s?([${SYMBOL}])?\s?([-−])?(\d{1,3}(?:,\d{3})+(?:\.\d{1,3})?|\d+\.\d{1,3})(?![\d.,]\d)\s?([${SYMBOL}])?([-−])?(\))?`,
   'gu',
 );
-const SYMBOLS: Record<string, Currency | 'other'> = { '₪': 'ILS', $: 'USD', '€': 'EUR', '£': 'other' };
+const SYMBOLS: Record<string, Currency | 'other'> = { '₪': 'ILS', $: 'USD', '€': 'EUR', ...(MORE_CURRENCIES_ON ? { '£': 'GBP', '¤': 'EGP' } : { '£': 'other' }) };
 
 /** What isn't money even with decimals: a percentage and an exchange rate's four decimals (`3.1100`). */
 const NOT_MONEY = [/(?<![\d.])\d{1,3}(?:\.\d+)?\s*%|%\s*\d{1,3}(?:\.\d+)?(?![\d.])/g, /(?<![\d.,])\d+\.\d{4,}(?![\d])/g];
 
 /** Every amount printed with decimals on the text, left to right, with its sign and mark. Dates are blanked first. */
 export function moneyIn(text: string): MoneyToken[] {
-  let cleaned = text;
+  let cleaned = MORE_CURRENCIES_ON ? text.replace(/[Ee]£/g, ' ¤') : text;
   for (const d of datesIn(text)) cleaned = cleaned.slice(0, d.index) + ' '.repeat(d.length) + cleaned.slice(d.index + d.length);
   for (const pattern of NOT_MONEY) cleaned = cleaned.replace(pattern, (m) => ' '.repeat(m.length));
   const out: MoneyToken[] = [];
@@ -124,19 +125,36 @@ export function toMinor(raw: string, currency: Currency): bigint | null {
   return minor > 0n && minor <= MAX_AMOUNT_MINOR ? minor : null;
 }
 
-/** Currency words a statement prints beside its amounts or in its header (folded text). */
+/**
+ * Currency words a statement prints beside its amounts or in its header (folded text). The specific name comes before
+ * the generic one it contains (دينار كويتي before دينار, e£ before £): each match is taken out before the next.
+ */
 const CURRENCY_WORDS: ReadonlyArray<[Currency | 'other', RegExp]> = [
+  // MUT-2421: the four, only while MORE_CURRENCIES is on.
+  ...(MORE_CURRENCIES_ON
+    ? ([
+      ['KWD', /(?<![\p{L}])(?:kwd|kd|دينار كويتي)(?![\p{L}])|د\.ك/u],
+      ['EGP', /(?<![\p{L}])(?:egp|جنيه مصري)(?![\p{L}])|e£|ج\.م/u],
+      ['LBP', /(?<![\p{L}])(?:lbp|ليرة لبنانية|ليره لبنانيه)(?![\p{L}])|ل\.ل/u],
+      ['GBP', /(?<![\p{L}])(?:gbp|جنيه استرليني|לירה שטרלינג)(?![\p{L}])|£/u],
+      ] satisfies Array<[Currency, RegExp]>)
+    : []),
   ['ILS', /(?<![\p{L}])(?:ש"ח|שח|שקל|שקלים|ils|nis|شيكل|شيقل)(?![\p{L}])/u],
   ['USD', /(?<![\p{L}])(?:usd|דולר|دولار)(?![\p{L}])/u],
   ['EUR', /(?<![\p{L}])(?:eur|euro|יורו|يورو)(?![\p{L}])/u],
   ['JOD', /(?<![\p{L}])(?:jod|jd|دينار)(?![\p{L}])|د\.ا/u],
-  ['other', /(?<![\p{L}])(?:gbp|sar|aed|egp|ريال|درهم|جنيه)(?![\p{L}])/u],
+  ['other', MORE_CURRENCIES_ON ? /(?<![\p{L}])(?:sar|aed|ريال|درهم|جنيه)(?![\p{L}])/u : /(?<![\p{L}])(?:gbp|sar|aed|egp|ريال|درهم|جنيه)(?![\p{L}])/u],
 ];
 
 /** The currencies a cell or line names in words or symbols (folded text). */
 export function currenciesNamed(folded: string): Array<Currency | 'other'> {
   const named = new Set<Currency | 'other'>();
-  for (const [symbol, currency] of Object.entries(SYMBOLS)) if (folded.includes(symbol)) named.add(currency);
-  for (const [currency, pattern] of CURRENCY_WORDS) if (pattern.test(folded)) named.add(currency);
+  let rest = folded;
+  for (const [currency, pattern] of CURRENCY_WORDS) {
+    if (!pattern.test(rest)) continue;
+    named.add(currency);
+    rest = rest.replace(new RegExp(pattern.source, 'gu'), ' ');
+  }
+  for (const [symbol, currency] of Object.entries(SYMBOLS)) if (rest.includes(symbol)) named.add(currency);
   return [...named];
 }

@@ -1,5 +1,6 @@
 import { useHistoryBack } from '../../components/useHistoryBack';
 import { RecordQuestionSection } from '../../inquiries/RecordQuestionSection';
+import { HOSTED_CURRENCIES } from '../../format/currencies';
 import { buyerName } from '../../data/buyerName';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -172,7 +173,7 @@ export function IssuedDocumentsPage({ profile, customerId, search, setSearch }: 
           </select>
           <select aria-label={t('hosted.client.documentsTab.currency')} value={currency} onChange={(e) => setCurrency(e.target.value as Currency | '')}>
             <option value="">{t('hosted.client.documentsTab.allCurrencies')}</option>
-            {(['ILS', 'USD', 'EUR', 'JOD'] as const).map((c) => (
+            {(['ILS', 'USD', 'EUR', 'JOD', 'GBP', 'EGP', 'LBP', 'KWD'] as const).filter((c) => HOSTED_CURRENCIES.includes(c)).map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>

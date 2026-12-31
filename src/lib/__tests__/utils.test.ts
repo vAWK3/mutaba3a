@@ -224,8 +224,8 @@ describe('utils', () => {
       // one currency token at most, and only the ones an entry can be in
       '$100 ILS',
       '$100 USD',
-      '\u00A3100',
-      '100 GBP',
+      '\u00A5100',
+      '100 CHF',
       // longer than any amount anyone types
       '1'.padStart(65, '0'),
     ])('rejects %j', (input) => {

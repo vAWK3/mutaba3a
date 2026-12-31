@@ -94,7 +94,7 @@ export function yearOutlookRoutes(store: LedgerStore, deps: { fxRates: CachedFxR
           })),
           needed: { currencies: needed.currencies.map(partsWire), base: needed.base && partsWire(needed.base), month: needed.month && range(needed.month, base) },
           payYourself: payYourself && { needed: range(payYourself.needed, base), usual: range(payYourself.usual, base) },
-          rates: reading ? { date: reading.date, source: 'ECB' as const, stale: reading.stale, rates: reading.rates.filter((r) => used.has(r.currency)).map(({ currency, rate }) => ({ currency, rate })) } : null,
+          rates: reading ? { date: reading.date, source: 'ECB' as const, stale: reading.stale, rates: reading.rates.filter((r) => used.has(r.currency)).map(({ currency, rate, source, rateDate }) => ({ currency, rate, ...(source ? { source, rateDate } : {}) })) } : null,
         },
         200,
       );

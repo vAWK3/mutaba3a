@@ -1,10 +1,12 @@
 app: portal
 area: documents-list
-title: The issued documents list — state chips, search, sort and month, the side panel, bulk send and zip, the empty page (MUT-1585)
+title: Income’s documents — states, search and dates, the side panel, bulk send and zip, the empty page (MUT-1585, MUT-2595)
 tier: secondary
 # Epic MUT-1585: MUT-1594 chips and counts, MUT-1596 search, sort and month, MUT-1593 the document beside the list,
 # MUT-1595 select, send in bulk and download as one zip. Documents › Issued, on a profile that issues.
 paths:
+  - src/hosted/pages/income/IncomeListPage.tsx
+  - src/hosted/pages/income/IncomeListRows.tsx
   - src/hosted/pages/views/IssuedDocumentsTable.tsx
   - src/hosted/pages/views/IssuedDocuments.tsx
   - src/hosted/pages/views/issuedStatus.ts
@@ -34,33 +36,27 @@ features:
       - Each choice shows only its documents and the address carries it
       - After the reload the same choice is still on
   - id: search-sort-month
-    title: Search by number or client, sort by date or amount from the header or the menu, and narrow to a month
+    title: Search by number or client, and narrow to a month with From and To
     tier: secondary
-    tickets: [MUT-1596]
+    tickets: [MUT-1596, MUT-2595]
     steps:
-      - Open Documents › Issued on a profile with six documents
+      - Open Income on a profile with six documents
       - Search for a client's name, then a document number, then words that match nothing, then Clear filters
-      - Click the Amount header twice
-      - Narrow the window to 700 px and choose Oldest first in the Sort menu
-      - Choose November 2026 in the Month menu
+      - Narrow to November 2026 with From and To
     expect:
-      - Search keeps the matching documents; no match says No documents match and Clear filters brings them back
-      - The Amount header shows a descending mark, then an ascending mark, and the rows follow
-      - The Sort menu, which takes the headers' place on a narrow window, orders the rows oldest first and the Date header shows the ascending mark
-      - Only the documents dated in November remain
+      - Search keeps the matching documents; Clear filters brings them back
+      - Only the documents dated in November remain, and the address carries the dates
   - id: side-panel
-    title: A document opens beside the list without losing it, with previous and next, and the list keeps its place
+    title: A document opens beside the list without losing its filter
     tier: secondary
-    tickets: [MUT-1593]
+    tickets: [MUT-1593, MUT-2595]
     steps:
-      - Open Documents › Issued with the Unpaid chip on
+      - Open Income on To collect
       - Click a document's row
-      - Choose Next document, then Previous document
       - Close the panel
     expect:
-      - The panel opens over the list with the document's title and its status and facts, the address carries the document
-      - Next and Previous move through the filtered list and the first and last stop at their ends
-      - Closing returns to the same filtered list with the row still marked
+      - The panel opens over the list with the document, and the address carries it
+      - Closing returns to the same filtered list
   - id: bulk-send
     title: Select documents and send them together; the plan names what is skipped and what was sent before
     tier: secondary
@@ -88,10 +84,10 @@ features:
       - The browser receives a zip of the one document, named for its type and number
       - The zip holds every listed document, one PDF each
   - id: empty
-    title: A profile with no documents shows the drawing and Issue a document
+    title: A profile with no income shows the drawing and Issue a document
     tier: secondary
-    tickets: [MUT-1585]
+    tickets: [MUT-1585, MUT-2595]
     steps:
-      - Open Documents › Issued on a profile that has issued nothing
+      - Open Income on a profile that has issued nothing
     expect:
-      - The page shows the empty-documents drawing, No documents yet and the Issue a document button, and no table
+      - The page shows the empty-documents drawing, No income yet and the Issue a document button, and no rows

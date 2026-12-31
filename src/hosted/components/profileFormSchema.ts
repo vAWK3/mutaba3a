@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseTermDays } from '../data/billRules';
-import { HOSTED_CURRENCIES } from '../format/currencies';
+import { ALL_CURRENCIES } from '../format/currencies';
 
 /**
  * The profile forms' rules, matching the server's (MUT-182: name 1–80 trimmed,
@@ -19,7 +19,7 @@ const name = z
 
 const type = z.enum(['PERSONAL', 'BUSINESS'], { message: 'hosted.profiles.errors.typeRequired' });
 
-const defaultCurrency = z.enum(HOSTED_CURRENCIES, { message: 'hosted.profiles.errors.currencyInvalid' });
+const defaultCurrency = z.enum(ALL_CURRENCIES, { message: 'hosted.profiles.errors.currencyInvalid' });
 
 export const createProfileSchema = z.object({
   name,
@@ -35,7 +35,7 @@ const billTermDays = z.string().refine((text) => parseTermDays(text) !== null, {
 const owedVatIncluded = z.boolean().optional();
 
 /** MUT-2773: the currencies beside the default one, only where the business chooses them. */
-const alsoUse = z.array(z.enum(HOSTED_CURRENCIES)).optional();
+const alsoUse = z.array(z.enum(ALL_CURRENCIES)).optional();
 
 export const editProfileSchema = z.object({ name, type, defaultCurrency, alsoUse, billTermDays, owedVatIncluded });
 

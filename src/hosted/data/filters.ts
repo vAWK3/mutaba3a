@@ -207,7 +207,7 @@ export const EXPENSE_LAYOUTS = ['grid'] as const;
 export const EXPENSE_DOC_STATES = ['all', 'to-pay', 'paid'] as const;
 export type ExpenseDocState = (typeof EXPENSE_DOC_STATES)[number];
 
-export type ExpensesViewSearch = { view?: ExpenseView; layout?: 'grid'; state?: ExpenseDocState; /** MUT-1519: By category's month. */ month?: string } & ExpensesPageSearch & ReceiptsPageSearch & BillsPageSearch;
+export type ExpensesViewSearch = { view?: ExpenseView; layout?: 'grid'; state?: ExpenseDocState; /** MUT-2595: the Expenses list's Late filter. */ late?: true; /** MUT-1519: By category's month. */ month?: string } & ExpensesPageSearch & ReceiptsPageSearch & BillsPageSearch;
 export function parseExpensesViewPage(raw: Raw): ExpensesViewSearch {
   const view = oneOf(raw.view, EXPENSE_VIEWS);
   const layout = oneOf(raw.layout, EXPENSE_LAYOUTS);
@@ -223,7 +223,8 @@ export function parseExpensesViewPage(raw: Raw): ExpensesViewSearch {
             ? { ...parseExpensesPage(raw), ...pickBillDrawer(parseBillsPage(raw)) }
             : { ...parseExpensesPage(raw), ...parseReceiptsPage(raw), ...(view === undefined ? pickBillDrawer(parseBillsPage(raw)) : {}) };
   const state = view === 'documents' || view === undefined || view === 'bills' || view === 'receipts' ? oneOf(raw.state, EXPENSE_DOC_STATES) : undefined;
-  return compact({ view, layout: view === 'receipts' || view === 'documents' || view === undefined ? layout : undefined, state, ...own }) as ExpensesViewSearch;
+  const late = view === 'documents' || view === undefined ? flag(raw.late) : undefined;
+  return compact({ view, layout: view === 'receipts' || view === 'documents' || view === undefined ? layout : undefined, state, late, ...own }) as ExpensesViewSearch;
 }
 
 export interface ConversionFilters {

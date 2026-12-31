@@ -228,7 +228,7 @@ describe('every route sits inside the matrix', () => {
     // MUT-2545: the quotes page, a quote's rounds and an unsent quote make 156.
     // MUT-2400: the accountant's custom document types (GET /v1/business-papers/types; dark here, 404) make 157.
     // MUT-2767: one section of Waiting for you, whole (GET /v1/waiting/{source}), makes 159.
-// MUT-2560: payments that may be the same money (GET /v1/payments/lookalikes) make 160.
+    // MUT-2560: payments that may be the same money (GET /v1/payments/lookalikes) make 160.
     // MUT-2799: the documents without an allocation number (GET /v1/issued-documents/without-allocation) makes 161.
     expect(SESSION_READS.length).toBe(161);
   });

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Button } from '../../../components/ui/Button';
+import { Input } from '../../../components/ui/Input';
 import { CopyIcon } from '../../../components/icons/generated/CopyIcon';
 import { ExternalLinkIcon } from '../../../components/icons/generated/ExternalLinkIcon';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -61,14 +62,7 @@ export function AllocationNumberForm({ profileId, item, requestUrl, formId, onSa
 
   return (
     <form id={formId} className="hp-alloc-form" onSubmit={submit} noValidate data-testid="allocation-form">
-      {!item.customerTaxId && (
-        <div className="form-group">
-          <label className="form-label" htmlFor={`${formId}-tax`}>
-            {t('hosted.issue.allocation.customerTaxId')}
-          </label>
-          <input id={`${formId}-tax`} className="form-input" dir="ltr" inputMode="numeric" autoComplete="off" maxLength={20} value={taxId} onChange={(e) => setTaxId(e.target.value)} data-testid="allocation-tax-id" />
-        </div>
-      )}
+      {!item.customerTaxId && <Input label={t('hosted.issue.allocation.customerTaxId')} id={`${formId}-tax`} dir="ltr" inputMode="numeric" autoComplete="off" maxLength={20} value={taxId} onChange={(e) => setTaxId(e.target.value)} data-testid="allocation-tax-id" />}
       <dl className="hp-alloc-rows">
         {rows.map((r) => (
           <div key={r.key}>
@@ -95,32 +89,21 @@ export function AllocationNumberForm({ profileId, item, requestUrl, formId, onSa
             {t('hosted.issue.allocation.open')}
           </Button>
         ))}
-      <div className="form-group">
-        <label className="form-label" htmlFor={`${formId}-number`}>
-          {t('hosted.issue.allocation.label')}
-        </label>
-        <input
-          id={`${formId}-number`}
-          className="form-input"
-          dir="ltr"
-          inputMode="numeric"
-          autoComplete="off"
-          maxLength={20}
-          value={number}
-          aria-invalid={invalid || undefined}
-          aria-describedby={invalid ? `${formId}-error` : undefined}
-          onChange={(e) => {
-            setNumber(e.target.value);
-            setInvalid(false);
-          }}
-          data-testid="allocation-input"
-        />
-        {invalid && (
-          <p className="form-error" id={`${formId}-error`} role="alert">
-            {t('hosted.issue.allocation.invalid')}
-          </p>
-        )}
-      </div>
+      <Input
+        label={t('hosted.issue.allocation.label')}
+        id={`${formId}-number`}
+        dir="ltr"
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={20}
+        value={number}
+        error={invalid ? t('hosted.issue.allocation.invalid') : undefined}
+        onChange={(e) => {
+          setNumber(e.target.value);
+          setInvalid(false);
+        }}
+        data-testid="allocation-input"
+      />
       {!online && (
         <p className="hp-muted" role="status">
           {t('hosted.invoicing.design.offline')}

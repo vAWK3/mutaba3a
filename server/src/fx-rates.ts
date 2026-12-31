@@ -1,15 +1,18 @@
 import { z } from 'zod';
 import { ApiError } from './errors.js';
+import { BLEND_MAX_AGE_DAYS, BLENDED_CURRENCIES, fetchBlend, isBlended, type Blend, type BlendedCurrency } from './fx-blend.js';
 import type { Logger } from './logger.js';
-import { currencyExponent, SUPPORTED_CURRENCIES, type Currency } from './money.js';
+import { MORE_CURRENCIES_ON, currencyExponent, SUPPORTED_CURRENCIES, type Currency } from './money.js';
 
 /**
  * Reference exchange rates for display (MUT-228, ADR-087).
  *
- * The ECB publishes a daily euro reference rate for USD and ILS; Frankfurter
+ * The ECB publishes a daily euro reference rate for USD, ILS and GBP; Frankfurter
  * serves it as JSON with no key. JOD is not in the ECB set; it is fixed to
  * the US dollar by its central bank, so its rate comes from that peg (USD_PEGS,
  * ADR-098, narrowed to JOD by ADR-166). Every pair is priced through USD.
+ * EGP, LBP and KWD (MUT-2421) are in neither: they come from the provider's blended feed (fx-blend.ts), each row with
+ * its source and date, and have no row while that feed has no sound figure.
  * Rates here are a hint for people entering money in another currency:
  * nothing stores them on a record.
  *
@@ -18,13 +21,13 @@ import { currencyExponent, SUPPORTED_CURRENCIES, type Currency } from './money.j
  * has nothing to serve and answers 503 until the provider is back.
  */
 
-/** The currencies the ECB snapshot prices directly. Every other supported currency must have a USD peg. */
-type EcbCurrency = 'USD' | 'EUR' | 'ILS';
-export type PeggedCurrency = Exclude<Currency, EcbCurrency>;
+/** The currencies the ECB snapshot prices directly. */
+type EcbCurrency = 'USD' | 'EUR' | 'ILS' | 'GBP';
+export type PeggedCurrency = Exclude<Currency, EcbCurrency | BlendedCurrency>;
 
 /**
- * Units per 1 USD, each fixed by its central bank (ADR-087 §3, ADR-098). Keyed by every currency the ECB
- * doesn't price, so a new code with no rate source fails typecheck. A re-peg is a deploy, not an env flip;
+ * Units per 1 USD, each fixed by its central bank (ADR-087 §3, ADR-098). Keyed by every currency that is neither ECB
+ * priced nor blended, so a new code nobody classified fails typecheck. A re-peg is a deploy, not an env flip;
  * docs/fx/pegs.json mirrors this table for the web and phone tests.
  */
 export const USD_PEGS: Readonly<Record<PeggedCurrency, number>> = {
@@ -48,7 +51,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** One ECB reference day: units of each currency per 1 EUR. */
 export interface EcbSnapshot {
   rateDate: string;
-  perEur: { USD: number; ILS: number };
+  perEur: { USD: number; ILS: number; GBP?: number };
+  /** MUT-2421: EGP, LBP and KWD per 1 USD, each with its own day; absent while MORE_CURRENCIES is off. */
+  blend?: Blend;
   /**
    * Set by a source that relays another cache's reading (the portal's
    * signed-out source reads this server's GET /v1/public/fx-rates, MUT-287):
@@ -63,21 +68,31 @@ export interface FxRate {
   currency: Currency;
   rate: number;
   derived: boolean;
+  /** MUT-2421: set when either side is a blended currency; such a row has its own day. Absent = the ECB's. */
+  source?: 'BLEND';
+  rateDate?: string;
 }
 
 /** Every pair goes through USD (D3): rate(base → currency) = perUsd[currency] / perUsd[base]. */
 export function crossRates(snapshot: EcbSnapshot, base: Currency): FxRate[] {
-  const perUsd: Record<Currency, number> = {
+  const perUsd: Partial<Record<Currency, number>> = {
     USD: 1,
     EUR: 1 / snapshot.perEur.USD,
     ILS: snapshot.perEur.ILS / snapshot.perEur.USD,
+    ...(snapshot.perEur.GBP ? { GBP: snapshot.perEur.GBP / snapshot.perEur.USD } : {}),
     ...USD_PEGS,
+    ...Object.fromEntries(Object.entries(snapshot.blend ?? {}).map(([currency, { perUsd: rate }]) => [currency, Number(rate)])),
   };
-  return SUPPORTED_CURRENCIES.map((currency) => ({
-    currency,
-    rate: currency === base ? 1 : Number((perUsd[currency] / perUsd[base]).toFixed(RATE_DECIMALS)),
-    derived: currency !== base && (isPegged(currency) || isPegged(base)),
-  }));
+  // A currency with no rate has no row (MUT-2421), and against such a base only the base itself is left: never a guess.
+  return SUPPORTED_CURRENCIES.flatMap((currency) => {
+    if (currency === base) return [{ currency, rate: 1, derived: false }];
+    const [from, to] = [perUsd[base], perUsd[currency]];
+    if (!from || !to) return [];
+    const row: FxRate = { currency, rate: Number((to / from).toFixed(RATE_DECIMALS)), derived: isPegged(currency) || isPegged(base) };
+    // The older of the two blended days, when both sides are blended.
+    const rateDate = [base, currency].flatMap((c) => (isBlended(c) ? [snapshot.blend![c]!.rateDate] : [])).sort()[0];
+    return [rateDate ? { ...row, source: 'BLEND' as const, rateDate } : row];
+  });
 }
 
 /**
@@ -114,7 +129,7 @@ const positiveRate = z.number().positive();
 const FrankfurterLatestSchema = z.object({
   base: z.literal('EUR'),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isCalendarDate, 'not a calendar date'),
-  rates: z.object({ USD: positiveRate, ILS: positiveRate }),
+  rates: z.object({ USD: positiveRate, ILS: positiveRate, GBP: positiveRate.optional() }),
 });
 
 export interface FrankfurterOptions {
@@ -123,15 +138,32 @@ export interface FrankfurterOptions {
   timeoutMs: number;
   /** Injectable for tests; defaults to the global fetch. */
   fetch?: typeof fetch;
+  now?: () => Date;
+  logger?: Logger;
 }
 
 export class FrankfurterSource implements FxRateSource {
   constructor(private readonly options: FrankfurterOptions) {}
 
   async latest(): Promise<EcbSnapshot> {
+    const [ecb, blend] = await Promise.all([this.ecb(), this.blend()]);
+    return Object.keys(blend).length > 0 ? { ...ecb, blend } : ecb;
+  }
+
+  /** Its failure takes only the three it prices with it. */
+  private async blend(): Promise<Blend> {
+    try {
+      return await fetchBlend({ ...this.options, today: (this.options.now?.() ?? new Date()).toISOString().slice(0, 10) });
+    } catch (error) {
+      this.options.logger?.warn({ err: error }, 'blended FX rates not available');
+      return {};
+    }
+  }
+
+  private async ecb(): Promise<EcbSnapshot> {
     const url = new URL(this.options.url);
     url.searchParams.set('base', 'EUR');
-    url.searchParams.set('symbols', 'USD,ILS');
+    url.searchParams.set('symbols', MORE_CURRENCIES_ON ? 'USD,ILS,GBP' : 'USD,ILS');
     const doFetch = this.options.fetch ?? fetch;
     // A redirect is a failure, not rates to accept: the provider moved or its domain changed hands.
     const res = await doFetch(url, { headers: { accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(this.options.timeoutMs) });
@@ -141,7 +173,7 @@ export class FrankfurterSource implements FxRateSource {
       throw new Error(`FX provider answered ${res.status}`);
     }
     const body = FrankfurterLatestSchema.parse(await res.json());
-    return { rateDate: body.date, perEur: { USD: body.rates.USD, ILS: body.rates.ILS } };
+    return { rateDate: body.date, perEur: { USD: body.rates.USD, ILS: body.rates.ILS, ...(body.rates.GBP ? { GBP: body.rates.GBP } : {}) } };
   }
 }
 
@@ -162,9 +194,16 @@ export interface CachedFxRatesOptions {
 }
 
 /** This cache's view, or the relayed cache's when the snapshot carries one: whichever is staler wins. */
-function reading(cached: { snapshot: EcbSnapshot; fetchedAt: Date }, source: 'live' | 'stale'): FxRatesReading {
+function reading(cached: { snapshot: EcbSnapshot; fetchedAt: Date }, source: 'live' | 'stale', now: Date): FxRatesReading {
   const upstream = cached.snapshot.upstream;
-  return { snapshot: cached.snapshot, fetchedAt: upstream?.fetchedAt ?? cached.fetchedAt, source: source === 'stale' || upstream?.stale ? 'stale' : 'live' };
+  return { snapshot: withFreshBlend(cached.snapshot, now), fetchedAt: upstream?.fetchedAt ?? cached.fetchedAt, source: source === 'stale' || upstream?.stale ? 'stale' : 'live' };
+}
+
+/** A stale cache must not keep serving a blended figure past its own age limit. */
+function withFreshBlend(snapshot: EcbSnapshot, now: Date): EcbSnapshot {
+  if (!snapshot.blend) return snapshot;
+  const oldest = new Date(now.getTime() - BLEND_MAX_AGE_DAYS * DAY_MS).toISOString().slice(0, 10);
+  return { ...snapshot, blend: Object.fromEntries(BLENDED_CURRENCIES.flatMap((c) => (snapshot.blend![c] && snapshot.blend![c].rateDate >= oldest ? [[c, snapshot.blend![c]]] : []))) };
 }
 
 export class CachedFxRates {
@@ -176,7 +215,7 @@ export class CachedFxRates {
 
   async get(): Promise<FxRatesReading> {
     const now = this.now().getTime();
-    if (this.cached && now - this.cached.fetchedAt.getTime() < this.options.ttlMs && !this.isUnservable(this.cached.snapshot)) return reading(this.cached, 'live');
+    if (this.cached && now - this.cached.fetchedAt.getTime() < this.options.ttlMs && !this.isUnservable(this.cached.snapshot)) return reading(this.cached, 'live', this.now());
     if (this.lastFailureAt !== null && now - this.lastFailureAt < (this.options.failureBackoffMs ?? DEFAULT_FX_FAILURE_BACKOFF_MS)) return this.staleOrRefuse();
     return this.shared(true);
   }
@@ -203,7 +242,7 @@ export class CachedFxRates {
       if (this.isUnservable(snapshot)) throw new Error(`FX provider rate date ${snapshot.rateDate} is unusable (more than ${MAX_RATE_AGE_DAYS} days old, in the future, or not a date)`);
       this.cached = { snapshot, fetchedAt: this.now() };
       this.lastFailureAt = null;
-      return reading(this.cached, 'live');
+      return reading(this.cached, 'live', this.now());
     } catch (error) {
       if (recordFailure) this.lastFailureAt = this.now().getTime();
       const hasServableRates = this.cached !== null && !this.isUnservable(this.cached.snapshot);
@@ -213,7 +252,7 @@ export class CachedFxRates {
   }
 
   private staleOrRefuse(): FxRatesReading {
-    if (this.cached && !this.isUnservable(this.cached.snapshot)) return reading(this.cached, 'stale');
+    if (this.cached && !this.isUnservable(this.cached.snapshot)) return reading(this.cached, 'stale', this.now());
     throw new ApiError('FX_RATES_UNAVAILABLE', 'Exchange rates are unavailable right now. Try again shortly.');
   }
 
