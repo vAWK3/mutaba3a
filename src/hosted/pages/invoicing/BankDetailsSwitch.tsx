@@ -3,12 +3,12 @@ import { Switch } from '../../../components/ui/Switch';
 import { useLanguage } from '../../../lib/i18n/core';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import type { HostedProfile, PaymentAccount } from '../../api/client';
-import { AccountForm, prefillOf } from '../../components/TransferAccountForm';
+import { AccountForm } from '../../components/TransferAccountForm';
 import { Unfold } from '../../components/Unfold';
 import { invoicingWorthAsking, useIssuer } from '../../data/issuingQueries';
 import { usePaymentAccounts } from '../../data/paymentAccountQueries';
 import { useUpdateProfile } from '../../data/profileQueries';
-import { answerOf, bankLabel, hasFullDetails, isPrinted, showsBankDetails, transferAccountsOf } from '../../data/transferRules';
+import { answerOf, bankLabel, hasFullDetails, isPrinted, showsBankDetails, transferAccountsOf, prefillOf } from '../../data/transferRules';
 import { useMe } from '../../session/me';
 
 type Editing = { at: 'mark' | 'edit'; account: PaymentAccount } | { at: 'add' } | null;

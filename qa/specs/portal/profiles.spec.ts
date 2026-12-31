@@ -871,7 +871,6 @@ test('An existing business profile with no business type gets one Home card; Lat
  * MUT-1578 (ADR-488, BUSINESS_DETAILS on): the transfer question in New profile. MUT-2809: the account itself is chosen
  * in the invoicing setup (invoicing.spec.ts).
  */
-const hapoalim = { id: 'a0000000-0000-4000-8000-0000000000a1', kind: 'BANK' as const, label: null, tail: '4417', bankCode: '12', isDefault: true, onDocuments: true, branchCode: '532', accountNumber: '284417', holderName: 'Safa Garage' };
 const transferApi = (extra: ConstructorParameters<typeof FakeApi>[0] = {}, profile: Partial<StubProfile> = { customersPayByTransfer: true }) =>
   new FakeApi({ profiles: [{ ...office(SAFA, 'Safa Garage'), ...profile }], identity: { [SAFA]: { legalName: 'Safa Garage Ltd', businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', version: 1 } }, businessDetails: true, ...extra });
 test('A new business profile asks «Do customers pay you by transfer?» and sends the answer with the one create', { tag: '@portal.profiles.create-business-transfer' }, async ({ page, step }) => {

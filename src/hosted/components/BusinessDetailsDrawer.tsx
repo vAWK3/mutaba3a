@@ -16,7 +16,6 @@ import { Drawer } from './Drawer';
 import { RowGroup } from './YouRows';
 import { QueryView } from './QueryView';
 import { TaxIdentityForm } from './TaxIdentityForm';
-import { businessDetailsOn } from '../data/transferRules';
 import { ME_KEY, useMe } from '../session/me';
 import { setupKey, useInvoicingWorthAsking, useIssuingSetup } from '../data/issuingQueries';
 import { TwoFactorIssuingPrompt } from '../twoFactor/TwoFactorIssuingPrompt';

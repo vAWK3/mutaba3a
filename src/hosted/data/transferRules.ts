@@ -1,3 +1,4 @@
+import { parseLegacyBankText } from '../../lib/banking/legacyBankText';
 import { ISRAELI_BANKS } from '../../../server/src/banking/israeli-banks';
 import { tailOf, validateTransferDetails, type TransferDetailsField } from '../../../server/src/banking/transfer-details';
 import type { Language } from '../../lib/i18n/types';
@@ -129,3 +130,10 @@ export const answerOf = (profile: Pick<HostedProfile, 'customersPayByTransfer'>)
 
 /** MUT-1606: the server names the feature in `/v1/me` `features`. */
 export const businessDetailsOn = (me: { user: { features: readonly string[] } } | null | undefined): boolean => me?.user.features.includes('business_details') === true;
+
+/** The add form's start from the retired free text box, when a business typed its account there. */
+export function prefillOf(text: string, holder: string): TransferForm {
+  const parsed = parseLegacyBankText(text);
+  const israeli = ISRAELI_BANKS.some((bank) => bank.code === parsed.bankCode);
+  return { ...EMPTY_TRANSFER_FORM, bank: israeli ? parsed.bankCode : '', branch: parsed.branchCode, account: parsed.accountNumber, iban: parsed.iban, holder };
+}

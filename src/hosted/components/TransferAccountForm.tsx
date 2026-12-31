@@ -3,7 +3,6 @@ import { ISRAELI_BANKS } from '../../../server/src/banking/israeli-banks';
 import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Input';
 import { useLanguage } from '../../lib/i18n/core';
-import { parseLegacyBankText } from '../../lib/banking/legacyBankText';
 import { trackPortal } from '../analytics/portalAnalytics';
 import { ApiError, apiErrorReason, type HostedProfile, type PaymentAccount } from '../api/client';
 import { useAttemptKey } from '../data/attemptKey';
@@ -23,13 +22,6 @@ import {
   type TransferForm,
 } from '../data/transferRules';
 import { TransferDetailsFields } from './TransferDetailsFields';
-
-/** The add form's start from the retired free text box, when a business typed its account there. */
-export function prefillOf(text: string, holder: string): TransferForm {
-  const parsed = parseLegacyBankText(text);
-  const israeli = ISRAELI_BANKS.some((bank) => bank.code === parsed.bankCode);
-  return { ...EMPTY_TRANSFER_FORM, bank: israeli ? parsed.bankCode : '', branch: parsed.branchCode, account: parsed.accountNumber, iban: parsed.iban, holder };
-}
 
 /**
  * The form under a row (or under «+ Add account»): the printed account's Edit, another account's mark move (its number,
