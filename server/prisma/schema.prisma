@@ -8200,6 +8200,9 @@ model SuiteCharge {
   fromDay     String? @db.VarChar(10)
   toDay       String? @db.VarChar(10)
   through     String? @db.VarChar(10)
+  /// BAR-338: what the operator's discount took off: `amountMinor` is what is left. Both or neither.
+  discountPercent Int?
+  discountMinor   Int?
   /// due (no card tried yet) | open (refused, or nobody pays) | paid
   status      String  @db.VarChar(8)
   invoiceId   String? @db.VarChar(64)

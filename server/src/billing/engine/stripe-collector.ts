@@ -69,7 +69,7 @@ export function createStripeCollector(o: StripeCollectorOptions): Collector {
     // MUT-2740: the charge says whether it is taxed, never today's switch, so a tax switched on or off in between changes no total.
     const country = bill.billTo.address.country, layer = o.taxes.known(country);
     const lines = bill.lines.map((l, n) => ({
-      amount: l.amountMinor, description: `${o.nameOf(l.line)} · ${l.month}${l.quantity !== undefined ? ` · ${l.quantity}` : ''}${l.minimumMinor !== undefined ? ' · minimum' : ''}`, discountable: false, metadata: { n: String(n) },
+      amount: l.amountMinor, description: `${o.nameOf(l.line)} · ${l.month}${l.quantity !== undefined ? ` · ${l.quantity}` : ''}${l.minimumMinor !== undefined ? ' · minimum' : ''}${l.discount ? ` · −${l.discount.percent}%` : ''}`, discountable: false, metadata: { n: String(n) },
       ...(layer && l.taxMinor > 0 ? { tax_amounts: [{ amount: l.taxMinor, taxable_amount: l.amountMinor, tax_rate_data: { display_name: layer.name, inclusive: false, percentage: layer.percent, country, tax_type: layer.providerRate.taxType } }] } : {}),
     })).filter((l) => !has.has(l.metadata.n));
     let filled = invoice;

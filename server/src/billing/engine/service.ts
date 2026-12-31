@@ -64,7 +64,7 @@ export interface Write {
   accountId?: string;
   status?: number;
 }
-const STEP_OPS = ['createAccount', 'editAccount', 'setManager', 'inviteManager', 'withdrawManagerInvite', 'takeUpManagerInvites', 'giveAccount', 'setPayer', 'askPayer', 'approve', 'deny', 'withdraw', 'stopPaying', 'keepPaying', 'handover', 'putLine', 'endLine', 'endPlanned', 'moveCover', 'undoMove', 'putSetupFee', 'dropSetupFee'] as const;
+const STEP_OPS = ['createAccount', 'editAccount', 'setManager', 'inviteManager', 'withdrawManagerInvite', 'takeUpManagerInvites', 'giveAccount', 'setPayer', 'askPayer', 'approve', 'deny', 'withdraw', 'stopPaying', 'keepPaying', 'handover', 'putLine', 'endLine', 'endPlanned', 'moveCover', 'undoMove', 'putSetupFee', 'dropSetupFee', 'putDiscount', 'dropDiscount'] as const;
 /** Steps that sell, or bring a payer or a price. Closed, they are refused as a price that doesn't exist: the live door knows it. */
 const SELLING: ReadonlySet<string> = new Set<(typeof STEP_OPS)[number]>(['createAccount', 'setPayer', 'askPayer', 'keepPaying', 'approve', 'putLine', 'putSetupFee']);
 type StepOp = (typeof STEP_OPS)[number] | 'setQuantity';
@@ -325,7 +325,9 @@ export class BillingEngine {
       return { p, card: state.accounts[doc.accountId]!.paymentMethod !== null };
     });
     if (!payment) return;
-    if (payment.card) await this.finish(payment.p);
+    // BAR-338: nothing to pay, so no card is asked and none is needed.
+    if (payment.p.totalMinor === 0) await this.finishDocument(payment.p, { paid: true, stripeInvoiceId: '' });
+    else if (payment.card) await this.finish(payment.p);
     else await this.finishDocument(payment.p, { paid: false });
   }
 
@@ -461,4 +463,4 @@ export class BillingEngine {
 }
 
 const lineOf = (c: PaymentLine): PaymentLine =>
-  ({ orgId: c.orgId, line: c.line, month: c.month, amountMinor: c.amountMinor, taxMinor: c.taxMinor, ...(c.quantity !== undefined ? { quantity: c.quantity } : {}), ...(c.minimumMinor !== undefined ? { minimumMinor: c.minimumMinor } : {}) });
+  ({ orgId: c.orgId, line: c.line, month: c.month, amountMinor: c.amountMinor, taxMinor: c.taxMinor, ...(c.quantity !== undefined ? { quantity: c.quantity } : {}), ...(c.minimumMinor !== undefined ? { minimumMinor: c.minimumMinor } : {}), ...(c.discount ? { discount: c.discount } : {}) });
