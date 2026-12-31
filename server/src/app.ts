@@ -34,6 +34,7 @@ import { createEventPush } from './push/event-push.js';
 import { sendReceiptsReady } from './receipts/receipts-ready.js';
 import { createClientTeller } from './document-requests/client-news.js';
 import { askedReader, openRequestsReader, type AnsweredOffices } from './document-requests/client-side.js';
+import { officeRequestsReader } from './document-requests/office-side.js';
 import { OWN_DOCUMENT_REQUEST_ENDPOINTS, ownDocumentRequestRoutes } from './routes/own-document-requests.js';
 import { createApprovalNotices, NO_APPROVAL_NOTICES } from './expenses/approval-notices.js';
 import { CLIENT_ALLOCATION_HOLD_ORGANIZATION_INDEPENDENT_ROUTES, clientAllocationHoldRoutes } from './routes/client-allocation-holds.js';
@@ -1171,7 +1172,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.666.0-mut2791';
+export const API_VERSION = '1.670.0-mut2694';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -2706,6 +2707,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
     accountantPlan,
     vatPeriods: deps.vatPeriodReminders ?? false,
     taxAuthority: Boolean(deps.taxAuthority),
+    officeRequests: documentRequests ? officeRequestsReader(deps.store, deps.accountantOffice ?? false) : null,
   }));
   // MUT-2546 (ADR-765): the one search, on a profile, over a person's businesses and over an accountant's clients.
   app.route('/', searchRoutes({ store, accountantPlan, limiter: limiterFor('search', SEARCHES_PER_MINUTE) }));

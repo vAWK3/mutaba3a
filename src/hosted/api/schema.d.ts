@@ -85750,7 +85750,7 @@ export interface paths {
         };
         /**
          * Everything waiting for you across your client books (MUT-2542)
-         * @description For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its `client`. Empty for a person with neither. MUT-2575 (since 1.644.0-mut2576): `payroll_hours`, one row per client and month of hours an HR app filed, while an employee in it has no payslip or one older than the hours; `opens` is `PAYROLL_MONTH` with the month (YYYY-MM) as `id`, `count` the employees. Left out for anyone who may not read those hours. 404 while accountant access is off. `Cache-Control: private, no-store`. Since 1.591.0-mut2542.
+         * @description For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its `client`. Empty for a person with neither. MUT-2575 (since 1.644.0-mut2576): `payroll_hours`, one row per client and month of hours an HR app filed, while an employee in it has no payslip or one older than the hours; `opens` is `PAYROLL_MONTH` with the month (YYYY-MM) as `id`, `count` the employees. Left out for anyone who may not read those hours. MUT-2694 (since 1.670.0-mut2694): `document_request`, one row per request of the office that needs it; `opens` is `DOCUMENT_REQUEST` with the request’s id, `params.reason` is `TO_REVIEW` (`count` documents came that nobody of the office opened, added or sent back), `DECLINED` (nobody opened the request since) or `NOT_DELIVERED` (the last email did not arrive). 404 while accountant access is off. `Cache-Control: private, no-store`. Since 1.591.0-mut2542.
          */
         get: {
             parameters: {
@@ -119712,6 +119712,8 @@ export interface components {
             sentAt: string | null;
             remindedAt: string | null;
             linkExpiresAt: string | null;
+            /** @description The request is open and its link has ended, so the client can’t open it. False again once a renewed link is read. Since 1.670.0-mut2694. */
+            linkExpired: boolean;
             declineReason: string | null;
             declineNote: string | null;
             documents: {
@@ -119795,6 +119797,8 @@ export interface components {
             sentAt: string | null;
             remindedAt: string | null;
             linkExpiresAt: string | null;
+            /** @description The request is open and its link has ended, so the client can’t open it. False again once a renewed link is read. Since 1.670.0-mut2694. */
+            linkExpired: boolean;
             declineReason: string | null;
             declineNote: string | null;
             documents: components["schemas"]["RequestedDocument"][];

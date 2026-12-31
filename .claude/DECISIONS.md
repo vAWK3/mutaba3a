@@ -593,6 +593,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-811 | Payments are closed by one switch, in front of every other one (amends ADR-288), 2026-12-30 | Accepted (Basel, 2026-12-30: "no cards and no payment until we have a stable release for good"). Built, closed. Number re-checked at merge. | 2026-12-30 |
 | ADR-812 | Waiting for you is a list of sections beside the open one, and rows are marked together (extends ADR-758; amends MUT-307's DR11), 2026-12-31 | Accepted (Basel, 2026-12-31: layout B; no reason stored; old items count; Not for invoice allowed unless a country says no; Select all leaves out the older gro… | 2026-12-31 |
 | ADR-813 | Contacts are held on the profile until the invoicing details exist (MUT-2791; narrows ADR-542 d2 and ADR-554 d1), 2026-12-31 | Built, not released. | 2026-12-31 |
+| ADR-817 | What an office has seen of a document request is kept on the request, for the whole office (MUT-2694, MUT-2696), 2026-12-31 | Built, not released. | 2026-12-31 |
 <!-- index:end -->
 
 ---
@@ -14214,3 +14215,14 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Alternatives rejected:** nullable columns on `business_brand` (holding a contact would create the brand row, fixing its document language before the details choose one, and move the version the Identity tab saves the colour with); making `issuer_details`' name, number and type nullable (every document reader assumes them).
 
+## ADR-817: What an office has seen of a document request is kept on the request, for the whole office (MUT-2694, MUT-2696), 2026-12-31
+
+**Status:** Built, not released.
+
+**Context:** Waiting for you across an accountant's clients has to say that documents came, that a client declined and that an email did not arrive, and stop once the office has looked. The bell's read marks belong to one person.
+
+**Decision:**
+1. The look is the office's: `document_request_files.firstOpenedAt` (the office's file route sets it once) and `document_requests.declineSeenAt` (opening the declined request, or the office asking the same client again). The two GETs write once, beside their answer, and a write that fails is logged and changes nothing.
+2. Only the sending a document stands at is to review: one sent back leaves, and the next sending is a new file row. A file that will not open (infected) is not to review, as nothing could clear it.
+3. One bounded query over the pairs of client and office of the person's live grants, beneath the store guard, through one reader. Makhzan is never asked.
+4. The portal gets the rows too: they open the request on the client's page (MUT-1850), in the words that page has. The accountant's many-client screens stay in MUT-2402.

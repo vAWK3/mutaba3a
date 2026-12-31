@@ -43,7 +43,7 @@ export class MemoryDocumentRequests implements DocumentRequestRepository {
     if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('document_requests.organizationId');
     const known = this.#requests.get(input.id);
     if (known) return known.organizationId === input.organizationId && known.askingOrganizationId === input.askingOrganizationId ? structuredClone(known) : null;
-    const row: DocumentRequestRecord = { ...input, makhzanId: null, status: 'SENDING', version: 0, mailFailed: false, snapshot: structuredClone(EMPTY_SNAPSHOT), readAt: null };
+    const row: DocumentRequestRecord = { ...input, makhzanId: null, status: 'SENDING', version: 0, mailFailed: false, snapshot: structuredClone(EMPTY_SNAPSHOT), readAt: null, declineSeenAt: null };
     this.#requests.set(row.id, row);
     return structuredClone(row);
   };
@@ -107,11 +107,46 @@ export class MemoryDocumentRequests implements DocumentRequestRepository {
     for (const item of reading.snapshot.items.filter(isHeld)) {
       held.add(`${item.id}:${item.submission}`);
       if ([...this.#files.values()].some((f) => f.requestId === id && f.itemId === item.id && f.submission === item.submission)) continue;
-      const file: RequestFileRecord = { id: randomUUID(), organizationId: row.organizationId, requestId: id, itemId: item.id, submission: item.submission, state: 'WANTED', tries: 0, nextTryAt: at, createdAt: at, paperId: null };
+      const file: RequestFileRecord = { id: randomUUID(), organizationId: row.organizationId, requestId: id, itemId: item.id, submission: item.submission, state: 'WANTED', tries: 0, nextTryAt: at, createdAt: at, paperId: null, firstOpenedAt: null };
       this.#files.set(file.id, file);
     }
     for (const f of this.#files.values()) if (f.requestId === id && f.state === 'WANTED' && !held.has(`${f.itemId}:${f.submission}`)) f.state = 'GONE';
+    if (was === 'SENDING') {
+      for (const r of this.#requests.values()) if (r.id !== id && r.organizationId === row.organizationId && r.askingOrganizationId === askingOrganizationId && r.status === 'DECLINED') r.declineSeenAt ??= at;
+    }
     return { request: structuredClone(row), was, news };
+  };
+
+  waitingForOffice: DocumentRequestRepository['waitingForOffice'] = async (clients, limit) =>
+    [...this.#requests.values()]
+      .filter((r) => r.status !== 'SENDING' && clients.some((c) => c.organizationId === r.organizationId && c.askingOrganizationId === r.askingOrganizationId))
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
+      .flatMap((r) => {
+        const files = this.#toReview(r);
+        if (files.length === 0 && !(r.status === 'DECLINED' && r.declineSeenAt === null) && !(isOpen(r.status) && r.mailFailed)) return [];
+        return [{ request: structuredClone(r), toReview: files.length, toReviewSince: files.length > 0 ? new Date(Math.min(...files.map((f) => f.createdAt.getTime()))) : null }];
+      })
+      .slice(0, limit);
+
+  #toReview(r: DocumentRequestRecord): RequestFileRecord[] {
+    return [...this.#files.values()].filter((f) => {
+      const a = this.attachments.get(f.id);
+      return (
+        f.requestId === r.id && f.state === 'STORED' && f.firstOpenedAt === null && f.paperId === null &&
+        a !== undefined && !a.deletedAt && a.scanStatus !== 'INFECTED' && a.scanStatus !== 'FAILED' &&
+        r.snapshot.items.some((i) => i.id === f.itemId && i.submission === f.submission && isHeld(i))
+      );
+    });
+  }
+
+  markFileOpened: DocumentRequestRepository['markFileOpened'] = async ({ organizationId, fileId, at }) => {
+    const f = this.#files.get(fileId);
+    if (f?.organizationId === organizationId && f.state === 'STORED') f.firstOpenedAt ??= at;
+  };
+
+  markDeclineSeen: DocumentRequestRepository['markDeclineSeen'] = async ({ organizationId, askingOrganizationId, id, at }) => {
+    const r = this.#requests.get(id);
+    if (r?.organizationId === organizationId && r.askingOrganizationId === askingOrganizationId && r.status === 'DECLINED') r.declineSeenAt ??= at;
   };
 
   remindInApp: DocumentRequestRepository['remindInApp'] = async ({ organizationId, askingOrganizationId, id, at }) => {

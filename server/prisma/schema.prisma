@@ -3722,6 +3722,8 @@ model DocumentRequest {
   createdByUserId      String?               @db.Uuid
   createdAt            DateTime
   readAt               DateTime?
+  /// MUT-2694: when the office first opened it declined, or asked this client again.
+  declineSeenAt        DateTime?
   files                DocumentRequestFile[]
 
   @@index([askingOrganizationId, organizationId, createdAt])
@@ -3806,6 +3808,8 @@ model DocumentRequestFile {
   createdAt      DateTime
   /// The business paper made from it; a plain id.
   paperId        String?         @db.Uuid
+  /// MUT-2694: when the asking office first opened it.
+  firstOpenedAt  DateTime?
 
   @@unique([requestId, itemId, submission])
   @@index([state, nextTryAt])

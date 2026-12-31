@@ -1,3 +1,9 @@
+## 2026-12-31 - Waiting for you says a client's documents arrived, and a request says its link ended, server and portal (MUT-2694, ADR-817)
+- Why: an accountant had to open each client to learn whether what they asked for had come.
+- Changed: `GET /v1/clients/waiting` has `document_request` for apps: one row per request with documents nobody of the office opened, declined, or whose email did not arrive. `document_request_files.firstOpenedAt` and `document_requests.declineSeenAt` (migration `20261231210000_mut2694_request_waiting`, additive; what came before counts as seen). A request of the office carries `linkExpired` (API 1.670.0-mut2694).
+- Order: the migration, then the API. No flag: it follows Makhzan being connected. The portal's row opens the request on the client's page (`view=documents&docRequest=`).
+- Files: server/prisma; server/src/{document-requests/{records,office-side}.ts,repositories/*document-requests.ts,routes/{document-requests,waiting}.ts,waiting/desk-sources.ts,auth/store-guard.ts,app.ts}; tests.
+
 ## 2026-12-31 - Outdated QA flows brought up to what is live; the sign-out count flow no longer races
 - QA only. 8 flows follow the named change: one Income and Expenses list (ADR-763), the Projects tab (ADR-475), You cannot be hidden (ADR-775). Four documents flows stay failing: sorting, previous/next, the empty drawing and "How to issue" are not on the new Income list, live too.
 - `qa/support/you.ts`: openYou no longer reloads a settings list still drawing, which sent the page's counts after the sign-out click.

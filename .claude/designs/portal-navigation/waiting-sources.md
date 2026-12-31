@@ -56,6 +56,7 @@ the plan and a client that office staff don't manage are never read, shown or co
 | D5 | Form 101s to check (`form_101`) | Check | Check | Missing |
 | D7 | A client's month of hours with an employee who has no payslip, or one older than the hours (`payroll_hours`, MUT-2575). One row per client and month, counting employees; only for who may read those hours (ADR-780 d2), behind `PAYROLL_HOURS` | Documents | Open the client's Payroll on that month | New |
 | D6 | Invited clients who have not signed in (`client_invite`) | Clients | Resend link | Missing |
+| D8 | A request the office made that needs it (`document_request`, MUT-2694). One row per request, with `params.reason`: `TO_REVIEW` (`count` documents came and nobody of the office opened, added or sent them back; an infected one is not among them), `DECLINED` (until someone opens the request or the office asks this client again), `NOT_DELIVERED` (until a reminder arrives or it is cancelled). Only requests of the office the person's grant goes through. The portal opens it on the client's page | Documents | Check, else Open the request | New |
 
 Confirming a VAT period inside the client's book is MUT-2543; D2 opens today's period drawer.
 

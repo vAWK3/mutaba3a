@@ -83,6 +83,9 @@ export function prismaDocumentRequests(db: () => PrismaClient): DocumentRequestR
           });
         }
         await tx.documentRequestFile.updateMany({ where: { requestId: id, state: 'WANTED', ...(held.length > 0 ? { NOT: { OR: held } } : {}) }, data: { state: 'GONE' } });
+        if (was.status === 'SENDING') {
+          await tx.documentRequest.updateMany({ where: { organizationId: row.organizationId, askingOrganizationId, status: 'DECLINED', declineSeenAt: null, id: { not: id } }, data: { declineSeenAt: at } });
+        }
         return { request: toRequest(row), was: was.status, news };
       }),
     remindInApp: async ({ organizationId, askingOrganizationId, id, at }) =>
@@ -94,6 +97,30 @@ export function prismaDocumentRequests(db: () => PrismaClient): DocumentRequestR
         if (!isOpen(status) || !mayRemindInApp(snapshot, at)) return null;
         return toRequest(await tx.documentRequest.update({ where: { id }, data: { snapshot: json({ ...snapshot, ...remindedInApp(at) }) } }));
       }),
+    waitingForOffice: async (clients, limit) => {
+      if (clients.length === 0) return [];
+      const rows = await db().$queryRaw<Array<DocumentRequest & { toReview: number; toReviewSince: Date | null }>>`
+        SELECT r.*, f."toReview", f."toReviewSince"
+        FROM unnest(${clients.map((c) => c.organizationId)}::uuid[], ${clients.map((c) => c.askingOrganizationId)}::uuid[]) AS mine("client", "office")
+        JOIN "document_requests" r ON r."organizationId" = mine."client" AND r."askingOrganizationId" = mine."office"
+        CROSS JOIN LATERAL (
+          SELECT (count(*))::int AS "toReview", min(x."createdAt") AS "toReviewSince"
+          FROM "document_request_files" x
+          JOIN "attachments" a ON a."id" = x."id" AND a."deletedAt" IS NULL AND a."scanStatus"::text NOT IN ('INFECTED', 'FAILED')
+          WHERE x."requestId" = r."id" AND x."state" = 'STORED' AND x."firstOpenedAt" IS NULL AND x."paperId" IS NULL
+            AND EXISTS (
+              SELECT 1 FROM jsonb_array_elements(r."snapshot"->'items') i
+              WHERE i->>'id' = x."itemId"::text AND (i->>'submission')::int = x."submission" AND i->>'status' IN ('SUBMITTED', 'SIGNED')
+            )
+        ) f
+        WHERE r."status" <> 'SENDING'
+          AND (f."toReview" > 0 OR (r."status" = 'DECLINED' AND r."declineSeenAt" IS NULL) OR (r."status" IN ('PENDING', 'IN_PROGRESS') AND r."mailFailed"))
+        ORDER BY r."createdAt", r."id" LIMIT ${limit}`;
+      return rows.map(({ toReview, toReviewSince, ...row }) => ({ request: toRequest(row), toReview, toReviewSince }));
+    },
+    markFileOpened: async ({ organizationId, fileId, at }) => void (await db().documentRequestFile.updateMany({ where: { id: fileId, organizationId, state: 'STORED', firstOpenedAt: null }, data: { firstOpenedAt: at } })),
+    markDeclineSeen: async ({ organizationId, askingOrganizationId, id, at }) =>
+      void (await db().documentRequest.updateMany({ where: { id, organizationId, askingOrganizationId, status: 'DECLINED', declineSeenAt: null }, data: { declineSeenAt: at } })),
     filesOf: async (organizationId, requestId) => {
       const files = await db().documentRequestFile.findMany({ where: { organizationId, requestId }, orderBy: [{ itemId: 'asc' }, { submission: 'asc' }] });
       if (files.length === 0) return [];

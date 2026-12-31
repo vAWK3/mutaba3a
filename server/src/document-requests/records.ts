@@ -118,6 +118,8 @@ export interface DocumentRequestRecord {
   createdAt: Date;
   /** When Makhzan was last read. */
   readAt: Date | null;
+  /** MUT-2694: when anyone of the office first opened it declined, or the office asked this client again; null before. */
+  declineSeenAt: Date | null;
 }
 
 /** One reading of a request. */
@@ -153,6 +155,22 @@ export interface RequestFileRecord {
   createdAt: Date;
   /** The business paper made from it, once it was added. */
   paperId: string | null;
+  /** MUT-2694: when anyone of the office first opened it; a later opening leaves it. */
+  firstOpenedAt: Date | null;
+}
+
+/** MUT-2694: a client and the office its grant goes through: whose requests may be read there. */
+export interface OfficeClient {
+  organizationId: string;
+  askingOrganizationId: string;
+}
+/** MUT-2694: a request that waits for the office. */
+export interface RequestForOffice {
+  request: DocumentRequestRecord;
+  /** Documents nobody of the office opened, added to business papers or sent back; one that will not open (infected) is not among them. */
+  toReview: number;
+  /** When the first of them was heard of. */
+  toReviewSince: Date | null;
 }
 
 /** A webhook we took, kept so each id is worked once; ids and codes only. */
@@ -200,11 +218,21 @@ export interface DocumentRequestRepository {
   findByMakhzanId(askingOrganizationId: string, makhzanId: string): Promise<DocumentRequestRecord | null>;
   /**
    * Keeps a reading, unless a newer version is already kept or the row is another request's (null). In the same step a row
-   * is made for every held document with no file yet, and one still WANTED that is no longer held is GONE.
+   * is made for every held document with no file yet, and one still WANTED that is no longer held is GONE. MUT-2694: the first
+   * reading of a new request is the office asking again, so what this client declined before counts as seen.
    */
   applyReading(input: { id: string; askingOrganizationId: string; reading: RequestReading; at: Date }): Promise<KeptReading | null>;
   /** MUT-2687: a reminder in MTB3A, once in REMIND_EVERY_MS: the row with it marked, or null when it is closed or was reminded since. */
   remindInApp(input: { organizationId: string; askingOrganizationId: string; id: string; at: Date }): Promise<DocumentRequestRecord | null>;
+  /**
+   * MUT-2694: the requests of these offices to these clients that wait for the office, oldest first: a document to review,
+   * declined and not seen, or open with an email that did not arrive.
+   */
+  waitingForOffice(clients: readonly OfficeClient[], limit: number): Promise<RequestForOffice[]>;
+  /** MUT-2694: once: a file already opened keeps its first time. */
+  markFileOpened(input: { organizationId: string; fileId: string; at: Date }): Promise<void>;
+  /** MUT-2694: once, and only while it is declined. */
+  markDeclineSeen(input: { organizationId: string; askingOrganizationId: string; id: string; at: Date }): Promise<void>;
   filesOf(organizationId: string, requestId: string): Promise<Array<{ file: RequestFileRecord; attachment: AttachmentRecord | null }>>;
 
   /** Takes one due file for `leaseMs`; `tries` in the answer is this take's number. */
