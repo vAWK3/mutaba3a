@@ -64,7 +64,17 @@ describe('billing:malafat-grants-end', () => {
     const add = (organizationId: string, expiresAt: Date | null) => store.billing.createGrant({ id: crypto.randomUUID(), userId: null, organizationId, tier: 'FIRM', reason: 'x', expiresAt, grantedBy: 'admin', at: NOW, audit: [] });
     await add(pilot, null);
     await add(shorter, new Date('2027-02-10T00:00:00Z'));
-    expect(await run([pilot, shorter], true)).toMatchObject({ changed: 1, freeAnyway: 1, confirmed: [`t-${shorter}`] });
+    expect(await run([pilot, shorter], true)).toMatchObject({ changed: 1, staysOn: 1, confirmed: [`t-${shorter}`] });
+  });
+
+  it('confirms no firm whose owner has MTB3A personally beyond that day', async () => {
+    const owner = crypto.randomUUID();
+    const org = await store.organizations.create({ name: 'own', slug: 'own', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', personalOwnerUserId: owner });
+    await store.integrations.connect({ organizationId: org.id, provider: 'MALAFAT', externalTenantId: `t-${org.id}`, displayName: 'own', connectedByApiKeyId: null, at: NOW });
+    const grant = (userId: string | null, organizationId: string | null, grantedBy: string) => store.billing.createGrant({ id: crypto.randomUUID(), userId, organizationId, tier: 'FIRM', reason: 'x', expiresAt: null, grantedBy, at: NOW, audit: [] });
+    await grant(null, org.id, MALAFAT_GRANTED_BY);
+    await grant(owner, null, 'admin');
+    expect(await run([org.id], true)).toMatchObject({ changed: 0, staysOn: 1, confirmed: [] });
   });
 
   it('takes the end off again for a firm that was not told, and only that end', async () => {
