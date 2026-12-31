@@ -635,8 +635,10 @@ test('An accountant sets up their office from the desk and opens its Team', { ta
     await page.getByTestId('office-team-open').click();
     await expect(page).toHaveURL(/\/firm$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
-    await expect(page.getByTestId('member-row')).toContainText('Nour Haddad');
-    await expect(page.getByTestId('member-client-count')).toHaveText('0 clients');
+    // MUT-2617: an owner is listed under Owners, above the other members
+    const owners = page.getByRole('list', { name: 'Owners' });
+    await expect(owners).toContainText('Nour Haddad');
+    await expect(owners.getByTestId('member-client-count')).toHaveText('0 clients');
   });
 });
 
@@ -648,7 +650,7 @@ test('The office Team shows each member’s managed clients; staff see the list 
     await partner.open(page, '/client-books');
     await page.getByTestId('office-team-open').click();
     await expect(page.getByTestId('member-row').filter({ hasText: 'Omar Staff' }).getByTestId('member-client-count')).toHaveText('1 client');
-    await expect(page.getByTestId('member-row').filter({ hasText: 'Nour Haddad' }).getByTestId('member-client-count')).toHaveText('0 clients');
+    await expect(page.getByRole('list', { name: 'Owners' }).getByRole('listitem').filter({ hasText: 'Nour Haddad' }).getByTestId('member-client-count')).toHaveText('0 clients');
     await expect(page.getByRole('button', { name: 'Invite' })).toBeVisible();
   });
 

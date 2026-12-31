@@ -152,7 +152,7 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
       {!writable && <ReadOnlyNotice profile={profile} />}
       {/* MUT-307 (ux §1.2): the owner's one approval switch, at the top of Members */}
       {mayManageMembers(profile) && <ApprovalSwitch profile={profile} writable={writable} />}
-      {owners && <ProfileOwnersSection profileId={profile.id} onLeft={(left) => void leftProfile(left)} onBusyChange={() => undefined} onLeaveConfirmChange={() => undefined} />}
+      {owners && <ProfileOwnersSection profileId={profile.id} clientCounts={counts} onLeft={(left) => void leftProfile(left)} onBusyChange={() => undefined} onLeaveConfirmChange={() => undefined} />}
       <QueryView queries={[members]} data={members.data} isEmpty={(data) => data.items.length === 0} empty={<Empty title={t('hosted.members.title')} />}>
         {() => people.length + pending.length > 0 && (
           <ul className="hp-passkey-list hp-member-list" aria-label={t('hosted.members.title')}>

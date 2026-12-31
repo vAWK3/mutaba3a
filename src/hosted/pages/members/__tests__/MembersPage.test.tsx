@@ -330,3 +330,17 @@ describe("clients' payroll on an accountant's office (MUT-2574)", () => {
     expect(screen.queryByRole('switch', { name: "Clients' payroll" })).not.toBeInTheDocument();
   });
 });
+
+describe("an accountant office's owners (MUT-2617, MUT-1551)", () => {
+  const OWNERS = [{ userId: 'u-rana', name: 'Rana Haddad', email: 'rana@office.ps', creator: true }];
+  const office = {
+    'GET /v1/me': () => ok(me([{ ...firm('OWNER'), accountantOffice: true, type: 'BUSINESS', isPersonalDefault: false, managedInMalafat: false, owners: OWNERS } as never])),
+    'GET /v1/clients': () => ok({ items: [{ profileId: 'c1', name: 'Safa Garage', status: 'active', managerUserId: 'u-rana' }] }),
+  };
+
+  it('each owner says how many clients they manage', async () => {
+    portal('OWNER', [person({}), LINA], office);
+    const list = await screen.findByRole('list', { name: 'Owners' });
+    expect(await within(list).findByTestId('member-client-count')).toHaveTextContent('1 client');
+  });
+});
