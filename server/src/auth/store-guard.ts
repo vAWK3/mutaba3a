@@ -1683,6 +1683,21 @@ export const STORE_ACCESS: StoreAccess = {
     findLinkByDigest: 'operator',
     recordLinkOpen: 'operator',
   },
+  /** MUT-2496 (ADR-822): what is owed to Makhzan of the papers. Refused to every principal: the job, the operator and the script run beneath any guard. */
+  paperCopies: {
+    again: 'operator',
+    claimCopy: 'operator',
+    claimErasure: 'operator',
+    erasuresWaiting: 'operator',
+    overview: 'operator',
+    papersOf: 'operator',
+    queue: 'operator',
+    setSwitch: 'operator',
+    settleCopy: 'operator',
+    settleErasure: 'operator',
+    switchOf: 'operator',
+    toCopy: 'operator',
+  },
   /**
    * MUT-2398 (ADR-774): documents an office asked for through Makhzan. Refused to every principal: the routes, which check
    * the grant and the office, the webhook and the sweep run on the store beneath any guard.

@@ -68,6 +68,10 @@ export const OPERATOR_ONLY: readonly Listed[] = [
     methods: ['businessPapers.openTypesReading', 'businessPapers.applyTypesReading'],
   },
   {
+    reason: 'The job that copies papers to Makhzan: a queue across organizations, each row names its own. Its switch and counts are the operator’s.',
+    methods: ['paperCopies.claimCopy', 'paperCopies.toCopy', 'paperCopies.settleCopy', 'paperCopies.claimErasure', 'paperCopies.settleErasure', 'paperCopies.erasuresWaiting', 'paperCopies.overview', 'paperCopies.setSwitch', 'paperCopies.switchOf'],
+  },
+  {
     reason: 'The email reader writes to the profile its address belongs to.',
     methods: ['chequeIntakes.create'],
   },

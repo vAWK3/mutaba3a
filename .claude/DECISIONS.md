@@ -597,6 +597,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-815 | On a connected firm the connection and the person's role decide, not who owns the money (MUT-1894; amends ADR-662 d7, ADR-367, ADR-369), 2026-12-31 | Accepted (Basel, 2026-12-31). Built, behind the per-firm switch (`moneyOwnerMtb3aAt`), which stays off. Number re-checked at merge. | 2026-12-31 |
 | ADR-816 | GBP, EGP, LBP and KWD; three of them have no exchange rate (MUT-2421; narrows ADR-166), 2026-12-31 | Accepted (Basel approved MUT-2421, 2026-12-31). The handling of a missing rate is the builder's and waits for Basel. | 2026-12-31 |
 | ADR-821 | The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31 | Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31). | 2026-12-31 |
+| ADR-822 | Business papers are copied to Makhzan by a job; MTB3A keeps the original (MUT-2496; extends ADR-656 d2), 2026-12-31 | Built, not released; off for every business. | 2026-12-31 |
 <!-- index:end -->
 
 ---
@@ -12296,7 +12297,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Decisions.**
 1. **Kinds are pack data** (`jurisdictions/il/business-papers.json`), one current file per kind (partial unique index); replacing keeps the old version as history for 30 days, then a daily sweep removes it with its file. Removing is undone within the same 30 days.
-2. **Files are attachments of kind BUSINESS_PAPER**, on the scan pipeline, outside every /v1/attachments read, and served (owner, accountant, visitor) only when READY and CLEAN, by a two-minute signed link.
+2. **Files are attachments of kind BUSINESS_PAPER**, on the scan pipeline, outside every /v1/attachments read, and served (owner, accountant, visitor) only when READY and CLEAN, by a two-minute signed link. Amended by ADR-822: a copy may also be kept in Makhzan; nothing here reads it.
 3. **A share link serves the version it was made on**, ends after 1, 7 or 30 days (7 by default, Basel 2026-12-18) or when turned off; 10 live per profile; no PIN; token = HMAC of the link's id (`links/token.ts`), page `/bp`.
 4. **Reminders** 30 and 7 days before the expiry and the day after it lapses, once each per paper and expiry (`reminderThreshold`), to every owner by push (the kind only, never a number) and the bell; the `documentNotices` switch and quiet hours apply. A daily Cloud Scheduler job at 07:00 UTC.
 5. **Roles**: owners and co-owners write; an accountant reads; other members are refused (the papers include the owner's ID). Business profiles only; signed in only (local mode has no file scan).
@@ -14302,3 +14303,16 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 5. The free text for bank details is gone from the website. No document has printed it since MUT-1607; its stored value is kept, and it prefills the add form of a business with no printed account.
 6. The "Bank transfer" group left Business details; "Payment accounts" is "Accounts and cards".
 
+## ADR-822: Business papers are copied to Makhzan by a job; MTB3A keeps the original (MUT-2496; extends ADR-656 d2), 2026-12-31
+
+**Decisions.**
+1. **The original stays here.** Every read, link and reminder uses MTB3A's file. The copy is one way, so Makhzan being down, refusing or closed for a business (unpaid too) changes nothing here.
+2. **What is owed is written with the change.** `makhzan_paper_copies` has one row per paper with a revision; every write of a paper (saved, replaced, dates, removed, restored, its type renamed, added from a document request) raises it in its own transaction. The request never calls Makhzan.
+3. **No duplicates.** The paper's id is Makhzan's file id, and the revision only goes up: a repeat, a lost answer or two runs leave one file. A row is held for 5 minutes; a late answer counts only for the revision it sent.
+4. **Arrived means checked**: the same SHA-256 and clean in Makhzan's own scan. A file infected here is never sent; one found infected there is not sent again.
+5. **Nothing is given up.** Retries after 2, 10, 30, 60, 180, then every 360 minutes, or when Makhzan says. Three unanswered calls in a row end the run.
+6. **Deleting reaches Makhzan.** A paper deleted for good (30 days) keeps its row until Makhzan confirms. The account purge writes `makhzan_erasures` for each deleted business (all its files) and each document request it asked for; they go 5 minutes later, after any copy that was on its way. Erasing goes on when the switch is off. Requests another office made about a deleted client stay with that office.
+7. **The switch is a row per business** (`makhzan_paper_switches`), turned by the operator and audited. On sends only what changes from then on; queueing what was there already is MUT-2497 (the store has it: `queue`, `papersOf`, `again`). Off keeps counting, so on again sends what was missed.
+8. **Its own job**, apart from the document requests' sweep, so neither holds up the other.
+
+**Consequences.** Test businesses only until the privacy part of MAKH-9. Nothing in the app shows the copies.

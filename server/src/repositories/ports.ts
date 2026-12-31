@@ -1,6 +1,7 @@
 import type { CopyKind } from '../issuing/copies.js';
 import type { ClearanceToWrite } from '../issuing/clearance.js';
 import type { Contacts, ContactsPatch } from '../issuing/held-contacts.js';
+import type { PaperCopyRepository } from '../business-papers/copies.js';
 import type { DocumentRequestRepository } from '../document-requests/records.js';
 import type { OrganizationRulesFacts } from '../jurisdictions/organization.js';
 import type { DocumentRequestBatchRepository } from '../document-requests/batches.js';
@@ -4591,6 +4592,8 @@ export interface LedgerStore {
   search: SearchRepository;
   /** MUT-2012: standard business papers, their versions and share links. Owner routes from a session, accountants read; the public page and the sweep on the base store. */
   businessPapers: BusinessPaperRepository;
+  /** MUT-2496 (ADR-822): what is owed to Makhzan of the business papers. Only beneath the guard: the papers write it themselves; the job, the operator and the script read it. */
+  paperCopies: PaperCopyRepository;
   /** MUT-2398: documents an office asked its client for through Makhzan, their files and Makhzan's webhooks. Only beneath the guard: the routes check the grant. */
   documentRequests: DocumentRequestRepository;
   /** MUT-2689: an office's saved document lists, and one ask sent to many clients. */

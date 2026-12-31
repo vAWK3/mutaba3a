@@ -476,6 +476,19 @@ describe('STORE_ACCESS', () => {
       'ownerInvites.signupAndAccept',
       // MUT-1970: the partner outbox, read by the partner door and the drift job on the store beneath the guard.
       // MUT-1176: the pairing code and the device's token are looked up before anyone is authenticated.
+      // MUT-2496: the job, the operator and the script; the papers write it themselves.
+      'paperCopies.again',
+      'paperCopies.claimCopy',
+      'paperCopies.claimErasure',
+      'paperCopies.erasuresWaiting',
+      'paperCopies.overview',
+      'paperCopies.papersOf',
+      'paperCopies.queue',
+      'paperCopies.setSwitch',
+      'paperCopies.settleCopy',
+      'paperCopies.settleErasure',
+      'paperCopies.switchOf',
+      'paperCopies.toCopy',
       'partnerDevices.activate',
       'partnerDevices.findByCodeDigest',
       'partnerDevices.findByPrefix',

@@ -1,5 +1,6 @@
 import { copyChange } from '../business-papers/custom-types.js';
 import { ForeignKeyViolation, UniqueViolation } from './memory.js';
+import type { MemoryPaperCopies, PaperSource } from './memory-paper-copies.js';
 import type { AttachmentRecord, BusinessPaperLinkRecord, BusinessPaperRecord, BusinessPaperRepository, BusinessPaperTypeRecord, Organization } from './ports.js';
 
 const PAPER_FILE = 'BUSINESS_PAPER';
@@ -22,7 +23,16 @@ export class MemoryBusinessPapers implements BusinessPaperRepository {
   constructor(
     private readonly files: Map<string, AttachmentRecord>,
     private readonly orgs: Map<string, Organization>,
+    /** MUT-2496: every change below is told to it before the turn of the loop ends, as Postgres does in one transaction. */
+    private readonly copies: Pick<MemoryPaperCopies, 'changed' | 'gone'>,
   ) {}
+
+  /** MUT-2496: the papers as their copies are made from. */
+  readonly source: PaperSource = {
+    all: () => this.#papers.values(),
+    typeName: (organizationId, kind) => this.#types.get(`${organizationId}:${kind}`)?.name ?? null,
+    file: (attachmentId) => this.files.get(attachmentId),
+  };
 
   /** The profile purge (memory.ts) and the account purge drop a profile's rows. */
   dropOrganizations(ids: ReadonlySet<string>): void {
@@ -63,7 +73,12 @@ export class MemoryBusinessPapers implements BusinessPaperRepository {
   applyTypesReading: BusinessPaperRepository['applyTypesReading'] = async ({ askingOrganizationId, ticket, types, at }) => {
     if (!this.#moveOn(askingOrganizationId, ticket)) return false;
     const listed = new Map(types.map((t) => [t.id, t]));
-    for (const copy of this.#types.values()) if (copy.askingOrganizationId === askingOrganizationId) Object.assign(copy, copyChange(copy, listed.get(copy.libraryTypeId) ?? null, at));
+    for (const copy of this.#types.values()) {
+      if (copy.askingOrganizationId !== askingOrganizationId) continue;
+      const change = copyChange(copy, listed.get(copy.libraryTypeId) ?? null, at);
+      if (change && change.name !== copy.name) this.copies.changed([...this.#papers.values()].filter((p) => p.organizationId === copy.organizationId && p.kind === copy.kind).map((p) => p.id), at);
+      Object.assign(copy, change);
+    }
     return true;
   };
 
@@ -169,6 +184,7 @@ export class MemoryBusinessPapers implements BusinessPaperRepository {
     }
     const paper: BusinessPaperRecord = { id: input.id, organizationId: input.organizationId, kind: input.kind, attachmentId: input.attachmentId, issuedOn: input.issuedOn, expiresOn: input.expiresOn, replacedAt: null, deletedAt: null, reminderThreshold: null, createdByUserId: input.userId, createdAt: input.at, updatedAt: input.at };
     this.#papers.set(paper.id, paper);
+    this.copies.changed([...(before ? [before.id] : []), paper.id], input.at);
     return { kind: 'put', paper: { ...paper }, replaced: before !== undefined };
   };
 
@@ -181,6 +197,7 @@ export class MemoryBusinessPapers implements BusinessPaperRepository {
       p.reminderThreshold = null;
     }
     p.updatedAt = input.at;
+    this.copies.changed([p.id], input.at);
     return { ...p };
   };
 
@@ -189,6 +206,7 @@ export class MemoryBusinessPapers implements BusinessPaperRepository {
     if (!p) return null;
     p.deletedAt = input.at;
     p.updatedAt = input.at;
+    this.copies.changed([p.id], input.at);
     return { ...p };
   };
 
@@ -200,6 +218,7 @@ export class MemoryBusinessPapers implements BusinessPaperRepository {
     if (!removed) return { kind: 'gone' };
     removed.deletedAt = null;
     removed.updatedAt = input.at;
+    this.copies.changed([removed.id], input.at);
     return { kind: 'restored', paper: { ...removed } };
   };
 
@@ -221,6 +240,7 @@ export class MemoryBusinessPapers implements BusinessPaperRepository {
       const ended = p.replacedAt ?? p.deletedAt;
       if (!ended || ended >= before) continue;
       this.#papers.delete(id);
+      this.copies.gone([id], at);
       for (const [linkId, l] of this.#links) if (l.paperId === id) this.#links.delete(linkId);
       const f = this.files.get(p.attachmentId);
       if (isPaperFile(f) && !f.deletedAt) {

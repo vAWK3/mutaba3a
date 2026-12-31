@@ -13,6 +13,7 @@ import { assertFutureExpiry, billingGrantActions } from '../operator/actions/bil
 import { featureActions, type FeatureActionOptions } from '../operator/actions/features.js';
 import { malafatDelegationActions } from '../operator/actions/malafatDelegation.js';
 import { moneyOwnerActions } from '../operator/actions/moneyOwner.js';
+import { paperCopyActions } from '../operator/actions/paperCopies.js';
 import { partnerAppOpen } from '../platform/partner-apps.js';
 import { partnerConnectionActions } from '../operator/actions/partnerConnection.js';
 import { signupReviewActions, type SignupReviewActionOptions } from '../operator/actions/signupReviews.js';
@@ -31,6 +32,9 @@ import {
   OperatorMalafatDelegationRequestSchema,
   OperatorMoneyOwnerRequestSchema,
   OperatorMoneyOwnerSchema,
+  OperatorPaperCopiesOverviewSchema,
+  OperatorPaperCopiesRequestSchema,
+  OperatorPaperCopiesSchema,
   OperatorMalafatDelegationSchema,
   RevokeEntitlementGrantResponseSchema,
   IssueSetupLinkResponseSchema,
@@ -116,6 +120,9 @@ export const OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new
   'POST /v1/operator/organizations/:organizationId/malafat-delegation',
   // MUT-1899: the per-profile "MTB3A owns the money" switch.
   'POST /v1/operator/organizations/:organizationId/money-owner',
+  // MUT-2496: the copies of a business's papers in Makhzan.
+  'POST /v1/operator/organizations/:organizationId/paper-copies',
+  'GET /v1/operator/paper-copies',
   // MUT-1881: the operator's partner connect and its delegation switch, for any partner app.
   'PUT /v1/operator/organizations/:organizationId/integrations/:provider',
   'DELETE /v1/operator/organizations/:organizationId/integrations/:provider',
@@ -148,6 +155,7 @@ export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEn
   const features = featureActions({ ...accountOptions, ...(options.onGranted ? { onGranted: options.onGranted } : {}) });
   const delegation = malafatDelegationActions({ store });
   const moneyOwner = moneyOwnerActions({ store });
+  const paperCopies = paperCopyActions({ store });
   const partners = partnerConnectionActions({ store });
   const app = new OpenAPIHono<AppEnv>();
 
@@ -524,6 +532,33 @@ export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEn
       },
     }),
     async (c) => c.json(await moneyOwner.set(c.req.valid('param').organizationId, c.req.valid('json').enabled, contextOf(c)), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/operator/organizations/{organizationId}/paper-copies',
+      tags: ['Operator'],
+      summary: 'Copy a business’s papers to Makhzan, or stop (MUT-2496, ADR-822)',
+      description: 'The switch `makhzan_paper_copies`, off for every business. On, each paper changed from now on is copied; what is there already is not queued. Off, nothing more is sent and nothing here changes; what is deleted here is still erased there. Audited. Additive since 1.684.0-mut2496.',
+      security: SESSION,
+      request: { params: OrganizationIdParam, body: { required: true, content: { 'application/json': { schema: OperatorPaperCopiesRequestSchema } } } },
+      responses: { 200: { description: 'The switch as it now stands', content: { 'application/json': { schema: OperatorPaperCopiesSchema } } }, ...operatorErrors },
+    }),
+    async (c) => c.json(await paperCopies.set(c.req.valid('param').organizationId, c.req.valid('json').enabled, contextOf(c)), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/operator/paper-copies',
+      tags: ['Operator'],
+      summary: 'How many copies of business papers are behind in Makhzan (MUT-2496, ADR-822)',
+      description: 'Ids, counts and error codes only: never a paper’s kind, name or content. Every business that is on or has a copy. Additive since 1.684.0-mut2496.',
+      security: SESSION,
+      responses: { 200: { description: 'By business, and what deleted businesses still have there', content: { 'application/json': { schema: OperatorPaperCopiesOverviewSchema } } }, ...operatorErrors },
+    }),
+    async (c) => c.json(await paperCopies.overview(), 200),
   );
 
   app.openapi(

@@ -8399,6 +8399,28 @@ export const OperatorMoneyOwnerSchema = z
   })
   .openapi('OperatorMoneyOwner');
 
+/** MUT-2496 (ADR-822, since 1.684.0-mut2496): the operator's switch and view of the paper copies in Makhzan. */
+export const OperatorPaperCopiesRequestSchema = z.object({ enabled: z.boolean() }).openapi('OperatorPaperCopiesRequest');
+export const OperatorPaperCopiesSchema = z.object({ organizationId: z.string().uuid(), onSince: z.string().datetime().nullable().openapi({ description: 'Null = off' }) }).openapi('OperatorPaperCopies');
+const CopyCodesSchema = z.record(z.string(), z.number().int()).openapi({ description: 'How many wait or failed for each reason, by code' });
+export const OperatorPaperCopiesOverviewSchema = z
+  .object({
+    businesses: z.array(
+      z.object({
+        organizationId: z.string().uuid(),
+        on: z.boolean(),
+        wanted: z.number().int().openapi({ description: 'arrived + waiting + failed' }),
+        arrived: z.number().int(),
+        waiting: z.number().int().openapi({ description: 'Not sent or not checked yet; goes by itself' }),
+        failed: z.number().int().openapi({ description: 'Infected, or refused by Makhzan' }),
+        erasing: z.number().int().openapi({ description: 'Deleted here, not yet confirmed there' }),
+        codes: CopyCodesSchema,
+      }),
+    ),
+    erasures: z.object({ waiting: z.number().int(), codes: CopyCodesSchema }).openapi({ description: 'Deleted businesses’ files and requests not yet confirmed erased' }),
+  })
+  .openapi('OperatorPaperCopiesOverview');
+
 export const OperatorMalafatDelegationSchema = z
   .object({
     organizationId: z.string().uuid(),

@@ -6,6 +6,12 @@
 - Changed: an expense and its receipt, two expenses that look the same, and two documents of one payment open side by side: the pictures, one choice for each detail that differs, the expense's note, and "After saving". One save, one Undo. Three documents or more, and an older server, keep the pane as it was.
 - An amount from a statement, a closed month and an expense a bill payment posted are shown and locked.
 - Files: src/hosted/data/{comparisonRules,booksCheckQueries}.ts, src/hosted/pages/check/{ComparePane,ComparePictures,BooksCheck}.tsx, booksCheck.css, src/hosted/api/{client,schema.d}.ts, i18n, qa portal/books-check (`compare`).
+## 2026-12-31 - Business papers are also kept in Makhzan, server (MUT-2496, ADR-822)
+- Why: a business's papers belong in its Makhzan too, without MTB3A depending on it.
+- Changed: every change of a paper marks it as owed, in the same transaction; the job `POST /jobs/v1/makhzan/papers` (every 5 minutes) sends it: only files that passed our malware scan, a revision that only goes up, the bytes only when Makhzan lacks them. What fails is tried again with longer gaps, never given up, and never touches the paper here. A paper deleted for good, and a deleted business's papers and document requests, are erased there too.
+- Off for everyone: `makhzan_paper_copies` is the operator's switch, one business at a time (`POST /v1/operator/organizations/{id}/paper-copies`; `GET /v1/operator/paper-copies` counts what is behind). No screen. API 1.684.0-mut2496.
+- Order: migration `20261231220000_mut2496_paper_copies`, then the API, then Terraform's job.
+- Files: server/prisma; server/src/{business-papers/{copies,copy-job}.ts,makhzan/{transport,client,paper-copies}.ts,repositories/*paper-copies.ts,routes/{makhzan-papers,operator}.ts,operator/actions/paperCopies.ts}; server/infrastructure/terraform/makhzan.tf; tests.
 
 ## 2026-12-31 - The accountant who asked hears once that a request is answered, server and portal (MUT-2696, ADR-817)
 - Why: nobody heard that a client had sent everything, or had declined.

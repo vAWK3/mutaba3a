@@ -1,6 +1,7 @@
 import type { Attachment, BusinessPaper, BusinessPaperLink, BusinessPaperType, Prisma, PrismaClient } from '@prisma/client';
 import { copyChange } from '../business-papers/custom-types.js';
 import { UniqueViolation } from './memory.js';
+import { papersChanged, papersGone } from './prisma-paper-copies.js';
 import type { AttachmentRecord, BusinessPaperLinkRecord, BusinessPaperRecord, BusinessPaperRepository, BusinessPaperTypeRecord } from './ports.js';
 
 const PAPER_FILE = 'BUSINESS_PAPER' as const;
@@ -40,12 +41,18 @@ async function moveOn(tx: Prisma.TransactionClient, askingOrganizationId: string
   return (await tx.documentTypeReading.updateMany({ where: { askingOrganizationId, applied: { lte: ticket } }, data: { applied: ticket } })).count === 1;
 }
 
+/** MUT-2496: a custom type has another name: so do its papers' copies. */
+async function renamed(tx: Prisma.TransactionClient, type: { organizationId: string; kind: string }, at: Date): Promise<void> {
+  const papers = await tx.businessPaper.findMany({ where: { organizationId: type.organizationId, kind: type.kind }, select: { id: true } });
+  await papersChanged(tx, papers.map((p) => p.id), at);
+}
+
 /**
  * MUT-2012 (ADR-656): business papers on Postgres. One current paper per kind is the partial unique index; a put
  * replaces in one transaction under it, so two racing puts leave one current paper (the loser retries as a replace).
  */
 export function prismaBusinessPapers(db: () => PrismaClient): BusinessPaperRepository {
-  const currentOf = (organizationId: string, kind: string) => db().businessPaper.findFirst({ where: { organizationId, kind, ...LIVE } });
+  const currentOf = (tx: Prisma.TransactionClient, organizationId: string, kind: string) => tx.businessPaper.findFirst({ where: { organizationId, kind, ...LIVE } });
   return {
     types: async (organizationId) => (await db().businessPaperType.findMany({ where: { organizationId }, orderBy: [{ createdAt: 'asc' }, { kind: 'asc' }] })).map(toType),
     saveType: async (input, max, ticket) =>
@@ -72,6 +79,7 @@ export function prismaBusinessPapers(db: () => PrismaClient): BusinessPaperRepos
         for (const copy of copies) {
           const change = copyChange(toType(copy), listed.get(copy.libraryTypeId) ?? null, at);
           if (change) await tx.businessPaperType.update({ where: { id: copy.id }, data: change });
+          if (change && change.name !== copy.name) await renamed(tx, copy, at);
         }
         return true;
       }),
@@ -113,40 +121,49 @@ export function prismaBusinessPapers(db: () => PrismaClient): BusinessPaperRepos
         return await db().$transaction(async (tx) => {
           const file = await tx.attachment.findFirst({ where: { id: input.attachmentId, organizationId: input.organizationId, kind: PAPER_FILE, deletedAt: null, status: 'READY' } });
           if (!file || (await tx.businessPaper.count({ where: { attachmentId: input.attachmentId } })) > 0) return { kind: 'file_not_found' as const };
-          const { count } = await tx.businessPaper.updateMany({ where: { organizationId: input.organizationId, kind: input.kind, ...LIVE }, data: { replacedAt: input.at, updatedAt: input.at } });
+          const before = await tx.businessPaper.updateManyAndReturn({ where: { organizationId: input.organizationId, kind: input.kind, ...LIVE }, data: { replacedAt: input.at, updatedAt: input.at }, select: { id: true } });
           const row = await tx.businessPaper.create({
             data: { id: input.id, organizationId: input.organizationId, kind: input.kind, attachmentId: input.attachmentId, issuedOn: input.issuedOn, expiresOn: input.expiresOn, createdByUserId: input.userId, createdAt: input.at, updatedAt: input.at },
           });
-          return { kind: 'put' as const, paper: toPaper(row), replaced: count > 0 };
+          await papersChanged(tx, [...before.map((p) => p.id), row.id], input.at);
+          return { kind: 'put' as const, paper: toPaper(row), replaced: before.length > 0 };
         });
       } catch (err) {
         if (isUnique(err)) throw new UniqueViolation('business_papers_one_current_key');
         throw err;
       }
     },
-    patch: async (input) => {
-      const row = await currentOf(input.organizationId, input.kind);
-      if (!row) return null;
-      const expiryChanged = input.expiresOn !== undefined && input.expiresOn !== row.expiresOn;
-      const updated = await db().businessPaper.update({
-        where: { id: row.id },
-        data: { ...(input.issuedOn !== undefined ? { issuedOn: input.issuedOn } : {}), ...(expiryChanged ? { expiresOn: input.expiresOn, reminderThreshold: null } : {}), updatedAt: input.at },
-      });
-      return toPaper(updated);
-    },
-    remove: async (input) => {
-      const row = await currentOf(input.organizationId, input.kind);
-      if (!row) return null;
-      const { count } = await db().businessPaper.updateMany({ where: { id: row.id, ...LIVE }, data: { deletedAt: input.at, updatedAt: input.at } });
-      return count === 0 ? null : toPaper({ ...row, deletedAt: input.at, updatedAt: input.at });
-    },
+    patch: async (input) =>
+      db().$transaction(async (tx) => {
+        const row = await currentOf(tx, input.organizationId, input.kind);
+        if (!row) return null;
+        const expiryChanged = input.expiresOn !== undefined && input.expiresOn !== row.expiresOn;
+        const updated = await tx.businessPaper.update({
+          where: { id: row.id },
+          data: { ...(input.issuedOn !== undefined ? { issuedOn: input.issuedOn } : {}), ...(expiryChanged ? { expiresOn: input.expiresOn, reminderThreshold: null } : {}), updatedAt: input.at },
+        });
+        await papersChanged(tx, [row.id], input.at);
+        return toPaper(updated);
+      }),
+    remove: async (input) =>
+      db().$transaction(async (tx) => {
+        const row = await currentOf(tx, input.organizationId, input.kind);
+        if (!row) return null;
+        const { count } = await tx.businessPaper.updateMany({ where: { id: row.id, ...LIVE }, data: { deletedAt: input.at, updatedAt: input.at } });
+        if (count === 0) return null;
+        await papersChanged(tx, [row.id], input.at);
+        return toPaper({ ...row, deletedAt: input.at, updatedAt: input.at });
+      }),
     restore: async (input) => {
-      if (await currentOf(input.organizationId, input.kind)) return { kind: 'conflict' };
-      const removed = await db().businessPaper.findFirst({ where: { organizationId: input.organizationId, kind: input.kind, replacedAt: null, deletedAt: { gte: input.since } }, orderBy: { deletedAt: 'desc' } });
-      if (!removed) return { kind: 'gone' };
       try {
-        const row = await db().businessPaper.update({ where: { id: removed.id }, data: { deletedAt: null, updatedAt: input.at } });
-        return { kind: 'restored', paper: toPaper(row) };
+        return await db().$transaction(async (tx) => {
+          if (await currentOf(tx, input.organizationId, input.kind)) return { kind: 'conflict' as const };
+          const removed = await tx.businessPaper.findFirst({ where: { organizationId: input.organizationId, kind: input.kind, replacedAt: null, deletedAt: { gte: input.since } }, orderBy: { deletedAt: 'desc' } });
+          if (!removed) return { kind: 'gone' as const };
+          const row = await tx.businessPaper.update({ where: { id: removed.id }, data: { deletedAt: null, updatedAt: input.at } });
+          await papersChanged(tx, [row.id], input.at);
+          return { kind: 'restored' as const, paper: toPaper(row) };
+        });
       } catch (err) {
         if (isUnique(err)) return { kind: 'conflict' };
         throw err;
@@ -162,11 +179,12 @@ export function prismaBusinessPapers(db: () => PrismaClient): BusinessPaperRepos
       if (old.length === 0) return [];
       const ids = old.map((p) => p.id);
       const files = await db().attachment.findMany({ where: { id: { in: old.map((p) => p.attachmentId) }, kind: PAPER_FILE, deletedAt: null } });
-      await db().$transaction([
-        db().businessPaperLink.deleteMany({ where: { paperId: { in: ids } } }),
-        db().businessPaper.deleteMany({ where: { id: { in: ids } } }),
-        db().attachment.updateMany({ where: { id: { in: files.map((f) => f.id) } }, data: { deletedAt: at } }),
-      ]);
+      await db().$transaction(async (tx) => {
+        await tx.businessPaperLink.deleteMany({ where: { paperId: { in: ids } } });
+        await tx.businessPaper.deleteMany({ where: { id: { in: ids } } });
+        await tx.attachment.updateMany({ where: { id: { in: files.map((f) => f.id) } }, data: { deletedAt: at } });
+        await papersGone(tx, ids, at);
+      });
       return files.map((f) => f.storageKey);
     },
     createLink: async (input, max) =>

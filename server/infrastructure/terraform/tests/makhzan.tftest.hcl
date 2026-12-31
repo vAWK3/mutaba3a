@@ -32,7 +32,7 @@ run "unset_mounts_nothing" {
     error_message = "With the variables empty the service gets no MAKHZAN_ setting."
   }
   assert {
-    condition     = length(google_secret_manager_secret_iam_member.api_reads_makhzan) == 0 && length(google_cloud_scheduler_job.makhzan_sweep) == 0
+    condition     = length(google_secret_manager_secret_iam_member.api_reads_makhzan) == 0 && length(google_cloud_scheduler_job.makhzan_sweep) == 0 && length(google_cloud_scheduler_job.makhzan_papers) == 0
     error_message = "With the variables empty no access is granted and no job exists."
   }
 }
@@ -65,6 +65,10 @@ run "set_mounts_the_existing_secrets_and_the_sweep" {
   assert {
     condition     = google_cloud_scheduler_job.makhzan_sweep[0].schedule == "* * * * *" && endswith(google_cloud_scheduler_job.makhzan_sweep[0].http_target[0].uri, "/jobs/v1/makhzan/sweep")
     error_message = "The sweep must run every minute."
+  }
+  assert {
+    condition     = google_cloud_scheduler_job.makhzan_papers[0].schedule == "*/5 * * * *" && endswith(google_cloud_scheduler_job.makhzan_papers[0].http_target[0].uri, "/jobs/v1/makhzan/papers")
+    error_message = "The papers' job must run every 5 minutes."
   }
 }
 
