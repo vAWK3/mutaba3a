@@ -7511,3 +7511,4 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - Not covered yet: the portal screens (not built), files and regular months kept on Postgres.
 
 - **MUT-2791 (2026-12-31):** contacts before the invoicing details: `server/src/__tests__/routes-held-contacts.test.ts`, the held-contacts cases in `repositories/__tests__/store-contract-business-brand.ts` (memory and Postgres), `BrandSection.test.tsx`, `InvoicingSteps.test.tsx`, `CoreDetailsStep.test.tsx`; QA `portal.brand.contacts-before-number` (not run).
+- 2026-12-31 · QA spec only: `portal.invoicing.setup-identity-from-profile` waits for the invoicing details to be saved (MUT-2791 saves contacts first). Lands after the release.

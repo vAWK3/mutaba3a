@@ -24,6 +24,7 @@
 - Files: server/src/auth/{writability,middleware,delegation,agent-auth}.ts, income/compose.ts, payments/{correct,lookalike}.ts, expenses/{seed,presets}.ts, routes/{payments,receivables,income,cheques,documents-due,expenses,operations,profiles}.ts; tests: malafat-firm-{matrix,connected,charges}.test.ts, payments/__tests__/lookalike.test.ts.
 - Files (Books check, portal): server/src/payments/join.ts, books-check/{payment-pairs,apply,engine,run,snapshot,types}.ts, books-check/rules/r27-same-payment.ts, repositories/{ports,memory,prisma}.ts; src/hosted/components/{IncomeCaptureDrawer,IncomePays,LookalikeQuestion,SettleEntryRow,SettleClientDrawer}.tsx, data/{profileRules,incomeAffordances,booksCheckRules}.ts, pages/check/{BooksCheck,SamePaymentCard}.tsx.
 
+- 2026-12-31 · QA spec only: `portal.invoicing.setup-identity-from-profile` waits for the invoicing details to be saved (MUT-2791 saves contacts first). Lands after the release.
 ## 2026-12-31 - Outdated QA flows brought up to what is live; the sign-out count flow no longer races
 - QA only. 8 flows follow the named change: one Income and Expenses list (ADR-763), the Projects tab (ADR-475), You cannot be hidden (ADR-775). Four documents flows stay failing: sorting, previous/next, the empty drawing and "How to issue" are not on the new Income list, live too.
 - `qa/support/you.ts`: openYou no longer reloads a settings list still drawing, which sent the page's counts after the sign-out click.
