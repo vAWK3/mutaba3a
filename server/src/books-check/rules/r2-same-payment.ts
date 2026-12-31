@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { registrationKey, scoreVendorName, vendorNameKey } from '../../vendors/keys.js';
-import { normalizeDocumentNumber, VENDOR_EQUAL_SCORE } from '../match.js';
+import { normalizeDocumentNumber } from '../../expenses/identifiers.js';
+import { VENDOR_EQUAL_SCORE } from '../match.js';
 import type { SnapReceipt } from '../types.js';
 import { byAge, type DraftFinding } from './draft.js';
 import { storedCandidates, type ProbeResult } from './r5-receipt-expense.js';
