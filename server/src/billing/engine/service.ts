@@ -157,9 +157,10 @@ export class BillingEngine {
 
   async write(w: Write): Promise<Answer> {
     const hash = hashOf(w.request);
-    await this.passDays();
     // Three rounds: finish somebody else's payment, collect what is due, then this one.
     for (let round = 0; round < 4; round++) {
+      // Each round: an organization's days wait while a payment of its does, and pass before anything else changes there.
+      await this.passDays();
       // Whoever pays or whatever is on changes only after this month's document has been tried.
       if (!this.closed && w.orgId !== undefined && w.op !== 'setQuantity') for (const d of await this.o.store.toCollect(dayOf(this.now()), w.orgId)) if (d.status === 'due') await this.collectDocument(d.id);
       const r = await this.tryWrite(w, hash);
@@ -167,7 +168,12 @@ export class BillingEngine {
       // Left behind before payments closed: whether its money was taken shows only by asking the card again.
       if (this.closed) throw new EngineBusy();
       let own: Answer | null = null;
-      for (const p of r.finish) own = (await this.finish(p)) ?? own;
+      for (const p of r.finish) {
+        // Somebody else's: its answer, or its refusal, is not this call's. This one is still to be done.
+        const mine = p.command?.key === w.key;
+        const answer = await this.finish(p).catch((err: unknown) => { if (mine || !(err instanceof EngineError)) throw err; return null; });
+        if (mine) own = answer ?? own;
+      }
       if (own) return own;
     }
     throw new EngineBusy();
@@ -236,9 +242,7 @@ export class BillingEngine {
   private async finish(p: Payment): Promise<Answer | null> {
     let result: Collected;
     try {
-      const customer = await this.customerOf(p.accountId);
-      const { billTo } = (await this.o.store.read({ accountIds: [p.accountId] })).accounts[p.accountId]!;
-      result = p.totalMinor === 0 ? { paid: true, stripeInvoiceId: '' } : await this.o.collector.collect({ id: p.id, customer, billTo, currency: p.currency, lines: p.lines, taxMinor: p.taxMinor, totalMinor: p.totalMinor, since: p.createdAt });
+      result = p.totalMinor === 0 ? { paid: true, stripeInvoiceId: '' } : await this.ask(p);
     } catch (err) {
       if (err instanceof BillHeld) await this.hold(p, err);
       else this.o.logger.warn({ paymentId: p.id, code: (err as { code?: unknown }).code ?? null, name: (err as Error).name }, 'billing engine: the card could not be asked; it is asked again');
@@ -252,6 +256,11 @@ export class BillingEngine {
       if (result.paid) await this.hold(p, err as Error, result.stripeInvoiceId);
       throw new EngineBusy();
     }
+  }
+  private async ask(p: Payment): Promise<Collected> {
+    const customer = await this.customerOf(p.accountId);
+    const { billTo } = (await this.o.store.read({ accountIds: [p.accountId] })).accounts[p.accountId]!;
+    return this.o.collector.collect({ id: p.id, customer, billTo, currency: p.currency, lines: p.lines, taxMinor: p.taxMinor, totalMinor: p.totalMinor, since: p.createdAt });
   }
   private async hold(p: Payment, err: Error, stripeInvoiceId: string | null = null): Promise<void> {
     await this.commit((tx) => tx.putPayment({ ...p, status: 'held', stripeInvoiceId, finishedAt: this.now() }));

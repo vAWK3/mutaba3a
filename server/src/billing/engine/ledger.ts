@@ -160,8 +160,10 @@ export const appOf = (line: string): App => line.slice(0, line.indexOf('.')) as 
 /** The price on offer on `day`, or null: the line isn't sold in that currency and interval. */
 const priceAt = (c: Catalog, line: string, currency: string, interval: Interval, day: Day): Price | null =>
   lineOf(c, line)?.prices.find((p) => p.currency === currency && p.interval === interval && p.from <= day && day <= (p.to ?? '9999')) ?? null;
-const portCharge = ({ status, part: _part, ...c }: OwnCharge): Charge => ({ ...c, status: status === 'paid' ? 'paid' : 'open' });
-const portInvoice = ({ status, paymentId: _p, tryOn: _t, stripeInvoiceId: _s, ...i }: OwnDocument): Invoice => ({ ...i, status: status === 'due' ? 'open' : status });
+/** Nothing is owed on it, so it is paid whatever the card says: `due` only until its document is closed. */
+const nothingOwed = (x: { totalMinor: number; status: string }) => x.status === 'due' && x.totalMinor === 0;
+const portCharge = ({ part: _part, ...c }: OwnCharge): Charge => ({ ...c, status: c.status === 'paid' || nothingOwed(c) ? 'paid' : 'open' });
+const portInvoice = ({ paymentId: _p, tryOn: _t, stripeInvoiceId: _s, ...i }: OwnDocument): Invoice => ({ ...i, status: nothingOwed(i) ? 'paid' : i.status === 'due' ? 'open' : i.status });
 /** The only place an amount and its VAT are added. */
 const withTotal = (amountMinor: number, taxMinor: number): Money => ({ amountMinor, taxMinor, totalMinor: amountMinor + taxMinor });
 const sumOf = (xs: readonly { amountMinor: number; taxMinor: number }[]): Money => withTotal(sum(xs.map((x) => x.amountMinor)), sum(xs.map((x) => x.taxMinor)));
@@ -444,7 +446,7 @@ export class Ledger {
       const today = this.today();
       const rows = Object.values(this.s.charges).filter((c) => c.invoiceId === documentId);
       // Nothing is owed for what a discount took all of, whatever the card says to the rest of the document.
-      for (const c of rows) c.status = paid || (c.discount && c.amountMinor === 0) ? 'paid' : 'open';
+      for (const c of rows) c.status = paid || c.totalMinor === 0 ? 'paid' : 'open';
       delete doc.paymentId;
       delete doc.tryOn;
       this.total(doc);
