@@ -534,6 +534,7 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
           <div className="hp-autofill-scope" data-autofill={categoryFilled || categoryFromAi ? 'category' : undefined} key={categoryFilled || categoryFromAi ? `fill-${categoryId}` : 'none'}>
           <HostedExpenseFields
             categoryPlace="receipt_review"
+            payee={receipt.suggested?.transfer === true}
             expenseForm={expenseForm}
             profileId={profile.id}
             timezone={profile.timezone}
@@ -724,7 +725,7 @@ function FiledOnExpense({ profile, receipt }: { profile: HostedProfile; receipt:
           <dl className="hp-receipt-filed-facts">
             {(shown.vendor || shown.title) && (
               <div>
-                <dt>{t(shown.vendor ? 'hosted.expenses.drawer.vendor' : 'hosted.expenses.drawer.title')}</dt>
+                <dt>{t(!shown.vendor ? 'hosted.expenses.drawer.title' : receipt.suggested?.transfer ? 'hosted.cheques.fields.payeeName' : 'hosted.expenses.drawer.vendor')}</dt>
                 <dd>
                   <bdi>{shown.vendor ?? shown.title}</bdi>
                 </dd>

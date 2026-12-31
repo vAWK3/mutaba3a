@@ -1,3 +1,8 @@
+## 2026-12-31 - A bank transfer confirmation is read as who was paid, how much and when (MUT-1576)
+- Added (server, 1.676.0-mut1576, additive): `receipts/extract/transfer.ts` (he/ar/en); `suggested.transfer`; a transfer keeps no account, ID or document number and takes no layout fingerprint; rejected, cancelled, future-dated and money received fill no payee or amount. Books check R5 offers the one Salaries expense of that amount from that month or the one before.
+- Portal: the review says Payee instead of Supplier.
+- Not done: the phone's label; the reference number (waits for MUT-2764); no receipt bench run.
+
 ## 2026-12-31 - Tax withheld at source on a payment already recorded: server (MUT-2763, API 1.669.0)
 - Why: a payment recorded at what reached the bank could not be told afterwards that part of it was withheld.
 - Changed (API, additive): `withholding` on correct and its preview; left out it stays, null removes it, and an amount it no longer fits in is refused. New `PUT /v1/payments/{paymentId}/withholding` for a person, on a payment they may reverse: the whole amount and the withheld part, on the same entries. A payment with an issued receipt is refused (HAS_DOCUMENT).

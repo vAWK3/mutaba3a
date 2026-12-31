@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.670.0-mut2421
+  version: 1.676.0-mut1576
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -20442,6 +20442,9 @@ components:
             - source
             - confidence
           description: "MUT-1792: the charge date from the payments table. Not the document date; a client shows it and does not file it. Since 1.406.0-mut1792."
+        transfer:
+          type: boolean
+          description: "MUT-1576: read as a bank transfer confirmation: `vendorName` is the payee. Since 1.676.0-mut1576."
       required:
         - readerVersion
     ApprovedReceiptFields:
