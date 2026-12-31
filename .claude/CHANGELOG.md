@@ -4,6 +4,11 @@
 - Order: apply the migration and deploy the API before the portal. The phone part needs a store build.
 - Files: server/prisma, server/src/{money.ts,issuing/rules.ts,routes/profiles.ts,domain}; src/hosted/{data/currencyChoice.ts,components/{AlsoUseCurrencies,CurrencyChoicePrompt}.tsx} and the pickers.
 
+## 2026-12-31 - Web Money in is newest first across pages (MUT-2782)
+- Why: the page read `/v1/payments`, which pages the oldest logged first, so past 50 payments it started from the oldest.
+- Changed: it reads `/v1/profile-entries?kinds=received` (newest money date first) and hides reversed entries itself. The feed now says `onStatement` for statement money with no kind too, to the You's owner only; the field already existed, so no contract change.
+- Files: server/src/entries/feed-page.ts, src/hosted/pages/income/{MoneyInPage.tsx,moneyInRows.ts}, src/hosted/data/moneyInQueries.ts, qa/support/moneyInStub.ts; tests.
+
 ## 2026-12-31 - QA stacks start with the Barmajiyat door off; webmail-starter follows the no-trial sign-up (MUT-2630, MUT-2620, ADR-810)
 - Why: production.tfvars has `barmajiyat_required` on, so the local QA APIs, which have no identity project, did not start; `signup.webmail-starter` still expected the trial that MUT-2630 removed.
 - Changed (QA only): `BARMAJIYAT_REQUIRED` is off in `selfservice-live.mjs` and `billing-live.mjs` unless `QA_BARMAJIYAT_REQUIRED=true` (with `IDENTITY_PROJECT_ID`); the door stays covered by `portal/barmajiyat-door.spec.ts` and the server tests. webmail-starter expects Starter, free, with no trial, price or card, and Billing opening from Plan.

@@ -12,12 +12,25 @@ import { profileKey, useMeOrNull } from '../session/me';
 import { createAttemptKey } from './attemptKey';
 import { invalidateIncome } from './incomeQueries';
 import { moneyKindKey, payDateIn, useMoneyInOn, type MoneyKind, type RegularItem, type RegularQuestion } from './moneyIn';
+import { useCursorList } from './queries';
 import { putToSignedUrl } from './receiptUpload';
 
 const regularKey = (profileId: string) => profileKey(profileId, 'regular-items');
 
 export const useRegularItems = (profileId: string, enabled: boolean) =>
   useQuery({ queryKey: regularKey(profileId), queryFn: ({ signal }) => api.regularItems(profileId, signal), enabled });
+
+const RECEIVED_PAGE = 50;
+
+/**
+ * MUT-2782: what came in, newest money date first across pages (`/v1/payments` pages the oldest logged first). Keyed
+ * under 'payments', so every save that re-reads payments re-reads it.
+ */
+export const useReceivedFeed = (profileId: string) =>
+  useCursorList(profileKey(profileId, 'payments', 'feed'), async (cursor) => {
+    const page = await api.profileEntries(profileId, { kinds: ['received'], limit: RECEIVED_PAGE, cursor });
+    return { ...page, items: page.items.filter((e) => e.kind === 'received') };
+  });
 
 /** What the person paid themselves, which is money in on You (GET /v1/own-withdrawals). */
 export const useOwnWithdrawals = (profileId: string, enabled: boolean) =>

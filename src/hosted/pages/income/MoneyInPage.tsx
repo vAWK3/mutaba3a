@@ -12,16 +12,17 @@ import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
 import '../../components/moneyIn/moneyIn.css';
 import { splitIncomeDrawer, type IncomePageSearch } from '../../data/filters';
 import { canOpenPayment, incomeAffordancesFor } from '../../data/incomeAffordances';
-import { monthOfToday, useOwnWithdrawals, useRegularAnswers, useRegularItems } from '../../data/moneyInQueries';
+import { monthOfToday, useOwnWithdrawals, useReceivedFeed, useRegularAnswers, useRegularItems } from '../../data/moneyInQueries';
 import { MONEY_KINDS, moneyKindKey, payDateIn, type MoneyKind, type RegularItem } from '../../data/moneyIn';
-import { useCustomerDirectory, usePayments } from '../../data/queries';
+import type { Payment } from '../../api/client';
+import { useCustomerDirectory } from '../../data/queries';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay, formatDayMonth } from '../../format/dates';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { ReviewLine } from '../review/ReviewLine';
 import { PageHeader, ShowMore } from '../views/shared';
 import { MoneyInTabs } from './MoneyInTabs';
-import { moneyRows, rowsOfKind, type KindFilter, type MoneyRow } from './moneyInRows';
+import { moneyRows, rowsOfKind, type KindFilter, type MoneyRow, type ReceivedEntry } from './moneyInRows';
 
 /**
  * MUT-2622 (ADR-795): You's `/owed` as Money in: what is still asked about, then what came in with its kind, then this
@@ -34,7 +35,7 @@ export function MoneyInPage({ search, setSearch }: { search: IncomePageSearch; s
   const { writable } = useWriteGate();
   const { t, language } = useLanguage();
   const { drawer } = splitIncomeDrawer(search);
-  const payments = usePayments(profile.id, { status: 'POSTED' });
+  const payments = useReceivedFeed(profile.id);
   const withdrawals = useOwnWithdrawals(profile.id, features.includes('own_withdrawals'));
   const regular = useRegularItems(profile.id, true);
   const customers = useCustomerDirectory(profile.id);
@@ -46,7 +47,7 @@ export function MoneyInPage({ search, setSearch }: { search: IncomePageSearch; s
     () => (payments.data && customers.data ? moneyRows(payments.data, withdrawals.data?.items ?? [], (id) => customers.data.get(id)?.name, Boolean(payments.hasNextPage)) : undefined),
     [payments.data, payments.hasNextPage, withdrawals.data, customers.data],
   );
-  const openable = useMemo(() => new Set((payments.data ?? []).filter((p) => canOpenPayment(profile, p, userId, writable)).map((p) => p.id)), [payments.data, profile, userId, writable]);
+  const openable = useMemo(() => new Set((payments.data ?? []).filter((e) => canOpenPayment(profile, asPayment(e), userId, writable)).map((e) => e.income.id)), [payments.data, profile, userId, writable]);
   const items = (regular.data?.items ?? []).filter((i) => i.moneyKind);
 
   const close = () => setSearch(search.view ? { view: search.view } : {});
@@ -116,7 +117,7 @@ export function MoneyInPage({ search, setSearch }: { search: IncomePageSearch; s
         queries={[payments, customers, regular]}
         data={rows && regular.data ? rows : undefined}
         loading={<Skeleton rows={4} />}
-        isEmpty={(r) => r.length === 0 && items.length === 0}
+        isEmpty={(r) => r.length === 0 && items.length === 0 && !payments.hasNextPage}
         empty={
           <Empty
             title={t('hosted.moneyIn.empty')}
@@ -131,7 +132,7 @@ export function MoneyInPage({ search, setSearch }: { search: IncomePageSearch; s
         }
       >
         {(all) =>
-          all.length === 0 ? null : (
+          all.length === 0 && !payments.hasNextPage ? null : (
             <>
               <div className="hp-mi-chips hp-mi-filters" role="group" aria-label={t('hosted.moneyIn.kind')}>
                 {chips.map((chip) => (
@@ -160,6 +161,15 @@ export function MoneyInPage({ search, setSearch }: { search: IncomePageSearch; s
     </>
   );
 }
+
+/** `canOpenPayment` reads these four of a payment, and a feed entry has them all. */
+const asPayment = ({ origin, createdByUserId, income }: ReceivedEntry) =>
+  ({
+    origin,
+    capturedBy: createdByUserId ? { userId: createdByUserId } : null,
+    status: income.status === 'reversed' ? ('REVERSED' as const) : ('POSTED' as const),
+    reversalReason: income.reversalReason ?? null,
+  }) as Payment;
 
 /** This month's regular amounts, each with what was answered and its Undo; the one still asked is above the list. */
 function ThisMonth({ items, asked }: { items: readonly RegularItem[]; asked: readonly { itemId: string; month: string }[] }) {
