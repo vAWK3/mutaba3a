@@ -107,7 +107,7 @@ export function serializeOrganization(o: Organization) {
     id: o.id,
     name: o.name,
     slug: o.slug,
-    defaultCurrency: o.defaultCurrency as 'ILS' | 'USD' | 'EUR',
+    defaultCurrency: o.defaultCurrency as Currency,
     timezone: o.timezone,
     personalOwnerUserId: o.personalOwnerUserId,
     ownerUserId: o.ownerUserId,
@@ -149,7 +149,7 @@ export function hostedProfileFor(
     id: organization.id,
     name: organization.name,
     source: 'hosted' as const,
-    defaultCurrency: organization.defaultCurrency as 'ILS' | 'USD' | 'EUR',
+    defaultCurrency: organization.defaultCurrency as Currency,
     currencies: (organization.currencies ?? []) as Currency[],
     timezone: organization.timezone,
     writerOfRecord,
@@ -374,6 +374,7 @@ export interface InstallmentView {
   currency: string;
   /** Due date (posted) or the date it would get if posted today. */
   dueDate: IsoDate;
+  dueDateOverride: IsoDate | null;
   status: ItemStatus;
 }
 
@@ -392,6 +393,7 @@ export function serializeInstallment(v: InstallmentView) {
     trigger: { type: i.triggerType, ...(i.triggerDate ? { date: i.triggerDate } : {}) },
     paymentTerms: i.paymentTerms,
     dueDate: v.dueDate,
+    dueDateOverride: v.dueDateOverride,
     status: v.status,
     postedAt: iso(i.postedAt),
     receivableId: i.receivableId,

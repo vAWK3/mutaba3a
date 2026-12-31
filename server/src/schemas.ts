@@ -458,7 +458,7 @@ const BillingEntitlementSchema = z
     planLimit: z.boolean().optional(),
     /** MUT-2420: READ_ONLY until the owner confirms the business's billing details. On GET /v1/me; absent is false. Since 1.657.0-mut2420. */
     detailsDue: z.boolean().optional(),
-    /** MUT-2813: READ_ONLY, and whoever manages the business’s plan opens it again on brmajiyat.com. Every member gets it: show them only that it is read-only. Absent is false. Since 1.667.0-mut2813. */
+    /** MUT-2813: READ_ONLY, and whoever manages the business’s plan opens it again on brmajiyat.com. Every member gets it: show them only that it is read-only. Absent is false. Since 1.677.0-mut2813. */
     onBill: z.boolean().optional(),
   })
   .openapi('BillingEntitlement');
@@ -1879,7 +1879,7 @@ export const HostedProfileSchema = z
         planLimit: z.boolean().optional(),
         /** MUT-2420: READ_ONLY until the owner confirms the business's billing details. On GET /v1/me; absent is false. Since 1.657.0-mut2420. */
         detailsDue: z.boolean().optional(),
-        /** MUT-2813: READ_ONLY, and whoever manages the business’s plan opens it again on brmajiyat.com. Every member gets it: show them only that it is read-only. Absent is false. Since 1.667.0-mut2813. */
+        /** MUT-2813: READ_ONLY, and whoever manages the business’s plan opens it again on brmajiyat.com. Every member gets it: show them only that it is read-only. Absent is false. Since 1.677.0-mut2813. */
         onBill: z.boolean().optional(),
       })
       .nullable()
@@ -2307,6 +2307,7 @@ export const MeSchema = z
       /** MUT-370: whether to suggest adding a passkey; null on a server that offers no passkeys. Additive since 1.70.0-mut370. */
       passkeyPrompt: PasskeyPromptSchema.nullable(),
       /** BAR-77: present only for a person with a Barmajiyat link on a server with the passkey service. `passkeys` null = unknown (the offer is hidden); `passkeyDoor` false = the service's kill switch is on. */
+      barmajiyatId: z.string().optional().openapi({ description: 'MAL-1837: the person’s Barmajiyat account. Only under a delegated token, and only when they have one. Since 1.668.0-mut2438.' }),
       identity: z.object({ passkeys: z.number().int().min(0).nullable(), passkeyDoor: z.boolean() }).strict().optional(),
       /**
        * MUT-367 (D16): the account's status, for billing to read. Behind a session it is always ACTIVE: a
@@ -3584,6 +3585,7 @@ export const SelfServiceDoorsSchema = z
     /** MUT-1072: receipts by email is open to every paid account (EMAIL_RECEIPTS_ALL_PAID); otherwise only to /v1/me's `email_receipts` feature. Additive since 1.260.0-mut1072. */
     emailReceipts: z.boolean().optional(),
     /** MUT-1064: the Books check is open to everyone (BOOKS_CHECK and BOOKS_CHECK_PUBLIC), so the website shows its block. Additive since 1.315.0-mut1064. */
+    newCurrencies: z.literal(true).optional().openapi({ description: 'MUT-2421: present only while MORE_CURRENCIES is on: GBP, EGP, LBP and KWD are accepted. Since 1.670.0-mut2421.' }),
     booksCheck: z.boolean().optional(),
     /** MUT-1467 (ADR-470): the support desk is on (SUPPORT_DESK_ENABLED), so signed-out people can ask for help; the portal shows its signed-out Ask only then. Additive since 1.334.0-mut1467. */
     support: z.boolean(),
@@ -4249,6 +4251,8 @@ export const CreateProjectRequestSchema = z
     externalReference: ExternalReferenceSchema.optional(),
     /** MUT-2612 (ADR-793): a person makes a matter for Malafat (needs a customer; a profile connected to Malafat whose money MTB3A owns, else 422 MATTERS_UNAVAILABLE). Malafat's key always makes matters. Since 1.628.0-mut2612. */
     isMatter: z.boolean().optional(),
+    /** MUT-2788: with `externalReference`: this is the General matter Malafat makes for every client. On a profile whose money MTB3A owns, income recorded for a client added in MTB3A before its first matter existed goes on it. Since 1.667.0-mut2560. */
+    general: z.boolean().optional(),
     /** MUT-1899 (ADR-662 d3): with `externalReference`, on a profile whose money MTB3A owns: adopt this existing entity instead of creating one (409 ALREADY_LINKED when it has a Malafat reference; 422 LINK_NOT_ALLOWED elsewhere). An API key only. Since 1.480.0-mut1899. */
     linkTo: z.string().uuid().optional(),
   })
@@ -4676,6 +4680,8 @@ export const FxRateSchema = z
   .object({
     currency: CurrencySchema,
     rate: z.number().positive().openapi({ description: 'Units of `currency` per 1 `base`, rounded to 6 decimal places', example: 0.322356 }),
+    source: z.enum(['BLEND']).optional().openapi({ description: 'MUT-2421: present when either side is EGP, LBP or KWD: the figure is a blend of central banks and other official sources (Frankfurter v2), not the ECB’s. Since 1.670.0-mut2421.' }),
+    rateDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().openapi({ description: 'MUT-2421: with `source`, the newest day a source of this row published, YYYY-MM-DD. Since 1.670.0-mut2421.' }),
     derived: z.boolean().openapi({ description: `True when either side of the pair is pegged to the US dollar (never base→base): the ECB publishes no rate for it, so the rate comes from its USD peg (1 USD = ${PEG_LIST})` }),
   })
   .openapi('FxRate');
@@ -4694,8 +4700,8 @@ export const PublicFxRatesResponseSchema = z
   .object({
     rateDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).openapi({ description: 'The ECB reference date (its last business day), YYYY-MM-DD', example: '2026-10-15' }),
     perEur: z
-      .object({ USD: z.number().positive(), ILS: z.number().positive() })
-      .openapi({ description: 'Units of each currency per 1 EUR, as the ECB publishes them. Every other supported currency derives from these and the USD pegs.' }),
+      .object({ USD: z.number().positive(), ILS: z.number().positive(), GBP: z.number().positive().optional() })
+      .openapi({ description: 'Units of each currency per 1 EUR, as the ECB publishes them. Every other priced currency derives from these and the USD pegs; EGP, LBP and KWD are not in this snapshot.' }),
     fetchedAt: z.string().datetime().openapi({ description: 'When this server instance read the rates from the provider' }),
     source: z.enum(['live', 'stale']).openapi({ description: 'live = inside the cache window; stale = the last refresh failed and these are the last good rates' }),
   })
@@ -4764,6 +4770,7 @@ export const InstallmentSchema = z
     paymentTerms: PaymentTermsSchema.nullable(),
     /** Due date once posted; before posting, the date it would get if posted today. */
     dueDate: IsoDateSchema,
+    dueDateOverride: IsoDateSchema.nullable().openapi({ description: 'A due date agreed on its own, not from the payment terms; null = the terms decide. A corrected line keeps it only when it is sent back as `dueDate`. Since 1.668.0-mut2438 (MAL-1439).' }),
     status: ItemStatusSchema,
     postedAt: z.string().datetime().nullable(),
     receivableId: uuid.nullable(),
@@ -5753,6 +5760,9 @@ export const CreatePaymentRequestSchema = z
     previewToken: z.string().length(64),
     paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1472: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472.' }),
     cheque: chequeInput,
+    withholding: WithholdingInputSchema.nullable()
+      .optional()
+      .openapi({ description: 'MUT-2763: tax withheld at source, of `amount` (the whole payment, which is what the allocations settle). With replacesPaymentId, left out keeps what the replaced payment withheld and null removes it. Not in the preview. Since 1.669.0-mut2763.' }),
   })
   .openapi('CreatePaymentRequest');
 
@@ -5848,6 +5858,38 @@ export const ListPaymentsQuerySchema = z.object({
   }),
 });
 
+/** MUT-2560: money about to be recorded, asked against what is recorded already. */
+export const LookalikesQuerySchema = z.object({
+  amount: AmountSchema.openapi({ param: { description: 'The whole amount, before any tax withheld.' } }),
+  withheld: AmountSchema.optional().openapi({ param: { description: 'The part withheld at source.' } }),
+  currency: CurrencySchema,
+  receivedOn: IsoDateSchema,
+  customerId: uuid.optional(),
+  chequeNumber: z.string().trim().max(40).optional(),
+  onStatement: z.enum(['true', 'false']).optional().openapi({ param: { description: '`true`: the money is a row of a bank statement, so a payment another row already names is not it.' } }),
+});
+
+export const LookalikePaymentSchema = z
+  .object({
+    id: uuid,
+    number: z.string(),
+    amount: AmountSchema,
+    withheld: AmountSchema,
+    unallocated: AmountSchema.openapi({ description: 'What it has not paid anything with yet.' }),
+    currency: CurrencySchema,
+    receivedOn: IsoDateSchema,
+    method: PaymentMethodSchema,
+    customer: z.object({ id: uuid, name: z.string() }).nullable(),
+    project: z.object({ id: uuid, name: z.string() }).nullable(),
+    recordedIn: z.enum(['MTB3A', 'MALAFAT']).openapi({ description: 'MALAFAT: through Malafat, by its key or by a person working there.' }),
+    onStatement: z.boolean(),
+    document: z.object({ number: z.number().int(), docType: z.string() }).nullable(),
+    version: z.number().int(),
+  })
+  .openapi('LookalikePayment');
+
+export const LookalikesResponseSchema = z.object({ items: z.array(LookalikePaymentSchema) }).openapi('LookalikePayments');
+
 export const PaymentIdParamSchema = z.object({ paymentId: uuid });
 
 /** MUT-481 (D5): set or clear a payment's receipt number after it was recorded. */
@@ -5869,6 +5911,8 @@ export const ReversePaymentRequestSchema = z.object({ reason: z.string().min(1).
 const carriedText = (max: number, what: string) =>
   z.string().max(max).nullable().optional().openapi({ description: `${what} Left out, the corrected payment keeps the original's; null clears it; a value replaces it.` });
 
+const WITHHOLDING_CORRECT_SINCE = 'Since 1.669.0-mut2763.';
+
 const correctionBody = {
   amount: AmountSchema,
   receivedOn: IsoDateSchema.openapi({ description: `${BOUNDED_MONEY_DATE} The correction may keep the original's receivedOn, or a later one, below the floor (ADR-225).` }),
@@ -5879,6 +5923,7 @@ const correctionBody = {
   /** Explicit set; wins over strategy. `[]` leaves the whole amount unallocated. */
   allocations: z.array(AllocationRequestSchema).max(200).optional(),
   strategy: AllocationStrategySchema.optional(),
+  withholding: WithholdingInputSchema.nullable().optional().openapi({ description: `MUT-2763: tax withheld at source, of the corrected amount. Left out, the corrected payment keeps what the original withheld (422 WITHHOLDING_INVALID when that no longer fits in the new amount); null removes it. ${WITHHOLDING_CORRECT_SINCE}` }),
   /** Why (CREDIT_REASON_CODES). Optional on the preview and outside its token; required on correct (422 REASON_REQUIRED). */
   reasonCode: CreditReasonCodeSchema.optional(),
   /** Required when reasonCode is OTHER (422 REASON_REQUIRED); stored as the original's reversalReason. */
@@ -5909,6 +5954,15 @@ export const CorrectPaymentPreviewResponseSchema = AllocationPreviewResponseSche
   /** The receipt number the corrected payment will carry (MUT-481 rule). */
   receiptNumber: z.string().nullable(),
 }).openapi('CorrectPaymentPreviewResponse');
+
+/** MUT-2763: what was withheld from a payment already recorded, set by a person. */
+export const SetPaymentWithholdingRequestSchema = z
+  .object({
+    amount: AmountSchema.optional().openapi({ description: 'The whole payment, before tax withheld. Left out, it stays.' }),
+    withholding: WithholdingInputSchema.nullable().openapi({ description: 'Of that whole amount; null when nothing was withheld.' }),
+  })
+  .strict()
+  .openapi('SetPaymentWithholdingRequest');
 
 export const CorrectPaymentResponseSchema = z.object({ reversed: PaymentSchema, payment: PaymentSchema }).openapi('CorrectPaymentResponse');
 
@@ -6159,6 +6213,7 @@ export const SettleBatchRequestSchema = z
     paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1476: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.338.0-mut1476.' }),
     issue: z.boolean().optional().openapi({ description: 'Issue each entry’s document in the same step (default true, where invoicing is on for the profile). false records the payment only; the documents wait in To issue.' }),
     cheque: chequeInput,
+    notes: incomeNotes.optional().openapi({ description: 'MUT-2786: what the person wrote on the payment. Since 1.667.0-mut2560.' }),
     offerAfterSaving: offerAfterSavingInput,
   })
   .strict()
@@ -6904,12 +6959,12 @@ export const VendorSuggestionListSchema = z
 /** MUT-303: one receipt as GET /v1/receipts/{id} returns it: the receipt and its vendor's defaults (D6). */
 // ---- MUT-1060 (epic MUT-1055, ADR-432): the books check ----
 
-export const BooksCheckRuleSchema = z.enum(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R19', 'R20', 'R21', 'R22', 'R23', 'R24', 'R25', 'R26']).openapi('BooksCheckRule', {
-  description: 'R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662) · R15 an employee with no accepted Form 101 for the tax year (MUT-1903, since 1.422.0-mut1903; only while FORM_101 is on) · R16 a Salaries expense no payslip proves (MUT-1575; only while PAYROLL is on) · R17 VAT at risk: expenses on Needs receipt in the VAT period whose return is next due (MUT-1795; only while VAT_AT_RISK_ENABLED is on) · R13 a cheque with no photo (since MUT-1804) · R18 a money-out statement row no expense or cheque stands for · R19 a card or bank expense not on its account\u2019s statement · R20 an expense whose method or account disagrees with its statement row · R21 a cleared cheque with no bank row (R18-R21: MUT-1804, only while BOOKS_RECONCILE_ENABLED is on) · R22 a control account differs from the open balances · R23 a record is not what the books hold · R24 a journal entry whose record is gone · R25 partner events held · R26 a record posted at an old exchange rate or left out for lack of one (R22-R26: MUT-1284, only while GENERAL_LEDGER is on and the books are open)',
+export const BooksCheckRuleSchema = z.enum(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R19', 'R20', 'R21', 'R22', 'R23', 'R24', 'R25', 'R26', 'R27']).openapi('BooksCheckRule', {
+  description: 'R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662) · R15 an employee with no accepted Form 101 for the tax year (MUT-1903, since 1.422.0-mut1903; only while FORM_101 is on) · R16 a Salaries expense no payslip proves (MUT-1575; only while PAYROLL is on) · R17 VAT at risk: expenses on Needs receipt in the VAT period whose return is next due (MUT-1795; only while VAT_AT_RISK_ENABLED is on) · R13 a cheque with no photo (since MUT-1804) · R18 a money-out statement row no expense or cheque stands for · R19 a card or bank expense not on its account\u2019s statement · R20 an expense whose method or account disagrees with its statement row · R21 a cleared cheque with no bank row (R18-R21: MUT-1804, only while BOOKS_RECONCILE_ENABLED is on) · R22 a control account differs from the open balances · R23 a record is not what the books hold · R24 a journal entry whose record is gone · R25 partner events held · R26 a record posted at an old exchange rate or left out for lack of one (R22-R26: MUT-1284, only while GENERAL_LEDGER is on and the books are open) · R27 two entries that may be one payment, on a firm connected to Malafat whose money MTB3A owns (MUT-2560, since 1.667.0-mut2560)',
 });
 export const BooksCheckActionSchema = z
-  .enum(['DELETE_COPY', 'FILE_TOGETHER', 'REVIEW', 'ADD_RECEIPT', 'FILE_ONTO', 'DELETE_EXTRA', 'SET_FIELD', 'OPEN_EXPENSE', 'OPEN_BUSINESS_DETAILS', 'ANSWER_PAID_WITH', 'PAY_BILL', 'ADD_BILL_RECEIPT', 'ADD_CHEQUE_IMAGE', 'KEEP_ONE_OF_PAIR', 'OPEN_WRITTEN_OFF', 'OPEN_FORM_101', 'ADD_PAYSLIP', 'OPEN_NEEDS_RECEIPT', 'REVIEW_STATEMENT_ROW', 'REVIEW_EXPENSE_STATEMENT', 'REVIEW_CHEQUE', 'RESYNC_SOURCE', 'OPEN_LEDGER'])
-  .openapi('BooksCheckAction', { description: 'KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted. OPEN_WRITTEN_OFF (R14, since 1.415.0-mut1662): nothing to apply; the client opens the written-off item (`receivableId`). OPEN_FORM_101 (R15, since 1.422.0-mut1903): nothing to apply; the client opens the employee’s Form 101 (`employeeId`, `taxYear`). ADD_PAYSLIP (R16, MUT-1575): nothing to apply; the client opens the payslip filing for the expense (`expenseId`, `month`). OPEN_NEEDS_RECEIPT (R17, MUT-1795): nothing to apply; the client opens Needs receipt narrowed to the VAT period (`periodKey`, `from`, `to`). REVIEW_STATEMENT_ROW (R18), REVIEW_EXPENSE_STATEMENT (R19), REVIEW_CHEQUE (R21), MUT-1804: nothing to apply; the client opens the statement read at the row (`readId`, `rowKey`), the expense (`expenseId`) or the cheque (`chequeId`). ADD_CHEQUE_IMAGE (R13) carries `chequeId`. R20 is SET_FIELD with `field` paidWith (`value` CARD or BANK, `paymentAccountId` the statement\u2019s account or null) or paymentAccountId. RESYNC_SOURCE (R23, MUT-1284): apply posts the record (`sourceType`, `sourceId`) to the books again; it cannot be undone; 409 PERIOD_CLOSED or CONFLICT reason NO_RATE. OPEN_LEDGER (R22, R24-R26): nothing to apply.' });
+  .enum(['DELETE_COPY', 'FILE_TOGETHER', 'REVIEW', 'ADD_RECEIPT', 'FILE_ONTO', 'DELETE_EXTRA', 'SET_FIELD', 'OPEN_EXPENSE', 'OPEN_BUSINESS_DETAILS', 'ANSWER_PAID_WITH', 'PAY_BILL', 'ADD_BILL_RECEIPT', 'ADD_CHEQUE_IMAGE', 'KEEP_ONE_OF_PAIR', 'OPEN_WRITTEN_OFF', 'OPEN_FORM_101', 'ADD_PAYSLIP', 'OPEN_NEEDS_RECEIPT', 'REVIEW_STATEMENT_ROW', 'REVIEW_EXPENSE_STATEMENT', 'REVIEW_CHEQUE', 'RESYNC_SOURCE', 'OPEN_LEDGER', 'JOIN_PAYMENTS'])
+  .openapi('BooksCheckAction', { description: 'KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted. OPEN_WRITTEN_OFF (R14, since 1.415.0-mut1662): nothing to apply; the client opens the written-off item (`receivableId`). OPEN_FORM_101 (R15, since 1.422.0-mut1903): nothing to apply; the client opens the employee’s Form 101 (`employeeId`, `taxYear`). ADD_PAYSLIP (R16, MUT-1575): nothing to apply; the client opens the payslip filing for the expense (`expenseId`, `month`). OPEN_NEEDS_RECEIPT (R17, MUT-1795): nothing to apply; the client opens Needs receipt narrowed to the VAT period (`periodKey`, `from`, `to`). REVIEW_STATEMENT_ROW (R18), REVIEW_EXPENSE_STATEMENT (R19), REVIEW_CHEQUE (R21), MUT-1804: nothing to apply; the client opens the statement read at the row (`readId`, `rowKey`), the expense (`expenseId`) or the cheque (`chequeId`). ADD_CHEQUE_IMAGE (R13) carries `chequeId`. R20 is SET_FIELD with `field` paidWith (`value` CARD or BANK, `paymentAccountId` the statement\u2019s account or null) or paymentAccountId. RESYNC_SOURCE (R23, MUT-1284): apply posts the record (`sourceType`, `sourceId`) to the books again; it cannot be undone; 409 PERIOD_CLOSED or CONFLICT reason NO_RATE. OPEN_LEDGER (R22, R24-R26): nothing to apply. JOIN_PAYMENTS (R27, MUT-2560): apply makes the two one payment: `keepPaymentId` stays and takes the client, matter, bank row, receipt and what was paid that it lacks; `dropPaymentId` is reversed. With `blocked` set (BOTH_DOCUMENTS, CHEQUE, AMOUNTS_DIFFER) apply answers 409 with that reason.' });
 export const BooksCheckCandidateSchema = z
   .object({ expenseId: z.string().uuid(), score: z.number(), amountMatch: z.enum(['exact', 'conversion', 'notes', 'slip', 'fx']) })
   .openapi('BooksCheckCandidate', { description: 'An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. With no vendor to compare, an `exact` match is EXACT only on the same or an adjacent day (since 1.313.0-mut1143).' });
@@ -7789,6 +7844,22 @@ export const ReviewItemSchema = z
       .openapi({ description: 'MUT-2090: a statement\'s linked card or bank account (kind, its name, last four digits); null while none is linked; absent for every other row. Since 1.470.0-mut2090.' }),
     categoryId: uuid.nullable().optional().openapi({ description: 'MUT-2236: an agent\'s waiting expense\'s category (null = none); absent for every other row. Since 1.503.0-mut2236.' }),
     version: z.number().int().positive().openapi({ description: 'The record\'s version, the If-Match of route and confirm.' }),
+    paper: z
+      .object({ docType: z.enum(['TAX_INVOICE', 'INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'DAILY_SUMMARY']).nullable(), number: z.string().nullable() })
+      .optional()
+      .openapi({ description: 'MUT-2793: an invoice copy\'s type and number as read or corrected; absent for every other row. Since -mut2793.' }),
+    dayTotal: z
+      .object({
+        date: IsoDateSchema,
+        currency: z.string(),
+        vatRateBasisPoints: z.number().int().nullable(),
+        count: z.number().int().positive(),
+        totalMinor: z.string(),
+        complete: z.boolean().openapi({ description: 'False when a paper of the row has no amount yet.' }),
+        ids: z.array(uuid).openapi({ description: 'Every waiting paper of the row (invoice ids): what `dailyTotals` of POST /v1/income-invoices/approve takes.' }),
+      })
+      .optional()
+      .openapi({ description: 'MUT-2793: on GET /v1/review, a walk-in receipt\'s day row: its day, currency and VAT rate over every waiting paper. Absent for a named client\'s paper, a Z report and every other row. Counts still count papers. Since -mut2793.' }),
     findings: z
       .array(z.object({ id: z.string().uuid(), rule: BooksCheckRuleSchema, action: BooksCheckActionSchema, actionArgs: z.record(z.string(), z.unknown()) }))
       .optional()
@@ -11921,6 +11992,12 @@ export const ApproveIncomeInvoicesResponseSchema = z
 export const MoveIncomeInvoiceToReceiptsResponseSchema = z
   .object({ invoice: IncomeInvoiceSchema, receiptId: uuid.openapi({ description: 'The new To-review receipt in the receipts library.' }) })
   .openapi('MoveIncomeInvoiceToReceiptsResponse');
+
+export const DailyTotalParamSchema = z.object({ receivableId: uuid.openapi({ param: { name: 'receivableId', in: 'path' }, description: 'The Owed a daily total made (its approval’s `outcome.receivableId`).' }) });
+
+export const UndoDailyTotalResponseSchema = z
+  .object({ invoices: z.array(IncomeInvoiceSchema).openapi({ description: 'The receipts of the total, as they are now.' }) })
+  .openapi('UndoDailyTotalResponse', { description: 'MUT-2793 (since -mut2793).' });
 
 export const IncomeInvoiceReadJobRequestSchema = z
   .object({ invoiceId: uuid, phase: z.literal('ai').optional().openapi({ description: "`ai` runs the AI read of an item whose OCR read ended; left out, the OCR read." }) })

@@ -3064,7 +3064,12 @@
       "fixAll": "תיקון המדויקות · {n}",
       "exact": "מדויקת",
       "possible": "אפשרית",
+      "samePay": {
+        "stays": "זה יישאר",
+        "bothDocuments": "לשניהם יש מסמך"
+      },
       "g": {
+        "samepay": "אותו תשלום?",
         "billproof": "קבלה חסרה",
         "writtenoff": "נמחק ויש חשבונית מס",
         "billdue": "חשבוניות ספקים שעבר מועדן",
@@ -8510,7 +8515,13 @@
       }
     },
     "madeIn": {
-      "malafat": "מ-Malafat"
+      "malafat": "מ-Malafat",
+      "mtb3a": "מ-MTB3A"
+    },
+    "lookalike": {
+      "title": "כבר נרשם?",
+      "different": "תשלום אחר",
+      "saved": "נרשמו כתשלום אחד"
     },
     "phone": {
       "title": "טלפון",
@@ -10387,6 +10398,8 @@
         "period_taken": "התקבל אצל רואה החשבון",
         "document_request": "בקשת מסמכים מאת {accountant}",
         "document_sent_back": "נדרש מסמך מחדש: {accountant}",
+        "document_request_arrived": "{client}: המסמכים שביקשתם התקבלו",
+        "document_request_declined": "{client}: בקשת המסמכים נדחתה",
         "payroll_hours_filed": "{client}: התקבלו שעות העבודה לחודש {month}",
         "invoices_arrived": {
           "one": "התקבלה חשבונית",

@@ -103,7 +103,8 @@ function Figures({ month, currency, business }: { month: BudgetMonth; currency: 
             {rates.rates.map((r) => (
               <bdi key={r.currency}>{`${amountText('1', r.currency, language)} = ${amountText((1 / r.rate).toFixed(2), totals.currency, language)}`}</bdi>
             ))}
-            <span>{t('hosted.budget.rateSource', { date: formatDay(rates.date, language) })}</span>
+            {/* MUT-2421: the line names the ECB, so it is left out when a rate shown isn't the ECB's. */}
+            {!rates.rates.some((r) => r.source === 'BLEND') && <span>{t('hosted.budget.rateSource', { date: formatDay(rates.date, language) })}</span>}
           </dd>
         </div>
       )}

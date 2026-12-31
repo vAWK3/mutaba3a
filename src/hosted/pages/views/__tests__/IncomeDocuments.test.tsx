@@ -288,6 +288,9 @@ describe('Show without document on Income (MUT-2387)', () => {
     await user.click((await screen.findAllByTestId('income-document-row'))[1]!);
     await waitFor(() => expect(locationOf(router)).toContain('income=7a000000'));
     expect(await screen.findByTestId('entry-issue-document')).toHaveTextContent('Issue document');
+    // MUT-2595: an invoice made elsewhere can be attached instead, second.
+    expect(screen.getByTestId('entry-attach-invoice')).toHaveTextContent('Attach invoice');
+    expect(screen.getByTestId('entry-issue-document').nextElementSibling).toBe(screen.getByTestId('entry-attach-invoice'));
   });
 
   it('attaches an invoice from an entry\'s drawer without submitting the entry\'s own form: a refusal is said and both stay open', async () => {

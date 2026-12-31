@@ -1,0 +1,37 @@
+app: portal
+area: malafat-firm-money
+title: Money on a connected firm once MTB3A owns it (MUT-1894)
+tier: secondary
+paths:
+  - src/hosted/components/IncomePays.tsx
+  - src/hosted/components/LookalikeQuestion.tsx
+  - src/hosted/components/SettleEntryRow.tsx
+  - src/hosted/pages/check/SamePaymentCard.tsx
+features:
+  - id: pays-installment
+    title: Income pays an installment made in Malafat (MUT-2786)
+    tier: secondary
+    steps:
+      - Open Payments as a Partner, choose Add income and enter 600 for the client
+      - Save
+    expect:
+      - The client's installment is listed and ticked
+      - One payment goes on the installment and no document is issued
+  - id: same-payment
+    title: A payment recorded already is not saved twice (MUT-2560)
+    tier: secondary
+    steps:
+      - Add income with the amount of a payment recorded in Malafat and save
+      - Choose Same payment
+    expect:
+      - '"Already recorded?" shows the payment and where it was recorded'
+      - Nothing new is saved
+  - id: join-pair
+    title: Two entries of one payment become one, and back (MUT-2560)
+    tier: secondary
+    steps:
+      - Open Books check
+      - Choose Keep one, then Undo
+    expect:
+      - The pair shows which one stays; one with two documents offers only Ignore
+      - Both entries are back after Undo

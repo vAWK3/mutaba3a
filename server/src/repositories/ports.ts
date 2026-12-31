@@ -1002,6 +1002,8 @@ export interface AuditRepository {
   list(organizationId: string, filter: AuditFilter, page: PageRequest): Promise<Page<AuditEventRecord>>;
   /** MUT-2236: rows of one action on one entity created at or after `since`, across profiles (a grant's daily write count). */
   countSince(filter: { entityType: string; entityId: string; action: string }, since: Date): Promise<number>;
+  /** MUT-2817: whether the profile has a row on any of these entities written after `since`. */
+  changedSince(organizationId: string, entityTypes: readonly string[], since: Date): Promise<boolean>;
 }
 
 // ---- Milestone 6: attachments ----------------------------------------------------
@@ -1464,6 +1466,12 @@ export interface ProjectRepository {
    * same name (case-insensitive) is a UniqueViolation (`projects_no_customer_name_key`).
    */
   create(input: CreateProjectInput, at: Date, reference?: ExternalReferenceInput, capacity?: ProjectCapacity): Promise<ProjectRecord>;
+  /**
+   * MUT-2788 (ADR-815 d9): puts on a client's first matter that client's income recorded before the matter existed and
+   * still on none: live, in the matter's currency, dated in an open month. Changes nothing else of it; `auditFor`'s rows
+   * commit with it. Empty when the matter isn't the client's first, or there is nothing to put.
+   */
+  takeEarlierIncome(organizationId: string, projectId: string, at: Date, auditFor: (taken: { paymentIds: string[]; receivableIds: string[] }) => AuditEventInput[]): Promise<{ paymentIds: string[]; receivableIds: string[] }>;
   getById(organizationId: string, id: string): Promise<ProjectRecord | null>;
   /**
    * MUT-1780: the office's matter for (client, customer, currency), found by `projects.officeClientId`, made on first
@@ -2318,6 +2326,29 @@ export interface CaptureReceivedInput {
   cheque?: NewCheque | null;
 }
 
+/** MUT-2560: the reversal reason of a payment that turned out to be another one. */
+export const SAME_PAYMENT_REASON = 'same_payment';
+
+export interface JoinPair {
+  keepId: string;
+  keepVersion: number;
+  dropId: string;
+  dropVersion: number;
+}
+
+/** What a join did, enough to take it back; plain JSON (it is a Books check undo step). */
+export interface PaymentJoin {
+  keepId: string;
+  keepVersion: number;
+  dropId: string;
+  dropVersion: number;
+  /** The allocations the join wrote on the one that stays. */
+  allocationIds: string[];
+  invoiceIds: string[];
+  /** The kept payment's own values before it. */
+  before: { customerId: string | null; projectId: string | null; paymentAccountId: string | null; receiptNumber: string | null; statementLinkConfirmId: string | null; privateSale: boolean };
+}
+
 /** The reversal reason `payments.undoCapture` records (and the route audits). */
 export const CAPTURE_UNDO_REASON = 'capture_undo';
 
@@ -2540,6 +2571,16 @@ export interface PaymentRepository {
    * `stale` also covers a payment that already has a client or an allocation, so the route re-reads to tell them apart.
    */
   linkCustomer(organizationId: string, paymentId: string, expectedVersion: number, customerId: string, at: Date): Promise<UpdateResult<PaymentRecord>>;
+  /**
+   * MUT-2560 (ADR-815 d8): two payments that are the same money become one, in one transaction. The one that goes is
+   * reversed (`SAME_PAYMENT_REASON`); the one that stays takes what it lacks: client, matter, bank account, receipt
+   * number, statement row, the invoice copies, and what the other one paid as far as its own free amount reaches.
+   * null when either is not this organization's, or moved since the versions given. Throws StateConflict for a refund,
+   * and PeriodClosed for a closed month, as a reversal does.
+   */
+  joinSame(organizationId: string, pair: JoinPair, at: Date): Promise<PaymentJoin | null>;
+  /** Takes a join back while neither payment moved since: the other one is posted again with what it paid. */
+  splitSame(organizationId: string, join: PaymentJoin, at: Date): Promise<'done' | 'stale' | 'gone'>;
   /**
    * MUT-1956 (S3b, ADR-705): remembers that the person pressed Skip (a private sale) for a POSTED Received with no client.
    * Not a correction of the money: no version bump. A payment with a client, or another organization's, is left as is.
@@ -11862,7 +11903,8 @@ export interface FxDailyRateRecord {
   rate: string;
   /** The day the ECB published it: the last business day on or before `date`. */
   publishedOn: string;
-  source: 'ECB';
+  /** BLEND (MUT-2421): EGP, LBP and KWD, stored per 1 USD; `publishedOn` is the newest source day. */
+  source: 'ECB' | 'BLEND';
   fetchedAt: Date;
 }
 
@@ -11998,11 +12040,70 @@ export interface BooksCheckFindingRecord {
  * MUT-1364: `organizationId` names the profile of a step R8 took in the pair's other profile; absent = the finding's own.
  */
 export type BooksCheckUndoStep = (
+  | ({ op: 'splitPayments' } & PaymentJoin)
   | { op: 'unfile'; receiptId: string; expenseId: string; version: number }
   | { op: 'restoreReceipt'; receiptId: string; version: number }
   | { op: 'restoreExpense'; expenseId: string; version: number; receipts: Array<{ id: string; version: number }> }
   | { op: 'patch'; expenseId: string; version: number; before: Record<string, string | number | null> }
+  | ({ op: 'resolution' } & BooksCheckResolutionUndo)
 ) & { organizationId?: string };
+
+/** MUT-2819: one expense as a resolution writes it. Listed with no change, it is only checked (its version, and its pictures). */
+export interface BooksCheckExpenseChange {
+  id: string;
+  version: number;
+  patch?: UpdateExpensePatch;
+  /** Soft-delete it; every READY receipt on it must be listed in the receipts, or the write is stale. */
+  remove?: boolean;
+  /** Undo of `remove`. */
+  restore?: boolean;
+}
+
+/** MUT-2819: one receipt as a resolution writes it. */
+export interface BooksCheckReceiptChange {
+  id: string;
+  version: number;
+  /** The expense it is filed on after the write; null puts it back To review; `'new'` the expense this write creates. */
+  expenseId?: string | null;
+  /** Soft-delete it (restorable until `purgeAfter`). */
+  remove?: boolean;
+  restore?: boolean;
+  approved?: ApprovedReceiptFields;
+}
+
+/** MUT-2819: what takes a resolution back, as stored on the finding (money as decimal strings). */
+export interface BooksCheckResolutionUndo {
+  expenses: Array<{ id: string; version: number; before?: Record<string, string | number | null>; remove?: boolean; restore?: boolean }>;
+  receipts: Array<{ id: string; version: number; expenseId?: string | null; remove?: boolean; restore?: boolean }>;
+  /** The subject whose dismissal the resolution wrote, to drop again. */
+  forget?: string;
+}
+
+export interface BooksCheckResolutionInput {
+  organizationId: string;
+  userId: string;
+  at: Date;
+  /** OPEN → APPLIED on a resolve, APPLIED → UNDONE on its Undo; the whole write is refused when it moved. */
+  finding: { id: string; from: 'OPEN' | 'APPLIED' };
+  create?: CreateExpenseInput;
+  expenses: BooksCheckExpenseChange[];
+  receipts: BooksCheckReceiptChange[];
+  /** Deleted receipts stay restorable until this. */
+  purgeAfter: Date;
+  maxReceipts: number;
+  remember?: { subjectKey: string; dataFingerprint: string };
+  forget?: string;
+}
+
+export type BooksCheckResolutionResult =
+  | { kind: 'done'; createdExpenseId: string | null }
+  /** A record moved, or is not there as expected. */
+  | { kind: 'stale' }
+  /** A deleted receipt is past its restore window. */
+  | { kind: 'gone' }
+  | { kind: 'not_open' }
+  | { kind: 'posted' }
+  | { kind: 'too_many_receipts' };
 
 export interface BooksCheckFixAllRecord {
   id: string;
@@ -12026,6 +12127,13 @@ export type BooksCheckExpenseSubjectRow = Pick<ExpenseRecord, 'id' | 'vendor' | 
   billId: string | null;
   billPaymentId: string | null;
   readyReceipts: number;
+  /** MUT-2819: what the side-by-side comparison draws and locks. */
+  notes: string | null;
+  vatMinor: bigint | null;
+  statementConfirmId: string | null;
+  statementLinkConfirmId: string | null;
+  /** Its READY receipts, oldest first. */
+  pictures: Array<Pick<ExpenseReceiptRecord, 'id' | 'mimeType' | 'status' | 'scanStatus'>>;
 };
 
 /** MUT-1094: a guarded write's outcome: done, the version moved (`stale`), or the row is gone or not in that state. */
@@ -12126,6 +12234,12 @@ export interface BooksCheckRepository {
    * only expenses with a READY receipt.
    */
   subjects(organizationId: string, receiptIds: readonly string[], expenseIds: readonly string[], options?: { expensesWithReceipt?: boolean }): Promise<{ receipts: BooksCheckReceiptSubjectRow[]; expenses: BooksCheckExpenseSubjectRow[] }>;
+  /**
+   * MUT-2819: every write of one resolution (or of its Undo) in one transaction, with the finding's status: all or
+   * nothing. Each listed record must still be at its version. Throws PeriodClosed when a month it touches is closed.
+   * The stored Undo step is built from what each record was.
+   */
+  commit(input: BooksCheckResolutionInput): Promise<BooksCheckResolutionResult>;
   /** The daily prune: receipts whose kept file may go now. */
   receiptsDuePurge(now: Date, limit: number): Promise<Array<{ id: string; storageKey: string }>>;
   /** After the file went: `purgeAfter` cleared, so the receipt can no longer be restored. */
@@ -13534,6 +13648,21 @@ export type ApproveIncomeInvoicesResult =
   /** `entry`: for DOCUMENT_NUMBER_EXISTS, the entry the number is on. */
   | { kind: 'refused'; reason: InboxApprovalRefusal; details?: JsonObject; entry?: { kind: ExternalEntryKind; id: string } };
 
+/** MUT-2793: one daily total's Undo. `audit` gets the items going back To review and the payment reversed. */
+export interface UndoDailyTotalInput {
+  organizationId: string;
+  receivableId: string;
+  at: Date;
+  audit: (undone: { invoiceIds: string[]; paymentId: string }) => AuditEventInput[];
+}
+
+export type UndoDailyTotalResult =
+  /** `already_undone`: a repeat; nothing is written. `records`: the items of the total, as they are now. */
+  | { kind: 'undone' | 'already_undone'; records: IncomeInvoiceRecord[] }
+  | { kind: 'not_found' }
+  /** ENTRY_CHANGED: the entry, or its payment, was touched since. INVOICED: a document or an invoice stands for it now. */
+  | { kind: 'refused'; reason: 'ENTRY_CHANGED' | 'INVOICED' };
+
 /**
  * MUT-507 slice 5: approval, one transaction per item (or per daily total). It starts with the conditional
  * TO_REVIEW → APPROVED claim of every item it takes, re-checks the chosen entry under its row lock (live, POSTED or not
@@ -13542,6 +13671,11 @@ export type ApproveIncomeInvoicesResult =
  */
 export interface IncomeInvoiceApprovalRepository {
   approve(input: ApproveIncomeInvoicesInput): Promise<ApproveIncomeInvoicesResult>;
+  /**
+   * MUT-2793: takes a whole daily total back, in one transaction: its payment reversed as an undone capture, its Owed
+   * deleted, its links and file rows removed, its items To review again. All or nothing. Throws `PeriodClosed`.
+   */
+  undoDaily(input: UndoDailyTotalInput): Promise<UndoDailyTotalResult>;
   /** The profile's walk-in client, or null before its first daily total. */
   walkInCustomerOf(organizationId: string): Promise<string | null>;
 }
@@ -13787,7 +13921,7 @@ export interface CustomerReminderLogRecord {
 // ---- MUT-2083 (epic MUT-2041, ADR-631): the bell's own rows --------------------------------------------------------
 
 /** The server pushes the bell lists as reminders (ADR-531); an accountant's request is its own source. */
-export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided', 'member_joined', 'period_taken', 'invoices_arrived', 'payroll_hours_filed'] as const;
+export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided', 'member_joined', 'period_taken', 'invoices_arrived', 'payroll_hours_filed', 'document_request_answered'] as const;
 export type NotificationReminderKind = (typeof NOTIFICATION_REMINDER_KINDS)[number];
 
 export interface NotificationEventRecord {
@@ -14012,7 +14146,7 @@ export type SavingsGoalStatus = 'ACTIVE' | 'PAUSED' | 'CLOSED';
 export interface SavingsGoalRate {
   /** Eight decimals. */
   rate: string;
-  rateSource: 'ECB';
+  rateSource: 'ECB' | 'BLEND';
   rateDate: IsoDate;
 }
 

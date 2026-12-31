@@ -20,7 +20,7 @@ import { ownerIsClosing } from '../access/owner-closing.js';
 import { viewTouch } from '../access/view-touch.js';
 import { isOAuthToken } from '../oauth/tokens.js';
 import type { OAuthService } from '../oauth/service.js';
-import { DELEGATED_PERSON_ROUTES, DELEGATED_PROFILE_PATH_ROUTES, delegatedFirm, profileIdInPath, type DelegatedVia } from './delegation.js';
+import { actsThroughMalafat, DELEGATED_PERSON_ROUTES, DELEGATED_PROFILE_PATH_ROUTES, delegatedFirm, profileIdInPath, type DelegatedVia } from './delegation.js';
 import { hashApiKey, hashesMatch, parseApiKey, type ApiKeyEnvironment } from './api-key.js';
 import { gatePersonLevel, gateSelectedProfile } from './billing-gate.js';
 import { CLOSING_OPEN_ENDPOINTS, closingRefusal, isAccountGone } from '../accounts/closure.js';
@@ -35,9 +35,10 @@ import { isPartnerDeviceToken } from '../platform/devices/token.js';
 import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, sessionCookieName, sessionDigest } from './sessions.js';
 import { accountantStoreGuard, deviceStoreGuard, principalStoreGuard, unguarded, type OfficeWrite, type StoreGuard } from './store-guard.js';
 import type { AskedReader, OpenRequestsReader } from '../document-requests/client-side.js';
+import type { AnsweredRequestReader } from '../document-requests/office-news.js';
 import { withOwnerTeamAccessOne } from '../firm.js';
 import { firmRoleOf, roleNotPermitted, type FirmRole } from './firm-roles.js';
-import { ACCOUNTANT_NOTE_ROUTES, ACCOUNTANT_READ_POSTS, ACCOUNTANT_WRITE_ROUTES, accountantMayRead, accountantMayWrite, accountantReadOnly, accountantScopes, domainOfScope, firmRecordsRefusal, firmRecordsWriteAllowed, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
+import { ACCOUNTANT_NOTE_ROUTES, ACCOUNTANT_READ_POSTS, ACCOUNTANT_WRITE_ROUTES, accountantMayRead, accountantMayWrite, accountantReadOnly, accountantScopes, domainOfScope, firmRecordsRefusal, firmRecordsWriteAllowed, malafatLinkOf, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
 
 /**
  * Two principals on /v1 (ADR-037 decisions 3–6):
@@ -67,6 +68,8 @@ export interface SessionAuth {
   scopes: readonly Scope[];
   /** The selected profile's writer of record, for READ_ONLY_PROFILE. */
   writerOfRecord: ProfileWriter;
+  /** MUT-1894: the profile is a firm connected to Malafat, whoever owns its money (`writerOfRecord` is null once MTB3A does). Absent = not connected. */
+  malafatConnected?: boolean;
   /**
    * MUT-373 (eng review A1): the caller's role on the selected profile, from the membership that admitted them —
    * `ownsProfile` reads it. MUT-559: null for an accountant, who holds no membership (so every owner gate refuses).
@@ -262,6 +265,8 @@ export type AppEnv = {
     approvalNotices: ApprovalNotices;
     /** MUT-2687 (app.ts, CLIENT_ANSWERS): the open document requests of a profile, for its owners' Home, Waiting for you and bell; unset while off. */
     clientRequests?: OpenRequestsReader;
+    /** MUT-2696: whether a person may still open an answered request, for its bell row. */
+    answeredRequest?: AnsweredRequestReader;
     /** MUT-1851: `document_requests` in /v1/me features. Unset while CLIENT_ANSWERS is off. */
     askedForDocuments?: AskedReader;
     /** MUT-2525 (app-shell.ts): /v1/me names `approval_notices`. */
@@ -542,6 +547,7 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
   const gated = c.get('billingGate') === true;
   let grant: AccountantGrantRecord | null = null;
   let firmRole: FirmRole | null = null;
+  let viaMalafat = false;
   let officeWrite: OfficeWrite | null = null;
   if (endpoint && !options.organizationIndependent.has(endpoint)) {
     const selected = await selectProfile(c, identity, options);
@@ -552,6 +558,7 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
     profileWriter = auth.writerOfRecord;
     membershipRole = auth.membershipRole;
     firmRole = auth.firmRole ?? null;
+    viaMalafat = actsThroughMalafat(identity.via, auth.malafatConnected === true);
     // MUT-559: an accountant's request is refused before the lapse gate, so a write is always 403, never 402.
     if (grant) assertAccountantMayCall(c.req.method, endpoint, options.routeAccess().get(endpoint), auth.writingFor ? auth.scopes : null);
     // MUT-565 (ADR-251): then the Accountant plan's door, still before any read of the client's records.
@@ -561,7 +568,7 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
   } else if (endpoint && gated) {
     await gatePersonLevel(c, identity, endpoint, options.store);
   }
-  c.set('storeGuard', grant ? accountantStoreGuard(officeWrite) : principalStoreGuard('session', profileWriter, firmRole ? { role: firmRole, userId: identity.user.id } : null, membershipRole, identity.via != null));
+  c.set('storeGuard', grant ? accountantStoreGuard(officeWrite) : principalStoreGuard('session', profileWriter, firmRole ? { role: firmRole, userId: identity.user.id } : null, membershipRole, viaMalafat));
 }
 
 /**
@@ -599,7 +606,7 @@ async function authenticateDelegated(c: Context<AppEnv>, bearer: string, options
   if (!firm) throw delegationEnded();
   await enforceRateLimit(c, options.rateLimiter, `delegated:${grant.id}`, now, 'Too many requests for this connection');
   if (!grant.lastUsedAt || now.getTime() - grant.lastUsedAt.getTime() >= TOUCH_INTERVAL_MS) await store.oauth.touchGrant(grant.id, now);
-  return { user, session: null, via: { clientId: client.id, grantId: grant.id, tenantId: grant.tenantId, organizationId: firm.organizationId, scopes: grant.scopes } };
+  return { user, session: null, via: { clientId: client.id, grantId: grant.id, tenantId: grant.tenantId, organizationId: firm.organizationId, scopes: grant.scopes, provider: firm.provider } };
 }
 
 function delegationEnded(): ApiError {
@@ -794,7 +801,7 @@ async function selectProfile(c: Context<AppEnv>, identity: SessionIdentity, opti
     const { membership } = named;
     // MUT-959: the owner's `team_access`, read once for the request (firm.ts `teamFeaturesOn`).
     const organization = await withOwnerTeamAccessOne(store, named.organization);
-    const writerOfRecord = await profileWriterOf(store, organization.id);
+    const { connected: malafatConnected, writer: writerOfRecord } = await malafatLinkOf(store, organization.id);
     const firmRole = firmRoleOf(organization, membership.role);
     const auth: SessionAuth = {
       kind: 'session',
@@ -802,8 +809,9 @@ async function selectProfile(c: Context<AppEnv>, identity: SessionIdentity, opti
       user: identity.user,
       session: identity.session,
       via: identity.via ?? null,
-      scopes: sessionScopesFor(writerOfRecord, firmRole, membership.role, identity.via != null),
+      scopes: sessionScopesFor(writerOfRecord, firmRole, membership.role, actsThroughMalafat(identity.via, malafatConnected)),
       writerOfRecord,
+      malafatConnected,
       membershipRole: membership.role,
       firmRole,
       access: 'member',
@@ -817,7 +825,7 @@ async function selectProfile(c: Context<AppEnv>, identity: SessionIdentity, opti
   const { grant } = client;
   // MUT-1725: the client owner's `team_access` too, so a writing office meets the same team gates (month close) as the owner.
   const organization = await withOwnerTeamAccessOne(store, client.organization);
-  const writerOfRecord = await profileWriterOf(store, organization.id);
+  const { connected: malafatConnected, writer: writerOfRecord } = await malafatLinkOf(store, organization.id);
   // MUT-1725 (ADR-512 d5): a grant that can write, with ACCOUNTANT_WRITE on, adds the write scopes of the allowlisted areas.
   const writing = c.get('accountantWrite') === true && grant.canWrite;
   const writingFor = writing ? await officeNamed(store, grant.officeOrganizationId) : null;
@@ -829,6 +837,7 @@ async function selectProfile(c: Context<AppEnv>, identity: SessionIdentity, opti
     via: null,
     scopes: accountantScopes(writing ? { profileWriter: writerOfRecord } : null),
     writerOfRecord,
+    malafatConnected,
     membershipRole: null,
     access: 'accountant',
     ...(writingFor ? { writingFor } : {}),
@@ -977,7 +986,7 @@ export function requireScope(scope: Scope): MiddlewareHandler<AppEnv> {
       if (auth.kind === 'session' && domain === 'issuing' && auth.firmRole && auth.organization.memberSyncAt !== null && c.get('malafatFirmIssuing')) {
         throw new ApiError('READ_ONLY_PROFILE', 'Your role on this firm does not issue documents', { reason: 'ROLE', domain, role: auth.firmRole });
       }
-      if (auth.kind === 'session' && auth.firmRole && domain && sessionScopesFor(auth.writerOfRecord, null, auth.membershipRole, auth.via != null).includes(scope)) {
+      if (auth.kind === 'session' && auth.firmRole && domain && sessionScopesFor(auth.writerOfRecord, null, auth.membershipRole, actsThroughMalafat(auth.via, auth.malafatConnected === true)).includes(scope)) {
         throw roleNotPermitted(auth.firmRole, { domain });
       }
       if (auth.kind === 'session' && scope.endsWith(':write') && domain && matrixRow(domain).writerOfRecord === 'MALAFAT') {

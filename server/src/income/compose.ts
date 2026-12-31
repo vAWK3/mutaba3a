@@ -1,9 +1,11 @@
+import { actsThroughMalafat } from '../auth/delegation.js';
 import { assertIsoDate, assertNotAbsurdDate, assertNotTooOld, todayFor, validationError, type DateBound } from '../agreements/compose.js';
+import type { SessionAuth } from '../auth/middleware.js';
 import type { ProfileWriter } from '../auth/writability.js';
 import { compareIsoDates, dueDateFor, type IsoDate } from '../dates.js';
 import { mayRecordMoney, moneyRulesOf } from '../auth/money-roles.js';
 import { ownsProfile } from '../personal-profile.js';
-import type { LedgerStore, MembershipRole, Organization, PaymentRecord } from '../repositories/ports.js';
+import type { LedgerStore, MembershipRole, Organization, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
 import { roundHalfUpDiv, type VatTreatment } from '../vat.js';
 
 /**
@@ -244,13 +246,46 @@ export function isOwnProfile(organization: Pick<Organization, 'ownerUserId' | 'p
   return ownsProfile(organization, userId, role);
 }
 
+/** What the money rules read from the request: who owns the firm's money, and whether it is connected to Malafat. */
+export type FirmMoney = Pick<SessionAuth, 'writerOfRecord' | 'malafatConnected'>;
+
+/** MUT-2787: on a firm connected to Malafat the person's role decides who corrects money, whichever app made the record and whoever owns the money. */
+export function roleDecidesMoney(auth: FirmMoney): boolean {
+  return auth.writerOfRecord === 'MALAFAT' || auth.malafatConnected === true;
+}
+
+/** MUT-1894: a connected firm whose money MTB3A owns (the switch is on): its people also work Malafat's own charges here. */
+export function mtb3aOwnsFirmMoney(auth: FirmMoney): boolean {
+  return auth.malafatConnected === true && auth.writerOfRecord === null;
+}
+
+/**
+ * MUT-2786, MUT-2787: a charge a person may work on (pay, credit, write off): one a person recorded, and Malafat's
+ * installments and retainer charges on a firm whose money MTB3A owns. Everywhere else, a disconnected firm included,
+ * those stay out of a person's reach. The agreement behind them is never changed by it.
+ */
+export function isWorkableCharge(auth: FirmMoney, charge: Pick<ReceivableRecord, 'origin'>): boolean {
+  return charge.origin === 'ADJUSTMENT' || (mtb3aOwnsFirmMoney(auth) && (charge.origin === 'INSTALLMENT' || charge.origin === 'RETAINER_CHARGE'));
+}
+
+/** MUT-2684: while Malafat owns the firm's money, a Partner working in Malafat credits the charges Malafat posted, as its key did. */
+export function isMalafatsOwnCredit(auth: Pick<SessionAuth, 'writerOfRecord' | 'via'>, charge: Pick<ReceivableRecord, 'origin'>): boolean {
+  return auth.writerOfRecord === 'MALAFAT' && actsThroughMalafat(auth.via, true) && (charge.origin === 'INSTALLMENT' || charge.origin === 'RETAINER_CHARGE');
+}
+
+/** MUT-2786: whether the person applies money received to charges here: by role once MTB3A owns the firm's money, never while Malafat does, else the profile's owner. */
+export function mayRecordReceived(auth: Pick<SessionAuth, 'organization' | 'user' | 'membershipRole'> & FirmMoney): boolean {
+  if (auth.writerOfRecord === 'MALAFAT') return false;
+  return mayCorrectMoney(auth.organization, auth.user.id, auth.membershipRole, auth, 'received');
+}
+
 /**
  * MUT-712 (ADR-367): whether a person may correct (re-date, credit, reverse) a money record of `kind`. On a Malafat firm
  * the role decides, whichever app made the record (Partner Owed and Received, Bookkeeper Received); anywhere else it is
- * the owner rule of MUT-453 as before.
+ * the owner rule of MUT-453 as before. MUT-2787: a connected firm keeps the role rule once MTB3A owns its money.
  */
-export function mayCorrectMoney(organization: Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType' | 'memberSyncAt'>, userId: string, role: MembershipRole | null, writer: ProfileWriter, kind: IncomeKind): boolean {
-  if (writer === 'MALAFAT') return mayRecordMoney(role, kind);
+export function mayCorrectMoney(organization: Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType' | 'memberSyncAt'>, userId: string, role: MembershipRole | null, firm: FirmMoney, kind: IncomeKind): boolean {
+  if (roleDecidesMoney(firm)) return mayRecordMoney(role, kind);
   return isOwnProfile(organization, userId, role);
 }
 

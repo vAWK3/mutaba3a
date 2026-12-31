@@ -6,13 +6,14 @@ import { useAccountDrawers } from '../../shell/AccountDrawers';
 import { useLanguage } from '../../../lib/i18n/core';
 import { Button } from '../../../components/ui/Button';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
-import { ApiError, type BooksCheckLatest, type BooksCheckWindow, type Expense } from '../../api/client';
+import { ApiError, type BooksCheckFinding, type BooksCheckLatest, type BooksCheckWindow, type Expense } from '../../api/client';
 import { trackBooksCheck, trackPortal } from '../../analytics/portalAnalytics';
 import { profilePagePath } from '../../shell/youRoutes';
 import { Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { useWriteOffOn } from '../../data/writeOffQueries';
+import { booksCheckNext } from '../../data/booksCheckFollow';
 import { countBucket, daysBucket, groupsOf, kindCountsOf, pageStateOf, rowOf, ruleEvent, summaryOf, type Kind, type Row, type Side } from '../../data/booksCheckRules';
 import {
   isBooksCheckOff,
@@ -45,6 +46,7 @@ import { recordOf, recordParam, type BooksCheckSearch, type RecordRef } from './
 import { ReceiptReviewDrawer } from '../views/ReceiptReview';
 import { changedFieldsEvent, removedRow, removedLeftBucket } from './recordChanges';
 import { PairCard, type PairState } from './PairCard';
+import { SamePaymentCard } from './SamePaymentCard';
 import { useMe, useOptionalProfile } from '../../session/me';
 import { usePortalNav } from '../../session/features';
 import { BusinessDetailsDrawer } from '../../components/BusinessDetailsDrawer';
@@ -146,9 +148,10 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   );
   const [expanded, setExpanded] = useState<ReadonlySet<Kind>>(new Set());
   const allGroups = useMemo(() => groupsOf(findings, data.subjects, expanded), [findings, data.subjects, expanded]);
-  // R8 pairs are cards in their own section (layout A, no detail pane); every other group is the list beside the pane.
-  const groups = useMemo(() => allGroups.filter((g) => g.kind !== 'profiles'), [allGroups]);
+  // R8 and R27 pairs are cards in their own section (layout A, no detail pane); every other group is the list beside the pane.
+  const groups = useMemo(() => allGroups.filter((g) => g.kind !== 'profiles' && g.kind !== 'samepay'), [allGroups]);
   const pairRows = useMemo(() => allGroups.find((g) => g.kind === 'profiles')?.rows ?? [], [allGroups]);
+  const samePayments = useMemo(() => allGroups.find((g) => g.kind === 'samepay')?.rows ?? [], [allGroups]);
   const me = useMe();
   const thisName = me.profiles.find((p) => p.id === profileId)?.name ?? null;
   const [leavingPairs, setLeavingPairs] = useState<ReadonlyMap<string, { row: Row; index: number }>>(new Map());
@@ -189,8 +192,13 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
     return rows;
   }, [pairRows, leavingPairs]);
   const allRows = groups.flatMap((g) => g.rows);
-  // The detail pane shows the picked row, else the first one that needs the person, else the first.
-  const listed = allRows.find((r) => r.id === pickedId) ?? allRows.find((r) => !r.exact) ?? allRows[0] ?? null;
+  // The detail pane shows the picked row, else the one it showed (MUT-2818: followed over a new check's new ids, or the
+  // next one when that is solved), else the first one that needs the person, else the first.
+  const [shown, setShown] = useState<{ id: string; of: typeof findings; order: readonly BooksCheckFinding[] } | null>(null);
+  const keptId = shown ? booksCheckNext(shown.order, shown.id, allRows.map((r) => r.finding)) : null;
+  const listed = allRows.find((r) => r.id === pickedId) ?? allRows.find((r) => r.id === keptId) ?? allRows.find((r) => !r.exact) ?? allRows[0] ?? null;
+  // Noted during render, so the next report is read against the one on screen.
+  if (listed && (shown?.id !== listed.id || shown.of !== findings)) setShown({ id: listed.id, of: findings, order: allRows.map((r) => r.finding) });
   // MUT-2091: an R2 group with receipts taken out is drawn (and applied) without them.
   const selected = listed && removed[listed.id] ? removedRow(listed, removed[listed.id]!, data.subjects) : listed;
   const running = data.running || run.isPending;
@@ -292,6 +300,20 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
       },
     );
   };
+
+  /** MUT-2560: the two entries become the one the server says stays. */
+  const onKeepOne = (row: Row) =>
+    apply.mutate(
+      { finding: row.finding },
+      {
+        onSuccess: () => {
+          trackBooksCheck('books_check_finding_applied', { rule: ruleEvent(row.finding.rule), confidence: 'suggested' });
+          undoToast(t('hosted.lookalike.saved'), () => onUndoOne(row.finding.id));
+        },
+        // A document or a cheque since the check: the two can't be made one any more, which a new check says.
+        onError: (error) => (error instanceof ApiError && error.status === 409 && staleReasonOf(error) === null ? setChangedIds((current) => new Set(current).add(row.id)) : onRefusedPair(row, error)),
+      },
+    );
 
   /** 409 on a pair: records moved → «Changed since the check»; gone or done already → «No longer applies»; both offer Check again, never a half action. */
   const onRefusedPair = (row: Row, error: unknown) => {
@@ -697,6 +719,26 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
           />
         )}
       </div>
+      )}
+      {samePayments.length > 0 && (
+        <section className="hp-bc-group" aria-labelledby="hp-bc-samepay-title" data-kind="samepay">
+          <GroupTitle id="hp-bc-samepay-title" kind="samepay" count={samePayments.length} />
+          <ul className="hp-bc-pairs">
+            {samePayments.map((row) => (
+              <SamePaymentCard
+                key={row.id}
+                row={row}
+                state={shownChanged.has(row.id) ? 'changed' : stalePairs.has(row.id) || row.finding.status === 'STALE' ? 'stale' : 'open'}
+                canAct={canAct}
+                busy={(apply.isPending && apply.variables?.finding.id === row.id) || (dismiss.isPending && dismiss.variables?.id === row.id)}
+                readOnly={readOnly}
+                onKeep={() => onKeepOne(row)}
+                onIgnore={() => onDismiss(row)}
+                onRefresh={startCheck}
+              />
+            ))}
+          </ul>
+        </section>
       )}
       {shownPairs.length > 0 && (
         <section className="hp-bc-group" aria-labelledby="hp-bc-pairs-title" data-kind="profiles">

@@ -445,6 +445,13 @@ Wording draft in `landing.privacyPolicy.support` (en, ar; the website policy has
 
 ## server
 
+- [ ] **2026-12-31, MUT-2696 (API 1.673.0-mut2694, ADR-817): the person who asked a client for documents hears once that they arrived or were declined.** ⚠️ MIGRATION `20261231211000_mut2696_notification_kind` (widens `notification_events.kind` to 40, no rewrite): before the API, or the new row and its push are lost. No env var or flag; the moment `push.document_request_answered` can be switched off by the operator. The phone's catalog (1.25.0) and analytics (2.310.0) copies follow in the phone ticket.
+- [ ] **2026-12-31, MUT-2694 (API 1.673.0-mut2694, ADR-817): Waiting for you across clients says what an office's document requests need.** ⚠️ MIGRATION `20261231210000_mut2694_request_waiting` (additive: two nullable columns, filled for the files and declined requests already there; the running server ignores them). Migration first, then the API. No env var or flag.
+- [ ] **2026-12-31, MUT-2421 (API 1.670.0-mut2421, ADR-816): GBP, EGP, LBP and KWD, shipped off.** `more_currencies` (Terraform, `MORE_CURRENCIES`) is off: release server and web as usual, no migration.
+  - Before turning it on, in this order: (1) the phone build with MUT-2820 is out in both stores; (2) set `more_currencies = true` in `production.tfvars` and apply. The portal and the website follow the server, with no web release.
+  - Check: `curl -s https://app.mtb3a.com/v1/self-service` has `"newCurrencies":true`.
+  - Once a record carries one of the four, leave it on: off again refuses new writes but keeps the rows, which phones older than MUT-2820 can't show.
+
 - [ ] **2026-12-31, MUT-2791 (API 1.666.0-mut2791, ADR-813): contacts save before the business has its number.** ⚠️ MIGRATION `20261231150000_mut2791_held_contacts` (additive: three nullable columns on `organizations`; the running server ignores them). Order: migration (the release's migrate step), then the API, then the portal: the new portal calls `PUT /v1/business-brand/contacts`, and on an older API the first save of the contacts or of the invoicing details fails. No env var, flag or phone release. Rollback: the older API is fine with the columns there; what was held stays unread until the newer one is back.
 - [ ] **2026-12-31, MUT-2767 (API 1.665.0-mut2767, ADR-812): Waiting for you as sections, and rows marked together. ⚠️ ORDER: `make release server` first, then `make release web`.** No migration, no flag.
   - Why the server first: the new page reads `GET /v1/waiting/{source}` and marks with `POST /v1/expenses/needs-receipt/waive`. On an older server To issue, To attach and Needs receipt say "Can't reach MTB3A right now" and can't be worked from Waiting for you; the other sections, and the lists under Income and Expenses, work.
@@ -1631,7 +1638,7 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
   - **Off again:** `client_answers = false`. With one office that is the only way: Terraform refuses `client_answers = true` with an empty list. What clients already sent stays with the office.
   - Going back to an API before 1.660.0 turns it off as well; MUT-2740's own notes on going back apply.
   - The portal says nothing of requests yet: its bell, dot and Waiting for you leave them out, because no page reads `?asked=`. MUT-2690 brings the page and puts them back (`clientNotices` in `notifications/context.ts`, `clientRequests` in `routes/waiting.ts`).
-- [ ] **MUT-2812, MUT-2813, MUT-2634 (API 1.667.0-mut2813): firms on Malafat pay for MTB3A, an unpaid business is read-only, people aren't counted.** No migration. `MALAFAT_PAYS` (`malafat_pays`) ships **false**: with it off a connected firm has exactly what it has today. MUT-2813 and MUT-2634 have no switch: they start with the deploy.
+- [ ] **MUT-2812, MUT-2813, MUT-2634 (API 1.677.0-mut2813): firms on Malafat pay for MTB3A, an unpaid business is read-only, people aren't counted.** No migration. `MALAFAT_PAYS` (`malafat_pays`) ships **false**: with it off a connected firm has exactly what it has today. MUT-2813 and MUT-2634 have no switch: they start with the deploy.
   ⚠️ ONE ORDER, each step on Basel's command. **Steps 1 to 4 come before Malafat's `SUITE_MONEY`**, or connected firms lose their money screens.
   1. `make release server` with `malafat_pays` false.
   2. The dry run, from `server/`: `npm run billing:malafat-grants`. It prints counts only. `different` must be 0.

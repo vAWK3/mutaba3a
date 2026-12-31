@@ -21,6 +21,7 @@ import { StateConflict } from '../repositories/memory.js';
 import type { LedgerStore, SignupConsent, UserLocale, UserRecord, WantedPlan } from '../repositories/ports.js';
 import { CURRENT_TERMS, type CurrentTerms } from '../legal.js';
 import { staleTerms } from '../terms-acceptance.js';
+import { MORE_CURRENCIES_ON } from '../money.js';
 import { AccountRecoveryRequestSchema, DeviceSignInCodeRequestSchema, ErrorEnvelopeSchema, SelfServiceAcceptedSchema, SelfServiceDoorsSchema, SignInCodeRequestSchema, SignupRequestSchema } from '../schemas.js';
 import { DEVICE_SIGNUP_POLICY, deviceSignupLinkDigest, generateSignInCode, mailsSignInCode, SIGN_IN_CODE_POLICY, signInCodeDigest } from '../auth/sign-in-code.js';
 import { signInLinkOf } from './account-setup.js';
@@ -236,7 +237,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       // MUT-2598: with sign-up only through Barmajiyat, the door is open when that sign-up is (no mail needed).
       const barmajiyatOnly = options.barmajiyatOnly ?? false;
       const signup = options.signupEnabled && (barmajiyatOnly ? (options.barmajiyatSignIn ?? false) : mails);
-      return c.json({ signup, ...(barmajiyatOnly ? { barmajiyatSignupOnly: true } : {}), recovery: mails && (options.mailHealth ? await options.mailHealth.healthy() : true), malafatSignIn: options.malafatSignIn ?? false, barmajiyatSignIn: options.barmajiyatSignIn ?? false, ...(options.barmajiyatSignIn && options.barmajiyatPasskeyDoor ? { barmajiyatPasskeyDoor: await options.barmajiyatPasskeyDoor() } : {}), barmajiyatLinkCode: options.barmajiyatLinkCode ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false, deviceSignupCaptcha: deviceSignup && Boolean(options.deviceSignupCaptcha), emailReceipts: options.emailReceipts ?? false, booksCheck: options.booksCheck ?? false, support: options.support ?? false, emailFirstSignIn: options.emailFirstSignIn ?? false }, 200);
+      return c.json({ signup, ...(barmajiyatOnly ? { barmajiyatSignupOnly: true } : {}), recovery: mails && (options.mailHealth ? await options.mailHealth.healthy() : true), malafatSignIn: options.malafatSignIn ?? false, barmajiyatSignIn: options.barmajiyatSignIn ?? false, ...(options.barmajiyatSignIn && options.barmajiyatPasskeyDoor ? { barmajiyatPasskeyDoor: await options.barmajiyatPasskeyDoor() } : {}), barmajiyatLinkCode: options.barmajiyatLinkCode ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false, deviceSignupCaptcha: deviceSignup && Boolean(options.deviceSignupCaptcha), emailReceipts: options.emailReceipts ?? false, booksCheck: options.booksCheck ?? false, support: options.support ?? false, emailFirstSignIn: options.emailFirstSignIn ?? false, ...(MORE_CURRENCIES_ON ? { newCurrencies: true as const } : {}) }, 200);
     },
   );
 

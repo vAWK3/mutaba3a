@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { HostedProfile, Payment, Receivable } from '../../api/client';
 import { bookkeeperMoney, partnerMoney, profile } from '../../__tests__/harness';
 import { payment, receivable } from '../../pages/__tests__/fixtures';
-import { canAddClient, canCreditOwed, canOpenOwed, canOpenPayment, canRedateOwed, canRedatePayment, canReversePayment, incomeAffordancesFor, isSettleable, isCancelledOwed, cancelledRest, redateAffordancesFor } from '../incomeAffordances';
+import { canAddClient, canCreditOwed, canOpenOwed, canOpenPayment, canRedateOwed, canRedatePayment, canReversePayment, incomeAffordancesFor, isSettleable, isCancelledOwed, cancelledRest, canWriteOff, redateAffordancesFor } from '../incomeAffordances';
 
 const PERSONAL_RULES = { received: true, owed: true, customer: 'optional' } as const;
 const MALAFAT_RULES = { received: true, owed: false, customer: 'linked-required' } as const;
@@ -211,5 +211,46 @@ describe('corrections (MUT-453)', () => {
     expect(rest({ paid: '1170.00', credited: '0.00' })).toBeNull();
     expect(rest({ paid: '500.00', credited: '300.00', status: 'PARTIALLY_PAID', outstanding: '370.00' })).toBeNull();
     expect(rest({ paid: '870.00', credited: '300.00', writtenOff: { at: '2026-11-01T00:00:00Z' } as never })).toBeNull();
+  });
+});
+
+describe('a Malafat firm whose money MTB3A owns (MUT-2786, ADR-815)', () => {
+  const firm = { writerOfRecord: null, managedInMalafat: true, moneyInMtb3a: true, access: { ...PERSONAL_ACCESS }, income: { ...PERSONAL_RULES } } as const;
+  const partner = profile({ ...firm, owned: true, role: 'OWNER' });
+  const bookkeeper = profile({ ...firm, owned: false, role: 'BOOKKEEPER' });
+  const installment = { ...receivable('r1', 'c1', 'p1', '100.00', 'DUE'), origin: 'INSTALLMENT', capturedByUserId: null } as Receivable;
+  const owed = { ...installment, origin: 'ADJUSTMENT', capturedByUserId: 'u-other' } as Receivable;
+
+  it('pays an installment or a retainer charge, and only here', () => {
+    expect(isSettleable(installment, partner)).toBe(true);
+    expect(isSettleable({ ...installment, origin: 'RETAINER_CHARGE' } as Receivable, bookkeeper)).toBe(true);
+    expect(isSettleable({ ...installment, status: 'PAID' } as Receivable, partner)).toBe(false);
+    expect(isSettleable(installment, profile({ ...partnerMoney }))).toBe(false);
+    expect(isSettleable(installment, personal())).toBe(false);
+  });
+
+  it('a partner credits and writes it off; a bookkeeper only opens it to record its payment', () => {
+    expect(canCreditOwed(partner, installment)).toBe(true);
+    expect(canCreditOwed(bookkeeper, installment)).toBe(false);
+    expect(canWriteOff(partner)).toBe(true);
+    expect(canWriteOff(bookkeeper)).toBe(false);
+    expect(canOpenOwed(bookkeeper, installment, 'u-me')).toBe(true);
+    expect(canOpenOwed(bookkeeper, { ...installment, status: 'PAID' } as Receivable, 'u-me')).toBe(false);
+  });
+
+  it('its date is its agreement’s; an Owed is a partner’s to re-date, a bookkeeper’s only when they recorded it', () => {
+    expect(canRedateOwed(partner, installment, 'u-me')).toBe(false);
+    expect(canRedateOwed(partner, owed, 'u-me')).toBe(true);
+    expect(canRedateOwed(bookkeeper, owed, 'u-me')).toBe(false);
+    expect(canRedateOwed(bookkeeper, { ...owed, capturedByUserId: 'u-me' } as Receivable, 'u-me')).toBe(true);
+  });
+
+  it('both re-date and reverse a payment Malafat made', () => {
+    const theirs = payment('p9', 'c1', { origin: 'integration', capturedBy: null }) as Payment;
+    for (const who of [partner, bookkeeper]) {
+      expect(canReversePayment(who, theirs)).toBe(true);
+      expect(canRedatePayment(who, theirs, 'u-me')).toBe(true);
+      expect(canOpenPayment(who, theirs, 'u-me')).toBe(true);
+    }
   });
 });

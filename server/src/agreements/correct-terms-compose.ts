@@ -75,6 +75,7 @@ export async function composeCorrection(store: LedgerStore, organization: Organi
     const prior = credits.get(r?.id ?? '') ?? [];
     return {
       ...i,
+      billedDueDate: r?.dueDate ?? null,
       receivable: r ? { ...r, priorCredit: { amountMinor: sum(prior.map((c) => c.amountMinor)), netMinor: sum(prior.map((c) => c.netMinor)), vatMinor: sum(prior.map((c) => c.vatMinor)) } } : null,
     };
   });
@@ -203,7 +204,7 @@ export function correctionView(c: ComposedTermsCorrection, agreement: AgreementR
       const o = [...c.old].sort((a, b) => a.position - b.position)[k];
       const l = c.plan.lines[k];
       const r = o?.receivable ? receivableOf.get(o.receivable.id) : undefined;
-      const view = o ? installmentView(record.get(o.id)!, agreement, today, r ? { paidMinor: r.paidMinor, creditedMinor: r.creditedMinor } : undefined) : null;
+      const view = o ? installmentView(record.get(o.id)!, agreement, today, r ? { paidMinor: r.paidMinor, creditedMinor: r.creditedMinor, dueDate: r.dueDate } : undefined) : null;
       return {
         before: o ? { id: o.id, position: o.position, label: o.label, amount: money(o.amountMinor), net: money(o.netMinor), vat: money(o.vatMinor), gross: money(o.grossMinor), trigger: trigger(o.triggerType, o.triggerDate), dueDate: view!.dueDate, status: view!.status, receivableId: o.receivable?.id ?? null, receivableNumber: o.receivable?.number ?? null, postingDate: o.receivable?.postingDate ?? null } : null,
         after: l ? { label: l.scheduled.label, amount: money(l.scheduled.amountMinor), net: money(l.scheduled.netMinor), vat: money(l.scheduled.vatMinor), gross: money(l.scheduled.grossMinor), vatTreatment: l.scheduled.vatTreatment, trigger: trigger(l.scheduled.trigger.type, l.scheduled.trigger.date), dueDate: l.dueDate, postingDate: l.post?.postingDate ?? null } : null,

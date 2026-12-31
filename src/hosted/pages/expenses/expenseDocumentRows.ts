@@ -20,7 +20,10 @@ export function documentKindOf(documents: ReadonlyArray<{ kind: DocumentKind | n
   return KIND_ORDER.find((k) => kinds.includes(k)) ?? null;
 }
 
-/** MUT-2387: what a row with no document at all says, shown only while "Show without document" is on. */
+/**
+ * MUT-2387: what a row with no document at all says, shown only while "Show without document" is on. MUT-2822: a rejected
+ * expense says Rejected in place of Paid, always.
+ */
 export type ExpenseMark = 'NEEDS_RECEIPT' | 'WITHOUT_RECEIPT' | 'REJECTED';
 
 export interface DocumentRow {
@@ -80,19 +83,21 @@ export function billRow(bill: Bill): DocumentRow {
   };
 }
 
-function expenseMark(expense: ExpenseListItem): ExpenseMark | null {
-  if (!expense.backing || expense.backing.documents.length > 0) return null;
+const hasNoDocument = (expense: ExpenseListItem) => expense.backing !== undefined && expense.backing.documents.length === 0;
+
+function expenseMark(expense: ExpenseListItem, marks: boolean): ExpenseMark | null {
   if (expense.approval === 'REJECTED') return 'REJECTED';
-  return expense.backing.awaiting ?? null;
+  return marks && hasNoDocument(expense) ? (expense.backing?.awaiting ?? null) : null;
 }
 
 export function expenseRow(expense: ExpenseListItem, marks = false): DocumentRow {
   const backed = expense.backing;
-  const mark = marks ? expenseMark(expense) : null;
-  // A row with no document is named by what the money was for; there is no document to name.
-  const named = mark ? (expense.title?.trim() ?? '') : '';
+  const mark = expenseMark(expense, marks);
+  // While the marks are on, a row with no document is named by what the money was for; there is no document to name.
+  const named = mark !== null && marks && hasNoDocument(expense);
   return {
-    ...(mark ? { mark, name: named || '—' } : {}),
+    ...(mark ? { mark } : {}),
+    ...(named ? { name: expense.title?.trim() || '—' } : {}),
     key: `expense-${expense.id}`,
     source: 'expense',
     id: expense.id,
@@ -102,7 +107,7 @@ export function expenseRow(expense: ExpenseListItem, marks = false): DocumentRow
     kind: documentKindOf(backed?.documents) ?? expense.firstReceipt?.kind ?? null,
     number: null,
     supplier: expense.vendor ?? '—',
-    whatFor: mark ? null : (expense.title ?? null),
+    whatFor: named ? null : (expense.title ?? null),
     date: expense.occurredOn,
     due: null,
     state: 'PAID',

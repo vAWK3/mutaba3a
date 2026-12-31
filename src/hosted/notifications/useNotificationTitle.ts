@@ -38,6 +38,8 @@ export function useNotificationTitle(): (item: NotificationItem) => string {
     // period_ready goes to the accountant: the client is the row's profile (Basel's line, 2026-12-16)
     // MUT-2575: the client and the month (the subject, YYYY-MM)
     if (item.reminderKind === 'payroll_hours_filed') return t('hosted.notifications.reminder.payroll_hours_filed', { client: isolate(item.profileName ?? ''), month: item.subject ? formatMonth(item.subject, language) : '' });
+    // MUT-2696: the client and how it was answered, in the push's words
+    if (item.reminderKind === 'document_request_answered') return t(`hosted.notifications.reminder.document_request_${item.answer === 'DECLINED' ? 'declined' : 'arrived'}`, { client: isolate(item.profileName ?? '') });
     if (isReminderKind(item.reminderKind)) return t(`hosted.notifications.reminder.${item.reminderKind}`, { accountant, quote: accountant, client: isolate(item.profileName ?? '') });
     return '';
   };

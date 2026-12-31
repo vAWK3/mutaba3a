@@ -768,6 +768,12 @@ variable "payments_open" {
   default     = false
 }
 
+variable "more_currencies" {
+  description = "MUT-2421 (ADR-816): sets MORE_CURRENCIES=true: GBP, EGP, LBP and KWD are accepted and offered. false (default) = they are refused like any unknown code. Turn on only after the phone build with MUT-2820 is out in both stores, and leave it on once records carry the codes (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "accountant_provisioning" {
   description = "MUT-764..767 (ADR-292, 294, 295, 300): sets ACCOUNTANT_PROVISIONING=true: an operator-approved accountant creates a customer's account (POST /v1/accountant/customers), with the claim code, fresh links, the activation Checkout (also needs plan_checkout) and the daily unclaimed-sweep job (reminders, removal at 60 days). false (default) = those routes answer 404 and no sweep job exists; the operator can still approve an accountant ahead. Turn on only after the portal desk and claim page are live, TD-361 is settled in Stripe test mode and the restricted key allows Customers search (docs/operations/before-release.md, Switch rollout stage 5)."
   type        = bool

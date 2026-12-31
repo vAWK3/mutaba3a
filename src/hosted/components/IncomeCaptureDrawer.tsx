@@ -2,9 +2,10 @@ import { offeredCurrencies } from '../data/currencyChoice';
 import { issuableCurrency, useIssuingRules } from '../data/issuingRules';
 import { ownEntryTypes } from '../data/issueFirst';
 import { useMattersOn } from '../session/mattersOn';
-import { ChevronIcon } from '../../components/icons/generated';
+import { ChevronIcon, SuccessIcon } from '../../components/icons/generated';
 import { markQuickEntrySaved } from '../analytics/quickEntryAnalytics';
 import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -27,7 +28,7 @@ import { noteFixOpened } from '../data/malafatReturn';
 import type { SetupStep } from '../pages/invoicing/setupSteps';
 import { useAttemptKey } from '../data/attemptKey';
 import { canAddClient, incomeAffordancesFor, type IncomeKind } from '../data/incomeAffordances';
-import { isMalafatMoney } from '../data/profileRules';
+import { isMalafatMoney, worksItsMoneyInMtb3a } from '../data/profileRules';
 import { mayManageAccounts, methodTakesAccount } from '../data/paymentAccountRules';
 import { useIncomeMethods } from '../data/incomeMethods';
 import { useCreateChequeBundle } from '../data/chequeQueries';
@@ -40,12 +41,16 @@ import { ChequePays } from './cheques/ChequePays';
 import { bundleOfferStart, bundleReceiptStart } from './cheques/bundleReceipt';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
 import { chequeReasonKey, chequesTotal, draftErrors, hasErrors, toBundleRequest, toChequeInput, type ChequeDraft } from './cheques/chequeForm';
-import { apiErrorReason, ApiError } from '../api/client';
+import { api, apiErrorReason, ApiError, type LookalikePayment, type LookalikesQuery, type SettleBatchRequest } from '../api/client';
 import { PaymentAccountLine } from './paymentAccounts/PaymentAccountLine';
-import { useCreateIncome } from '../data/incomeQueries';
+import { invalidateIncome, useCreateIncome, useSettleBatch } from '../data/incomeQueries';
 import { useCustomerDirectory, useProjectDirectory } from '../data/queries';
 import { matterLineOf } from '../data/matterLine';
 import { formatDecimal } from '../format/DecimalAmount';
+import { IncomePays } from './IncomePays';
+import { toMinor } from './settleRows';
+import { useIncomePays } from './useIncomePays';
+import { LookalikeQuestion } from './LookalikeQuestion';
 import { useHeldCreate } from './SaveMoment/useHeldCreate';
 import { formatDay, moneyDateCeiling, todayInZone } from '../format/dates';
 import { ClientPicker } from './ClientPicker';
@@ -205,7 +210,11 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
   const detailsOpen = hiddenError || (detailsToggled ?? false);
   // MUT-712: on a Malafat firm Owed names a matter (which brings the client), and Received may name no client (saved unsorted).
   const matterFirst = kind === 'owed' && owedNeedsMatter;
-  const clientRequired = (kind === 'owed' && !owedNeedsMatter) || customerRule === 'linked-required';
+  // MUT-1894 (step 6): on a Malafat firm whose money MTB3A owns, money received names its client; none is an explicit Skip.
+  const firmReceived = kind === 'received' && worksItsMoneyInMtb3a(profile);
+  const [skipped, setSkipped] = useState(false);
+  const privateSale = firmReceived && skipped && !customerId;
+  const clientRequired = (kind === 'owed' && !owedNeedsMatter) || customerRule === 'linked-required' || firmReceived;
 
   const errorText = (field: keyof IncomeFormValues): string | null => {
     const message = formState.errors[field]?.message;
@@ -219,6 +228,23 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
 
   const vatRate = profile.income.owedVatRateBasisPoints ?? null;
   const typedAmount = parseIncomeAmount(amount, currency);
+  const covers = useIncomePays(profile, { on: firmReceived && !chequeMode, customerId, currency, amountMinor: typedAmount.kind === 'ok' ? typedAmount.minor : 0, today });
+  const settleFirm = useSettleBatch(profile.id);
+  const overPays = covers.selectedIds.size > 0 && covers.allocation.excessMinor > 0;
+  const paysError = overPays ? t('hosted.settleClient.live.over', { excess: isolateAmount(formatDecimal(minorToDecimal(covers.allocation.excessMinor, currency), currency, language)) }) : null;
+  // MUT-2560: what may be the same money, asked once for these values; any change to them asks again.
+  const queryClient = useQueryClient();
+  const [asking, setAsking] = useState<{ key: string; items: LookalikePayment[] } | null>(null);
+  const [joining, setJoining] = useState(false);
+  const lookalikeQuery: LookalikesQuery = {
+    amount: typedAmount.kind === 'ok' ? typedAmount.canonical : '',
+    currency,
+    receivedOn: occurredOn,
+    ...(customerId ? { customerId } : {}),
+    ...(chequeMode && drafts.length === 1 && drafts[0]!.number.trim() ? { chequeNumber: drafts[0]!.number.trim() } : {}),
+  };
+  const lookalikeKey = JSON.stringify(lookalikeQuery);
+  const question = firmReceived && asking?.key === lookalikeKey ? asking.items : null;
   const vatPreview =
     kind === 'owed' && vatAsked !== null && vatRate !== null && typedAmount.kind === 'ok'
       ? (() => {
@@ -246,6 +272,74 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
   };
 
   const saveFailure = useSaveFailure();
+
+  /** MUT-2786: the amount pays entries, so it is Record payment's own request: one payment, one allocation for each. */
+  const saveAgainstEntries = async (values: IncomeFormValues, entered: { paymentAccountId?: string | null }) => {
+    const request: SettleBatchRequest = {
+      customerId: values.customerId,
+      currency: values.currency,
+      allocations: covers.allocation.allocations.map((a) => ({ receivableId: a.receivableId, amount: minorToDecimal(a.amountMinor, values.currency) })),
+      paidAt: values.occurredOn,
+      method: values.method,
+      ...(entered.paymentAccountId ? { paymentAccountId: entered.paymentAccountId } : {}),
+      ...(values.notes.trim() ? { notes: values.notes.trim() } : {}),
+      // This form asks nothing about a document, so none is issued unasked; the next step offers it.
+      issue: false,
+      offerAfterSaving: issueAfterSave.offer,
+    };
+    const idempotencyKey = attempt.keyFor(request);
+    const held = await holdCreate({
+      kind: 'income',
+      amount: formatDecimal(amount, values.currency, language),
+      profileName: profile.name,
+      profileId: profile.id,
+      firm: profile.firm === true,
+      send: () => settleFirm.mutateAsync({ body: request, idempotencyKey }),
+    });
+    if (held.outcome === 'undone') return;
+    attempt.succeeded();
+    markQuickEntrySaved();
+    const { payment, receivables, next } = held.value;
+    void trackPortal('payment_recorded', { currency: values.currency, entries: receivables.length, surface: 'portal' });
+    const saved = tp('hosted.settleClient.saved', receivables.length, { amount: isolateAmount(formatDecimal(payment.amount, values.currency, language)) });
+    if (nextStepCardKind(next)) {
+      const preference = customers.data?.get(values.customerId)?.documentsPreference ?? issueAfterSave.defaultPreference;
+      return setOutcome({ saved, next: next!, path: receivables.length > 1 ? 'settle_many' : 'settle', currency: values.currency, preference, onDone: onClose, payment: { id: payment.id, customerId: values.customerId } });
+    }
+    showToast(saved, { tone: 'info', icon: <SaveFeedbackIcon preset={saveFeedbackPreset(profile)} /> });
+    onClose();
+  };
+
+  /** MUT-2560: the same money: nothing is saved twice; the entry gains the client it was missing. */
+  const keepRecorded = async (item: LookalikePayment) => {
+    if (joining) return;
+    // Only what that payment has left: it may be the net of the amount typed, or have paid something already.
+    let left = toMinor(item.unallocated, currency);
+    const allocations = covers.allocation.allocations.flatMap((a) => {
+      const amountMinor = Math.min(a.amountMinor, left);
+      left -= amountMinor;
+      return amountMinor > 0 ? [{ receivableId: a.receivableId, amount: minorToDecimal(amountMinor, currency) }] : [];
+    });
+    const applying = { allocations, issue: false };
+    setJoining(true);
+    try {
+      if (!item.customer && customerId) {
+        await api.linkPaymentClient(profile.id, item.id, customerId, String(item.version));
+        // Kept, so trying again after a failure below doesn't link it twice.
+        const customer = { id: customerId, name: customers.data?.get(customerId)?.name ?? '' };
+        setAsking((now) => now && { ...now, items: now.items.map((i) => (i.id === item.id ? { ...i, customer } : i)) });
+      }
+      // The entries ticked here are what that money paid, so it is put on them instead of being saved again.
+      if (allocations.length > 0) await api.applyPayment(profile.id, item.id, applying, attempt.keyFor({ ...applying, paymentId: item.id }));
+      invalidateIncome(queryClient, profile.id);
+      showToast(t('hosted.lookalike.saved'), { tone: 'info' });
+      onClose();
+    } catch (error) {
+      if (!saveFailure.capture(error)) showToast(refusalText(mapIncomeError(error, 'received').toast ?? 'hosted.income.errors.saveFailed'));
+    } finally {
+      setJoining(false);
+    }
+  };
   const onSubmit = async (values: IncomeFormValues) => {
     // A pending save keeps Save focusable (aria-disabled): disabling a focused button blurs it in
     // Chromium, and the drawer could then not hand focus back (review #3).
@@ -257,7 +351,17 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
       if (!chequesValid) return;
       if (drafts.length > 1 && !values.customerId) return setError('customerId', { type: 'validate', message: 'hosted.income.errors.clientRequired' });
     }
+    if (firmReceived && !values.customerId && !skipped) return setError('customerId', { type: 'validate', message: 'hosted.income.errors.clientRequired' });
+    if (overPays) return;
     saving.current = true;
+    if (firmReceived && !question && !(chequeMode && drafts.length > 1)) {
+      // Only a question: when it can't be asked, the entry saves as it always did.
+      const found = await api.lookalikes(profile.id, lookalikeQuery).catch(() => null);
+      if (found && found.items.length > 0) {
+        saving.current = false;
+        return setAsking({ key: lookalikeKey, items: found.items });
+      }
+    }
     saveFailure.clear();
     setClosedMonth(null);
     const single = chequeMode && drafts.length === 1 && !paysId;
@@ -266,8 +370,10 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
       ...(single ? { cheque: toChequeInput(drafts[0]!) } : {}),
       ...(values.kind === 'received' && methodTakesAccount(values.method) && accountId ? { paymentAccountId: accountId } : {}),
       ...(values.kind === 'received' ? { offerAfterSaving: issueAfterSave.offer } : {}),
+      ...(privateSale ? { skipCustomer: true } : {}),
     };
     try {
+      if (firmReceived && covers.allocation.allocations.length > 0) return await saveAgainstEntries(values, body);
       if (chequeMode && (drafts.length > 1 || paysId)) {
         const request = toBundleRequest(drafts, values.currency, values.customerId, values.occurredOn, paysId ? [paysId] : []);
         const idempotencyKey = attempt.keyFor(request);
@@ -476,8 +582,8 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
             <Button type="button" variant="secondary" onClick={onClose}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit" form={FORM_ID} aria-disabled={create.isPending || picks.pending || undefined}>
-              {create.isPending ? t('common.saving') : t('hosted.income.save')}
+            <Button type="submit" form={FORM_ID} aria-disabled={create.isPending || settleFirm.isPending || joining || picks.pending || undefined}>
+              {create.isPending || settleFirm.isPending ? t('common.saving') : t(question ? 'hosted.lookalike.different' : 'hosted.income.save')}
             </Button>
           </div>
         </>
@@ -486,6 +592,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
       {outcome ? <NextStepResult profileId={profile.id} outcome={outcome} /> : (
       <form id={FORM_ID} onSubmit={picks.guard(handleSubmit(onSubmit))} noValidate>
         {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
+        {question && <LookalikeQuestion items={question} busy={joining} onSame={(item) => void keepRecorded(item)} />}
           {kinds.length > 1 && (
             <div className="form-group">
               <span className="form-label" id="hosted-income-kind-label">
@@ -549,17 +656,41 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
             <label className="form-label" htmlFor="hosted-income-client">
               {t(clientRequired ? 'hosted.income.client' : 'hosted.income.clientOptional')}
             </label>
-            <Controller
-              name="customerId"
-              control={control}
-              render={({ field }) => (
-                <ClientPicker id="hosted-income-client" profileId={profile.id} value={field.value} onChange={field.onChange} placeholder={t('hosted.income.clientPlaceholder')} canCreate={canAddClient(profile, writable)} flashSignal={clientFlash} onCreatingChange={picks.track} />
-              )}
-            />
+            {privateSale ? (
+              <button type="button" id="hosted-income-client" className="hp-issue-private-sale press" aria-pressed="true" onClick={() => setSkipped(false)} data-testid="income-private-sale">
+                <SuccessIcon size={16} />
+                <span>{t('hosted.customerFirst.privateSale')}</span>
+              </button>
+            ) : (
+              <Controller
+                name="customerId"
+                control={control}
+                render={({ field }) => (
+                  <ClientPicker id="hosted-income-client" profileId={profile.id} value={field.value} onChange={field.onChange} placeholder={t('hosted.income.clientPlaceholder')} canCreate={canAddClient(profile, writable)} flashSignal={clientFlash} onCreatingChange={picks.track} />
+                )}
+              />
+            )}
             {fieldError('customerId')}
+            {firmReceived && !customerId && !skipped && (
+              <div className="hp-issue-skip">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setSkipped(true);
+                    form.clearErrors('customerId');
+                  }}
+                  data-testid="income-skip-client"
+                >
+                  {t('hosted.customerFirst.skip')}
+                </Button>
+              </div>
+            )}
             {isMalafatMoney(profile) && <p className="form-hint">{t(kind === 'received' ? 'hosted.income.clientInMalafatReceived' : 'hosted.income.clientInMalafat')}</p>}
           </div>
           {matterFirst && matterField}
+          <IncomePays profile={profile} pays={covers} currency={currency} error={paysError} />
 
           {kind === 'owed' && (
             <div className="form-group">

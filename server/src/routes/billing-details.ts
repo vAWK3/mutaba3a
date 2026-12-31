@@ -1,6 +1,7 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { AppEnv } from '../auth/middleware.js';
 import type { BillingDetailsInput, BillingDetailsRecord } from '../billing-details/records.js';
+import { countryLocked } from '../business-identity/country.js';
 import { isCountryCode } from '../countries.js';
 import { ApiError } from '../errors.js';
 import { assertLive, CORE_LIVE } from '../issuing/jurisdictions.js';
@@ -50,9 +51,13 @@ const serialize = (r: BillingDetailsRecord | null): z.infer<typeof BillingDetail
  * What a client sent, as it is stored; the country is checked here, never defaulted. While core issuing is off (`live`
  * lacks CORE), a country with no rules of its own is refused: a business confirmed there could issue nothing.
  */
+export function assertCountryUsable(country: string, live: readonly string[]): void {
+  if (!isCountryCode(country)) throw new ApiError('VALIDATION_FAILED', 'Not a country code (ISO 3166-1, two letters)', { field: 'country', reason: 'COUNTRY_INVALID' });
+  if (!live.includes(CORE_LIVE) && !hasPack(country)) assertLive(live, country);
+}
+
 export function billingDetailsOf(body: z.infer<typeof SaveBillingDetailsRequestSchema>, live: readonly string[]): BillingDetailsInput {
-  if (!isCountryCode(body.country)) throw new ApiError('VALIDATION_FAILED', 'Not a country code (ISO 3166-1, two letters)', { field: 'country', reason: 'COUNTRY_INVALID' });
-  if (!live.includes(CORE_LIVE) && !hasPack(body.country)) assertLive(live, body.country);
+  assertCountryUsable(body.country, live);
   return { legalName: body.legalName, addressLine1: body.line1, city: body.city, postalCode: body.postalCode ?? null, country: body.country, taxNumber: body.taxNumber ?? null };
 }
 
@@ -106,7 +111,7 @@ export function billingDetailsRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const before = await store.billingDetails.get(organization.id);
       const result = await store.billingDetails.save({ organizationId: organization.id, details, expectedVersion: expectedVersionOf(c) ?? 0, userId, at: c.get('now')() });
       if (result.kind === 'stale') throw new ApiError('CONFLICT', 'The billing details changed since they were read', { reason: 'VERSION_MISMATCH', currentVersion: result.record?.version ?? 0 });
-      if (result.kind === 'country_locked') throw new ApiError('CONFLICT', 'The country cannot be changed after the first document', { reason: 'COUNTRY_LOCKED', field: 'country' });
+      if (result.kind === 'country_locked') throw countryLocked();
       const fields = FIELDS.filter((f) => (before?.[f] ?? null) !== details[f]);
       await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: userId, action: 'billing_details.confirmed', entityType: 'billing_details', entityId: organization.id, metadata: { fields, country: details.country }, requestId: c.get('requestId') });
       return c.json(serialize(result.record), 200);

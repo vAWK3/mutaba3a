@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { isSupportedCurrency, SUPPORTED_CURRENCIES, type Currency } from '../money.js';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -118,7 +119,7 @@ function confirmRequestKey(c: Context<AppEnv>): string | null {
   return key ? createHash('sha256').update(`${claimKeyFor(c.get('auth'), key)}\nstatement-confirm`).digest('hex') : null;
 }
 
-const MoneySchema = z.object({ amountMinor: z.string().regex(/^\d+$/), currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']) });
+const MoneySchema = z.object({ amountMinor: z.string().regex(/^\d+$/), currency: z.enum(SUPPORTED_CURRENCIES) });
 
 const CHOICES = ['EXPENSE', 'INCOME', 'LINK', 'SKIP'] as const;
 const EntryLinkSchema = z
@@ -202,7 +203,7 @@ const UndecidedRowSchema = z
     date: z.string().openapi({ format: 'date' }),
     description: z.string(),
     amountMinor: z.string().regex(/^\d+$/).openapi({ description: 'Unsigned, in minor units of `currency`: the reader could not tell money in from money out.' }),
-    currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']),
+    currency: z.enum(SUPPORTED_CURRENCIES),
     rowKey: z.string(),
     ...RowDecisionSchema,
   })
@@ -215,7 +216,7 @@ const StatementTransactionSchema = z
     description: z.string(),
     category: z.string().nullable(),
     amountMinor: z.string().regex(/^-?\d+$/).openapi({ description: 'Signed, in minor units of `currency`: negative is money out, positive money in.' }),
-    currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']),
+    currency: z.enum(SUPPORTED_CURRENCIES),
     original: MoneySchema.nullable().openapi({ description: 'What was spent before it was charged: a purchase in another currency, or an instalment purchase’s full price.' }),
     installment: z.object({ number: z.number().int(), of: z.number().int() }).nullable(),
     balanceMinor: z.string().regex(/^-?\d+$/).nullable(),
@@ -239,7 +240,7 @@ const StatementSummaryFields = {
   periodFrom: z.string().nullable().openapi({ format: 'date', description: 'The first transaction date, once DONE. Since 1.379.0-mut1495.' }),
   periodTo: z.string().nullable().openapi({ format: 'date', description: 'The last transaction date, once DONE.' }),
   total: z.string().regex(/^-?\d+$/).nullable().openapi({ description: 'The signed sum of the rows in `currency`, in minor units (negative: net money out); rows in another currency are not in it. Null until DONE or with no rows.' }),
-  currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']).nullable().openapi({ description: 'The currency `total` is in.' }),
+  currency: z.enum(SUPPORTED_CURRENCIES).nullable().openapi({ description: 'The currency `total` is in.' }),
   hasFile: z.boolean().openapi({ description: 'The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.379.0-mut1495 (its file went at Confirm).' }),
 };
 
@@ -260,11 +261,11 @@ const StatementReadSchema = z
         kind: z.enum(['card', 'bank', 'unknown']),
         accountTail: z.string().nullable().openapi({ description: 'The last four digits of the card or account; never more.' }),
         statementDate: z.string().nullable(),
-        currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']).nullable(),
+        currency: z.enum(SUPPORTED_CURRENCIES).nullable(),
         transactions: z.array(StatementTransactionSchema),
         unreadable: z.array(UnreadableRowSchema),
         undecided: z.array(UndecidedRowSchema).openapi({ description: 'MUT-792: rows whose date and amount were read but whose sign was not (amends ADR-362 d5). Suggested SKIP `sign`; a choice must carry `sign` to become an Expense or an Income.' }),
-        checks: z.array(z.object({ page: z.number().int(), printedMinor: z.string(), readMinor: z.string(), matches: z.boolean(), currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']).optional().openapi({ description: 'MUT-1391: the total’s currency when it is not the reading’s own.' }) })).openapi({
+        checks: z.array(z.object({ page: z.number().int(), printedMinor: z.string(), readMinor: z.string(), matches: z.boolean(), currency: z.enum(SUPPORTED_CURRENCIES).optional().openapi({ description: 'MUT-1391: the total’s currency when it is not the reading’s own.' }) })).openapi({
           description: 'Each section total the statement prints, against the rows read in it. A mismatch means a row was missed or misread.',
         }),
       })
@@ -354,12 +355,12 @@ const ReadJobResultSchema = z
 
 /** MUT-2550: a confirmed statement's rows, each with what Confirm did and the record it became. */
 const StatementRowRecordSchema = z
-  .object({ kind: z.enum(['expense', 'income']), id: z.string().uuid(), profileId: z.string().uuid(), date: z.string(), name: z.string().nullable(), amountMinor: z.string(), currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']) })
+  .object({ kind: z.enum(['expense', 'income']), id: z.string().uuid(), profileId: z.string().uuid(), date: z.string(), name: z.string().nullable(), amountMinor: z.string(), currency: z.enum(SUPPORTED_CURRENCIES) })
   .openapi('StatementRowRecord');
 const StatementRowsSchema = z
   .object({
     rows: z.array(
-      z.object({ rowKey: z.string(), date: z.string(), description: z.string(), amountMinor: z.string(), currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']), outcome: z.enum(['expense', 'income', 'link', 'skip']).nullable(), record: StatementRowRecordSchema.nullable() }),
+      z.object({ rowKey: z.string(), date: z.string(), description: z.string(), amountMinor: z.string(), currency: z.enum(SUPPORTED_CURRENCIES), outcome: z.enum(['expense', 'income', 'link', 'skip']).nullable(), record: StatementRowRecordSchema.nullable() }),
     ),
   })
   .openapi('StatementRows');
@@ -386,8 +387,8 @@ function serializeChoice(c: StatementChoiceRecord) {
 
 /** MUT-1495: the summary fields the list and the read both carry. */
 function summaryOf(r: BankStatementReadRecord) {
-  const currency: 'ILS' | 'USD' | 'EUR' | 'JOD' | null =
-    r.summaryCurrency === 'ILS' || r.summaryCurrency === 'USD' || r.summaryCurrency === 'EUR' || r.summaryCurrency === 'JOD' ? r.summaryCurrency : null;
+  const currency: Currency | null =
+    r.summaryCurrency && isSupportedCurrency(r.summaryCurrency) ? r.summaryCurrency : null;
   return { periodFrom: r.periodFrom ?? null, periodTo: r.periodTo ?? null, total: currency ? (r.totalMinor ?? null) : null, currency, hasFile: r.storageKey !== null };
 }
 

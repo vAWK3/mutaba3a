@@ -5,7 +5,7 @@ import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useLanguage } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import { useSavedFlashStore } from '../../lib/savedFlashStore';
-import { isolateAmount, parseAmountInput } from '../../lib/utils';
+import { isolateAmount } from '../../lib/utils';
 import { ApiError, apiErrorReason, type Currency, type HostedProfile, type PaymentMethod, type ApplyPaymentRequest, type ApplyPaymentResponse, type Receivable, type SettleBatchRequest, type SettleBatchResponse } from '../api/client';
 import { trackPortal } from '../analytics/portalAnalytics';
 import { useAttemptKey } from '../data/attemptKey';
@@ -13,12 +13,15 @@ import { settleMutationKey, useApplyPayment, useOpenEntriesFor, useSettleBatch, 
 import { useIssueAfterSave, useIssueWithPayment } from '../data/issuedQueries';
 import { nextStepCardKind } from '../data/nextStep';
 import { NextStepFooter, NextStepResult, type NextStepOutcome } from './nextStep/NextStepResult';
-import { allocateLumpSum, orderForSettle, rowOutcome, type LumpSumAllocation, type OrderedCandidate, type SettleCandidate } from '../data/lumpSumAllocation';
+import { workableOrigins } from '../data/incomeAffordances';
+import { allocateLumpSum, orderForSettle, type LumpSumAllocation, type OrderedCandidate } from '../data/lumpSumAllocation';
 import { useCustomerDirectory, useProjectDirectory } from '../data/queries';
 import { formatDecimal } from '../format/DecimalAmount';
 import { formatDay, todayInZone } from '../format/dates';
 import { Drawer } from './Drawer';
 import { Empty, Skeleton } from './QueryView';
+import { SettleEntryRow } from './SettleEntryRow';
+import { SETTLE_ROW_ATTR, toMinor, toSettleRow, type SettleRow } from './settleRows';
 import { SettleFields, SettleFooter } from './SettleFields';
 import { useToast } from './Toast';
 import { mapSettleError } from './incomeApiErrors';
@@ -64,9 +67,10 @@ export interface SettleClientDrawerProps {
 }
 
 const FORM_ID = 'hosted-settle-client-form';
-const ROW_ATTR = 'data-settle-row';
 
-type Row = SettleCandidate & { receivable: Receivable };
+const TAX_INVOICE_OWED = ['ISSUED_DOCUMENT'] as const;
+
+type Row = SettleRow;
 
 type Notice = { kind: 'stale'; count: number } | { kind: 'changed' } | { kind: 'failed' } | null;
 
@@ -86,15 +90,6 @@ interface PickState {
 }
 
 const freshPick = (currency: Currency, sourceId: string | null = null): PickState => ({ currency, sourceId, excluded: new Set(), typed: null, selected: null, known: null, notice: null });
-
-function toMinor(value: string, currency: Currency): number {
-  return parseAmountInput(value, { currency }) ?? 0;
-}
-
-function toRow(r: Receivable): Row {
-  const c = r.currency as Currency;
-  return { id: r.id, outstandingMinor: toMinor(r.outstanding, c), paidMinor: toMinor(r.paid, c), creditedMinor: toMinor(r.credited, c), dueDate: r.dueDate, postingDate: r.postingDate, receivable: r };
-}
 
 /** Reasons that mean the entries changed under the drawer: re-read and let the person look again (AC7). */
 const STALE_REASONS = new Set(['ALLOCATION_EXCEEDS_OUTSTANDING', 'RECEIVABLE_NOT_OPEN', 'CURRENCY_MISMATCH', 'VERSION_MISMATCH']);
@@ -116,8 +111,8 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
   const showToast = useToast();
   const refusalText = useRefusalText();
   const attempt = useAttemptKey();
-  const owed = useOpenEntriesFor(profile.id, customerId, currency, 'ADJUSTMENT');
-  const taxed = useOpenEntriesFor(profile.id, customerId, currency, 'ISSUED_DOCUMENT');
+  const owed = useOpenEntriesFor(profile.id, customerId, currency, workableOrigins(profile));
+  const taxed = useOpenEntriesFor(profile.id, customerId, currency, TAX_INVOICE_OWED);
   const settle = useSettleBatch(profile.id);
   const apply = useApplyPayment(profile.id);
   const received = useUnappliedReceived(profile.id, customerId);
@@ -146,9 +141,9 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
   const [dateError, setDateError] = useState<string | null>(null);
 
   const loaded = owed.data !== undefined && taxed.data !== undefined && (!applyPaymentId || received.data !== undefined);
-  const ordered: OrderedCandidate<Row>[] = orderForSettle((owed.data?.items ?? []).filter((r) => !pick.excluded.has(r.id)).map(toRow), today);
+  const ordered: OrderedCandidate<Row>[] = orderForSettle((owed.data?.items ?? []).filter((r) => !pick.excluded.has(r.id)).map(toSettleRow), today);
   // A tax invoice's Owed is a record-mode list only (AC6).
-  const taxRows = mode === 'apply' ? [] : orderForSettle((taxed.data?.items ?? []).map(toRow), today).map((o) => o.entry);
+  const taxRows = mode === 'apply' ? [] : orderForSettle((taxed.data?.items ?? []).map(toSettleRow), today).map((o) => o.entry);
   const selectedIds = pick.selected ?? new Set(ordered.filter((o) => !o.future).map((o) => o.entry.id));
   const selectedRows = ordered.filter((o) => selectedIds.has(o.entry.id)).map((o) => o.entry);
   const futureIds = new Set(ordered.filter((o) => o.future).map((o) => o.entry.id));
@@ -183,7 +178,7 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
     setPick((p) => ({ ...p, selected: next }));
   };
 
-  const focusFirstUnselected = () => formRef.current?.querySelector<HTMLInputElement>(`[${ROW_ATTR}]:not(:checked)`)?.focus();
+  const focusFirstUnselected = () => formRef.current?.querySelector<HTMLInputElement>(`[${SETTLE_ROW_ATTR}]:not(:checked)`)?.focus();
 
   /** One line per entry from the server's `issues` (AC8): its document number, No document, or waiting in To issue. */
   const issueLines = (result: SettleBatchResponse | ApplyPaymentResponse): string[] => {
@@ -343,53 +338,19 @@ export function SettleClientDrawer({ profile, customerId, currency, currencies, 
     return { tone: 'none', content: null };
   };
 
-  const outcomeText = (row: Row): { kind: string; text: string } => {
-    const outcome = rowOutcome(row, selectedIds.has(row.id), allocation);
-    switch (outcome.kind) {
-      case 'full':
-        return { kind: 'full', text: t('hosted.settle.paidInFull') };
-      case 'partial':
-        return { kind: 'partial', text: t('hosted.settleClient.outcome.partial', { now: text(outcome.nowMinor), left: text(outcome.leftMinor) }) };
-      case 'futurePartial':
-        return { kind: 'partial', text: t('hosted.settleClient.outcome.futurePartial', { rest: text(outcome.restMinor) }) };
-      case 'notReached':
-        return { kind: 'muted', text: t('hosted.settleClient.outcome.notReached') };
-      case 'skipped':
-        return { kind: 'muted', text: t('hosted.settleClient.outcome.skipped') };
-    }
-  };
-
-  const entryRow = (row: Row, future: boolean) => {
-    const r = row.receivable;
-    const box = `hosted-settle-row-${row.id}`;
-    const isNew = pick.known !== null && !pick.known.has(row.id);
-    const outcome = outcomeText(row);
-    return (
-      <li key={row.id} className="hp-settle-row" data-testid="settle-client-row">
-        <div className="hp-settle-row-main">
-          <input
-            id={box}
-            type="checkbox"
-            checked={selectedIds.has(row.id)}
-            onChange={(e) => toggle(row.id, e.target.checked)}
-            aria-describedby={`${box}-meta ${box}-outcome`}
-            {...{ [ROW_ATTR]: row.id }}
-          />
-          <label htmlFor={box} className="hp-settle-row-title">
-            {rowTitle(r)}
-          </label>
-          <span className="hp-settle-row-amount">{figure(row.outstandingMinor)}</span>
-        </div>
-        <p id={`${box}-meta`} className="hp-settle-row-meta">
-          {future ? t('hosted.settleClient.countsFrom', { date: formatDay(r.postingDate, language) }) : t('hosted.settle.due', { date: formatDay(r.dueDate, language) })}
-          {isNew && <span className="hp-chip">{t('hosted.settleClient.newTag')}</span>}
-        </p>
-        <p id={`${box}-outcome`} className={`hp-settle-row-outcome hp-settle-row-outcome-${outcome.kind}`} data-testid="settle-client-outcome">
-          {outcome.text}
-        </p>
-      </li>
-    );
-  };
+  const entryRow = (row: Row, future: boolean) => (
+    <SettleEntryRow
+      key={row.id}
+      row={row}
+      title={rowTitle(row.receivable)}
+      currency={currency}
+      future={future}
+      selected={selectedIds.has(row.id)}
+      allocation={allocation}
+      onToggle={toggle}
+      tag={pick.known !== null && !pick.known.has(row.id) ? <span className="hp-chip">{t('hosted.settleClient.newTag')}</span> : null}
+    />
+  );
 
   const applyLabel =
     mode === 'apply'

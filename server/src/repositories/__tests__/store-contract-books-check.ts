@@ -14,7 +14,7 @@ export function describeLedgerStoreBooksCheckContract(name: string, makeStore: (
   const unique = () => Math.random().toString(36).slice(2, 10);
   const T0 = new Date(Date.UTC(2032, 0, 1 + Math.floor(Math.random() * 200), 9, 0, 0));
   const plus = (minutes: number) => new Date(T0.getTime() + minutes * 60_000);
-  const counts: RunCounts = { byRule: { R1: 0, R2: 0, R3: 0, R4: 0, R5: 1, R6: 0, R7: 0, R8: 0, R9: 0, R10: 0, R11: 0, R12: 0, R13: 0, R14: 0, R15: 0, R16: 0, R17: 0, R18: 0, R19: 0, R20: 0, R21: 0, R22: 0, R23: 0, R24: 0, R25: 0, R26: 0 }, exact: 1, suggested: 0, fxSkipped: 0 };
+  const counts: RunCounts = { byRule: { R1: 0, R2: 0, R3: 0, R4: 0, R5: 1, R6: 0, R7: 0, R8: 0, R9: 0, R10: 0, R11: 0, R12: 0, R13: 0, R14: 0, R15: 0, R16: 0, R17: 0, R18: 0, R19: 0, R20: 0, R21: 0, R22: 0, R23: 0, R24: 0, R25: 0, R26: 0, R27: 0 }, exact: 1, suggested: 0, fxSkipped: 0 };
 
   async function profile(store: LedgerStore) {
     const { user, personalOrganization } = await store.users.create({
@@ -332,6 +332,11 @@ export function describeLedgerStoreBooksCheckContract(name: string, makeStore: (
         billId: null,
         billPaymentId: null,
         readyReceipts: 1,
+        notes: null,
+        vatMinor: null,
+        statementConfirmId: null,
+        statementLinkConfirmId: null,
+        pictures: [expect.objectContaining({ id: filed.id, mimeType: 'application/pdf', status: 'READY' })],
       });
       expect(rows.expenses.find((e) => e.id === bare.id)?.readyReceipts).toBe(0);
       // An accountant's view: only the expenses with a receipt.
@@ -413,6 +418,103 @@ export function describeLedgerStoreBooksCheckContract(name: string, makeStore: (
       await store.booksCheck.finishRun(two.run.id, [], counts, plus(3));
       expect(await store.booksCheck.openFindingsForReceipts(organizationId, ['rz', 'rx'])).toEqual([]);
       expect(await store.booksCheck.dismissals(organizationId)).toEqual([]);
+    });
+
+    it('MUT-2819: a resolution writes every record and the finding together or not at all, and one Undo takes it back', async () => {
+      const store = await makeStore();
+      const { organizationId, userId } = await profile(store);
+      const stranger = await profile(store);
+      const first = await store.expenses.create(expenseInput(organizationId, userId), T0);
+      const second = await store.expenses.create(expenseInput(organizationId, userId, { notes: 'card' }), plus(1));
+      const picture = await readyReceipt(store, organizationId, userId, second.id, plus(2));
+      const { run } = (await start(store, organizationId, plus(3)))!;
+      await store.booksCheck.finishRun(run.id, [finding('R6:x', [])], counts, plus(4));
+      const id = (await store.booksCheck.latest(organizationId))!.findings[0]!.id;
+
+      const input = {
+        organizationId,
+        userId,
+        at: plus(5),
+        finding: { id, from: 'OPEN' as const },
+        expenses: [
+          { id: first.id, version: first.version, patch: { notes: 'card', amountMinor: 1600n } },
+          { id: second.id, version: second.version, remove: true },
+        ],
+        receipts: [{ id: picture.id, version: picture.version, expenseId: first.id }],
+        purgeAfter: plus(1000),
+        maxReceipts: 10,
+        remember: { subjectKey: 'R6:x', dataFingerprint: 'a'.repeat(64) },
+      };
+      // A moved record, a picture the plan did not name, another profile and a full expense: nothing is written.
+      expect(await store.booksCheck.commit({ ...input, expenses: [input.expenses[0]!, { ...input.expenses[1]!, version: 9 }] })).toEqual({ kind: 'stale' });
+      expect(await store.booksCheck.commit({ ...input, receipts: [] })).toEqual({ kind: 'stale' });
+      expect(await store.booksCheck.commit({ ...input, organizationId: stranger.organizationId })).toEqual({ kind: 'stale' });
+      expect(await store.booksCheck.commit({ ...input, maxReceipts: 0 })).toEqual({ kind: 'too_many_receipts' });
+      expect(await store.expenses.getById(organizationId, first.id)).toMatchObject({ version: first.version, notes: null, amountMinor: 1500n });
+      expect(await store.expenses.getById(organizationId, second.id)).not.toBeNull();
+      expect(await store.booksCheck.dismissals(organizationId)).toEqual([]);
+
+      expect(await store.booksCheck.commit(input)).toEqual({ kind: 'done', createdExpenseId: null });
+      expect(await store.expenses.getById(organizationId, first.id)).toMatchObject({ notes: 'card', amountMinor: 1600n, version: first.version + 1 });
+      expect(await store.expenses.getById(organizationId, second.id)).toBeNull();
+      expect(await store.expenseReceipts.getById(organizationId, picture.id)).toMatchObject({ expenseId: first.id });
+      expect((await store.booksCheck.getFinding(organizationId, id))!.status).toBe('APPLIED');
+      expect(await store.booksCheck.dismissals(organizationId)).toHaveLength(1);
+      expect(await store.booksCheck.commit(input)).toEqual({ kind: 'stale' });
+
+      const [step] = (await store.booksCheck.inverseOf(id))!;
+      if (step?.op !== 'resolution') throw new Error('expected a resolution step');
+      const back = await store.booksCheck.commit({
+        organizationId,
+        userId,
+        at: plus(6),
+        finding: { id, from: 'APPLIED' },
+        expenses: step.expenses.map(({ before, ...c }) => ({ ...c, ...(before ? { patch: { notes: before.notes as string | null, amountMinor: BigInt(before.amountMinor as string) } } : {}) })),
+        receipts: step.receipts,
+        purgeAfter: plus(1000),
+        maxReceipts: 10,
+        forget: step.forget!,
+      });
+      expect(back).toEqual({ kind: 'done', createdExpenseId: null });
+      expect(await store.expenses.getById(organizationId, first.id)).toMatchObject({ notes: null, amountMinor: 1500n });
+      expect(await store.expenses.getById(organizationId, second.id)).toMatchObject({ notes: 'card' });
+      expect(await store.expenseReceipts.getById(organizationId, picture.id)).toMatchObject({ expenseId: second.id });
+      expect((await store.booksCheck.getFinding(organizationId, id))!.status).toBe('UNDONE');
+      expect(await store.booksCheck.dismissals(organizationId)).toEqual([]);
+    });
+
+    it('MUT-2819: a resolution records the new expense, files and deletes its receipts, and refuses a finding applied meanwhile', async () => {
+      const store = await makeStore();
+      const { organizationId, userId } = await profile(store);
+      const kept = await readyReceipt(store, organizationId, userId, null, plus(1));
+      const dropped = await readyReceipt(store, organizationId, userId, null, plus(2));
+      const { run } = (await start(store, organizationId, plus(3)))!;
+      await store.booksCheck.finishRun(run.id, [finding('R2:x', [kept.id, dropped.id])], counts, plus(4));
+      const id = (await store.booksCheck.latest(organizationId))!.findings[0]!.id;
+      const input = {
+        organizationId,
+        userId,
+        at: plus(5),
+        finding: { id, from: 'OPEN' as const },
+        create: expenseInput(organizationId, userId),
+        expenses: [],
+        receipts: [
+          { id: kept.id, version: kept.version, expenseId: 'new' },
+          { id: dropped.id, version: dropped.version, remove: true },
+        ],
+        purgeAfter: plus(1000),
+        maxReceipts: 10,
+      };
+      await store.booksCheck.setFindingStatus(id, 'OPEN', 'DISMISSED');
+      expect(await store.booksCheck.commit(input)).toEqual({ kind: 'not_open' });
+      expect(await store.expenseReceipts.getById(organizationId, kept.id)).toMatchObject({ expenseId: null, filingStatus: 'TO_REVIEW' });
+      expect(await store.booksCheck.subjects(organizationId, [kept.id, dropped.id], [])).toMatchObject({ receipts: { length: 2 } });
+      await store.booksCheck.setFindingStatus(id, 'DISMISSED', 'OPEN');
+      const done = await store.booksCheck.commit(input);
+      expect(done.kind).toBe('done');
+      const expenseId = (done as { createdExpenseId: string }).createdExpenseId;
+      expect(await store.expenseReceipts.getById(organizationId, kept.id)).toMatchObject({ expenseId, filingStatus: 'FILED' });
+      expect(await store.expenseReceipts.getById(organizationId, dropped.id)).toBeNull();
     });
   });
 }

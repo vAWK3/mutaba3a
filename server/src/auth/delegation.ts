@@ -13,6 +13,13 @@ export interface DelegatedVia {
   organizationId: string;
   /** MUT-1752: what the person granted: `read`, `write` and the app's own scopes (`entitlements:read`). */
   scopes: readonly string[];
+  /** MUT-2785: the partner app acting; absent = Malafat (the only one before MUT-1881). */
+  provider?: IntegrationProvider;
+}
+
+/** MUT-2785: Malafat itself acts as the person, on a firm it is connected to. Another partner app never counts. */
+export function actsThroughMalafat(via: DelegatedVia | null | undefined, malafatConnected: boolean): boolean {
+  return via != null && malafatConnected && (via.provider ?? 'MALAFAT') === 'MALAFAT';
 }
 
 /** What an audit row written on a delegated call carries in `metadata.via` (AC9: "Rana (via Malafat)"). */
@@ -24,9 +31,10 @@ export const DELEGATED_CAPTURE_SOURCE = 'malafat';
 /**
  * The organization-independent routes a delegated token may call, by endpoint key. Everything else that names no
  * profile (the cross-profile feed and verdict, inbox, billing, sessions…) would reach past the tenant, so it is
- * refused even if a route declares `delegated`. `/v1/me` filters itself to the tenant's profile.
+ * refused even if a route declares `delegated`. `/v1/me` filters itself to the tenant's profile, and (MUT-2685) the
+ * operation lookup to what the person saved on it.
  */
-export const DELEGATED_PERSON_ROUTES: ReadonlySet<string> = new Set(['GET /v1/me']);
+export const DELEGATED_PERSON_ROUTES: ReadonlySet<string> = new Set(['GET /v1/me', 'GET /v1/operations/:idempotencyKey']);
 
 /**
  * The owner routes that name their profile in the path rather than X-Mutaba3a-Profile (accountant access, share

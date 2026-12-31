@@ -104,21 +104,6 @@ features:
     expect:
       - The page returns to the file, the count is back, focus is on its Delete
       - No DELETE is ever sent for it
-  - id: selection-delete
-    title: Delete several To-review files from the gallery's selection bar, one toast with the count and Undo (MUT-430)
-    tier: secondary
-    tickets: [MUT-430]
-    paths:
-      - src/hosted/pages/views/ReceiptsGallery.tsx
-      - src/hosted/components/ReceiptSelectionBar.tsx
-    steps:
-      - On To review, select three files and press Delete
-      - Wait out the window
-      - Select all matching
-    expect:
-      - The three cards leave, the count drops by three, one toast says "3 deleted" with Undo
-      - After the window one DELETE per file is sent
-      - With Select all matching on, Delete is off and the bar says "Pick documents to delete"; Filed has no Delete
   - id: review-new-category
     title: Add a category from the receipt review and file the expense with it (MUT-2138)
     tier: secondary

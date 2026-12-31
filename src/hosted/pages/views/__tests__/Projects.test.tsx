@@ -104,6 +104,19 @@ describe('Projects (projects_v2 on)', () => {
     expect(within(menu).getByRole('menuitem', { name: 'Projects' })).toBeInTheDocument();
     expect(within(menu).queryByRole('menuitem', { name: 'Groups' })).not.toBeInTheDocument();
   });
+
+  it('MUT-2595: a late Owed on a project page carries the late mark, another does not', async () => {
+    const owed = (n: number, title: string, status: string) => ({ id: `bbbbbbbb-bbbb-4bbb-8bbb-00000000000${n}`, title, status, gross: '100.00', currency: 'ILS', customerId: null, projectId: P1, dueDate: '2026-09-30', origin: 'ADJUSTMENT' });
+    portal(`/p/${ORG_A}/projects/${P1}`, {
+      'GET /v1/receivables': () => ok({ items: [owed(1, 'First', 'OVERDUE'), owed(2, 'Second', 'PENDING')], nextCursor: null }),
+      'GET /v1/expenses': () => ok({ items: [], nextCursor: null }),
+      'GET /v1/payments': () => ok({ items: [], nextCursor: null }),
+    });
+    const rows = await screen.findAllByTestId('project-entry');
+    const rowOf = (title: string) => rows.find((r) => r.textContent?.includes(title))!;
+    expect(within(rowOf('First')).getByTestId('project-entry-late')).toHaveTextContent('Late');
+    expect(within(rowOf('Second')).queryByTestId('project-entry-late')).toBeNull();
+  });
 });
 
 describe('Projects (projects_v2 off)', () => {
@@ -115,4 +128,5 @@ describe('Projects (projects_v2 off)', () => {
     expect(within(menu).getByRole('menuitem', { name: 'Groups' })).toBeInTheDocument();
     expect(within(menu).queryByRole('menuitem', { name: 'Projects' })).not.toBeInTheDocument();
   });
+
 });

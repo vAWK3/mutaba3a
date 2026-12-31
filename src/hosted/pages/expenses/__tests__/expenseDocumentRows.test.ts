@@ -9,6 +9,26 @@ const doc = (kind: string | null) => ({ receiptId: 'r1', kind }) as never;
 const expense = (over: Record<string, unknown> = {}) =>
   ({ id: 'x1', occurredOn: '2026-12-01', amount: '1170.00', currency: 'ILS', title: 'Toner', vendor: 'Al-Quds', vat, firstReceipt: null, ...over }) as unknown as ExpenseListItem;
 
+describe('a rejected expense (MUT-2822)', () => {
+  const backing = (documents: unknown[], awaiting: string | null = null) => ({ state: 'PAID', documents, proof: true, vatDeductible: false, awaiting });
+
+  it('reads Rejected with a document or without, marks on or off, and keeps its naming', () => {
+    for (const marks of [false, true]) {
+      const filed = expenseRow(expense({ approval: 'REJECTED', backing: backing([doc('RECEIPT')]) }), marks);
+      expect(filed).toMatchObject({ mark: 'REJECTED', kind: 'RECEIPT', whatFor: 'Toner' });
+      expect(filed.name).toBeUndefined();
+    }
+    expect(expenseRow(expense({ approval: 'REJECTED', backing: backing([]) }))).toMatchObject({ mark: 'REJECTED', whatFor: 'Toner' });
+    expect(expenseRow(expense({ approval: 'REJECTED', backing: backing([]) })).name).toBeUndefined();
+    expect(expenseRow(expense({ approval: 'REJECTED' })).mark).toBe('REJECTED');
+  });
+
+  it('marks nothing else', () => {
+    expect(expenseRow(expense({ approval: 'APPROVED', backing: backing([doc('RECEIPT')]) })).mark).toBeUndefined();
+    expect(expenseRow(expense({ backing: backing([], 'NEEDS_RECEIPT') })).mark).toBeUndefined();
+  });
+});
+
 describe('documentKindOf', () => {
   it('names the row by the document that proves most, a bill last, null when none is read', () => {
     expect(documentKindOf([doc('BILL'), doc('TAX_INVOICE')])).toBe('TAX_INVOICE');

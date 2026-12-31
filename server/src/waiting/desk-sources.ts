@@ -5,6 +5,7 @@ import { OPEN_ALLOCATION_HOLD_STATUSES, type LedgerStore, type VatClientView, ty
 import { customerView } from '../routes/accountant-customers.js';
 import { ACCOUNTANT_REVIEWS_FORM_101 } from '../payroll/form101/review.js';
 import { vatPackFor } from '../vat-periods/pack.js';
+import { officeReasonOf, type OfficeRequestsReader } from '../document-requests/office-side.js';
 import type { HoursDesk } from '../payroll/hours/desk.js';
 import type { ConversationKind } from '../support/records.js';
 import { form101Items } from './form-101.js';
@@ -31,6 +32,8 @@ export interface DeskWaitingContext {
   vatViews(): Promise<Map<string, VatClientView>>;
   /** MUT-2575 (PAYROLL_HOURS): the filed months that wait for payslips, by the readers' rule; null while it is off. */
   hoursDesk: Pick<HoursDesk, 'waiting'> | null;
+  /** MUT-2694: what the office asked these clients for; null without Makhzan, and for a client app with nothing to open it. */
+  officeRequests: OfficeRequestsReader | null;
   on: {
     conversations: boolean;
     conversationKinds: readonly ConversationKind[];
@@ -183,4 +186,29 @@ const payrollHours: WaitingSource<Ctx> = {
   },
 };
 
-export const DESK_WAITING_SOURCES: readonly WaitingSource<Ctx>[] = [form101, holds, payrollHours, conversations, vatReady, vatMissing, clientInvite];
+/** MUT-2694: a request that needs the office: documents to review, declined, or its email did not arrive. Never a document's name or the client's reason. */
+const documentRequests: WaitingSource<Ctx> = {
+  id: 'document_request',
+  filter: 'DOCUMENTS',
+  open: (ctx) => ctx.officeRequests !== null && hasClients(ctx),
+  async find(ctx) {
+    const rows = await ctx.officeRequests!(ctx.userId, ctx.clients.map((c) => c.profileId), WAITING_READ);
+    return found(
+      rows.map((row) => {
+        const { id, organizationId, snapshot, createdAt, readAt } = row.request;
+        const reason = officeReasonOf(row);
+        const since = { DECLINED: readAt, TO_REVIEW: row.toReviewSince, NOT_DELIVERED: null }[reason];
+        return item({
+          id: `document_request:${id}`,
+          action: reason === 'TO_REVIEW' ? 'CHECK' : 'OPEN',
+          opens: { kind: 'DOCUMENT_REQUEST', id, params: { reason } },
+          at: since?.toISOString() ?? snapshot.remindedAt ?? snapshot.sentAt ?? createdAt.toISOString(),
+          count: row.toReview || null,
+          client: clientOf(ctx, organizationId),
+        });
+      }),
+    );
+  },
+};
+
+export const DESK_WAITING_SOURCES: readonly WaitingSource<Ctx>[] = [form101, documentRequests, holds, payrollHours, conversations, vatReady, vatMissing, clientInvite];

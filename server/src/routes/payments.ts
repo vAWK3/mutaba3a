@@ -12,18 +12,21 @@ import { ApiError } from '../errors.js';
 import { idempotent, paymentRequestKey } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import { writeRefusal } from '../auth/writability.js';
-import { incomeCaptureRulesFor, isOwnCapture, isOwnProfile, mayCorrectMoney, redateTo, resolveIncomeLinks } from '../income/compose.js';
+import { incomeCaptureRulesFor, isOwnCapture, isOwnProfile, mayCorrectMoney, mtb3aOwnsFirmMoney, redateTo, roleDecidesMoney, resolveIncomeLinks } from '../income/compose.js';
 import { canIssueOn, notOwner } from '../personal-profile.js';
 import { formatMoney, type Currency } from '../money.js';
-import { eligibleFor, resultingBalances, suggestAllocations, validateAllocations, type AllocationRequest, type AllocationStrategy } from '../payments/allocate.js';
+import { eligibleFor, outstandingOf, resultingBalances, suggestAllocations, validateAllocations, type AllocationRequest, type AllocationStrategy } from '../payments/allocate.js';
 import { allocationFailure } from '../payments/allocation-error.js';
-import { assertCorrectable, composeCorrection, paymentNotPosted, type CorrectionBody } from '../payments/correct.js';
-import { assertNoMoneyDocument } from '../payments/document-guard.js';
+import { lookalikesOf, recordedIn, type MoneyIn } from '../payments/lookalike.js';
+import { assertCorrectable, captureCorrectable, carriedWithholding, composeCorrection, paymentNotPosted, sameEntries, sameWithholding, type CorrectionBody } from '../payments/correct.js';
+import { withholdingFields } from '../issuing/withholding.js';
+import { assertWithholdingOn } from '../jurisdictions/offered.js';
+import { assertNoInvoicedEntry, assertNoMoneyDocument } from '../payments/document-guard.js';
 import { allocationSnapshot, paymentPreviewToken } from '../payments/preview-token.js';
 import { carriedReceiptNumber, normalizeReceiptNumber } from '../payments/receipt-number.js';
 import { verifyPreviewToken } from '../preview-token.js';
 import { InsufficientCapacity, LockConflict, StateConflict } from '../repositories/memory.js';
-import { CAPTURE_UNDO_REASON, type JsonObject, type LedgerStore, type Organization, type PaymentAccountSummary, type PaymentRecord, type ReceivableRecord } from '../repositories/ports.js';
+import { CAPTURE_UNDO_REASON, type CreatePaymentInput, type JsonObject, type LedgerStore, type Organization, type PaymentAccountSummary, type PaymentRecord, type ReceivableRecord } from '../repositories/ports.js';
 import { accountSummaries, resolvePaymentAccount } from '../payment-accounts/compose.js';
 import {
   AllocatePaymentRequestSchema,
@@ -35,11 +38,14 @@ import {
   CorrectPaymentResponseSchema,
   CreatePaymentRequestSchema,
   ListPaymentsQuerySchema,
+  LookalikesQuerySchema,
+  LookalikesResponseSchema,
   PaymentIdParamSchema,
   PaymentPageSchema,
   IfMatchHeaderSchema,
   PaymentSchema,
   ReversePaymentRequestSchema,
+  SetPaymentWithholdingRequestSchema,
   SetReceiptNumberRequestSchema,
   LinkPaymentClientRequestSchema,
   UpdatePaymentRequestSchema,
@@ -47,6 +53,7 @@ import {
 import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
 import { outstandingMinor, receivableStatus, serializeAllocation, serializePayment, type CapturedBy } from '../serializers.js';
 import { PAYMENT_REDATED } from './audit.js';
+import { PERSON_OR_MALAFAT } from './security.js';
 import { conflictResponse, encodeNextCursor, errorResponses, IdempotencyHeaderSchema, notFoundResponse, toPageRequest, validationResponse, versionMismatch } from './shared.js';
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
@@ -281,12 +288,16 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const givenReceiptNumber = body.receiptNumber === undefined ? undefined : receiptNumberOf(body.receiptNumber);
       let replacedOn: IsoDate | null = null;
       let replaced: PaymentRecord | null = null;
+      let withheldBefore: PaymentRecord | null = null;
       if (body.replacesPaymentId) {
         replaced = await store.payments.getById(organization.id, body.replacesPaymentId);
         if (!replaced || replaced.status !== 'REVERSED') throw validationError('REPLACES_NOT_REVERSED', 'replacesPaymentId must name a REVERSED payment', { field: 'replacesPaymentId' });
         if (replaced.customerId !== body.customerId) throw validationError('REPLACES_CUSTOMER_MISMATCH', 'The replaced payment belongs to another customer', { field: 'replacesPaymentId' });
         // Only the first replacement keeps the exemption below: it is the one correction, not a standing licence.
-        if (!(await store.payments.findReplacedBy(organization.id, replaced.id))) replacedOn = replaced.receivedOn;
+        if (!(await store.payments.findReplacedBy(organization.id, replaced.id))) {
+          replacedOn = replaced.receivedOn;
+          if (replaced.currency === body.currency) withheldBefore = replaced;
+        }
       }
       // MUT-227 floor. A correction (reverse, then record with replacesPaymentId) may keep the reversed payment's own
       // date, or move it later, even below the floor: the reversal has already committed, and refusing the second
@@ -307,10 +318,13 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const receipt = carriedReceiptNumber({ given: givenReceiptNumber, replaced });
       // MUT-1443: the cheque's details, saved with the payment in one write.
       const cheque = await chequeFromBody(c, store, organization.id, body.method, body.cheque, body.receivedOn, today);
+      // MUT-2763: a correction that leaves it out keeps what the reversed payment withheld: once, and in its own currency.
+      await assertWithholdingOn(store, organization.id, c.get('withholdingTax'), body.withholding);
+      const withholding = carriedWithholding(body.withholding, withheldBefore ?? { amountMinor: src.amountMinor, withheldMinor: 0n, withholdingRateBp: null }, src.amountMinor, (text) => parseAmount(text, src.currency, 'withholding.amount'));
       let created;
       try {
         created = await store.payments.create(
-          { organizationId: organization.id, customerId: src.customerId, projectId: null, currency: src.currency, amountMinor: src.amountMinor, receivedOn: body.receivedOn, method: body.method, reference: body.reference ?? null, receiptNumber: receipt.value, notes: body.notes ?? null, replacesPaymentId: body.replacesPaymentId ?? null, requestId: actor.requestId, createdByUserId: createdByOf(c), origin: 'INTEGRATION', captureSource: null, allocations: value.allocations, clientRequestKey, ...(paymentAccountId ? { paymentAccountId } : {}), ...(cheque ? { cheque } : {}) },
+          { organizationId: organization.id, customerId: src.customerId, projectId: null, currency: src.currency, amountMinor: src.amountMinor, receivedOn: body.receivedOn, method: body.method, reference: body.reference ?? null, receiptNumber: receipt.value, notes: body.notes ?? null, replacesPaymentId: body.replacesPaymentId ?? null, requestId: actor.requestId, createdByUserId: createdByOf(c), origin: 'INTEGRATION', captureSource: null, allocations: value.allocations, clientRequestKey, ...withholdingFields(withholding), ...(paymentAccountId ? { paymentAccountId } : {}), ...(cheque ? { cheque } : {}) },
           now,
         );
       } catch (err) {
@@ -373,6 +387,38 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     },
   );
 
+  // ---- MUT-2560: is this money recorded already? Before `/{paymentId}`, so the word is never read as an id ----
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/payments/lookalikes',
+      tags: ['Payments'],
+      summary: 'Payments already recorded that may be the same money',
+      description:
+        'MUT-2560: on a firm connected to Malafat whose money MTB3A owns, up to five live payments of the same currency and amount (before or after tax withheld) received within seven days, likeliest first. Another client, another cheque, or two bank statement rows rule one out; a missing client does not. A question for the person, never a refusal. Any other profile answers an empty list.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('payments:read')] as const,
+      request: { query: LookalikesQuerySchema },
+      responses: { 200: { description: 'What it may be', content: { 'application/json': { schema: LookalikesResponseSchema } } }, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const auth = sessionAuth(c);
+      if (!mtb3aOwnsFirmMoney(auth)) return c.json({ items: [] }, 200);
+      const q = c.req.valid('query');
+      const asked: MoneyIn = {
+        currency: q.currency,
+        amountMinor: parseAmount(q.amount, q.currency),
+        withheldMinor: q.withheld ? parseAmount(q.withheld, q.currency, 'withheld') : 0n,
+        receivedOn: assertIsoDate(q.receivedOn, 'receivedOn'),
+        customerId: q.customerId ?? null,
+        chequeNumber: q.chequeNumber || null,
+        onStatement: q.onStatement === 'true',
+      };
+      const found = await lookalikesOf(store, auth.organization.id, asked, LOOKALIKES_SHOWN);
+      return c.json({ items: await Promise.all(found.map((r) => lookalikeView(store, r.payment))) }, 200);
+    },
+  );
+
   app.openapi(
     createRoute({
       method: 'get',
@@ -402,22 +448,23 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Payments'],
       summary: 'Change the date or the bank account of a payment you recorded (optimistic, If-Match)',
       description:
-        'Date only: amount, client and allocations are never touched, and a settled entry\'s paid date follows (ADR-038). Only a POSTED payment this person captured (POST /v1/income Received, or a settle) on a profile they own; any other id answers 404. On a Malafat-fed profile the session holds no payments:write, so this answers 403 READ_ONLY_PROFILE before any lookup, as settle does. receivedOn may not be later than the organization\'s today, nor more than ten years before it (MUT-227). The payment number keeps its year. MUT-1472: `paymentAccountId` names the bank account it went into (null none); it must fit the method (422 ACCOUNT_KIND_MISMATCH) and changes no money, so it is taken on a payment a document stands on.',
+        'Date only: amount, client and allocations are never touched, and a settled entry\'s paid date follows (ADR-038). Only a POSTED payment this person captured (POST /v1/income Received, or a settle) on a profile they own; any other id answers 404. On a Malafat-fed profile the session holds no payments:write, so this answers 403 READ_ONLY_PROFILE before any lookup, as settle does. receivedOn may not be later than the organization\'s today, nor more than ten years before it (MUT-227). The payment number keeps its year. MUT-1472: `paymentAccountId` names the bank account it went into (null none); it must fit the method (422 ACCOUNT_KIND_MISMATCH) and changes no money, so it is taken on a payment a document stands on. Since 1.667.0-mut2560, on a firm connected to Malafat whose money MTB3A owns, this also covers what Malafat recorded, by the person’s role (ADR-815).',
       security: [{ session: [] }, { deviceSession: [] }, { delegated: [] }],
       middleware: [requireScope('payments:write'), ifMatch()] as const,
       request: { params: PaymentIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(UpdatePaymentRequestSchema) },
       responses: { 200: { description: 'Changed', content: { 'application/json': { schema: PaymentSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, user, membershipRole, writerOfRecord } = sessionAuth(c);
+      const auth = sessionAuth(c);
+      const { organization, user, membershipRole } = auth;
       const now = c.get('now')();
       const body = c.req.valid('json');
       const receivedOn = body.receivedOn === undefined ? undefined : redateTo(body.receivedOn, 'received', organization, now, 'receivedOn');
       const notFound = () => new ApiError('NOT_FOUND', 'No such payment');
       const payment = await store.payments.getById(organization.id, c.req.valid('param').paymentId);
       // MUT-712: on a Malafat firm the role decides and any posted payment is the person's to re-date, whichever app made it.
-      const mayDate = mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'received');
-      if (!payment || !mayDate || (writerOfRecord === 'MALAFAT' ? payment.status !== 'POSTED' : !isOwnCapture(payment, user.id))) throw notFound();
+      const mayDate = mayCorrectMoney(organization, user.id, membershipRole, auth, 'received');
+      if (!payment || !mayDate || (roleDecidesMoney(auth) ? payment.status !== 'POSTED' : !isOwnCapture(payment, user.id))) throw notFound();
       // MUT-1472: the bank account alone changes no money and no document: only the date needs the document check.
       if (receivedOn !== undefined) await assertNoMoneyDocument(store, organization.id, payment.id);
       let updated = receivedOn === undefined ? payment : await redateOwnCapture(store, c, payment, receivedOn, notFound);
@@ -478,11 +525,12 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       responses: { 200: { description: 'Linked', content: { 'application/json': { schema: PaymentSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, user, membershipRole, writerOfRecord } = sessionAuth(c);
+      const auth = sessionAuth(c);
+      const { organization, user, membershipRole, writerOfRecord } = auth;
       const now = c.get('now')();
       // MUT-1956 (ADR-558): on a profile of the person's own, whoever may issue (owners and a Bookkeeper) may set it, as
       // the issue form's «Update the income too» does before issuing for the entry.
-      const mayLink = writerOfRecord === 'MALAFAT' ? mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'received') : canIssueOn(organization, user.id, membershipRole);
+      const mayLink = writerOfRecord === 'MALAFAT' ? mayCorrectMoney(organization, user.id, membershipRole, auth, 'received') : canIssueOn(organization, user.id, membershipRole);
       if (!mayLink) {
         if (writerOfRecord === 'MALAFAT') throw writeRefusal('payments', writerOfRecord, membershipRole);
         throw notOwner();
@@ -562,9 +610,10 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // MUT-453 (D1, owner-only, qa-reconcile): a person corrects money only on a profile they own (its creator or a
       // co-owner), before any lookup; a firm's members, a disconnected Malafat firm's included, never.
       if (actor.actorType === 'USER') {
-        const { organization: org, user, membershipRole, writerOfRecord } = sessionAuth(c);
-        if (writerOfRecord === 'MALAFAT') {
-          if (!mayCorrectMoney(org, user.id, membershipRole, writerOfRecord, 'received')) throw writeRefusal('payments', writerOfRecord, membershipRole);
+        const auth = sessionAuth(c);
+        const { organization: org, user, membershipRole, writerOfRecord } = auth;
+        if (roleDecidesMoney(auth)) {
+          if (!mayCorrectMoney(org, user.id, membershipRole, auth, 'received')) throw writerOfRecord === 'MALAFAT' ? writeRefusal('payments', writerOfRecord, membershipRole) : notOwner();
         } else if (!isOwnProfile(org, user.id, membershipRole)) throw notOwner();
       }
       const now = c.get('now')();
@@ -575,7 +624,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // MUT-453 (review D5): a disconnected Malafat firm reads as writer-null, so its session holds payments:write; Malafat's
       // own payments stay its to reverse. 404, not 403, as settle answers for a receivable it may not touch.
       // MUT-712: on a Malafat firm a person reverses any payment their role covers, whichever app made it.
-      const onMalafat = actor.actorType === 'USER' && sessionAuth(c).writerOfRecord === 'MALAFAT';
+      const onMalafat = actor.actorType === 'USER' && roleDecidesMoney(sessionAuth(c));
       if (actor.actorType === 'USER' && !onMalafat && payment.origin !== 'CAPTURE') throw new ApiError('NOT_FOUND', 'No such payment');
       if (payment.status === 'REVERSED') throw alreadyReversed(payment);
       // MUT-709: never the money an issued receipt or invoice-receipt stands on.
@@ -614,8 +663,12 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     // R10: due items are billed first, as record does (MUT-718: a person's catch-up posts as SYSTEM, the key's as itself).
     await postLazily(c, organization, today, now);
     const payment = await mustGetPayment(organization.id, c.req.param('paymentId')!);
-    await assertCorrectable(store, organization.id, payment);
+    const auth = c.get('auth');
+    await assertCorrectable(store, organization.id, payment, { captures: auth.kind === 'session' && mtb3aOwnsFirmMoney(auth) });
+    // As PUT receipt-number: a payment recorded in MTB3A never carries one.
+    if (payment.origin === 'CAPTURE' && body.receiptNumber) throw validationError('RECEIPT_NUMBER_NOT_ALLOWED', 'Only payments recorded through the API key carry a receipt number', { field: 'receiptNumber' });
     const given = body.receiptNumber === undefined ? undefined : receiptNumberOf(body.receiptNumber);
+    await assertWithholdingOn(store, organization.id, c.get('withholdingTax'), body.withholding);
     const composed = await composeCorrection(store, organization.id, payment, { ...body, receiptNumber: given }, today);
     return { organization, now, today, payment, composed };
   }
@@ -693,7 +746,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
             expectedVersion: payment.version,
             reason: note ?? reasonCode,
             reasonCode,
-            replacement: { organizationId: organization.id, customerId: composed.customerId, projectId: null, currency: composed.currency, amountMinor: composed.amountMinor, receivedOn: composed.receivedOn, method: body.method, reference: composed.reference, receiptNumber: composed.receipt.value, notes: composed.notes, requestId: actor.requestId, createdByUserId: createdByOf(c), origin: 'INTEGRATION', captureSource: null, allocations: composed.value.allocations },
+            replacement: { ...keptFrom(payment, body.method), organizationId: organization.id, customerId: composed.customerId, currency: composed.currency, amountMinor: composed.amountMinor, receivedOn: composed.receivedOn, method: body.method, reference: composed.reference, receiptNumber: composed.receipt.value, notes: composed.notes, ...withholdingFields(composed.withholding), requestId: actor.requestId, createdByUserId: createdByOf(c), allocations: composed.value.allocations },
           },
           now,
         );
@@ -716,6 +769,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         reasonCode,
         note,
         amount: { from: money(payment.amountMinor), to: money(replacement.amountMinor) },
+        ...withheldMoved(payment, replacement, money),
         receivedOn: { from: payment.receivedOn, to: replacement.receivedOn },
         method: { from: payment.method, to: replacement.method },
         receiptNumber: replacement.receiptNumber,
@@ -734,6 +788,85 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     },
   );
 
+  // ---- MUT-2763: what the client withheld at source, set on a payment already recorded ----
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/payments/{paymentId}/withholding',
+      tags: ['Payments'],
+      summary: 'Set, change or remove the tax withheld at source on a payment recorded in MTB3A',
+      description:
+        'For a person correcting a payment they may reverse: on a profile they own, one recorded here that pays only entries recorded here; on a firm whose money MTB3A owns, by role. In one transaction the original is REVERSED and the same payment is recorded again (replacesPaymentId, a new number) with the whole `amount` and its withheld part. It pays the same entries: more money tops them up to what they owe, less leaves the last one short. Everything else stays, its bank statement row included. 409 HAS_DOCUMENT when an issued receipt or invoice-receipt stands on it, or an invoice was issued for what it paid; 422 PAYMENT_NOT_CORRECTABLE for one by cheque, marked not for invoice, or with no client; 422 NOTHING_TO_CORRECT when nothing changes. Malafat corrects its own through POST /v1/payments/{paymentId}/correct. Since 1.669.0-mut2763.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('payments:write'), ifMatch(), idempotent(store, 'payments.withholding')] as const,
+      request: { params: PaymentIdParamSchema, headers: IfMatchHeaderSchema.merge(IdempotencyHeaderSchema), body: jsonBody(SetPaymentWithholdingRequestSchema) },
+      responses: { 200: { description: 'Both payments', content: { 'application/json': { schema: CorrectPaymentResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const auth = sessionAuth(c);
+      const { organization, user, membershipRole, writerOfRecord } = auth;
+      const byRole = roleDecidesMoney(auth);
+      if (byRole ? !(mtb3aOwnsFirmMoney(auth) && mayCorrectMoney(organization, user.id, membershipRole, auth, 'received')) : !isOwnProfile(organization, user.id, membershipRole)) {
+        throw byRole && writerOfRecord === 'MALAFAT' ? writeRefusal('payments', writerOfRecord, membershipRole) : notOwner();
+      }
+      const now = c.get('now')();
+      const today = todayFor(organization, now);
+      const payment = await mustGetPayment(organization.id, c.req.valid('param').paymentId);
+      if (payment.origin === 'ISSUED_DOCUMENT') await assertNoMoneyDocument(store, organization.id, payment.id);
+      if (payment.origin !== 'CAPTURE') throw new ApiError('NOT_FOUND', 'No such payment');
+      const released = (await store.payments.listAllocations(organization.id, payment.id)).map((a) => ({ receivableId: a.receivableId, amountMinor: a.amountMinor }));
+      const entries = await store.receivables.getByIds(organization.id, [...new Set(released.map((a) => a.receivableId))]);
+      assertNoInvoicedEntry(entries);
+      if (!byRole && entries.some((r) => r.origin !== 'ADJUSTMENT')) throw new ApiError('NOT_FOUND', 'No such payment');
+      if (payment.status !== 'POSTED') throw await paymentNotPosted(store, organization.id, payment);
+      if (payment.version !== c.get('expectedVersion')) throw versionMismatch(payment.version);
+      await assertNoMoneyDocument(store, organization.id, payment.id);
+      if (payment.customerId === null || !(await captureCorrectable(store, organization.id, payment))) throw validationError('PAYMENT_NOT_CORRECTABLE', 'Reverse this payment and record it again instead', { paymentId: payment.id });
+
+      const body = c.req.valid('json');
+      await assertWithholdingOn(store, organization.id, c.get('withholdingTax'), body.withholding);
+      const currency = payment.currency as Currency;
+      const amountMinor = body.amount === undefined ? payment.amountMinor : parseAmount(body.amount, currency);
+      if (amountMinor <= 0n) throw validationError('AMOUNT_INVALID', 'amount must be positive', { field: 'amount' });
+      const withholding = carriedWithholding(body.withholding, payment, amountMinor, (text) => parseAmount(text, currency, 'withholding.amount'));
+      if (amountMinor === payment.amountMinor && sameWithholding(withholding, payment)) throw validationError('NOTHING_TO_CORRECT', 'This correction changes nothing on the payment', { paymentId: payment.id });
+
+      const capacity = new Map(entries.map((r) => [r.id, outstandingOf(r)]));
+      for (const a of released) capacity.set(a.receivableId, (capacity.get(a.receivableId) ?? 0n) + a.amountMinor);
+      const allocations = sameEntries(amountMinor, payment.amountMinor, released, capacity);
+      let result;
+      try {
+        result = await store.payments.correct(
+          organization.id,
+          payment.id,
+          {
+            expectedVersion: payment.version,
+            reason: 'ENTERED_BY_MISTAKE',
+            reasonCode: 'ENTERED_BY_MISTAKE',
+            replacement: { ...keptFrom(payment, payment.method), organizationId: organization.id, customerId: payment.customerId, currency, amountMinor, receivedOn: payment.receivedOn, method: payment.method, reference: payment.reference, receiptNumber: payment.receiptNumber, notes: payment.notes, ...withholdingFields(withholding), requestId: c.get('requestId'), createdByUserId: payment.createdByUserId, allocations },
+          },
+          now,
+        );
+      } catch (err) {
+        if (err instanceof StateConflict && err.reason === 'PAYMENT_NOT_POSTED') throw await paymentNotPosted(store, organization.id, await mustGetPayment(organization.id, payment.id));
+        if (err instanceof StateConflict && err.reason === 'PAYMENT_HAS_REFUND') throw paymentHasRefund();
+        if (err instanceof StateConflict || err instanceof InsufficientCapacity || err instanceof LockConflict) throw versionMismatch((await mustGetPayment(organization.id, payment.id)).version);
+        throw err;
+      }
+      if (!result) throw new ApiError('NOT_FOUND', 'No such payment');
+      const { payment: replacement } = result;
+      const actor = principalActorOf(c);
+      const money = (minor: bigint) => formatMoney({ minor, currency });
+      await audit(actor, 'payment.corrected', 'payment', payment.id, { replacementPaymentId: replacement.id, number: payment.number, replacementNumber: replacement.number, reasonCode: 'ENTERED_BY_MISTAKE', amount: { from: money(payment.amountMinor), to: money(replacement.amountMinor) }, ...withheldMoved(payment, replacement, money) });
+      await audit(actor, 'payment.recorded', 'payment', replacement.id, { number: replacement.number, customerId: payment.customerId, amount: money(replacement.amountMinor), currency, allocations: result.allocations.length, replacesPaymentId: payment.id });
+      const wasSettled = new Set(entries.filter((r) => r.status === 'SETTLED').map((r) => r.id));
+      for (const r of await store.receivables.getByIds(organization.id, result.allocations.map((a) => a.receivableId))) {
+        if (r.status === 'SETTLED' && !wasSettled.has(r.id)) await audit(actor, 'receivable.settled', 'receivable', r.id, { paymentId: replacement.id });
+      }
+      return c.json({ reversed: await viewOf(organization.id, result.reversed, today), payment: await viewOf(organization.id, replacement, today) }, 200);
+    },
+  );
+
   return app;
 }
 
@@ -744,10 +877,11 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
  * caller's own 404, so a row undone mid-request answers in that route's words.
  */
 export async function redateOwnCapture(store: LedgerStore, c: Context<AppEnv>, payment: PaymentRecord, receivedOn: IsoDate, notFound: () => ApiError): Promise<PaymentRecord> {
-  const { organization, user, writerOfRecord } = sessionAuth(c);
+  const auth = sessionAuth(c);
+  const { organization, user } = auth;
   const expected = c.get('expectedVersion');
   if (payment.version !== expected) throw versionMismatch(payment.version);
-  const result = await store.payments.redateCapture(organization.id, payment.id, user.id, expected, receivedOn, c.get('now')(), writerOfRecord === 'MALAFAT');
+  const result = await store.payments.redateCapture(organization.id, payment.id, user.id, expected, receivedOn, c.get('now')(), roleDecidesMoney(auth));
   if (result.kind === 'not_found') throw notFound();
   if (result.kind === 'stale') throw versionMismatch(result.record.version);
   await store.audit.append({
@@ -765,14 +899,58 @@ export async function redateOwnCapture(store: LedgerStore, c: Context<AppEnv>, p
 
 /** MUT-1472 (ADR-482): which bank account a POSTED payment went into, under redateOwnCapture's who-may rule. */
 export async function setOwnCaptureAccount(store: LedgerStore, c: Context<AppEnv>, payment: PaymentRecord, requested: string | null, expected: number, notFound: () => ApiError): Promise<PaymentRecord> {
-  const { organization, user, writerOfRecord } = sessionAuth(c);
+  const auth = sessionAuth(c);
+  const { organization, user } = auth;
   if (payment.version !== expected) throw versionMismatch(payment.version);
   const paymentAccountId = (await resolvePaymentAccount(store, organization.id, 'income', payment.method, requested, { defaultWhenAbsent: false })) ?? null;
-  const result = await store.payments.setPaymentAccount(organization.id, payment.id, user.id, expected, paymentAccountId, c.get('now')(), writerOfRecord === 'MALAFAT');
+  const result = await store.payments.setPaymentAccount(organization.id, payment.id, user.id, expected, paymentAccountId, c.get('now')(), roleDecidesMoney(auth));
   if (result.kind === 'not_found') throw notFound();
   if (result.kind === 'stale') throw versionMismatch(result.record.version);
   await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'payment.account_set', entityType: 'payment', entityId: payment.id, metadata: { named: paymentAccountId !== null, version: result.record.version }, requestId: c.get('requestId') });
   return result.record;
+}
+
+const LOOKALIKES_SHOWN = 5;
+
+/** MUT-2560: a recorded payment as the question shows it. */
+async function lookalikeView(store: LedgerStore, p: PaymentRecord) {
+  const [customer, project, document] = await Promise.all([
+    p.customerId ? store.customers.getById(p.organizationId, p.customerId) : null,
+    p.projectId ? store.projects.getById(p.organizationId, p.projectId) : null,
+    store.issuing.moneyDocumentOn(p.organizationId, p.id),
+  ]);
+  const money = (minor: bigint) => formatMoney({ minor, currency: p.currency as Currency });
+  return {
+    id: p.id,
+    number: p.number,
+    amount: money(p.amountMinor),
+    withheld: money(p.withheldMinor ?? 0n),
+    unallocated: money(p.amountMinor - p.allocatedMinor),
+    currency: p.currency as Currency,
+    receivedOn: p.receivedOn,
+    method: p.method,
+    customer: customer ? { id: customer.id, name: customer.name } : null,
+    project: project ? { id: project.id, name: project.name } : null,
+    recordedIn: recordedIn(p),
+    onStatement: Boolean(p.statementConfirmId ?? p.statementLinkConfirmId),
+    document: document ? { number: document.number, docType: document.docType } : null,
+    version: p.version,
+  };
+}
+
+/**
+ * MUT-2787: what a corrected payment keeps of the original's own. One recorded in MTB3A stays one, with its matter, where
+ * it was captured and, while the method is the same, the bank account it went into. Malafat's carries none of these.
+ */
+function keptFrom(payment: PaymentRecord, method: PaymentRecord['method']): Pick<CreatePaymentInput, 'projectId' | 'origin' | 'captureSource' | 'paymentAccountId'> {
+  if (payment.origin !== 'CAPTURE') return { projectId: null, origin: 'INTEGRATION', captureSource: null };
+  return { projectId: payment.projectId, origin: 'CAPTURE', captureSource: payment.captureSource, paymentAccountId: method === payment.method ? (payment.paymentAccountId ?? null) : null };
+}
+
+/** MUT-2763: the withheld part in a correction's audit row, when it moved. */
+function withheldMoved(from: PaymentRecord, to: PaymentRecord, money: (minor: bigint) => string) {
+  const [a, b] = [from.withheldMinor ?? 0n, to.withheldMinor ?? 0n];
+  return a === b ? {} : { withheld: { from: money(a), to: money(b) } };
 }
 
 const NO_ACCOUNTS: ReadonlyMap<string, PaymentAccountSummary> = new Map();

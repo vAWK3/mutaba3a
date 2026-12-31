@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
+import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
@@ -14,8 +15,8 @@ import { useProjectActions } from '../../components/useProjectActions';
 import { pickedOne, useProjectEntries, type ProjectEntry } from '../../data/projectEntries';
 import { useAddProjectEntries, useProject, useProjectFigures, useRemoveProjectEntries } from '../../data/projectQueries';
 import type { ExpenseDrawerSearch, IncomeDrawerSearch } from '../../data/filters';
-import { redateAffordancesFor } from '../../data/incomeAffordances';
-import { isMalafatMoney } from '../../data/profileRules';
+import { redateAffordancesFor, workableOrigins } from '../../data/incomeAffordances';
+import { isMalafatFirm } from '../../data/profileRules';
 import { figureRows, primaryAction } from '../../data/projects';
 import { useCustomerDirectory } from '../../data/queries';
 import { DecimalAmount } from '../../format/DecimalAmount';
@@ -65,15 +66,16 @@ export function ProjectPage({ projectId, search, setSearch }: { projectId: strin
   // MUT-2553: with the sidebar on, a row opens and a new entry is recorded without leaving the project.
   const nav = usePortalNav();
   const redate = redateAffordancesFor(profile, writable);
+  const opensHere = workableOrigins(profile);
   const { expense, newExpense, income, payment, settle, writeOff, newIncome, forProject, ...page } = search;
   const drawer: IncomeDrawerSearch = { income, payment, settle, writeOff, newIncome, forProject };
   const closeEntry = () => setSearch(page);
   const openEntry = (entry: ProjectEntry): (() => void) | null => {
     if (!nav) return null;
     if (entry.kind === 'expense') return () => setSearch({ ...page, expense: entry.id });
-    // A Malafat installment or retainer charge, and a receipt document's money, have no drawer of their own.
-    if (entry.kind === 'receivable') return redate.owed && (entry.origin === 'ADJUSTMENT' || entry.origin === 'ISSUED_DOCUMENT') ? () => setSearch({ ...page, income: entry.id }) : null;
-    return redate.payments && (entry.origin === 'capture' || isMalafatMoney(profile)) ? () => setSearch({ ...page, payment: entry.id }) : null;
+    // A receipt document's money has no drawer of its own; a Malafat installment or retainer charge only where MTB3A owns the money (MUT-2786).
+    if (entry.kind === 'receivable') return redate.owed && (opensHere.some((origin) => origin === entry.origin) || entry.origin === 'ISSUED_DOCUMENT') ? () => setSearch({ ...page, income: entry.id }) : null;
+    return redate.payments && (entry.origin === 'capture' || isMalafatFirm(profile)) ? () => setSearch({ ...page, payment: entry.id }) : null;
   };
 
   const goBack = `/p/${profile.id}/projects`;
@@ -259,6 +261,14 @@ function EntryName({ entry, onOpen }: { entry: ProjectEntry; onOpen: (() => void
     <>
       <span dir="auto">{entry.title || t(`hosted.projects.kind.${entry.kind}`)}</span>
       <span className="hp-project-entry-meta"> {formatDay(entry.date, language)}</span>
+      {entry.late && (
+        <>
+          {' '}
+          <Badge variant="overdue" size="sm" data-testid="project-entry-late">
+            {t('hosted.status.item.OVERDUE')}
+          </Badge>
+        </>
+      )}
     </>
   );
   return onOpen ? (

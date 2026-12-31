@@ -393,6 +393,7 @@ test('a client opens to its ledger card, then its documents and its details with
     await logoRow.getByText('Logo redesign').click();
     await expect(page.getByRole('heading', { level: 1, name: 'Logo redesign' })).toBeVisible();
     await expect(page.getByTestId('project-entry').first()).toContainText('1,200.00');
+    await expect(page.getByTestId('project-entry').first().getByTestId('project-entry-late')).toHaveText('Late');
     await page.goBack();
     await expect(page.getByRole('heading', { level: 1, name: 'Client 1' })).toBeVisible();
   });

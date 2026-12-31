@@ -8,7 +8,8 @@ import { eligibleFor, releaseAllocations, resultingBalances, suggestAllocations,
 import { allocationFailure } from './allocation-error.js';
 import { paymentCorrectTokenParts } from './preview-token.js';
 import { carriedReceiptNumber } from './receipt-number.js';
-import { assertNoMoneyDocument } from './document-guard.js';
+import { assertNoInvoicedEntry, assertNoMoneyDocument } from './document-guard.js';
+import { withholdingFromBody, withholdingInvalid, type Withholding, type WithholdingBody } from '../issuing/withholding.js';
 
 /**
  * MUT-443 (ADR-225): correcting a recorded payment in one call. This composes what both routes need (the preview and
@@ -26,6 +27,8 @@ export interface CorrectionBody {
   receiptNumber?: string | null | undefined;
   allocations?: ReadonlyArray<{ receivableId: string; amount: string }> | undefined;
   strategy?: AllocationStrategy | undefined;
+  /** MUT-2763: `undefined` keeps what the original withheld; null removes it. */
+  withholding?: WithholdingBody | null | undefined;
 }
 
 type Allocatable = ReceivableRecord & { projectId: string };
@@ -37,6 +40,7 @@ export interface ComposedCorrection {
   receivedOn: IsoDate;
   reference: string | null;
   notes: string | null;
+  withholding: Withholding | null;
   receipt: { value: string | null; carried: boolean };
   /** What the original's reversal gives back, per allocation row. */
   released: AllocationRequest[];
@@ -50,12 +54,28 @@ export interface ComposedCorrection {
   token: string;
 }
 
-/** D4, D2 (R3): only a POSTED payment the key recorded can be corrected. */
-export async function assertCorrectable(store: LedgerStore, organizationId: string, payment: PaymentRecord): Promise<void> {
-  if (payment.origin !== 'INTEGRATION' || payment.customerId === null) throw validationError('PAYMENT_NOT_CORRECTABLE', 'Only a payment recorded through the API key can be corrected here', { paymentId: payment.id });
+/**
+ * MUT-2787: a payment recorded in MTB3A that its replacement can stand for in full. One with a cheque or a "not for
+ * invoice" mark carries more than a correction sends, so it is reversed and recorded again instead.
+ */
+export async function captureCorrectable(store: LedgerStore, organizationId: string, payment: PaymentRecord): Promise<boolean> {
+  if (payment.origin !== 'CAPTURE' || payment.notForInvoice) return false;
+  return (await store.cheques.forPayments(organizationId, [payment.id])).size === 0;
+}
+
+/**
+ * D4, D2 (R3): only a POSTED payment the key recorded can be corrected; MUT-2787: and, with `captures` (a person on a
+ * firm whose money MTB3A owns), one recorded in MTB3A.
+ */
+export async function assertCorrectable(store: LedgerStore, organizationId: string, payment: PaymentRecord, { captures = false }: { captures?: boolean } = {}): Promise<void> {
+  if (payment.customerId === null || (payment.origin !== 'INTEGRATION' && !(captures && (await captureCorrectable(store, organizationId, payment))))) throw validationError('PAYMENT_NOT_CORRECTABLE', 'Only a payment recorded through the API key can be corrected here', { paymentId: payment.id });
   if (payment.status !== 'POSTED') throw await paymentNotPosted(store, organizationId, payment);
   // MUT-709: a correction reverses the original, so never one an issued receipt or invoice-receipt stands on.
   await assertNoMoneyDocument(store, organizationId, payment.id);
+  if (payment.origin === 'CAPTURE') {
+    const paid = await store.payments.listAllocations(organizationId, payment.id);
+    assertNoInvoicedEntry(await store.receivables.getByIds(organizationId, [...new Set(paid.map((a) => a.receivableId))]));
+  }
 }
 
 /** 409 PAYMENT_NOT_POSTED, with where the money went, so a caller that lost the response can recover under any key (R3). */
@@ -87,12 +107,13 @@ export async function composeCorrection(store: LedgerStore, organizationId: stri
   const reference = carried(body.reference, payment.reference);
   const notes = carried(body.notes, payment.notes);
   const receipt = carriedReceiptNumber({ given: body.receiptNumber, replaced: payment });
-  const unchanged = amountMinor === payment.amountMinor && receivedOn === payment.receivedOn && body.method === payment.method && reference === payment.reference && notes === payment.notes && receipt.value === payment.receiptNumber && sameSums(result.value.allocations, released);
+  const withholding = carriedWithholding(body.withholding, payment, amountMinor, (text) => parseAmount(text, currency, 'withholding.amount'));
+  const unchanged = sameWithholding(withholding, payment) && amountMinor === payment.amountMinor && receivedOn === payment.receivedOn && body.method === payment.method && reference === payment.reference && notes === payment.notes && receipt.value === payment.receiptNumber && sameSums(result.value.allocations, released);
   if (unchanged) throw validationError('NOTHING_TO_CORRECT', 'This correction changes nothing on the payment', { paymentId: payment.id });
 
-  const tokenBody = { amount: amountMinor, receivedOn, method: body.method, reference, notes, receiptNumber: receipt.value, allocations: sorted(result.value.allocations) };
+  const tokenBody = { amount: amountMinor, receivedOn, method: body.method, reference, notes, receiptNumber: receipt.value, allocations: sorted(result.value.allocations), ...(withholding ? { withheld: [withholding.withheldMinor, withholding.rateBasisPoints] } : {}) };
   const tokenParts = paymentCorrectTokenParts(organizationId, payment, tokenBody, named);
-  return { customerId, currency, amountMinor, receivedOn, reference, notes, receipt, released, eligible, scope, value: result.value, balances: resultingBalances(result.value.allocations, scope, today, released), tokenParts, token: previewToken(tokenParts) };
+  return { customerId, currency, amountMinor, receivedOn, reference, notes, withholding, receipt, released, eligible, scope, value: result.value, balances: resultingBalances(result.value.allocations, scope, today, released), tokenParts, token: previewToken(tokenParts) };
 }
 
 /**
@@ -110,6 +131,49 @@ function correctionDate(value: string, originalOn: IsoDate, today: IsoDate): Iso
 /** R10: left out keeps the original's value; null clears it; a value replaces it (the receipt-number rule). */
 function carried(given: string | null | undefined, original: string | null): string | null {
   return given === undefined ? original : given;
+}
+
+/**
+ * MUT-2763: the withheld part of the corrected payment. Left out, the amount withheld stays, and the percent with it
+ * only while the payment's amount does; a new amount it no longer fits in is refused, never dropped.
+ */
+export function carriedWithholding(given: WithholdingBody | null | undefined, original: Pick<PaymentRecord, 'amountMinor' | 'withheldMinor' | 'withholdingRateBp'>, amountMinor: bigint, parse: (text: string) => bigint): Withholding | null {
+  if (given === null) return null;
+  if (given !== undefined) return withholdingFromBody(given, amountMinor, parse, withholdingInvalid);
+  const withheldMinor = original.withheldMinor ?? 0n;
+  if (withheldMinor === 0n) return null;
+  if (withheldMinor >= amountMinor) throw withholdingInvalid();
+  return { withheldMinor, rateBasisPoints: amountMinor === original.amountMinor ? (original.withholdingRateBp ?? null) : null };
+}
+
+export function sameWithholding(w: Withholding | null, payment: Pick<PaymentRecord, 'withheldMinor' | 'withholdingRateBp'>): boolean {
+  return (w?.withheldMinor ?? 0n) === (payment.withheldMinor ?? 0n) && (w?.rateBasisPoints ?? null) === (payment.withholdingRateBp ?? null);
+}
+
+/**
+ * MUT-2763: where a payment's money goes when only its amount changes: on the entries it already pays, in that order,
+ * each up to what it owes once the original is reversed. Only the money added tops them up, so what was left on account
+ * stays there; less money leaves the last one short.
+ */
+export function sameEntries(amountMinor: bigint, originalMinor: bigint, released: readonly AllocationRequest[], capacity: ReadonlyMap<string, bigint>): AllocationRequest[] {
+  let left = amountMinor;
+  const placed = new Map<string, bigint>();
+  const put = (id: string, most: bigint) => {
+    const had = placed.get(id) ?? 0n;
+    const room = (capacity.get(id) ?? 0n) - had;
+    const take = [most, room, left].reduce((a, b) => (b < a ? b : a));
+    if (take <= 0n) return;
+    placed.set(id, had + take);
+    left -= take;
+  };
+  for (const a of released) put(a.receivableId, a.amountMinor);
+  let added = amountMinor > originalMinor ? amountMinor - originalMinor : 0n;
+  for (const a of released) {
+    const before = left;
+    put(a.receivableId, added);
+    added -= before - left;
+  }
+  return [...placed].map(([receivableId, amount]) => ({ receivableId, amountMinor: amount }));
 }
 
 /** Allocation ever only concerns a receivable with a project (the allocation preview's rule). */

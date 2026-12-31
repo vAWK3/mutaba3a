@@ -288,6 +288,12 @@ const envSchema = z.object({
    */
   PAYMENTS_OPEN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2421 (ADR-816): GBP, EGP, LBP and KWD. Only exactly "true" accepts and offers them; off, the server answers as
+   * it did before them. money.ts reads it when it loads; listed here so a mistyped value stops the start. On only once
+   * the phone build with MUT-2820 is out (docs/operations/before-release.md), and it stays on: rows may carry the codes.
+   */
+  MORE_CURRENCIES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-734 (ADR-291; MUT-704 AC1/AC6): Solo, Business and Firm enforce their business count, as Starter does: past it
    * the person picks which stay active (the rest read-only) and creating another is 409 PLAN_LIMIT businesses. Only
    * exactly "true" turns it on; off = only Starter's count is enforced (today). On with the pricing release (plan Q2).
