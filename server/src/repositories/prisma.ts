@@ -336,6 +336,8 @@ import type {
   ConfirmStatementInput,
   ConfirmStatementResult,
   UndoStatementConfirmInput,
+  UndoDailyTotalInput,
+  UndoDailyTotalResult,
   UndoStatementConfirmResult,
   StatementRowKeyRecord,
   StatementWindowRecord,
@@ -8353,6 +8355,13 @@ export class PrismaLedgerStore implements LedgerStore {
         throw err;
       }
     },
+    undoDaily: async (input) => {
+      try {
+        return await this.prisma.$transaction((tx) => undoDailyTotalTx(tx, input), INBOX_APPROVAL_TX_OPTIONS);
+      } catch (err) {
+        throw asLockConflict(err);
+      }
+    },
     walkInCustomerOf: async (organizationId) => (await this.prisma.walkInCustomer.findUnique({ where: { organizationId }, select: { customerId: true } }))?.customerId ?? null,
   };
 
@@ -13161,6 +13170,56 @@ async function approveIncomeInvoicesTx(tx: Tx, input: ApproveIncomeInvoicesInput
   return { kind: 'approved', made, records: rows.map(toIncomeInvoice) };
 }
 
+/** MUT-2793: the version a daily total's Owed and Received are at when the approval ends (created, then allocated). */
+const AS_APPROVED_VERSION = 2;
+
+/** ports.ts `undoDaily`. The organization's lock first, as approvals take it, so a repeat waits and finds it undone. */
+async function undoDailyTotalTx(tx: Tx, input: UndoDailyTotalInput): Promise<UndoDailyTotalResult> {
+  const { organizationId, receivableId, at } = input;
+  await lockOrganization(tx, organizationId);
+  const links = await tx.externalInvoice.findMany({ where: { organizationId, entryKind: 'OWED', entryId: receivableId, part: true } });
+  if (links.length === 0) return { kind: 'not_found' };
+  const attachmentIds = links.map((l) => l.attachmentId);
+  const items = async () => (await tx.incomeInvoice.findMany({ where: { organizationId, attachmentId: { in: attachmentIds } }, orderBy: { id: 'asc' } })).map(toIncomeInvoice);
+  const [owed] = await tx.$queryRaw<Array<{ deletedAt: Date | null }>>`SELECT "deletedAt" FROM "receivables" WHERE "id" = ${receivableId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+  if (!owed) return { kind: 'not_found' };
+  if (owed.deletedAt && links.every((l) => l.removedAt)) return { kind: 'already_undone', records: await items() };
+  const receivable = await tx.receivable.findUniqueOrThrow({ where: { id: receivableId } });
+  const allocations = await tx.paymentAllocation.findMany({ where: { organizationId, receivableId, releasedAt: null } });
+  const paymentIds = allocations.map((a) => a.paymentId);
+  const payments = await tx.$queryRaw<Array<{ id: string; status: string; version: number; receivedOn: string; matched: boolean }>>`
+    SELECT "id"::text AS "id", "status"::text AS "status", "version", "receivedOn", ("statementConfirmId" IS NOT NULL OR "statementLinkConfirmId" IS NOT NULL) AS "matched"
+    FROM "payments" WHERE "id" = ANY(${paymentIds}::uuid[]) AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+
+  const documents =
+    (await tx.issuedDocument.count({ where: { organizationId, OR: [{ receivableId }, { paymentId: { in: paymentIds } }] } })) +
+    (await tx.issuedDocumentPaymentLine.count({ where: { organizationId, paymentId: { in: paymentIds } } }));
+  const invoices = await tx.externalInvoice.count({ where: { organizationId, part: false, removedAt: null, entryId: { in: [receivableId, ...paymentIds] } } });
+  if (documents + invoices > 0) return { kind: 'refused', reason: 'INVOICED' };
+
+  const payment = payments[0];
+  const records = await items();
+  const asApproved =
+    !receivable.deletedAt && receivable.version === AS_APPROVED_VERSION && receivable.creditedMinor === 0n && receivable.writtenOffMinor === 0n &&
+    allocations.length === 1 && payment !== undefined && payment.status === 'POSTED' && payment.version === AS_APPROVED_VERSION && !payment.matched &&
+    links.every((l) => !l.removedAt) && records.length === links.length && records.every((r) => r.status === 'APPROVED' && r.outcome?.receivableId === receivableId);
+  if (!asApproved) return { kind: 'refused', reason: 'ENTRY_CHANGED' };
+  await lockOpenPeriod(tx, organizationId, [receivable.postingDate, payment.receivedOn]);
+
+  if (!(await markReversedTx(tx, payment.id, AS_APPROVED_VERSION, CAPTURE_UNDO_REASON, null, at))) return { kind: 'refused', reason: 'ENTRY_CHANGED' };
+  await releaseAllocationsTx(tx, allocations);
+  await tx.receivable.update({ where: { id: receivableId }, data: { deletedAt: at } });
+  await tx.externalInvoice.updateMany({ where: { organizationId, entryId: { in: [receivableId, payment.id] }, part: true, removedAt: null }, data: { removedAt: at } });
+  await tx.attachment.updateMany({ where: { organizationId, id: { in: attachmentIds }, deletedAt: null }, data: { deletedAt: at } });
+  await tx.incomeInvoice.updateMany({
+    where: { organizationId, id: { in: records.map((r) => r.id) } },
+    data: { status: 'TO_REVIEW', outcome: Prisma.DbNull, approvedAt: null, approvedByUserId: null, approvedNumber: null, version: { increment: 1 } },
+  });
+  const events = input.audit({ invoiceIds: records.map((r) => r.id), paymentId: payment.id });
+  if (events.length > 0) await tx.auditEvent.createMany({ data: auditRows(events, at) });
+  return { kind: 'undone', records: await items() };
+}
+
 /** The entries, attachments and links of one approval (`approveIncomeInvoicesTx`, after the claims). */
 async function writeInboxApprovalTx(tx: Tx, input: ApproveIncomeInvoicesInput, items: readonly InboxApprovalItem[], files: ReadonlyMap<string, InboxFile>): Promise<InboxApprovalMade> {
   const { organizationId, write } = input;
@@ -13267,6 +13326,8 @@ async function lockInboxPaymentTx(tx: Tx, organizationId: string, paymentId: str
 
 /** The item's INVOICE attachment under the id minted at upload, with its scan state (opened at once, never scanned again). */
 async function inboxAttachmentTx(tx: Tx, input: ApproveIncomeInvoicesInput, item: InboxApprovalItem, file: InboxFile, owner: { customerId: string | null; paymentId: string | null }): Promise<void> {
+  // MUT-2793: an item approved, undone and approved again keeps its id, so its removed row makes way.
+  await tx.attachment.deleteMany({ where: { id: file.attachmentId, organizationId: input.organizationId, deletedAt: { not: null } } });
   await tx.attachment.create({
     data: {
       id: file.attachmentId,

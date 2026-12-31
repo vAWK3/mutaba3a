@@ -55784,6 +55784,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/income-invoices/daily-totals/{receivableId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a daily total back to To review (MUT-2793)
+         * @description All or nothing: the payment is reversed as an undone capture, the Owed is deleted, the files leave both entries and every receipt of the total is To review again. A repeat answers the same and writes nothing. 409 CONFLICT ENTRY_CHANGED once the Owed or its payment was changed, credited, written off or matched to a statement; INVOICED once a document or an invoice stands for it; 409 PERIOD_CLOSED in a closed month. 404 for an entry that is no daily total.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    /** @description The Owed a daily total made (its approval’s `outcome.receivableId`). */
+                    receivableId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Its receipts, To review again */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UndoDailyTotalResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/income-invoices/{invoiceId}/move-to-receipts": {
         parameters: {
             query?: never;
@@ -102914,6 +103013,8 @@ export interface components {
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 documentDate: string;
                 docType: string | null;
+                /** @description MUT-2793 (since -mut2793): how many originals stand behind the entry, a day's total; absent for one. */
+                papers?: number;
             };
             writtenOff?: components["schemas"]["IncomeWrittenOff"];
             openInquiry?: components["schemas"]["OpenInquiry"];
@@ -109379,6 +109480,25 @@ export interface components {
             categoryId?: string | null;
             /** @description The record's version, the If-Match of route and confirm. */
             version: number;
+            /** @description MUT-2793: an invoice copy's type and number as read or corrected; absent for every other row. Since -mut2793. */
+            paper?: {
+                /** @enum {string|null} */
+                docType: "TAX_INVOICE" | "INVOICE_RECEIPT" | "RECEIPT" | "CREDIT_NOTE" | "DAILY_SUMMARY" | null;
+                number: string | null;
+            };
+            /** @description MUT-2793: on GET /v1/review, a walk-in receipt's day row: its day, currency and VAT rate over every waiting paper. Absent for a named client's paper, a Z report and every other row. Counts still count papers. Since -mut2793. */
+            dayTotal?: {
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                date: string;
+                currency: string;
+                vatRateBasisPoints: number | null;
+                count: number;
+                totalMinor: string;
+                /** @description False when a paper of the row has no amount yet. */
+                complete: boolean;
+                /** @description Every waiting paper of the row (invoice ids): what `dailyTotals` of POST /v1/income-invoices/approve takes. */
+                ids: string[];
+            };
             /** @description MUT-1804 (BOOKS_RECONCILE_ENABLED): on GET /v1/review only (absent on the route and confirm answers). The Books check’s reconciliation findings (R18-R21) about this receipt’s expense, from the newest run: the same findings, ids and dismissals as Books check (apply and dismiss them there). Empty when none, for every other source, and while off: show nothing then. */
             findings?: {
                 /** Format: uuid */
@@ -112667,6 +112787,11 @@ export interface components {
             day: string;
             currency: components["schemas"]["Currency"];
             allowDuplicate?: boolean;
+        };
+        /** @description MUT-2793 (since -mut2793). */
+        UndoDailyTotalResponse: {
+            /** @description The receipts of the total, as they are now. */
+            invoices: components["schemas"]["IncomeInvoice"][];
         };
         MoveIncomeInvoiceToReceiptsResponse: {
             invoice: components["schemas"]["IncomeInvoice"];

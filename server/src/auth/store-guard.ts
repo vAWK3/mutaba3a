@@ -1897,6 +1897,7 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-507 slice 5: approving inbox items writes income (Owed, Received, credits, links): the payments domain.
   incomeInvoiceApprovals: {
     approve: { write: 'payments' },
+    undoDaily: { write: 'payments' },
     walkInCustomerOf: { read: 'payments' },
   },
 };

@@ -711,3 +711,104 @@ describe('MUT-1899 import on a Malafat-synced profile whose money MTB3A owns', (
     expect(body.results[0]).toMatchObject({ status: 'approved' });
   });
 });
+
+describe('Undo of a daily total (MUT-2793)', () => {
+  const day = { day: '2026-11-03', currency: 'ILS' };
+  async function total(w: World) {
+    const ids = await uploaded(w, ['w1', 'w2', 'w3']);
+    const body = await approved(w, { dailyTotals: [{ ids, ...day }] });
+    return { ids, outcome: body.results[0]!.outcome as { receivableId: string; paymentId: string } };
+  }
+  const undo = (w: World, receivableId: string, key = randomUUID()) => w.t.h.app.request(`/v1/income-invoices/daily-totals/${receivableId}/undo`, json({}, { ...w.on, 'idempotency-key': key }));
+  const refusal = async (res: Response) => ({ status: res.status, reason: ((await read(res)).error as Loose).details?.reason, code: undefined });
+
+  it('takes it all back: payment reversed, Owed deleted, no link left, every receipt To review; a repeat writes nothing', async () => {
+    const w = await world();
+    const { ids, outcome } = await total(w);
+    const res = await undo(w, outcome.receivableId);
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect(((await read(res)).invoices as Loose[]).map((i) => i.status)).toEqual(['TO_REVIEW', 'TO_REVIEW', 'TO_REVIEW']);
+    expect(await w.store.payments.getById(w.profileId, outcome.paymentId)).toMatchObject({ status: 'REVERSED', allocatedMinor: 0n });
+    expect((await w.store.receivables.getById(w.profileId, outcome.receivableId))?.deletedAt ?? 'gone').toBeTruthy();
+    expect(await links(w, 'OWED', outcome.receivableId)).toEqual([]);
+    expect(await links(w, 'RECEIVED', outcome.paymentId)).toEqual([]);
+    for (const id of ids) expect(await item(w, id)).toMatchObject({ status: 'TO_REVIEW', outcome: null, approvedAt: null, approvedNumber: null });
+    expect(await auditOf(w, 'income_invoice.approval_undone')).toHaveLength(3);
+
+    const again = await undo(w, outcome.receivableId);
+    expect(again.status, await again.clone().text()).toBe(200);
+    expect(await auditOf(w, 'income_invoice.approval_undone')).toHaveLength(3);
+  });
+
+  it('the same receipts approve again as a new total, and an Undo of the old one leaves it alone', async () => {
+    const w = await world();
+    const { ids, outcome } = await total(w);
+    expect((await undo(w, outcome.receivableId)).status).toBe(200);
+    const next = await approved(w, { dailyTotals: [{ ids, ...day }] });
+    expect(next.approved).toBe(3);
+    const made = next.results[0]!.outcome as { receivableId: string };
+    expect(made.receivableId).not.toBe(outcome.receivableId);
+    expect((await undo(w, outcome.receivableId)).status).toBe(200);
+    expect(await links(w, 'OWED', made.receivableId)).toHaveLength(3);
+    for (const id of ids) expect((await item(w, id)).status).toBe('APPROVED');
+  });
+
+  it('is refused once the payment was changed, and nothing moves', async () => {
+    const w = await world();
+    const { ids, outcome } = await total(w);
+    await w.store.payments.redateCapture(w.profileId, outcome.paymentId, w.who.userId, 2, '2026-11-04', new Date(), true);
+    expect(await refusal(await undo(w, outcome.receivableId))).toMatchObject({ status: 409, reason: 'ENTRY_CHANGED' });
+    expect((await w.store.payments.getById(w.profileId, outcome.paymentId))!.status).toBe('POSTED');
+    for (const id of ids) expect((await item(w, id)).status).toBe('APPROVED');
+  });
+
+  it('is refused in a closed month (PERIOD_CLOSED)', async () => {
+    const w = await world();
+    const { outcome } = await total(w);
+    const org = (await w.store.organizations.getById(w.profileId))!;
+    Object.assign((w.store as unknown as { orgs: Map<string, object> }).orgs.get(org.id)!, { closedThroughMonth: '2026-11' });
+    const res = await undo(w, outcome.receivableId);
+    expect(res.status, await res.clone().text()).toBe(409);
+    expect((await read(res)).error).toMatchObject({ code: 'PERIOD_CLOSED' });
+  });
+
+  it('the Income list says how many papers the entry has (only when more than one)', async () => {
+    const w = await world();
+    await total(w);
+    const [one] = await uploaded(w, ['w4']);
+    await approved(w, { dailyTotals: [{ ids: [one], day: '2026-11-04', currency: 'ILS' }] });
+    expect((await w.t.h.app.request(`/admin/v1/users/${w.who.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
+    const res = await w.t.h.app.request('/v1/income/amounts?list=full', { headers: w.on });
+    expect(res.status, await res.clone().text()).toBe(200);
+    const externals = ((await read(res)).items as Loose[]).map((i) => i.external).filter(Boolean);
+    expect(externals.map((e: Loose) => e.papers).sort()).toEqual([3, undefined]);
+  });
+
+  it('is 404 for an entry that is no daily total', async () => {
+    const w = await world();
+    const [id] = await uploaded(w, ['tax']);
+    const body = await approved(w, { items: [{ id, action: 'add' }] });
+    expect((await undo(w, body.results[0]!.outcome.receivableId as string)).status).toBe(404);
+    expect((await undo(w, randomUUID())).status).toBe(404);
+  });
+});
+
+describe('To review: type, number and the day row (MUT-2793)', () => {
+  it('each copy says its type and number; walk-in receipts carry their day and rate total, a named one and a Z report do not', async () => {
+    const t = harness();
+    const h = issuingHarness({ attachments: t.storage, attachmentUrlTtlSeconds: 600, attachmentScan: true, receiptReading: { ocr: new FakeOcr(), dispatcher: { enqueue: async () => undefined } }, receiptReadVerifier: { verify: async () => false }, receiptUploadLimiter: new SlidingWindowRateLimiter(1_000), invoiceInbox: { dispatcher: t.dispatcher, forAll: true }, reviewInbox: true });
+    const who = await person(h);
+    const profileId = await businessOf(h, who, 'Barmajiyat');
+    const w: World = { t: { ...t, h }, who, profileId, on: who.on(profileId), store: h.store };
+    const [w1, w2, w4, tax, z] = await uploaded(w, ['w1', 'w2', 'w4', 'tax', 'z']);
+    const res = await h.app.request('/v1/review?limit=50', { headers: w.on });
+    expect(res.status, await res.clone().text()).toBe(200);
+    const rows = new Map(((await read(res)).items as Loose[]).map((i) => [i.opens.id as string, i]));
+    expect(rows.get(w1!)!.paper).toEqual({ docType: 'RECEIPT', number: '5001' });
+    expect(rows.get(w1!)!.dayTotal).toEqual({ date: '2026-11-03', currency: 'ILS', vatRateBasisPoints: 0, count: 2, totalMinor: '14040', complete: true, ids: expect.arrayContaining([w1, w2]) });
+    expect(rows.get(w4!)!.dayTotal).toMatchObject({ date: '2026-11-04', count: 1, totalMinor: '5000' });
+    expect(rows.get(tax!)!.paper).toEqual({ docType: 'TAX_INVOICE', number: '3381' });
+    expect(rows.get(tax!)!.dayTotal).toBeUndefined();
+    expect(rows.get(z!)!.dayTotal).toBeUndefined();
+  });
+});

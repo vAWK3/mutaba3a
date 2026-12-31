@@ -471,5 +471,34 @@ export function describeLedgerStoreIncomeInvoicesContract(name: string, makeStor
       expect(await store.incomeInvoices.approvalClients(w.org.id, { taxIds: [], byName: false })).toEqual({ withTaxId: [], active: [] });
       expect(await store.incomeInvoices.approvalClients(w.other.id, { taxIds: [], byName: true })).toEqual({ withTaxId: [], active: [expect.objectContaining({ name: 'Elsewhere' })] });
     });
+
+    it('a daily total is undone whole, once; a repeat writes nothing and it approves again (MUT-2793)', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const ids = [(await w.ready({ at: plus(1) })).id, (await w.ready({ at: plus(2) })).id];
+      const approve = (number: string) =>
+        store.incomeInvoiceApprovals.approve({
+          organizationId: w.org.id, userId: w.user.id, at: T0, requestId: null, requireClean: false, allowDuplicate: true, audit: () => [],
+          items: ids.map((invoiceId, i) => ({ invoiceId, number: `${number}${i}`, documentDate: '2026-12-06', docType: 'RECEIPT' as const })),
+          write: {
+            action: 'daily',
+            customer: { kind: 'walk_in', name: 'Walk-in' },
+            receivable: { projectId: null, currency: 'ILS', netMinor: 1000n, vatMinor: 180n, grossMinor: 1180n, vatTreatment: 'STANDARD_RATED', vatRateBasisPoints: 1800, title: null, dueDate: '2026-12-06', postingDate: '2026-12-06', postedAt: T0, createdByUserId: w.user.id, requestId: null },
+            payment: { currency: 'ILS', amountMinor: 1180n, receivedOn: '2026-12-06', method: 'CASH', notes: null, requestId: null, createdByUserId: w.user.id, captureSource: 'invoice' },
+          },
+        });
+      const first = await approve('90');
+      if (first.kind !== 'approved') throw new Error(first.kind);
+      const receivableId = first.made.outcome.receivableId!;
+      const undo = (organizationId = w.org.id) => store.incomeInvoiceApprovals.undoDaily({ organizationId, receivableId, at: plus(MINUTE), audit: () => [] });
+      expect(await undo(w.other.id)).toEqual({ kind: 'not_found' });
+      const done = await undo();
+      expect(done).toMatchObject({ kind: 'undone' });
+      if (done.kind === 'undone') expect(done.records.map((r) => [r.status, r.outcome])).toEqual([['TO_REVIEW', null], ['TO_REVIEW', null]]);
+      expect(await store.payments.getById(w.org.id, first.made.outcome.paymentId!)).toMatchObject({ status: 'REVERSED' });
+      expect(await store.issuing.liveExternal(w.org.id, 'OWED', [receivableId])).toEqual([]);
+      expect(await undo()).toMatchObject({ kind: 'already_undone' });
+      expect(await approve('91')).toMatchObject({ kind: 'approved' });
+    });
   });
 }

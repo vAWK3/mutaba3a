@@ -1,3 +1,8 @@
+## 2026-12-31 - A day's walk-in receipts are one row in To review, and a daily total can be undone (MUT-2793)
+- Added (server, 1.675.0-mut2793, additive): POST /v1/income-invoices/daily-totals/{receivableId}/undo (all or nothing; a repeat writes nothing; ENTRY_CHANGED, INVOICED, PERIOD_CLOSED); To review's invoice copies carry `paper` (type, number) and walk-in receipts `dayTotal` (day, VAT rate, total, ids); the Income list's `external.papers` when more than one. Counts still count papers.
+- Added (portal): one row per day (per VAT rate) with one Confirm, Leave out, Undo; papers named by type and number; Income says "Daily total · n".
+- Phone: later, separately.
+
 ## 2026-12-31 - Tax withheld at source on a payment already recorded: server (MUT-2763, API 1.669.0)
 - Why: a payment recorded at what reached the bank could not be told afterwards that part of it was withheld.
 - Changed (API, additive): `withholding` on correct and its preview; left out it stays, null removes it, and an amount it no longer fits in is refused. New `PUT /v1/payments/{paymentId}/withholding` for a person, on a payment they may reverse: the whole amount and the withheld part, on the same entries. A payment with an issued receipt is refused (HAS_DOCUMENT).

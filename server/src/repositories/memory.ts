@@ -463,7 +463,7 @@ import { isGroupMember } from '../expenses/groups.js';
 import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
 import { bothOnStatement, givenBack, keptValuesOf, takenFrom, withinFree } from '../payments/join.js';
 import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, SAME_PAYMENT_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, tallyMonths, STATEMENT_CAPTURE_SOURCE, MCP_CAPTURE_SOURCE, AGENT_REVIEW_MIME, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES, SENT_REMINDER_CHANNELS } from './ports.js';
-import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
+import type { ApproveIncomeInvoicesInput, UndoDailyTotalInput, UndoDailyTotalResult, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { featureOfOffKey, isFeature, isGrantName, LISTED_FEATURES, SELF_GRANTED_BY } from '../features.js';
 import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey, VENDOR_NAME_SCAN_CAP } from '../vendors/keys.js';
 import { todayIn, type IsoDate } from '../dates.js';
@@ -634,6 +634,9 @@ export interface MemoryMoneyRows {
   documents: Map<string, IssuedDocumentRecord>;
   ownWithdrawals: Map<string, OwnWithdrawalRecord>;
 }
+
+/** MUT-2793: the version a daily total's Owed and Received are at when the approval ends. */
+const AS_APPROVED_VERSION = 2;
 
 export class MemoryLedgerStore implements LedgerStore {
   /** MUT-731 (ADR-284): `starterPlan` is the server's STARTER_PLAN (BillingRepository.starterPlan). Absent = off. */
@@ -9668,6 +9671,7 @@ export class MemoryLedgerStore implements LedgerStore {
 
   readonly incomeInvoiceApprovals: IncomeInvoiceApprovalRepository = {
     approve: async (input) => this.approveIncomeInvoicesNow(input),
+    undoDaily: async (input) => this.undoDailyTotalNow(input),
     walkInCustomerOf: async (organizationId) => this.walkInCustomers.get(organizationId) ?? null,
   };
 
@@ -9855,6 +9859,46 @@ export class MemoryLedgerStore implements LedgerStore {
     const made: InboxApprovalMade = { outcome, createdCustomerId, externalInvoiceIds: links };
     for (const [i, event] of input.audit(made).entries()) this.events.push({ id: randomUUID(), ...event, createdAt: new Date(at.getTime() + i) });
     return { kind: 'approved', made, records: rows.map((r) => structuredClone(r)) };
+  }
+
+  /** MUT-2793: `undoDailyTotalTx`'s rules; every check before the first write. */
+  private undoDailyTotalNow(input: UndoDailyTotalInput): UndoDailyTotalResult {
+    const { organizationId, receivableId, at } = input;
+    const links = [...this.externalInvoiceMap.values()].filter((x) => x.organizationId === organizationId && x.entryKind === 'OWED' && x.entryId === receivableId && x.part);
+    const receivable = this.recs.get(receivableId);
+    if (links.length === 0 || !receivable || receivable.organizationId !== organizationId) return { kind: 'not_found' };
+    const attachmentIds = new Set(links.map((l) => l.attachmentId));
+    const rows = this.incomeInvoices.allRows().filter((r) => r.organizationId === organizationId && attachmentIds.has(r.attachmentId)).sort((a, b) => (a.id < b.id ? -1 : 1));
+    const records = () => rows.map((r) => structuredClone(r));
+    if (receivable.deletedAt && links.every((l) => l.removedAt)) return { kind: 'already_undone', records: records() };
+    const allocations = [...this.allocs.values()].filter((a) => a.receivableId === receivableId && !a.releasedAt);
+    const payments = allocations.map((a) => this.pays.get(a.paymentId)!);
+    const paymentIds = new Set(payments.map((p) => p.id));
+
+    const document = [...this.issuedDocMap.values()].some(
+      (d) => d.organizationId === organizationId && (d.receivableId === receivableId || (d.paymentId !== null && paymentIds.has(d.paymentId)) || (d.paymentLines ?? []).some((l) => l.paymentId !== null && l.paymentId !== undefined && paymentIds.has(l.paymentId))),
+    );
+    const invoice = [...this.externalInvoiceMap.values()].some((x) => x.organizationId === organizationId && !x.part && !x.removedAt && (x.entryId === receivableId || paymentIds.has(x.entryId)));
+    if (document || invoice) return { kind: 'refused', reason: 'INVOICED' };
+
+    const payment = payments[0];
+    const asApproved =
+      !receivable.deletedAt && receivable.version === AS_APPROVED_VERSION && receivable.creditedMinor === 0n && (receivable.writtenOffMinor ?? 0n) === 0n &&
+      allocations.length === 1 && payment !== undefined && payment.status === 'POSTED' && payment.version === AS_APPROVED_VERSION && !payment.statementConfirmId && !payment.statementLinkConfirmId &&
+      links.every((l) => !l.removedAt) && rows.length === links.length && rows.every((r) => r.status === 'APPROVED' && r.outcome?.receivableId === receivableId);
+    if (!asApproved) return { kind: 'refused', reason: 'ENTRY_CHANGED' };
+    this.assertOpenMonths(organizationId, [receivable.postingDate, payment.receivedOn]);
+
+    this.reverseNow(payment, CAPTURE_UNDO_REASON, null, at);
+    Object.assign(receivable, { deletedAt: at });
+    for (const x of this.externalInvoiceMap.values()) if (x.organizationId === organizationId && x.part && !x.removedAt && (x.entryId === receivableId || x.entryId === payment.id)) x.removedAt = at;
+    for (const id of attachmentIds) {
+      const file = this.files.get(id);
+      if (file) file.deletedAt = at;
+    }
+    for (const row of rows) Object.assign(row, { status: 'TO_REVIEW', outcome: null, approvedAt: null, approvedByUserId: null, approvedNumber: null, version: row.version + 1 });
+    for (const [i, event] of input.audit({ invoiceIds: rows.map((r) => r.id), paymentId: payment.id }).entries()) this.events.push({ id: randomUUID(), ...event, createdAt: new Date(at.getTime() + i) });
+    return { kind: 'undone', records: records() };
   }
 
   /** MUT-507 slice 4: `incomeInvoices.matchFacts` over this store's links, issued documents and customers. */
