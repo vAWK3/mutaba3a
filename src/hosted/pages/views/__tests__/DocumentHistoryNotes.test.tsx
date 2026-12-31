@@ -31,6 +31,8 @@ const SENT = event('SENT', '2026-12-09T09:15:00Z', { channel: 'EMAIL', to: 'rami
 const BOUNCED = event('BOUNCED', '2026-12-09T09:16:00Z', { channel: 'EMAIL', to: 'rami@galil-build.co.il', actorUserId: null, actor: null, isSelf: false, copyIndex: 0, copyMark: 'ORIGINAL' });
 
 type Note = ReturnType<typeof note>;
+/** A POST of a note: the page also asks, with a POST, what a download would give (MUT-2800). */
+const savesNote = (c: { method: string; url: URL }) => c.method === 'POST' && c.url.pathname.endsWith('/notes');
 /** The notes routes over a list the writes change, so the refetch after a save reads what the server would. */
 function notesApi(initial: Note[], failFirstPost = false) {
   let list = [...initial];
@@ -270,8 +272,8 @@ describe('Internal notes (MUT-1909, layout A)', () => {
     expect(added).toHaveTextContent('Pays Sunday');
     expect(added.closest('.hp-note-clip')).toHaveClass('hp-row-flash');
     expect(screen.queryByTestId('note-composer')).toBeNull();
-    expect(calls.find((c) => c.method === 'POST')?.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/);
-    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ body: 'Pays Sunday' });
+    expect(calls.find(savesNote)?.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/);
+    expect(calls.find(savesNote)?.body).toEqual({ body: 'Pays Sunday' });
     expect(track('document_note_added')).toEqual([{ doc_type: 'tax_invoice', length_bucket: 'up_to_50', by: 'owner' }]);
     expect(JSON.stringify(tracked.mock.calls)).not.toContain('Pays Sunday');
   });
@@ -282,7 +284,7 @@ describe('Internal notes (MUT-1909, layout A)', () => {
     await user.type(screen.getByTestId('note-field'), 'one{Enter}two');
     expect(screen.getByTestId('note-field')).toHaveValue('one\ntwo');
     await user.keyboard('{Control>}{Enter}{/Control}');
-    await waitFor(() => expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([{ body: 'one\ntwo' }]));
+    await waitFor(() => expect(calls.filter(savesNote).map((c) => c.body)).toEqual([{ body: 'one\ntwo' }]));
   });
 
   it('Escape closes and keeps the draft; reopening restores it; Cancel discards it', async () => {
@@ -322,7 +324,7 @@ describe('Internal notes (MUT-1909, layout A)', () => {
     expect(screen.getByTestId('note-field')).toHaveValue('Try');
     await user.click(screen.getByTestId('note-save'));
     await waitFor(() => expect(screen.getAllByTestId('note')).toHaveLength(1));
-    const keys = calls.filter((c) => c.method === 'POST').map((c) => c.headers.get('Idempotency-Key'));
+    const keys = calls.filter(savesNote).map((c) => c.headers.get('Idempotency-Key'));
     expect(keys).toHaveLength(2);
     expect(keys[1]).toBe(keys[0]);
     expect(screen.queryByTestId('note-error')).toBeNull();

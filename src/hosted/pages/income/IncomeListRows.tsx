@@ -22,6 +22,8 @@ export interface IncomeListRowProps {
   /** The row's own step (Make the invoice, Undo). */
   action?: ReactNode;
   children?: ReactNode;
+  /** MUT-2799: this document still has no allocation number: that is what its state says. */
+  noNumber?: boolean;
 }
 
 /** The row's name: the document, another program's invoice, or what the money was for. */
@@ -38,7 +40,7 @@ function useRowName() {
  * MUT-2539: a row of Income: the document (what it is, and one quiet line of what sets it apart), the customer, the date, its
  * state and the amount. The credit notes on an invoice are lines under it with their minus, never rows of money to collect.
  */
-export function IncomeListRowItem({ row, onOpen, onOpenCreditNote, pick, action, children }: IncomeListRowProps) {
+export function IncomeListRowItem({ row, onOpen, onOpenCreditNote, pick, action, children, noNumber }: IncomeListRowProps) {
   const { t, language } = useLanguage();
   const name = useRowName()(row);
   const under = row.external
@@ -53,7 +55,11 @@ export function IncomeListRowItem({ row, onOpen, onOpenCreditNote, pick, action,
             ? t('hosted.documentFirst.withoutDocument')
             : row.paidBy.map((p) => `${t(`hosted.issue.types.${p.docType}`)} ${p.number}`).join(' · ');
   const chip = row.toInvoice ? null : row.chip;
-  const state = chip ? (
+  const state = noNumber ? (
+    <Badge variant="warning" size="sm" data-testid="income-row-no-number">
+      {t('hosted.expenses.allocation.badge')}
+    </Badge>
+  ) : chip ? (
     <Badge variant="overdue" size="sm" data-testid={chip.kind === 'overdue' ? 'income-row-late' : 'income-row-due'}>
       {chip.kind === 'overdue' ? stateLabel(t, language, { key: 'OVERDUE', tone: 'overdue', days: chip.days }) : t('hosted.status.item.DUE')}
     </Badge>

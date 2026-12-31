@@ -29,6 +29,16 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+    "copies": {
+      "lackOf": "בלי מספר הקצאה · {m} מתוך {n}",
+      "downloadAnyway": "להוריד בכל זאת",
+      "complete": "מספרי ההקצאה הושלמו",
+      "certified": "העתק נאמן למקור",
+      "given": "המקור נמסר ב־{d}",
+      "originalN": "מקור · {n}",
+      "givenN": "המקור נמסר · {n}",
+      "addNumber": "הוספת מספר"
+    },
     "billingAddress": {
       "title": "כתובת לחיוב",
       "confirmTitle": "אישור פרטי החיוב",

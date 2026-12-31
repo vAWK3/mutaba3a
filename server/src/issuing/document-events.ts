@@ -1,3 +1,4 @@
+import type { CopyKind } from './copies.js';
 import { parseMoney, type Currency } from '../money.js';
 import type { IssuedDocType } from './types.js';
 
@@ -34,6 +35,8 @@ export interface DocumentEvent {
   /** The address or number sent to; never given to an accountant (M6). */
   to?: string | null;
   copyIndex?: number;
+  /** MUT-2800: what that copy was made as, when its place does not say. */
+  mark?: CopyKind;
   /** WRITE_OFF_UNDONE: how the write-off was undone. */
   source?: 'undo' | 'payment';
   amountMinor?: bigint;
@@ -50,6 +53,7 @@ export interface DocumentEventCopy {
   channel: string;
   producedAt: Date;
   producedByUserId: string;
+  mark?: CopyKind | null;
   recipient: string | null;
   delivery: { state: string; updatedAt: Date } | null;
 }
@@ -93,7 +97,7 @@ const RANK = new Map<DocumentEventKind, number>(DOCUMENT_EVENT_KINDS.map((k, i) 
 const sendChannel = (recipient: string | null): 'EMAIL' | 'SMS' => ((recipient ?? '').startsWith('+') ? 'SMS' : 'EMAIL');
 
 function copyEvents(c: DocumentEventCopy): DocumentEvent[] {
-  const base = { actorUserId: c.producedByUserId, copyIndex: c.copyIndex };
+  const base = { actorUserId: c.producedByUserId, copyIndex: c.copyIndex, ...(c.mark ? { mark: c.mark } : {}) };
   if (c.channel === 'SEND') {
     const sent = { ...base, channel: sendChannel(c.recipient), to: c.recipient };
     if (c.delivery?.state === 'FAILED') return [{ at: c.delivery.updatedAt, kind: 'SEND_FAILED', ...sent }];

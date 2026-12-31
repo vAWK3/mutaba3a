@@ -1,3 +1,8 @@
+## 2026-12-31 - Allocation numbers added after issuing; Original, Copy or Certified copy on a download (MUT-2799, MUT-2800, ADR-823)
+- Why: a number requested by hand had nowhere to be kept, nothing said which documents lacked one, and the zip handed the same kept original to every download without recording it.
+- Changed: `GET /v1/issued-documents/without-allocation`, `POST /v1/issued-documents/download-check`, `POST /v1/issued-documents/{id}/allocation-number`; `mark` on the copy and zip requests; every zip file is a recorded copy and there is never a second original; a zip that breaks off owes its originals again. Portal: Income filter and list, Add number, the notice before Download and Send, the choice on Download. Rules in `server/src/jurisdictions/il/after-issue.ts`. Contract 1.674.0-mut2799.
+- Order: apply migration `20261231200000_mut2800_certified_copies` (additive) and deploy the API before the portal. Phone: MUT-2801.
+
 ## 2026-12-31 - The accountant who asked hears once that a request is answered, server and portal (MUT-2696, ADR-817)
 - Why: nobody heard that a client had sent everything, or had declined.
 - Changed: push and bell kind `document_request_answered`, once in a request's life, to the person who asked while they may open it: the client's name, and that the documents arrived or the request was declined. The bell row (`answer`, target `client_document_request`) goes to the portal, where it opens the request on the client's page, and to an app that sends `X-Mutaba3a-Notices: answered`. Moments catalog 1.25.0, analytics contract 2.310.0 (the phone's copies follow in its ticket). API 1.673.0-mut2694.
