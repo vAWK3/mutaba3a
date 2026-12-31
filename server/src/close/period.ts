@@ -4,7 +4,7 @@ import { teamFeaturesOn } from '../firm.js';
 import { profileTypeOf } from '../personal-profile.js';
 
 /**
- * MUT-312 (firm-books §9, D2, O2, O6; ADR-099 amendment "close"): a profile's month close (a firm's, or a business an accountant serves).
+ * MUT-312 (firm-books §9, D2, O2, O6; ADR-099 amendment "close"): a profile's month close (every business's since MUT-2817, and a team's).
  *
  * `Organization.closedThroughMonth` is one watermark: every month up to and including it is closed. A closed month
  * refuses every expense create, change (old and new date), delete, approval decision, receipt approve, inbox filing
@@ -48,14 +48,14 @@ export function assertOpenPeriod(closedThrough: string | null | undefined, dates
   if (month) throw new PeriodClosed(month, closedThrough as IsoMonth);
 }
 
-/** MUT-1452: which profiles have a month close: a team, one an accountant serves, or one already closed (so it can reopen). */
-export function closeAvailable(organization: Parameters<typeof teamFeaturesOn>[0] & { closedThroughMonth?: string | null }, accountantServed: boolean): boolean {
-  return teamFeaturesOn(organization) || Boolean(organization.closedThroughMonth) || (accountantServed && profileTypeOf({ ...organization, profileType: organization.profileType ?? null }) === 'BUSINESS');
+/** MUT-2817: which profiles have a month close: every business (one person alone too), a team, or one already closed (so it can reopen). */
+export function closeAvailable(organization: Parameters<typeof teamFeaturesOn>[0] & { closedThroughMonth?: string | null }): boolean {
+  return teamFeaturesOn(organization) || Boolean(organization.closedThroughMonth) || profileTypeOf({ ...organization, profileType: organization.profileType ?? null }) === 'BUSINESS';
 }
 
 /** Whether a write on this organization must read the watermark under the row lock: any profile that can be closed. */
-export function periodLockApplies(organization: Parameters<typeof closeAvailable>[0] & { accountantServed?: boolean }): boolean {
-  return closeAvailable(organization, organization.accountantServed ?? false);
+export function periodLockApplies(organization: Parameters<typeof closeAvailable>[0]): boolean {
+  return closeAvailable(organization);
 }
 
 /**

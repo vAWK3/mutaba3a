@@ -35,7 +35,7 @@ const bankDoc = (over: Partial<RequestedDocument> = {}) => document({ id: 'd0000
 
 const request = (over: Partial<DocumentRequest> = {}): DocumentRequest => ({
   id: REQUEST, status: 'IN_PROGRESS', overdue: false, dueOn: '2026-12-31', delivery: 'EMAIL', notDelivered: false, emailWaiting: false, createdAt: '2026-12-20T09:00:00.000Z', sentAt: null, remindedAt: null,
-  linkExpiresAt: null, declineReason: null, declineNote: null, documents: [document(), companyDoc(), bankDoc()], canWrite: true, fresh: true, ...over,
+  linkExpiresAt: null, linkExpired: false, declineReason: null, declineNote: null, documents: [document(), companyDoc(), bankDoc()], canWrite: true, fresh: true, ...over,
 });
 const summary = (r: DocumentRequest) => ({ ...r, documents: r.documents.map(({ id, documentType, name, status }) => ({ id, documentType, name, status })) });
 

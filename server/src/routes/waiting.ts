@@ -4,8 +4,13 @@ import { readableBooksOf } from '../accountant-messages/recipients.js';
 import { clientBooksOf } from '../accountants/grants.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { ACCOUNTANT_PLAN_OFF, clientCapOf, resolveAccountantPlan, type AccountantPlanConfig } from '../billing/accountant-plan.js';
+import type { OfficeRequestsReader } from '../document-requests/office-side.js';
 import { ApiError } from '../errors.js';
 import { featureOn } from '../feature-grants.js';
+import { booksMonths } from '../books/months.js';
+import { booksCheckAccess } from '../books-check/access.js';
+import { roleNotPermitted } from '../auth/firm-roles.js';
+import { booksMonthsRoute } from './books-months.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { isBusinessProfile } from '../personal-profile.js';
 import { payrollClientsOf } from '../payroll/access.js';
@@ -30,7 +35,7 @@ import { errorResponses, notFoundResponse, validationResponse } from './shared.j
  *
  * `/v1/review` and `/v1/review/counts` are untouched: a client that reads those counts gets what it always got.
  */
-export const WAITING_ENDPOINTS: ReadonlySet<string> = new Set(['GET /v1/waiting', 'GET /v1/waiting/:source']);
+export const WAITING_ENDPOINTS: ReadonlySet<string> = new Set(['GET /v1/waiting', 'GET /v1/waiting/:source', 'GET /v1/books/months']);
 export const CLIENTS_WAITING_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/clients/waiting']);
 
 const SINCE = 'Since 1.591.0-mut2542.';
@@ -93,6 +98,8 @@ export interface WaitingRouteOptions {
   vatPeriods: boolean;
   /** A Tax Authority connection is configured. */
   taxAuthority: boolean;
+  /** MUT-2694: the office's document requests, beneath the guard; null without Makhzan. */
+  officeRequests?: OfficeRequestsReader | null;
 }
 
 export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv> {
@@ -103,7 +110,7 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
     c.get('reportError')(reason === 'timeout' ? new Error(`waiting source ${source} ran out of time`) : new Error(`waiting source ${source} failed`, { cause: err }));
 
   /** Everything a profile's sources ask about; an accountant on a client's profile is refused. */
-  async function profileContext(c: Context<AppEnv>): Promise<ProfileWaitingContext> {
+  async function profileContext(c: Context<AppEnv>, books = false): Promise<ProfileWaitingContext> {
     const { organization, user, membershipRole } = sessionAuth(c);
     if (!membershipRole) throw new ApiError('ROLE_NOT_PERMITTED', 'Waiting for you is for the people of the profile', { action: 'waiting', role: 'ACCOUNTANT' });
     const home = await homeContextFor(c, store, organization, { role: membershipRole });
@@ -114,6 +121,7 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
       clientRequests: c.req.header('x-app-platform') ? (home.clientRequests ?? null) : null,
       userId: user.id,
       business,
+      books,
       reads: profileWaitingReads(store, organization.id),
       review: options.reviewInbox ? await reviewScopeOf(c, store, options.review) : null,
       on: {
@@ -136,11 +144,12 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
       description: `One group per list with something in it, in the page’s order: its count and its first ${WAITING_ITEMS} rows, from one read. Only what your role can open; a submitter gets their own expenses that came back. A source that fails or runs late is in \`failed\` and the rest are answered. 403 for an accountant (GET /v1/clients/waiting is theirs). \`Cache-Control: private, no-store\`. ${SINCE}`,
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
+      request: { query: z.object({ books: z.literal('1').optional().openapi({ description: 'MUT-2817, since 1.672.0-mut2817: statements in their own group (`statements`) instead of inside `review`, and `books_check` as the month pages count it (every month, without receipts to review and missing receipts). Without it, nothing changes.' }) }) },
       responses: { 200: { description: 'What waits', content: { 'application/json': { schema: WaitingSchema } } }, ...errorResponses },
     }),
     async (c) => {
       const payload = await buildWaiting(
-        await profileContext(c),
+        await profileContext(c, c.req.valid('query').books === '1'),
         PROFILE_WAITING_SOURCES,
         { onSourceFailed: report(c) },
       );
@@ -170,13 +179,20 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
     },
   );
 
+  booksMonthsRoute(app, async (c, year) => {
+    const ctx = await profileContext(c);
+    const { organization, firmRole } = sessionAuth(c);
+    if ((await booksCheckAccess(store, organization, firmRole, ctx.now)) === 'none') throw roleNotPermitted('SUBMITTER', { action: 'books' });
+    return booksMonths({ store, organization, year: year ?? Number(ctx.today.slice(0, 4)), today: ctx.today, now: ctx.now, business: ctx.business, review: ctx.review, booksCheck: ctx.flags.booksCheck, needsInvoices: ctx.on.needsInvoices });
+  });
+
   app.openapi(
     createRoute({
       method: 'get',
       path: '/v1/clients/waiting',
       tags: ['Waiting for you'],
       summary: 'Everything waiting for you across your client books (MUT-2542)',
-      description: `For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its \`client\`. Empty for a person with neither. MUT-2575 (since 1.644.0-mut2576): \`payroll_hours\`, one row per client and month of hours an HR app filed, while an employee in it has no payslip or one older than the hours; \`opens\` is \`PAYROLL_MONTH\` with the month (YYYY-MM) as \`id\`, \`count\` the employees. Left out for anyone who may not read those hours. 404 while accountant access is off. \`Cache-Control: private, no-store\`. ${SINCE}`,
+      description: `For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its \`client\`. Empty for a person with neither. MUT-2575 (since 1.644.0-mut2576): \`payroll_hours\`, one row per client and month of hours an HR app filed, while an employee in it has no payslip or one older than the hours; \`opens\` is \`PAYROLL_MONTH\` with the month (YYYY-MM) as \`id\`, \`count\` the employees. Left out for anyone who may not read those hours. MUT-2694 (since 1.673.0-mut2694): \`document_request\`, one row per request of the office that needs it; \`opens\` is \`DOCUMENT_REQUEST\` with the request’s id, \`params.reason\` is \`TO_REVIEW\` (\`count\` documents came that nobody of the office opened, added or sent back), \`DECLINED\` (nobody opened the request since) or \`NOT_DELIVERED\` (the last email did not arrive). 404 while accountant access is off. \`Cache-Control: private, no-store\`. ${SINCE}`,
       security: [{ session: [] }, { deviceSession: [] }],
       responses: { 200: { description: 'What waits', content: { 'application/json': { schema: WaitingSchema } } }, 404: errorResponse('Accountant access is off on this server') },
     }),
@@ -210,6 +226,7 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
           conversationBooks,
           payrollClients,
           hoursDesk: c.get('payrollHoursDesk'),
+          officeRequests: options.officeRequests ?? null,
           vatViews: () => (views ??= store.vatPeriods.viewsOf(ids)),
           on: {
             conversations,

@@ -87,6 +87,15 @@ describe('a client’s month of hours arrived (MUT-2575)', () => {
   });
 });
 
+describe('a client answered the accountant’s request (MUT-2696)', () => {
+  it('has a sentence, is no news of a business, and opens the request on the client’s page', () => {
+    const answered = item({ reminderKind: 'document_request_answered', answer: 'ARRIVED', target: { type: 'client_document_request', profileId: P, requestId: 'r' } });
+    expect(isReminderKind('document_request_answered')).toBe(true);
+    expect(isNews(answered, P)).toBe(false);
+    for (const waiting of [false, true]) expect(destinationOf(answered, waiting)).toEqual({ kind: 'page', to: `/client-books/${P}`, search: { view: 'documents', docRequest: 'r' } });
+  });
+});
+
 describe('someone joined (MUT-2528)', () => {
   it('is news, and opens the business’s settings', () => {
     const joined = item({ reminderKind: 'member_joined', target: { type: 'people', profileId: P } });

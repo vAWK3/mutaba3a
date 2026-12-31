@@ -1,3 +1,5 @@
+import type { OfficeNews } from '../document-requests/records.js';
+
 /**
  * MUT-2083 (epic MUT-2041, ADR-631): the bell's list, one person-level stream of what is new. A source yields items;
  * `merge.ts` orders and caps them. An item carries no message text and no document body. An amount travels only in
@@ -7,7 +9,7 @@ export type NotificationKind = 'message' | 'inquiry' | 'request' | 'reminder';
 
 /** Where a tap on the item goes; the client maps `type` to its screen. */
 export interface NotificationTarget {
-  type: 'thread' | 'request' | 'receipts' | 'period' | 'accountant' | 'document' | 'business_papers' | 'budget' | 'quote' | 'expense' | 'expense_queue' | 'people' | 'payment' | 'document_request' | 'payroll';
+  type: 'thread' | 'request' | 'receipts' | 'period' | 'accountant' | 'document' | 'business_papers' | 'budget' | 'quote' | 'expense' | 'expense_queue' | 'people' | 'payment' | 'document_request' | 'payroll' | 'client_document_request';
   threadId?: string;
   requestId?: string;
   profileId?: string;
@@ -41,7 +43,7 @@ export interface NotificationItem {
   id: string;
   kind: NotificationKind;
   /** For `reminder`: the server push it came from (ADR-531), so the client words it. */
-  reminderKind: 'receipts_ready' | 'receipts_asked' | 'period_ready' | 'accountant_accepted' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'budget_ready' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken' | 'invoices_arrived' | 'money_received' | 'document_request' | 'document_sent_back' | 'payroll_hours_filed' | null;
+  reminderKind: 'receipts_ready' | 'receipts_asked' | 'period_ready' | 'accountant_accepted' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'budget_ready' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken' | 'invoices_arrived' | 'money_received' | 'document_request' | 'document_sent_back' | 'payroll_hours_filed' | 'document_request_answered' | null;
   profileId: string | null;
   profileName: string | null;
   /** A person's name (the accountant's, for accountant_accepted too: MUT-2084) or a period key; never an amount. */
@@ -50,6 +52,8 @@ export interface NotificationItem {
   count?: number;
   /** MUT-2525: what was decided (`expense_decided`); absent on every other row. */
   decision?: 'APPROVED' | 'REJECTED';
+  /** MUT-2696: how the client answered (`document_request_answered`); absent on every other row. */
+  answer?: OfficeNews;
   /** MUT-2619: the money the title names; absent: a plain title. */
   money?: NotificationMoney;
   at: string;

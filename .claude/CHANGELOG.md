@@ -3,6 +3,33 @@
 - Changed: `GET /v1/issued-documents/without-allocation`, `POST /v1/issued-documents/download-check`, `POST /v1/issued-documents/{id}/allocation-number`; `mark` on the copy and zip requests; every zip file is a recorded copy and there is never a second original; a zip that breaks off owes its originals again. Portal: Income filter and list, Add number, the notice before Download and Send, the choice on Download. Rules in `server/src/jurisdictions/il/after-issue.ts`. Contract 1.674.0-mut2799.
 - Order: apply migration `20261231200000_mut2800_certified_copies` (additive) and deploy the API before the portal. Phone: MUT-2801.
 
+## 2026-12-31 - The accountant who asked hears once that a request is answered, server and portal (MUT-2696, ADR-817)
+- Why: nobody heard that a client had sent everything, or had declined.
+- Changed: push and bell kind `document_request_answered`, once in a request's life, to the person who asked while they may open it: the client's name, and that the documents arrived or the request was declined. The bell row (`answer`, target `client_document_request`) goes to the portal, where it opens the request on the client's page, and to an app that sends `X-Mutaba3a-Notices: answered`. Moments catalog 1.25.0, analytics contract 2.310.0 (the phone's copies follow in its ticket). API 1.673.0-mut2694.
+- Order: migration `20261231211000_mut2696_notification_kind` (the bell's kind column takes 40 characters; the new kind has 25), then the API. No flag: it follows Makhzan, the push service and the moments' own switches.
+- Files: server/prisma; server/src/{document-requests/{office-news,records,service}.ts,notifications,push,moments,routes/{notifications,me}.ts,app.ts}; docs/analytics/events.json; tests.
+
+## 2026-12-31 - Waiting for you says a client's documents arrived, and a request says its link ended, server and portal (MUT-2694, ADR-817)
+- Why: an accountant had to open each client to learn whether what they asked for had come.
+- Changed: `GET /v1/clients/waiting` has `document_request` for apps: one row per request with documents nobody of the office opened, declined, or whose email did not arrive. `document_request_files.firstOpenedAt` and `document_requests.declineSeenAt` (migration `20261231210000_mut2694_request_waiting`, additive; what came before counts as seen). A request of the office carries `linkExpired` (API 1.673.0-mut2694).
+- Order: the migration, then the API. No flag: it follows Makhzan being connected. The portal's row opens the request on the client's page (`view=documents&docRequest=`).
+- Files: server/prisma; server/src/{document-requests/{records,office-side}.ts,repositories/*document-requests.ts,routes/{document-requests,waiting}.ts,waiting/desk-sources.ts,auth/store-guard.ts,app.ts}; tests.
+## 2026-12-31 - Books check: choose what to keep, side by side, server (MUT-2819, ADR-818, contract 1.671.0-mut2819)
+- Changed: findings carry `subjectKey` and, for R7 amount, R6 and R2, `compare`; `POST /v1/books-check/findings/{id}/resolve` saves every choice in one transaction (`booksCheck.commit`), one Undo takes it back. R6 now raises two expenses that both have a picture; R7 is silent when the note names the receipt's total (ENGINE_VERSION 11). The one-button amount fix re-splits VAT and refuses a statement-matched expense.
+- No migration. Screens follow (web, phone).
+- Files: server/src/books-check/{compare,resolve,note-amount,apply}.ts, rules/{r6,r7}, repositories/{ports,prisma,memory,*books-check*}.ts, routes/books-check.ts, auth/store-guard.ts.
+
+## 2026-12-31: MUT-2817, one page per month with five steps (server)
+
+- `GET /v1/books/months`: each month's To review, Statements, Needs receipt, Books check and Month close, each thing counted in one step; missing statements named, not counted; `check.changed` since the last run.
+- `GET /v1/waiting?books=1`: statements in their own group; Books check as the months count it. Without the flag, phones in use see what they did, except a VAT-at-risk finding no longer counts twice in the total.
+- Every business has a month close, one person alone too. Books by month no longer counts a receipt to review or a missing receipt under Books check.
+- Contract `1.672.0-mut2817`. No migration.
+## 2026-12-31 - A day's walk-in receipts are one row in To review, and a daily total can be undone (MUT-2793)
+- Added (server, 1.675.0-mut2793, additive): POST /v1/income-invoices/daily-totals/{receivableId}/undo (all or nothing; a repeat writes nothing; ENTRY_CHANGED, INVOICED, PERIOD_CLOSED); To review's invoice copies carry `paper` (type, number) and walk-in receipts `dayTotal` (day, VAT rate, total, ids); the Income list's `external.papers` when more than one. Counts still count papers.
+- Added (portal): one row per day (per VAT rate) with one Confirm, Leave out, Undo; papers named by type and number; Income says "Daily total · n".
+- Phone: later, separately.
+
 ## 2026-12-31 - Tax withheld at source on a payment already recorded: server (MUT-2763, API 1.669.0)
 - Why: a payment recorded at what reached the bank could not be told afterwards that part of it was withheld.
 - Changed (API, additive): `withholding` on correct and its preview; left out it stays, null removes it, and an amount it no longer fits in is refused. New `PUT /v1/payments/{paymentId}/withholding` for a person, on a payment they may reverse: the whole amount and the withheld part, on the same entries. A payment with an issued receipt is refused (HAS_DOCUMENT).

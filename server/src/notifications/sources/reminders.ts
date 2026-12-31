@@ -1,5 +1,6 @@
 import { firmRoleOf } from '../../auth/firm-roles.js';
 import { officeNameFor } from '../../budgets/office-name.js';
+import { answeredRequestIdOf } from '../../document-requests/office-news.js';
 import { receiptBellTarget } from '../../receipts/bell-target.js';
 import { mayApprove } from '../../expenses/approval.js';
 import { approvedCountOf, idOfRef, RETURNED_PREFIX } from '../../expenses/approval-notices.js';
@@ -32,6 +33,11 @@ const targetOf = (kind: Exclude<NonNullable<NotificationItem['reminderKind']>, '
     // MUT-2575: that month of the client's Payroll. A type of its own, so a phone that doesn't know it leaves the row out.
     case 'payroll_hours_filed':
       return { type: 'payroll', ...profile, ...(periodKey ? { month: periodKey } : {}) };
+    // MUT-2696: the request on the client's page. Not `document_request`, which is the client's own side.
+    case 'document_request_answered': {
+      const requestId = answeredRequestIdOf(eventKey);
+      return { type: 'client_document_request', ...profile, ...(requestId ? { requestId } : {}) };
+    }
     // MUT-2528: the business's people.
     case 'member_joined':
       return { type: 'people', ...profile };
@@ -92,6 +98,12 @@ async function hoursClientName(ctx: NotificationContext, r: NotificationEventRec
   return (await ctx.store.organizations.getById(r.profileId))?.name ?? null;
 }
 
+/** MUT-2696: as the hours: the client's name while the person may still open the request, asked by the request's own rule. */
+async function answeredClientName(ctx: NotificationContext, r: NotificationEventRecord): Promise<string | null> {
+  const requestId = answeredRequestIdOf(r.eventKey);
+  return (r.profileId && requestId && (await ctx.answeredRequest?.(ctx.userId, r.profileId, requestId, ctx.now))) || null;
+}
+
 type ApprovalRow = Pick<NotificationItem, 'count' | 'decision' | 'target' | 'money'>;
 
 /** MUT-2525: what still waits for this person's approval here: a queue row with nothing behind it is left out. */
@@ -125,7 +137,7 @@ const RECEIPT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 /** The person's stored events this client can word. */
 async function ownRows(ctx: NotificationContext): Promise<NotificationEventRecord[]> {
   const all = await ctx.store.notifications.recentOf(ctx.userId, windowStart(ctx.now), NOTIFICATION_LIMIT);
-  return all.filter((r) => (ctx.approvalNotices || (r.kind !== 'approvals_waiting' && r.kind !== 'expense_decided')) && (ctx.joinNotices || r.kind !== 'member_joined') && (ctx.takenNotices || r.kind !== 'period_taken') && (ctx.invoiceNotices || r.kind !== 'invoices_arrived') && (ctx.hoursNotices || r.kind !== 'payroll_hours_filed'));
+  return all.filter((r) => (ctx.approvalNotices || (r.kind !== 'approvals_waiting' && r.kind !== 'expense_decided')) && (ctx.joinNotices || r.kind !== 'member_joined') && (ctx.takenNotices || r.kind !== 'period_taken') && (ctx.invoiceNotices || r.kind !== 'invoices_arrived') && (ctx.hoursNotices || r.kind !== 'payroll_hours_filed') && (ctx.answeredNotices || r.kind !== 'document_request_answered'));
 }
 
 const receiptsOf = async (ctx: NotificationContext, rows: readonly NotificationEventRecord[]): Promise<Map<string, BellReceipt>> =>
@@ -172,7 +184,7 @@ export async function reminderItems(ctx: NotificationContext, options: { money: 
       // A receipt id with no receipt behind it is one that is gone.
       const gone = row.kind === 'receipts_ready' && !receipt && RECEIPT_ID.test(row.eventKey);
       const r = found ? { ...row, profileId: found.profileId } : row;
-      const profileName = r.kind === 'payroll_hours_filed' ? await hoursClientName(ctx, r) : r.profileId ? await nameOf(r.profileId) : null;
+      const profileName = r.kind === 'payroll_hours_filed' ? await hoursClientName(ctx, r) : r.kind === 'document_request_answered' ? await answeredClientName(ctx, r) : r.profileId ? await nameOf(r.profileId) : null;
       if (r.profileId && profileName === null) return null;
       const base = { id: `reminder:${r.id}`, kind: 'reminder' as const, reminderKind: r.kind, profileId: r.profileId, profileName, at: r.createdAt.toISOString(), read: group.every((g) => g.readAt !== null) };
       if (r.kind === 'approvals_waiting' || r.kind === 'expense_decided') {
@@ -181,6 +193,8 @@ export async function reminderItems(ctx: NotificationContext, options: { money: 
       }
       // MUT-2523: the row's subject is how many arrived.
       if (r.kind === 'invoices_arrived') return { ...base, subject: null, count: Number(r.subjectRef) || 1, target: targetOf(r.kind, r.profileId, null, r.eventKey) };
+      // MUT-2696: the row's subject is how it was answered.
+      if (r.kind === 'document_request_answered') return { ...base, subject: null, answer: r.subjectRef === 'DECLINED' ? 'DECLINED' : 'ARRIVED', target: targetOf(r.kind, r.profileId, null, r.eventKey) };
       let subject = r.subjectRef;
       if (r.kind === 'accountant_accepted') {
         subject = r.profileId ? await acceptedAccountantName(ctx, r.profileId, r.eventKey) : null;

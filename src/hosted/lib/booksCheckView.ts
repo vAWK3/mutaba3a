@@ -56,6 +56,9 @@ function findingOf(check: ReceiptCheck, receiptId: string, subjects: BooksCheckS
   if (check.rule === 'R2') Object.assign(actionArgs, { receiptIds: [receiptId, ...others], expenseId: filedOther?.expenseId ?? null });
   return {
     id: check.findingId ?? '',
+    // The receipt's check carries neither, and a review never reads them.
+    subjectKey: '',
+    step: 'BOOKS_CHECK',
     rule: check.rule,
     confidence: check.confidence ?? 'SUGGESTED',
     action: check.action ?? 'REVIEW',

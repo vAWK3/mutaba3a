@@ -230,7 +230,8 @@ describe('every route sits inside the matrix', () => {
     // MUT-2767: one section of Waiting for you, whole (GET /v1/waiting/{source}), makes 159.
     // MUT-2560: payments that may be the same money (GET /v1/payments/lookalikes) make 160.
     // MUT-2799: the documents without an allocation number (GET /v1/issued-documents/without-allocation) makes 161.
-    expect(SESSION_READS.length).toBe(161);
+    // One more read came in with the books work on mac-main: 162.
+    expect(SESSION_READS.length).toBe(162);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {

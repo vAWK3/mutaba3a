@@ -5,6 +5,7 @@ tier: secondary
 paths:
   - src/hosted/pages/review/ReviewPage.tsx
   - src/hosted/pages/review/ReviewRow.tsx
+  - src/hosted/pages/review/DayRow.tsx
   - src/hosted/pages/review/ReviewDrawer.tsx
   - src/hosted/pages/review/ReviewLine.tsx
   - src/hosted/pages/review/DocumentKindChip.tsx
@@ -241,3 +242,15 @@ features:
       - Open the link of rows that were deleted after 7 days
     expect:
       - The page says the statement is not found, with the way back
+  - id: day-total
+    title: A day's walk-in receipts are one row in To review, confirmed as one total with Undo (MUT-2793)
+    tier: secondary
+    tickets: [MUT-2793]
+    steps:
+      - Open To review
+      - Open the day and leave one receipt out
+      - Press Confirm on the day
+      - Press Undo
+    expect:
+      - The day shows its count and total, «1 of 2» after leaving one out, then «Daily total added», and Undo brings it back
+

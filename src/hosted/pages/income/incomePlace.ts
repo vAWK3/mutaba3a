@@ -85,7 +85,7 @@ export interface IncomeListRow extends IncomeDocumentRow {
   /** MUT-2568: a delivery note marked not for invoice. */
   notForInvoice: boolean;
   /** Issued in another program: its type (null when unknown) and number. */
-  external: { docType: string | null; number: string } | null;
+  external: { docType: string | null; number: string; papers?: number | undefined } | null;
   creditNotes: { id: string; number: string; amount: string }[];
   /** The Owed whose write-off Undo takes back. */
   writtenOff: string | null;
@@ -100,7 +100,7 @@ export function incomeListRow(item: IncomeAmountItem, words: { today: string; wa
       customerId: item.customerId,
       toInvoice: false,
       notForInvoice: false,
-      external: item.external ? { docType: item.external.docType, number: item.external.number } : null,
+      external: item.external ? { docType: item.external.docType, number: item.external.number, papers: item.external.papers } : null,
       creditNotes: [],
       writtenOff: item.writtenOff?.receivableId ?? null,
     };
