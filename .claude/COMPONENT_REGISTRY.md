@@ -3276,3 +3276,9 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 - `EmployeeHours` (drawer part), `HoursFigure` / `FigureValue` (a figure with "Not known" and "was"), `useFigureLabel`.
 - `PayslipUploadButton` (`PayslipUpload.tsx`): choose and file one month's payslip; used by the Payroll row and the Hours part.
 
+## Held contacts (MUT-2791, ADR-813)
+
+| Component | What it does |
+|---|---|
+| `server/src/issuing/held-contacts.ts` | The contacts before the invoicing details exist: `patchContacts`, `firstContacts` (both stores) |
+| `src/hosted/pages/invoicing/useHeldContacts.ts` | An invoicing details form starts from the held contacts, once, on the form and the letterhead |

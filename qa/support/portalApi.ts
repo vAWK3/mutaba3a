@@ -989,6 +989,8 @@ interface StubIssuing {
   notes?: Map<string, Record<string, Json>[]>;
   /** MUT-1883: the brand's own fields (PUT /v1/business-brand); the contacts, letterhead and images stay the issuer's. */
   brand?: StubBrand;
+  /** MUT-2791: contacts held while there are no issuer details (PUT /v1/business-brand/contacts). */
+  held?: { phone: string | null; email: string | null; website: string | null };
 }
 interface StubPageLayout {
   pageSize: string;
@@ -3492,7 +3494,15 @@ export class FakeApi {
       });
     };
     const { method } = e;
-    if (resource === 'business-brand') return this.brandAnswer(e, profile.stub, state, ifMatch, managed);
+    if (resource === 'business-brand') {
+      // MUT-2791: the contacts before the invoicing details exist; they answer the record, without a brand version.
+      if (id === 'contacts' && method === 'PUT') {
+        if (state.issuer) return conflict('VERSION_MISMATCH');
+        state.held = { phone: null, email: null, website: null, ...state.held, ...(e.body as object) };
+        return this.brandAnswer({ ...e, method: 'GET' }, profile.stub, state, ifMatch, managed);
+      }
+      return this.brandAnswer(e, profile.stub, state, ifMatch, managed);
+    }
     if (resource === 'issued-documents') return this.issuedAnswer(e, state, id, sub, missingOf(), gapsOf(), subId, action);
     if (resource === 'issuing') {
       if (id === 'external-invoices') return this.externalAnswer(e, state, sub, subId);
@@ -3548,7 +3558,10 @@ export class FakeApi {
     if (!id && method === 'PUT') {
       if ((ifMatch === null) !== !state.issuer || (state.issuer && state.issuer.version !== ifMatch)) return conflict('VERSION_MISMATCH');
       const kept = state.issuer ?? ISSUER_DEFAULTS;
-      state.issuer = { ...ISSUER_DEFAULTS, ...kept, address: null, city: null, phone: null, email: null, website: null, ...this.ownersCopy(profileId!), ...body, version: (state.issuer?.version ?? 0) + 1 };
+      // MUT-2791: no details without a printable name; the first ones take the held contacts where the body has none.
+      if (!state.issuer && this.oneIdentity && !body.legalName && !this.ownersCopy(profileId!).legalName) return conflict('ISSUING_SETUP_INCOMPLETE');
+      const held = state.issuer ? {} : Object.fromEntries(Object.entries(state.held ?? {}).filter(([key, value]) => value && !body[key]));
+      state.issuer = { ...ISSUER_DEFAULTS, ...kept, address: null, city: null, phone: null, email: null, website: null, ...this.ownersCopy(profileId!), ...body, ...held, version: (state.issuer?.version ?? 0) + 1 };
       return json(state.issuer);
     }
     if (id === 'defaults' && method === 'PUT') {
@@ -3612,7 +3625,7 @@ export class FakeApi {
     }
     const issuer = state.issuer;
     const text = (key: string) => (typeof issuer?.[key] === 'string' && (issuer[key] as string).trim() ? (issuer[key] as string) : null);
-    const contacts = { phone: text('phone'), email: text('email'), website: text('website') };
+    const contacts = issuer ? { phone: text('phone'), email: text('email'), website: text('website') } : (state.held ?? { phone: null, email: null, website: null });
     const images = { logo: !!state.logo, signature: !!state.signImages.signature, stamp: !!state.signImages.stamp };
     const address = managed?.has('address') || !text('address') ? null : { line1: text('address')!, city: text('city') ?? '' };
     const essential = [...(managed?.has('firmName') || !text('legalName') ? ['legalName'] : []), ...(address ? [] : ['address']), ...(contacts.phone || contacts.email ? [] : ['contact'])];

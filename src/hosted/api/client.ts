@@ -284,6 +284,7 @@ export type IssuingSetup = Schemas['IssuingSetup'];
 /** MUT-1883 (ADR-542): the business profile as one record, and a partial update of the brand's own fields. */
 export type BusinessBrand = Schemas['BusinessBrand'];
 export type BusinessBrandUpdate = Schemas['UpdateBusinessBrandRequest'];
+export type HoldContactsRequest = components['schemas']['HoldContactsRequest'];
 /** MUT-1615: the letterhead picker's preview request, and which of the two sign images a call is about. */
 export type LetterheadPreviewRequest = Schemas['LetterheadPreviewRequest'];
 export type SignImageKind = 'signature' | 'stamp';
@@ -1397,6 +1398,8 @@ export const api = {
   /** No version creates the details; a version replaces them (409 VERSION_MISMATCH when stale). */
   saveIssuer: (profileId: string, version: number | null, body: IssuerDetailsRequest) =>
     request<IssuerDetails>('PUT', '/v1/issuer', { profileId, body, ...(version === null ? {} : { ifMatchVersion: String(version) }) }),
+  /** MUT-2791: phone, email and website while there are no issuer details; those take them when created (409 once they exist). */
+  holdBusinessContacts: (profileId: string, body: HoldContactsRequest) => request<BusinessBrand>('PUT', '/v1/business-brand/contacts', { profileId, body }),
   saveIssuerDefaults: (profileId: string, version: number, body: IssuerDefaultsRequest) =>
     request<IssuerDetails>('PUT', '/v1/issuer/defaults', { profileId, body, ifMatchVersion: String(version) }),
   /** MUT-1883: the business profile as one record (404 on a personal profile). */

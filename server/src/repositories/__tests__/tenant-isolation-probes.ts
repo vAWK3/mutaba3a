@@ -7,7 +7,7 @@ import { collector, type Call } from './tenant-isolation-probe.js';
 import { ROW_KEY, TAIL, TAX_ID, budgetLine, cheque, installment, issuerDetails, savedItem, statement, type World } from './tenant-isolation-world.js';
 
 /** MUT-2161: the ledger's probes: customers, money, bills, cheques, budgets, statements, documents, the general ledger, books check. */
-const { probes, read, write } = collector();
+const { probes, read, write, writeOwn } = collector();
 export { probes as LEDGER_PROBES };
 
 const office = (userId: string) => ({ userId, office: false });
@@ -371,8 +371,11 @@ write('bankStatementReads.confirm', async ({ s, org, user, w }) => {
 write('bankStatementReads.remove', ({ s, org, w }) => s.bankStatementReads.remove(org, w.readId));
 
 // Issued documents
+// A has invoicing details, so it holds nothing (MUT-2791): B, which has none until the putIssuer probe below, is where the write works.
+writeOwn('issuing.holdContacts', ({ s, org }) => s.issuing.holdContacts(org, { phone: '050-0000000' }, at(20)));
 write('issuing.putIssuer', ({ s, org, w }) => s.issuing.putIssuer(org, { ...issuerDetails, legalName: 'Changed' }, org === w.B ? null : 1, at(20)));
 read('issuing.getIssuer', ({ s, org }) => s.issuing.getIssuer(org));
+read('issuing.getHeldContacts', ({ s, org }) => s.issuing.getHeldContacts(org));
 read('issuing.rulesFactsOf', ({ s, org }) => s.issuing.rulesFactsOf([org]));
 read('issuing.getSetup', ({ s, org }) => s.issuing.getSetup(org));
 read('issuing.counters', ({ s, org }) => s.issuing.counters(org));

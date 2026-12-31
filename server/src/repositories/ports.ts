@@ -1,3 +1,4 @@
+import type { Contacts, ContactsPatch } from '../issuing/held-contacts.js';
 import type { DocumentRequestRepository } from '../document-requests/records.js';
 import type { OrganizationRulesFacts } from '../jurisdictions/organization.js';
 import type { DocumentRequestBatchRepository } from '../document-requests/batches.js';
@@ -10112,12 +10113,22 @@ export interface IssuingRepository {
   /** MUT-1953: grants made before `before` that no issued document carries (same profile and request key), oldest first. A job's read (operator). */
   orphanedAllocationGrants(before: Date, limit: number): Promise<AllocationGrantRecord[]>;
   getIssuer(organizationId: string): Promise<IssuerDetailsRecord | null>;
+  /** MUT-2791: the contacts held until the details exist (all null once they do). */
+  getHeldContacts(organizationId: string): Promise<Contacts>;
+  /**
+   * MUT-2791: changes the held contacts while there are no details (`issuer_exists` otherwise, nothing written). A change
+   * moves the business identity version and tells connected partner apps, in the same transaction.
+   */
+  holdContacts(organizationId: string, patch: ContactsPatch, at: Date): Promise<{ kind: 'held'; contacts: Contacts; changed: Array<keyof Contacts> } | { kind: 'issuer_exists'; version: number }>;
   /**
    * MUT-2639 (ADR-785): what picks each organization's rules, in one read: its confirmed billing country, else its issuer
    * details' country, else null; with its own time zone and currency. An organization that is gone is absent.
    */
   rulesFactsOf(organizationIds: readonly string[]): Promise<Map<string, OrganizationRulesFacts>>;
-  /** Creates the details (expectedVersion null) or updates them (If-Match); `stale` on a version mismatch. */
+  /**
+   * Creates the details (expectedVersion null) or updates them (If-Match); `stale` on a version mismatch. MUT-2791: a
+   * create takes the held contacts where `input` has none, and clears them.
+   */
   putIssuer(organizationId: string, input: IssuerDetailsInput, expectedVersion: number | null, at: Date): Promise<UpdateResult<IssuerDetailsRecord> | { kind: 'created'; record: IssuerDetailsRecord }>;
   /** MUT-646: the setup's progress; null before any step was taken. */
   getSetup(organizationId: string): Promise<IssuingSetupRecord | null>;

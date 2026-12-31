@@ -66282,7 +66282,7 @@ export interface paths {
         head?: never;
         /**
          * Change the phone, email or website (MUT-2506)
-         * @description Owners and co-owners. If-Match: the group’s `version`. 404 while BUSINESS_SETUP is off.
+         * @description Owners and co-owners. Before the invoicing details exist they are held on the profile and the details take them (MUT-2791, since 1.666.0-mut2791). If-Match: the group’s `version`. 404 while BUSINESS_SETUP is off.
          */
         patch: {
             parameters: {
@@ -66352,7 +66352,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; ISSUER_DETAILS_REQUIRED, MANAGED_IN_MALAFAT; OPERATION_IN_PROGRESS for a key still running */
+                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; BRAND_IMPORT_PENDING, MANAGED_IN_MALAFAT; OPERATION_IN_PROGRESS for a key still running */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -85493,6 +85493,85 @@ export interface paths {
                     };
                 };
                 /** @description VALIDATION_FAILED: If-Match, or a field (details.field); PAGE_LAYOUT_OFF */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-brand/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the contacts before the invoicing details exist (MUT-2791)
+         * @description Phone, email and website of a business that has no invoicing details yet (those need a legal name, a type and a number). They are held on the profile, read back by GET /v1/business-brand, the business setup page and partner apps, and taken by the details when PUT /v1/issuer first creates them. Once the details exist this is 409 VERSION_MISMATCH: change them with PUT /v1/issuer. The profile’s owners only. Since 1.666.0-mut2791. Audited (`business_brand.saved`); every connected partner app gets `business_identity.changed`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HoldContactsRequest"];
+                };
+            };
+            responses: {
+                /** @description Saved; the whole record */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessBrand"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE (NOT_OWNER), INSUFFICIENT_SCOPE */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not a business profile */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VERSION_MISMATCH (the details exist, details.currentVersion), BRAND_IMPORT_PENDING */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -106020,7 +106099,7 @@ export interface components {
             canIssue: boolean;
             /** @description What blocks issuing (empty when canIssue). MUT-1853 (since 1.419.0-mut1853, only with `tax_details_required`): TAX_IDENTITY = the business profile’s tax identity lacks `taxIdentityFields`; it is fixed with PUT /v1/profiles/{id}/tax-identity (owners and co-owners). */
             missing: ("DETAILS" | "NUMBERING" | "TAX_IDENTITY")[];
-            /** @description MUT-1617: what the business details still lack to issue (a missing row lacks all three); empty when the details are complete. Additive. */
+            /** @description MUT-1617: what the business details still lack to issue (a missing row lacks all three, less a phone or email held on the profile, MUT-2791); empty when the details are complete. Additive. */
             fields: ("address" | "city" | "phone|email")[];
             /** @description MUT-1853 (ADR-541): with TAX_IDENTITY, what the tax identity lacks, in the form’s order (without a business type only it and the legal name; the number follows the type). Absent otherwise. Since 1.419.0-mut1853. */
             taxIdentityFields?: components["schemas"]["TaxIdentityIssuingField"][];
@@ -119053,6 +119132,12 @@ export interface components {
                 /** @enum {string} */
                 headingScale: "COMPACT" | "STANDARD" | "FORMAL";
             } | null;
+        };
+        /** @description A field left out keeps its value; null or blank clears it. */
+        HoldContactsRequest: {
+            phone?: string | null;
+            email?: "" | string | unknown;
+            website?: string | null;
         };
         Waiting: {
             /** @enum {string} */

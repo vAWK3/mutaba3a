@@ -75,6 +75,7 @@ import { prismaEntitlements } from './prisma-entitlements.js';
 import { prismaDayCloses } from './prisma-day-closes.js';
 import { prismaPartnerDevices } from './prisma-partner-devices.js';
 import { businessIdentityChanged, prismaPartnerEvents } from './prisma-partner-events.js';
+import { firstContacts, patchContacts, type Contacts } from '../issuing/held-contacts.js';
 import { prismaPartnerProfiles } from './prisma-partner-profiles.js';
 import { prismaMoments } from './prisma-moments.js';
 import { prismaGoalFacts } from './prisma-goal-facts.js';
@@ -591,6 +592,16 @@ function withoutReceiptWhere(organizationIds: readonly string[], filter?: Withou
     AND ${NO_PROOF_RECEIPT}
     ${filter?.from ? Prisma.sql`AND e."occurredOn" >= ${filter.from}` : Prisma.empty}
     ${filter?.to ? Prisma.sql`AND e."occurredOn" <= ${filter.to}` : Prisma.empty}`;
+}
+
+/** MUT-2791: the profile's held contacts. */
+const HELD_SELECT = { heldPhone: true, heldEmail: true, heldWebsite: true } as const;
+const heldContactsOf = (row: { heldPhone: string | null; heldEmail: string | null; heldWebsite: string | null } | null): Contacts => ({ phone: row?.heldPhone ?? null, email: row?.heldEmail ?? null, website: row?.heldWebsite ?? null });
+
+/** Read under the profile's row lock, so holding a contact and creating the details can't pass each other. */
+async function lockHeldContacts(tx: Prisma.TransactionClient, organizationId: string): Promise<Contacts> {
+  await tx.$queryRaw`SELECT 1 FROM "organizations" WHERE "id" = ${organizationId}::uuid FOR NO KEY UPDATE`;
+  return heldContactsOf(await tx.organization.findUnique({ where: { id: organizationId }, select: HELD_SELECT }));
 }
 
 export class PrismaLedgerStore implements LedgerStore {
@@ -2541,7 +2552,9 @@ export class PrismaLedgerStore implements LedgerStore {
         try {
           const record = await translate(() =>
             this.prisma.$transaction(async (tx) => {
-              const created = await tx.issuerDetails.create({ data: { organizationId, ...input, createdAt: at, updatedAt: at } });
+              const contacts = firstContacts(input, await lockHeldContacts(tx, organizationId));
+              const created = await tx.issuerDetails.create({ data: { organizationId, ...input, ...contacts, createdAt: at, updatedAt: at } });
+              await tx.organization.updateMany({ where: { id: organizationId, OR: [{ heldPhone: { not: null } }, { heldEmail: { not: null } }, { heldWebsite: { not: null } }] }, data: { heldPhone: null, heldEmail: null, heldWebsite: null } });
               await syncTaxIdentityFromIssuer(tx, organizationId, created, at);
               return created;
             }),
@@ -2562,6 +2575,19 @@ export class PrismaLedgerStore implements LedgerStore {
         return { kind: 'updated' as const, record };
       });
     },
+    getHeldContacts: async (organizationId) => heldContactsOf(await this.prisma.organization.findUnique({ where: { id: organizationId }, select: HELD_SELECT })),
+    holdContacts: (organizationId, patch, at) =>
+      this.prisma.$transaction(async (tx) => {
+        const held = await lockHeldContacts(tx, organizationId);
+        const issuer = await tx.issuerDetails.findUnique({ where: { organizationId }, select: { version: true } });
+        if (issuer) return { kind: 'issuer_exists' as const, version: issuer.version };
+        const { contacts, changed } = patchContacts(held, patch);
+        if (changed.length > 0) {
+          await tx.organization.update({ where: { id: organizationId }, data: { heldPhone: contacts.phone, heldEmail: contacts.email, heldWebsite: contacts.website } });
+          await businessIdentityChanged(tx, organizationId, at);
+        }
+        return { kind: 'held' as const, contacts, changed };
+      }),
     getSetup: (organizationId) => this.prisma.issuingSetup.findUnique({ where: { organizationId }, select: SETUP_SELECT }),
     logoOrganizationIds: async (organizationIds) => {
       if (organizationIds.length === 0) return new Set();
