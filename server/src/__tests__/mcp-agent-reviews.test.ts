@@ -256,7 +256,7 @@ describe('a line’s receipt and the books by their numbers (MUT-2764)', () => {
   it('links the expense whose paper carries the number of the line’s receipt, in any of the person’s profiles', async () => {
     const { h, p, office, bearer, attachments } = await setup();
     const field = { value: '47820', source: 'ocr' as const, confidence: 0.95 };
-    const filed = await expense(h, p, office, { vendor: 'Static Sites', amount: '74.00', occurredOn: '2026-10-21' });
+    const filed = await expense(h, p, office, { vendor: 'Static Sites', amount: '74.00', currency: 'USD', occurredOn: '2026-10-21' });
     const paper = await h.store.expenseReceipts.create({ organizationId: office, expenseId: filed, filename: 'i.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2026-10-21', uploadedByUserId: p.userId, requestId: 'req', suggested: { readerVersion: 't', documentNumber: field } }, new Date());
     await h.store.expenseReceipts.complete(office, paper.id, new Date());
 
