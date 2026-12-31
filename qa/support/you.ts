@@ -41,8 +41,9 @@ export async function openYou(page: Page, part: YouPart = 'account'): Promise<vo
   // Already on Settings, a second press would leave the page (MUT-426 D7), so only the group's row is pressed
   if ((await island.getAttribute('aria-current')) !== 'page') await island.click();
   const list = page.locator('nav.hp-settings-list');
-  // Below 760 px an open group is its own page and hides the list: back to the list address first.
-  if ((await island.getAttribute('aria-current')) === 'page' && !(await list.isVisible())) await page.goto(page.url().replace(/\/settings\/.*$/, '/settings'));
+  // Below 760 px an open group is its own page and hides the list: back to the list address first. Only at a group's
+  // address: at the list's own address a list not yet drawn would reload the page, and its counts would go out late.
+  if (/\/settings\/./.test(page.url()) && !(await list.isVisible())) await page.goto(page.url().replace(/\/settings\/.*$/, '/settings'));
   await expect(list).toBeVisible();
   const group = PART_GROUP[part];
   // MUT-2620: Plan is the one row of the list that is a button: it opens the subscription over Settings.

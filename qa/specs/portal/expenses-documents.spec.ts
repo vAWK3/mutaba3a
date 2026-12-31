@@ -119,29 +119,23 @@ test('A scan read as a supplier bill opens on Not paid yet, and the person can s
 });
 
 /** MUT-2387 (sprint mode, not run). */
-test('Show without document mixes expenses with no receipt into the Paid rows', { tag: '@portal.expenses-documents.show-without-document' }, async ({ page, step }) => {
+// ADR-763 (MUT-2539): the one list always shows what has no receipt; the Show without document switch is gone.
+test('Expenses with no receipt are always among the rows, marked Needs receipt', { tag: '@portal.expenses-documents.show-without-document' }, async ({ page, step }) => {
   const documented = { ...expense(1, { amount: '1170.00', vendor: 'Paid Supplier', title: 'Toner', occurredOn: TODAY }), backing: { state: 'PAID', documents: [doc('TAX_INVOICE_RECEIPT')], proof: true, vatDeductible: true, awaiting: null } };
   const bare = { ...expense(2, { amount: '240.00', vendor: 'North Station', title: 'Fuel', occurredOn: TODAY }), backing: { state: 'PAID', documents: [], proof: false, vatDeductible: false, awaiting: 'NEEDS_RECEIPT' } };
   const api = seed({ expenses: [documented as never, bare as never], bills: [stubBill(1, TODAY, { vendor: 'Nablus Print House', backing: BACKED })] });
   const rows = page.getByTestId('expense-document-row');
-  const toggle = page.getByRole('switch', { name: 'Show without document' });
   await step('Open Expenses on a business profile with a bill, a documented expense and one with no receipt', async () => {
     await api.open(page, EXPENSES, 'en');
-    await expect(rows).toHaveCount(2);
-    await expect(toggle).not.toBeChecked();
-  });
-  await step('Turn on Show without document', async () => {
-    await toggle.click();
     await expect(rows).toHaveCount(3);
-    await expect(rows.nth(0)).toHaveAttribute('data-source', 'bill');
-    await expect(page.getByTestId('expense-document-mark')).toHaveText('Needs receipt');
-    await expect(page.getByTestId('bucket-row-expense')).toHaveCount(0);
+    await expect(rows.filter({ hasText: 'North Station' })).toContainText('Needs receipt');
+    await expect(page.getByRole('switch', { name: 'Show without document' })).toHaveCount(0);
   });
-  await step('Open Expenses again, then turn it off', async () => {
-    await api.open(page, EXPENSES, 'en');
-    await expect(rows).toHaveCount(3);
-    await toggle.click();
-    await expect(rows).toHaveCount(2);
+  await step('Choose Paid: the expense with no receipt is among what was paid', async () => {
+    await page.getByRole('tab', { name: 'Paid' }).click();
+    await expect(rows.filter({ hasText: 'North Station' })).toHaveCount(1);
+    await expect(rows.filter({ hasText: 'Paid Supplier' })).toHaveCount(1);
+    await expect(rows.filter({ hasText: 'Nablus Print House' })).toHaveCount(0);
   });
 });
 

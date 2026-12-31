@@ -149,7 +149,8 @@ const C1 = customer(0).id;
 const RETAINER = project(721, C1, 'Retainer 2026');
 const WEBSITE = project(722, C1, 'Website');
 
-test('A client with matters has a Matters tab; a matter opens read-only with its money and entries', { tag: '@portal.entity-homes.client-matters' }, async ({ page, step }) => {
+// ADR-475 (MUT-1457, projects_v2): the client's Projects tab replaced the read-only Matters tab.
+test('A client’s Projects tab lists their projects; one opens its own page', { tag: '@portal.entity-homes.client-matters' }, async ({ page, step }) => {
   const summary = customerSummary(C1, {
     currency: 'ILS',
     outstanding: '2000.00',
@@ -164,43 +165,26 @@ test('A client with matters has a Matters tab; a matter opens read-only with its
     profiles: [FIRM],
     clients: 1,
     projects: [RETAINER, WEBSITE],
+    extraFeatures: ['projects_v2'],
     customerSummaries: [summary],
     receivables: [receivable(721, { customerId: C1, projectId: RETAINER.id, gross: '3000.00', paid: '1000.00', title: 'Milestone 1', postingDate: `${YEAR}-01-05`, dueDate: `${YEAR}-02-05` })],
   });
-  const matters = page.getByTestId('client-matters');
+  const projects = page.getByTestId('client-projects');
 
-  await step('Arabic: open the client; the الملفات tab is there', async () => {
+  await step('Arabic: open the client; the المشاريع tab is there', async () => {
     await openIn(api, page, `/p/${OFFICE_A}/clients/${C1}`, 'ar');
-    await page.getByRole('tab', { name: 'الملفات' }).click();
-    await expect(matters).toBeVisible();
+    await page.getByRole('tab', { name: 'المشاريع' }).click();
+    await expect(projects).toBeVisible();
   });
-  await step('Each matter shows what is outstanding and what was received, the most outstanding first', async () => {
-    const rows = matters.getByRole('row');
-    await expect(rows.nth(1)).toContainText('Retainer 2026');
-    await expect(rows.nth(1)).toContainText('2,000.00');
-    await expect(rows.nth(1)).toContainText('1,000.00');
-    await expect(rows.nth(2)).toContainText('Website');
-    await expect(rows.nth(2)).toContainText('800.00');
+  await step('Both of the client’s projects are listed', async () => {
+    await expect(projects.getByRole('row').filter({ hasText: 'Retainer 2026' })).toBeVisible();
+    await expect(projects.getByRole('row').filter({ hasText: 'Website' })).toBeVisible();
   });
-  await step('Choose Retainer 2026: the drawer shows المتفق عليه, the entries and يُدار في Malafat, and no edit action', async () => {
-    await matters.getByRole('button', { name: 'Retainer 2026' }).click();
-    const drawer = page.getByRole('dialog', { name: 'Retainer 2026' });
-    await expect(drawer).toBeVisible();
-    await expect(drawer).toContainText('يُدار في Malafat');
-    await expect(drawer).toContainText('المتفق عليه');
-    await expect(drawer).toContainText('5,000.00');
-    await expect(drawer.getByTestId('matter-entries')).toContainText('Milestone 1');
-    await expect(drawer.getByRole('button', { name: /تعديل|حفظ|حذف|Edit|Save|Delete/ })).toHaveCount(0);
-    await expect(drawer.getByRole('textbox')).toHaveCount(0);
-  });
-
-  await step('English: the same tab reads Matters, Agreed and Managed in Malafat', async () => {
-    await openIn(api, page, `/p/${OFFICE_A}/clients/${C1}?tab=matters&matter=${RETAINER.id}`, 'en');
-    await expect(page.getByRole('tab', { name: 'Matters' })).toBeVisible();
-    const drawer = page.getByRole('dialog', { name: 'Retainer 2026' });
-    await expect(drawer).toContainText('Managed in Malafat');
-    await expect(drawer).toContainText('Agreed');
-    await expect(drawer.getByTestId('matter-entries')).toContainText('Milestone 1');
-    await expect(drawer.getByRole('button', { name: /Edit|Save|Delete/ })).toHaveCount(0);
+  await step('English: choose Retainer 2026 and its project page opens', async () => {
+    await openIn(api, page, `/p/${OFFICE_A}/clients/${C1}?tab=matters`, 'en');
+    await expect(page.getByRole('tab', { name: 'Projects' })).toBeVisible();
+    await projects.getByRole('row').filter({ hasText: 'Retainer 2026' }).click();
+    await expect(page).toHaveURL(new RegExp(`/projects/${RETAINER.id}`));
+    await expect(page.getByRole('heading', { name: 'Retainer 2026' })).toBeVisible();
   });
 });

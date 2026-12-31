@@ -105,14 +105,13 @@ features:
       - The rows are the client's documents with their state word and no client column
       - The server is asked for this client's billing documents
   - id: documents-personal-unchanged
-    title: A profile without business_terms keeps Owed, Received and the documents table as they were
+    title: A Personal profile keeps Owed and Received, not the business list
     tier: secondary
-    tickets: [MUT-2030]
+    tickets: [MUT-2030, MUT-2539]
     steps:
-      - Open Income on a profile where the server does not name business_terms
+      - Open Income on a Personal profile
     expect:
-      - The chips are Owed, Received and Documents
-      - No layout C row is drawn
+      - Owed and Received are there; no business list and no To issue
   - id: backing-line
     title: An Owed or Received drawer says the amount's document and where its money stands, in one line
     tier: secondary

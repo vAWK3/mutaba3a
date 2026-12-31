@@ -19,20 +19,19 @@ paths:
   - src/hosted/data/documentsListMemory.ts
 features:
   - id: chips
-    title: The state chips carry their counts and narrow the list; Not sent combines with any of them
+    title: Income’s states narrow the documents; Late and Not sent combine with them
     tier: secondary
-    tickets: [MUT-1594]
+    tickets: [MUT-1594, MUT-2539]
     steps:
-      - Open Documents › Issued on a profile with six documents
-      - Read the chips and each row's state and delivery
-      - Choose Unpaid, then Late, then Paid, then Cancelled
-      - Choose Unpaid and turn on Not sent
+      - Open Income on a profile with six documents
+      - Read each row’s state
+      - Choose To collect, then Late
+      - Turn Late off and turn on Not sent
       - Reload the page
     expect:
-      - The chips read All 6, Unpaid 3, Late 1, Paid 2, Cancelled 1 and Not sent 3, and every row shows its state and delivery
-      - Each chip shows only its documents and the address carries the choice
-      - Unpaid with Not sent shows the unpaid documents that were never sent
-      - After the reload the same chips are still on
+      - The tabs are All, To collect, Collected, To issue and Written off; rows read their state
+      - Each choice shows only its documents and the address carries it
+      - After the reload the same choice is still on
   - id: search-sort-month
     title: Search by number or client, sort by date or amount from the header or the menu, and narrow to a month
     tier: secondary
