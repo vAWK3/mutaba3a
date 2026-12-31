@@ -476,6 +476,8 @@ export const STORE_ACCESS: StoreAccess = {
   projects: {
     create: { write: 'projects' },
     officeMatter: { write: 'projects' },
+    // MUT-2788: income saved before its client's first matter existed; asked only when Malafat sends that matter.
+    takeEarlierIncome: { write: 'projects' },
     getById: 'read',
     list: 'read',
     update: { write: 'projects' },

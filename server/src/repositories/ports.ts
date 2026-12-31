@@ -1455,6 +1455,12 @@ export interface ProjectRepository {
    * same name (case-insensitive) is a UniqueViolation (`projects_no_customer_name_key`).
    */
   create(input: CreateProjectInput, at: Date, reference?: ExternalReferenceInput, capacity?: ProjectCapacity): Promise<ProjectRecord>;
+  /**
+   * MUT-2788 (ADR-815 d9): puts on a client's first matter that client's income recorded before the matter existed and
+   * still on none: live, in the matter's currency, dated after `closedThroughMonth`. Changes nothing else of it. Empty
+   * when the matter isn't the client's first, or there is nothing to put.
+   */
+  takeEarlierIncome(organizationId: string, projectId: string, closedThroughMonth: string | null, at: Date): Promise<{ paymentIds: string[]; receivableIds: string[] }>;
   getById(organizationId: string, id: string): Promise<ProjectRecord | null>;
   /**
    * MUT-1780: the office's matter for (client, customer, currency), found by `projects.officeClientId`, made on first

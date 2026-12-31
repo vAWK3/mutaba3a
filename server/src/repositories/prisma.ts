@@ -5289,6 +5289,20 @@ export class PrismaLedgerStore implements LedgerStore {
 
   readonly projects: ProjectRepository = {
     create: (input, at, reference, capacity) =>
+    takeEarlierIncome: (organizationId, projectId, closedThroughMonth, at) =>
+      this.prisma.$transaction(async (tx) => {
+        const none = { paymentIds: [], receivableIds: [] };
+        const project = await tx.project.findFirst({ where: { id: projectId, organizationId } });
+        if (!project?.customerId) return none;
+        const { customerId } = project;
+        if ((await tx.project.count({ where: { organizationId, customerId, id: { not: projectId }, createdAt: { lte: project.createdAt } } })) > 0) return none;
+        const loose = { organizationId, customerId, projectId: null, createdAt: { lte: project.createdAt }, ...(project.currency ? { currency: project.currency } : {}) };
+        // Dates are ISO text: every day of the closed month sorts below `-99`.
+        const open = closedThroughMonth === null ? {} : { gt: `${closedThroughMonth}-99` };
+        const payments = await tx.payment.updateManyAndReturn({ where: { ...loose, status: 'POSTED', receivedOn: open }, data: { projectId, version: { increment: 1 }, updatedAt: at }, select: { id: true } });
+        const receivables = await tx.receivable.updateManyAndReturn({ where: { ...loose, deletedAt: null, agreementId: null, postingDate: open }, data: { projectId, version: { increment: 1 } }, select: { id: true } });
+        return { paymentIds: payments.map((p) => p.id), receivableIds: receivables.map((r) => r.id) };
+      }),
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           if (input.customerId !== null) {

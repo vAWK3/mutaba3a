@@ -6368,6 +6368,18 @@ export class MemoryLedgerStore implements LedgerStore {
       return { ...record };
     },
     getById: async (organizationId, id) => {
+    takeEarlierIncome: async (organizationId, projectId, closedThroughMonth, at) => {
+      const project = this.projs.get(projectId);
+      if (!project || project.organizationId !== organizationId || project.customerId === null) return { paymentIds: [], receivableIds: [] };
+      if ([...this.projs.values()].some((p) => p.customerId === project.customerId && p.id !== project.id && p.createdAt <= project.createdAt)) return { paymentIds: [], receivableIds: [] };
+      const loose = (e: { organizationId: string; customerId: string | null; projectId: string | null; currency: string; createdAt: Date }, on: string) =>
+        e.organizationId === organizationId && e.customerId === project.customerId && e.projectId === null && e.createdAt <= project.createdAt && (project.currency === null || e.currency === project.currency) && (closedThroughMonth === null || on.slice(0, 7) > closedThroughMonth);
+      const payments = [...this.pays.values()].filter((p) => p.status === 'POSTED' && loose(p, p.receivedOn));
+      const receivables = [...this.recs.values()].filter((r) => !r.deletedAt && r.agreementId === null && loose(r, r.postingDate));
+      for (const p of payments) Object.assign(p, { projectId, version: p.version + 1, updatedAt: at });
+      for (const r of receivables) Object.assign(r, { projectId, version: r.version + 1 });
+      return { paymentIds: payments.map((p) => p.id), receivableIds: receivables.map((r) => r.id) };
+    },
       const p = this.projs.get(id);
       return p && p.organizationId === organizationId ? { ...p } : null;
     },
