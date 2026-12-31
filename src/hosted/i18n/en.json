@@ -10991,7 +10991,12 @@
       "toSign": "Document to sign from {office}",
       "edit": "Edit",
       "deleted": "Deleted.",
-      "undo": "Undo"
+      "undo": "Undo",
+      "older": "Older than 12 months",
+      "confirmNoReceipt": {
+        "one": "Mark {count} expense Without receipt?",
+        "other": "Mark {count} expenses Without receipt?"
+      }
     }
   }
 }

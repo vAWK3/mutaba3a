@@ -12,6 +12,8 @@ import { useCursorList } from './queries';
 
 const STALE_MS = 15_000;
 const PAGE_LIMIT = 50;
+/** The most the server confirms in one call; more go in turn. */
+const CONFIRM_CHUNK = 50;
 
 export const reviewKey = (profileId: string, ...rest: unknown[]) => profileKey(profileId, 'review', ...rest);
 
@@ -75,7 +77,11 @@ export function useRouteItem(profileId: string) {
 export function useConfirmItems(profileId: string) {
   const refresh = useRefresh(profileId);
   return useMutation({
-    mutationFn: (items: ReviewItem[]) => api.reviewConfirm(profileId, items.map((i) => ({ id: i.id, version: i.version })), newKey()),
+    mutationFn: async (items: ReviewItem[]) => {
+      const results: Awaited<ReturnType<typeof api.reviewConfirm>>['results'] = [];
+      for (let at = 0; at < items.length; at += CONFIRM_CHUNK) results.push(...(await api.reviewConfirm(profileId, items.slice(at, at + CONFIRM_CHUNK).map((i) => ({ id: i.id, version: i.version })), newKey())).results);
+      return { results };
+    },
     onSettled: refresh,
   });
 }

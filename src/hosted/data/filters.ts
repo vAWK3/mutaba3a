@@ -273,9 +273,16 @@ export const WAITING_FILTER_KEYS = ['check', 'approve', 'documents', 'pay', 'mes
 export type WaitingFilterKey = (typeof WAITING_FILTER_KEYS)[number];
 export interface WaitingPageSearch {
   filter?: WaitingFilterKey;
+  /** MUT-2767: the section open beside the list (`to_issue`); one that isn't there opens the first. */
+  section?: string;
   view?: ReviewPageSearch['view'];
   item?: string;
 }
+const WAITING_SECTION = /^[a-z][a-z0-9_]{2,30}$/;
+const waitingSection = (value: unknown): string | undefined => {
+  const v = text(value);
+  return v && WAITING_SECTION.test(v) ? v : undefined;
+};
 const WAITING_ITEM_ID = /^[a-z][a-z0-9_]{2,30}:[\w:.-]{1,120}$/;
 const waitingItemId = (value: unknown): string | undefined => {
   const v = text(value);
@@ -283,7 +290,8 @@ const waitingItemId = (value: unknown): string | undefined => {
 };
 export const parseWaitingPage = (raw: Raw): WaitingPageSearch => {
   const filter = oneOf(raw.filter, WAITING_FILTER_KEYS);
-  return compact({ filter, view: filter === 'check' ? parseReviewPage(raw).view : undefined, item: waitingItemId(raw.item) });
+  const section = waitingSection(raw.section);
+  return compact({ filter, section, view: filter === 'check' || section === 'review' ? parseReviewPage(raw).view : undefined, item: waitingItemId(raw.item) });
 };
 
 /** The accountant's desk has its own filters over the same page (MUT-2542). */
@@ -291,9 +299,10 @@ export const DESK_WAITING_FILTER_KEYS = ['check', 'messages', 'vat', 'documents'
 export type DeskWaitingFilterKey = (typeof DESK_WAITING_FILTER_KEYS)[number];
 export interface DeskWaitingSearch {
   filter?: DeskWaitingFilterKey;
+  section?: string;
   item?: string;
 }
-export const parseDeskWaiting = (raw: Raw): DeskWaitingSearch => compact({ filter: oneOf(raw.filter, DESK_WAITING_FILTER_KEYS), item: waitingItemId(raw.item) });
+export const parseDeskWaiting = (raw: Raw): DeskWaitingSearch => compact({ filter: oneOf(raw.filter, DESK_WAITING_FILTER_KEYS), section: waitingSection(raw.section), item: waitingItemId(raw.item) });
 
 /** The /conversions route's full search: the list's own filters plus the drawer's open state. */
 export type ConversionsPageSearch = ConversionFilters & ConversionDrawerSearch;
