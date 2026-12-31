@@ -198,6 +198,10 @@ async function main() {
       SELF_SIGNUP_ENABLED: 'true',
       // MUT-2234: production.tfvars has DEVICE_SIGNUP_CAPTCHA on, which needs a secret; Cloudflare's always-pass test secret.
       TURNSTILE_SECRET: '1x0000000000000000000000000000000AA',
+      // ADR-810: production.tfvars has barmajiyat_required on, which needs an identity project this stack doesn't have, so
+      // the door is off here. It is covered by portal/barmajiyat-door.spec.ts (its own app and keys) and the server tests.
+      // QA_BARMAJIYAT_REQUIRED=true turns it on, with IDENTITY_PROJECT_ID set in the shell.
+      BARMAJIYAT_REQUIRED: process.env.QA_BARMAJIYAT_REQUIRED ?? 'false',
       // MUT-1578 (ADR-488): the business's details on, so the business step is followed by the transfer question (flows press Later).
       BUSINESS_DETAILS: 'true',
       // MUT-1481: several payment lines on a receipt (issuing-api.spec.ts split-cash-card).

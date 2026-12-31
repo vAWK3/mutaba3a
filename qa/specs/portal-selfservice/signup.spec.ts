@@ -3,7 +3,7 @@ import { test, expect } from '../../support/qa';
 import { attachScreenshot, expectNoHorizontalOverflow } from '../../support/brand';
 import { plansBody } from '../../support/signupDoor';
 import { reachHome, address, fillBusinessAddress, chooseLanguage, siteLeads, expireSignupLinks, mailTo, operatorAccount, outbox, setupLinkIn, signInThroughForm, skipSetupPasskey, submitSignup, declineMarketingAsk } from '../../support/selfService';
-import { openYou, youRow } from '../../support/you';
+import { openYou } from '../../support/you';
 import { stubTurnstile } from '../../support/turnstile';
 
 /**
@@ -25,6 +25,7 @@ const COPY = {
     home: 'Home',
     billing: 'Billing',
     trial: /days? left in your free trial/,
+    starter: "You're on Starter, free",
   },
   ar: {
     title: 'أنشئ حسابك',
@@ -36,10 +37,14 @@ const COPY = {
     home: 'الرئيسية',
     billing: 'الاشتراك',
     trial: /من تجربتك المجانية/,
+    starter: 'أنت على برنامج البداية المجاني',
   },
 } as const;
 
 type Language = keyof typeof COPY;
+
+/** What would ask for money: subscribe, plans, upgrade, a card. */
+const PAY = { en: /subscribe|see plans|upgrade|card|^pay/i, ar: /اشتراك|اشترك|برامج الاشتراك|الترقية|بطاقة|دفع/ } as const;
 
 /** MUT-788: the choice on /setup (before the password) and the business screen (name and full address). */
 /** MUT-1578: Later on the transfer question. */
@@ -82,7 +87,7 @@ async function expectHomeAfterSetup(page: Page, language: Language) {
   await expectHome(page, language);
 }
 
-/** MUT-1721 (ADR-512): a new account starts a 30-day trial even with STARTER_PLAN on; reachHome closes the trial step. */
+/** MUT-2630: sign-up starts no trial while STARTER_PLAN is on, so there is no trial step to close. */
 async function expectHome(page: Page, language: Language) {
   await reachHome(page);
   await expect(page.getByRole('heading', { level: 1, name: COPY[language].home })).toBeVisible();
@@ -274,7 +279,7 @@ test('An address on a domain that passes the business checks signs up at once', 
 });
 
 for (const language of ['en', 'ar'] as const) {
-  test(`A webmail signup opens at once on the 30-day trial, with no review (${language})`, { tag: '@portal-selfservice.signup.webmail-starter' }, async ({ page, step }) => {
+  test(`A webmail signup opens at once on Starter, free, with no trial and no review (${language})`, { tag: '@portal-selfservice.signup.webmail-starter' }, async ({ page, step }) => {
     await chooseLanguage(page, language);
     const email = address(`open-${language}`, 'gmail.com');
     await step('Sign up with an @gmail.com address and finish /setup: Home, signed in', async () => {
@@ -282,11 +287,14 @@ for (const language of ['en', 'ar'] as const) {
       await finishSetup(page, email, language);
       await expectHomeAfterSetup(page, language);
     });
-    await step('Open Billing: the person is on the free trial (MUT-1721), no review held', async () => {
-      // MUT-1577: Billing is the Plan group's row
+    await step('Open Plan: Billing opens directly, on Starter, free, with no trial, price or card asked (MUT-2630, ADR-811)', async () => {
+      // MUT-2620: the Plan row of Settings opens Billing itself
       await openYou(page, 'plan');
-      await youRow(page, COPY[language].billing).click();
-      await expect(page.getByRole('heading', { name: COPY[language].trial })).toBeVisible();
+      const billing = page.getByRole('dialog', { name: COPY[language].billing });
+      await expect(billing.getByRole('heading', { name: COPY[language].starter })).toBeVisible();
+      await expect(billing.getByRole('heading', { name: COPY[language].trial })).toHaveCount(0);
+      await expect(billing).not.toContainText(/[₪$€£]/);
+      await expect(billing.getByRole('button', { name: PAY[language] })).toHaveCount(0);
     });
     await step('On a new browser, sign in with the new password: Home', async () => {
       await page.context().clearCookies();
