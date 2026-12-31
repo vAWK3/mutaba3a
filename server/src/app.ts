@@ -1173,7 +1173,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.670.0-mut2694';
+export const API_VERSION = '1.673.0-mut2694';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -2040,7 +2040,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   const booksCheckDispatcher = deps.booksCheck ? (deps.booksCheck.dispatcher ?? new InlineDispatcher()) : null;
   const booksCheckBatch: BooksCheckBatchDeps | null =
     deps.booksCheck && booksCheckDispatcher
-      ? { store: deps.store, ledger: deps.generalLedger ? deps.store.generalLedger : null, paidWithSince: deps.booksCheck.paidWithSince ?? null, vatAtRisk: vatAtRiskRates ? { store: deps.store, rates: vatAtRiskRates } : null, reconcile: { store: deps.store, on: deps.booksReconcile ?? false }, writeOff: deps.writeOff ?? true, form101: deps.payroll ? { payroll: deps.store.payroll, form101: deps.payroll.form101 ? deps.store.form101 : null } : null, taxIdentities: deps.clientIdentity ? deps.store.taxIdentities : null, dispatcher: booksCheckDispatcher, fx: deps.booksCheck.fx ? { store: deps.store, ...deps.booksCheck.fx, logger: deps.logger, now } : null, logger: deps.logger, now }
+      ? { store: deps.store, ledger: deps.generalLedger ? deps.store.generalLedger : null, paidWithSince: deps.booksCheck.paidWithSince ?? null, vatAtRisk: vatAtRiskRates ? { store: deps.store, rates: vatAtRiskRates } : null, paymentPairs: deps.store, reconcile: { store: deps.store, on: deps.booksReconcile ?? false }, writeOff: deps.writeOff ?? true, form101: deps.payroll ? { payroll: deps.store.payroll, form101: deps.payroll.form101 ? deps.store.form101 : null } : null, taxIdentities: deps.clientIdentity ? deps.store.taxIdentities : null, dispatcher: booksCheckDispatcher, fx: deps.booksCheck.fx ? { store: deps.store, ...deps.booksCheck.fx, logger: deps.logger, now } : null, logger: deps.logger, now }
       : null;
   if (booksCheckBatch && booksCheckDispatcher instanceof InlineDispatcher) booksCheckDispatcher.bind((runId) => runBatchJob(booksCheckBatch, runId));
   const chequeStorage = deps.attachments;

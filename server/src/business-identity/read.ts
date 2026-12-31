@@ -1,4 +1,4 @@
-import { rulesOf, type CountryRules } from '../jurisdictions/index.js';
+import { rulesFrom, type CountryRules, type OrganizationRulesFacts } from '../jurisdictions/index.js';
 import type { SealedIdVault } from '../pii/sealed-id.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { issuingFactsOf, taxIdentityGaps } from '../tax-identity/required.js';
@@ -26,6 +26,9 @@ export function identityBlockOf(record: TaxIdentityRecord | null, organization: 
   };
 }
 
+/** MUT-2438: the one country MTB3A's own rules use, for a partner app. Null = not known, never a default. */
+export const countryViewOf = (facts: Pick<OrganizationRulesFacts, 'country' | 'confirmed'> | undefined) => ({ country: facts?.country ?? null, countryConfirmed: facts?.confirmed === true });
+
 /**
  * MUT-1970 (ADR-557): a profile's business identity for a partner app: the setup read's block, its version, the rest of
  * Business details an app prints (trade name, track, the company, VAT-file and withholding numbers) and the full
@@ -33,13 +36,15 @@ export function identityBlockOf(record: TaxIdentityRecord | null, organization: 
  * app prints documents. The ID number itself is never given apart from that.
  */
 export async function partnerBusinessIdentityOf(store: Pick<LedgerStore, 'taxIdentities' | 'issuing' | 'partnerEvents'>, vault: SealedIdVault, organization: Organization) {
-  const [record, rules, version] = await Promise.all([store.taxIdentities.get(organization.id), rulesOf(store, organization.id), store.partnerEvents.businessIdentityVersion(organization.id)]);
+  const [record, facts, version] = await Promise.all([store.taxIdentities.get(organization.id), store.issuing.rulesFactsOf([organization.id]), store.partnerEvents.businessIdentityVersion(organization.id)]);
+  const rules = rulesFrom(facts.get(organization.id));
   const block = identityBlockOf(record, organization, rules);
   const printed = block.number?.kind === 'idNumber' ? openIdNumber(vault, record) : (block.number?.value ?? null);
   return {
     profileId: organization.id,
     version,
     ...block,
+    ...countryViewOf(facts.get(organization.id)),
     number: block.number ? { ...block.number, value: printed } : null,
     address: block.address ? { ...block.address, postalCode: organization.postalCode ?? null, country: organization.addressCountry ?? null } : null,
     tradeName: record?.tradeName ?? null,

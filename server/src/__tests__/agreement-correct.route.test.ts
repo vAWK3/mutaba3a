@@ -217,6 +217,18 @@ describe('POST /v1/agreements/{id}/correct', () => {
     expect(await reason(res)).toBe('PREVIEW_STALE');
   });
 
+  it('MAL-1439: a due date chosen as the line was billed is on the line, and sending it back changes nothing', async () => {
+    const h = harness();
+    const f = await firm(h);
+    const a = await agreement(h, f);
+    const line = a.installments[1]!;
+    expect(line.dueDateOverride).toBeNull();
+    const billed = await read(await h.app.request(`/v1/installments/${line.id}/trigger`, json({ dueDate: '2026-12-15' }, { ...f.auth, ...idem() })));
+    expect(billed.installment).toMatchObject({ dueDate: '2026-12-15', dueDateOverride: '2026-12-15' });
+    const detail = await read(await h.app.request(`/v1/agreements/${a.id}`, { headers: f.auth }));
+    expect(detail.installments[1]).toMatchObject({ dueDate: '2026-12-15', dueDateOverride: '2026-12-15' });
+  });
+
   it('AC4: cancelled is 409 AGREEMENT_CANCELLED; a contingency with its outcome 409 OUTCOME_ALREADY_RECORDED; a retainer 422 NOT_FIXED', async () => {
     const h = harness();
     const f = await firm(h);

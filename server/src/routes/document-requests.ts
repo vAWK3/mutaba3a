@@ -109,7 +109,7 @@ const requestShape = {
   sentAt: z.string().nullable(),
   remindedAt: z.string().nullable(),
   linkExpiresAt: z.string().nullable(),
-  linkExpired: z.boolean().openapi({ description: 'The request is open and its link has ended, so the client can’t open it. False again once a renewed link is read. Since 1.670.0-mut2694.' }),
+  linkExpired: z.boolean().openapi({ description: 'The request is open and its link has ended, so the client can’t open it. False again once a renewed link is read. Since 1.673.0-mut2694.' }),
   declineReason: z.string().nullable(),
   declineNote: z.string().nullable(),
 };

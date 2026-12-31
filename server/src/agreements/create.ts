@@ -125,10 +125,10 @@ export async function agreementDetail(store: LedgerStore, organization: Organiza
   };
 }
 
-export async function paidMap(store: LedgerStore, organizationId: string, installments: InstallmentRecord[]): Promise<Map<string, { paidMinor: bigint; creditedMinor: bigint }>> {
-  const map = new Map<string, { paidMinor: bigint; creditedMinor: bigint }>();
+export async function paidMap(store: LedgerStore, organizationId: string, installments: InstallmentRecord[]): Promise<Map<string, { paidMinor: bigint; creditedMinor: bigint; dueDate: string }>> {
+  const map = new Map<string, { paidMinor: bigint; creditedMinor: bigint; dueDate: string }>();
   const receivables = await store.receivables.getByIds(organizationId, installments.map((i) => i.receivableId).filter((id): id is string => id !== null));
-  for (const r of receivables) map.set(r.id, { paidMinor: r.paidMinor, creditedMinor: r.creditedMinor });
+  for (const r of receivables) map.set(r.id, { paidMinor: r.paidMinor, creditedMinor: r.creditedMinor, dueDate: r.dueDate });
   return map;
 }
 
@@ -206,6 +206,7 @@ export async function composePreview(store: LedgerStore, organization: Organizat
       trigger: { type: i.trigger.type, ...(i.trigger.date ? { date: i.trigger.date } : {}) },
       paymentTerms: i.paymentTerms ?? null,
       dueDate,
+      dueDateOverride: i.dueDate ?? null,
       status: 'PENDING' as const,
       isCommission: false,
     };

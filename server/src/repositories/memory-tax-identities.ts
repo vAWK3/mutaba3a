@@ -111,14 +111,15 @@ export class MemoryTaxIdentities implements TaxIdentityRepository {
     return true;
   };
 
-  /** Issuer details were saved: the identity takes their legal name and business type (ADR-474 d2). */
-  syncFromIssuer(organizationId: string, issuer: { legalName: string; dealerType: DealerType }, at: Date): void {
+  /** Issuer details were saved: the identity takes their legal name and business type (ADR-474 d2). Whether it changed. */
+  syncFromIssuer(organizationId: string, issuer: { legalName: string; dealerType: DealerType }, at: Date): boolean {
     const current = this.#rows.get(organizationId) ?? null;
     const sync = identityFromIssuer(current, issuer, at);
-    if (!sync) return;
+    if (!sync) return false;
     const base = current ?? this.#blank(organizationId, at);
     this.#rows.set(organizationId, { ...base, ...sync.values, fieldChanges: sync.fieldChanges, answeredAt: sync.answeredAt, version: current ? current.version + 1 : 1, updatedAt: at });
     this.issuer.changed(organizationId, at);
+    return true;
   }
 
   /** The stored business type (VAT periods read it before the issuer's dealer type). */

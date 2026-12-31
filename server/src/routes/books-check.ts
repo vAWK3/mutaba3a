@@ -16,6 +16,7 @@ import type { FxHistoryDeps } from '../fx-history.js';
 import type { Logger } from '../logger.js';
 import type { BooksCheckFindingRecord, BooksCheckRunRecord, LedgerStore, Organization } from '../repositories/ports.js';
 import { ownsProfile } from '../personal-profile.js';
+import { mayRecordReceived, mtb3aOwnsFirmMoney } from '../income/compose.js';
 import { ownedSiblings } from '../books-check/siblings.js';
 import { BooksCheckActionSchema, BooksCheckCandidateSchema, BooksCheckRuleSchema, BooksCheckSubjectsSchema, BooksCheckWindowSchema, ErrorEnvelopeSchema, type ReceiptCheckSchema } from '../schemas.js';
 import { checkRole, liveFindings, loadSubjects, subjectsOfFinding, type Subjects } from '../books-check/subjects.js';
@@ -288,7 +289,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
 
   function runDeps(c: Context<AppEnv>): BooksCheckRunDeps {
     const now = c.get('now');
-    return { store, ledger: options.ledger ?? null, paidWithSince: options.paidWithSince ?? null, writeOff: options.writeOff ?? false, form101: options.form101 ?? null, vatAtRisk: options.vatAtRisk ? { store, rates: options.vatAtRisk.rates } : null, reconcile: { store, on: options.reconcile ?? false }, taxIdentities: options.clientIdentity ? store.taxIdentities : null, fx: options.fx ? { store: options.fx.store, url: options.fx.url, timeoutMs: options.fx.timeoutMs, logger: options.logger, now } : null, logger: options.logger, now };
+    return { store, ledger: options.ledger ?? null, paidWithSince: options.paidWithSince ?? null, writeOff: options.writeOff ?? false, form101: options.form101 ?? null, vatAtRisk: options.vatAtRisk ? { store, rates: options.vatAtRisk.rates } : null, reconcile: { store, on: options.reconcile ?? false }, paymentPairs: store, taxIdentities: options.clientIdentity ? store.taxIdentities : null, fx: options.fx ? { store: options.fx.store, url: options.fx.url, timeoutMs: options.fx.timeoutMs, logger: options.logger, now } : null, logger: options.logger, now };
   }
 
   app.openapi(
@@ -411,7 +412,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
   async function writerOf(c: Context<AppEnv>): Promise<ApplyContext> {
     const { organization, access, userId } = await accessOf(c);
     if (access !== 'full') throw new ApiError('PLAN_REQUIRED', 'Fixing the books check comes with Pro', { feature: 'booksCheck', nextPlan: BOOKS_CHECK_NEXT_PLAN });
-    return { store, ledger: options.ledger ?? null, organizationId: organization.id, userId, now: c.get('now')(), requestId: c.get('requestId'), payrollHidden: await payrollHidden(c) };
+    return { store, ledger: options.ledger ?? null, organizationId: organization.id, userId, now: c.get('now')(), requestId: c.get('requestId'), payrollHidden: await payrollHidden(c), joins: mtb3aOwnsFirmMoney(sessionAuth(c)) && mayRecordReceived(sessionAuth(c)) ? store : null };
   }
 
   const fixRoute = <P extends z.ZodObject, S extends z.ZodType>(path: string, summary: string, description: string, params: P, schema: S, operation: string) =>

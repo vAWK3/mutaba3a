@@ -3064,7 +3064,12 @@
       "fixAll": "תיקון המדויקות · {n}",
       "exact": "מדויקת",
       "possible": "אפשרית",
+      "samePay": {
+        "stays": "זה יישאר",
+        "bothDocuments": "לשניהם יש מסמך"
+      },
       "g": {
+        "samepay": "אותו תשלום?",
         "billproof": "קבלה חסרה",
         "writtenoff": "נמחק ויש חשבונית מס",
         "billdue": "חשבוניות ספקים שעבר מועדן",
@@ -8522,7 +8527,13 @@
       }
     },
     "madeIn": {
-      "malafat": "מ-Malafat"
+      "malafat": "מ-Malafat",
+      "mtb3a": "מ-MTB3A"
+    },
+    "lookalike": {
+      "title": "כבר נרשם?",
+      "different": "תשלום אחר",
+      "saved": "נרשמו כתשלום אחד"
     },
     "phone": {
       "title": "טלפון",
