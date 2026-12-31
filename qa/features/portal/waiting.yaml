@@ -9,16 +9,16 @@ paths:
   - src/hosted/analytics/waitingAnalytics.ts
 features:
   - id: filters
-    title: "The page counts each kind, All shows the first three, and a filter with nothing is left out (MUT-2542)"
+    title: "The page counts each kind, its sections are a list beside the open one, and a filter with nothing is left out (MUT-2542, MUT-2767)"
     tier: secondary
-    tickets: [MUT-2542]
+    tickets: [MUT-2542, MUT-2767]
     steps:
       - Open the portal at Home and choose Waiting for you in the sidebar
-      - Press Show all under Bills due
+      - Choose Pay
       - Open the page when nothing waits
     expect:
       - The sidebar's count is the page's total, and only the filters that hold something show
-      - Show all opens the Pay filter with every bill, and the address carries it
+      - Pay shows every bill, and the address carries it
       - Nothing is waiting for you.
   - id: check-next
     title: "A clean receipt can be corrected or deleted before Confirm, and finishing one shows the next (MUT-2542)"
@@ -74,7 +74,7 @@ features:
       - The sidebar counts it
       - The Team page, which holds the Owners, opens
   - id: invoice-copies
-    title: "Invoice copies from another program are their own group and open in Check (MUT-2523)"
+    title: "Invoice copies from another program are their own section, with To review's rows (MUT-2523, MUT-2767)"
     tier: secondary
     tickets: [MUT-2523]
     paths:
@@ -82,7 +82,69 @@ features:
       - server/src/waiting/profile-sources.ts
     steps:
       - As the owner, open Waiting for you with an invoice copy waiting
-      - Press its row
     expect:
-      - The group is named Invoices and Check counts it
-      - The page opens on the Check filter with that item
+      - The section is named Invoices and Check counts it
+  - id: without-receipt
+    title: "An expense is marked Without receipt from its row, and Undo brings it back (MUT-2767)"
+    tier: secondary
+    tickets: [MUT-2767]
+    paths:
+      - src/hosted/pages/waiting/MarkSection.tsx
+      - server/src/routes/needs-receipt.ts
+    steps:
+      - Press Without receipt on a row of Needs receipt
+      - Press Undo
+    expect:
+      - The row leaves, the counts drop by one and the focus is on the next row
+      - The row is back
+  - id: select-all
+    title: "Select all marks a section of more than fifty in one go and leaves out the older group, which has its own (MUT-2767)"
+    tier: secondary
+    tickets: [MUT-2767]
+    paths:
+      - src/hosted/pages/waiting/MarkSection.tsx
+      - server/src/routes/waiting.ts
+      - server/src/waiting/profile-sources.ts
+    steps:
+      - Tick Select all on 63 expenses and press Without receipt
+      - Press Mark 63
+      - Open Older than 12 months, tick its Select all and mark it
+    expect:
+      - The number is asked before anything is marked
+      - One request marks all 63, and the older ones stay
+      - Nothing is waiting for you.
+  - id: not-for-invoice
+    title: "Payments are marked Not for invoice together; with one that has a tax invoice none is (MUT-2767)"
+    tier: secondary
+    tickets: [MUT-2767]
+    paths:
+      - src/hosted/pages/waiting/MarkSection.tsx
+      - server/src/routes/documents-due.ts
+    steps:
+      - Tick three payments in To issue, press Not for invoice, then Mark 3
+      - Do the same where one has a tax invoice
+    expect:
+      - All three leave, with Undo
+      - None leaves, and the message names the payment and what to do first
+  - id: sections-rtl
+    title: "Latin names line up with Arabic ones, in dark mode and at 200% text (MUT-2767)"
+    tier: secondary
+    tickets: [MUT-2767]
+    paths:
+      - src/hosted/pages/waiting/waiting.css
+    steps:
+      - Open Needs receipt in Arabic and dark, with a Latin and an Arabic name
+      - Set the text to 200%
+    expect:
+      - Both names start on the right
+      - Nothing runs past the page
+  - id: read-only
+    title: "Someone who only reads has nothing to tick or mark (MUT-2767)"
+    tier: secondary
+    tickets: [MUT-2767]
+    paths:
+      - src/hosted/pages/waiting/MarkSection.tsx
+    steps:
+      - Open Needs receipt with read access
+    expect:
+      - The rows show, with no box and no Without receipt

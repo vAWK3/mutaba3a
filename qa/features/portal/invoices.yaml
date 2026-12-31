@@ -183,7 +183,7 @@ features:
   - id: issues-elsewhere-first-tab
     title: While the business issues its invoices elsewhere, its invoice copies wait in Waiting for you (MUT-1296; MUT-2542)
     tier: secondary
-    tickets: [MUT-1296, MUT-2542]
+    tickets: [MUT-1296, MUT-2542, MUT-2767]
     paths:
       - src/hosted/pages/waiting/WaitingPage.tsx
       - src/hosted/data/waitingQueries.ts
@@ -192,10 +192,10 @@ features:
       - src/hosted/pages/home/useWaiting.ts
     steps:
       - With the inbox granted and «I issue my invoices in another program» on, open Home
-      - Open Waiting for you and press an invoice
+      - Open Waiting for you
     expect:
       - The sidebar counts the waiting invoices and Home asks nothing to issue
-      - Waiting for you lists them under Check, and pressing one opens it there
+      - Waiting for you counts them in their own section
 
   - id: copies-row
     title: The copies address sits at the top of Income › Invoices; Copy puts it on the clipboard; off reads Off (MUT-1297)

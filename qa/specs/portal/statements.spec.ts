@@ -93,7 +93,7 @@ test('Needs receipt lists entries from a statement; No receipt takes one off wit
     await expect(line).toContainText('2');
     await expect(group).not.toContainText('45');
     await line.click();
-    await expect(page).toHaveURL(/\/waiting\?filter=documents$/);
+    await expect(page).toHaveURL(/\/waiting\?filter=documents&section=needs_receipt$/);
   });
 
   await step('The Documents filter names the entries, and its heading opens the whole list', async () => {
