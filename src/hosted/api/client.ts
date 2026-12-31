@@ -1000,7 +1000,25 @@ type Get<P extends keyof paths> = OkJson<P, 'get'>;
 /** One function per operation the portal uses (hosted-portal.md §6, §7.3). */
 export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews' | 'weeklyGuide' | 'teamNotices';
 
+const ownRequest = (requestId: string) => `/v1/document-requests/${encodeURIComponent(requestId)}`;
+const ownDocument = (requestId: string, documentId: string) => `${ownRequest(requestId)}/documents/${encodeURIComponent(documentId)}`;
+
 export const api = {
+  /** MUT-2690: what accountants asked of this business (owners; 404 while the switch is off). */
+  ownDocumentRequests: (profileId: string, signal?: AbortSignal) => request<Schemas['OwnDocumentRequestList']>('GET', '/v1/document-requests', { profileId, signal }),
+  ownDocumentRequest: (profileId: string, requestId: string, signal?: AbortSignal) => request<Schemas['OwnDocumentRequestRead']>('GET', `${ownRequest(requestId)}?latest=true`, { profileId, signal }),
+  sendOwnDocument: (profileId: string, requestId: string, documentId: string, files: readonly File[], idempotencyKey: string) => {
+    const form = new FormData();
+    for (const file of files) form.append('files', file, file.name);
+    return request<Schemas['OwnDocumentRequest']>('POST', `${ownDocument(requestId, documentId)}/files`, { profileId, form, idempotencyKey });
+  },
+  declineOwnDocumentRequest: (profileId: string, requestId: string, reason: 'NOT_AVAILABLE' | 'NOT_FOR_ME' | 'OTHER', idempotencyKey: string) =>
+    request<Schemas['OwnDocumentRequest']>('POST', `${ownRequest(requestId)}/decline`, { profileId, body: { reason }, idempotencyKey }),
+  askOwnConfirmationCode: (profileId: string, requestId: string) => request<{ confirmed: boolean; email: string | null; minutes: number | null }>('POST', `${ownRequest(requestId)}/confirmation/code`, { profileId }),
+  confirmOwnCode: (profileId: string, requestId: string, code: string) => request<{ confirmed: boolean }>('POST', `${ownRequest(requestId)}/confirmation`, { profileId, body: { code } }),
+  /** The signing page's address: opened at once, never kept. */
+  ownSignLink: (profileId: string, requestId: string) => request<{ url: string }>('POST', `${ownRequest(requestId)}/sign-link`, { profileId }),
+  ownSignedCopy: (profileId: string, requestId: string, documentId: string) => request<{ url: string; expiresAt: string }>('GET', `${ownDocument(requestId, documentId)}/signed-copy`, { profileId }),
   /** MUT-1850: the desk's counts, a client's requests and what a new one can ask for. 404 where Makhzan is not connected. */
   documentRequestCounts: (signal?: AbortSignal) => request<Schemas['ClientDocumentRequestCounts']>('GET', '/v1/clients/document-requests', { signal }),
   documentRequests: (profileId: string, signal?: AbortSignal) => request<Schemas['DocumentRequestList']>('GET', requestsOf(profileId), { signal }),

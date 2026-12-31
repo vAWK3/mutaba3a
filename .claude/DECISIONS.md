@@ -593,11 +593,16 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-811 | Payments are closed by one switch, in front of every other one (amends ADR-288), 2026-12-30 | Accepted (Basel, 2026-12-30: "no cards and no payment until we have a stable release for good"). Built, closed. Number re-checked at merge. | 2026-12-30 |
 | ADR-812 | Waiting for you is a list of sections beside the open one, and rows are marked together (extends ADR-758; amends MUT-307's DR11), 2026-12-31 | Accepted (Basel, 2026-12-31: layout B; no reason stored; old items count; Not for invoice allowed unless a country says no; Select all leaves out the older gro… | 2026-12-31 |
 | ADR-813 | Contacts are held on the profile until the invoicing details exist (MUT-2791; narrows ADR-542 d2 and ADR-554 d1), 2026-12-31 | Built, not released. | 2026-12-31 |
-| ADR-817 | What an office has seen of a document request is kept on the request, for the whole office (MUT-2694, MUT-2696), 2026-12-31 | Built, not released. | 2026-12-31 |
 | ADR-815 | On a connected firm the connection and the person's role decide, not who owns the money (MUT-1894; amends ADR-662 d7, ADR-367, ADR-369), 2026-12-31 | Accepted (Basel, 2026-12-31). Built, behind the per-firm switch (`moneyOwnerMtb3aAt`), which stays off. Number re-checked at merge. | 2026-12-31 |
 | ADR-816 | GBP, EGP, LBP and KWD; three of them have no exchange rate (MUT-2421; narrows ADR-166), 2026-12-31 | Accepted (Basel approved MUT-2421, 2026-12-31). The handling of a missing rate is the builder's and waits for Basel. | 2026-12-31 |
+| ADR-817 | What an office has seen of a document request is kept on the request, for the whole office (MUT-2694, MUT-2696), 2026-12-31 | Built, not released. | 2026-12-31 |
+| ADR-818 | A side-by-side comparison is saved by one store transaction (MUT-2819), 2026-12-31 |  | 2026-12-31 |
+| ADR-819 | the books month is computed from the lists that already exist (MUT-2817, 2026-12-31) |  | 2026-12-31 |
 | ADR-821 | The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31 | Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31). | 2026-12-31 |
 | ADR-822 | Business papers are copied to Makhzan by a job; MTB3A keeps the original (MUT-2496; extends ADR-656 d2), 2026-12-31 | Built, not released; off for every business. | 2026-12-31 |
+| ADR-821 | The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31 | Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31). | 2026-12-31 |
+| ADR-823 | What happens to a document after it is issued is a jurisdiction rule: a late allocation number and which copy goes out (MUT-2799, MUT-2800; amends ADR-261), 2026-12-31 | Built, not released. | 2026-12-31 |
+| ADR-826 | The client's side of a document request on the website (MUT-2690; extends ADR-817), 2026-12-31 |  | 2026-12-31 |
 <!-- index:end -->
 
 ---
@@ -14103,6 +14108,12 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** Mthool has to send its HR managers before they can use the page. The flag stays off until Barmajiyat's side of the page is live. A member of an operator-made firm who does not own it reads it as a bookkeeper does.
 
+## ADR-826: The client's side of a document request on the website (MUT-2690; extends ADR-817), 2026-12-31
+- The drawer is `?asked=<id>`, a shell overlay over the open profile's pages, for owners only. No new switch: the server answers 404 while CLIENT_ANSWERS is off, and Home's section shows only with `document_requests` in `/v1/me`.
+- Home › Your accountant reads `GET /v1/document-requests`, not the Home payload's `openDocumentRequests`: the payload is refused off a business Home, and the section stands on all three Homes.
+- The portal now gets the bell and Waiting for you rows without naming `requests` in `X-Mutaba3a-Notices`; an older phone still has to.
+- A sending keeps its files and Idempotency-Key in the drawer's memory until the server takes it; closing the drawer drops them. The signing address is opened in a tab made by the press and never kept.
+
 ## ADR-815: On a connected firm the connection and the person's role decide, not who owns the money (MUT-1894; amends ADR-662 d7, ADR-367, ADR-369), 2026-12-31
 
 **Status:** Accepted (Basel, 2026-12-31). Built, behind the per-firm switch (`moneyOwnerMtb3aAt`), which stays off. Number re-checked at merge.
@@ -14255,6 +14266,18 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 ---
 
+## ADR-821: The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31
+
+**Status:** Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31).
+
+**Decision.**
+1. "Show my bank details on the invoice" in Style and defaults reads and saves the profile's `customersPayByTransfer`, on its own, at once. Bank accounts only.
+2. Off never removes an account's print mark: unmarking erases the full number (ADR-488 d2).
+3. Archiving the printed account turns the answer from true to false in the same write; the profile's version does not move. The full details are cleared as before, so the website's Undo sends them again from what it was showing.
+4. An unanswered profile with a printed account reads as on. The sample in the setup's preview prints the printed account unless the answer is false.
+5. The free text for bank details is gone from the website. No document has printed it since MUT-1607; its stored value is kept, and it prefills the add form of a business with no printed account.
+6. The "Bank transfer" group left Business details; "Payment accounts" is "Accounts and cards".
+
 ## ADR-817: What an office has seen of a document request is kept on the request, for the whole office (MUT-2694, MUT-2696), 2026-12-31
 
 **Status:** Built, not released.
@@ -14285,6 +14308,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 `expenses/identifiers.ts` is the one rule, and `similarity.matchScore` asks it only when the two vendors are similar. A number decides only when read at 0.75 or more. A number of unread kind can say "same", never "different". The document's own number (invoice, receipt, credit note) decides first; an order or payment number decides only when those say nothing, and there a differing one wins over a shared one: a subscription prints one order number every month, and one payment can cover two invoices. A number one vendor prints on bills of different totals in one currency is the vendor's own (MUT-2093), for every caller of `vendorOwnNumbers`. `matching/document-match.ts` keeps its own looser rule for linking papers.
 
 Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-alike search; a statement line that came with its receipt. Look-alikes by number are read only in the profiles the search already covers (`papersCarrying`, no index: it scans those profiles' receipts). A credit note and its invoice are `linked`: shown with `relation: credit_note`, never a match. A bank row's own reference is not a document number.
+
 
 ## ADR-823: What happens to a document after it is issued is a jurisdiction rule: a late allocation number and which copy goes out (MUT-2799, MUT-2800; amends ADR-261), 2026-12-31
 

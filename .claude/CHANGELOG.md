@@ -7,6 +7,11 @@
 - Held back: the AI reader returning `orderNumber` and `paymentNumber`, until a measured run.
 - Bench: `server/scripts/bench-document-numbers.ts`, 30 invented he, ar and en samples: everything read was right; document numbers found 67% (he, en) and 80% (ar), order numbers in en 50%, the rest 100%.
 - A receipt that arrives (uploaded, shared or by email) and carries the number of a paper already on an expense is offered onto that expense, whatever the amount, currency or date (R2; suggested, never in Fix all, when the totals differ). A number the vendor prints on bills of different totals in one currency decides nothing. A credit note is never offered as another paper of a purchase. R2 and R6 say `relation: invoice_receipt` for an invoice and its receipt. Books check engine version 12.
+## 2026-12-31 - The client answers an accountant's document request on the website (MUT-2690; ADR-826, API 1.686.0)
+- Why: a request could be answered on the accountant's link or the phone only.
+- Website: the request over any page (`?asked=`), the emailed code before an office's first answer, decline, read-only, and Home › Your accountant.
+- Changed (API, behaviour): the portal gets the bell and Waiting for you rows of document requests.
+- Off until CLIENT_ANSWERS is on. Signing is built and stays off. No migration.
 
 ## 2026-12-31 - Allocation numbers added after issuing; Original, Copy or Certified copy on a download (MUT-2799, MUT-2800, ADR-823)
 - Why: a number requested by hand had nowhere to be kept, nothing said which documents lacked one, and the zip handed the same kept original to every download without recording it.
