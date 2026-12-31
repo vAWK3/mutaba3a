@@ -1,3 +1,6 @@
+## Desk highlight and office owners (2026-12-31)
+- `DeskSearch.test.tsx`: an empty search box marks nothing. `MembersPage.test.tsx`: an office owner's row says how many clients they manage, under an h2.
+
 ## MUT-2782 (2026-12-31): Money in newest first
 - `pages/income/__tests__/MoneyInPage.test.tsx`: two pages newest first, reversed hidden, the kind filter across pages.
 - `server/src/__tests__/routes-money-in.test.ts`: the received feed's paging order; `onStatement` for statement money, to the owner only.

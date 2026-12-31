@@ -1,3 +1,8 @@
+## 2026-12-31 - Desk search lights nothing when empty; an office's owners show their client counts; Owners is a level 2 heading
+- Why: with nothing searched every client name on the desk was highlighted (MUT-1408); since MUT-2617 moved owners out of the member rows, an office owner's client count was gone (MUT-1551), and the Team page jumped from h1 to h3.
+- Changed (portal only): the highlight needs a query; the Owners list takes the office's counts; its heading is h2.
+- Files: src/hosted/pages/client-books/ClientBooksPage.tsx, src/hosted/components/ProfileOwnersSection.tsx, src/hosted/pages/members/MembersPage.tsx, src/hosted/hosted.css; tests; qa/specs/portal/accountant-desk.spec.ts (the one paid plan since MUT-2630; owners under Owners).
+
 ## 2026-12-31 - Web Money in is newest first across pages (MUT-2782)
 - Why: the page read `/v1/payments`, which pages the oldest logged first, so past 50 payments it started from the oldest.
 - Changed: it reads `/v1/profile-entries?kinds=received` (newest money date first) and hides reversed entries itself. The feed now says `onStatement` for statement money with no kind too, to the You's owner only; the field already existed, so no contract change.
