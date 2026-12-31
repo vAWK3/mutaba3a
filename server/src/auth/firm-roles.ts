@@ -185,6 +185,8 @@ export const SUBMITTER_REFUSED_WRITES: ReadonlySet<string> = new Set([
   'expenses.setReceiptWaived',
   /** MUT-1651: the month's "No receipt" and its undo, refused like the single mark. */
   'expenses.waiveNeedsReceiptMonth',
+  /** MUT-2767: the same for chosen rows. */
+  'expenses.waiveReceipts',
   'expenses.unwaiveReceipts',
   'bankStatementReads.confirm',
   'bankStatementReads.undoConfirm',

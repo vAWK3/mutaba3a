@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { attachScreenshot } from '../../support/brand';
-import { address, appCode, chooseLanguage, enableTwoFactor, grantFeature, grantPlan, liveState, operatorAccount } from '../../support/selfService';
+import { address, appCode, chooseLanguage, declineMarketingAsk, enableTwoFactor, grantFeature, grantPlan, liveState, mailTo, operatorAccount, reachHome, setupLinkIn, skipSetupPasskey, submitSignup } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 
 /**
@@ -333,5 +333,133 @@ test('A business outside Israel confirms its billing address from Home and is no
     await expect(page.getByRole('main')).toContainText('Harbour Books');
     await expect(page.getByRole('main')).not.toContainText(NO_TAX_NUMBER);
     await attachScreenshot(page, 'outside-israel-confirmed-abroad-home');
+  });
+});
+
+/** MUT-2773: the currencies a business works with, outside Israel. */
+const currenciesOf = async (page: Page, profileId: string) => {
+  const me = (await (await page.request.get('/v1/me')).json()) as { profiles: Array<{ id: string; defaultCurrency: string; currencies: string[] }> };
+  const p = me.profiles.find((x) => x.id === profileId)!;
+  return { defaultCurrency: p.defaultCurrency, currencies: [...p.currencies].sort() };
+};
+const choiceCard = (page: Page) => page.getByRole('region', { name: 'Choose your currencies' });
+
+/** An existing business whose billing address is in Palestine and that was never asked for its currencies. */
+async function neverAsked(page: Page, label: string) {
+  const o = await signedIn(page, label);
+  const id = await business(o, 'Nour Studio');
+  await put(o, `/v1/profiles/${id}/billing-details`, { country: 'PS', legalName: 'Nour Studio Ltd.', line1: 'Main St 1', city: 'Ramallah' });
+  return { o, id };
+}
+
+/** Answer the next saves of a profile with an error the QA server can't be put in: the books' lock needs open books. */
+async function refuseSave(page: Page, status: number, code: string) {
+  await page.route(/\/v1\/profiles\/[^/?]+$/, (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ error: { code, message: code } }) })
+      : route.fallback(),
+  );
+}
+
+test('A new business outside Israel chooses its currencies at sign-up', { tag: '@portal-selfservice.outside-israel.currencies-signup' }, async ({ page, step }) => {
+  const email = address('currencies-signup');
+  await step('Sign up for a business and set a password', async () => {
+    await page.goto('/signup');
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await submitSignup(page, 'en');
+    await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
+    await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
+    await page.getByRole('button', { name: 'For a business' }).click();
+    await page.getByLabel('New password').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await skipSetupPasskey(page, 'en');
+    await declineMarketingAsk(page, 'en');
+  });
+  await step('Your business: a billing address in Jordan, default JOD, also USD', async () => {
+    await page.getByLabel('Business name').fill('Petra Studio');
+    await page.getByRole('combobox', { name: /Country/ }).selectOption('JO');
+    await page.getByLabel(/Legal name/).fill('Petra Studio');
+    await page.getByLabel(/^Address/).fill('Rainbow St 1');
+    await page.getByLabel(/City/).fill('Amman');
+    await page.getByLabel('Default currency').selectOption('JOD');
+    await page.getByRole('group', { name: 'Also use' }).getByRole('button', { name: 'USD' }).click();
+    await attachScreenshot(page, 'currencies-signup');
+  });
+  let id = '';
+  await step('Continue: the business is created with the two currencies', async () => {
+    const made = page.waitForResponse((r) => r.url().endsWith('/v1/profiles') && r.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    const later = page.getByRole('button', { name: 'Later' });
+    if (await later.isVisible()) await later.click();
+    const res = await made;
+    expect(res.status(), await res.text()).toBe(201);
+    id = ((await res.json()) as { id: string }).id;
+    await reachHome(page);
+    expect(await currenciesOf(page, id)).toEqual({ defaultCurrency: 'JOD', currencies: ['JOD', 'USD'] });
+    await expect(choiceCard(page)).toHaveCount(0);
+  });
+  await step('A new expense offers only those two', async () => {
+    await page.getByRole('button', { name: 'New', exact: true }).click();
+    await page.getByRole('menu', { name: 'New' }).getByRole('menuitem', { name: /^Expense/ }).click();
+    const currency = page.getByRole('dialog').getByRole('combobox', { name: /Currency/ });
+    await expect(currency).toHaveValue('JOD');
+    await expect(currency.locator('option')).toHaveText(['USD', 'JOD']);
+    await attachScreenshot(page, 'currencies-picker');
+  });
+});
+
+test('An existing business outside Israel is asked once which currencies it works with', { tag: '@portal-selfservice.outside-israel.currencies-existing' }, async ({ page, step }) => {
+  const { id } = await neverAsked(page, 'currencies-existing');
+  await step('Open Home: it asks, with nothing chosen', async () => {
+    await home(page, id);
+    await expect(choiceCard(page).getByLabel('Default currency')).toHaveValue('');
+    await expect(choiceCard(page).getByRole('button', { name: 'Save' })).toBeDisabled();
+    await attachScreenshot(page, 'currencies-ask');
+  });
+  await step('Choose JOD and also ILS, then Save', async () => {
+    await choiceCard(page).getByLabel('Default currency').selectOption('JOD');
+    await choiceCard(page).getByRole('button', { name: 'ILS' }).click();
+    await choiceCard(page).getByRole('button', { name: 'Save' }).click();
+    await expect(choiceCard(page)).toHaveCount(0);
+    expect(await currenciesOf(page, id)).toEqual({ defaultCurrency: 'JOD', currencies: ['ILS', 'JOD'] });
+  });
+  await step('Home again does not ask; the business settings show the choice and can change it', async () => {
+    await home(page, id);
+    await expect(choiceCard(page)).toHaveCount(0);
+    await page.goto(`/p/${id}/profiles/${id}`);
+    await expect(page.getByLabel('Default currency')).toHaveValue('JOD');
+    await expect(page.getByRole('group', { name: 'Also use' }).getByRole('button', { name: 'ILS' })).toHaveAttribute('aria-pressed', 'true');
+    await attachScreenshot(page, 'currencies-settings');
+  });
+});
+
+test('The default currency stays while accounting books are open', { tag: '@portal-selfservice.outside-israel.currencies-locked' }, async ({ page, step }) => {
+  const { id } = await neverAsked(page, 'currencies-locked');
+  await refuseSave(page, 409, 'LEDGER_CURRENCY_LOCKED');
+  await step('Choose another default and Save: it goes back, with the reason', async () => {
+    await home(page, id);
+    await choiceCard(page).getByLabel('Default currency').selectOption('JOD');
+    await choiceCard(page).getByRole('button', { name: 'Save' }).click();
+    await expect(choiceCard(page)).toContainText('The default currency is fixed while accounting books are open.');
+    await expect(choiceCard(page).getByLabel('Default currency')).toHaveValue('ILS');
+    await attachScreenshot(page, 'currencies-locked');
+  });
+});
+
+test('A choice that does not save says so and can be saved again', { tag: '@portal-selfservice.outside-israel.currencies-not-saved' }, async ({ page, step }) => {
+  const { id } = await neverAsked(page, 'currencies-not-saved');
+  await refuseSave(page, 500, 'INTERNAL');
+  await step('Save while the server fails', async () => {
+    await home(page, id);
+    await choiceCard(page).getByLabel('Default currency').selectOption('USD');
+    await choiceCard(page).getByRole('button', { name: 'Save' }).click();
+    await expect(choiceCard(page)).toContainText('Not saved. Try again.');
+    await attachScreenshot(page, 'currencies-not-saved');
+  });
+  await step('Save again', async () => {
+    await page.unrouteAll();
+    await choiceCard(page).getByRole('button', { name: 'Save' }).click();
+    await expect(choiceCard(page)).toHaveCount(0);
+    expect(await currenciesOf(page, id)).toEqual({ defaultCurrency: 'USD', currencies: ['USD'] });
   });
 });

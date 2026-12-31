@@ -48,6 +48,7 @@ function portal(path: string, body: Waiting | Handler, { features = ON, p = stud
   return { ...renderPortal(path), api };
 }
 const filters = () => screen.findByRole('group', { name: 'Waiting for you' });
+const rail = () => within(screen.getByRole('navigation', { name: 'Waiting for you' })).getAllByRole('button').map((b) => b.textContent);
 const chips = async () => within(await filters()).getAllByRole('button').map((b) => b.textContent);
 
 describe('off', () => {
@@ -67,28 +68,33 @@ describe('off', () => {
 describe('the page', () => {
   const four = [bill(1, 'Gulf Feed'), bill(2, 'Paz'), bill(3, 'Office Depot'), bill(4, 'Cedar')];
 
-  it('shows each group’s first three with its count and action, and Show all opens the filter', async () => {
+  it('lists the sections by what waits, opens the first, and shows every row read of the one picked', async () => {
     const { user, router } = portal(PAGE, waiting([group('review', 'CHECK', [waits(PAZ)]), group('bill', 'PAY', four)]));
     const bills = await screen.findByRole('region', { name: /Bills due/ });
     expect(await chips()).toEqual(['All', 'Check1', 'Pay4']);
-    expect(within(bills).getAllByRole('listitem')).toHaveLength(3);
+    expect(rail()).toEqual(['Bills due4', 'To review1']);
+    expect(within(bills).getByRole('heading', { level: 2 })).toHaveTextContent('Bills due4');
+    expect(within(bills).getAllByRole('listitem')).toHaveLength(4);
     const row = within(bills).getByRole('button', { name: /Gulf Feed/ });
     expect(row).toHaveTextContent('Pay');
     expect(row).toHaveTextContent('4,100.00');
-    await user.click(within(bills).getByRole('button', { name: 'Show all: Bills due' }));
-    await waitFor(() => expect(locationOf(router)).toBe(`${PAGE}?filter=pay`));
-    expect(within(await screen.findByRole('region', { name: /Bills due/ })).getAllByRole('listitem')).toHaveLength(4);
+    await user.click(screen.getByRole('button', { name: /^To review/ }));
+    await waitFor(() => expect(locationOf(router)).toBe(`${PAGE}?section=review`));
+    expect(await screen.findByRole('region', { name: /To review/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^To review/ })).toHaveAttribute('aria-current', 'true');
+    expect(screen.queryByRole('region', { name: /Bills due/ })).toBeNull();
   });
 
-  it('shows invoice copies as their own group, and Check opens them in To review', async () => {
+  it('opens the first section when the one in the address has gone', async () => {
+    portal(`${PAGE}?section=to_issue`, waiting([group('bill', 'PAY', four)]));
+    expect(await screen.findByRole('region', { name: /Bills due/ })).toBeInTheDocument();
+  });
+
+  it('invoice copies open in To review’s part', async () => {
     const copy = item('invoice_copy', ID(7), { action: 'CHECK', opens: { kind: 'REVIEW_ITEM', id: `invoice:${ID(7)}`, params: { source: 'POS', kind: 'INVOICE_COPY', direction: 'IN' } }, party: 'Cedar' });
-    const { user, router, api } = portal(PAGE, waiting([group('invoice_copy', 'CHECK', [copy])]));
-    const copies = await screen.findByRole('region', { name: /Invoices/ });
-    expect(await chips()).toEqual(['All', 'Check1']);
-    await user.click(within(copies).getByRole('button', { name: /Cedar/ }));
-    await waitFor(() => expect(locationOf(router)).toContain(`${PAGE}?filter=check&item=invoice%3A${ID(7)}`));
+    const { api } = portal(PAGE, waiting([group('invoice_copy', 'CHECK', [copy])]));
+    expect(await screen.findByRole('region', { name: /Invoices/ })).toBeInTheDocument();
     await waitFor(() => expect(api.count('GET /v1/review')).toBeGreaterThan(0));
-    expect(screen.queryByRole('region', { name: /^Invoices/ })).not.toBeInTheDocument();
   });
 
   it('opens the statement behind the link Claude gives', async () => {
@@ -210,7 +216,7 @@ describe('Income and Expenses', () => {
   it('keep their line, which opens Check on their own kind', async () => {
     const { user, router } = portal(`/p/${ORG_A}/expenses`, waiting([]), { routes });
     await user.click(await screen.findByRole('link', { name: 'Check · 3 ›' }));
-    await waitFor(() => expect(locationOf(router)).toBe(`${PAGE}?filter=check&view=expenses`));
+    await waitFor(() => expect(locationOf(router)).toBe(`${PAGE}?filter=check&section=review&view=expenses`));
   });
   it('say To review without the sidebar', async () => {
     portal(`/p/${ORG_A}/expenses`, waiting([]), { features: ['review_inbox'], routes });
@@ -225,7 +231,7 @@ describe('Approve', () => {
 
   it('takes over /expenses/approve, and the approver opens the expense before deciding', async () => {
     const { user, router } = portal(`/p/${ORG_A}/expenses/approve`, one, { p: studio({ role: 'OWNER', requireApproval: true }), routes: routes() });
-    await waitFor(() => expect(locationOf(router)).toBe(`${PAGE}?filter=approve`));
+    await waitFor(() => expect(locationOf(router)).toBe(`${PAGE}?filter=approve&section=expense_approval`));
     await user.click(await screen.findByRole('button', { name: 'Taxi' }));
     const drawer = await screen.findByRole('dialog');
     expect(within(drawer).getByRole('button', { name: 'Approve' })).toBeInTheDocument();
@@ -237,7 +243,7 @@ describe('Approve', () => {
 
 it('/expenses/approve opens the page for an owner with no staff too, and a submitter’s expenses for a submitter', async () => {
   const { router } = portal(`/p/${ORG_A}/expenses/approve`, waiting([]), { p: studio({ role: null }) });
-  await waitFor(() => expect(locationOf(router)).toBe(`${PAGE}?filter=approve`));
+  await waitFor(() => expect(locationOf(router)).toBe(`${PAGE}?filter=approve&section=expense_approval`));
   cleanup();
   const theirs = portal(`/p/${ORG_A}/expenses/approve`, waiting([]), { p: studio({ role: 'SUBMITTER' }) });
   await waitFor(() => expect(locationOf(theirs.router)).toBe(`/p/${ORG_A}/expenses`));
@@ -267,11 +273,12 @@ describe('the accountant’s desk', () => {
     const { user, router } = portal('/client-books/waiting', desk, { accountant: true });
     expect(await screen.findByRole('heading', { name: 'Waiting for you', level: 1 })).toBeInTheDocument();
     expect(await chips()).toEqual(['All', 'Messages1', 'VAT1']);
+    expect(rail()).toEqual(['Messages1', 'Missing receipts1']);
+    await user.click(within(await filters()).getByRole('button', { name: /VAT/ }));
+    await waitFor(() => expect(locationOf(router)).toBe('/client-books/waiting?filter=vat'));
     const vat = screen.getByRole('link', { name: /Cedar Cafe.*Ask/ });
     expect(vat).toHaveAttribute('href', `/client-books/${ORG_B}?panel=ask`);
     expect(vat).toHaveTextContent('Missing: 6');
-    await user.click(within(await filters()).getByRole('button', { name: /VAT/ }));
-    await waitFor(() => expect(locationOf(router)).toBe('/client-books/waiting?filter=vat'));
   });
   it('is not there where the server has accountant access off', async () => {
     const { router } = portal('/client-books/waiting', () => fail(404, 'NOT_FOUND'), { accountant: true });

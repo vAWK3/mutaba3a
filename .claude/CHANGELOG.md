@@ -3,6 +3,12 @@
 - Changed (portal only): the highlight needs a query; the Owners list takes the office's counts; its heading is h2.
 - Files: src/hosted/pages/client-books/ClientBooksPage.tsx, src/hosted/components/ProfileOwnersSection.tsx, src/hosted/pages/members/MembersPage.tsx, src/hosted/hosted.css; tests; qa/specs/portal/accountant-desk.spec.ts (the one paid plan since MUT-2630; owners under Owners).
 
+## 2026-12-31 - Waiting for you: sections beside the open one, and rows marked together (MUT-2767, ADR-812)
+- Why: headings were hard to tell apart, a Latin name in Arabic started on the wrong side, and a year of old papers could only be cleared one by one.
+- Changed (portal): the list of sections beside the open one, on a profile and on the accountant's desk; Without receipt and Not for invoice on each row; Select all, one Undo, the older group closed at the end. To review confirms and Expenses to approve approves from the same heading. Home's links open their section.
+- Changed (server): `GET /v1/waiting/{source}`, `POST /v1/expenses/needs-receipt/waive`; `notForInvoiceAllowed` in the country pack; the total counts one thing once; the period's missing number leaves out expenses marked Without receipt. No migration.
+- Files: src/hosted/pages/waiting/, pages/review/ReviewPage.tsx, pages/views/ApprovalQueue.tsx, components/Toast.tsx (`focusAction`); server/src/{waiting,reminders/missing.ts,routes/waiting.ts,routes/needs-receipt.ts,routes/documents-due.ts,jurisdictions}; qa/{features,specs}/portal/waiting.
+
 ## 2026-12-31 - A business chooses the currencies it works with (MUT-2773)
 - Why: outside Israel, sign-up asked one default currency and every picker offered all of them.
 - Changed: `organizations.currencies` (migration `20261231120000_mut2773_currencies`, empty = never asked) is accepted on `POST`/`PATCH /v1/profiles` for a business and returned on the profile; issuing under the core layer offers only those. Sign-up, Add a business and the profile settings have "Also use"; an existing business in a country without its own rules is asked once on Home (Later is kept per device). Only with `core_invoicing` and outside the countries in `countryLayers`; Israel is unchanged. A narrowing of what is offered: nothing is refused.

@@ -43,6 +43,8 @@ export interface ToastOptions {
    * only the time it had left, so the bar and the clock agree. Hidden from readers; hidden under reduced motion.
    */
   drain?: boolean;
+  /** MUT-2767: the action takes the focus, when the control the keyboard was on went with what it did. */
+  focusAction?: boolean;
   /** MUT-1248: how long it stays, in ms (default 6 s). The tips' "Fewer like this" Undo is 5 s. */
   ms?: number;
   /**
@@ -67,6 +69,7 @@ interface ToastState {
   detail?: string;
   motion?: 'undo';
   drain?: boolean;
+  focusAction?: boolean;
   /** MUT-734: fading out after its action (150 ms), then gone. */
   leaving?: boolean;
   /** Bumped on every show, so an identical second message re-renders and is announced again. */
@@ -120,6 +123,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         detail: options?.detail,
         motion: options?.motion,
         drain: options?.drain,
+        focusAction: options?.focusAction,
         id: (current?.id ?? 0) + 1,
       }));
       duration.current = options?.ms ?? TOAST_MS;
@@ -149,6 +153,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     },
     [],
   );
+
+  const focusId = toast?.focusAction ? toast.id : null;
+  useEffect(() => {
+    if (focusId !== null) infoRef.current?.querySelector<HTMLButtonElement>('.hp-toast-action')?.focus();
+  }, [focusId]);
 
   const info = toast?.tone === 'info' ? toast : null;
   // While the pointer or focus is on a toast with an action, it stays (craft spec 2: until the next action). A drain

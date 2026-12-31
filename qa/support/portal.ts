@@ -76,6 +76,8 @@ export interface StubProfile {
   requireApproval?: boolean;
   /** MUT-312: the firm's months are closed through this one (YYYY-MM). */
   closedThroughMonth?: string | null;
+  /** MUT-2767: the person only reads this profile (an accountant with read access). */
+  readOnly?: boolean;
   /** MUT-1423: bills on a business profile that is not a firm (the server publishes access.bills on every business profile). */
   bills?: boolean;
   /** A role that reads bills and offers nothing (`access.bills: read`); read-write when absent. */
@@ -118,7 +120,9 @@ export function hostedProfile(p: StubProfile) {
       ? { ...SUBMITTER_ACCESS, bills: 'none' }
       : {
           // MUT-712: a Malafat firm's money is the person's role's (default SUBMITTER: expenses only).
-          ...(fed && (p.moneyRole ?? 'SUBMITTER') === 'SUBMITTER'
+          ...(p.readOnly
+            ? { payments: 'read', expenses: 'read', capture: 'read' }
+            : fed && (p.moneyRole ?? 'SUBMITTER') === 'SUBMITTER'
             ? { payments: 'read', expenses: 'read-write', capture: 'read' }
             : { payments: 'read-write', expenses: 'read-write', capture: 'read-write' }),
           // MUT-308/309 (ADR-360): bills on a firm; MUT-305's SUBMITTER has none.

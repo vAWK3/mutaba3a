@@ -2133,11 +2133,12 @@ export class PrismaLedgerStore implements LedgerStore {
       Promise.all(
         periods.map(async ({ startDate, endDate }) => {
           const where = { organizationId, deletedAt: null, occurredOn: { gte: startDate, lte: endDate } };
-          const [expenses, withReceipt] = await Promise.all([
+          const [expenses, withReceipt, waived] = await Promise.all([
             this.prisma.expense.count({ where }),
             this.prisma.expense.count({ where: { ...where, receipts: { some: { status: 'READY', deletedAt: null } } } }),
+            this.prisma.expense.count({ where: { ...where, receiptWaived: true, receipts: { none: { status: 'READY', deletedAt: null } } } }),
           ]);
-          return { expenses, withReceipt };
+          return { expenses, withReceipt, waived };
         }),
       ),
     expenseEntryCounts: async (userId, organizationIds, since) => {
@@ -5233,6 +5234,8 @@ export class PrismaLedgerStore implements LedgerStore {
     findByTaxId: (organizationId, taxId) => this.prisma.customer.findFirst({ where: { organizationId, taxId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     findByName: (organizationId, name) => this.prisma.customer.findFirst({ where: { organizationId, name, status: 'ACTIVE', id: { not: walkInSalesCustomerIdOf(organizationId) } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     listRecent: (organizationId, limit) => this.prisma.customer.findMany({ where: { organizationId, status: 'ACTIVE', id: { not: walkInSalesCustomerIdOf(organizationId) } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit }),
+    namesOf: async (organizationId, ids) =>
+      new Map(ids.length ? (await this.prisma.customer.findMany({ where: { organizationId, id: { in: [...ids] } }, select: { id: true, name: true } })).map((c) => [c.id, c.name] as const) : []),
     // One statement: the window count is the whole matching set, the row the first of it.
     withoutTaxId: async (organizationId) => {
       const [row] = await this.prisma.$queryRaw<{ id: string; count: bigint }[]>`
@@ -6340,6 +6343,25 @@ export class PrismaLedgerStore implements LedgerStore {
         const ids = rows.map((r) => r.id);
         if (ids.length > 0) await tx.expense.updateMany({ where: { organizationId, id: { in: ids } }, data: { receiptWaived: true, version: { increment: 1 }, updatedAt: at } });
         return ids;
+      }),
+    waiveReceipts: (organizationId, ids, at) =>
+      this.prisma.$transaction(async (tx) => {
+        const wanted = [...new Set(ids)];
+        const locked = await tx.$queryRaw<Array<{ id: string; receiptWaived: boolean }>>`
+          SELECT "id"::text AS "id", "receiptWaived" FROM "expenses"
+          WHERE "organizationId" = ${organizationId}::uuid AND "deletedAt" IS NULL AND "id" = ANY(${wanted}::uuid[])
+          ORDER BY "id" FOR UPDATE`;
+        const waived = new Map(locked.map((r) => [r.id, r.receiptWaived]));
+        const unknown = wanted.find((id) => !waived.has(id));
+        if (unknown) return { kind: 'not_found' as const, id: unknown };
+        const open = wanted.filter((id) => !waived.get(id));
+        if (open.length === 0) return { kind: 'done' as const, ids: [] };
+        // The one rule body (needsReceiptWhere) says which of them wait for a receipt.
+        const listed = new Set((await tx.$queryRaw<Array<{ id: string }>>`SELECT e."id"::text AS "id" FROM "expenses" e WHERE ${needsReceiptWhere(organizationId)} AND e."id" = ANY(${open}::uuid[])`).map((r) => r.id));
+        const unlisted = open.find((id) => !listed.has(id));
+        if (unlisted) return { kind: 'not_listed' as const, id: unlisted };
+        await tx.expense.updateMany({ where: { organizationId, id: { in: open } }, data: { receiptWaived: true, version: { increment: 1 }, updatedAt: at } });
+        return { kind: 'done' as const, ids: open.sort() };
       }),
     unwaiveReceipts: (organizationId, ids, at) =>
       this.prisma.$transaction(async (tx) => {
