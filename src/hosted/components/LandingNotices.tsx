@@ -6,6 +6,7 @@ import { MalafatCreatedNote } from './MalafatPortal';
 import { PilotEndLine } from './PilotEndLine';
 import { BillingAddressNotice } from './BillingAddressNotice';
 import { BusinessTypePrompt } from './BusinessTypePrompt';
+import { CurrencyChoicePrompt } from './CurrencyChoicePrompt';
 import { PasskeySuggestion } from './PasskeySuggestion';
 import { SecurityAlertNotice } from './SecurityAlertNotice';
 import { SecondWayIn } from './SecondWayIn';
@@ -35,6 +36,7 @@ export function LandingNotices({ heading }: { heading: RefObject<HTMLHeadingElem
       {/* MUT-370: suggest a passkey, after the trial's first-run step and under its banner (D4) */}
       <PasskeySuggestion />
       {/* MUT-1409: an existing business profile with no business type, once (the moments arbiter's `ask.business_type`) */}
+      <CurrencyChoicePrompt />
       <BusinessTypePrompt />
       {/* MUT-596: an account Sign in with Malafat made, until it has a way in of its own (in the passkey card's place) */}
       <SecondWayIn />
