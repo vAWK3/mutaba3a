@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { MALAFAT_GRANTED_BY, resolveEntitlement, type Entitlement } from '../billing/entitlement.js';
+import { isMalafatGrant, MALAFAT_GRANTED_BY, malafatGrantOf, resolveEntitlement, type Entitlement } from '../billing/entitlement.js';
 import { profileOwnerOf } from '../personal-profile.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 
@@ -13,6 +13,7 @@ import type { LedgerStore, Organization } from '../repositories/ports.js';
  *   DATABASE_URL=… npm run billing:malafat-grants -- --apply --connected-before 2027-01-20T09:00:00Z
  *   DATABASE_URL=… npm run billing:malafat-grants -- --check                               # after the switch: the grants as they are
  *
+ * Every run ends with how many connected businesses have no grant running now, by kind: MALAFAT_PAYS may go on only at 0.
  * `--check` exits 3 when a connected business has no grant or would have less. `--connected-before` is the moment MALAFAT_PAYS goes on: a business connected later gets nothing. Re-running is safe: a
  * business that has, or ever had, this grant is left alone, so an ended one never comes back. Output is counts only.
  */
@@ -26,7 +27,11 @@ export interface MalafatGrantsDeps {
   out: (line: string) => void;
 }
 
-export interface MalafatGrantsResult { connected: number; had: number; later: number; toGrant: number; granted: number; same: number; different: number }
+/** `noOwner`: nobody in MTB3A owns it. `starter`: its owner has no plan or trial, so it would be on the free Starter. `own`: a plan or trial of its own. */
+export type BusinessKind = 'noOwner' | 'starter' | 'own';
+export type KindCount = { connected: number; withoutGrant: number };
+
+export interface MalafatGrantsResult { connected: number; had: number; later: number; toGrant: number; granted: number; same: number; different: number; kinds: Record<BusinessKind, KindCount>; withoutGrant: number }
 
 /** One id per business: of two runs at once, the second fails instead of giving a second grant. */
 const grantIdOf = (organizationId: string): string => createHash('sha256').update(`${MALAFAT_GRANTED_BY}:${organizationId}`).digest('hex').replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12}).*$/, '$1-$2-4$3-8$4-$5');
@@ -37,7 +42,7 @@ const TAG = '[malafat-grants]';
 export async function runMalafatGrants(deps: MalafatGrantsDeps, options: { apply: boolean; connectedBefore: Date | null; /** Count only the grants that exist, never the ones it would make. */ check?: boolean }): Promise<MalafatGrantsResult> {
   const { store, now, out } = deps;
   const all = await deps.connected();
-  const result: MalafatGrantsResult = { connected: all.length, had: 0, later: 0, toGrant: 0, granted: 0, same: 0, different: 0 };
+  const result: MalafatGrantsResult = { connected: all.length, had: 0, later: 0, toGrant: 0, granted: 0, same: 0, different: 0, kinds: { noOwner: { connected: 0, withoutGrant: 0 }, starter: { connected: 0, withoutGrant: 0 }, own: { connected: 0, withoutGrant: 0 } }, withoutGrant: 0 };
   for (let i = 0; i < all.length; i += PAGE) {
     const page = all.slice(i, i + PAGE);
     const ids = page.map((c) => c.organizationId);
@@ -71,6 +76,15 @@ export async function runMalafatGrants(deps: MalafatGrantsDeps, options: { apply
       const answer = (malafatPays: boolean) => resolveEntitlement(profile, { ...facts, grants }, now, { starter: store.billing.starterPlan, pilotEnd: store.billing.pilotEnd, malafatPays });
       if (sameAccess(answer(false), answer(true))) result.same += 1;
       else result.different += 1;
+
+      // Without the grant and with the free plan on, whatever this run's environment says: which kind of business it is.
+      const alone = resolveEntitlement(profile, { ...facts, grants: facts.grants.filter((g) => !isMalafatGrant(g)) }, now, { starter: true, pilotEnd: store.billing.pilotEnd, malafatPays: true });
+      const kind = result.kinds[profile.ownerUserId === null ? 'noOwner' : alone.source !== 'STARTER' && (alone.state === 'ACTIVE' || alone.state === 'GRACE') ? 'own' : 'starter'];
+      kind.connected += 1;
+      // The grants in the database, never the ones a dry run would make.
+      if (malafatGrantOf(o.id, facts.grants, now)) continue;
+      kind.withoutGrant += 1;
+      result.withoutGrant += 1;
     }
   }
 
@@ -78,6 +92,11 @@ export async function runMalafatGrants(deps: MalafatGrantsDeps, options: { apply
   out(`${TAG} have or had the grant: ${result.had}; connected later: ${result.later}; ${options.apply ? `granted: ${result.granted}` : `${options.check ? 'without it' : 'would be granted'}: ${result.toGrant}`}`);
   out(`${TAG} same access with MALAFAT_PAYS on: ${result.same}; different: ${result.different}`);
   if (!options.apply) out(`${TAG} dry run: nothing written.`);
+  const line = (label: string, { connected, withoutGrant }: KindCount) => out(`${TAG} ${label}: ${connected}; without a grant: ${withoutGrant}`);
+  line('no owner in MTB3A', result.kinds.noOwner);
+  line('owner on the free Starter plan', result.kinds.starter);
+  line('owner with a plan or trial', result.kinds.own);
+  out(`${TAG} firms without a grant: ${result.withoutGrant}`);
   return result;
 }
 
@@ -109,7 +128,7 @@ async function main(argv: string[]): Promise<number> {
       { apply: values.apply ?? false, connectedBefore, check: values.check ?? false },
     );
     // A business that would lose something and wasn't connected too late: stop before the switch.
-    return result.different > result.later || (values.check && result.toGrant > 0) ? 3 : 0;
+    return result.different > result.later || (values.check && result.withoutGrant > 0) ? 3 : 0;
   } finally {
     await prisma.$disconnect();
   }
