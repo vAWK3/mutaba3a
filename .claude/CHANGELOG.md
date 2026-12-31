@@ -1,6 +1,7 @@
 ## 2026-12-31 - GBP, EGP, LBP and KWD (MUT-2421, ADR-816)
 - Why: only ILS, USD, EUR and JOD were supported; a UK company could not keep its books in its own currency.
-- Changed: the four join the server list and the portal pickers. KWD has 3 decimals. GBP is priced by the ECB; EGP, LBP and KWD have no rate and are never converted. Receipt and bank-statement reading, statements, documents, ledger posting and the analytics contract (2.309.0) follow. API 1.667.0-mut2421. Fixed money columns on invoice and statement PDFs widen for amounts past 12 characters. No migration.
+- Changed: the four join the server list and the portal pickers. KWD has 3 decimals. GBP is priced by the ECB; EGP, LBP and KWD come from a second source (below) and are not converted when it has no sound figure. Receipt and bank-statement reading, statements, documents, ledger posting and the analytics contract (2.309.0) follow. API 1.667.0-mut2421. Fixed money columns on invoice and statement PDFs widen for amounts past 12 characters. No migration.
+- Rates for EGP, LBP and KWD: Frankfurter v2 blend, with source and day per row; behind the same switch. GBP and the earlier currencies are unchanged.
 - Switch: `MORE_CURRENCIES` (Terraform `more_currencies`), off by default; off, the server answers as before the four. The portal follows /v1/me `currencies`, the website GET /v1/self-service `newCurrencies`.
 - Order: release with it off; turn it on only after the phone build with MUT-2820 is out (docs/operations/before-release.md).
 - Files: server/src/{money,fx-rates,fx-history}.ts, general-ledger/fx.ts, receipts/extract/currency.ts, bank-statements/tokens.ts, statements/pdf/labels.ts; src/{lib/utils.ts,hosted/format/currencies.ts}; docs/analytics/events.json

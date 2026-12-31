@@ -13,7 +13,7 @@
 /**
  * New codes are appended, so existing positions (rates order, the OpenAPI enum) never move. MUT-280 added the Gulf
  * five and MUT-388 (ADR-166) took them out again. MUT-2421 added GBP (ECB priced) and EGP, LBP and KWD, which have no
- * rate here (fx-rates.ts `UNPRICED_CURRENCIES`): their records are kept and totalled per currency, never converted.
+ * ECB rate and no peg: their rates come from a blend (fx-blend.ts), and without one their records are totalled per currency.
  */
 /** Every code the server knows, whatever the switch says. */
 export const ALL_CURRENCIES = ['ILS', 'USD', 'EUR', 'JOD', 'GBP', 'EGP', 'LBP', 'KWD'] as const;

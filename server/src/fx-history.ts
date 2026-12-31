@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { BLENDED_CURRENCIES, fetchBlend, isBlended, LBP_MARKET_RATE_FROM, type Blend, type BlendedCurrency } from './fx-blend.js';
 import type { Logger } from './logger.js';
 import { MORE_CURRENCIES_ON, type Currency } from './money.js';
 import type { FxDailyRateRecord, LedgerStore } from './repositories/ports.js';
-import { isPegged, isPriced, USD_PEGS } from './fx-rates.js';
+import { isPegged, USD_PEGS } from './fx-rates.js';
 
 /**
  * MUT-1093 (epic MUT-1055, D6): the ECB reference rate on a past day, for the books check (a receipt in USD against an
@@ -141,6 +142,12 @@ export async function storeMissingDays(deps: FxHistoryDeps, dates: readonly stri
   const counts = { stored: 0, missing: 0 };
   async function worker(): Promise<void> {
     for (let date = queue.shift(); date; date = queue.shift()) {
+      // MUT-2421: the blend has its own rows, stored as the ECB's are: only under the day its sources published.
+      if (MORE_CURRENCIES_ON && (await lacksBlend(deps, date))) {
+        const at = deps.now?.() ?? new Date();
+        const blend = await fetchBlendDay(deps, date, today);
+        for (const currency of BLENDED_CURRENCIES) if (blend[currency]?.rateDate === date) await deps.store.fxDaily.put(blendRow(date, currency, blend[currency], at));
+      }
       const stored = await readStored(deps, date);
       if (stored && (!MORE_CURRENCIES_ON || stored.gbp)) continue;
       const day = await fetchDay(deps, date);
@@ -163,8 +170,46 @@ function lastBusinessDay(date: string): string {
   return new Date(t - (weekday === 6 ? 1 : weekday === 0 ? 2 : 0) * DAY_MS).toISOString().slice(0, 10);
 }
 
+const blendRow = (date: string, quote: BlendedCurrency, rate: { perUsd: string; rateDate: string }, fetchedAt: Date): FxDailyRateRecord => ({ date, base: 'USD', quote, rate: canonical(rate.perUsd), publishedOn: rate.rateDate, source: 'BLEND', fetchedAt });
+
+/** The blended feed for one day, never a throw: no answer is no rate. */
+async function fetchBlendDay(deps: FxHistoryDeps, date: string, today: string): Promise<Blend> {
+  try {
+    return await fetchBlend({ url: deps.url, timeoutMs: deps.timeoutMs, fetch: deps.fetch, date, today });
+  } catch (err) {
+    deps.logger?.warn({ code: 'fx_history_blend_failed', date, err: err instanceof Error ? err.name : 'error' }, 'historical FX rate not available');
+    return {};
+  }
+}
+
+/** MUT-2421: the stored or fetched blend for a day, holding at least `needed` where the feed has a sound figure. */
+async function blendDay(deps: FxHistoryDeps, date: string, needed: readonly BlendedCurrency[]): Promise<Blend> {
+  const stored: Blend = {};
+  for (const currency of needed) {
+    const row = await deps.store.fxDaily.get(date, 'USD', currency);
+    if (row) stored[currency] = { perUsd: row.rate, rateDate: row.publishedOn };
+  }
+  if (needed.every((c) => stored[c])) return stored;
+  const now = deps.now?.() ?? new Date();
+  const fetched = await fetchBlendDay(deps, date, now.toISOString().slice(0, 10));
+  if (now.getTime() - Date.parse(`${date}T00:00:00Z`) >= FX_HISTORY_CACHE_AFTER_DAYS * DAY_MS) {
+    const rows = BLENDED_CURRENCIES.flatMap((c) => (fetched[c] ? [blendRow(date, c, fetched[c], now)] : []));
+    await Promise.all(rows.map((row) => deps.store.fxDaily.put(row))).catch((err: unknown) => deps.logger?.warn({ code: 'fx_history_store_failed', err: err instanceof Error ? err.name : 'error' }, 'historical FX rate not stored'));
+  }
+  return { ...fetched, ...stored };
+}
+
+/** MUT-2407: whether the ledger still lacks a blended rate the feed could have for this day. */
+async function lacksBlend(deps: FxHistoryDeps, date: string): Promise<boolean> {
+  for (const currency of BLENDED_CURRENCIES) {
+    if (currency === 'LBP' && date < LBP_MARKET_RATE_FROM) continue;
+    if (!(await deps.store.fxDaily.get(date, 'USD', currency))) return true;
+  }
+  return false;
+}
+
 /** Units of each currency per 1 EUR on a day. EUR is 1; JOD is its USD peg. */
-function perEur(day: EcbDay, currency: Currency): number {
+function perEur(day: EcbDay, currency: Currency, blend: Blend): number {
   switch (currency) {
     case 'EUR':
       return 1;
@@ -177,7 +222,7 @@ function perEur(day: EcbDay, currency: Currency): number {
     case 'EGP':
     case 'LBP':
     case 'KWD':
-      return Number.NaN; // no rate (MUT-2421): rateOn refuses it below
+      return blend[currency] ? Number(blend[currency].perUsd) * Number(day.usd) : Number.NaN; // no rate: rateOn refuses it below
     default:
       // A pegged currency: units per USD times USD per EUR. A new currency nobody classified fails typecheck in fx-rates.ts.
       return USD_PEGS[currency] * Number(day.usd);
@@ -190,12 +235,15 @@ function perEur(day: EcbDay, currency: Currency): number {
  */
 export async function rateOn(deps: FxHistoryDeps, date: string, from: Currency, to: Currency): Promise<FxHistoricalRate | null> {
   if (from === to) return { date, from, to, rate: canonical(1), publishedOn: null, derived: false };
-  if (!isPriced(from) || !isPriced(to)) return null;
+  const needed = [from, to].filter(isBlended);
   const day = await ecbDay(deps, date, from === 'GBP' || to === 'GBP');
   if (!day) return null;
-  const rate = perEur(day, to) / perEur(day, from);
+  const blend = needed.length > 0 ? await blendDay(deps, date, needed) : {};
+  const rate = perEur(day, to, blend) / perEur(day, from, blend);
   if (!Number.isFinite(rate) || rate <= 0) return null;
-  return { date, from, to, rate: canonical(rate), publishedOn: day.publishedOn, derived: isPegged(from) || isPegged(to) };
+  // A blended pair is as old as its oldest part.
+  const publishedOn = [day.publishedOn, ...needed.map((c) => blend[c]!.rateDate)].sort()[0]!;
+  return { date, from, to, rate: canonical(rate), publishedOn, derived: isPegged(from) || isPegged(to) };
 }
 
 export interface FxPair {

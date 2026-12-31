@@ -1,4 +1,5 @@
-import { isPriced, USD_PEGS, MAX_RATE_AGE_DAYS, type PeggedCurrency } from '../fx-rates.js';
+import { isBlended, type BlendedCurrency } from '../fx-blend.js';
+import { USD_PEGS, MAX_RATE_AGE_DAYS, type PeggedCurrency } from '../fx-rates.js';
 import { daysBetween } from '../dates.js';
 import { scaledRate } from '../issuing/fx.js';
 import { isSupportedCurrency, type Currency } from '../money.js';
@@ -13,6 +14,8 @@ export interface EcbDayRates {
   usd: string;
   ils: string;
   gbp?: string;
+  /** MUT-2421: the blended rates stored nearest the same date, per 1 USD. */
+  blend?: Partial<Record<BlendedCurrency, { perUsd: string; publishedOn: string }>>;
 }
 /** One Bank of Israel rate: shekels per 1 of the currency. */
 export interface BoiRate {
@@ -27,7 +30,7 @@ export interface StoredRates {
 
 export interface PostingRate {
   rate: string;
-  source: 'ECB' | 'BOI' | 'stale';
+  source: 'ECB' | 'BOI' | 'BLEND' | 'stale';
   date: string;
 }
 
@@ -41,7 +44,10 @@ function perEur(day: EcbDayRates, currency: Currency): bigint | null {
   if (currency === 'USD') return scaledRate(day.usd);
   if (currency === 'ILS') return scaledRate(day.ils);
   if (currency === 'GBP') return day.gbp ? scaledRate(day.gbp) : null;
-  if (!isPriced(currency)) return null;
+  if (isBlended(currency)) {
+    const rate = day.blend?.[currency];
+    return rate ? roundHalfUpDiv(scaledRate(day.usd) * scaledRate(rate.perUsd), SCALE) : null;
+  }
   return roundHalfUpDiv(scaledRate(day.usd) * scaledRate(USD_PEGS[currency as PeggedCurrency].toFixed(8)), SCALE);
 }
 
@@ -52,10 +58,13 @@ function perEur(day: EcbDayRates, currency: Currency): bigint | null {
  */
 export function rateFor(stored: StoredRates, from: Currency, home: Currency, date: string): PostingRate | null {
   if (!isSupportedCurrency(from)) return null;
-  const found: Array<{ scaled: bigint; date: string; source: 'ECB' | 'BOI' }> = [];
+  const found: Array<{ scaled: bigint; date: string; source: 'ECB' | 'BOI' | 'BLEND' }> = [];
   if (stored.ecb) {
     const [toHome, toFrom] = [perEur(stored.ecb, home), perEur(stored.ecb, from)];
-    if (toHome && toFrom) found.push({ scaled: roundHalfUpDiv(toHome * SCALE, toFrom), date: stored.ecb.publishedOn, source: 'ECB' });
+    const blended = [home, from].filter(isBlended);
+    // A blended pair is dated by its oldest part.
+    const day = [stored.ecb.publishedOn, ...blended.flatMap((c) => stored.ecb!.blend?.[c]?.publishedOn ?? [])].sort()[0]!;
+    if (toHome && toFrom) found.push({ scaled: roundHalfUpDiv(toHome * SCALE, toFrom), date: blended.length > 0 ? day : stored.ecb.publishedOn, source: blended.length > 0 ? 'BLEND' : 'ECB' });
   }
   if (stored.boi && home === 'ILS') found.push({ scaled: scaledRate(stored.boi.rate), date: stored.boi.publishedOn, source: 'BOI' });
   const usable = found.filter((r) => r.scaled > 0n);

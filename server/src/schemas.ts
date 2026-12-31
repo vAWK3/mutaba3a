@@ -4673,6 +4673,8 @@ export const FxRateSchema = z
   .object({
     currency: CurrencySchema,
     rate: z.number().positive().openapi({ description: 'Units of `currency` per 1 `base`, rounded to 6 decimal places', example: 0.322356 }),
+    source: z.enum(['BLEND']).optional().openapi({ description: 'MUT-2421: present when either side is EGP, LBP or KWD: the figure is a blend of central banks and other official sources (Frankfurter v2), not the ECB’s. Since 1.667.0-mut2421.' }),
+    rateDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().openapi({ description: 'MUT-2421: with `source`, the newest day a source of this row published, YYYY-MM-DD. Since 1.667.0-mut2421.' }),
     derived: z.boolean().openapi({ description: `True when either side of the pair is pegged to the US dollar (never base→base): the ECB publishes no rate for it, so the rate comes from its USD peg (1 USD = ${PEG_LIST})` }),
   })
   .openapi('FxRate');
@@ -4692,7 +4694,7 @@ export const PublicFxRatesResponseSchema = z
     rateDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).openapi({ description: 'The ECB reference date (its last business day), YYYY-MM-DD', example: '2026-10-15' }),
     perEur: z
       .object({ USD: z.number().positive(), ILS: z.number().positive(), GBP: z.number().positive().optional() })
-      .openapi({ description: 'Units of each currency per 1 EUR, as the ECB publishes them. Every other priced currency derives from these and the USD pegs; EGP, LBP and KWD have no rate.' }),
+      .openapi({ description: 'Units of each currency per 1 EUR, as the ECB publishes them. Every other priced currency derives from these and the USD pegs; EGP, LBP and KWD are not in this snapshot.' }),
     fetchedAt: z.string().datetime().openapi({ description: 'When this server instance read the rates from the provider' }),
     source: z.enum(['live', 'stale']).openapi({ description: 'live = inside the cache window; stale = the last refresh failed and these are the last good rates' }),
   })

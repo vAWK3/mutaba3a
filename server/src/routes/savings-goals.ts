@@ -40,7 +40,7 @@ const RATE_DECIMALS = 8;
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
 
-const RateSchema = z.object({ rate: z.number(), source: z.literal('ECB'), date: IsoDateSchema }).openapi('SavingsGoalRate', { description: 'The rate an amount in another currency was read at: units of that currency per 1 of the goal’s.' });
+const RateSchema = z.object({ rate: z.number(), source: z.enum(['ECB', 'BLEND']), date: IsoDateSchema }).openapi('SavingsGoalRate', { description: 'The rate an amount in another currency was read at: units of that currency per 1 of the goal’s.' });
 
 const GoalSchema = z
   .object({
@@ -265,7 +265,7 @@ export function savingsGoalRoutes(store: LedgerStore, deps: SavingsGoalRouteDeps
       setAside: text(o.setAsideMinor),
       left: text(o.leftMinor),
       paidFromGoals: text(paidMinor),
-      rates: reading ? { date: reading.date, source: 'ECB' as const, stale: reading.stale, rates: reading.rates.filter((r) => used.has(r.currency)).map(({ currency, rate }) => ({ currency, rate })) } : null,
+      rates: reading ? { date: reading.date, source: 'ECB' as const, stale: reading.stale, rates: reading.rates.filter((r) => used.has(r.currency)).map(({ currency, rate, source, rateDate }) => ({ currency, rate, ...(source ? { source, rateDate } : {}) })) } : null,
     };
   }
 
@@ -355,9 +355,10 @@ export function savingsGoalRoutes(store: LedgerStore, deps: SavingsGoalRouteDeps
     if (!deps.fxRates) throw new ApiError('FX_RATES_UNAVAILABLE', 'Reference rates are unavailable; use the goal’s own currency');
     const { snapshot } = await deps.fxRates.get();
     const rates = crossRates(snapshot, goalCurrency);
-    const rate = rates.find((r) => r.currency === currency)?.rate;
+    const found = rates.find((r) => r.currency === currency);
+    const rate = found?.rate;
     if (rate === undefined) throw new ApiError('FX_RATES_UNAVAILABLE', 'Reference rates are unavailable; use the goal’s own currency');
-    return { stored: { rate: rate.toFixed(RATE_DECIMALS), rateSource: 'ECB', rateDate: snapshot.rateDate }, convert: (minor) => convertToBase([{ currency, minor }], rates, goalCurrency)! };
+    return { stored: { rate: rate.toFixed(RATE_DECIMALS), rateSource: found!.source ?? 'ECB', rateDate: found!.rateDate ?? snapshot.rateDate }, convert: (minor) => convertToBase([{ currency, minor }], rates, goalCurrency)! };
   }
 
   async function goalOf(c: Context<AppEnv>, id: string): Promise<SavingsGoalRecord> {

@@ -37503,7 +37503,7 @@ export interface paths {
         };
         /**
          * Reference exchange rates against a base, for display
-         * @description ECB reference rates (via Frankfurter), cached per server instance for FX_RATES_TTL_MINUTES. JOD is derived from the USD peg. EGP, LBP and KWD have no rate (MUT-2421): they get no row, and against one of them only the base itself comes back. Rates whose ECB rate date is more than 7 days old (or more than a day in the future) are never served. When a refresh fails the last good rates come back with source=stale while they are within that age; with nothing servable cached the route answers 503 FX_RATES_UNAVAILABLE, never a zero rate. Display only: no record stores these rates.
+         * @description ECB reference rates (via Frankfurter), cached per server instance for FX_RATES_TTL_MINUTES. JOD is derived from the USD peg. EGP, LBP and KWD (MUT-2421) come from a blend of central banks and other official sources (Frankfurter v2); their rows carry `source` and `rateDate`. With no sound figure they get no row, and against one of them only the base itself comes back. Rates whose ECB rate date is more than 7 days old (or more than a day in the future) are never served. When a refresh fails the last good rates come back with source=stale while they are within that age; with nothing servable cached the route answers 503 FX_RATES_UNAVAILABLE, never a zero rate. Display only: no record stores these rates.
          */
         get: {
             parameters: {
@@ -108042,6 +108042,13 @@ export interface components {
              * @example 0.322356
              */
             rate: number;
+            /**
+             * @description MUT-2421: present when either side is EGP, LBP or KWD: the figure is a blend of central banks and other official sources (Frankfurter v2), not the ECB’s. Since 1.667.0-mut2421.
+             * @enum {string}
+             */
+            source?: "BLEND";
+            /** @description MUT-2421: with `source`, the newest day a source of this row published, YYYY-MM-DD. Since 1.667.0-mut2421. */
+            rateDate?: string;
             /** @description True when either side of the pair is pegged to the US dollar (never base→base): the ECB publishes no rate for it, so the rate comes from its USD peg (1 USD = 0.709 JOD) */
             derived: boolean;
         };
@@ -108325,6 +108332,13 @@ export interface components {
                 currency: components["schemas"]["Currency"];
                 /** @description Units of the currency per 1 of the base currency. */
                 rate: number;
+                /**
+                 * @description MUT-2421: the row is EGP, LBP, KWD or crosses one: not the ECB’s figure. Since 1.667.0-mut2421.
+                 * @enum {string}
+                 */
+                source?: "BLEND";
+                /** @description MUT-2421: with `source`, the day of this row’s figure. */
+                rateDate?: string;
             }[];
         } | null;
         SavingsGoalList: {
@@ -108412,7 +108426,7 @@ export interface components {
         SavingsGoalRate: {
             rate: number;
             /** @enum {string} */
-            source: "ECB";
+            source: "ECB" | "BLEND";
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             date: string;
         } | null;
@@ -113645,7 +113659,7 @@ export interface components {
              * @example 2026-10-15
              */
             rateDate: string;
-            /** @description Units of each currency per 1 EUR, as the ECB publishes them. Every other priced currency derives from these and the USD pegs; EGP, LBP and KWD have no rate. */
+            /** @description Units of each currency per 1 EUR, as the ECB publishes them. Every other priced currency derives from these and the USD pegs; EGP, LBP and KWD are not in this snapshot. */
             perEur: {
                 USD: number;
                 ILS: number;

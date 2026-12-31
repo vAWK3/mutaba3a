@@ -119,7 +119,12 @@ const PatchLineSchema = z
 
 const LimitSchema = z.object({ used: z.number().int(), cap: z.number().int().nullable() });
 const BudgetWithLinesSchema = z.object({ budget: BudgetSchema, lines: z.array(BudgetLineSchema), lineLimit: LimitSchema }).openapi('BudgetWithLines');
-const RateSchema = z.object({ currency: CurrencySchema, rate: z.number().openapi({ description: 'Units of the currency per 1 of the base currency.' }) });
+const RateSchema = z.object({
+  currency: CurrencySchema,
+  rate: z.number().openapi({ description: 'Units of the currency per 1 of the base currency.' }),
+  source: z.enum(['BLEND']).optional().openapi({ description: 'MUT-2421: the row is EGP, LBP, KWD or crosses one: not the ECB’s figure. Since 1.667.0-mut2421.' }),
+  rateDate: IsoDateSchema.optional().openapi({ description: 'MUT-2421: with `source`, the day of this row’s figure.' }),
+});
 export const BudgetRatesSchema = z.object({ date: IsoDateSchema, source: z.literal('ECB'), stale: z.boolean(), rates: z.array(RateSchema) }).openapi('BudgetRates');
 const TotalsShape = { incomeBudgeted: AmountSchema, incomeActual: AmountSchema, expenseBudgeted: AmountSchema, expenseActual: AmountSchema, expenseRemaining: AmountSchema, leftOver: AmountSchema.openapi({ description: 'Income budgeted minus expenses budgeted.' }) };
 
@@ -753,7 +758,7 @@ export function budgetRoutes(store: LedgerStore, deps: BudgetRouteDeps): OpenAPI
         notBudgeted: view.notBudgeted.map((r) => ({ direction: r.direction, currency: r.currency as Currency, categoryId: r.categoryId, customerId: r.customerId, total: moneyText(r.totalMinor, r.currency), count: r.count })),
         totals: view.totals.map((t) => totalsWire(t.currency as Currency, t)),
         base: baseTotals(view.totals, reading?.rates ?? null, base),
-        rates: reading ? { date: reading.date, source: 'ECB' as const, stale: reading.stale, rates: reading.rates.filter((r) => r.currency !== base && view.totals.some((t) => t.currency === r.currency)).map(({ currency, rate }) => ({ currency, rate })) } : null,
+        rates: reading ? { date: reading.date, source: 'ECB' as const, stale: reading.stale, rates: reading.rates.filter((r) => r.currency !== base && view.totals.some((t) => t.currency === r.currency)).map(({ currency, rate, source, rateDate }) => ({ currency, rate, ...(source ? { source, rateDate } : {}) })) } : null,
       }, 200);
     },
   );
