@@ -7,7 +7,7 @@ import { groupsOf, type AnyFilterKey } from './waitingRules';
 export const SECTION_ORDER: readonly WaitingSource[] = [
   'vat_period', 'period_request', 'bill', 'cheque_in', 'cheque_out', 'accountant_request', 'handover', 'conversation', 'inquiry', 'document_request', 'quote_changes_asked',
   'vat_ready', 'vat_missing', 'payroll_hours', 'allocation_hold',
-  'expense_approval', 'budget', 'cheque_intake', 'review', 'invoice_copy', 'sent_back', 'form_101',
+  'expense_approval', 'budget', 'cheque_intake', 'review', 'statements', 'invoice_copy', 'sent_back', 'form_101',
   'quote_accepted', 'to_issue', 'to_attach', 'needs_receipt', 'month_not_closed', 'client_invite',
   'books_check',
 ];
