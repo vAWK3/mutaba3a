@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { currencyExponent, parseAmountInput } from '../../lib/utils';
-import { HOSTED_CURRENCIES, type HostedCurrency } from '../format/currencies';
+import { ALL_CURRENCIES, type HostedCurrency } from '../format/currencies';
 
 /**
  * The hosted conversion drawer's own schema (MUT-161) — not extracted into a
@@ -26,9 +26,9 @@ function fitsCurrency(amount: string, currency: HostedCurrency): boolean {
 export const conversionFormSchema = z
   .object({
     fromAmount: z.string().min(1, 'hosted.income.errors.amountRequired'),
-    fromCurrency: z.enum(HOSTED_CURRENCIES),
+    fromCurrency: z.enum(ALL_CURRENCIES),
     toAmount: z.string().min(1, 'hosted.income.errors.amountRequired'),
-    toCurrency: z.enum(HOSTED_CURRENCIES),
+    toCurrency: z.enum(ALL_CURRENCIES),
     occurredAt: z.string().min(1, 'hosted.conversions.errors.dateInvalid'),
     notes: z.string().optional(),
   })

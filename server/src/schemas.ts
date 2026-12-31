@@ -458,7 +458,7 @@ const BillingEntitlementSchema = z
     planLimit: z.boolean().optional(),
     /** MUT-2420: READ_ONLY until the owner confirms the business's billing details. On GET /v1/me; absent is false. Since 1.657.0-mut2420. */
     detailsDue: z.boolean().optional(),
-    /** MUT-2813: READ_ONLY, and whoever manages the business’s plan opens it again on brmajiyat.com. Every member gets it: show them only that it is read-only. Absent is false. Since 1.670.0-mut2813. */
+    /** MUT-2813: READ_ONLY, and whoever manages the business’s plan opens it again on brmajiyat.com. Every member gets it: show them only that it is read-only. Absent is false. Since 1.677.0-mut2813. */
     onBill: z.boolean().optional(),
   })
   .openapi('BillingEntitlement');
@@ -1879,7 +1879,7 @@ export const HostedProfileSchema = z
         planLimit: z.boolean().optional(),
         /** MUT-2420: READ_ONLY until the owner confirms the business's billing details. On GET /v1/me; absent is false. Since 1.657.0-mut2420. */
         detailsDue: z.boolean().optional(),
-        /** MUT-2813: READ_ONLY, and whoever manages the business’s plan opens it again on brmajiyat.com. Every member gets it: show them only that it is read-only. Absent is false. Since 1.670.0-mut2813. */
+        /** MUT-2813: READ_ONLY, and whoever manages the business’s plan opens it again on brmajiyat.com. Every member gets it: show them only that it is read-only. Absent is false. Since 1.677.0-mut2813. */
         onBill: z.boolean().optional(),
       })
       .nullable()
@@ -3585,6 +3585,7 @@ export const SelfServiceDoorsSchema = z
     /** MUT-1072: receipts by email is open to every paid account (EMAIL_RECEIPTS_ALL_PAID); otherwise only to /v1/me's `email_receipts` feature. Additive since 1.260.0-mut1072. */
     emailReceipts: z.boolean().optional(),
     /** MUT-1064: the Books check is open to everyone (BOOKS_CHECK and BOOKS_CHECK_PUBLIC), so the website shows its block. Additive since 1.315.0-mut1064. */
+    newCurrencies: z.literal(true).optional().openapi({ description: 'MUT-2421: present only while MORE_CURRENCIES is on: GBP, EGP, LBP and KWD are accepted. Since 1.670.0-mut2421.' }),
     booksCheck: z.boolean().optional(),
     /** MUT-1467 (ADR-470): the support desk is on (SUPPORT_DESK_ENABLED), so signed-out people can ask for help; the portal shows its signed-out Ask only then. Additive since 1.334.0-mut1467. */
     support: z.boolean(),
@@ -4679,6 +4680,8 @@ export const FxRateSchema = z
   .object({
     currency: CurrencySchema,
     rate: z.number().positive().openapi({ description: 'Units of `currency` per 1 `base`, rounded to 6 decimal places', example: 0.322356 }),
+    source: z.enum(['BLEND']).optional().openapi({ description: 'MUT-2421: present when either side is EGP, LBP or KWD: the figure is a blend of central banks and other official sources (Frankfurter v2), not the ECB’s. Since 1.670.0-mut2421.' }),
+    rateDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().openapi({ description: 'MUT-2421: with `source`, the newest day a source of this row published, YYYY-MM-DD. Since 1.670.0-mut2421.' }),
     derived: z.boolean().openapi({ description: `True when either side of the pair is pegged to the US dollar (never base→base): the ECB publishes no rate for it, so the rate comes from its USD peg (1 USD = ${PEG_LIST})` }),
   })
   .openapi('FxRate');
@@ -4697,8 +4700,8 @@ export const PublicFxRatesResponseSchema = z
   .object({
     rateDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).openapi({ description: 'The ECB reference date (its last business day), YYYY-MM-DD', example: '2026-10-15' }),
     perEur: z
-      .object({ USD: z.number().positive(), ILS: z.number().positive() })
-      .openapi({ description: 'Units of each currency per 1 EUR, as the ECB publishes them. Every other supported currency derives from these and the USD pegs.' }),
+      .object({ USD: z.number().positive(), ILS: z.number().positive(), GBP: z.number().positive().optional() })
+      .openapi({ description: 'Units of each currency per 1 EUR, as the ECB publishes them. Every other priced currency derives from these and the USD pegs; EGP, LBP and KWD are not in this snapshot.' }),
     fetchedAt: z.string().datetime().openapi({ description: 'When this server instance read the rates from the provider' }),
     source: z.enum(['live', 'stale']).openapi({ description: 'live = inside the cache window; stale = the last refresh failed and these are the last good rates' }),
   })

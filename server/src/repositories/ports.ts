@@ -11899,7 +11899,8 @@ export interface FxDailyRateRecord {
   rate: string;
   /** The day the ECB published it: the last business day on or before `date`. */
   publishedOn: string;
-  source: 'ECB';
+  /** BLEND (MUT-2421): EGP, LBP and KWD, stored per 1 USD; `publishedOn` is the newest source day. */
+  source: 'ECB' | 'BLEND';
   fetchedAt: Date;
 }
 
@@ -14050,7 +14051,7 @@ export type SavingsGoalStatus = 'ACTIVE' | 'PAUSED' | 'CLOSED';
 export interface SavingsGoalRate {
   /** Eight decimals. */
   rate: string;
-  rateSource: 'ECB';
+  rateSource: 'ECB' | 'BLEND';
   rateDate: IsoDate;
 }
 

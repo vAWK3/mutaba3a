@@ -23,7 +23,7 @@ describe('createProfileSchema (FS1, FS2)', () => {
   });
 
   it('accepts only the API currencies', () => {
-    expect(createProfileSchema.safeParse({ ...valid, defaultCurrency: 'GBP' }).success).toBe(false);
+    expect(createProfileSchema.safeParse({ ...valid, defaultCurrency: 'CHF' }).success).toBe(false);
     expect(createProfileSchema.safeParse({ ...valid, defaultCurrency: 'JOD' }).success).toBe(true);
   });
 });

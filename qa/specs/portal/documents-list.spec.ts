@@ -3,8 +3,8 @@ import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, type StubIssuedSeed } from '../../support/portalApi';
 
 /**
- * MUT-1585: the issued documents list (Income › Documents): state chips with counts (MUT-1594), search, sort and month
- * (MUT-1596), the document beside the list (MUT-1593), bulk send and the zip (MUT-1595), the empty page.
+ * MUT-1585's documents list as Income now is (MUT-2539, MUT-2595): the states, search and From/To, the document beside the
+ * list, bulk send and the zip, the empty page.
  */
 const DAY = '2026-12-11T09:00:00+02:00';
 const LIST = `/p/${OFFICE_A}/owed?view=documents`;
@@ -29,8 +29,6 @@ const world = (docs: StubIssuedSeed[] = DOCS) =>
     documentFeatures: { send: true },
   });
 
-const rows = (page: import('@playwright/test').Page) => page.getByTestId('issued-row');
-const numbers = async (page: import('@playwright/test').Page) => (await rows(page).locator('a.hp-issued-doc').allInnerTexts()).map((t) => t.trim().replace(/^.*?(\d{4})$/, '$1'));
 /** Income of the new navigation: one row per document, with its own tick. */
 const incomeRows = (page: import('@playwright/test').Page) => page.getByTestId('income-row');
 
@@ -79,92 +77,67 @@ test('Income’s states narrow the documents; Late and Not sent combine with the
   });
 });
 
-test('search by number or client, sort by date or amount, and narrow to a month', { tag: '@portal.documents-list.search-sort-month' }, async ({ page, step }) => {
+// MUT-2595 (Basel, 2026-12-27): Income has no sort, month menu or previous/next; search, From/To and the filters stay.
+test('search by number or client, and narrow to a month with From and To', { tag: '@portal.documents-list.search-sort-month' }, async ({ page, step }) => {
   const api = world();
   await page.clock.setFixedTime(DAY);
-  const amountHeader = page.getByTestId('issued-sort-amount');
-  const dateHeader = page.getByTestId('issued-sort-date');
+  const search = page.getByPlaceholder('Search income');
 
-  await step('Open Documents on a profile with six documents', async () => {
+  await step('Open Income on a profile with six documents', async () => {
     await api.open(page, LIST);
-    await expect(rows(page)).toHaveCount(6);
+    await expect(incomeRows(page)).toHaveCount(5);
   });
 
   await step('Search for a client’s name, then a document number', async () => {
-    const search = page.getByTestId('issued-toolbar').getByRole('textbox', { name: 'Search' });
     await search.fill('Client 2');
-    await expect(rows(page)).toHaveCount(2);
+    await expect(incomeRows(page)).toHaveCount(2);
     await search.fill('1004');
-    await expect(rows(page)).toHaveCount(1);
-    await expect(rows(page).first()).toContainText('Tax invoice/receipt 1004');
+    await expect(incomeRows(page)).toHaveCount(1);
+    await expect(incomeRows(page).first()).toContainText('1004');
   });
 
   await step('Search for words that match nothing, then Clear filters', async () => {
-    await page.getByTestId('issued-toolbar').getByRole('textbox', { name: 'Search' }).fill('zzz');
-    await expect(page.getByTestId('issued-no-match')).toContainText('No documents match');
-    await page.getByTestId('issued-no-match').getByRole('button', { name: 'Clear filters' }).click();
-    await expect(rows(page)).toHaveCount(6);
+    await search.fill('zzz');
+    await expect(incomeRows(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(incomeRows(page)).toHaveCount(5);
   });
 
-  await step('Click the Amount header twice', async () => {
-    await amountHeader.click();
-    await expect(amountHeader.locator('[data-sort-icon="descending"]')).toBeVisible();
-    expect((await numbers(page))[0]).toBe('1006');
-    await amountHeader.click();
-    await expect(amountHeader.locator('[data-sort-icon="ascending"]')).toBeVisible();
-    await expect(page.getByTestId('issued-sort')).toHaveValue('amount_asc');
-    expect((await numbers(page))[0]).toBe('1003');
-  });
-
-  await step('Narrow the window to 700 px and choose Oldest first in the Sort menu', async () => {
-    await page.setViewportSize({ width: 700, height: 900 });
-    await page.getByTestId('issued-sort').selectOption({ label: 'Oldest first' });
-    await expect(dateHeader.locator('[data-sort-icon="ascending"]')).toBeVisible();
-    expect((await numbers(page))[0]).toBe('1002');
-  });
-
-  await step('Choose November 2026 in the Month menu', async () => {
-    await page.getByTestId('issued-month').selectOption({ label: 'November 2026' });
-    await expect(page).toHaveURL(/month=2026-11/);
-    await expect(rows(page)).toHaveCount(4);
-    await expect(rows(page).filter({ hasText: '1007' })).toHaveCount(0);
+  await step('Narrow to November 2026 with From and To', async () => {
+    await page.getByLabel('From').fill('01/11/2026');
+    await page.getByLabel('From').press('Tab');
+    await page.getByLabel('To', { exact: true }).fill('30/11/2026');
+    await page.getByLabel('To', { exact: true }).press('Tab');
+    await expect(page).toHaveURL(/from=2026-11-01/);
+    await expect(page).toHaveURL(/to=2026-11-30/);
+    await expect(incomeRows(page).filter({ hasText: '1007' })).toHaveCount(0);
+    await expect(incomeRows(page).filter({ hasText: '1004' })).toHaveCount(1);
   });
 });
 
-test('a document opens beside the list, with previous and next, and the list keeps its place', { tag: '@portal.documents-list.side-panel' }, async ({ page, step }) => {
+test('a document opens beside the list, and the list keeps its filter', { tag: '@portal.documents-list.side-panel' }, async ({ page, step }) => {
   const api = world();
   await page.clock.setFixedTime(DAY);
   const panel = page.getByTestId('issued-panel');
 
-  await step('Open Documents with the Unpaid chip on', async () => {
-    await api.open(page, `${LIST}&state=unpaid`);
-    await expect(rows(page)).toHaveCount(3);
+  await step('Open Income on To collect', async () => {
+    await api.open(page, `${LIST}&state=to-collect`);
+    await expect(incomeRows(page)).toHaveCount(3);
   });
 
   await step('Click a document’s row', async () => {
-    await rows(page).filter({ hasText: '1006' }).locator('td').nth(2).click();
+    await incomeRows(page).filter({ hasText: '1006' }).locator('button.hp-idoc-row').click();
     await expect(panel).toBeVisible();
     await expect(page.getByRole('dialog').getByText('Tax invoice 1006').first()).toBeVisible();
     await expect(page).toHaveURL(/doc=/);
-    await expect(rows(page).filter({ hasText: '1006' })).toHaveAttribute('aria-selected', 'true');
-  });
-
-  await step('Choose Next document, then Previous document', async () => {
-    await page.getByTestId('issued-panel-next').click();
-    await expect(page.getByRole('dialog').getByText('Tax invoice 1005').first()).toBeVisible();
-    await expect(page.getByTestId('issued-panel-next')).toBeDisabled();
-    await page.getByTestId('issued-panel-prev').click();
-    await page.getByTestId('issued-panel-prev').click();
-    await expect(page.getByRole('dialog').getByText('Tax invoice 1007').first()).toBeVisible();
-    await expect(page.getByTestId('issued-panel-prev')).toBeDisabled();
   });
 
   await step('Close the panel', async () => {
     await page.getByRole('button', { name: 'Close' }).first().click();
     await expect(panel).toBeHidden();
     await expect(page).not.toHaveURL(/doc=/);
-    await expect(page).toHaveURL(/state=unpaid/);
-    await expect(rows(page)).toHaveCount(3);
+    await expect(page).toHaveURL(/state=to-collect/);
+    await expect(incomeRows(page)).toHaveCount(3);
   });
 });
 
@@ -241,17 +214,14 @@ test('download the selected documents as one zip, or every document the list hol
   });
 });
 
-test('a profile with no documents shows the drawing and Issue a document', { tag: '@portal.documents-list.empty' }, async ({ page, step }) => {
+test('a profile with no income shows the drawing and Issue a document', { tag: '@portal.documents-list.empty' }, async ({ page, step }) => {
   const api = world([]);
 
-  await step('Open Documents on a profile that has issued nothing', async () => {
+  await step('Open Income on a profile that has issued nothing', async () => {
     await api.open(page, LIST);
-    const empty = page.getByTestId('issued-empty');
-    await expect(empty).toBeVisible();
-    await expect(empty.locator('[data-scene="documents-empty"]')).toBeVisible();
-    await expect(empty.locator('[data-placeholder]')).toHaveCount(0);
-    await expect(empty).toContainText('No documents yet');
-    await expect(empty.getByRole('button', { name: 'Issue a document' })).toBeVisible();
-    await expect(page.getByTestId('issued-table')).toHaveCount(0);
+    await expect(page.locator('[data-scene="documents-empty"]')).toBeVisible();
+    await expect(page.getByText('No income yet.')).toBeVisible();
+    await expect(page.getByTestId('income-empty-issue')).toBeVisible();
+    await expect(incomeRows(page)).toHaveCount(0);
   });
 });

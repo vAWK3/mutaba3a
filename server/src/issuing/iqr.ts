@@ -1,3 +1,4 @@
+import { exponentOfCode } from '../money.js';
 import { documentNumberLabel } from './labels.js';
 import type { IssuedDocType } from './types.js';
 import { formatRate } from './pdf/model.js';
@@ -64,10 +65,8 @@ function decimal(minor: bigint, exponent: number): string {
   return `${negative ? '-' : ''}${abs / unit}.${(abs % unit).toString().padStart(exponent, '0')}`;
 }
 
-const EXPONENTS: Readonly<Record<string, number>> = { JOD: 3, BHD: 3, OMR: 3 };
-
 export function iqrPayload(doc: IssuedDocumentRecord, facts: IqrFacts = {}): IqrPayload {
-  const exponent = EXPONENTS[doc.currency] ?? 2;
+  const exponent = exponentOfCode(doc.currency);
   const issuer = doc.issuer;
   const customer = doc.customer;
   const printedDue = doc.dueDate && (doc.docType === 'TAX_INVOICE' || doc.docType === 'PAYMENT_REQUEST') ? doc.dueDate : undefined;

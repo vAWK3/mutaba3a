@@ -167,7 +167,7 @@ export function agreementRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (agreement.type !== 'FIXED') throw validationError('NOT_FIXED', agreement.type === 'CONTINGENCY' ? 'Supplements apply to fixed-fee agreements; reduce a contingency upfront with a credit, and bill extra work as a separate fixed agreement' : 'Supplements apply to fixed-fee agreements; cancel and recreate a retainer instead');
       if (agreement.status === 'CANCELLED') throw new ApiError('CONFLICT', 'The agreement is cancelled', { reason: 'AGREEMENT_CANCELLED' });
       assertIsoDate(body.effectiveDate, 'effectiveDate');
-      const deltaMinor = parseAmount(body.amount, agreement.currency as 'ILS' | 'USD' | 'EUR');
+      const deltaMinor = parseAmount(body.amount, agreement.currency as Currency);
       if (deltaMinor === 0n) throw validationError('AMOUNT_INVALID', 'amount must not be zero', { field: 'amount' });
 
       const installments = await store.agreements.listInstallments(organization.id, agreement.id);

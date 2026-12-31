@@ -196,4 +196,43 @@ describe('Expenses of the new navigation (MUT-2539)', () => {
     await screen.findByRole('heading', { name: 'Expenses' });
     expect(screen.queryByPlaceholderText('Search expenses')).toBeNull();
   });
+  describe('late bills (MUT-2595)', () => {
+    const late = bill({ id: B1, vendor: 'Gulf Feed', overdue: true, daysOverdue: 10 } as never);
+    const payables = (overdue: string) => ({ 'GET /v1/summaries/payables': () => ok({ asOf: '2026-12-15', currencies: [{ currency: 'ILS', outstanding: '900.00', overdue, openBills: 1, overdueBills: 1, aging: {} }] }) });
+
+    it('says how late a bill is', async () => {
+      setup({ routes: { 'GET /v1/bills': () => ok(page([late])) } });
+      expect((await screen.findAllByTestId('expense-document-overdue'))[0]).toHaveTextContent('10 days late');
+    });
+
+    it('keeps only late bills, asks the server, and the totals follow', async () => {
+      const { user, router, last, stub } = setup({ routes: { 'GET /v1/bills': () => ok(page([late])), ...payables('250.00') } });
+      await screen.findAllByTestId('expense-document-row');
+      const before = stub.calls.filter((c) => c.url.pathname === '/v1/expenses').length;
+      await user.click(screen.getByTestId('expenses-filter-late'));
+      await waitFor(() => expect(locationOf(router)).toContain('late='));
+      await waitFor(() => expect(last('/v1/bills')).toMatchObject({ status: 'OPEN', overdue: 'true' }));
+      await waitFor(() => expect(screen.getAllByTestId('expense-document-row')).toHaveLength(1));
+      await waitFor(() => expect(screen.getByTestId('expenses-totals')).toHaveTextContent(/250\.00.*to pay/));
+      expect(screen.getByTestId('expenses-totals')).not.toHaveTextContent('spent');
+      expect(stub.calls.filter((c) => c.url.pathname === '/v1/expenses').length).toBe(before);
+      await user.click(screen.getByRole('tab', { name: 'Paid' }));
+      await waitFor(() => expect(locationOf(router)).not.toContain('late='));
+      expect(screen.queryByTestId('expenses-filter-late')).toBeNull();
+    });
+
+    it('says Nothing late when there is none', async () => {
+      setup({ path: '/expenses?view=documents&late=true', routes: { 'GET /v1/bills': () => ok(page([])), ...payables('0.00') } });
+      expect(await screen.findByText('Nothing late')).toBeInTheDocument();
+      expect(screen.queryByTestId('expenses-totals')).toBeNull();
+      expect(screen.getByTestId('expenses-filter-late')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('opens an old late-bills link on the late ones', async () => {
+      const { last } = setup({ path: '/expenses?view=bills&status=overdue' });
+      await screen.findAllByTestId('expense-document-row');
+      expect(last('/v1/bills')).toMatchObject({ overdue: 'true' });
+    });
+  });
+
 });

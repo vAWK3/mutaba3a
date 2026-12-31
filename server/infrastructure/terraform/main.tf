@@ -1970,6 +1970,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2421 (ADR-816): GBP, EGP, LBP and KWD; off = the server answers as it did before them.
+        dynamic "env" {
+          for_each = var.more_currencies ? { MORE_CURRENCIES = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-731 (Basel Q7): the one-time Solo trial in onboarding, for accounts created from this instant.
         dynamic "env" {
           for_each = var.solo_trial_offer_since != "" ? { SOLO_TRIAL_OFFER_SINCE = var.solo_trial_offer_since } : {}
