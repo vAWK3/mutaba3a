@@ -1,3 +1,4 @@
+import { issuedUnderCore } from '../jurisdictions/core.js';
 import { hasPack, packFor, type JurisdictionPack } from '../jurisdictions/index.js';
 import { isLive } from './jurisdictions.js';
 import { issuingCurrenciesOf } from './foreign-currency.js';
@@ -58,7 +59,7 @@ const registered: PackFinder = (country) => (hasPack(country) ? packFor(country)
  * `documentTypes` is the profile's document-type settings while DELIVERY_NOTES is on (undefined while off): a switchable
  * type shows only while enabled (offer CHIP or MORE; HIDDEN is gone everywhere).
  */
-export function rulesFor(country: string, live: readonly string[], find: PackFinder = registered, foreignOn = false, quotesOn = false, flowOn = false, documentTypes?: readonly DocumentTypeSetting[]): IssuingRules {
+export function rulesFor(country: string, live: readonly string[], find: PackFinder = registered, foreignOn = false, quotesOn = false, flowOn = false, documentTypes?: readonly DocumentTypeSetting[], chosen: readonly string[] = []): IssuingRules {
   const pack = isLive(live, country) ? find(country) : undefined;
   if (!pack) return { country, live: false, rulesVersion: null, rules: null };
   const shown = (type: IssuedDocType) => (quotesOn || type !== 'QUOTE') && (type !== 'DELIVERY_NOTE' || (documentTypes !== undefined && isTypeOn(type, documentTypes)));
@@ -69,7 +70,9 @@ export function rulesFor(country: string, live: readonly string[], find: PackFin
     rules: {
       currency: {
         base: pack.currency.base,
-        issuing: issuingCurrenciesOf(pack, foreignOn),
+        // MUT-2773: under the core rules only the business's chosen ones are offered. Offered, never refused: a receipt
+        // or credit note on an older document keeps its currency.
+        issuing: issuingCurrenciesOf(pack, foreignOn).filter((c) => !issuedUnderCore(pack.version) || chosen.length === 0 || c === pack.currency.base || chosen.includes(c)),
         foreign: foreignOn ? [...(pack.currency.foreign?.currencies ?? [])] : [],
         rateSource: foreignOn ? (pack.currency.foreign?.rateSource ?? null) : null,
       },

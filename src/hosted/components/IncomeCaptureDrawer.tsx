@@ -1,3 +1,4 @@
+import { offeredCurrencies } from '../data/currencyChoice';
 import { issuableCurrency, useIssuingRules } from '../data/issuingRules';
 import { ownEntryTypes } from '../data/issueFirst';
 import { useMattersOn } from '../session/mattersOn';
@@ -603,7 +604,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
                     control={control}
                     render={({ field }) => (
                       <Select id="hosted-income-currency" {...field}>
-                        {INCOME_CURRENCIES.map((code) => (
+                        {offeredCurrencies(profile, field.value).map((code) => (
                           <option key={code} value={code}>
                             {code}
                           </option>

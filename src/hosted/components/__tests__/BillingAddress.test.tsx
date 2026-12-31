@@ -85,9 +85,11 @@ describe('a new business (wireframe 1A)', () => {
     await user.click(dialog.getByRole('button', { name: 'Next' }));
     expect(await dialog.findByLabelText('Name')).toHaveValue('Northwind Ltd');
     expect(dialog.queryByRole('radio', { name: /Licensed dealer/ })).toBeNull();
-    await user.selectOptions(dialog.getByRole('combobox', { name: 'Currency' }), 'EUR');
+    await user.selectOptions(dialog.getByRole('combobox', { name: 'Default currency' }), 'EUR');
+    // MUT-2773: and the other currencies it works with.
+    await user.click(within(dialog.getByRole('group', { name: 'Also use' })).getByRole('button', { name: 'JOD' }));
     await user.click(dialog.getByRole('button', { name: 'Add the business' }));
-    await waitFor(() => expect(sent).toMatchObject({ name: 'Northwind Ltd', type: 'BUSINESS', defaultCurrency: 'EUR', billingDetails: { country: 'GB', city: 'London' } }));
+    await waitFor(() => expect(sent).toMatchObject({ name: 'Northwind Ltd', type: 'BUSINESS', defaultCurrency: 'EUR', currencies: ['EUR', 'JOD'], billingDetails: { country: 'GB', city: 'London' } }));
     expect(sent).not.toHaveProperty('taxIdentity');
   });
 

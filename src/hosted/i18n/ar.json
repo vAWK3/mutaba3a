@@ -2736,6 +2736,11 @@
         "business": "إيجار المكتب، البرمجيات، السفر، الضرائب…"
       },
       "currency": "العملة",
+      "defaultCurrency": "العملة الافتراضية",
+      "chooseCurrencies": "اختر عملاتك",
+      "currencyLocked": "العملة الافتراضية ثابتة ما دامت دفاتر الحسابات مفتوحة.",
+      "currenciesNotSaved": "لم يتم الحفظ. حاول مرة أخرى.",
+      "alsoUse": "عملات إضافية",
       "currencyHintEdit": "تستخدمها السجلات الجديدة فقط.",
       "timezone": "المنطقة الزمنية",
       "timezoneChange": "تغيير",

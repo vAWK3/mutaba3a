@@ -1,3 +1,5 @@
+import { asksCurrencies } from '../data/currencyChoice';
+import { AlsoUseCurrencies } from './AlsoUseCurrencies';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -53,9 +55,10 @@ export interface ProfileEditFormProps {
   onDirtyChange?: (dirty: boolean) => void;
 }
 
-const valuesOf = (profile: HostedProfile): EditProfileValues => ({
+const valuesOf = (profile: HostedProfile, chooses: boolean): EditProfileValues => ({
   name: profile.name,
   defaultCurrency: profile.defaultCurrency,
+  ...(chooses ? { alsoUse: (profile.currencies ?? []).filter((c) => c !== profile.defaultCurrency) } : {}),
   type: profile.type ?? (isBusinessProfile(profile) ? 'BUSINESS' : 'PERSONAL'),
   ...(profile.type === 'BUSINESS' ? { billTermDays: String(termDaysOf(profile)) } : {}),
   ...(profile.type === 'BUSINESS' && profile.income.owedVatDefault != null ? { owedVatIncluded: profile.income.owedVatDefault } : {}),
@@ -74,6 +77,7 @@ export function ProfileEditForm({ profile, onSaved, onLeave, quietFooter = false
   const [banner, setBanner] = useState<Banner | null>(null);
   const [conflict, setConflict] = useState(false);
   const me = useMe();
+  const chooses = profile.type === 'BUSINESS' && asksCurrencies(me, profile.jurisdiction?.country);
   const live = me.profiles.find((p) => p.id === profile.id) ?? opened;
   // MUT-361: a profile the lapse gate holds can't be renamed or changed (the server refuses the PATCH, D4).
   const lapsed = billingGateOf(me, live) !== 'open';
@@ -87,7 +91,7 @@ export function ProfileEditForm({ profile, onSaved, onLeave, quietFooter = false
   const submitting = useRef(false);
   const typeLocked = profileEditability(opened).editable && opened.isPersonalDefault;
 
-  const form = useForm<EditProfileValues>({ resolver: zodResolver(editProfileSchema), defaultValues: valuesOf(profile) });
+  const form = useForm<EditProfileValues>({ resolver: zodResolver(editProfileSchema), defaultValues: valuesOf(profile, chooses) });
   const { control, handleSubmit, setError, formState, register, reset } = form;
   const values = useWatch({ control }) as EditProfileValues;
   const dirty = Object.keys(changedFields(opened, values)).length > 0;
@@ -157,7 +161,7 @@ export function ProfileEditForm({ profile, onSaved, onLeave, quietFooter = false
       return;
     }
     setOpened(fresh);
-    reset(valuesOf(fresh));
+    reset(valuesOf(fresh, chooses));
     setBanner(null);
     setConflict(false);
   };
@@ -233,7 +237,7 @@ export function ProfileEditForm({ profile, onSaved, onLeave, quietFooter = false
 
           <div className="form-group">
             <label className="form-label" htmlFor={`${FORM_ID}-currency`}>
-              {t('hosted.profiles.currency')}
+              {t(chooses ? 'hosted.profiles.defaultCurrency' : 'hosted.profiles.currency')}
             </label>
             <Select id={`${FORM_ID}-currency`} hint={t('hosted.profiles.currencyHintEdit')} {...register('defaultCurrency')}>
               {HOSTED_CURRENCIES.map((code) => (
@@ -244,6 +248,14 @@ export function ProfileEditForm({ profile, onSaved, onLeave, quietFooter = false
             </Select>
             {fieldError('defaultCurrency')}
           </div>
+
+          {chooses && (
+            <Controller
+              name="alsoUse"
+              control={control}
+              render={({ field }) => <AlsoUseCurrencies defaultCurrency={values.defaultCurrency} value={field.value ?? []} onChange={field.onChange} />}
+            />
+          )}
 
           {opened.type === 'BUSINESS' && values.billTermDays !== undefined && (
             <div className="form-group">

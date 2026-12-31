@@ -1,3 +1,5 @@
+import { useOptionalProfile } from '../session/me';
+import { offeredCurrencies } from '../data/currencyChoice';
 import { useEffect, useRef } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -12,7 +14,6 @@ import { Drawer, ReadOnlyFields } from './Drawer';
 import { Empty, Unreachable } from './QueryView';
 import { applyConversionApiError } from './conversionApiErrors';
 import { conversionFormSchema, impliedRate, type ConversionFormValues } from './conversionFormSchema';
-import { HOSTED_CURRENCIES } from '../format/currencies';
 import { formatDecimal } from '../format/DecimalAmount';
 import { todayInZone, todayLocalISO } from '../format/dates';
 import { useAttemptKey } from '../data/attemptKey';
@@ -56,6 +57,7 @@ export interface ConversionDrawerProps {
 }
 
 export function ConversionDrawer({ profileId, mode = 'create', conversionId, onClose, timezone, onDeleted, readOnly = false, onCreated, onRequestDelete }: ConversionDrawerProps) {
+  const profile = useOptionalProfile();
   const { t, language } = useLanguage();
   const showToast = useToast();
   const refusalText = useRefusalText();
@@ -268,7 +270,7 @@ export function ConversionDrawer({ profileId, mode = 'create', conversionId, onC
                 control={control}
                 render={({ field }) => (
                   <select id="hosted-conversion-from-currency" className="input" {...field}>
-                    {HOSTED_CURRENCIES.map((code) => (
+                    {offeredCurrencies(profile, field.value).map((code) => (
                       <option key={code} value={code}>
                         {code}
                       </option>
@@ -310,7 +312,7 @@ export function ConversionDrawer({ profileId, mode = 'create', conversionId, onC
                 control={control}
                 render={({ field }) => (
                   <select id="hosted-conversion-to-currency" className="input" {...field}>
-                    {HOSTED_CURRENCIES.map((code) => (
+                    {offeredCurrencies(profile, field.value).map((code) => (
                       <option key={code} value={code}>
                         {code}
                       </option>

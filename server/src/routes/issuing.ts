@@ -2053,7 +2053,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       // MUT-667 (ADR-544): the foreign currencies show only while the owner holds `issuing_foreign_currency`.
       // MUT-1975 (ADR-627): the quote shows only while QUOTES is on.
       // MUT-2152 (ADR-637): the flow map shows only while DOCUMENT_FLOW is on.
-      return c.json(rulesFor(country, c.get('invoicingJurisdictions'), (code) => organizationRules(code, organization), await foreignCurrencyOn(store, organization), c.get('quotes'), c.get('documentFlow'), typeSettings), 200);
+      return c.json(rulesFor(country, c.get('invoicingJurisdictions'), (code) => organizationRules(code, organization), await foreignCurrencyOn(store, organization), c.get('quotes'), c.get('documentFlow'), typeSettings, organization.currencies), 200);
     },
   );
 

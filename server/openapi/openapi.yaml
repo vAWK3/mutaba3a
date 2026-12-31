@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.663.0-mut2630
+  version: 1.664.0-mut2773
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -1115,6 +1115,10 @@ components:
             - hosted
         defaultCurrency:
           $ref: "#/components/schemas/Currency"
+        currencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/Currency"
         timezone:
           type: string
         writerOfRecord:
@@ -1357,6 +1361,7 @@ components:
         - name
         - source
         - defaultCurrency
+        - currencies
         - timezone
         - writerOfRecord
         - access
@@ -29989,6 +29994,11 @@ components:
           $ref: "#/components/schemas/ProfileType"
         defaultCurrency:
           $ref: "#/components/schemas/Currency"
+        currencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/Currency"
+          minItems: 1
         timezone:
           type: string
           minLength: 1
@@ -30173,6 +30183,11 @@ components:
           maxLength: 80
         defaultCurrency:
           $ref: "#/components/schemas/Currency"
+        currencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/Currency"
+          minItems: 1
         type:
           $ref: "#/components/schemas/ProfileType"
         issuesInvoicesElsewhere:
