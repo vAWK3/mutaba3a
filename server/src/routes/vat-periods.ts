@@ -1,3 +1,4 @@
+import { missingReceiptsOf } from '../reminders/missing.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { clientBooksOf } from '../accountants/grants.js';
@@ -409,7 +410,7 @@ export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: Ledger
       const { view } = await periodOf(profileId, periodKey);
       const period = vatPackFor(view.country).vat.periods.fromKey(periodKey);
       const [counts] = period ? await baseStore.reminders.periodCounts(profileId, [period]) : [undefined];
-      return c.json({ count: Math.max(0, (counts?.expenses ?? 0) - (counts?.withReceipt ?? 0)) }, 200);
+      return c.json({ count: missingReceiptsOf(counts) }, 200);
     },
   );
 
@@ -441,7 +442,7 @@ export function vatPeriodRoutes(options: { store: LedgerStore; baseStore: Ledger
       if (asking) {
         const period = vatPackFor(view.country).vat.periods.fromKey(periodKey);
         const [counts] = period ? await baseStore.reminders.periodCounts(profileId, [period]) : [undefined];
-        missingCount = askedFor ?? Math.max(0, (counts?.expenses ?? 0) - (counts?.withReceipt ?? 0));
+        missingCount = askedFor ?? missingReceiptsOf(counts);
       }
       const result = await store.vatPeriods.review({
         organizationId: profileId,

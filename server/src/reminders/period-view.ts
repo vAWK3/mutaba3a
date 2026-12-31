@@ -1,3 +1,4 @@
+import { missingReceiptsOf } from './missing.js';
 import type { IsoDate } from '../dates.js';
 import type { LedgerStore, VatClientView, VatPeriodRecord } from '../repositories/ports.js';
 import { effectiveKind, vatPackFor } from '../vat-periods/pack.js';
@@ -63,7 +64,7 @@ export async function periodBlockOf(store: Pick<LedgerStore, 'reminders' | 'vatP
       note: record?.note ?? null,
       askedCount: record?.askedCount ?? 0,
       missingCount: record?.missingCount ?? null,
-      counts: { expenses: count.expenses, withReceipt: count.withReceipt, toFile: count.expenses - count.withReceipt + toFileExtra },
+      counts: { expenses: count.expenses, withReceipt: count.withReceipt, toFile: missingReceiptsOf(count) + toFileExtra },
     };
   };
   return { kind, block: { current: out(current), previous: out(previous) } };

@@ -1,3 +1,4 @@
+import { missingReceiptsOf } from '../reminders/missing.js';
 import { daysBetween, todayIn, type IsoDate } from '../dates.js';
 import type { Ladder, LadderFacts, UsedFeature } from '../moments/ladder.js';
 import { ownedProfilesOf } from '../personal-profile.js';
@@ -35,7 +36,7 @@ export async function featureCountsOf(store: LedgerStore, userId: string, now: D
       owned.map(async (organization) => {
         const bounds = await currentPeriodBounds(store, organization, todayIn(organization.timezone, now));
         const [counts] = await store.reminders.periodCounts(organization.id, [bounds]);
-        return counts ? counts.expenses - counts.withReceipt : 0;
+        return missingReceiptsOf(counts);
       }),
     ),
     store.reminders.expenseEntryCounts(
