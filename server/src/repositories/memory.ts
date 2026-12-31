@@ -58,6 +58,7 @@ import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
 import { memoryPayrollHours } from './memory-payroll-hours.js';
 import type { PayrollHoursRepository } from '../payroll/hours/records.js';
 import { MemoryBusinessPapers } from './memory-business-papers.js';
+import { MemoryPaperCopies } from './memory-paper-copies.js';
 import { MemoryDocumentRequests } from './memory-document-requests.js';
 import { MemoryDocumentRequestBatches } from './memory-document-request-batches.js';
 import { MemoryReviews } from './memory-reviews.js';
@@ -9598,8 +9599,10 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly directory: MemoryPeople = new MemoryPeople((rows, at) => {
     for (const event of rows) this.events.push({ id: randomUUID(), createdAt: at, ...event });
   }, (event) => this.partnerEventRows.record(event));
+  /** MUT-2496: what is owed to Makhzan of them. */
+  readonly paperCopies: MemoryPaperCopies = new MemoryPaperCopies(this.orgs, () => this.businessPapers.source, (rows, at) => this.pushEvents(rows, at));
   /** MUT-2012: business papers over the same files map. */
-  readonly businessPapers: MemoryBusinessPapers = new MemoryBusinessPapers(this.files, this.orgs);
+  readonly businessPapers: MemoryBusinessPapers = new MemoryBusinessPapers(this.files, this.orgs, this.paperCopies);
   /** MUT-2398: document requests through Makhzan over the same files map. */
   readonly documentRequests: MemoryDocumentRequests = new MemoryDocumentRequests(this.files, this.orgs, this.businessPapers);
   /** MUT-2689: saved document lists and batches. */
@@ -10813,6 +10816,7 @@ export class MemoryLedgerStore implements LedgerStore {
       for (const { organizationId, toUserId } of decision.transfers) this.applyHandOver({ organizationId, fromUserId: userId, toUserId, at, keepFrom: false });
       // D8 / MUT-324 review: every acceptance the person ever recorded goes, wherever it was written.
       this.dropEvents((e) => (e.action === 'user.terms_accepted' && e.actorId === userId) || deleted.has(e.organizationId));
+      this.paperCopies.owe(deleted, this.documentRequests.atMakhzanOf(deleted), at);
       this.dropProfiles(deleted);
       for (const id of deleted) this.storagePurges.set(id, at);
       const auditRowsScrubbed = this.anonymize(userId);
@@ -11095,6 +11099,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, link] of this.quoteLinkMap) if (deleted.has(link.organizationId)) this.quoteLinkMap.delete(key);
     for (const [key, acceptance] of this.quoteAcceptanceMap) if (deleted.has(acceptance.organizationId)) this.quoteAcceptanceMap.delete(key);
     this.businessPapers.dropOrganizations(deleted);
+    this.paperCopies.dropOrganizations(deleted);
     this.documentRequests.dropOrganizations(deleted);
     this.documentRequestBatches.dropOrganizations(deleted);
     for (const [key, request] of this.quoteChangeRequestMap) if (deleted.has(request.organizationId)) this.quoteChangeRequestMap.delete(key);

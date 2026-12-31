@@ -1,3 +1,10 @@
+## 2026-12-31 - Business papers are also kept in Makhzan, server (MUT-2496, ADR-822)
+- Why: a business's papers belong in its Makhzan too, without MTB3A depending on it.
+- Changed: every change of a paper marks it as owed, in the same transaction; the job `POST /jobs/v1/makhzan/papers` (every 5 minutes) sends it: only files that passed our malware scan, a revision that only goes up, the bytes only when Makhzan lacks them. What fails is tried again with longer gaps, never given up, and never touches the paper here. A paper deleted for good, and a deleted business's papers and document requests, are erased there too.
+- Off for everyone: `makhzan_paper_copies` is the operator's switch, one business at a time (`POST /v1/operator/organizations/{id}/paper-copies`; `GET /v1/operator/paper-copies` counts what is behind). No screen. API 1.684.0-mut2496.
+- Order: migration `20261231220000_mut2496_paper_copies`, then the API, then Terraform's job.
+- Files: server/prisma; server/src/{business-papers/{copies,copy-job}.ts,makhzan/{transport,client,paper-copies}.ts,repositories/*paper-copies.ts,routes/{makhzan-papers,operator}.ts,operator/actions/paperCopies.ts}; server/infrastructure/terraform/makhzan.tf; tests.
+
 ## 2026-12-31 - The accountant who asked hears once that a request is answered, server and portal (MUT-2696, ADR-817)
 - Why: nobody heard that a client had sent everything, or had declined.
 - Changed: push and bell kind `document_request_answered`, once in a request's life, to the person who asked while they may open it: the client's name, and that the documents arrived or the request was declined. The bell row (`answer`, target `client_document_request`) goes to the portal, where it opens the request on the client's page, and to an app that sends `X-Mutaba3a-Notices: answered`. Moments catalog 1.25.0, analytics contract 2.310.0 (the phone's copies follow in its ticket). API 1.673.0-mut2694.

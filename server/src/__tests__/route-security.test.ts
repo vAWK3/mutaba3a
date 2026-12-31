@@ -739,6 +739,9 @@ const OPERATOR_OPERATIONS = [
   'POST /v1/operator/organizations/{organizationId}/integrations/{provider}/delegation',
   'POST /v1/operator/organizations/{organizationId}/malafat-delegation',
   'POST /v1/operator/organizations/{organizationId}/money-owner',
+  // MUT-2496: the paper copies in Makhzan.
+  'POST /v1/operator/organizations/{organizationId}/paper-copies',
+  'GET /v1/operator/paper-copies',
   // MUT-764: approving an accountant to create customers, and the accounts not yet claimed.
   'GET /v1/operator/accounts/{userId}/accountant-provisioning',
   'PUT /v1/operator/accounts/{userId}/accountant-provisioning',

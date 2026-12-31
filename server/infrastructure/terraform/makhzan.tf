@@ -52,3 +52,33 @@ resource "google_cloud_scheduler_job" "makhzan_sweep" {
 
   depends_on = [google_project_service.apis]
 }
+
+# MUT-2496 (ADR-822): apart from the sweep, so a slow file never holds up the requests. Until the operator turns a business on
+# it finds nothing to send.
+resource "google_cloud_scheduler_job" "makhzan_papers" {
+  count = local.makhzan_enabled ? 1 : 0
+
+  project          = var.project_id
+  name             = "mutaba3a-makhzan-papers${local.suffix}"
+  region           = var.region
+  description      = "Every 5 minutes: copies changed business papers to Makhzan, and erases there what was deleted here (MUT-2496)."
+  schedule         = "*/5 * * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "280s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 0
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/makhzan/papers"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}

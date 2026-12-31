@@ -108,6 +108,7 @@ import { CLAIM_CODE_MAX_ATTEMPTS } from '../auth/claim-code.js';
 import { prismaRecordsExport } from './prisma-records-export.js';
 import { prismaScans, RESCAN_AFTER_COPY } from './prisma-scans.js';
 import { prismaBusinessPapers } from './prisma-business-papers.js';
+import { oweErasures, prismaPaperCopies } from './prisma-paper-copies.js';
 import { prismaDocumentRequests } from './prisma-document-requests.js';
 import { prismaDocumentRequestBatches } from './prisma-document-request-batches.js';
 import { prismaRepeatSchedules, recordRepeatIssueTx } from './prisma-repeat.js';
@@ -8319,6 +8320,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly payrollHours = prismaPayrollHours(() => this.prisma);
   /** MUT-2012: business papers and their links. */
   readonly businessPapers = prismaBusinessPapers(() => this.prisma);
+  readonly paperCopies = prismaPaperCopies(() => this.prisma, auditRows);
   /** MUT-2398: document requests through Makhzan. */
   readonly documentRequests = prismaDocumentRequests(() => this.prisma);
   readonly documentRequestBatches = prismaDocumentRequestBatches(() => this.prisma);
@@ -9272,6 +9274,7 @@ export class PrismaLedgerStore implements LedgerStore {
         await tx.auditEvent.deleteMany({ where: { action: 'user.terms_accepted', actorId: userId } });
         const deleted = decision.deleteProfileIds;
         if (deleted.length > 0) {
+          await oweErasures(tx, deleted, at);
           // MUT-1738: the used step-up token ids of the profiles' integrations have no foreign key, so they go by their integration, before it.
           await tx.$executeRaw`DELETE FROM "step_up_jtis" WHERE "integrationId" IN (SELECT id FROM "integrations" WHERE "organizationId" = ANY(${deleted}::uuid[]))`;
           for (const table of PURGE_PROFILE_TABLES) await tx.$executeRawUnsafe(`DELETE FROM "${table}" WHERE "organizationId" = ANY($1::uuid[])`, deleted);

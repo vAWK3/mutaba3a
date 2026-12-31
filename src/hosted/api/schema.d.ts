@@ -69986,6 +69986,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/organizations/{organizationId}/paper-copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a business’s papers to Makhzan, or stop (MUT-2496, ADR-822)
+         * @description The switch `makhzan_paper_copies`, off for every business. On, each paper changed from now on is copied; what is there already is not queued. Off, nothing more is sent and nothing here changes; what is deleted here is still erased there. Audited. Additive since 1.684.0-mut2496.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorPaperCopiesRequest"];
+                };
+            };
+            responses: {
+                /** @description The switch as it now stands */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorPaperCopies"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator (or, on a decision, no review for this user) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/paper-copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many copies of business papers are behind in Makhzan (MUT-2496, ADR-822)
+         * @description Ids, counts and error codes only: never a paper’s kind, name or content. Every business that is on or has a copy. Additive since 1.684.0-mut2496.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description By business, and what deleted businesses still have there */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorPaperCopiesOverview"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator (or, on a decision, no review for this user) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/organizations/{organizationId}/integrations/{provider}": {
         parameters: {
             query?: never;
@@ -80234,6 +80372,63 @@ export interface paths {
                     };
                 };
                 /** @description Makhzan is not configured on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/makhzan/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy changed business papers to Makhzan, and erase there what was deleted here (Cloud Scheduler, every 5 minutes)
+         * @description MUT-2496 (ADR-822). Only papers that passed the malware scan, of businesses the operator switched on; erasing goes on whatever the switch says. What fails is tried again with longer gaps and never given up. Counts only. Additive since 1.684.0-mut2496.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What the run did */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MakhzanPapersRun"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Makhzan or the file storage is not configured on this server */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -116065,6 +116260,46 @@ export interface components {
         OperatorMoneyOwnerRequest: {
             enabled: boolean;
         };
+        OperatorPaperCopies: {
+            /** Format: uuid */
+            organizationId: string;
+            /**
+             * Format: date-time
+             * @description Null = off
+             */
+            onSince: string | null;
+        };
+        OperatorPaperCopiesRequest: {
+            enabled: boolean;
+        };
+        OperatorPaperCopiesOverview: {
+            businesses: {
+                /** Format: uuid */
+                organizationId: string;
+                on: boolean;
+                /** @description arrived + waiting + failed */
+                wanted: number;
+                arrived: number;
+                /** @description Not sent or not checked yet; goes by itself */
+                waiting: number;
+                /** @description Infected, or refused by Makhzan */
+                failed: number;
+                /** @description Deleted here, not yet confirmed there */
+                erasing: number;
+                /** @description How many wait or failed for each reason, by code */
+                codes: {
+                    [key: string]: number;
+                };
+            }[];
+            /** @description Deleted businesses’ files and requests not yet confirmed erased */
+            erasures: {
+                waiting: number;
+                /** @description How many wait or failed for each reason, by code */
+                codes: {
+                    [key: string]: number;
+                };
+            };
+        };
         OperatorConnectPartnerResponse: {
             integration: components["schemas"]["Integration"];
             /** @description False when this tenant was already connected (idempotent). */
@@ -118564,6 +118799,12 @@ export interface components {
             files: number;
             retried: number;
             failed: number;
+        };
+        MakhzanPapersRun: {
+            arrived: number;
+            waiting: number;
+            failed: number;
+            erased: number;
         };
         SmsDlrResponse: {
             /** @enum {boolean} */
