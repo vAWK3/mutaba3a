@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { SCOPES } from '../auth/scopes.js';
+import { sessionClaimKey } from '../idempotency.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ADMIN, accountantHarness, businessOf, idem, json, person, read, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
@@ -126,6 +128,66 @@ describe('MUT-709: a retry after a 5xx records the payment once (AC1)', () => {
   });
 });
 
+describe('MUT-2824: the same key with other details after a 5xx', () => {
+  const entry = (customerId: string, amount: string) => ({ kind: 'received', amount, currency: 'ILS', occurredOn: '2026-11-05', customerId });
+
+  it('is refused when the first attempt recorded the payment; the first details still find it', async () => {
+    const { h, store } = harnessFailingOn('income.received');
+    const w = await owner(h);
+    const key = idem();
+    const send = (amount: string) => h.app.request('/v1/income', json(entry(w.customerId, amount), { ...w.on, ...key }));
+    expect((await send('850.00')).status).toBe(500);
+    for (let n = 0; n < 2; n++) {
+      const changed = await send('950.00');
+      expect(changed.status).toBe(422);
+      expect((await read(changed)).error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+    }
+    const payments = await postedPayments(store, w.profileId);
+    expect(payments).toHaveLength(1);
+    expect(payments[0]).toMatchObject({ amountMinor: 85_000n });
+    const same = await send('850.00');
+    expect(same.status).toBe(201);
+    expect((await read(same)).id).toBe(payments[0]!.id);
+  });
+
+  it('settling: another amount is refused, and only the first settled', async () => {
+    const { h, store } = harnessFailingOn('payment.recorded');
+    const w = await owner(h);
+    const owed = await read(await h.app.request('/v1/income', json({ kind: 'owed', amount: '6000.00', currency: 'ILS', occurredOn: '2026-11-01', customerId: w.customerId }, { ...w.on, ...idem() })));
+    const key = idem();
+    const settle = (amount: string) => h.app.request(`/v1/receivables/${owed.id}/settle`, json({ amount }, { ...w.on, ...key }));
+    expect((await settle('1000.00')).status).toBe(500);
+    expect((await settle('2000.00')).status).toBe(422);
+    expect(await store.receivables.getById(w.profileId, owed.id)).toMatchObject({ paidMinor: 100_000n });
+  });
+
+  it('is saved when the first attempt recorded nothing', async () => {
+    const store = new MemoryLedgerStore();
+    const h = accountantHarness({ store });
+    const w = await owner(h);
+    const capture = store.payments.capture;
+    store.payments.capture = async () => { store.payments.capture = capture; throw new Error('the database is away'); };
+    const key = idem();
+    const send = (amount: string) => h.app.request('/v1/income', json(entry(w.customerId, amount), { ...w.on, ...key }));
+    expect((await send('850.00')).status).toBe(500);
+    expect((await send('950.00')).status).toBe(201);
+    expect(await postedPayments(store, w.profileId)).toMatchObject([{ amountMinor: 95_000n }]);
+  });
+
+  it('a payment stored under the key alone, before this rule, still answers its retry', async () => {
+    const { h, store } = harnessFailingOn('income.received');
+    const w = await owner(h);
+    const key = idem();
+    const send = () => h.app.request('/v1/income', json(entry(w.customerId, '850.00'), { ...w.on, ...key }));
+    expect((await send()).status).toBe(500);
+    const pays = (store as unknown as { pays: Map<string, { clientRequestKey: string }> }).pays;
+    const [row] = [...pays.values()];
+    row!.clientRequestKey = createHash('sha256').update(`${sessionClaimKey(w.p.userId, key['idempotency-key']!)}\npayment`).digest('hex');
+    expect((await send()).status).toBe(201);
+    expect(pays.size).toBe(1);
+  });
+});
+
 const ISSUER = { legalName: 'Nour Design Studio', vatId: '301234563', dealerType: 'LICENSED', city: 'Haifa', address: 'Main St 1', phone: '0501234567' };
 
 async function invoicingOwner(h: AccountantHarness): Promise<Awaited<ReturnType<typeof owner>> & { p: Person }> {
@@ -148,6 +210,27 @@ function linkedOnly(h: AccountantHarness, paymentId: string): void {
   const pays = (h.store as unknown as { pays: Map<string, { origin: string }> }).pays;
   pays.get(paymentId)!.origin = 'CAPTURE';
 }
+
+describe('MUT-2824: an invoice took the entry between the first attempt and its retry', () => {
+  for (const route of ['settle', 'settle-and-issue']) {
+    it(`${route}: the retry finds the payment recorded before, and records no second`, async () => {
+      const { h, store } = harnessFailingOn('payment.recorded');
+      const w = await invoicingOwner(h);
+      const owed = await read(await h.app.request('/v1/income', json({ kind: 'owed', amount: '6000.00', currency: 'ILS', occurredOn: '2026-11-01', customerId: w.customerId }, { ...w.on, ...idem() })));
+      const key = idem();
+      const send = (amount: string) => h.app.request(`/v1/receivables/${owed.id}/${route}`, json({ amount }, { ...w.on, ...key }));
+      expect((await send('1000.00')).status).toBe(500);
+      (store as unknown as { recs: Map<string, { origin: string }> }).recs.get(owed.id)!.origin = 'ISSUED_DOCUMENT';
+      expect((await send('2000.00')).status).toBe(422);
+      const retry = await send('1000.00');
+      expect(retry.status, await retry.clone().text()).toBe(201);
+      const payments = await postedPayments(store, w.profileId);
+      expect(payments).toHaveLength(1);
+      expect((await read(retry)).payment.id).toBe(payments[0]!.id);
+      expect(await store.receivables.getById(w.profileId, owed.id)).toMatchObject({ paidMinor: 100_000n });
+    });
+  }
+});
 
 const receiptFor = (h: AccountantHarness, w: { on: Record<string, string>; customerId: string }, paymentId: string, docType = 'RECEIPT') =>
   h.app.request(

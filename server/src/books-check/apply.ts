@@ -6,7 +6,7 @@ import { MAX_RECEIPTS_PER_EXPENSE } from '../expenses/compose.js';
 import { expenseVat, storedExpenseVat } from '../expenses/vat.js';
 import { matchedToStatement } from './compare.js';
 import { ownsProfile } from '../personal-profile.js';
-import { LockConflict, StateConflict } from '../repositories/memory.js';
+import { ForeignKeyViolation, LockConflict, StateConflict } from '../repositories/memory.js';
 import { SAME_PAYMENT_REASON } from '../repositories/ports.js';
 import type { BooksCheckFindingRecord, BooksCheckFixAllRecord, BooksCheckUndoStep, ExpenseRecord, LedgerStore, Organization, PaymentMethod, UpdateExpensePatch } from '../repositories/ports.js';
 import { otherRecordIds } from './engine.js';
@@ -115,7 +115,8 @@ async function joinPayments(ctx: ApplyContext, finding: BooksCheckFindingRecord)
   if (keep.payment.id !== ids[0]) throw stale();
   const join = await joins.payments.joinSame(ctx.organizationId, { keepId: keep.payment.id, keepVersion: keep.payment.version, dropId: drop.payment.id, dropVersion: drop.payment.version }, ctx.now).catch((err: unknown) => {
     if (err instanceof StateConflict) throw notJoinable(err.reason);
-    if (err instanceof LockConflict) throw stale();
+    // An invoice took what the other one pays since the reading above: read again, that one stays.
+    if (err instanceof LockConflict || err instanceof ForeignKeyViolation) throw stale();
     throw err;
   });
   if (!join) throw stale();

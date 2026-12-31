@@ -12,7 +12,7 @@ import { decodeBillCursor, decodeBillPaymentCursor, encodeBillCursor, encodeBill
 import { compareIsoDates, type IsoDate } from '../dates.js';
 import { ApiError } from '../errors.js';
 import { accountSummaries, resolvePaymentAccount } from '../payment-accounts/compose.js';
-import { idempotent, paymentRequestKey } from '../idempotency.js';
+import { assertSameRequest, idempotent, paymentRequestKey } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import { formatMoney, type Currency } from '../money.js';
 import type { AuditEventInput, BillFilter, BillPaymentView, BillRecord, JsonObject, LedgerStore, NewCheque, Organization, PaymentMethod } from '../repositories/ports.js';
@@ -459,8 +459,10 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { organization, user, now, today, requestId } = businessAuth(c);
       const body = c.req.valid('json');
       // MUT-709's rule: an earlier attempt that recorded and then failed (a 5xx releases the key) is answered as it was.
-      const clientRequestKey = paymentRequestKey(c);
-      const earlier = clientRequestKey ? await store.bills.findPaymentByClientRequestKey(organization.id, clientRequestKey) : null;
+      const request = paymentRequestKey(c);
+      const clientRequestKey = request?.value ?? null;
+      const earlier = request ? await store.bills.findPaymentByClientRequestKey(organization.id, { prefix: request.prefix }) : null;
+      assertSameRequest(request, earlier?.payment.clientRequestKey);
       if (earlier) {
         const all = body.cheques ? await siblingsOf(organization.id, earlier) : null;
         return c.json(all ? await recordedAll(organization.id, all) : await recorded(organization.id, earlier), 201);

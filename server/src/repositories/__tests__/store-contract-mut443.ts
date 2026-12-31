@@ -94,6 +94,32 @@ export function describeLedgerStoreMut443Contract(name: string, makeStore: () =>
       expect(await store.payments.getById(o.id, original.id)).toMatchObject({ status: 'REVERSED', reversalReasonCode: 'ENTERED_BY_MISTAKE' });
     });
 
+    it('MUT-2763: what stands for a payment is found down the chain, and a second replacement at the same moment is refused', async () => {
+      const store = await makeStore();
+      const { o, payment, correction } = await firm(store, [100_000n]);
+      const { payment: a } = await store.payments.create(payment(40_000n, []), at(10));
+      expect(await store.payments.findStandingReplacement(o.id, a.id)).toBeNull();
+      const { payment: b } = (await store.payments.correct(o.id, a.id, correction(a.version, 30_000n, []), at(20)))!;
+      const { payment: c } = (await store.payments.correct(o.id, b.id, correction(b.version, 20_000n, []), at(30)))!;
+      expect((await store.payments.findStandingReplacement(o.id, a.id))?.id).toBe(c.id);
+      const replaces = { ...payment(10_000n, []), replacesPaymentId: a.id };
+      const count = async () => (await store.payments.list(o.id, {}, { limit: 50, cursor: null })).items.length;
+      await conflict(store.payments.create(replaces, at(40), { onlyReplacement: true }), 'ALREADY_REPLACED');
+      expect(await count()).toBe(3);
+
+      await store.payments.reverse(o.id, c.id, 'Mistake', at(50));
+      expect(await store.payments.findStandingReplacement(o.id, a.id)).toBeNull();
+      const both = await Promise.allSettled([1, 2].map((n) => store.payments.create(replaces, at(60 + n), { onlyReplacement: true })));
+      expect(both.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+      expect(await count()).toBe(4);
+
+      // One that replaces a later payment of the same money: what stands is beside it, not below it.
+      const beside = { ...payment(10_000n, []), replacesPaymentId: b.id };
+      expect((await store.payments.findStandingReplacement(o.id, b.id))?.replacesPaymentId).toBe(a.id);
+      await conflict(store.payments.create(beside, at(70), { onlyReplacement: true }), 'ALREADY_REPLACED');
+      expect(await count()).toBe(4);
+    });
+
     it('a capacity failure writes nothing: the original stays POSTED with its allocations and version, and no number is used', async () => {
       const store = await makeStore();
       const { o, receivables: [a, b], payment, correction, receivable } = await firm(store, [100_000n, 50_000n]);

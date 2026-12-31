@@ -40,7 +40,7 @@ import {
   ApplyPaymentRequestSchema,
   ApplyPaymentResponseSchema,
 } from '../schemas.js';
-import { applyReceived, settleOwed, settleOwedBatch } from './receivables.js';
+import { applyReceived, settleOwed, settleOwedBatch, settledBefore } from './receivables.js';
 import { repeatDueOf, serializeRepeatDue, type RepeatDueItem } from './repeat-schedules.js';
 import { holdIsFor } from '../issuing/allocation-hold.js';
 import type { AllocationHoldRecord } from '../repositories/ports.js';
@@ -410,7 +410,8 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       const key = c.req.valid('header')['idempotency-key'];
       const receivable = await store.receivables.getById(organization.id, c.req.valid('param').receivableId);
       if (!receivable || receivable.deletedAt || (!isWorkableCharge(sessionAuth(c), receivable) && receivable.origin !== 'ISSUED_DOCUMENT')) throw new ApiError('NOT_FOUND', 'No such receivable');
-      if (receivable.origin === 'ISSUED_DOCUMENT') return payTaxInvoice(c, organization, receivable, settleBody, issue, key);
+      // MUT-2824: an invoice may have taken the entry since an earlier attempt paid it: that payment is the answer, never a second.
+      if (receivable.origin === 'ISSUED_DOCUMENT' && !(await settledBefore(store, c))) return payTaxInvoice(c, organization, receivable, settleBody, issue, key);
       const settled = await settleOwed(store, c, receivable, settleBody);
       const paymentId = settled.payment.id;
       // MUT-1957: every answer carries `next`, decided by the one rule (issuing/next-step.ts); `issue.status` stays for older clients.

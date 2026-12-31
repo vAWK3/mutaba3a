@@ -307,7 +307,7 @@ async function receivableOn(h: Harness, organizationId: string, customerId: stri
   );
   return (await h.store.agreements.postInstallment(organizationId, installments[0]!.id, { postingDate: '2026-10-01', dueDate: '2026-10-31', at: h.clock.now }))!.receivable;
 }
-const writesOf = (h: Harness) => h.calls.filter((c) => c.repo === 'payments' || (c.repo === 'receivables' && c.method === 'createAdjustment')).filter((c) => !['getById', 'list', 'listAllocations', 'findReplacedBy'].includes(c.method));
+const writesOf = (h: Harness) => h.calls.filter((c) => c.repo === 'payments' || (c.repo === 'receivables' && c.method === 'createAdjustment')).filter((c) => !['getById', 'list', 'listAllocations', 'findReplacedBy', 'findStandingReplacement'].includes(c.method));
 
 describe('POST /v1/income on a Malafat-fed profile (M) — MUT-61', () => {
   it('Received for a Malafat-linked client → 201; an unallocated payment, origin CAPTURE, its source and its person (AC 1)', async () => {

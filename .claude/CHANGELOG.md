@@ -1,3 +1,12 @@
+## 2026-12-31 - Money for a Malafat firm: the second reader's findings after the merge (MUT-2824, MUT-2763, MUT-2560)
+- Why: a request key used again with other details, more than a day later, was answered with the first payment; tax withheld on a corrected payment could be carried twice; joining two entries for one payment could fail with a 500.
+- Changed: a stored payment, bill, cheque or settlement keeps its request's fingerprint beside its key, and the same key with other details is refused (422 IDEMPOTENCY_KEY_REUSED). Rows written before this still answer a retry as they did.
+- Fixed: a payment already replaced is not replaced again (409 PREVIEW_STALE), so its withheld tax is carried once; of two entries for one payment, one that paid an invoiced entry counts as having a document and stays; an invoice issued while a payment is being corrected answers 409 HAS_DOCUMENT, not 500, also for payments Malafat recorded.
+- Fixed, after a second read: the withheld tax is carried once across the whole chain of corrections, side branches included; a retry of a settlement finds its first payment even when an invoice took the entry meanwhile, so nothing is recorded or issued twice; an entry an invoice took is never offered for a payment, and keeps its payment when the invoice arrives mid-correction or mid-join; a client with an Owed that has no matter can be paid from Malafat again (the preview and the save read different lists).
+- Fixed (MAL-1935): on a firm whose money MTB3A owns, a Malafat client or matter made from MTB3A's own (same id) links to it on every path, the import included, so a link that broke off no longer leaves a second customer.
+- Rollback: an older revision doesn't find keys stored by this one, so move all traffic at once.
+- No migration, no switch. Files: server/src/{idempotency,auth/{middleware,store-guard},books-check/{apply,payment-pairs},payments/{correct,document-guard},repositories/{ports,prisma,memory},routes/{payments,income,cheques,bills,receivables,documents-due,customers,projects,import},malafat/two-way}.ts; tests beside each.
+
 ## 2026-12-31 - A document's own numbers in Books check, first part (MUT-2764, ADR-824, contract 1.685.0-mut2764)
 
 - Order and payment confirmation numbers are read from printed text (he/ar/en) into the receipt's reading (`orderNumber`, `paymentNumber`); no migration.

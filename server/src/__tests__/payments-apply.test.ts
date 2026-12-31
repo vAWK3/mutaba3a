@@ -169,6 +169,8 @@ describe('apply received money: the money (MUT-1015)', () => {
     const body = { allocations: [{ receivableId: a.id, amount: '200.00' }] };
     expect((await w.apply(money.id, body, key)).status).toBe(500);
     expect(await w.payment(money.id)).toMatchObject({ unallocated: '800.00' });
+    // MUT-2824: other details under the same key are refused, and the key stays the first request's.
+    expect((await w.apply(money.id, { allocations: [{ receivableId: a.id, amount: '100.00' }] }, key)).status).toBe(422);
     const retry = await w.apply(money.id, body, key);
     expect(retry.status, await retry.clone().text()).toBe(200);
     const retried = await read(retry);

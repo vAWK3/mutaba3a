@@ -159,6 +159,64 @@ describe('asking whether the money is recorded already (MUT-2560)', () => {
   });
 });
 
+describe('an entry an invoice took keeps the payment it has (MUT-2763)', () => {
+  it('a payment Malafat recorded on it is refused at the preview and at the correction, and stays', async () => {
+    const w = await world('Partner', 'malafat');
+    const due = await w.installment();
+    const made = await w.must(await w.pay(w.as, [{ receivableId: due.id, amount: '400.00' }]), 201);
+    (w.h.store as unknown as { recs: Map<string, { origin: string }> }).recs.get(due.id)!.origin = 'ISSUED_DOCUMENT';
+    for (const allocations of [[], [{ receivableId: due.id, amount: '400.00' }]]) {
+      const body = { amount: '400.00', receivedOn: w.today, method: 'CASH', allocations };
+      const preview = await w.h.app.request(`/v1/payments/${made.id}/correct/preview`, json(body, w.as));
+      expect(preview.status).toBe(409);
+      expect((await read(preview)).error.details).toMatchObject({ reason: 'HAS_DOCUMENT', receivableId: due.id });
+      const corrected = await w.send(`/v1/payments/${made.id}/correct`, { ...body, previewToken: 'x'.repeat(64), reasonCode: 'ENTERED_BY_MISTAKE' });
+      expect(corrected.status).toBe(409);
+      expect((await read(corrected)).error.details).toMatchObject({ reason: 'HAS_DOCUMENT', receivableId: due.id });
+    }
+    expect(await w.must(await w.get(`/v1/payments/${made.id}`, w.key), 200)).toMatchObject({ status: 'POSTED', unallocated: '0.00' });
+  });
+
+  it('is never offered for another payment, and naming it is refused', async () => {
+    const w = await world('Partner', 'malafat');
+    const due = await w.installment();
+    (w.h.store as unknown as { recs: Map<string, { origin: string }> }).recs.get(due.id)!.origin = 'ISSUED_DOCUMENT';
+    const ask = (body: Record<string, unknown>) => w.h.app.request('/v1/allocations/preview', json({ customerId: w.customer.id, currency: 'ILS', amount: '400.00', ...body }, w.as));
+    expect(await w.must(await ask({ strategy: 'OLDEST_FIRST' }), 200)).toMatchObject({ eligible: [], allocations: [], unallocated: '400.00' });
+    const named = await ask({ allocations: [{ receivableId: due.id, amount: '400.00' }] });
+    expect(named.status).toBe(409);
+    expect((await read(named)).error.details).toMatchObject({ reason: 'HAS_DOCUMENT', receivableId: due.id });
+  });
+
+  it('taken while the correction was being saved, it keeps its payment', async () => {
+    const w = await world('Partner', 'malafat');
+    const due = await w.installment();
+    const made = await w.must(await w.pay(w.as, [{ receivableId: due.id, amount: '400.00' }]), 201);
+    const body = { amount: '400.00', receivedOn: w.today, method: 'CASH', allocations: [] };
+    const preview = await w.must(await w.h.app.request(`/v1/payments/${made.id}/correct/preview`, json(body, w.as)), 200);
+    const store = w.h.store;
+    const correct = store.payments.correct;
+    store.payments.correct = async (...args) => {
+      (store as unknown as { recs: Map<string, { origin: string }> }).recs.get(due.id)!.origin = 'ISSUED_DOCUMENT';
+      return correct(...args);
+    };
+    const res = await w.send(`/v1/payments/${made.id}/correct`, { ...body, previewToken: preview.previewToken, reasonCode: 'ENTERED_BY_MISTAKE' });
+    expect(res.status).toBe(409);
+    expect((await read(res)).error.details).toMatchObject({ reason: 'HAS_DOCUMENT', receivableId: due.id });
+    expect(await w.must(await w.get(`/v1/payments/${made.id}`, w.key), 200)).toMatchObject({ status: 'POSTED', unallocated: '0.00' });
+  });
+});
+
+describe('a client with an entry that has no matter (MUT-2824)', () => {
+  it('Malafat records a payment for them, and it is not offered that entry', async () => {
+    const w = await world('Partner', 'malafat');
+    await w.must(await w.send('/v1/income', { kind: 'owed', amount: '70.00', currency: 'ILS', occurredOn: w.today, customerId: w.customer.id }, w.partnerHeaders), 201);
+    const due = await w.installment();
+    await w.must(await w.pay(w.as, [{ receivableId: due.id, amount: '400.00' }]), 201);
+    expect(await charge(w, due.id)).toMatchObject({ outstanding: '600.00' });
+  });
+});
+
 describe('tax withheld at source, through Malafat (MUT-2763)', () => {
   const at = (w: MatrixWorld) => ({ customerId: w.customer.id, currency: 'ILS' });
   const record = async (w: MatrixWorld, body: Record<string, unknown> & { amount: string; allocations: unknown[] }) => {
@@ -206,6 +264,27 @@ describe('tax withheld at source, through Malafat (MUT-2763)', () => {
     const first = await w.must(await record(w, { amount: '250.00', allocations: [], replacesPaymentId: split }), 201);
     const second = await w.must(await record(w, { amount: '150.00', allocations: [], replacesPaymentId: split }), 201);
     expect([first.withheld, second.withheld]).toEqual(['20.00', '0.00']);
+
+    // Corrected since: what stands for it is a later payment, and it still carries the tax once.
+    const chain = await reversed();
+    const once = await w.must(await record(w, { amount: '250.00', allocations: [], replacesPaymentId: chain }), 201);
+    const corrected = (await correct(w, once.id, { amount: '250.00', receivedOn: w.today, method: 'BANK', allocations: [], notes: 'Certificate received' })).payment;
+    const rest = { amount: '150.00', allocations: [], replacesPaymentId: chain };
+    expect([corrected.withheld, (await w.must(await record(w, rest), 201)).withheld]).toEqual(['20.00', '0.00']);
+
+    // Reversed with nothing in its place: no payment carries it, so the next one does.
+    const undone = await reversed();
+    const gone = await w.must(await record(w, { amount: '250.00', allocations: [], replacesPaymentId: undone }), 201);
+    await w.must(await w.send(`/v1/payments/${gone.id}/reverse`, { reason: 'Mistake' }), 200);
+    expect((await w.must(await record(w, { ...rest, replacesPaymentId: undone }), 201)).withheld).toBe('20.00');
+
+    // Two branches of one chain: a replacement of the first, and a replacement of its replacement.
+    const root = await reversed();
+    const branch = await w.must(await record(w, { amount: '250.00', allocations: [], replacesPaymentId: root }), 201);
+    await w.must(await w.send(`/v1/payments/${branch.id}/reverse`, { reason: 'Mistake' }), 200);
+    const one = await w.must(await record(w, { ...rest, replacesPaymentId: root }), 201);
+    const two = await w.must(await record(w, { ...rest, replacesPaymentId: branch.id }), 201);
+    expect([one.withheld, two.withheld]).toEqual(['20.00', '0.00']);
 
     const abroad = { ...at(w), currency: 'USD', amount: '400.00', allocations: [] };
     const preview = await w.must(await w.h.app.request('/v1/allocations/preview', json(abroad, w.as)), 200);

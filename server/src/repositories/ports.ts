@@ -269,6 +269,9 @@ export interface AuditEventRecord extends AuditEventInput {
   createdAt: Date;
 }
 
+/** MUT-2824: a stored `clientRequestKey`, whole, or by the half that names the key and not the details (idempotency.ts). */
+export type RequestKeyMatch = string | { prefix: string };
+
 export type IdempotencyStatus = 'PENDING' | 'COMPLETED' | 'FAILED';
 
 export interface IdempotencyRecord {
@@ -2483,8 +2486,10 @@ export interface PaymentRepository {
   /**
    * Payment + allocations + receivable sums/status + number, one transaction.
    * Throws InsufficientCapacity when a receivable can no longer absorb its allocation (a race the preview token did not catch).
+   * MUT-2763: `onlyReplacement` refuses (StateConflict('payment', 'ALREADY_REPLACED'), nothing written) when another
+   * payment stands for `replacesPaymentId` already, read while holding it: two at once never both carry what it withheld.
    */
-  create(input: CreatePaymentInput, at: Date): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[] }>;
+  create(input: CreatePaymentInput, at: Date, options?: { onlyReplacement?: boolean }): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[] }>;
   /**
    * MUT-1443 (ADR-493): a bundle of cheques: several payments, each with its allocations and its cheque, in one
    * transaction, in the order given (each stamped 1 ms after the one before). All or nothing, with `create`'s throws.
@@ -2509,7 +2514,7 @@ export interface PaymentRepository {
    */
   allocate(organizationId: string, paymentId: string, allocations: AllocationInput[], at: Date, clientRequestKey?: string | null): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[] } | null>;
   /** MUT-1015 (ADR-373): the rows an earlier attempt of the same apply wrote (its `clientRequestKey`), oldest first. */
-  allocationsByRequestKey(organizationId: string, clientRequestKey: string): Promise<AllocationRecord[]>;
+  allocationsByRequestKey(organizationId: string, clientRequestKey: RequestKeyMatch): Promise<AllocationRecord[]>;
   /**
    * Undoes every allocation, zeroes allocated_minor, marks REVERSED. `changed` is false when it already was.
    * MUT-456: `allocationsUndone` is counted inside the reversal's transaction, and `auditFor`'s rows are written in it
@@ -2537,11 +2542,16 @@ export interface PaymentRepository {
    */
   listNotOnStatement(organizationId: string, range: NotOnStatementRange): Promise<PaymentNotOnStatement[]>;
   /** MUT-709: the payment an earlier attempt of the same request recorded (any status), if any. */
-  findByClientRequestKey(organizationId: string, clientRequestKey: string): Promise<PaymentRecord | null>;
+  findByClientRequestKey(organizationId: string, clientRequestKey: RequestKeyMatch): Promise<PaymentRecord | null>;
   /** MUT-2622: what a received entry is and who it came from. Null: no such posted payment on this profile. */
   describe(organizationId: string, paymentId: string, patch: { moneyKind?: string | null; payer?: string | null }, at: Date): Promise<PaymentRecord | null>;
   /** The POSTED payment that names this one as replacesPaymentId, if any. */
   findReplacedBy(organizationId: string, paymentId: string): Promise<PaymentRecord | null>;
+  /**
+   * MUT-2763: the POSTED payment that stands for this money now, wherever it is in the chain of corrections this one
+   * belongs to: above it, below it or beside it. Null when none does, so what it withheld is carried by no payment.
+   */
+  findStandingReplacement(organizationId: string, paymentId: string): Promise<PaymentRecord | null>;
   /**
    * MUT-61: a person's own Received — POSTED, origin CAPTURE, no allocations. Same numbering as create.
    * MUT-340: `postedCount` is the profile's POSTED payments (every origin) right after this one, counted in the same
@@ -11308,7 +11318,7 @@ export interface BillRepository {
    * A refusal writes nothing and uses no number.
    */
   recordPayment(input: RecordBillPaymentInput, at: Date, audit: (view: BillPaymentView) => AuditEventInput[]): Promise<RecordBillPaymentResult>;
-  findPaymentByClientRequestKey(organizationId: string, clientRequestKey: string): Promise<BillPaymentView | null>;
+  findPaymentByClientRequestKey(organizationId: string, clientRequestKey: RequestKeyMatch): Promise<BillPaymentView | null>;
   getPayment(organizationId: string, id: string): Promise<BillPaymentView | null>;
   listPayments(organizationId: string, filter: BillPaymentFilter, page: { limit: number; cursor: BillPaymentCursor | null }): Promise<{ items: BillPaymentView[]; nextCursor: BillPaymentCursor | null }>;
   /** Whole (B308-10): REVERSED, each bill loses that money, each posted expense soft-deleted. */

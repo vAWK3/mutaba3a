@@ -132,6 +132,8 @@ export type AppEnv = {
     barmajiyatDoor: BarmajiyatDoor;
     /** Moves the businesses a person owns to their Barmajiyat uid in the Team service, right after a link. Null = the reconciler does it alone. */
     moveOwnedTeams: MoveOwnedTeams | null;
+    /** MUT-2824: what the idempotent write's request says (idempotency.ts); absent on a route without the middleware. */
+    requestFingerprint?: string;
     /** Set by the If-Match middleware on PATCH routes. */
     expectedVersion: number;
     /** MUT-361: whether the lapse gate is enforced on this server (app-shell.ts, from BILLING_GATE). */
