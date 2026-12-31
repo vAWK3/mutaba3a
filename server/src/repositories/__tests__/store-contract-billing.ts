@@ -310,7 +310,7 @@ export function describeLedgerStoreBillingContract(name: string, makeStore: () =
       expect(await store.billing.pilotDocumentsAllowanceOf(user.id, at(11))).toBeNull();
     });
 
-    it('MAL-1943: a grant's end changes only from what the caller saw; a revoked grant's never', async () => {
+    it('MAL-1943: the end of a grant changes only from what the caller saw, and never on a revoked one', async () => {
       const store = await makeStore();
       const { user } = await store.users.create(userInput());
       const base = { organizationId: null, userId: user.id, tier: 'FIRM' as const, reason: 'x', grantedBy: 'admin', at: at(1), audit: [] };
