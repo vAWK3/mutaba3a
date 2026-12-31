@@ -158,3 +158,46 @@ describe('asking whether the money is recorded already (MUT-2560)', () => {
     expect((await w.must(await ask(w), 200)).items).toEqual([]);
   });
 });
+
+describe('tax withheld at source, through Malafat (MUT-2763)', () => {
+  const at = (w: MatrixWorld) => ({ customerId: w.customer.id, currency: 'ILS' });
+  const record = async (w: MatrixWorld, body: Record<string, unknown> & { amount: string; allocations: unknown[] }) => {
+    const { amount, allocations } = body;
+    const preview = await w.must(await w.h.app.request('/v1/allocations/preview', json({ ...at(w), amount, allocations }, w.as)), 200);
+    return w.send('/v1/payments', { ...at(w), receivedOn: w.today, method: 'BANK', ...body, previewToken: preview.previewToken });
+  };
+  const correct = async (w: MatrixWorld, id: string, body: Record<string, unknown>) => {
+    const preview = await w.must(await w.h.app.request(`/v1/payments/${id}/correct/preview`, json(body, w.as)), 200);
+    return w.must(await w.send(`/v1/payments/${id}/correct`, { ...body, previewToken: preview.previewToken, reasonCode: 'ENTERED_BY_MISTAKE' }), 200);
+  };
+
+  it('a payment settles the whole charge; correcting the notes keeps what was withheld, null removes it', async () => {
+    const w = await matrixWorld({ door: 'malafat', role: 'Partner', on: false, app: { withholdingTax: true } });
+    const due = await w.installment();
+    const allocations = [{ receivableId: due.id, amount: '1000.00' }];
+    const made = await w.must(await record(w, { amount: '1000.00', allocations, withholding: { percent: '5' } }), 201);
+    expect(made).toMatchObject({ amount: '1000.00', withheld: '50.00', withholdingPercent: '5' });
+    expect(await charge(w, due.id)).toMatchObject({ outstanding: '0.00' });
+
+    const terms = { amount: '1000.00', receivedOn: w.today, method: 'BANK', allocations };
+    const noted = (await correct(w, made.id, { ...terms, notes: 'Certificate received' })).payment;
+    expect(noted).toMatchObject({ notes: 'Certificate received', withheld: '50.00', withholdingPercent: '5' });
+    const removed = (await correct(w, noted.id, { ...terms, withholding: null })).payment;
+    expect(removed).toMatchObject({ amount: '1000.00', withheld: '0.00' });
+    expect(await charge(w, due.id)).toMatchObject({ outstanding: '0.00' });
+  });
+
+  it('a reversed payment recorded again keeps it when left out', async () => {
+    const w = await matrixWorld({ door: 'malafat', role: 'Partner', on: false, app: { withholdingTax: true } });
+    const made = await w.must(await record(w, { amount: '400.00', allocations: [], withholding: { amount: '20.00' } }), 201);
+    await w.must(await w.send(`/v1/payments/${made.id}/reverse`, { reason: 'Mistake' }), 200);
+    const again = await w.must(await record(w, { amount: '400.00', allocations: [], replacesPaymentId: made.id }), 201);
+    expect(again).toMatchObject({ withheld: '20.00' });
+  });
+
+  it('is refused while the feature is off', async () => {
+    const w = await world('Partner', 'malafat');
+    const res = await record(w, { amount: '400.00', allocations: [], withholding: { percent: '5' } });
+    expect((await read(res)).error.details.reason).toBe('WITHHOLDING_UNAVAILABLE');
+  });
+});

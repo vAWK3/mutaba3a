@@ -1,6 +1,7 @@
 ## 2026-12-31 - Tax withheld at source on a payment already recorded: server (MUT-2763, API 1.669.0)
 - Why: a payment recorded at what reached the bank could not be told afterwards that part of it was withheld.
 - Changed (API, additive): `withholding` on correct and its preview; left out it stays, null removes it, and an amount it no longer fits in is refused. New `PUT /v1/payments/{paymentId}/withholding` for a person, on a payment they may reverse: the whole amount and the withheld part, on the same entries. A payment with an issued receipt is refused (HAS_DOCUMENT).
+- `POST /v1/payments` takes `withholding` too, so Malafat can send it when recording (MAL-1906).
 - A corrected payment a person recorded keeps its files and the regular month it answers.
 - Nothing was being lost live: the live correct route takes only payments a connected app sent, and those carry no withholding.
 - Not built: the portal screens (Basel's pick: inbox mut-2763-1231194709). No migration. Files: server/src/{payments/correct,routes/payments,schemas,repositories/memory,repositories/prisma}.ts, __tests__/routes-withholding.test.ts.

@@ -314,10 +314,13 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const receipt = carriedReceiptNumber({ given: givenReceiptNumber, replaced });
       // MUT-1443: the cheque's details, saved with the payment in one write.
       const cheque = await chequeFromBody(c, store, organization.id, body.method, body.cheque, body.receivedOn, today);
+      // MUT-2763: a correction that leaves it out keeps what the reversed payment withheld.
+      await assertWithholdingOn(store, organization.id, c.get('withholdingTax'), body.withholding);
+      const withholding = carriedWithholding(body.withholding, replaced ?? { amountMinor: src.amountMinor, withheldMinor: 0n, withholdingRateBp: null }, src.amountMinor, (text) => parseAmount(text, src.currency, 'withholding.amount'));
       let created;
       try {
         created = await store.payments.create(
-          { organizationId: organization.id, customerId: src.customerId, projectId: null, currency: src.currency, amountMinor: src.amountMinor, receivedOn: body.receivedOn, method: body.method, reference: body.reference ?? null, receiptNumber: receipt.value, notes: body.notes ?? null, replacesPaymentId: body.replacesPaymentId ?? null, requestId: actor.requestId, createdByUserId: createdByOf(c), origin: 'INTEGRATION', captureSource: null, allocations: value.allocations, clientRequestKey, ...(paymentAccountId ? { paymentAccountId } : {}), ...(cheque ? { cheque } : {}) },
+          { organizationId: organization.id, customerId: src.customerId, projectId: null, currency: src.currency, amountMinor: src.amountMinor, receivedOn: body.receivedOn, method: body.method, reference: body.reference ?? null, receiptNumber: receipt.value, notes: body.notes ?? null, replacesPaymentId: body.replacesPaymentId ?? null, requestId: actor.requestId, createdByUserId: createdByOf(c), origin: 'INTEGRATION', captureSource: null, allocations: value.allocations, clientRequestKey, ...withholdingFields(withholding), ...(paymentAccountId ? { paymentAccountId } : {}), ...(cheque ? { cheque } : {}) },
           now,
         );
       } catch (err) {

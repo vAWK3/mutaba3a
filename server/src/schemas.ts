@@ -5753,6 +5753,9 @@ export const CreatePaymentRequestSchema = z
     previewToken: z.string().length(64),
     paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1472: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.337.0-mut1472.' }),
     cheque: chequeInput,
+    withholding: WithholdingInputSchema.nullable()
+      .optional()
+      .openapi({ description: 'MUT-2763: tax withheld at source, of `amount` (the whole payment, which is what the allocations settle). With replacesPaymentId, left out keeps what the replaced payment withheld and null removes it. Not in the preview. Since 1.669.0-mut2763.' }),
   })
   .openapi('CreatePaymentRequest');
 
