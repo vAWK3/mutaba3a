@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Logger } from './logger.js';
-import type { Currency } from './money.js';
+import { MORE_CURRENCIES_ON, type Currency } from './money.js';
 import type { FxDailyRateRecord, LedgerStore } from './repositories/ports.js';
 import { isPegged, isPriced, USD_PEGS } from './fx-rates.js';
 
@@ -72,7 +72,7 @@ function dayUrl(latestUrl: string, date: string): URL {
   url.pathname = url.pathname.replace(/\/latest\/?$/, `/${date}`);
   url.search = '';
   url.searchParams.set('base', 'EUR');
-  url.searchParams.set('symbols', 'USD,ILS,GBP');
+  url.searchParams.set('symbols', MORE_CURRENCIES_ON ? 'USD,ILS,GBP' : 'USD,ILS');
   return url;
 }
 
@@ -141,7 +141,8 @@ export async function storeMissingDays(deps: FxHistoryDeps, dates: readonly stri
   const counts = { stored: 0, missing: 0 };
   async function worker(): Promise<void> {
     for (let date = queue.shift(); date; date = queue.shift()) {
-      if ((await readStored(deps, date))?.gbp) continue;
+      const stored = await readStored(deps, date);
+      if (stored && (!MORE_CURRENCIES_ON || stored.gbp)) continue;
       const day = await fetchDay(deps, date);
       if (day?.publishedOn !== date) {
         counts.missing += 1;

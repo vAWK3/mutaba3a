@@ -2918,6 +2918,11 @@ components:
           type: boolean
         emailReceipts:
           type: boolean
+        newCurrencies:
+          type: boolean
+          enum:
+            - true
+          description: "MUT-2421: present only while MORE_CURRENCIES is on: GBP, EGP, LBP and KWD are accepted. Since 1.667.0-mut2421."
         booksCheck:
           type: boolean
         support:

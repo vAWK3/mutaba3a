@@ -97874,6 +97874,11 @@ export interface components {
             starterPlan: boolean;
             openSignup: boolean;
             emailReceipts?: boolean;
+            /**
+             * @description MUT-2421: present only while MORE_CURRENCIES is on: GBP, EGP, LBP and KWD are accepted. Since 1.667.0-mut2421.
+             * @enum {boolean}
+             */
+            newCurrencies?: true;
             booksCheck?: boolean;
             support: boolean;
             deviceSignupCaptcha: boolean;

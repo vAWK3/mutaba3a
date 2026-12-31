@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo, useState } from 'react';
 import { getLocale, useLanguage, useT } from '../../../lib/i18n';
-import { CURRENCY_NAME_KEYS, FAQ_CURRENCY_ID, faqFor, formatCurrencyList } from '../landingCopy';
+import { FAQ_CURRENCY_ID, faqCurrencyKeys, faqFor, formatCurrencyList } from '../landingCopy';
 import './FAQSection.css';
 
 const ChevronDownIcon = () => (
@@ -52,7 +52,7 @@ function FAQItem({ id, question, answer, isOpen, onToggle }: FAQItemProps) {
 }
 
 /** The answers follow signup (MUT-369), the free Starter plan (MUT-731) and the prices shown (MUT-365); see `faqFor`. */
-export function FAQSection({ signupUrl = null, starter = false, prices = false }: { signupUrl?: string | null; starter?: boolean; prices?: boolean }) {
+export function FAQSection({ signupUrl = null, starter = false, prices = false, newCurrencies = false }: { signupUrl?: string | null; starter?: boolean; prices?: boolean; newCurrencies?: boolean }) {
   const t = useT();
   const { language } = useLanguage();
   const baseId = useId();
@@ -64,7 +64,7 @@ export function FAQSection({ signupUrl = null, starter = false, prices = false }
 
   const items = useMemo(() => {
     const currencies = formatCurrencyList(
-      Object.values(CURRENCY_NAME_KEYS).map((key) => t(key)),
+      faqCurrencyKeys(newCurrencies).map((key) => t(key)),
       getLocale(language)
     );
     return faqFor({ signupOpen: Boolean(signupUrl), starter, prices }).map((item) => ({
@@ -72,7 +72,7 @@ export function FAQSection({ signupUrl = null, starter = false, prices = false }
       question: t(item.questionKey),
       answer: t(item.answerKey, item.id === FAQ_CURRENCY_ID ? { currencies } : undefined),
     }));
-  }, [t, language, signupUrl, starter, prices]);
+  }, [t, language, signupUrl, starter, prices, newCurrencies]);
 
   return (
     <section data-part="faq" aria-labelledby="faq-title" className="landing-section landing-faq">

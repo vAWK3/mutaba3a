@@ -3580,6 +3580,7 @@ export const SelfServiceDoorsSchema = z
     /** MUT-1072: receipts by email is open to every paid account (EMAIL_RECEIPTS_ALL_PAID); otherwise only to /v1/me's `email_receipts` feature. Additive since 1.260.0-mut1072. */
     emailReceipts: z.boolean().optional(),
     /** MUT-1064: the Books check is open to everyone (BOOKS_CHECK and BOOKS_CHECK_PUBLIC), so the website shows its block. Additive since 1.315.0-mut1064. */
+    newCurrencies: z.literal(true).optional().openapi({ description: 'MUT-2421: present only while MORE_CURRENCIES is on: GBP, EGP, LBP and KWD are accepted. Since 1.667.0-mut2421.' }),
     booksCheck: z.boolean().optional(),
     /** MUT-1467 (ADR-470): the support desk is on (SUPPORT_DESK_ENABLED), so signed-out people can ask for help; the portal shows its signed-out Ask only then. Additive since 1.334.0-mut1467. */
     support: z.boolean(),

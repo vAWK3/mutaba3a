@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { notesAmounts } from '../books-check/match.js';
 import { currenciesNamed, moneyIn } from '../bank-statements/tokens.js';
 import { convertToBase, crossRates, type EcbSnapshot } from '../fx-rates.js';
@@ -12,10 +12,18 @@ import { foldForMatch } from '../receipts/extract/normalize.js';
 import { CURRENCY_SIGNS, STATEMENT_LABELS } from '../statements/pdf/labels.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 
+// The switch is read when money.ts loads, so it is set before the imports above run.
+vi.hoisted(() => {
+  process.env.MORE_CURRENCIES = 'true';
+});
+afterAll(() => {
+  delete process.env.MORE_CURRENCIES;
+});
+
 const SNAPSHOT: EcbSnapshot = { rateDate: '2026-12-31', perEur: { USD: 1.25, ILS: 4, GBP: 0.8 } };
 const row = (text: string) => ({ text, folded: foldForMatch(text), conf: 0.9 }) as never;
 
-describe('MUT-2421: GBP, EGP, LBP, KWD money', () => {
+describe('MUT-2421, switch on: GBP, EGP, LBP, KWD money', () => {
   it('appends the four after the existing ones', () => {
     expect(SUPPORTED_CURRENCIES).toEqual(['ILS', 'USD', 'EUR', 'JOD', 'GBP', 'EGP', 'LBP', 'KWD']);
   });

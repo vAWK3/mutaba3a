@@ -195,19 +195,16 @@ describe('benchmark failure clusters', () => {
     expect(value(unlabelled, 'totalMinor')).toBe('8670');
   });
 
-  it('a receipt whose every amount has three decimals and that names no currency is in dinars (the guess stays JOD although KWD prints three too)', () => {
+  it('a receipt whose every amount has three decimals and that names no currency is in dinars (the one three-decimal currency the API takes)', () => {
     const s = read(receipt(['سامح مول', 'المجموع الفرعي 226.474', 'ضريبة القيمة المضافة %16 36.236', 'المجموع دينان 262.710', 'نقداً 270.000', 'الباقي 7.290']));
     expect(value(s, 'currency')).toBe('JOD');
     expect(value(s, 'totalMinor')).toBe('262710');
   });
 
   it('three decimals are not enough when the receipt names a currency the API does not take, or prints two-decimal amounts too', () => {
-    const bhd = read(receipt(['Shop', 'Subtotal 10.000', 'VAT 1.000', 'Total BHD 11.000']));
-    expect(value(bhd, 'currency')).toBeUndefined();
-    expect(value(bhd, 'totalMinor')).toBeUndefined();
     const kwd = read(receipt(['Shop', 'Subtotal 10.000', 'VAT 1.000', 'Total KWD 11.000']));
-    expect(value(kwd, 'currency')).toBe('KWD');
-    expect(value(kwd, 'totalMinor')).toBe('11000');
+    expect(value(kwd, 'currency')).toBeUndefined();
+    expect(value(kwd, 'totalMinor')).toBeUndefined();
     const mixed = read(receipt(['Shop', 'Coffee 2.50', 'Subtotal 10.000', 'VAT 1.000', 'Total 11.000']));
     expect(value(mixed, 'currency')).toBeUndefined();
   });

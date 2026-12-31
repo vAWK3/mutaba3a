@@ -55,7 +55,7 @@ describe('MUT-2018: fields from an iQR', () => {
   });
 
   it('an unsupported currency reads no money at all', () => {
-    expect(values(JSON.stringify({ provider: 'x', docnum: '1', name: 'Shop', cur: 'CHF', sum: '10.00', vat: '2.00' }))).toEqual({ vendorName: 'Shop', documentNumber: '1' });
+    expect(values(JSON.stringify({ provider: 'x', docnum: '1', name: 'Shop', cur: 'GBP', sum: '10.00', vat: '2.00' }))).toEqual({ vendorName: 'Shop', documentNumber: '1' });
   });
 });
 

@@ -1,4 +1,4 @@
-import { currencyExponent, type Currency } from '../../money.js';
+import { currencyExponent, MORE_CURRENCIES_ON, type Currency } from '../../money.js';
 import { decimalPlacesIn } from './amounts.js';
 import { keywords as wordSet, hasKeyword, type KeywordSet } from './keywords.js';
 import type { Row } from './types.js';
@@ -9,11 +9,16 @@ import type { Row } from './types.js';
  * The specific mark comes before the generic one it contains (دينار كويتي before دينار, E£ before £): each entry's marks
  * are taken out of the row before the next is looked for.
  */
-const SUPPORTED: ReadonlyArray<[Currency, readonly string[], KeywordSet]> = [
+type Marks = [Currency, readonly string[], KeywordSet];
+/** MUT-2421: read only while MORE_CURRENCIES is on. */
+const MORE: ReadonlyArray<Marks> = [
   ['KWD', ['د.ك'], wordSet('kwd', 'kd', 'دينار كويتي', 'דינר כוויתי')],
   ['EGP', ['E£', 'e£', 'ج.م'], wordSet('egp', 'جنيه مصري', 'לירה מצרית')],
   ['LBP', ['ل.ل'], wordSet('lbp', 'ليرة لبنانية', 'ليره لبنانيه', 'לירה לבנונית')],
   ['GBP', ['£'], wordSet('gbp', 'جنيه استرليني', 'جنيه إسترليني', 'לירה שטרלינג')],
+];
+const SUPPORTED: ReadonlyArray<Marks> = [
+  ...(MORE_CURRENCIES_ON ? MORE : []),
   ['ILS', ['₪'], wordSet('ils', 'nis', 'ש"ח', 'שח', /* MUT-632: "in shekels", with or without its quotes */ 'בש"ח', 'בשח', 'שקל', 'שקלים', 'شيكل', 'شيقل', 'ش.ج')],
   ['USD', ['$'], wordSet('usd', 'dollar', 'دولار', 'דולר')],
   ['EUR', ['€'], wordSet('eur', 'euro', 'יורו', 'يورو')],
@@ -22,8 +27,9 @@ const SUPPORTED: ReadonlyArray<[Currency, readonly string[], KeywordSet]> = [
 ];
 
 /** Currencies the API doesn't take: named on a receipt, they make the currency unknown rather than a wrong one. */
-const UNSUPPORTED: KeywordSet = wordSet('sar', 'aed', 'qar', 'bhd', 'omr', 'ر.س', 'ريال', 'درهم', /* MUT-2421: bare, it is several countries' pound */ 'جنيه');
-const UNSUPPORTED_SYMBOLS = ['د.إ'];
+// Bare `جنيه` is several countries' pound, so it stays unknown either way (MUT-2421).
+const UNSUPPORTED: KeywordSet = wordSet('sar', 'aed', 'qar', 'bhd', 'omr', ...(MORE_CURRENCIES_ON ? [] : ['kwd', 'gbp', 'egp']), 'ر.س', 'ريال', 'درهم', 'جنيه');
+const UNSUPPORTED_SYMBOLS = MORE_CURRENCIES_ON ? ['د.إ'] : ['£', 'د.إ'];
 
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -58,6 +64,7 @@ const UNSUPPORTED_CODES: ReadonlyArray<[string, KeywordSet, readonly string[]]> 
   ['QAR', wordSet('qar'), []],
   ['BHD', wordSet('bhd'), []],
   ['OMR', wordSet('omr'), []],
+  ...(MORE_CURRENCIES_ON ? [] : ([['KWD', wordSet('kwd'), []], ['GBP', wordSet('gbp'), ['£']], ['EGP', wordSet('egp'), []]] satisfies Array<[string, KeywordSet, readonly string[]]>)),
 ];
 
 export interface UnsupportedCurrencyReading {

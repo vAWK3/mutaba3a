@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
-import { SUPPORTED_CURRENCIES } from '../../server/src/money';
+import { ALL_CURRENCIES } from '../../server/src/money';
 
 /**
  * MUT-153 / ADR-090: `docs/analytics/events.json` is the only list of what the landing page,
@@ -1489,7 +1489,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   });
 
   it('lists exactly the currencies the hosted API accepts, so every guard reads them from the contract', () => {
-    expect([...(contract.currencies as string[])].sort()).toEqual([...SUPPORTED_CURRENCIES].sort());
+    expect([...(contract.currencies as string[])].sort()).toEqual([...ALL_CURRENCIES].sort());
   });
 });
 

@@ -118,7 +118,7 @@ describe('POST /v1/income in a currency this server does not support (MUT-388)',
   it.each([
     ['AED, removed by MUT-388', { amount: '1250.50', currency: 'AED' }],
     ['BHD, removed by MUT-388', { amount: '12.345', currency: 'BHD' }],
-    ['CHF, which is not supported', { amount: '1.00', currency: 'CHF' }],
+    ['KWD, which is not supported', { amount: '1.000', currency: 'KWD' }],
   ])('refuses %s with 422 VALIDATION_FAILED', async (_label, over) => {
     const { create } = await setup();
     const res = await create({ ...BASE_RECEIVED, ...over });

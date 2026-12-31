@@ -54,7 +54,7 @@ describe('Edit pane (MUT-183)', () => {
     const { user, api } = portal(`/p/${STUDIO}/profiles/${STUDIO}`, { [`PATCH /v1/profiles/${STUDIO}`]: () => saved({ ...studio, defaultCurrency: 'JOD' }) });
     const dialog = await findProfilePage();
     const currencySelect = within(dialog).getByRole('combobox', { name: 'Currency' });
-    expect(within(currencySelect).getAllByRole('option').map((o) => o.textContent)).toEqual(['USD', 'ILS', 'EUR', 'JOD', 'GBP', 'EGP', 'LBP', 'KWD']);
+    expect(within(currencySelect).getAllByRole('option').map((o) => o.textContent)).toEqual(['USD', 'ILS', 'EUR', 'JOD']);
     await user.selectOptions(currencySelect, 'JOD');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(patches(api.calls)).toHaveLength(1));

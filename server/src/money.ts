@@ -15,8 +15,19 @@
  * five and MUT-388 (ADR-166) took them out again. MUT-2421 added GBP (ECB priced) and EGP, LBP and KWD, which have no
  * rate here (fx-rates.ts `UNPRICED_CURRENCIES`): their records are kept and totalled per currency, never converted.
  */
-export const SUPPORTED_CURRENCIES = ['ILS', 'USD', 'EUR', 'JOD', 'GBP', 'EGP', 'LBP', 'KWD'] as const;
-export type Currency = (typeof SUPPORTED_CURRENCIES)[number];
+/** Every code the server knows, whatever the switch says. */
+export const ALL_CURRENCIES = ['ILS', 'USD', 'EUR', 'JOD', 'GBP', 'EGP', 'LBP', 'KWD'] as const;
+export type Currency = (typeof ALL_CURRENCIES)[number];
+
+/**
+ * MUT-2421 (MORE_CURRENCIES, Terraform `more_currencies`; off unless exactly "true"): whether GBP, EGP, LBP and KWD
+ * exist here. Read once, when this module loads (env/bootstrap.js runs first), so every schema and list built from
+ * SUPPORTED_CURRENCIES is the live one while it is off. Phone builds without MUT-2820 must be gone first.
+ */
+export const MORE_CURRENCIES_ON = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.MORE_CURRENCIES === 'true';
+
+/** The accepted ones. Typed as all eight so tables keyed by Currency stay complete whatever the switch says. */
+export const SUPPORTED_CURRENCIES = (MORE_CURRENCIES_ON ? ALL_CURRENCIES : ALL_CURRENCIES.slice(0, 4)) as unknown as typeof ALL_CURRENCIES;
 
 const EXPONENT: Record<Currency, number> = { ILS: 2, USD: 2, EUR: 2, JOD: 3, GBP: 2, EGP: 2, LBP: 2, KWD: 3 };
 
@@ -46,7 +57,8 @@ export function currencyExponent(currency: Currency): number {
 
 /** The decimals of a stored code, supported or retired; 2 for one this server never knew. Display and reading only. */
 export function exponentOfCode(code: string): number {
-  return (isSupportedCurrency(code) ? EXPONENT[code] : RETIRED_EXPONENT[code]) ?? 2;
+  // Whatever the switch says: a row written while it was on keeps its amount.
+  return (EXPONENT as Readonly<Record<string, number>>)[code] ?? RETIRED_EXPONENT[code] ?? 2;
 }
 
 export interface Money {

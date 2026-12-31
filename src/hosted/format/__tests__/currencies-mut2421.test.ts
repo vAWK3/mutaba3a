@@ -1,11 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { currencyExponent, formatAmount, parseAmountInput } from '../../../lib/utils';
 import { currencyOptionLabel, priceDecimalsOf, priceTooPrecise } from '../../data/documentCurrency';
-import { HOSTED_CURRENCIES, minorToDecimal } from '../currencies';
+import { HOSTED_CURRENCIES, minorToDecimal, setServerCurrencies } from '../currencies';
+import { faqCurrencyKeys } from '../../../pages/landing/landingCopy';
+import { fetchDoors } from '../../../pages/landing/signupDoor';
 
 describe('MUT-2421: GBP, EGP, LBP, KWD on the portal', () => {
-  it('offers them after the existing ones', () => {
-    expect(HOSTED_CURRENCIES).toEqual(['USD', 'ILS', 'EUR', 'JOD', 'GBP', 'EGP', 'LBP', 'KWD']);
+  it('offers what the server accepts: the live four until it lists more', () => {
+    const live = ['USD', 'ILS', 'EUR', 'JOD'];
+    expect(HOSTED_CURRENCIES).toEqual(live);
+    setServerCurrencies(['ILS', 'USD', 'EUR', 'JOD', 'GBP', 'EGP', 'LBP', 'KWD']);
+    expect(HOSTED_CURRENCIES).toEqual([...live, 'GBP', 'EGP', 'LBP', 'KWD']);
+    setServerCurrencies(['ILS', 'USD', 'EUR', 'JOD']);
+    expect(HOSTED_CURRENCIES).toEqual(live);
+    setServerCurrencies(undefined);
+    expect(HOSTED_CURRENCIES).toEqual(live);
+  });
+
+  it('names them on the website only when the server says so', async () => {
+    expect(faqCurrencyKeys(false)).toEqual(['USD', 'ILS', 'EUR', 'JOD'].map((c) => `landing.currency.${c}`));
+    expect(faqCurrencyKeys(true)).toHaveLength(8);
+    const doors = (body: object) => fetchDoors('https://portal.test', async () => Response.json(body));
+    expect(await doors({ signup: true })).not.toHaveProperty('newCurrencies');
+    expect(await doors({ newCurrencies: true })).toMatchObject({ newCurrencies: true });
   });
 
   it('gives the Kuwaiti dinar three decimals', () => {

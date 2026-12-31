@@ -17,7 +17,7 @@ describe('asksCurrencies', () => {
 
 describe('offeredCurrencies', () => {
   it('offers everything while never asked', () => {
-    expect(offeredCurrencies(profile([]))).toEqual(['USD', 'ILS', 'EUR', 'JOD', 'GBP', 'EGP', 'LBP', 'KWD']);
+    expect(offeredCurrencies(profile([]))).toEqual(['USD', 'ILS', 'EUR', 'JOD']);
   });
 
   it('offers the chosen ones, keeping the one already on a record', () => {

@@ -97,7 +97,7 @@ describe('conversions page URL state (MUT-194)', () => {
 
   it('keeps a JOD currency filter (D7, TD-117)', () => {
     expect(parseConversionsPage({ currency: 'JOD' })).toEqual({ currency: 'JOD' });
-    expect(parseConversionsPage({ currency: 'CHF' })).toEqual({});
+    expect(parseConversionsPage({ currency: 'GBP' })).toEqual({});
   });
 
   it('drops a Gulf currency filter: MUT-388 removed them', () => {
@@ -189,7 +189,7 @@ describe('expense groups URL state (MUT-268)', () => {
   it('keeps the detail page\'s currency, category (uuid or none) and drawers', () => {
     expect(parseGroupDetail({ currency: 'JOD', category: R, editGroup: '1', addToGroup: true })).toEqual({ currency: 'JOD', category: R, editGroup: true, addToGroup: true });
     expect(parseGroupDetail({ category: 'none' })).toEqual({ category: 'none' });
-    expect(parseGroupDetail({ currency: 'CHF', category: 'rent' })).toEqual({});
+    expect(parseGroupDetail({ currency: 'GBP', category: 'rent' })).toEqual({});
   });
 });
 

@@ -95,12 +95,12 @@ describe('currency support', () => {
     expect(currencyExponent('EUR')).toBe(2);
   });
 
-  it('supports ILS, USD, EUR, JOD and the four of MUT-2421; the Gulf five of MUT-388 stay out', () => {
-    expect([...SUPPORTED_CURRENCIES]).toEqual(['ILS', 'USD', 'EUR', 'JOD', 'GBP', 'EGP', 'LBP', 'KWD']);
-    expect(Object.fromEntries(SUPPORTED_CURRENCIES.map((c) => [c, currencyExponent(c)]))).toEqual({ ILS: 2, USD: 2, EUR: 2, JOD: 3, GBP: 2, EGP: 2, LBP: 2, KWD: 3 });
+  it('supports ILS, USD, EUR and JOD only: MUT-388 removed the Gulf five MUT-280 had appended', () => {
+    expect([...SUPPORTED_CURRENCIES]).toEqual(['ILS', 'USD', 'EUR', 'JOD']);
+    expect(Object.fromEntries(SUPPORTED_CURRENCIES.map((c) => [c, currencyExponent(c)]))).toEqual({ ILS: 2, USD: 2, EUR: 2, JOD: 3 });
   });
 
-  it.each(['CHF', 'TRY', 'aed', '', 'AED', 'SAR', 'QAR', 'BHD', 'OMR'])('does not support %j', (code) => {
+  it.each(['KWD', 'GBP', 'aed', '', 'AED', 'SAR', 'QAR', 'BHD', 'OMR'])('does not support %j', (code) => {
     expect(isSupportedCurrency(code)).toBe(false);
   });
 });

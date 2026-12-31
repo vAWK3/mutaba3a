@@ -94,7 +94,7 @@ describe('planImport', () => {
       [
         { entityType: 'CUSTOMER', externalId: 'c1', name: 'Acme' },
         { entityType: 'CUSTOMER', externalId: 'c1', name: 'Acme again' },
-        { entityType: 'PROJECT', externalId: 'p1', name: 'Case', currency: 'CHF', customerExternalId: 'c1' },
+        { entityType: 'PROJECT', externalId: 'p1', name: 'Case', currency: 'GBP', customerExternalId: 'c1' },
         { entityType: 'PROJECT', externalId: 'c1', name: 'Same id as a customer is fine', currency: 'ILS', customerExternalId: 'c1' },
       ],
       state(),
@@ -105,12 +105,12 @@ describe('planImport', () => {
     expect(plan[3]).toMatchObject({ action: 'create' });
   });
 
-  it('refuses a project in a removed Gulf currency (MUT-388) as it refuses CHF', () => {
+  it('refuses a project in a removed Gulf currency (MUT-388) as it refuses KWD', () => {
     const plan = planImport(
       [
         { entityType: 'CUSTOMER', externalId: 'c1', name: 'Acme' },
         { entityType: 'PROJECT', externalId: 'p1', name: 'Dubai case', currency: 'AED', customerExternalId: 'c1' },
-        { entityType: 'PROJECT', externalId: 'p2', name: 'Swiss case', currency: 'CHF', customerExternalId: 'c1' },
+        { entityType: 'PROJECT', externalId: 'p2', name: 'Kuwait case', currency: 'KWD', customerExternalId: 'c1' },
       ],
       state(),
     );

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ApiError } from './errors.js';
 import type { Logger } from './logger.js';
-import { currencyExponent, SUPPORTED_CURRENCIES, type Currency } from './money.js';
+import { MORE_CURRENCIES_ON, currencyExponent, SUPPORTED_CURRENCIES, type Currency } from './money.js';
 
 /**
  * Reference exchange rates for display (MUT-228, ADR-087).
@@ -140,7 +140,7 @@ export class FrankfurterSource implements FxRateSource {
   async latest(): Promise<EcbSnapshot> {
     const url = new URL(this.options.url);
     url.searchParams.set('base', 'EUR');
-    url.searchParams.set('symbols', 'USD,ILS,GBP');
+    url.searchParams.set('symbols', MORE_CURRENCIES_ON ? 'USD,ILS,GBP' : 'USD,ILS');
     const doFetch = this.options.fetch ?? fetch;
     // A redirect is a failure, not rates to accept: the provider moved or its domain changed hands.
     const res = await doFetch(url, { headers: { accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(this.options.timeoutMs) });

@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { Bill, CreateBillRequest, Currency, UpdateBillRequest } from '../../api/client';
 import { canonicalAmount, defaultDueDate } from '../../data/billRules';
-import { HOSTED_CURRENCIES } from '../../format/currencies';
+import { ALL_CURRENCIES, HOSTED_CURRENCIES } from '../../format/currencies';
 import { basisPointsToPercent, percentToBasisPoints, VAT_TREATMENTS } from '../../lib/expenseVat';
 import { VAT_RATE_INVALID, VAT_RATE_REQUIRED, vatInputOf } from '../expenseForm/useHostedExpenseForm';
 
@@ -16,7 +16,7 @@ import { VAT_RATE_INVALID, VAT_RATE_REQUIRED, vatInputOf } from '../expenseForm/
 export const billFormSchema = z
   .object({
     vendor: z.string().trim().min(1, 'hosted.bills.errors.vendorRequired'),
-    currency: z.enum(HOSTED_CURRENCIES),
+    currency: z.enum(ALL_CURRENCIES),
     amount: z.string().trim().min(1, 'hosted.bills.errors.amountRequired'),
     vatTreatment: z.union([z.literal(''), z.enum(VAT_TREATMENTS)]),
     vatRate: z.string(),

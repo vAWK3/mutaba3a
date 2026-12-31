@@ -1,4 +1,4 @@
-import { exponentOfCode } from '../money.js';
+import { exponentOfCode, MORE_CURRENCIES_ON } from '../money.js';
 import { daysBetween, type IsoDate } from '../dates.js';
 import { MIN_VENDOR_KEY_FOR_PARTIAL } from '../expenses/similarity.js';
 import { registrationKey, scoreVendorName, vendorNameKey } from '../vendors/keys.js';
@@ -39,7 +39,7 @@ export function normalizeDocumentNumber(raw: string | null | undefined): string 
 }
 
 const SYMBOL: Readonly<Record<string, string>> = { $: 'USD', '€': 'EUR', '£': 'GBP' };
-const CODE = '(USD|EUR|GBP|JOD|ILS|EGP|LBP|KWD|\\$|€|£)';
+const CODE = MORE_CURRENCIES_ON ? '(USD|EUR|GBP|JOD|ILS|EGP|LBP|KWD|\\$|€|£)' : '(USD|EUR|GBP|JOD|ILS|\\$|€|£)';
 const NUMBER = '(\\d+(?:[.,]\\d{1,3})?)';
 const CODE_FIRST = new RegExp(`${CODE}\\s?${NUMBER}`, 'giu');
 const NUMBER_FIRST = new RegExp(`${NUMBER}\\s?${CODE}`, 'giu');

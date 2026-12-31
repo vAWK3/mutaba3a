@@ -16,15 +16,13 @@ import { SUPPORTED_CURRENCIES } from '../money.js';
 
 /** MUT-228 (ADR-087): reference rates for display, proxied from the ECB via Frankfurter. */
 
-const SNAPSHOT: EcbSnapshot = { rateDate: '2026-10-15', perEur: { USD: 1.1208, ILS: 3.4769, GBP: 0.86 } };
-/** MUT-2421: EGP, LBP and KWD have no rate, so no row. */
-const PRICED = SUPPORTED_CURRENCIES.filter((c) => c !== 'EGP' && c !== 'LBP' && c !== 'KWD');
+const SNAPSHOT: EcbSnapshot = { rateDate: '2026-10-15', perEur: { USD: 1.1208, ILS: 3.4769 } };
 const rateOf = (rates: ReturnType<typeof crossRates>, currency: string) => rates.find((r) => r.currency === currency)!;
 
 describe('crossRates', () => {
-  it.each(PRICED)('base %s: every priced currency in order, the base itself at 1', (base) => {
+  it.each(SUPPORTED_CURRENCIES)('base %s: every supported currency in order, the base itself at 1', (base) => {
     const rates = crossRates(SNAPSHOT, base);
-    expect(rates.map((r) => r.currency)).toEqual(PRICED);
+    expect(rates.map((r) => r.currency)).toEqual([...SUPPORTED_CURRENCIES]);
     expect(rateOf(rates, base)).toEqual({ currency: base, rate: 1, derived: false });
   });
 
@@ -53,13 +51,12 @@ describe('crossRates', () => {
     USD: 1,
     EUR: 1 / SNAPSHOT.perEur.USD,
     ILS: SNAPSHOT.perEur.ILS / SNAPSHOT.perEur.USD,
-    GBP: SNAPSHOT.perEur.GBP! / SNAPSHOT.perEur.USD,
     ...PEGS,
   };
   const round6 = (n: number) => Number(n.toFixed(6));
 
-  it('prices every pair through USD: rate = perUsd[to] / perUsd[from] (5 × 5)', () => {
-    for (const base of PRICED) {
+  it('prices every pair through USD: rate = perUsd[to] / perUsd[from] (4 × 4)', () => {
+    for (const base of SUPPORTED_CURRENCIES) {
       for (const { currency, rate } of crossRates(SNAPSHOT, base)) {
         expect(rate, `${base}→${currency}`).toBe(base === currency ? 1 : round6(perUsd[currency]! / perUsd[base]!));
       }
@@ -67,12 +64,12 @@ describe('crossRates', () => {
   });
 
   it('marks a rate derived when either side of the pair is pegged, never base→base', () => {
-    for (const base of PRICED) {
+    for (const base of SUPPORTED_CURRENCIES) {
       for (const { currency, derived } of crossRates(SNAPSHOT, base)) {
         expect(derived, `${base}→${currency}`).toBe(base !== currency && (base in PEGS || currency in PEGS));
       }
     }
-    expect(crossRates(SNAPSHOT, 'JOD').filter((r) => r.derived)).toHaveLength(4);
+    expect(crossRates(SNAPSHOT, 'JOD').filter((r) => r.derived)).toHaveLength(3);
     expect(crossRates(SNAPSHOT, 'USD').filter((r) => r.derived).map((r) => r.currency)).toEqual(['JOD']);
   });
 
@@ -100,7 +97,7 @@ describe('FrankfurterSource', () => {
     }) as typeof fetch;
     return { fetch: fake, calls };
   };
-  const OK = { amount: 1, base: 'EUR', date: '2026-10-15', rates: { GBP: 0.86, ILS: 3.4769, USD: 1.1208 } };
+  const OK = { amount: 1, base: 'EUR', date: '2026-10-15', rates: { ILS: 3.4769, USD: 1.1208 } };
 
   it('asks for USD and ILS against the euro and reads the snapshot', async () => {
     const f = answering(200, OK);
@@ -108,7 +105,7 @@ describe('FrankfurterSource', () => {
     const asked = new URL(f.calls[0]!);
     expect(asked.origin + asked.pathname).toBe(URL_);
     expect(asked.searchParams.get('base')).toBe('EUR');
-    expect(asked.searchParams.get('symbols')).toBe('USD,ILS,GBP');
+    expect(asked.searchParams.get('symbols')).toBe('USD,ILS');
   });
 
   it('refuses a non-2xx answer', async () => {

@@ -54,7 +54,7 @@ describe('schema.org Order (MUT-1074 AC10)', () => {
   it('reads nothing it was not told: no markup is null, no price leaves the total empty, an odd currency is named, not converted', () => {
     expect(readSchemaOrder('<p>hello</p>')).toBeNull();
     expect(readSchemaOrder(ld({ ...ORDER, totalPaymentDue: undefined }))).toMatchObject({ multiOrder: false, orderRef: 'A-1001' });
-    expect(readSchemaOrder(ld({ ...ORDER, totalPaymentDue: { price: '10', priceCurrency: 'CHF' } }))).toMatchObject({ unsupportedCurrency: 'CHF' });
+    expect(readSchemaOrder(ld({ ...ORDER, totalPaymentDue: { price: '10', priceCurrency: 'GBP' } }))).toMatchObject({ unsupportedCurrency: 'GBP' });
     expect(readSchemaOrder(ld({ ...ORDER, totalPaymentDue: { price: '10.999', priceCurrency: 'USD' } }))?.totalMinor).toBeUndefined();
   });
 

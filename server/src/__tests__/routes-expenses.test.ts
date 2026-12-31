@@ -233,17 +233,6 @@ describe('POST /v1/expenses', () => {
     expect((await create({ amount: '0.3851', currency: 'JOD' })).status).toBe(422);
   });
 
-  it('records each MUT-2421 currency at its own decimals, LBP in the billions', async () => {
-    const { create } = await setup();
-    for (const [amount, currency] of [['12.50', 'GBP'], ['300.00', 'EGP'], ['4500000000.00', 'LBP'], ['1.234', 'KWD']]) {
-      const res = await create({ amount, currency });
-      expect(res.status).toBe(201);
-      expect(await read(res)).toMatchObject({ amount, currency });
-    }
-    expect((await create({ amount: '1.2345', currency: 'KWD' })).status).toBe(422);
-    expect((await create({ amount: '1.234', currency: 'LBP' })).status).toBe(422);
-  });
-
   it('refuses an OMR expense: MUT-388 removed the Gulf currencies', async () => {
     const { create } = await setup();
     expect((await create({ amount: '0.385', currency: 'OMR' })).status).toBe(422);
@@ -251,7 +240,7 @@ describe('POST /v1/expenses', () => {
 
   it('refuses an unsupported currency at the schema', async () => {
     const { create } = await setup();
-    const res = await create({ currency: 'CHF' });
+    const res = await create({ currency: 'GBP' });
     expect(res.status).toBe(422);
     expect((await read(res)).error.code).toBe('VALIDATION_FAILED');
   });

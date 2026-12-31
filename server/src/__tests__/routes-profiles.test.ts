@@ -128,7 +128,7 @@ describe('POST /v1/profiles', () => {
     ['an empty name', { ...STUDIO, name: '   ' }],
     ['a name past 80 characters', { ...STUDIO, name: 'x'.repeat(81) }],
     ['an unknown type', { ...STUDIO, type: 'FIRM' }],
-    ['an unsupported currency', { ...STUDIO, defaultCurrency: 'CHF' }],
+    ['an unsupported currency', { ...STUDIO, defaultCurrency: 'GBP' }],
     ['a zone that is not IANA', { ...STUDIO, timezone: 'Jerusalem' }],
     ['an unknown field', { ...STUDIO, writerOfRecord: 'MALAFAT' }],
     ['a missing type', { name: 'X', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }],
