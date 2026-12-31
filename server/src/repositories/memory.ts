@@ -2370,7 +2370,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const live = [...this.exps.values()].filter((e) => e.organizationId === organizationId && !e.deletedAt);
       return periods.map(({ startDate, endDate }) => {
         const inside = live.filter((e) => e.occurredOn >= startDate && e.occurredOn <= endDate);
-        return { expenses: inside.length, withReceipt: inside.filter((e) => filed.has(e.id)).length };
+        return { expenses: inside.length, withReceipt: inside.filter((e) => filed.has(e.id)).length, waived: inside.filter((e) => e.receiptWaived && !filed.has(e.id)).length };
       });
     },
     expenseEntryCounts: async (userId, organizationIds, since) => {
@@ -6258,6 +6258,7 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
         .slice(0, limit)
         .map((c) => ({ ...c })),
+    namesOf: async (organizationId, ids) => new Map(ids.flatMap((id) => { const c = this.custs.get(id); return c && c.organizationId === organizationId ? [[id, c.name] as const] : []; })),
     withoutTaxId: async (organizationId) => {
       const found = [...this.custs.values()]
         .filter((c) => c.organizationId === organizationId && c.status === 'ACTIVE' && !isWalkInSalesCustomer(organizationId, c.id) && !c.taxId)
@@ -8036,6 +8037,21 @@ export class MemoryLedgerStore implements LedgerStore {
       const rows = this.needsReceiptRows(organizationId).filter((e) => this.needsReceiptMonthOf(e) === month);
       for (const e of rows) Object.assign(e, { receiptWaived: true, version: e.version + 1, updatedAt: at });
       return rows.map((e) => e.id).sort();
+    },
+    waiveReceipts: async (organizationId, ids, at) => {
+      const wanted = [...new Set(ids)];
+      const live = (id: string) => {
+        const e = this.exps.get(id);
+        return e && e.organizationId === organizationId && !e.deletedAt ? e : null;
+      };
+      const unknown = wanted.find((id) => !live(id));
+      if (unknown) return { kind: 'not_found', id: unknown };
+      const open = wanted.map((id) => live(id)!).filter((e) => !e.receiptWaived);
+      const listed = new Set(this.needsReceiptRows(organizationId).map((e) => e.id));
+      const unlisted = open.find((e) => !listed.has(e.id));
+      if (unlisted) return { kind: 'not_listed', id: unlisted.id };
+      for (const e of open) Object.assign(e, { receiptWaived: true, version: e.version + 1, updatedAt: at });
+      return { kind: 'done', ids: open.map((e) => e.id).sort() };
     },
     unwaiveReceipts: async (organizationId, ids, at) => {
       const changed: string[] = [];

@@ -1424,6 +1424,8 @@ export interface CustomerRepository {
   findByName(organizationId: string, name: string): Promise<CustomerRecord | null>;
   /** MUT-2163: the newest `limit` ACTIVE customers by `(createdAt desc, id desc)` (the business Home's recent customers). */
   listRecent(organizationId: string, limit: number): Promise<CustomerRecord[]>;
+  /** MUT-2767: the names of these customers of the profile, archived ones too, in one read; an id that isn't the profile's is absent. */
+  namesOf(organizationId: string, ids: readonly string[]): Promise<Map<string, string>>;
   /**
    * MUT-2414: the profile's ACTIVE customers with no tax ID (null or empty, as the serializer's `noTaxId`): how many,
    * and the first by name then id (the business Home's card).
@@ -7339,6 +7341,8 @@ export interface VendorFiling {
   vendorKey: string;
 }
 
+export type WaiveReceiptsResult = { kind: 'done'; ids: string[] } | { kind: 'not_found'; id: string } | { kind: 'not_listed'; id: string };
+
 export interface ExpenseRepository {
   /**
    * MUT-2409: `cheque` is the checked cheque it was paid with, written in the same transaction (ISSUED, with the row's
@@ -7414,6 +7418,12 @@ export interface ExpenseRepository {
    * personal profile). No month-close check: like the single mark it changes no money.
    */
   waiveNeedsReceiptMonth(organizationId: string, month: string, at: Date): Promise<string[]>;
+  /**
+   * MUT-2767: marks these expenses "No receipt" (at most 500), all or nothing, in one transaction, each version + 1.
+   * `done` names the ones it marked (one already marked is left alone). An id that is not a live expense of the profile
+   * is `not_found`, one Needs receipt does not list is `not_listed`; both name the first such id and change nothing.
+   */
+  waiveReceipts(organizationId: string, ids: readonly string[], at: Date): Promise<WaiveReceiptsResult>;
   /** MUT-1651 (D6): clears "No receipt" on the live expenses of `ids` that carry it (at most 500), each version + 1. Returns the ids it changed. */
   unwaiveReceipts(organizationId: string, ids: readonly string[], at: Date): Promise<string[]>;
   /**
@@ -10790,6 +10800,8 @@ export interface ReminderPeriodCounts {
   expenses: number;
   /** Of those, the ones with at least one receipt filed to them. */
   withReceipt: number;
+  /** MUT-2767: of those, the ones with no receipt that the business marked Without receipt: not missing. */
+  waived: number;
 }
 
 /**

@@ -181,6 +181,30 @@ export function describeLedgerStoreDocumentFirstContract(name: string, makeStore
       expect(await store.expenses.unwaiveReceipts(p.businessId, [a.id], plus(10))).toEqual([]);
     });
 
+    it('MUT-2767: chosen expenses are marked all or nothing; a marked one is no longer missing from its period, and a refusal names its id', async () => {
+      const store = await makeStore();
+      const p = await profiles(store);
+      const a = await store.expenses.create(input(p.businessId, p.userId, { occurredOn: '2033-01-02' }), plus(0));
+      const b = await store.expenses.create(input(p.businessId, p.userId, { occurredOn: '2033-01-03' }), plus(1));
+      const receipted = await store.expenses.create(input(p.businessId, p.userId, { occurredOn: '2033-01-04' }), plus(2));
+      await readyReceipt(store, p.businessId, p.userId, receipted.id);
+      const foreign = await store.expenses.create(input(p.otherId, p.userId, { occurredOn: '2033-01-04' }), plus(3));
+      const january = async () => (await store.reminders.periodCounts(p.businessId, [{ startDate: '2033-01-01', endDate: '2033-01-31' }]))[0];
+      expect(await january()).toEqual({ expenses: 3, withReceipt: 1, waived: 0 });
+
+      expect(await store.expenses.waiveReceipts(p.businessId, [a.id, foreign.id], plus(4))).toEqual({ kind: 'not_found', id: foreign.id });
+      expect(await store.expenses.waiveReceipts(p.businessId, [a.id, receipted.id], plus(5))).toEqual({ kind: 'not_listed', id: receipted.id });
+      expect((await store.expenses.getById(p.businessId, a.id))!).toMatchObject({ version: a.version });
+
+      expect(await store.expenses.waiveReceipts(p.businessId, [a.id, a.id, b.id], plus(6))).toEqual({ kind: 'done', ids: [a.id, b.id].sort() });
+      expect((await store.expenses.getById(p.businessId, a.id))!).toMatchObject({ receiptWaived: true, version: a.version + 1 });
+      expect(await store.expenses.waiveReceipts(p.businessId, [a.id, b.id], plus(7))).toEqual({ kind: 'done', ids: [] });
+      expect(await january()).toEqual({ expenses: 3, withReceipt: 1, waived: 2 });
+      // A receipt that came later counts as one, never twice.
+      await readyReceipt(store, p.businessId, p.userId, a.id);
+      expect(await january()).toEqual({ expenses: 3, withReceipt: 2, waived: 1 });
+    });
+
     it('D7, D8: the Without receipt bucket sums per currency (never across), largest category first, uncategorised last; business, live, not rejected, no receipt', async () => {
       const store = await makeStore();
       const p = await profiles(store);
