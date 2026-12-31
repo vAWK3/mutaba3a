@@ -8187,6 +8187,8 @@ export interface ReceiptSuggestion {
   paymentDate?: SuggestedField<string> | undefined;
   /** MUT-1576: read as a bank transfer confirmation: its name is the payee. */
   transfer?: boolean | undefined;
+  /** MUT-1576: rejected, cancelled, future-dated or money received: the AI fills no payee, amount or date. */
+  transferNotSpent?: boolean | undefined;
 }
 
 /** MUT-255: what approval wrote into the expense, kept on the receipt for the edit-rate figure. Money as minor units in a decimal string. */

@@ -119,6 +119,7 @@ export function readReceipt(input: ExtractInput, options: ExtractOptions): Recei
     const asRead: ReceiptSuggestion = {
       readerVersion: options.readerVersion,
       transfer: true,
+      ...(blank ? { transferNotSpent: true } : {}),
       date: on ? field(on.iso, TRANSFER_RULE, on.conf) : undefined,
       vendorName: taken && payee ? field(payee.value, TRANSFER_RULE, payee.conf) : undefined,
       totalMinor: taken && amount ? field(amount.minor.toString(), TRANSFER_RULE, amount.conf) : undefined,

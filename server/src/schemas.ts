@@ -6711,7 +6711,8 @@ export const ReceiptSuggestionSchema = z
     paidWith: suggestedField(PaidWithSchema).optional().openapi({ description: 'MUT-1792: how the document says it was paid (CARD, CASH, BANK, CHEQUE), from its payments table or a card slip row. Since 1.406.0-mut1792.' }),
     cardTail: suggestedField(z.string().regex(/^\d{4}$/)).optional().openapi({ description: "MUT-1792: the card's last four digits as the payments table prints them. Never a longer number. Since 1.406.0-mut1792." }),
     paymentDate: suggestedField(IsoDateSchema).optional().openapi({ description: 'MUT-1792: the charge date from the payments table. Not the document date; a client shows it and does not file it. Since 1.406.0-mut1792.' }),
-    transfer: z.boolean().optional().openapi({ description: 'MUT-1576: read as a bank transfer confirmation: `vendorName` is the payee. Since 1.676.0-mut1576.' }),
+    transfer: z.boolean().optional().openapi({ description: 'MUT-1576: read as a bank transfer confirmation: `vendorName` is the payee. Since 1.682.0-mut1576.' }),
+    transferNotSpent: z.boolean().optional().openapi({ description: 'MUT-1576: a transfer that is no spending (rejected, cancelled, future-dated or money received). Since 1.682.0-mut1576.' }),
   })
   .openapi('ReceiptSuggestion');
 

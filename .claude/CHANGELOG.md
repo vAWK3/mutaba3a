@@ -1,5 +1,5 @@
 ## 2026-12-31 - A bank transfer confirmation is read as who was paid, how much and when (MUT-1576)
-- Added (server, 1.676.0-mut1576, additive): `receipts/extract/transfer.ts` (he/ar/en); `suggested.transfer`; a transfer keeps no account, ID or document number and takes no layout fingerprint; rejected, cancelled, future-dated and money received fill no payee or amount. Books check R5 offers the one Salaries expense of that amount from that month or the one before.
+- Added (server, 1.682.0-mut1576, additive): `receipts/extract/transfer.ts` (he/ar/en); `suggested.transfer`; a transfer keeps no account, ID or document number and takes no layout fingerprint; rejected, cancelled, future-dated and money received fill no payee or amount, and the AI fills no payee, amount or date on them (`suggested.transferNotSpent`, no paid call). Books check R5 offers the one Salaries expense of that amount from that month or the one before.
 - Portal: the review says Payee instead of Supplier.
 - Not done: the phone's label; the reference number (waits for MUT-2764); no receipt bench run.
 
