@@ -7303,6 +7303,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const input: CreatePaymentInput = { ...replacement, ...(payment.moneyKind ? { moneyKind: payment.moneyKind } : {}), ...(payment.payer ? { payer: payment.payer } : {}), replacesPaymentId: paymentId };
       this.assertPaymentRefs(input);
       this.assertCapacity(organizationId, input.allocations, this.releasedBy(paymentId));
+      if (input.allocations.some((a) => this.recs.get(a.receivableId)?.origin === 'ISSUED_DOCUMENT')) throw new ForeignKeyViolation('payment_allocations.receivableId');
       this.assertOpenMonths(organizationId, [payment.receivedOn, input.receivedOn]);
       this.reverseNow(payment, reason, reasonCode, at);
       const created = this.insertPayment(input, new Date(at.getTime() + 1));
@@ -7443,7 +7444,7 @@ export class MemoryLedgerStore implements LedgerStore {
       // Something else paid the entry since: the other payment can't pay it again.
       for (const a of theirs) {
         const r = this.recs.get(a.receivableId);
-        if (!r || a.amountMinor > r.grossMinor - r.paidMinor - r.creditedMinor - r.writtenOffMinor + (freed.get(a.receivableId) ?? 0n)) return 'stale';
+        if (!r || a.amountMinor > outstanding(r) + (freed.get(a.receivableId) ?? 0n)) return 'stale';
       }
       for (const a of moved) {
         const r = this.recs.get(a.receivableId)!;

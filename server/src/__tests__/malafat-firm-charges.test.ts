@@ -195,6 +195,24 @@ describe('tax withheld at source, through Malafat (MUT-2763)', () => {
     expect(again).toMatchObject({ withheld: '20.00' });
   });
 
+  it('is counted once when two payments replace the reversed one, and never in another currency', async () => {
+    const w = await matrixWorld({ door: 'malafat', role: 'Partner', on: false, app: { withholdingTax: true } });
+    const reversed = async () => {
+      const made = await w.must(await record(w, { amount: '400.00', allocations: [], withholding: { amount: '20.00' } }), 201);
+      await w.must(await w.send(`/v1/payments/${made.id}/reverse`, { reason: 'Mistake' }), 200);
+      return made.id as string;
+    };
+    const split = await reversed();
+    const first = await w.must(await record(w, { amount: '250.00', allocations: [], replacesPaymentId: split }), 201);
+    const second = await w.must(await record(w, { amount: '150.00', allocations: [], replacesPaymentId: split }), 201);
+    expect([first.withheld, second.withheld]).toEqual(['20.00', '0.00']);
+
+    const abroad = { ...at(w), currency: 'USD', amount: '400.00', allocations: [] };
+    const preview = await w.must(await w.h.app.request('/v1/allocations/preview', json(abroad, w.as)), 200);
+    const usd = await w.must(await w.send('/v1/payments', { ...abroad, receivedOn: w.today, method: 'BANK', replacesPaymentId: await reversed(), previewToken: preview.previewToken }), 201);
+    expect(usd).toMatchObject({ currency: 'USD', withheld: '0.00' });
+  });
+
   it('is refused while the feature is off', async () => {
     const w = await world('Partner', 'malafat');
     const res = await record(w, { amount: '400.00', allocations: [], withholding: { percent: '5' } });

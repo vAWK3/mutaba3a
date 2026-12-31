@@ -18,13 +18,14 @@ const MTHOOL = { 'x-service-token': 'mthool-service-token-with-at-least-32-chars
 const MALAFAT = { 'x-service-token': 'malafat-service-token-with-at-least-32-chars' };
 const COMPANY_NO = '515251312';
 
-async function h(options: { on?: boolean } = {}) {
+async function h(options: { on?: boolean; core?: boolean } = {}) {
   return delegatedHarness({
     app: {
       clientIdentity: { vault: VAULT },
       ...(options.on === false ? {} : { oneBusinessIdentity: true }),
       malafatFirmIssuing: true,
       invoicingForAll: true,
+      ...(options.core ? { invoicingJurisdictions: ['IL', 'CORE'] } : {}),
       identityVerifier: partnerPersonVerifier,
       partnerServiceTokens: { MTHOOL: MTHOOL['x-service-token'], MALAFAT: MALAFAT['x-service-token'] },
     },
@@ -274,7 +275,7 @@ describe('the business’s country (MUT-2438)', () => {
   });
 
   it('is locked after the first document, before the address is touched', async () => {
-    const t = await h();
+    const t = await h({ core: true });
     const { firm, conn } = await firmWithPartner(t);
     expect((await patch(t, firm, bearer(conn.access_token), { country: 'IL', address: ADDRESS })).status).toBe(200);
     t.store.billingDetails.save = async () => ({ kind: 'country_locked' }) as never;

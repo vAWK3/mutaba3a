@@ -205,13 +205,24 @@ describe('tax withheld set on a payment already recorded (MUT-2763)', () => {
     expect((await read(res)).payment).toMatchObject({ amount: '1000.00', withheld: '50.00', unallocated: '400.00', allocations: [{ receivableId: owed.id, amount: '600.00' }] });
   });
 
+  it('is refused, with nothing changed, once an invoice was issued for what the payment paid', async () => {
+    const h = accountantHarness({ withholdingTax: true });
+    const w = await world(h);
+    const { owed, payment } = await settled(h, w, '1180.00', { method: 'BANK' });
+    await invoiceFor(h, w, owed.id, w.nour.id, '1180.00');
+    const now = await read(await h.app.request(`/v1/payments/${payment.id}`, { headers: w.on }));
+    const res = await set(h, w, now, { withholding: { percent: '5' } });
+    expect([res.status, await reasonOf(res)]).toEqual([409, 'HAS_DOCUMENT']);
+    expect(await read(await h.app.request(`/v1/payments/${payment.id}`, { headers: w.on }))).toMatchObject({ status: 'POSTED', withheld: '0.00', version: now.version });
+  });
+
   it('is not the profile’s accountant’s to set', async () => {
     const h = accountantHarness({ withholdingTax: true });
     const w = await world(h);
     const { payment } = await settled(h, w, '2000.00', { method: 'BANK' });
     const accountant = await shared(h, w.owner, w.profileId);
     const res = await set(h, { ...w, on: accountant.on(w.profileId) }, payment, { withholding: { percent: '5' } });
-    expect(res.status).toBeGreaterThanOrEqual(403);
+    expect(res.status).toBe(403);
     expect(await withheldTotal(h, w)).toEqual([]);
   });
 

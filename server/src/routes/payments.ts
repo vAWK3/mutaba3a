@@ -21,7 +21,7 @@ import { lookalikesOf, recordedIn, type MoneyIn } from '../payments/lookalike.js
 import { assertCorrectable, captureCorrectable, carriedWithholding, composeCorrection, paymentNotPosted, sameEntries, sameWithholding, type CorrectionBody } from '../payments/correct.js';
 import { withholdingFields } from '../issuing/withholding.js';
 import { assertWithholdingOn } from '../jurisdictions/offered.js';
-import { assertNoMoneyDocument } from '../payments/document-guard.js';
+import { assertNoInvoicedEntry, assertNoMoneyDocument } from '../payments/document-guard.js';
 import { allocationSnapshot, paymentPreviewToken } from '../payments/preview-token.js';
 import { carriedReceiptNumber, normalizeReceiptNumber } from '../payments/receipt-number.js';
 import { verifyPreviewToken } from '../preview-token.js';
@@ -288,12 +288,16 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const givenReceiptNumber = body.receiptNumber === undefined ? undefined : receiptNumberOf(body.receiptNumber);
       let replacedOn: IsoDate | null = null;
       let replaced: PaymentRecord | null = null;
+      let withheldBefore: PaymentRecord | null = null;
       if (body.replacesPaymentId) {
         replaced = await store.payments.getById(organization.id, body.replacesPaymentId);
         if (!replaced || replaced.status !== 'REVERSED') throw validationError('REPLACES_NOT_REVERSED', 'replacesPaymentId must name a REVERSED payment', { field: 'replacesPaymentId' });
         if (replaced.customerId !== body.customerId) throw validationError('REPLACES_CUSTOMER_MISMATCH', 'The replaced payment belongs to another customer', { field: 'replacesPaymentId' });
         // Only the first replacement keeps the exemption below: it is the one correction, not a standing licence.
-        if (!(await store.payments.findReplacedBy(organization.id, replaced.id))) replacedOn = replaced.receivedOn;
+        if (!(await store.payments.findReplacedBy(organization.id, replaced.id))) {
+          replacedOn = replaced.receivedOn;
+          if (replaced.currency === body.currency) withheldBefore = replaced;
+        }
       }
       // MUT-227 floor. A correction (reverse, then record with replacesPaymentId) may keep the reversed payment's own
       // date, or move it later, even below the floor: the reversal has already committed, and refusing the second
@@ -314,9 +318,9 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const receipt = carriedReceiptNumber({ given: givenReceiptNumber, replaced });
       // MUT-1443: the cheque's details, saved with the payment in one write.
       const cheque = await chequeFromBody(c, store, organization.id, body.method, body.cheque, body.receivedOn, today);
-      // MUT-2763: a correction that leaves it out keeps what the reversed payment withheld.
+      // MUT-2763: a correction that leaves it out keeps what the reversed payment withheld: once, and in its own currency.
       await assertWithholdingOn(store, organization.id, c.get('withholdingTax'), body.withholding);
-      const withholding = carriedWithholding(body.withholding, replaced ?? { amountMinor: src.amountMinor, withheldMinor: 0n, withholdingRateBp: null }, src.amountMinor, (text) => parseAmount(text, src.currency, 'withholding.amount'));
+      const withholding = carriedWithholding(body.withholding, withheldBefore ?? { amountMinor: src.amountMinor, withheldMinor: 0n, withholdingRateBp: null }, src.amountMinor, (text) => parseAmount(text, src.currency, 'withholding.amount'));
       let created;
       try {
         created = await store.payments.create(
@@ -811,6 +815,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (payment.origin !== 'CAPTURE') throw new ApiError('NOT_FOUND', 'No such payment');
       const released = (await store.payments.listAllocations(organization.id, payment.id)).map((a) => ({ receivableId: a.receivableId, amountMinor: a.amountMinor }));
       const entries = await store.receivables.getByIds(organization.id, [...new Set(released.map((a) => a.receivableId))]);
+      assertNoInvoicedEntry(entries);
       if (!byRole && entries.some((r) => r.origin !== 'ADJUSTMENT')) throw new ApiError('NOT_FOUND', 'No such payment');
       if (payment.status !== 'POSTED') throw await paymentNotPosted(store, organization.id, payment);
       if (payment.version !== c.get('expectedVersion')) throw versionMismatch(payment.version);

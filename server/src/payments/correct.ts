@@ -8,7 +8,7 @@ import { eligibleFor, releaseAllocations, resultingBalances, suggestAllocations,
 import { allocationFailure } from './allocation-error.js';
 import { paymentCorrectTokenParts } from './preview-token.js';
 import { carriedReceiptNumber } from './receipt-number.js';
-import { assertNoMoneyDocument } from './document-guard.js';
+import { assertNoInvoicedEntry, assertNoMoneyDocument } from './document-guard.js';
 import { withholdingFromBody, withholdingInvalid, type Withholding, type WithholdingBody } from '../issuing/withholding.js';
 
 /**
@@ -72,6 +72,10 @@ export async function assertCorrectable(store: LedgerStore, organizationId: stri
   if (payment.status !== 'POSTED') throw await paymentNotPosted(store, organizationId, payment);
   // MUT-709: a correction reverses the original, so never one an issued receipt or invoice-receipt stands on.
   await assertNoMoneyDocument(store, organizationId, payment.id);
+  if (payment.origin === 'CAPTURE') {
+    const paid = await store.payments.listAllocations(organizationId, payment.id);
+    assertNoInvoicedEntry(await store.receivables.getByIds(organizationId, [...new Set(paid.map((a) => a.receivableId))]));
+  }
 }
 
 /** 409 PAYMENT_NOT_POSTED, with where the money went, so a caller that lost the response can recover under any key (R3). */

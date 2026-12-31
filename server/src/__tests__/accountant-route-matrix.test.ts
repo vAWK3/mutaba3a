@@ -145,6 +145,8 @@ const ALLOWED_GETS = [
   // MUT-1795: the VAT at risk on the client's Needs receipt (read, as Needs receipt).
   'GET /v1/expenses/vat-at-risk',
   'GET /v1/payments',
+  // MUT-2560: which payment already recorded this may be; the same rows as GET /v1/payments.
+  'GET /v1/payments/lookalikes',
   // MUT-314: the period download's mint, tagged expenses/payments/attachments:read (no list edit: D7).
   'GET /v1/period-downloads/documents-job',
   'GET /v1/period-downloads/ticket',
