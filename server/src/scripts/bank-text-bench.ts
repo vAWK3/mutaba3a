@@ -105,7 +105,7 @@ const emptyContext = (candidates: SuggestContext['candidates']): SuggestContext 
 
 async function answer(c: Case, at: number) {
   const history = historyOf([], c.charges);
-  const row = { page: 1, rowKey: `r${at}`, date: c.date, description: c.text, amountMinor: (-c.amountMinor).toString(), currency: 'ILS' as const, original: null, installment: null };
+  const row = { page: 1, rowKey: `r${at}`, date: c.date, description: c.text, amountMinor: (-c.amountMinor).toString(), currency: 'ILS' as const, original: null, installment: null, category: null, balanceMinor: null };
   const reading: StatementReading = { kind: c.cardTail ? 'card' : 'bank', accountTail: c.cardTail, statementDate: null, currency: 'ILS', transactions: [row], unreadable: [], undecided: [], checks: [] };
   const profiles = WRITABLE.slice(1).map((id) => ({
     id,

@@ -473,7 +473,7 @@ describe('find_similar_expenses by the document’s own numbers (MUT-2764)', () 
     await filed(h, stranger, stranger.personalId, { amount: '74.00', vendor: 'Static Sites' }, { documentNumber: field('47820') });
     const firm = await memberOnlyProfile(h, p);
     await h.store.expenses
-      .create({ organizationId: firm, occurredOn: '2026-10-20', amountMinor: 7400n, currency: 'ILS', title: null, vendor: 'Static Sites', categoryId: null, customerId: null, projectId: null, notes: null, createdByUserId: p.userId }, new Date())
+      .create({ organizationId: firm, occurredOn: '2026-10-20', amountMinor: 7400n, currency: 'ILS', title: null, vendor: 'Static Sites', categoryId: null, customerId: null, projectId: null, notes: null, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null, createdByUserId: p.userId }, new Date())
       .then(async (e) => {
         const paper = await h.store.expenseReceipts.create({ organizationId: firm, expenseId: e.id, filename: 'r.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2026-10-20', uploadedByUserId: p.userId, requestId: 'req', suggested: { readerVersion: 't', documentNumber: field('47820') } }, new Date());
         await h.store.expenseReceipts.complete(firm, paper.id, new Date());
