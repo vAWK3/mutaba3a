@@ -1,3 +1,9 @@
+## 2026-12-31 - GBP, EGP, LBP and KWD (MUT-2421, ADR-816)
+- Why: only ILS, USD, EUR and JOD were supported; a UK company could not keep its books in its own currency.
+- Changed: the four join the server list and the portal pickers. KWD has 3 decimals. GBP is priced by the ECB; EGP, LBP and KWD have no rate and are never converted. Receipt and bank-statement reading, statements, documents, ledger posting and the analytics contract (2.309.0) follow. API 1.667.0-mut2421. Fixed money columns on invoice and statement PDFs widen for amounts past 12 characters. No migration.
+- Order: the phone needs the four codes first (installed builds skip or fail on them, ADR-816). One `make release server` (the portal ships inside it), then the website.
+- Files: server/src/{money,fx-rates,fx-history}.ts, general-ledger/fx.ts, receipts/extract/currency.ts, bank-statements/tokens.ts, statements/pdf/labels.ts; src/{lib/utils.ts,hosted/format/currencies.ts}; docs/analytics/events.json
+
 ## 2026-12-31 - QA runs with the next release's switches: CORE_INVOICING on, payments closed
 - Why: flows are recorded the way they will be published (ADR-785, ADR-811).
 - Changed (QA only; production.tfvars untouched): `server/.env.next-release-flags` has CORE_INVOICING=true; BILLING_DETAILS_DUE unset unless a run gives it; PAYMENTS_OPEN false in the live-API env and in the stubs' GET /v1/billing (QA_PAYMENTS_OPEN=true opens them). Live flows make businesses with billing details; new flow `accountant-desk.office-billing-prompt`.

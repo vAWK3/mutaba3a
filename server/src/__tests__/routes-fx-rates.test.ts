@@ -131,8 +131,7 @@ describe('GET /v1/fx-rates', () => {
   });
 
   it.each([
-    ['an unknown base', '?base=GBP'],
-    ['KWD, which has no fixed USD rate (MUT-280)', '?base=KWD'],
+    ['an unknown base', '?base=CHF'],
     ['a lower-case base', '?base=ils'],
     ['no base', ''],
   ])('refuses %s with 422 VALIDATION_FAILED', async (_label, query) => {

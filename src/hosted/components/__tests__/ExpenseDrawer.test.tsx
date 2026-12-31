@@ -694,7 +694,7 @@ describe('ExpenseDrawer currency: a new expense opens in the profile’s currenc
   });
 
   it('opens in USD when the profile’s currency is one the drawer does not offer', async () => {
-    renderDrawer({ defaultCurrency: 'GBP' as never });
+    renderDrawer({ defaultCurrency: 'CHF' as never });
     expect((await currencySelect()).value).toBe('USD');
   });
 

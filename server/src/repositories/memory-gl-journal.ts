@@ -193,11 +193,11 @@ export class MemoryJournal implements MemoryJournalPort {
         const days = [...this.ledger.facts.fxDaily()];
         const day = nearest([...new Set(days.map((r) => r.date))], date);
         const per = (quote: string) => days.find((r) => r.date === day && r.base === 'EUR' && r.quote === quote);
-        const [usd, ils] = [per('USD'), per('ILS')];
+        const [usd, ils, gbp] = [per('USD'), per('ILS'), per('GBP')];
         const boiRows = [...this.ledger.facts.representativeRates()].filter((r) => r.currency === from);
         const boiDay = nearest(boiRows.map((r) => r.publishedOn), date);
         const boi = boiRows.find((r) => r.publishedOn === boiDay);
-        return rateFor({ ecb: usd && ils ? { publishedOn: usd.publishedOn, usd: usd.rate, ils: ils.rate } : null, boi: boi ? { publishedOn: boi.publishedOn, rate: boi.rate } : null }, from, home, date);
+        return rateFor({ ecb: usd && ils ? { publishedOn: usd.publishedOn, usd: usd.rate, ils: ils.rate, ...(gbp ? { gbp: gbp.rate } : {}) } : null, boi: boi ? { publishedOn: boi.publishedOn, rate: boi.rate } : null }, from, home, date);
       },
     };
   }

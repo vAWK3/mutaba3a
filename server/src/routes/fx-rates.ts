@@ -19,9 +19,10 @@ export function fxRateRoutes(rates: CachedFxRates | null): OpenAPIHono<AppEnv> {
       method: 'get',
       path: '/v1/fx-rates',
       tags: ['Exchange rates'],
-      summary: 'Reference exchange rates for every supported currency against a base, for display',
+      summary: 'Reference exchange rates against a base, for display',
       description:
         'ECB reference rates (via Frankfurter), cached per server instance for FX_RATES_TTL_MINUTES. JOD is derived from the USD peg. ' +
+        'EGP, LBP and KWD have no rate (MUT-2421): they get no row, and against one of them only the base itself comes back. ' +
         `Rates whose ECB rate date is more than ${MAX_RATE_AGE_DAYS} days old (or more than a day in the future) are never served. ` +
         'When a refresh fails the last good rates come back with source=stale while they are within that age; with nothing servable cached the route answers 503 FX_RATES_UNAVAILABLE, never a zero rate. ' +
         'Display only: no record stores these rates.',

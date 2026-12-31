@@ -6,10 +6,11 @@ import { currencyExponent, SUPPORTED_CURRENCIES, type Currency } from './money.j
 /**
  * Reference exchange rates for display (MUT-228, ADR-087).
  *
- * The ECB publishes a daily euro reference rate for USD and ILS; Frankfurter
+ * The ECB publishes a daily euro reference rate for USD, ILS and GBP; Frankfurter
  * serves it as JSON with no key. JOD is not in the ECB set; it is fixed to
  * the US dollar by its central bank, so its rate comes from that peg (USD_PEGS,
  * ADR-098, narrowed to JOD by ADR-166). Every pair is priced through USD.
+ * EGP, LBP and KWD (MUT-2421) are in neither: they have no rate, so no row and no converted figure.
  * Rates here are a hint for people entering money in another currency:
  * nothing stores them on a record.
  *
@@ -18,13 +19,16 @@ import { currencyExponent, SUPPORTED_CURRENCIES, type Currency } from './money.j
  * has nothing to serve and answers 503 until the provider is back.
  */
 
-/** The currencies the ECB snapshot prices directly. Every other supported currency must have a USD peg. */
-type EcbCurrency = 'USD' | 'EUR' | 'ILS';
-export type PeggedCurrency = Exclude<Currency, EcbCurrency>;
+/** The currencies the ECB snapshot prices directly. */
+type EcbCurrency = 'USD' | 'EUR' | 'ILS' | 'GBP';
+/** MUT-2421: the ECB doesn't price these and they have no peg this server uses: no rate, never a guess. */
+export const UNPRICED_CURRENCIES = ['EGP', 'LBP', 'KWD'] as const satisfies readonly Currency[];
+type UnpricedCurrency = (typeof UNPRICED_CURRENCIES)[number];
+export type PeggedCurrency = Exclude<Currency, EcbCurrency | UnpricedCurrency>;
 
 /**
- * Units per 1 USD, each fixed by its central bank (ADR-087 §3, ADR-098). Keyed by every currency the ECB
- * doesn't price, so a new code with no rate source fails typecheck. A re-peg is a deploy, not an env flip;
+ * Units per 1 USD, each fixed by its central bank (ADR-087 §3, ADR-098). Keyed by every currency that is neither ECB
+ * priced nor listed as unpriced, so a new code nobody classified fails typecheck. A re-peg is a deploy, not an env flip;
  * docs/fx/pegs.json mirrors this table for the web and phone tests.
  */
 export const USD_PEGS: Readonly<Record<PeggedCurrency, number>> = {
@@ -33,6 +37,9 @@ export const USD_PEGS: Readonly<Record<PeggedCurrency, number>> = {
 
 export function isPegged(currency: Currency): currency is PeggedCurrency {
   return Object.hasOwn(USD_PEGS, currency);
+}
+export function isPriced(currency: Currency): boolean {
+  return !(UNPRICED_CURRENCIES as readonly string[]).includes(currency);
 }
 const RATE_DECIMALS = 6;
 /** After a failed refresh, how long to answer from what we have before asking the provider again. */
@@ -48,7 +55,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** One ECB reference day: units of each currency per 1 EUR. */
 export interface EcbSnapshot {
   rateDate: string;
-  perEur: { USD: number; ILS: number };
+  perEur: { USD: number; ILS: number; GBP?: number };
   /**
    * Set by a source that relays another cache's reading (the portal's
    * signed-out source reads this server's GET /v1/public/fx-rates, MUT-287):
@@ -67,17 +74,19 @@ export interface FxRate {
 
 /** Every pair goes through USD (D3): rate(base → currency) = perUsd[currency] / perUsd[base]. */
 export function crossRates(snapshot: EcbSnapshot, base: Currency): FxRate[] {
-  const perUsd: Record<Currency, number> = {
+  const perUsd: Partial<Record<Currency, number>> = {
     USD: 1,
     EUR: 1 / snapshot.perEur.USD,
     ILS: snapshot.perEur.ILS / snapshot.perEur.USD,
+    ...(snapshot.perEur.GBP ? { GBP: snapshot.perEur.GBP / snapshot.perEur.USD } : {}),
     ...USD_PEGS,
   };
-  return SUPPORTED_CURRENCIES.map((currency) => ({
-    currency,
-    rate: currency === base ? 1 : Number((perUsd[currency] / perUsd[base]).toFixed(RATE_DECIMALS)),
-    derived: currency !== base && (isPegged(currency) || isPegged(base)),
-  }));
+  // A currency with no rate has no row (MUT-2421), and against such a base only the base itself is left: never a guess.
+  return SUPPORTED_CURRENCIES.flatMap((currency) => {
+    if (currency === base) return [{ currency, rate: 1, derived: false }];
+    const [from, to] = [perUsd[base], perUsd[currency]];
+    return from && to ? [{ currency, rate: Number((to / from).toFixed(RATE_DECIMALS)), derived: isPegged(currency) || isPegged(base) }] : [];
+  });
 }
 
 /**
@@ -114,7 +123,7 @@ const positiveRate = z.number().positive();
 const FrankfurterLatestSchema = z.object({
   base: z.literal('EUR'),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isCalendarDate, 'not a calendar date'),
-  rates: z.object({ USD: positiveRate, ILS: positiveRate }),
+  rates: z.object({ USD: positiveRate, ILS: positiveRate, GBP: positiveRate.optional() }),
 });
 
 export interface FrankfurterOptions {
@@ -131,7 +140,7 @@ export class FrankfurterSource implements FxRateSource {
   async latest(): Promise<EcbSnapshot> {
     const url = new URL(this.options.url);
     url.searchParams.set('base', 'EUR');
-    url.searchParams.set('symbols', 'USD,ILS');
+    url.searchParams.set('symbols', 'USD,ILS,GBP');
     const doFetch = this.options.fetch ?? fetch;
     // A redirect is a failure, not rates to accept: the provider moved or its domain changed hands.
     const res = await doFetch(url, { headers: { accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(this.options.timeoutMs) });
@@ -141,7 +150,7 @@ export class FrankfurterSource implements FxRateSource {
       throw new Error(`FX provider answered ${res.status}`);
     }
     const body = FrankfurterLatestSchema.parse(await res.json());
-    return { rateDate: body.date, perEur: { USD: body.rates.USD, ILS: body.rates.ILS } };
+    return { rateDate: body.date, perEur: { USD: body.rates.USD, ILS: body.rates.ILS, ...(body.rates.GBP ? { GBP: body.rates.GBP } : {}) } };
   }
 }
 

@@ -593,6 +593,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-811 | Payments are closed by one switch, in front of every other one (amends ADR-288), 2026-12-30 | Accepted (Basel, 2026-12-30: "no cards and no payment until we have a stable release for good"). Built, closed. Number re-checked at merge. | 2026-12-30 |
 | ADR-812 | Waiting for you is a list of sections beside the open one, and rows are marked together (extends ADR-758; amends MUT-307's DR11), 2026-12-31 | Accepted (Basel, 2026-12-31: layout B; no reason stored; old items count; Not for invoice allowed unless a country says no; Select all leaves out the older gro… | 2026-12-31 |
 | ADR-813 | Contacts are held on the profile until the invoicing details exist (MUT-2791; narrows ADR-542 d2 and ADR-554 d1), 2026-12-31 | Built, not released. | 2026-12-31 |
+| ADR-816 | GBP, EGP, LBP and KWD; three of them have no exchange rate (MUT-2421; narrows ADR-166), 2026-12-31 | Accepted (Basel approved MUT-2421, 2026-12-31). The handling of a missing rate is the builder's and waits for Basel. | 2026-12-31 |
 <!-- index:end -->
 
 ---
@@ -14214,3 +14215,19 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Alternatives rejected:** nullable columns on `business_brand` (holding a contact would create the brand row, fixing its document language before the details choose one, and move the version the Identity tab saves the colour with); making `issuer_details`' name, number and type nullable (every document reader assumes them).
 
+
+---
+
+## ADR-816: GBP, EGP, LBP and KWD; three of them have no exchange rate (MUT-2421; narrows ADR-166), 2026-12-31
+
+**Status:** Accepted (Basel approved MUT-2421, 2026-12-31). The handling of a missing rate is the builder's and waits for Basel.
+
+**Decision.**
+1. The four join `SUPPORTED_CURRENCIES`, appended. GBP, EGP and LBP have 2 decimals (ISO 4217), KWD 3.
+2. GBP comes from the ECB through Frankfurter, like USD and ILS, with the ECB's date.
+3. EGP, LBP and KWD are `UNPRICED_CURRENCIES`: the current source has no rate and none is made up. `/v1/fx-rates` gives them no row (against one of them, only the base), converted figures are null, totals stay per currency (ADR-004), a savings goal refuses a foreign amount with `FX_RATES_UNAVAILABLE`, and a books entry that would need the rate waits without one (a hand-written line takes the person's rate).
+4. The Israel pack's foreign issuing currencies are unchanged (USD, EUR, JOD). Elsewhere the core rules offer every supported currency.
+
+**Installed phones** have none of the four codes. Their lists that parse tolerantly (MUT-279: the feed, expenses, inbox, approvals, income amounts) leave such a record out; the currency pickers drop the codes; some reads do not tolerate them (the Owed list, the Expenses and Income filter sheet of a profile whose default is one of the four). So the phone release that knows the codes goes first.
+
+**Alternatives rejected:** a second rate provider (Frankfurter v2 blends or filters central banks and has all three; a new source of truth is Basel's call); fixing LBP or KWD as a peg (neither has a published fixed dollar rate this server can rely on).

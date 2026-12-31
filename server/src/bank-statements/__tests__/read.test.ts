@@ -101,12 +101,11 @@ describe('rows it can’t read are returned, with the reason (MUT-791 AC2)', () 
       { page: 1, text: '08/10/26 חנות א 4O.OO', reason: 'amount_unreadable' },
       { page: 1, text: 'חנות ב 12.00', reason: 'date_unreadable' },
       { page: 1, text: '09/10/26 חנות ג 30.00', reason: 'low_confidence' },
-      { page: 1, text: '10/10/26 LONDON SHOP £ 5.00', reason: 'currency_unknown' },
     ]);
   });
 
-  it('still reads the good row among them', () => {
-    expect(reading.transactions.map((r) => [r.date, r.description, r.amountMinor, r.currency])).toEqual([['2026-10-11', 'חנות דגן', '-1800', 'ILS']]);
+  it('still reads the good rows among them, a £ one in sterling (MUT-2421)', () => {
+    expect(reading.transactions.map((r) => [r.date, r.description, r.amountMinor, r.currency])).toEqual([['2026-10-10', 'LONDON SHOP', '-500', 'GBP'], ['2026-10-11', 'חנות דגן', '-1800', 'ILS']]);
   });
 });
 

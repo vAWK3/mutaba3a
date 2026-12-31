@@ -31,7 +31,7 @@ describe('a business profile’s currencies', () => {
     const h = harness();
     const p = await person(h);
     expect((await create(h, p, { type: 'PERSONAL', currencies: ['USD'] })).status).toBe(422);
-    expect((await create(h, p, { currencies: ['GBP'] })).status).toBe(422);
+    expect((await create(h, p, { currencies: ['CHF'] })).status).toBe(422);
     expect((await create(h, p, { currencies: [] })).status).toBe(422);
   });
 
@@ -52,10 +52,21 @@ describe('the issuing currencies offered', () => {
 
   it('are the chosen ones and the default under the core rules, all of them when never asked', () => {
     expect(offered(['JOD'])).toEqual(['ILS', 'JOD']);
-    expect(offered([])).toEqual(['ILS', 'USD', 'EUR', 'JOD']);
+    expect(offered([])).toEqual(['ILS', 'USD', 'EUR', 'JOD', 'GBP', 'EGP', 'LBP', 'KWD']);
+    expect(offered(['KWD', 'GBP'])).toEqual(['ILS', 'GBP', 'KWD']);
   });
 
   it('do not change in Israel', () => {
     expect(rulesFor('IL', ['IL'], () => IL_PACK, true, false, false, undefined, ['ILS']).rules!.currency.issuing).toEqual(['ILS', 'USD', 'EUR', 'JOD']);
+  });
+});
+
+describe('MUT-2421: a business in one of the four new currencies', () => {
+  it.each(['GBP', 'EGP', 'LBP', 'KWD'])('is made with %s as its own', async (code) => {
+    const h = harness();
+    const p = await person(h);
+    const res = await create(h, p, { defaultCurrency: code, currencies: [code] });
+    expect(res.status).toBe(201);
+    expect(await read(res)).toMatchObject({ defaultCurrency: code, currencies: [code] });
   });
 });

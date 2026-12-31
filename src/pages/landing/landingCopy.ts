@@ -11,6 +11,10 @@ export const CURRENCY_NAME_KEYS: Record<Currency, string> = {
   ILS: 'landing.currency.ILS',
   EUR: 'landing.currency.EUR',
   JOD: 'landing.currency.JOD',
+  GBP: 'landing.currency.GBP',
+  EGP: 'landing.currency.EGP',
+  LBP: 'landing.currency.LBP',
+  KWD: 'landing.currency.KWD',
 };
 
 /**

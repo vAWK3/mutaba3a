@@ -355,7 +355,8 @@ export function savingsGoalRoutes(store: LedgerStore, deps: SavingsGoalRouteDeps
     if (!deps.fxRates) throw new ApiError('FX_RATES_UNAVAILABLE', 'Reference rates are unavailable; use the goal’s own currency');
     const { snapshot } = await deps.fxRates.get();
     const rates = crossRates(snapshot, goalCurrency);
-    const { rate } = rates.find((r) => r.currency === currency)!;
+    const rate = rates.find((r) => r.currency === currency)?.rate;
+    if (rate === undefined) throw new ApiError('FX_RATES_UNAVAILABLE', 'Reference rates are unavailable; use the goal’s own currency');
     return { stored: { rate: rate.toFixed(RATE_DECIMALS), rateSource: 'ECB', rateDate: snapshot.rateDate }, convert: (minor) => convertToBase([{ currency, minor }], rates, goalCurrency)! };
   }
 

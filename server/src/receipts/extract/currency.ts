@@ -5,7 +5,15 @@ import type { Row } from './types.js';
 
 /** MUT-441: the currency a receipt names, by symbol, code or word. Only the API's currencies are ever suggested. */
 
+/**
+ * The specific mark comes before the generic one it contains (دينار كويتي before دينار, E£ before £): each entry's marks
+ * are taken out of the row before the next is looked for.
+ */
 const SUPPORTED: ReadonlyArray<[Currency, readonly string[], KeywordSet]> = [
+  ['KWD', ['د.ك'], wordSet('kwd', 'kd', 'دينار كويتي', 'דינר כוויתי')],
+  ['EGP', ['E£', 'e£', 'ج.م'], wordSet('egp', 'جنيه مصري', 'לירה מצרית')],
+  ['LBP', ['ل.ل'], wordSet('lbp', 'ليرة لبنانية', 'ليره لبنانيه', 'לירה לבנונית')],
+  ['GBP', ['£'], wordSet('gbp', 'جنيه استرليني', 'جنيه إسترليني', 'לירה שטרלינג')],
   ['ILS', ['₪'], wordSet('ils', 'nis', 'ש"ח', 'שח', /* MUT-632: "in shekels", with or without its quotes */ 'בש"ח', 'בשח', 'שקל', 'שקלים', 'شيكل', 'شيقل', 'ش.ج')],
   ['USD', ['$'], wordSet('usd', 'dollar', 'دولار', 'דולר')],
   ['EUR', ['€'], wordSet('eur', 'euro', 'יורו', 'يورو')],
@@ -14,14 +22,13 @@ const SUPPORTED: ReadonlyArray<[Currency, readonly string[], KeywordSet]> = [
 ];
 
 /** Currencies the API doesn't take: named on a receipt, they make the currency unknown rather than a wrong one. */
-const UNSUPPORTED: KeywordSet = wordSet('sar', 'aed', 'qar', 'bhd', 'omr', 'kwd', 'gbp', 'egp', 'ر.س', 'ريال', 'درهم', 'جنيه');
-const UNSUPPORTED_SYMBOLS = ['£', 'د.إ'];
+const UNSUPPORTED: KeywordSet = wordSet('sar', 'aed', 'qar', 'bhd', 'omr', 'ر.س', 'ريال', 'درهم', /* MUT-2421: bare, it is several countries' pound */ 'جنيه');
+const UNSUPPORTED_SYMBOLS = ['د.إ'];
+
+const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** MUT-540 (E3): every currency mark above, symbol or word, as one pattern over folded text. */
-const MARKS = new RegExp(
-  SUPPORTED.flatMap(([, symbols, words]) => [...symbols.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), ...words.map((w) => w.source)]).join('|'),
-  'gu',
-);
+const MARKS = new RegExp(SUPPORTED.flatMap(([, symbols, words]) => [...symbols.map(escaped), ...words.map((w) => w.source)]).join('|'), 'gu');
 
 /** MUT-540 (E3): a row's folded text with the currency marks it names taken out (₪, ש"ח, NIS…). */
 export function withoutCurrencyMarks(folded: string): string {
@@ -29,9 +36,16 @@ export function withoutCurrencyMarks(folded: string): string {
 }
 
 export function currenciesOn(row: Row): { supported: Currency[]; unsupported: boolean } {
-  const supported = SUPPORTED.filter(([, symbols, words]) => symbols.some((s) => row.text.includes(s)) || hasKeyword(row.folded, words)).map(([code]) => code);
+  let { text, folded } = row;
+  const supported: Currency[] = [];
   // `$` inside "US$" or a dollar sign next to a dinar marker still counts once each; a row naming two is ambiguous.
-  return { supported, unsupported: hasKeyword(row.folded, UNSUPPORTED) || UNSUPPORTED_SYMBOLS.some((s) => row.text.includes(s)) };
+  for (const [code, symbols, words] of SUPPORTED) {
+    if (!symbols.some((s) => text.includes(s)) && !hasKeyword(folded, words)) continue;
+    supported.push(code);
+    for (const s of symbols) text = text.split(s).join(' ');
+    for (const w of words) folded = folded.replace(new RegExp(w.source, 'gu'), ' ');
+  }
+  return { supported, unsupported: hasKeyword(folded, UNSUPPORTED) || UNSUPPORTED_SYMBOLS.some((s) => text.includes(s)) };
 }
 
 /**
@@ -44,9 +58,6 @@ const UNSUPPORTED_CODES: ReadonlyArray<[string, KeywordSet, readonly string[]]> 
   ['QAR', wordSet('qar'), []],
   ['BHD', wordSet('bhd'), []],
   ['OMR', wordSet('omr'), []],
-  ['KWD', wordSet('kwd'), []],
-  ['GBP', wordSet('gbp'), ['£']],
-  ['EGP', wordSet('egp'), []],
 ];
 
 export interface UnsupportedCurrencyReading {
@@ -113,7 +124,7 @@ const MIN_THREE_DECIMAL_AMOUNTS = 3;
 
 /**
  * MUT-441 benchmark: OCR often mangles the dinar's word or sign ("دينان", "(د.)"), and then nothing names the
- * currency. JOD is the only currency the API takes that prints three decimals, so a receipt naming none (not even one
+ * currency. KWD prints three decimals too (MUT-2421), but the guess stays JOD: a receipt naming none (not even one
  * the API doesn't take), with at least MIN_THREE_DECIMAL_AMOUNTS amounts all printed with three decimals, is read as
  * JOD; its confidence is the rule times the mean confidence of those rows.
  */

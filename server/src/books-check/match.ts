@@ -1,3 +1,4 @@
+import { exponentOfCode } from '../money.js';
 import { daysBetween, type IsoDate } from '../dates.js';
 import { MIN_VENDOR_KEY_FOR_PARTIAL } from '../expenses/similarity.js';
 import { registrationKey, scoreVendorName, vendorNameKey } from '../vendors/keys.js';
@@ -28,9 +29,6 @@ export const VENDOR_EQUAL_SCORE = 0.9;
 /** MUT-1306 (ADR-432 Amendment 2): with no vendor to compare, an exact match is sure only this many days apart, or fewer. */
 export const UNKNOWN_VENDOR_MAX_DAYS = 1;
 
-const EXPONENT: Readonly<Record<string, number>> = { ILS: 2, USD: 2, EUR: 2, GBP: 2, JOD: 3 };
-const exponentOf = (currency: string): number => EXPONENT[currency] ?? 2;
-
 /** Document numbers compare on letters and digits, upper case, without a leading `INV-`, `Receipt-`, `Invoice-`… */
 export function normalizeDocumentNumber(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -41,14 +39,14 @@ export function normalizeDocumentNumber(raw: string | null | undefined): string 
 }
 
 const SYMBOL: Readonly<Record<string, string>> = { $: 'USD', '€': 'EUR', '£': 'GBP' };
-const CODE = '(USD|EUR|GBP|JOD|ILS|\\$|€|£)';
+const CODE = '(USD|EUR|GBP|JOD|ILS|EGP|LBP|KWD|\\$|€|£)';
 const NUMBER = '(\\d+(?:[.,]\\d{1,3})?)';
 const CODE_FIRST = new RegExp(`${CODE}\\s?${NUMBER}`, 'giu');
 const NUMBER_FIRST = new RegExp(`${NUMBER}\\s?${CODE}`, 'giu');
 
 function toMinor(text: string, currency: string): bigint | null {
   const [whole, frac = ''] = text.replace(',', '.').split('.');
-  const exp = exponentOf(currency);
+  const exp = exponentOfCode(currency);
   if (frac.length > exp) return null;
   return BigInt(whole!) * 10n ** BigInt(exp) + BigInt((frac + '0'.repeat(exp)).slice(0, exp) || '0');
 }
@@ -232,8 +230,8 @@ export class ExpenseIndex {
     for (const pair of this.fxPairsFor(probe)) {
       const rate = this.fxRates.get(`${pair.date}|${pair.from}|${pair.to}`);
       if (rate === undefined) continue;
-      const major = Number(totalMinor) / 10 ** exponentOf(currency);
-      const expected = major * rate * 10 ** exponentOf(pair.to);
+      const major = Number(totalMinor) / 10 ** exponentOfCode(currency);
+      const expected = major * rate * 10 ** exponentOfCode(pair.to);
       const lo = BigInt(Math.ceil(expected * (1 - FX_TOLERANCE)));
       const hi = BigInt(Math.floor(expected * (1 + FX_TOLERANCE)));
       for (const e of this.#range(pair.to, lo, hi)) offer(e, 'fx');

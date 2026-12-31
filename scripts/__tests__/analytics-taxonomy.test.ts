@@ -607,6 +607,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.307.0': 'ebbd559a4b12f6277bdf92d0f86746b54424bb0ee031c3e03edf1ec566968103',
   // MUT-1851 (epic MUT-1840): doc_request_document_sent {source, pages} and doc_request_declined {reason}; the phone sends them, the portal follows in MUT-2690.
   '2.308.0': 'cc98c8222b83eedfba3a57530d5fc1ab53b5eeba0c38b6ffe8f8c6a548833a45',
+  // MUT-2421: currencies gain EGP, GBP, KWD and LBP. The phone's fixture follows in its ticket.
+  '2.309.0': '5f1ee6f78e70b7259e2058f0ad8954b333a53c08522b0dc0535a07f51e397973',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

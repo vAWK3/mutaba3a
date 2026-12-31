@@ -236,7 +236,7 @@ describe('projects', () => {
     const foreign = await createProject(h, b.auth, { customerId: c.id, name: 'Case', currency: 'ILS' });
     expect(foreign.status).toBe(422);
     expect((await read(foreign)).error.details).toMatchObject({ field: 'customerId' });
-    expect((await createProject(h, a.auth, { customerId: c.id, name: 'Case', currency: 'GBP' })).status).toBe(422);
+    expect((await createProject(h, a.auth, { customerId: c.id, name: 'Case', currency: 'CHF' })).status).toBe(422);
 
     await h.app.request(`/v1/projects/${okBody.id}/archive`, json({}, { ...a.auth, ...idem() }));
     await h.app.request(`/v1/customers/${c.id}/archive`, json({}, { ...a.auth, ...idem() }));

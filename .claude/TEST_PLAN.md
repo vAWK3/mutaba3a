@@ -7495,3 +7495,7 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - `israel-only.test.ts` (Home's `clients_no_tax_id` card by country), `data/__tests__/noTaxId.test.ts` (the portal's rule).
 - QA: `outside-israel.confirm-prompt` (Israel) and `.confirm-prompt-abroad` (Palestine) confirm from Home and read the suggestion; signup flows fill whichever business screen the server asks for (`fillBusinessAddress`, Israel with the switch on); `budget` and `get-started` make their businesses with confirmed billing details.
 - **MUT-2791 (2026-12-31):** contacts before the invoicing details: `server/src/__tests__/routes-held-contacts.test.ts`, the held-contacts cases in `repositories/__tests__/store-contract-business-brand.ts` (memory and Postgres), `BrandSection.test.tsx`, `InvoicingSteps.test.tsx`, `CoreDetailsStep.test.tsx`; QA `portal.brand.contacts-before-number` (not run).
+
+## MUT-2421: GBP, EGP, LBP, KWD (ADR-816)
+
+`server/src/__tests__/currencies-mut2421.test.ts` (exponents, rates and missing rates, statements, receipts, amount guard), additions in `profile-currencies.test.ts` and `routes-expenses.test.ts`, `src/hosted/format/__tests__/currencies-mut2421.test.ts` (pickers, decimals, billions, typed amounts). Not covered: the phone, recorded flows.

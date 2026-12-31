@@ -6,7 +6,7 @@ import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { isIsoDate, type IsoDate } from '../dates.js';
 import { ApiError } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
-import { formatMoney, type Currency } from '../money.js';
+import { formatMoney, SUPPORTED_CURRENCIES, type Currency } from '../money.js';
 import type { LedgerStore, NeedsReceiptCursor, NeedsReceiptItem } from '../repositories/ports.js';
 import { ExpenseRowSchema, ExpenseSchema } from '../schemas.js';
 import { expenseContextOf, serializeExpense } from '../serializers.js';
@@ -58,6 +58,7 @@ const VatPeriodNowSchema = z
 
 const minorString = (description: string) => z.string().regex(/^\d+$/).nullable().openapi({ description });
 
+const FOREIGN_CURRENCIES = SUPPORTED_CURRENCIES.filter((c): c is Exclude<Currency, 'ILS'> => c !== 'ILS') as [Exclude<Currency, 'ILS'>, ...Array<Exclude<Currency, 'ILS'>>];
 const VatAtRiskSchema = z
   .object({
     state: z.enum(VAT_AT_RISK_STATES).openapi({
@@ -74,7 +75,7 @@ const VatAtRiskSchema = z
     estimatedMinor: minorString('Shekel expenses with no VAT recorded, estimated at the standard rate of their day, VAT inside the amount paid. Null unless OK.'),
     unknownCount: z.number().int().openapi({ description: 'Counted expenses with no amount that can be stated: a foreign currency with no VAT recorded, or no official rate for the day. Never priced at 0.' }),
     fx: z
-      .array(z.object({ currency: z.enum(['USD', 'EUR', 'JOD']), date: z.string().openapi({ format: 'date' }), rate: z.string(), source: z.string(), publishedOn: z.string().openapi({ format: 'date' }) }))
+      .array(z.object({ currency: z.enum(FOREIGN_CURRENCIES), date: z.string().openapi({ format: 'date' }), rate: z.string(), source: z.string(), publishedOn: z.string().openapi({ format: 'date' }) }))
       .openapi({ description: 'The official rates the recorded VAT was converted at (ADR-004): shekels per 1 unit, the source (BOI) and the day it was published for the expense\u2019s day.' }),
     later: z.boolean().openapi({ description: 'The profile chose Later for this period\u2019s VAT line (POST /v1/expenses/vat-at-risk/later): clients hide the line until the next period. Books check R17 is not affected.' }),
   })
@@ -94,7 +95,7 @@ const NeedsInvoiceItemSchema = z
   .object({
     id: z.string().uuid(),
     amount: z.string(),
-    currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']),
+    currency: z.enum(SUPPORTED_CURRENCIES),
     occurredOn: z.string().openapi({ format: 'date' }),
     customerId: z.string().uuid().nullable(),
     notes: z.string().nullable(),
@@ -116,7 +117,7 @@ const NeedsReceiptResponseSchema = z
       .object({
         receipts: z.number().int().openapi({ description: 'Every paid expense still needing a receipt, all pages.' }),
         invoices: z.number().int().openapi({ description: 'Every statement income with no invoice, all pages; 0 where invoicing is on.' }),
-        byCurrency: z.array(z.object({ currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']), count: z.number().int() })).openapi({ description: 'Receipts and invoices together, per currency, the most first. Identical on every page.' }),
+        byCurrency: z.array(z.object({ currency: z.enum(SUPPORTED_CURRENCIES), count: z.number().int() })).openapi({ description: 'Receipts and invoices together, per currency, the most first. Identical on every page.' }),
       })
       .openapi({ description: 'The real totals (MUT-1402), not the size of this page. Read the first page for the count. Since 1.342.0-mut1402.' }),
   })
@@ -446,7 +447,7 @@ export function needsReceiptRoutes(store: LedgerStore, vatAtRisk: NeedsReceiptVa
           recordedMinor: str(risk.recordedMinor),
           estimatedMinor: str(risk.estimatedMinor),
           unknownCount: risk.unknownCount,
-          fx: risk.fx.map((f) => ({ ...f, currency: f.currency as 'USD' | 'EUR' | 'JOD' })),
+          fx: risk.fx.map((f) => ({ ...f, currency: f.currency as Exclude<Currency, 'ILS'> })),
           later,
         },
         200,

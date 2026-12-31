@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.666.0-mut2791
+  version: 1.667.0-mut2421
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -778,6 +778,10 @@ components:
             - USD
             - EUR
             - JOD
+            - GBP
+            - EGP
+            - LBP
+            - KWD
         terms:
           type: object
           nullable: true
@@ -1396,6 +1400,10 @@ components:
         - USD
         - EUR
         - JOD
+        - GBP
+        - EGP
+        - LBP
+        - KWD
     IncomeCaptureRules:
       type: object
       properties:
@@ -3944,6 +3952,10 @@ components:
             - USD
             - EUR
             - JOD
+            - GBP
+            - EGP
+            - LBP
+            - KWD
         totalMinor:
           type: string
           pattern: ^\d{1,18}$
@@ -13115,6 +13127,10 @@ components:
                       - USD
                       - EUR
                       - JOD
+                      - GBP
+                      - EGP
+                      - LBP
+                      - KWD
                   count:
                     type: integer
                 required:
@@ -13185,6 +13201,10 @@ components:
             - USD
             - EUR
             - JOD
+            - GBP
+            - EGP
+            - LBP
+            - KWD
         occurredOn:
           type: string
           format: date
@@ -13387,6 +13407,10 @@ components:
                   - USD
                   - EUR
                   - JOD
+                  - GBP
+                  - EGP
+                  - LBP
+                  - KWD
               date:
                 type: string
                 format: date
@@ -37252,6 +37276,10 @@ components:
             - USD
             - EUR
             - JOD
+            - GBP
+            - EGP
+            - LBP
+            - KWD
             - null
           description: The currency `total` is in.
         hasFile:
@@ -37282,6 +37310,10 @@ components:
                 - USD
                 - EUR
                 - JOD
+                - GBP
+                - EGP
+                - LBP
+                - KWD
                 - null
             transactions:
               type: array
@@ -37316,6 +37348,10 @@ components:
                       - USD
                       - EUR
                       - JOD
+                      - GBP
+                      - EGP
+                      - LBP
+                      - KWD
                     description: "MUT-1391: the total’s currency when it is not the reading’s own."
                 required:
                   - page
@@ -37407,6 +37443,10 @@ components:
             - USD
             - EUR
             - JOD
+            - GBP
+            - EGP
+            - LBP
+            - KWD
         original:
           type: object
           nullable: true
@@ -37421,6 +37461,10 @@ components:
                 - USD
                 - EUR
                 - JOD
+                - GBP
+                - EGP
+                - LBP
+                - KWD
           required:
             - amountMinor
             - currency
@@ -37756,6 +37800,10 @@ components:
             - USD
             - EUR
             - JOD
+            - GBP
+            - EGP
+            - LBP
+            - KWD
         rowKey:
           type: string
         suggestion:
@@ -37910,6 +37958,10 @@ components:
             - USD
             - EUR
             - JOD
+            - GBP
+            - EGP
+            - LBP
+            - KWD
             - null
           description: The currency `total` is in.
         hasFile:
@@ -37956,6 +38008,10 @@ components:
                   - USD
                   - EUR
                   - JOD
+                  - GBP
+                  - EGP
+                  - LBP
+                  - KWD
               outcome:
                 type: string
                 nullable: true
@@ -38006,6 +38062,10 @@ components:
             - USD
             - EUR
             - JOD
+            - GBP
+            - EGP
+            - LBP
+            - KWD
       required:
         - kind
         - id
@@ -41920,10 +41980,14 @@ components:
               type: number
               minimum: 0
               exclusiveMinimum: true
+            GBP:
+              type: number
+              minimum: 0
+              exclusiveMinimum: true
           required:
             - USD
             - ILS
-          description: Units of each currency per 1 EUR, as the ECB publishes them. Every other supported currency derives from these and the USD pegs.
+          description: Units of each currency per 1 EUR, as the ECB publishes them. Every other priced currency derives from these and the USD pegs; EGP, LBP and KWD have no rate.
         fetchedAt:
           type: string
           format: date-time
@@ -44990,6 +45054,10 @@ components:
             - USD
             - EUR
             - JOD
+            - GBP
+            - EGP
+            - LBP
+            - KWD
         reference:
           type: object
           properties:
@@ -52326,6 +52394,10 @@ components:
                 - USD
                 - EUR
                 - JOD
+                - GBP
+                - EGP
+                - LBP
+                - KWD
             note:
               type: string
               nullable: true
@@ -59486,6 +59558,10 @@ components:
                   - USD
                   - EUR
                   - JOD
+                  - GBP
+                  - EGP
+                  - LBP
+                  - KWD
               rate:
                 type: string
                 pattern: ^(?!0+(\.0+)?$)\d{1,9}(\.\d{1,8})?$
@@ -86681,8 +86757,8 @@ paths:
     get:
       tags:
         - Exchange rates
-      summary: Reference exchange rates for every supported currency against a base, for display
-      description: "ECB reference rates (via Frankfurter), cached per server instance for FX_RATES_TTL_MINUTES. JOD is derived from the USD peg. Rates whose ECB rate date is more than 7 days old (or more than a day in the future) are never served. When a refresh fails the last good rates come back with source=stale while they are within that age; with nothing servable cached the route answers 503 FX_RATES_UNAVAILABLE, never a zero rate. Display only: no record stores these rates."
+      summary: Reference exchange rates against a base, for display
+      description: "ECB reference rates (via Frankfurter), cached per server instance for FX_RATES_TTL_MINUTES. JOD is derived from the USD peg. EGP, LBP and KWD have no rate (MUT-2421): they get no row, and against one of them only the base itself comes back. Rates whose ECB rate date is more than 7 days old (or more than a day in the future) are never served. When a refresh fails the last good rates come back with source=stale while they are within that age; with nothing servable cached the route answers 503 FX_RATES_UNAVAILABLE, never a zero rate. Display only: no record stores these rates."
       security:
         - session: []
         - deviceSession: []

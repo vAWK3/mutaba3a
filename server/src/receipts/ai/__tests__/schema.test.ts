@@ -54,8 +54,8 @@ describe('parseRecordReceipt', () => {
   });
 
   it('a currency MTB3A doesn\'t take is said as unsupported, never as the currency', () => {
-    const read = parseRecordReceipt({ total: '10.00', currency: 'GBP', confidence: sure }, ctx);
-    expect(read?.suggestion).toEqual({ readerVersion: 'ai-haiku55-1', unsupportedCurrency: ai('GBP'), totalMinor: ai('1000') });
+    const read = parseRecordReceipt({ total: '10.00', currency: 'CHF', confidence: sure }, ctx);
+    expect(read?.suggestion).toEqual({ readerVersion: 'ai-haiku55-1', unsupportedCurrency: ai('CHF'), totalMinor: ai('1000') });
   });
 
   it('an unsure currency other than the stored one leaves the amounts out (their scale is unknown)', () => {

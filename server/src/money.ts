@@ -12,12 +12,13 @@
  */
 /**
  * New codes are appended, so existing positions (rates order, the OpenAPI enum) never move. MUT-280 added the Gulf
- * five and MUT-388 (ADR-166) took them out again: the hosted API offers only what the ECB prices, plus JOD.
+ * five and MUT-388 (ADR-166) took them out again. MUT-2421 added GBP (ECB priced) and EGP, LBP and KWD, which have no
+ * rate here (fx-rates.ts `UNPRICED_CURRENCIES`): their records are kept and totalled per currency, never converted.
  */
-export const SUPPORTED_CURRENCIES = ['ILS', 'USD', 'EUR', 'JOD'] as const;
+export const SUPPORTED_CURRENCIES = ['ILS', 'USD', 'EUR', 'JOD', 'GBP', 'EGP', 'LBP', 'KWD'] as const;
 export type Currency = (typeof SUPPORTED_CURRENCIES)[number];
 
-const EXPONENT: Record<Currency, number> = { ILS: 2, USD: 2, EUR: 2, JOD: 3 };
+const EXPONENT: Record<Currency, number> = { ILS: 2, USD: 2, EUR: 2, JOD: 3, GBP: 2, EGP: 2, LBP: 2, KWD: 3 };
 
 /**
  * MUT-388 (ADR-166): codes this API supported once and no longer accepts. Display only: `formatMoney` reads them so a
@@ -41,6 +42,11 @@ export function chosenCurrencies(chosen: readonly string[], defaultCurrency: str
 
 export function currencyExponent(currency: Currency): number {
   return EXPONENT[currency];
+}
+
+/** The decimals of a stored code, supported or retired; 2 for one this server never knew. Display and reading only. */
+export function exponentOfCode(code: string): number {
+  return (isSupportedCurrency(code) ? EXPONENT[code] : RETIRED_EXPONENT[code]) ?? 2;
 }
 
 export interface Money {

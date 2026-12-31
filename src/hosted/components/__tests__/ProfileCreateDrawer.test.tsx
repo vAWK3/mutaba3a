@@ -82,7 +82,7 @@ describe('New profile drawer (MUT-183)', () => {
     });
     await openFromSwitcher(user);
     const currencySelect = screen.getByRole('combobox', { name: 'Currency' });
-    expect(within(currencySelect).getAllByRole('option').map((o) => o.textContent)).toEqual(['USD', 'ILS', 'EUR', 'JOD']);
+    expect(within(currencySelect).getAllByRole('option').map((o) => o.textContent)).toEqual(['USD', 'ILS', 'EUR', 'JOD', 'GBP', 'EGP', 'LBP', 'KWD']);
     await user.selectOptions(currencySelect, 'JOD');
     await fill(user, '  Dubai Office ');
     await user.click(screen.getByRole('button', { name: 'Create profile' }));

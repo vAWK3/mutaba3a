@@ -4690,8 +4690,8 @@ export const PublicFxRatesResponseSchema = z
   .object({
     rateDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).openapi({ description: 'The ECB reference date (its last business day), YYYY-MM-DD', example: '2026-10-15' }),
     perEur: z
-      .object({ USD: z.number().positive(), ILS: z.number().positive() })
-      .openapi({ description: 'Units of each currency per 1 EUR, as the ECB publishes them. Every other supported currency derives from these and the USD pegs.' }),
+      .object({ USD: z.number().positive(), ILS: z.number().positive(), GBP: z.number().positive().optional() })
+      .openapi({ description: 'Units of each currency per 1 EUR, as the ECB publishes them. Every other priced currency derives from these and the USD pegs; EGP, LBP and KWD have no rate.' }),
     fetchedAt: z.string().datetime().openapi({ description: 'When this server instance read the rates from the provider' }),
     source: z.enum(['live', 'stale']).openapi({ description: 'live = inside the cache window; stale = the last refresh failed and these are the last good rates' }),
   })

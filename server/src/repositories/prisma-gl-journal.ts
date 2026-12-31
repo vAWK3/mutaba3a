@@ -111,9 +111,10 @@ export function prismaJournalTx(tx: Tx): JournalTx {
       const nearest = async <T>(find: (where: { lte: string } | { gt: string }, order: 'asc' | 'desc') => Promise<T | null>) => (await find({ lte: date }, 'desc')) ?? find({ gt: date }, 'asc');
       const usd = await nearest((day, order) => tx.fxDailyRate.findFirst({ where: { base: 'EUR', quote: 'USD', date: day }, orderBy: { date: order } }));
       const ils = usd && (await tx.fxDailyRate.findUnique({ where: { date_base_quote: { date: usd.date, base: 'EUR', quote: 'ILS' } } }));
+      const gbp = usd && (await tx.fxDailyRate.findUnique({ where: { date_base_quote: { date: usd.date, base: 'EUR', quote: 'GBP' } } }));
       const boi = home === 'ILS' ? await nearest((day, order) => tx.representativeRate.findFirst({ where: { currency: from, publishedOn: day }, orderBy: { publishedOn: order } })) : null;
       return rateFor(
-        { ecb: usd && ils ? { publishedOn: usd.publishedOn, usd: usd.rate.toFixed(8), ils: ils.rate.toFixed(8) } : null, boi: boi ? { publishedOn: boi.publishedOn, rate: boi.rate.toFixed(8) } : null },
+        { ecb: usd && ils ? { publishedOn: usd.publishedOn, usd: usd.rate.toFixed(8), ils: ils.rate.toFixed(8), ...(gbp ? { gbp: gbp.rate.toFixed(8) } : {}) } : null, boi: boi ? { publishedOn: boi.publishedOn, rate: boi.rate.toFixed(8) } : null },
         from, home, date,
       );
     },

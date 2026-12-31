@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Logger } from './logger.js';
 import type { Currency } from './money.js';
 import type { FxDailyRateRecord, LedgerStore } from './repositories/ports.js';
-import { isPegged, USD_PEGS } from './fx-rates.js';
+import { isPegged, isPriced, USD_PEGS } from './fx-rates.js';
 
 /**
  * MUT-1093 (epic MUT-1055, D6): the ECB reference rate on a past day, for the books check (a receipt in USD against an
@@ -50,12 +50,14 @@ interface EcbDay {
   publishedOn: string;
   usd: string;
   ils: string;
+  /** Absent on a day stored before MUT-2421; asked again when a pound is needed. */
+  gbp?: string;
 }
 
 const ProviderDaySchema = z.object({
   base: z.literal('EUR'),
   date: z.string().regex(DATE),
-  rates: z.object({ USD: z.number().positive(), ILS: z.number().positive() }),
+  rates: z.object({ USD: z.number().positive(), ILS: z.number().positive(), GBP: z.number().positive().optional() }),
 });
 
 /** YYYY-MM-DD that names a real day (Date.parse alone rolls 2026-02-30 over to March). */
@@ -70,7 +72,7 @@ function dayUrl(latestUrl: string, date: string): URL {
   url.pathname = url.pathname.replace(/\/latest\/?$/, `/${date}`);
   url.search = '';
   url.searchParams.set('base', 'EUR');
-  url.searchParams.set('symbols', 'USD,ILS');
+  url.searchParams.set('symbols', 'USD,ILS,GBP');
   return url;
 }
 
@@ -80,8 +82,8 @@ function canonical(value: number | string): string {
 }
 
 async function readStored(deps: FxHistoryDeps, date: string): Promise<EcbDay | null> {
-  const [usd, ils] = await Promise.all([deps.store.fxDaily.get(date, 'EUR', 'USD'), deps.store.fxDaily.get(date, 'EUR', 'ILS')]);
-  return usd && ils ? { publishedOn: usd.publishedOn, usd: usd.rate, ils: ils.rate } : null;
+  const [usd, ils, gbp] = await Promise.all(['USD', 'ILS', 'GBP'].map((quote) => deps.store.fxDaily.get(date, 'EUR', quote)));
+  return usd && ils ? { publishedOn: usd.publishedOn, usd: usd.rate, ils: ils.rate, ...(gbp ? { gbp: gbp.rate } : {}) } : null;
 }
 
 async function fetchDay(deps: FxHistoryDeps, date: string): Promise<EcbDay | null> {
@@ -97,20 +99,20 @@ async function fetchDay(deps: FxHistoryDeps, date: string): Promise<EcbDay | nul
     const body = ProviderDaySchema.parse(await res.json());
     // The ECB never publishes ahead of the day asked for, and a date that is not a day is no answer.
     if (!isCalendarDay(body.date) || body.date > date) return null;
-    return { publishedOn: body.date, usd: canonical(body.rates.USD), ils: canonical(body.rates.ILS) };
+    return { publishedOn: body.date, usd: canonical(body.rates.USD), ils: canonical(body.rates.ILS), ...(body.rates.GBP ? { gbp: canonical(body.rates.GBP) } : {}) };
   } catch (err) {
     deps.logger?.warn({ code: 'fx_history_failed', date, err: err instanceof Error ? err.name : 'error' }, 'historical FX rate not available');
     return null;
   }
 }
 
-async function ecbDay(deps: FxHistoryDeps, date: string): Promise<EcbDay | null> {
+async function ecbDay(deps: FxHistoryDeps, date: string, needsPound: boolean): Promise<EcbDay | null> {
   if (!isCalendarDay(date)) return null;
   const now = (deps.now?.() ?? new Date()).getTime();
   // The future has no rate; never fetched, never stored.
   if (Date.parse(`${date}T00:00:00Z`) > now) return null;
   const stored = await readStored(deps, date);
-  if (stored) return stored;
+  if (stored && (!needsPound || stored.gbp)) return stored;
   const fetched = await fetchDay(deps, date);
   if (!fetched) return null;
   if (now - Date.parse(`${date}T00:00:00Z`) >= FX_HISTORY_CACHE_AFTER_DAYS * DAY_MS) {
@@ -126,6 +128,7 @@ async function ecbDay(deps: FxHistoryDeps, date: string): Promise<EcbDay | null>
 const ecbRows = (day: EcbDay, date: string, fetchedAt: Date): FxDailyRateRecord[] => [
   { date, base: 'EUR', quote: 'USD', rate: day.usd, publishedOn: day.publishedOn, source: 'ECB', fetchedAt },
   { date, base: 'EUR', quote: 'ILS', rate: day.ils, publishedOn: day.publishedOn, source: 'ECB', fetchedAt },
+  ...(day.gbp ? [{ date, base: 'EUR', quote: 'GBP', rate: day.gbp, publishedOn: day.publishedOn, source: 'ECB' as const, fetchedAt }] : []),
 ];
 
 /**
@@ -138,7 +141,7 @@ export async function storeMissingDays(deps: FxHistoryDeps, dates: readonly stri
   const counts = { stored: 0, missing: 0 };
   async function worker(): Promise<void> {
     for (let date = queue.shift(); date; date = queue.shift()) {
-      if (await readStored(deps, date)) continue;
+      if ((await readStored(deps, date))?.gbp) continue;
       const day = await fetchDay(deps, date);
       if (day?.publishedOn !== date) {
         counts.missing += 1;
@@ -168,8 +171,14 @@ function perEur(day: EcbDay, currency: Currency): number {
       return Number(day.usd);
     case 'ILS':
       return Number(day.ils);
+    case 'GBP':
+      return Number(day.gbp);
+    case 'EGP':
+    case 'LBP':
+    case 'KWD':
+      return Number.NaN; // no rate (MUT-2421): rateOn refuses it below
     default:
-      // A pegged currency: units per USD times USD per EUR. A new currency with no ECB rate and no peg fails typecheck in fx-rates.ts.
+      // A pegged currency: units per USD times USD per EUR. A new currency nobody classified fails typecheck in fx-rates.ts.
       return USD_PEGS[currency] * Number(day.usd);
   }
 }
@@ -180,7 +189,8 @@ function perEur(day: EcbDay, currency: Currency): number {
  */
 export async function rateOn(deps: FxHistoryDeps, date: string, from: Currency, to: Currency): Promise<FxHistoricalRate | null> {
   if (from === to) return { date, from, to, rate: canonical(1), publishedOn: null, derived: false };
-  const day = await ecbDay(deps, date);
+  if (!isPriced(from) || !isPriced(to)) return null;
+  const day = await ecbDay(deps, date, from === 'GBP' || to === 'GBP');
   if (!day) return null;
   const rate = perEur(day, to) / perEur(day, from);
   if (!Number.isFinite(rate) || rate <= 0) return null;

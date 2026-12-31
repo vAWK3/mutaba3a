@@ -99,7 +99,7 @@ describe('a goal', () => {
     [{ targetDate: '2027-02-30' }, '422 DATE_INVALID'],
     [{ targetDate: '9999-01-01' }, '422 PLAN_TOO_LONG'],
     [{ targetDate: null, monthly: '0.01' }, '422 PLAN_TOO_LONG'],
-    [{ currency: 'GBP' }, '422 VALIDATION_FAILED'],
+    [{ currency: 'CHF' }, '422 VALIDATION_FAILED'],
     [{ name: ' ' }, '422 VALIDATION_FAILED'],
     [{ saved: '1.00' }, '422 VALIDATION_FAILED'],
   ])('refuses %j', async (over, want) => {
