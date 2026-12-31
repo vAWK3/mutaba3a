@@ -1,3 +1,4 @@
+import { r8Findings } from '../../books-check/rules/r8-cross-profile.js';
 import { describe, expect, it } from 'vitest';
 import { expense, receipt, snapshot } from '../../books-check/__fixtures__/build.js';
 import { runBooksCheck } from '../../books-check/engine.js';
@@ -5,7 +6,7 @@ import { readOrderNumber, readPaymentNumber } from '../../receipts/extract/docno
 import { receipt as printed } from '../../receipts/extract/__tests__/fixtures.js';
 import { orderedRows } from '../../receipts/extract/rows.js';
 import { compareNumbers, normalizeDocumentNumber, numbersOf, type DocumentNumber } from '../identifiers.js';
-import { matchScore } from '../similarity.js';
+import { compareAll, matchScore } from '../similarity.js';
 
 /** MUT-2764: the numbers a document prints are read by kind, and speak before the amount and the date. */
 const paid = (value: string): DocumentNumber => ({ kind: 'PAYMENT', value, sure: true });
@@ -124,5 +125,42 @@ describe('a receipt that arrives', () => {
     const same = { date: '2026-10-05', totalMinor: 7400n, currency: 'ILS', documentKind: 'CREDIT_NOTE' as const };
     expect(r2([filed([invoice('47820')]), arriving([{ kind: 'CREDIT_NOTE', value: '77', sure: true }, { ...invoice('47820'), refersTo: true }], same)])).toEqual([]);
     expect(r2([filed([]), arriving([], same)])).toEqual([]);
+  });
+});
+
+describe('the same purchase saved in two profiles (R8)', () => {
+  const mine = expense({ id: 'x1', vendor: 'Static Sites', amountMinor: 7400n, occurredOn: '2026-09-01' });
+  const theirs = (over: Partial<Parameters<typeof expense>[0]> = {}) => expense({ id: 'y1', vendor: 'Static Sites', amountMinor: 2000n, currency: 'USD', occurredOn: '2026-10-01', ...over });
+  const run = (other: ReturnType<typeof theirs>, a: DocumentNumber[], b: DocumentNumber[]) =>
+    r8Findings([], [mine], new Set(), [{ profileId: 'p2', receipts: [], expenses: [other], papers: [{ expenseId: other.id, numbers: b }] }], new Map([[mine.id, a]]));
+  const num = (value: string, more: Partial<DocumentNumber> = {}): DocumentNumber => ({ kind: 'INVOICE', value, sure: true, ...more });
+
+  it('raises one number across profiles, whatever the amount and date, and says which', () => {
+    expect(run(theirs(), [num('47820')], [num('INV-47820')])).toEqual([expect.objectContaining({ confidence: 'SUGGESTED', actionArgs: { otherProfileId: 'p2', thisExpenseId: 'x1', otherExpenseId: 'y1', sameNumber: '47820', sameNumberKind: 'INVOICE' } })]);
+  });
+  it('does not raise two numbers that differ, however alike the rest', () => {
+    const twin = theirs({ amountMinor: 7400n, currency: mine.currency, occurredOn: mine.occurredOn });
+    expect(run(twin, [num('47820')], [num('47821')])).toEqual([]);
+    expect(run(twin, [num('47820', { sure: false })], [num('47821')])).toHaveLength(1);
+    expect(run(twin, [], [])).toHaveLength(1);
+  });
+});
+
+describe('what two documents of one purchase are called (MUT-2764)', () => {
+  const probeOf = (numbers: DocumentNumber[]) => ({ amountMinor: 7400n, currency: 'ILS', occurredOn: '2026-10-01' as const, vendor: 'Static Sites', numbers });
+  const inv: DocumentNumber = { kind: 'INVOICE', value: '47820', sure: true };
+  const order: DocumentNumber = { kind: 'ORDER', value: 'A-991', sure: true };
+
+  it('an invoice and the receipt that pays it: one purchase, offered as such', () => {
+    const match = matchScore(probeOf([inv, order]), probeOf([{ kind: 'RECEIPT', value: '2211', sure: true }, order]));
+    expect(match).toMatchObject({ matches: true, relation: 'invoice_receipt', sameNumber: { value: 'A-991' } });
+  });
+  it('a partial credit note does not make the invoice’s number the vendor’s own, whatever kind the invoice’s was read as', () => {
+    const [found] = compareAll(probeOf([{ kind: 'CREDIT_NOTE', value: '31', sure: true }, { ...inv, refersTo: true }]), [{ ...probeOf([{ kind: 'DOCUMENT', value: '47820', sure: true }]), amountMinor: 9900n }]);
+    expect(found!.match).toMatchObject({ matches: false, relation: 'credit_note' });
+  });
+  it('a credit note and its invoice: linked, never a match', () => {
+    const match = matchScore(probeOf([{ kind: 'CREDIT_NOTE', value: '31', sure: true }, { ...inv, refersTo: true }]), probeOf([inv]));
+    expect(match).toMatchObject({ matches: false, relation: 'credit_note', linked: { value: '47820' } });
   });
 });

@@ -745,6 +745,8 @@ describe('the MCP agent guard (MUT-435)', () => {
       'expenseReceipts.getById',
       'expenseReceipts.list',
       'expenseReceipts.listByExpense',
+      'expenseReceipts.papersCarrying',
+      'expenseReceipts.papersOnExpenses',
       'expenseReceipts.setKey',
       'expenses.create',
       'expenses.getById',

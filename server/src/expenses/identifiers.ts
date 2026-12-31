@@ -55,7 +55,8 @@ const namesDocument = (n: DocumentNumber) => n.kind !== 'ORDER' && n.kind !== 'P
 export function compareNumbers(a: readonly DocumentNumber[], b: readonly DocumentNumber[]): NumbersVerdict {
   const [mine, theirs] = [keyed(a), keyed(b)];
   for (const x of mine) {
-    const invoice = theirs.find((y) => y.key === x.key && x.kind === 'INVOICE' && y.kind === 'INVOICE' && Boolean(x.refersTo) !== Boolean(y.refersTo));
+    // The other side's own number may be of an unread kind (DOCUMENT).
+    const invoice = theirs.find((y) => y.key === x.key && Boolean(x.refersTo) !== Boolean(y.refersTo) && (x.refersTo ? y : x).kind !== 'ORDER' && (x.refersTo ? y : x).kind !== 'PAYMENT');
     if (invoice) return { says: 'linked', on: printed(x) };
   }
   const own = (list: typeof mine) => list.filter((n) => !n.refersTo);
@@ -118,6 +119,16 @@ export function numbersOf(read: NumberFields | null | undefined, documentKind: s
   ];
 }
 
+/** The sure numbers as compared, those with a digit: a store looks them up by their digits. */
+export function numberKeys(numbers: readonly DocumentNumber[]): string[] {
+  return [...new Set(keyed(numbers).flatMap((n) => (/\d/.test(n.key) ? [n.key] : [])))];
+}
+
+/** Whether a stored reading holds one of `keys`, as any of its numbers; `compareNumbers` then says what that means. */
+export function carriesNumber(read: NumberFields | null | undefined, keys: ReadonlySet<string>): boolean {
+  return [read?.documentNumber, read?.referencedNumber, read?.orderNumber, read?.paymentNumber].some((field) => keys.has(normalizeDocumentNumber(field?.value) ?? ''));
+}
+
 /**
  * MUT-2093's trap, for every caller: a number one vendor prints on bills of different totals (in one currency) is the
  * vendor's own, not a document's. Returns `vendor|number` keys; two currencies for one number are one bill said twice.
@@ -125,7 +136,8 @@ export function numbersOf(read: NumberFields | null | undefined, documentKind: s
 export function vendorOwnNumbers(records: ReadonlyArray<{ vendor: string; currency: string; amountMinor: bigint; numbers: readonly DocumentNumber[] }>): Set<string> {
   const totals = new Map<string, Map<string, Set<bigint>>>();
   for (const r of records) {
-    for (const n of keyed(r.numbers)) {
+    // A number a credit note refers to is another document's: its own total says nothing about it.
+    for (const n of keyed(r.numbers).filter((k) => !k.refersTo)) {
       const key = `${r.vendor}|${n.key}`;
       const byCurrency = totals.get(key) ?? new Map<string, Set<bigint>>();
       byCurrency.set(r.currency, (byCurrency.get(r.currency) ?? new Set<bigint>()).add(r.amountMinor));

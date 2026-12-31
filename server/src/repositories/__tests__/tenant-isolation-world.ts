@@ -154,7 +154,8 @@ export async function seedWorld(store: LedgerStore) {
   const toWaive = await store.expenses.create(make.expense(), at(2));
   const waivedExpense = (await store.expenses.setReceiptWaived(A, toWaive.id, true, at(3)))!.record;
   const batchId = randomUUID();
-  const filedReceipt = await readyReceipt(store, A, make.receipt(expense.id));
+  // MUT-2764: a paper with a number, so `papersCarrying` has something of A’s to find.
+  const filedReceipt = await readyReceipt(store, A, { ...make.receipt(expense.id), suggested: { readerVersion: 't', documentNumber: { value: '47820', source: 'ocr', confidence: 0.9 } } });
   const loose = await readyReceipt(store, A, make.receipt(null, batchId));
   await store.expenseReceipts.setKey(A, loose.id, `k/${loose.id}`);
   await store.expenseReceipts.setContentHash(loose.id, 'a'.repeat(64));

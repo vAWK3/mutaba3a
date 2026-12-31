@@ -43,7 +43,7 @@ const numbersOn = (r: SnapReceipt): readonly DocumentNumber[] => r.numbers ?? (r
 function ownNumbersOnly(receipts: readonly SnapReceipt[]): (r: SnapReceipt) => readonly DocumentNumber[] {
   const carriers = new Map<string, SnapReceipt[]>();
   for (const r of receipts) {
-    for (const key of new Set(numbersOn(r).map((n) => normalizeDocumentNumber(n.value)))) if (key) carriers.set(key, [...(carriers.get(key) ?? []), r]);
+    for (const key of new Set(numbersOn(r).filter((n) => !n.refersTo).map((n) => normalizeDocumentNumber(n.value)))) if (key) carriers.set(key, [...(carriers.get(key) ?? []), r]);
   }
   const vendorOwn = (key: string, of: SnapReceipt) => {
     const records = (carriers.get(key) ?? []).flatMap((r) =>

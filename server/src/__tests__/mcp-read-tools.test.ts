@@ -450,3 +450,62 @@ describe('an offset cursor belongs to the call that issued it (review D5)', () =
     expect((await tool(h, bearer, 'list_categories', { profileId: studio, limit: 1, cursor: first.nextCursor })).items).toHaveLength(1);
   });
 });
+
+describe('find_similar_expenses by the document’s own numbers (MUT-2764)', () => {
+  const field = (value: string, confidence = 0.95) => ({ value, source: 'ocr' as const, confidence });
+  /** An expense with a paper on it that was read as `read`. */
+  async function filed(h: Harness, p: Person, profileId: string, body: Record<string, unknown>, read: Record<string, unknown>): Promise<string> {
+    const expenseId = await expense(h, p, profileId, body);
+    const paper = await h.store.expenseReceipts.create(
+      { organizationId: profileId, expenseId, filename: 'r.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2026-10-20', uploadedByUserId: p.userId, requestId: 'req', suggested: { readerVersion: 't', ...read } },
+      new Date(),
+    );
+    await h.store.expenseReceipts.complete(profileId, paper.id, new Date());
+    return expenseId;
+  }
+  const search = (more: Record<string, unknown> = {}) => ({ amount: '20.00', currency: 'USD', date: '2026-12-01', vendor: 'Static Sites', numbers: { invoice: '47820' }, ...more });
+
+  it('finds the invoice in any profile the person can open, names the profile and the number, and reveals no other', async () => {
+    const { h, p, bearer } = await setup();
+    const studio = await business(h, p);
+    const mine = await filed(h, p, studio, { amount: '74.00', vendor: 'Static Sites' }, { documentNumber: field('INV-47820') });
+    const stranger = await person(h);
+    await filed(h, stranger, stranger.personalId, { amount: '74.00', vendor: 'Static Sites' }, { documentNumber: field('47820') });
+    const firm = await memberOnlyProfile(h, p);
+    await h.store.expenses
+      .create({ organizationId: firm, occurredOn: '2026-10-20', amountMinor: 7400n, currency: 'ILS', title: null, vendor: 'Static Sites', categoryId: null, customerId: null, projectId: null, notes: null, createdByUserId: p.userId }, new Date())
+      .then(async (e) => {
+        const paper = await h.store.expenseReceipts.create({ organizationId: firm, expenseId: e.id, filename: 'r.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2026-10-20', uploadedByUserId: p.userId, requestId: 'req', suggested: { readerVersion: 't', documentNumber: field('47820') } }, new Date());
+        await h.store.expenseReceipts.complete(firm, paper.id, new Date());
+      });
+
+    const out = await tool(h, bearer, 'find_similar_expenses', search());
+    expect(out.items).toHaveLength(1);
+    expect(out.items[0]).toMatchObject({ id: mine, profileId: studio, profileName: 'Studio', sameNumber: { kind: 'INVOICE', value: '47820' } });
+    expect((await tool(h, bearer, 'find_similar_expenses', search({ vendor: 'Garage' }))).items).toEqual([]);
+  });
+
+  it('does not offer two payments with different confirmation numbers, and keeps today’s answer with no number', async () => {
+    const { h, p, bearer } = await setup();
+    await filed(h, p, p.personalId, { amount: '12.00', vendor: 'Ministry of Justice' }, { paymentNumber: field('111111') });
+    const second = { amount: '12.00', currency: 'ILS', date: '2026-10-20', vendor: 'Ministry of Justice' };
+    expect((await tool(h, bearer, 'find_similar_expenses', { ...second, numbers: { payment: '222222' } })).items).toEqual([]);
+    expect((await tool(h, bearer, 'find_similar_expenses', second)).items).toHaveLength(1);
+  });
+
+  it('says an invoice and its receipt are one purchase, and links a credit note to its invoice', async () => {
+    const { h, p, bearer } = await setup();
+    const id = await filed(h, p, p.personalId, { amount: '74.00', vendor: 'Static Sites' }, { documentNumber: field('47820') });
+    await h.store.expenseReceipts.papersOnExpenses([p.personalId], [id]);
+    const same = await tool(h, bearer, 'find_similar_expenses', search({ amount: '74.00', date: '2026-10-20', numbers: { creditNote: 'CN-9', correctsInvoice: '47820' } }));
+    expect(same.items).toMatchObject([{ id, relation: 'credit_note', sameNumber: { value: '47820' } }]);
+  });
+
+  it('lets a number read without confidence decide nothing', async () => {
+    const { h, p, bearer } = await setup();
+    await filed(h, p, p.personalId, { amount: '12.00', vendor: 'Ministry of Justice' }, { paymentNumber: field('111111', 0.6) });
+    const second = { amount: '12.00', currency: 'ILS', date: '2026-10-20', vendor: 'Ministry of Justice', numbers: { payment: '222222' } };
+    expect((await tool(h, bearer, 'find_similar_expenses', second)).items).toHaveLength(1);
+    expect((await tool(h, bearer, 'find_similar_expenses', { ...second, date: '2026-12-01', numbers: { payment: '111111' } })).items).toEqual([]);
+  });
+});

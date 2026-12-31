@@ -8584,7 +8584,19 @@ export interface BellReceipt {
   unknownAt: Date | null;
 }
 
+/** MUT-2764: the reading of one live READY receipt that sits on a live expense. */
+export interface ExpensePaperRead {
+  organizationId: string;
+  expenseId: string;
+  documentKind: ReceiptDocumentKind | null;
+  suggested: ReceiptSuggestion | null;
+}
+
 export interface ExpenseReceiptRepository {
+  /** MUT-2764: what was read on the papers of these expenses, in these profiles only. */
+  papersOnExpenses(organizationIds: readonly string[], expenseIds: readonly string[]): Promise<ExpensePaperRead[]>;
+  /** MUT-2764: the papers on expenses that carry one of `keys` (`numberKeys`), in these profiles only, newest first. */
+  papersCarrying(organizationIds: readonly string[], keys: readonly string[]): Promise<ExpensePaperRead[]>;
   /** Created with a placeholder key; the caller derives the real key from the id and `setKey`s it (as M6). */
   create(input: CreateExpenseReceiptInput, at: Date): Promise<ExpenseReceiptRecord>;
   setKey(organizationId: string, id: string, storageKey: string): Promise<ExpenseReceiptRecord | null>;
@@ -11989,6 +12001,8 @@ export interface BooksCheckSiblingFilter {
   hashes: readonly string[];
   /** Minor units; the engine narrows to (currency, amount) itself. */
   amounts: readonly bigint[];
+  /** MUT-2764: expenses to read whatever their amount (their papers carry one of the profile's numbers), same window. */
+  expenseIds?: readonly string[];
   bounds: Pick<BooksCheckSnapshotBounds, 'expensesFrom' | 'receiptsCreatedSince'>;
 }
 

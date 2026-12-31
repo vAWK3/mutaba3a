@@ -24,6 +24,8 @@ import { memoryRegularItems } from './memory-regular-items.js';
 import { memoryBudgets, type BudgetMaps, type BudgetSettingsRecord } from './memory-budgets.js';
 import { withoutYouNote } from '../own-withdrawals/note.js';
 import { CURRENT_STORE_SNAPSHOT_VERSION } from '../records-file/format.js';
+import { carriesNumber } from '../expenses/identifiers.js';
+import type { ExpensePaperRead } from './ports.js';
 import type { OwnWithdrawalRecord, OwnWithdrawalRepository, RegularItemRecord, RegularItemRepository, RegularMonthRecord, SavingsGoalEntryRecord, SavingsGoalRecord, SavingsGoalRepository } from './ports.js';
 import type { BudgetLineChangeRecord, BudgetLineRecord, BudgetRecord, BudgetRepository } from './ports.js';
 import { MemoryDocumentNotes } from './memory-document-notes.js';
@@ -9059,6 +9061,15 @@ export class MemoryLedgerStore implements LedgerStore {
     return { kind: 'updated', record: { ...r } };
   }
 
+  /** MUT-2764: the readings of the live READY receipts on live expenses of these profiles, newest first. */
+  private papersOf(organizationIds: readonly string[], keep: (r: ExpenseReceiptRecord) => boolean): ExpensePaperRead[] {
+    const orgs = new Set(organizationIds);
+    return [...this.expReceipts.values()]
+      .filter((r) => orgs.has(r.organizationId) && r.expenseId !== null && r.status === 'READY' && !r.deletedAt && !this.exps.get(r.expenseId)?.deletedAt && keep(r))
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id))
+      .map((r) => ({ organizationId: r.organizationId, expenseId: r.expenseId!, documentKind: r.documentKind ?? null, suggested: r.suggested }));
+  }
+
   readonly expenseReceipts: ExpenseReceiptRepository = {
     create: async (input: CreateExpenseReceiptInput, at) => {
       if (input.expenseId !== null && !this.exps.has(input.expenseId)) throw new ForeignKeyViolation('expense_receipts.expenseId');
@@ -9329,6 +9340,14 @@ export class MemoryLedgerStore implements LedgerStore {
           .filter((r): r is ExpenseReceiptRecord & { expenseId: string } => r.expenseId !== null && wanted.has(r.expenseId) && r.organizationId === organizationId && r.status === 'READY' && !r.deletedAt)
           .sort(compareByCreatedAtThenId),
       );
+    },
+    papersOnExpenses: async (organizationIds, expenseIds) => {
+      const wanted = new Set(expenseIds);
+      return this.papersOf(organizationIds, (r) => wanted.has(r.expenseId!));
+    },
+    papersCarrying: async (organizationIds, keys) => {
+      const wanted = new Set(keys.filter((k) => /\d/.test(k)));
+      return this.papersOf(organizationIds, (r) => carriesNumber(r.suggested, wanted));
     },
     countReadyByExpenseIds: async (organizationIds, expenseIds) => {
       const counts = new Map<string, number>();

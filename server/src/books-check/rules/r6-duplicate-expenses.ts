@@ -20,11 +20,17 @@ function preferred(pair: readonly [SnapExpense, SnapExpense], has: (e: SnapExpen
   return with_.length === 1 ? with_[0]! : null;
 }
 
+const vendorOf = (e: SnapExpense) => (e.vendor ? vendorNameKey(e.vendor) : '');
+
+/** Each expense's numbers without its vendor's own (MUT-2093), told by all the expenses handed in. */
+export function ownExpenseNumbers(expenses: readonly SnapExpense[], numbers: ReadonlyMap<string, readonly DocumentNumber[]>): (e: SnapExpense) => readonly DocumentNumber[] {
+  const own = vendorOwnNumbers(expenses.map((e) => ({ vendor: vendorOf(e), currency: e.currency, amountMinor: e.amountMinor, numbers: numbers.get(e.id) ?? [] })));
+  return (e) => (numbers.get(e.id) ?? []).filter((n) => !own.has(`${vendorOf(e)}|${normalizeDocumentNumber(n.value)}`));
+}
+
 export function r6Findings(expenses: readonly SnapExpense[], numbers: ReadonlyMap<string, readonly DocumentNumber[]> = new Map()): DraftFinding[] {
   const open = expenses.filter((e) => !e.billPosted);
-  const vendorOf = (e: SnapExpense) => (e.vendor ? vendorNameKey(e.vendor) : '');
-  const own = vendorOwnNumbers(open.map((e) => ({ vendor: vendorOf(e), currency: e.currency, amountMinor: e.amountMinor, numbers: numbers.get(e.id) ?? [] })));
-  const numbersFor = (e: SnapExpense) => (numbers.get(e.id) ?? []).filter((n) => !own.has(`${vendorOf(e)}|${normalizeDocumentNumber(n.value)}`));
+  const numbersFor = ownExpenseNumbers(open, numbers);
   const probe = (e: SnapExpense) => ({ amountMinor: e.amountMinor, currency: e.currency, occurredOn: e.occurredOn, vendor: e.vendor, numbers: numbersFor(e) });
 
   const out = new Map<string, DraftFinding>();
