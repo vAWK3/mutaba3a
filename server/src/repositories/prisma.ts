@@ -453,7 +453,8 @@ import type {
   ScanRepository,
   FixLinkTemplates,
 } from './ports.js';
-import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, MCP_CAPTURE_SOURCE, AGENT_REVIEW_MIME, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, pickFirstReceipts, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES, SENT_REMINDER_CHANNELS } from './ports.js';
+import { keptValuesOf, takenFrom, withinFree } from '../payments/join.js';
+import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, SAME_PAYMENT_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, MCP_CAPTURE_SOURCE, AGENT_REVIEW_MIME, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, pickFirstReceipts, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES, SENT_REMINDER_CHANNELS } from './ports.js';
 import { featureOfOffKey, GRANT_NAMES, isFeature, LISTED_FEATURES, SELF_GRANTED_BY } from '../features.js';
 import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment, splitPlan } from '../bills/allocate.js';
@@ -5288,7 +5289,6 @@ export class PrismaLedgerStore implements LedgerStore {
   };
 
   readonly projects: ProjectRepository = {
-    create: (input, at, reference, capacity) =>
     takeEarlierIncome: (organizationId, projectId, closedThroughMonth, at) =>
       this.prisma.$transaction(async (tx) => {
         const none = { paymentIds: [], receivableIds: [] };
@@ -5303,6 +5303,7 @@ export class PrismaLedgerStore implements LedgerStore {
         const receivables = await tx.receivable.updateManyAndReturn({ where: { ...loose, deletedAt: null, agreementId: null, postingDate: open }, data: { projectId, version: { increment: 1 } }, select: { id: true } });
         return { paymentIds: payments.map((p) => p.id), receivableIds: receivables.map((r) => r.id) };
       }),
+    create: (input, at, reference, capacity) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           if (input.customerId !== null) {
@@ -6225,6 +6226,62 @@ export class PrismaLedgerStore implements LedgerStore {
         if (!record) return { kind: 'not_found' };
         return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
       }),
+    joinSame: async (organizationId, { keepId, keepVersion, dropId, dropVersion }, at) =>
+      this.prisma
+        .$transaction(async (tx) => {
+          await lockPaymentPeriodTx(tx, organizationId, keepId);
+          await lockPaymentPeriodTx(tx, organizationId, dropId);
+          const rows = await lockPaymentsInIdOrder(tx, organizationId, [keepId, dropId]);
+          const keep = rows.get(keepId);
+          const drop = rows.get(dropId);
+          if (!keep || !drop || keep.status !== 'POSTED' || drop.status !== 'POSTED' || keep.version !== keepVersion || drop.version !== dropVersion) return null;
+          await assertNoRefundTx(tx, dropId);
+          const paid = await tx.paymentAllocation.findMany({ where: { paymentId: dropId, releasedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+          await lockReceivablesInIdOrder(tx, paid.map((a) => a.receivableId));
+          await markReversedTx(tx, dropId, dropVersion, SAME_PAYMENT_REASON, null, at);
+          await releaseAllocationsTx(tx, paid);
+          const taken = await tx.payment.update({ where: { id: keepId }, data: { ...takenFrom(keep, drop), version: { increment: 1 }, updatedAt: at } });
+          const allocations = await applyAllocations(tx, taken, withinFree(keep, paid), at);
+          const invoices = await tx.externalInvoice.findMany({ where: { organizationId, entryKind: 'RECEIVED', entryId: dropId }, select: { id: true } });
+          const invoiceIds = invoices.map((x) => x.id);
+          if (invoiceIds.length > 0) await tx.externalInvoice.updateMany({ where: { id: { in: invoiceIds } }, data: { entryId: keepId } });
+          const { version } = await tx.payment.findUniqueOrThrow({ where: { id: keepId }, select: { version: true } });
+          return { keepId, keepVersion: version, dropId, dropVersion: dropVersion + 1, allocationIds: allocations.map((a) => a.id), invoiceIds, before: keptValuesOf(keep) };
+        }, CORRECT_TX_OPTIONS)
+        .catch((err: unknown) => {
+          throw asLockConflict(err);
+        }),
+    splitSame: async (organizationId, join, at) =>
+      this.prisma
+        .$transaction(async (tx): Promise<'done' | 'stale' | 'gone'> => {
+          await lockPaymentPeriodTx(tx, organizationId, join.keepId);
+          const rows = await lockPaymentsInIdOrder(tx, organizationId, [join.keepId, join.dropId]);
+          const keep = rows.get(join.keepId);
+          const drop = rows.get(join.dropId);
+          if (!keep || !drop) return 'gone';
+          if (keep.status !== 'POSTED' || drop.status !== 'REVERSED' || keep.version !== join.keepVersion || drop.version !== join.dropVersion) return 'stale';
+          await lockOpenPeriod(tx, organizationId, [drop.receivedOn]);
+          const moved = await tx.paymentAllocation.findMany({ where: { id: { in: join.allocationIds }, paymentId: join.keepId, releasedAt: null } });
+          const theirs = await tx.paymentAllocation.findMany({ where: { paymentId: join.dropId, releasedAt: null } });
+          await lockReceivablesInIdOrder(tx, [...moved, ...theirs].map((a) => a.receivableId));
+          const freed = new Map<string, bigint>();
+          for (const a of moved) freed.set(a.receivableId, (freed.get(a.receivableId) ?? 0n) + a.amountMinor);
+          for (const a of theirs) {
+            const r = await tx.receivable.findUniqueOrThrow({ where: { id: a.receivableId } });
+            if (a.amountMinor > r.grossMinor - r.paidMinor - r.creditedMinor + (freed.get(a.receivableId) ?? 0n)) return 'stale';
+          }
+          await tx.paymentAllocation.updateMany({ where: { id: { in: moved.map((a) => a.id) } }, data: { releasedAt: at } });
+          await releaseAllocationsTx(tx, moved);
+          for (const a of theirs) await settleReceivable(tx, a.receivableId, { paidMinor: { increment: a.amountMinor } });
+          const sum = (list: ReadonlyArray<{ amountMinor: bigint }>) => list.reduce((total, a) => total + a.amountMinor, 0n);
+          await tx.payment.update({ where: { id: join.keepId }, data: { ...join.before, allocatedMinor: { decrement: sum(moved) }, version: { increment: 1 }, updatedAt: at } });
+          await tx.payment.update({ where: { id: join.dropId }, data: { status: 'POSTED', reversedAt: null, reversalReason: null, reversalReasonCode: null, allocatedMinor: sum(theirs), version: { increment: 1 }, updatedAt: at } });
+          if (join.invoiceIds.length > 0) await tx.externalInvoice.updateMany({ where: { id: { in: join.invoiceIds }, organizationId, entryId: join.keepId }, data: { entryId: join.dropId } });
+          return 'done';
+        }, CORRECT_TX_OPTIONS)
+        .catch((err: unknown) => {
+          throw asLockConflict(err);
+        }),
     markPrivateSale: async (organizationId, paymentId, at) => {
       await this.prisma.payment.updateMany({ where: { id: paymentId, organizationId, status: 'POSTED', customerId: null }, data: { privateSale: true, updatedAt: at } });
     },
@@ -10728,6 +10785,13 @@ async function lockReceivable(tx: Tx, receivableId: string): Promise<{ id: strin
  * receivables (`receivablesMoved`), so a payment write and an outcome write can't deadlock (MUT-130). The caller then
  * works in its own order on rows it already holds.
  */
+/** MUT-2560: this organization's payments among `ids`, their rows locked in id order. */
+async function lockPaymentsInIdOrder(tx: Tx, organizationId: string, ids: readonly string[]): Promise<Map<string, PaymentRecord>> {
+  for (const id of [...ids].sort()) await tx.$queryRaw`SELECT "id" FROM "payments" WHERE "id" = ${id}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+  const rows = await tx.payment.findMany({ where: { id: { in: [...ids] }, organizationId } });
+  return new Map(rows.map((p) => [p.id, p]));
+}
+
 async function lockReceivablesInIdOrder(tx: Tx, receivableIds: readonly string[]): Promise<void> {
   for (const id of [...new Set(receivableIds)].sort()) await lockReceivable(tx, id);
 }

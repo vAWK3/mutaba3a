@@ -20,6 +20,7 @@ import { r15Findings } from './rules/r15-form101-missing.js';
 import { r16Findings } from './rules/r16-salary-no-payslip.js';
 import { r17Findings } from './rules/r17-vat-at-risk.js';
 import { r18Findings, r19Findings, r20Findings, r21Findings } from './rules/reconcile-rules.js';
+import { r27Findings } from './rules/r27-same-payment.js';
 import { reconcile } from './reconcile.js';
 import { RULES, type EngineResult, type Finding, type RunCounts, type SnapExpense, type Snapshot } from './types.js';
 
@@ -110,7 +111,7 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
 
   let suppressed = 0;
   const findings: Finding[] = [];
-  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r8, ...r9, ...r10, ...r11, ...r12, ...r13, ...r14, ...r15, ...r16, ...r17, ...reconciled, ...ledger]) {
+  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r8, ...r9, ...r10, ...r11, ...r12, ...r13, ...r14, ...r15, ...r16, ...r17, ...reconciled, ...ledger, ...r27Findings(snapshot.paymentPairs ?? [])]) {
     const finding = withFingerprint(draft, receiptById, expenseById, others);
     if (snapshot.dismissals.get(finding.subjectKey) === finding.dataFingerprint) {
       suppressed += 1;

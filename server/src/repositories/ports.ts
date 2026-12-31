@@ -2315,6 +2315,29 @@ export interface CaptureReceivedInput {
   cheque?: NewCheque | null;
 }
 
+/** MUT-2560: the reversal reason of a payment that turned out to be another one. */
+export const SAME_PAYMENT_REASON = 'same_payment';
+
+export interface JoinPair {
+  keepId: string;
+  keepVersion: number;
+  dropId: string;
+  dropVersion: number;
+}
+
+/** What a join did, enough to take it back; plain JSON (it is a Books check undo step). */
+export interface PaymentJoin {
+  keepId: string;
+  keepVersion: number;
+  dropId: string;
+  dropVersion: number;
+  /** The allocations the join wrote on the one that stays. */
+  allocationIds: string[];
+  invoiceIds: string[];
+  /** The kept payment's own values before it. */
+  before: { customerId: string | null; projectId: string | null; paymentAccountId: string | null; receiptNumber: string | null; statementLinkConfirmId: string | null; privateSale: boolean };
+}
+
 /** The reversal reason `payments.undoCapture` records (and the route audits). */
 export const CAPTURE_UNDO_REASON = 'capture_undo';
 
@@ -2537,6 +2560,16 @@ export interface PaymentRepository {
    * `stale` also covers a payment that already has a client or an allocation, so the route re-reads to tell them apart.
    */
   linkCustomer(organizationId: string, paymentId: string, expectedVersion: number, customerId: string, at: Date): Promise<UpdateResult<PaymentRecord>>;
+  /**
+   * MUT-2560 (ADR-815 d8): two payments that are the same money become one, in one transaction. The one that goes is
+   * reversed (`SAME_PAYMENT_REASON`); the one that stays takes what it lacks: client, matter, bank account, receipt
+   * number, statement row, the invoice copies, and what the other one paid as far as its own free amount reaches.
+   * null when either is not this organization's, or moved since the versions given. Throws StateConflict for a refund,
+   * and PeriodClosed for a closed month, as a reversal does.
+   */
+  joinSame(organizationId: string, pair: JoinPair, at: Date): Promise<PaymentJoin | null>;
+  /** Takes a join back while neither payment moved since: the other one is posted again with what it paid. */
+  splitSame(organizationId: string, join: PaymentJoin, at: Date): Promise<'done' | 'stale' | 'gone'>;
   /**
    * MUT-1956 (S3b, ADR-705): remembers that the person pressed Skip (a private sale) for a POSTED Received with no client.
    * Not a correction of the money: no version bump. A payment with a client, or another organization's, is left as is.
@@ -11971,6 +12004,7 @@ export interface BooksCheckFindingRecord {
  * MUT-1364: `organizationId` names the profile of a step R8 took in the pair's other profile; absent = the finding's own.
  */
 export type BooksCheckUndoStep = (
+  | ({ op: 'splitPayments' } & PaymentJoin)
   | { op: 'unfile'; receiptId: string; expenseId: string; version: number }
   | { op: 'restoreReceipt'; receiptId: string; version: number }
   | { op: 'restoreExpense'; expenseId: string; version: number; receipts: Array<{ id: string; version: number }> }

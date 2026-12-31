@@ -1,0 +1,68 @@
+import { addDays, type IsoDate } from '../dates.js';
+import { moneyInMtb3a } from '../malafat/two-way.js';
+import { isLookalike, LOOKALIKE_DAYS, recordedBetween, recordedIn, type Recorded } from '../payments/lookalike.js';
+import type { LedgerStore, Organization } from '../repositories/ports.js';
+import type { JoinBlock, SnapPairSide, SnapPaymentPair } from './types.js';
+
+/** MUT-2560 (R27): where the pairs of payments are read. */
+export type PaymentPairStore = Pick<LedgerStore, 'payments' | 'cheques' | 'customers' | 'projects' | 'issuing'>;
+
+type Side = Recorded & { documented: boolean };
+
+/**
+ * Of two entries of the same money, the one with an issued document stays; otherwise the one recorded in MTB3A, not the
+ * one that came through Malafat (Basel, 2026-12-31); otherwise the earlier one.
+ */
+export function stays(a: Side, b: Side): [keep: Side, drop: Side] {
+  if (a.documented !== b.documented) return a.documented ? [a, b] : [b, a];
+  const here = (s: Side) => recordedIn(s.payment) === 'MTB3A';
+  if (here(a) !== here(b)) return here(a) ? [a, b] : [b, a];
+  const order = a.payment.createdAt.getTime() - b.payment.createdAt.getTime() || (a.payment.id < b.payment.id ? -1 : 1);
+  return order < 0 ? [a, b] : [b, a];
+}
+
+export function joinBlock(keep: Side, drop: Side): JoinBlock | null {
+  if (keep.documented && drop.documented) return 'BOTH_DOCUMENTS';
+  if (drop.money.chequeNumber) return 'CHEQUE';
+  if (keep.money.amountMinor !== drop.money.amountMinor || keep.money.withheldMinor !== drop.money.withheldMinor) return 'AMOUNTS_DIFFER';
+  return null;
+}
+
+/** The pairs of a firm's payments since a day. Each payment is in one pair at most: three alike come one after the other. */
+export async function loadPaymentPairs(store: PaymentPairStore | null, organization: Organization, from: IsoDate, today: IsoDate): Promise<SnapPaymentPair[]> {
+  if (!store || !moneyInMtb3a(organization)) return [];
+  const recorded = await recordedBetween(store, organization.id, { from: addDays(from, -LOOKALIKE_DAYS), to: today });
+  const pairs: SnapPaymentPair[] = [];
+  for (const [a, b] of pairUp(recorded)) {
+    const [keep, drop] = stays(await sideOf(store, a), await sideOf(store, b));
+    pairs.push({ keep: await drawn(store, keep), drop: await drawn(store, drop), currency: keep.payment.currency, blocked: joinBlock(keep, drop) });
+  }
+  return pairs;
+}
+
+export async function sideOf(store: PaymentPairStore, recorded: Recorded): Promise<Side> {
+  return { ...recorded, documented: (await store.issuing.moneyDocumentOn(recorded.payment.organizationId, recorded.payment.id)) !== null };
+}
+
+/** Oldest first; each takes the nearest later one that may be the same. */
+export function pairUp(recorded: readonly Recorded[]): Array<[Recorded, Recorded]> {
+  const rows = [...recorded].sort((a, b) => a.money.receivedOn.localeCompare(b.money.receivedOn) || a.payment.id.localeCompare(b.payment.id));
+  const taken = new Set<string>();
+  const pairs: Array<[Recorded, Recorded]> = [];
+  rows.forEach((a, i) => {
+    if (taken.has(a.payment.id)) return;
+    const b = rows.slice(i + 1).find((r) => !taken.has(r.payment.id) && isLookalike(a.money, r.money));
+    if (!b) return;
+    taken.add(a.payment.id).add(b.payment.id);
+    pairs.push([a, b]);
+  });
+  return pairs;
+}
+
+async function drawn(store: PaymentPairStore, { payment }: Side): Promise<SnapPairSide> {
+  const [customer, project] = await Promise.all([
+    payment.customerId ? store.customers.getById(payment.organizationId, payment.customerId) : null,
+    payment.projectId ? store.projects.getById(payment.organizationId, payment.projectId) : null,
+  ]);
+  return { id: payment.id, version: payment.version, number: payment.number, receivedOn: payment.receivedOn, amountMinor: payment.amountMinor, customerName: customer?.name ?? null, projectName: project?.name ?? null, recordedIn: recordedIn(payment) };
+}

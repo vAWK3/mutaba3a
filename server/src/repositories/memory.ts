@@ -460,7 +460,8 @@ import type {
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
 import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
-import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, tallyMonths, STATEMENT_CAPTURE_SOURCE, MCP_CAPTURE_SOURCE, AGENT_REVIEW_MIME, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES, SENT_REMINDER_CHANNELS } from './ports.js';
+import { keptValuesOf, takenFrom, withinFree } from '../payments/join.js';
+import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, SAME_PAYMENT_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, tallyMonths, STATEMENT_CAPTURE_SOURCE, MCP_CAPTURE_SOURCE, AGENT_REVIEW_MIME, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES, SENT_REMINDER_CHANNELS } from './ports.js';
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { featureOfOffKey, isFeature, isGrantName, LISTED_FEATURES, SELF_GRANTED_BY } from '../features.js';
 import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey, VENDOR_NAME_SCAN_CAP } from '../vendors/keys.js';
@@ -6367,7 +6368,6 @@ export class MemoryLedgerStore implements LedgerStore {
       this.projs.set(record.id, record);
       return { ...record };
     },
-    getById: async (organizationId, id) => {
     takeEarlierIncome: async (organizationId, projectId, closedThroughMonth, at) => {
       const project = this.projs.get(projectId);
       if (!project || project.organizationId !== organizationId || project.customerId === null) return { paymentIds: [], receivableIds: [] };
@@ -6380,6 +6380,7 @@ export class MemoryLedgerStore implements LedgerStore {
       for (const r of receivables) Object.assign(r, { projectId, version: r.version + 1 });
       return { paymentIds: payments.map((p) => p.id), receivableIds: receivables.map((r) => r.id) };
     },
+    getById: async (organizationId, id) => {
       const p = this.projs.get(id);
       return p && p.organizationId === organizationId ? { ...p } : null;
     },
@@ -7368,6 +7369,59 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-1956: a client chosen later ends a private sale.
       Object.assign(p, { customerId, privateSale: false, version: p.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...p } };
+    },
+    // MUT-2560: synchronous from the first check to the last write, as `correct`.
+    joinSame: async (organizationId, { keepId, keepVersion, dropId, dropVersion }, at) => {
+      const keep = this.pays.get(keepId);
+      const drop = this.pays.get(dropId);
+      if (!keep || !drop || keep.organizationId !== organizationId || drop.organizationId !== organizationId) return null;
+      if (keep.status !== 'POSTED' || drop.status !== 'POSTED' || keep.version !== keepVersion || drop.version !== dropVersion) return null;
+      this.assertOpenMonths(organizationId, [keep.receivedOn, drop.receivedOn]);
+      if (this.hasRefundSource(dropId)) throw new StateConflict('payment', 'PAYMENT_HAS_REFUND');
+      const paid = [...this.allocs.values()].filter((a) => a.paymentId === dropId && !a.releasedAt);
+      const before = keptValuesOf(keep);
+      this.reverseNow(drop, SAME_PAYMENT_REASON, null, at);
+      Object.assign(keep, takenFrom(keep, drop), { version: keep.version + 1, updatedAt: at });
+      const allocations = this.applyAllocations(keep, withinFree(keep, paid), at);
+      const invoices = [...this.externalInvoiceMap.values()].filter((x) => x.organizationId === organizationId && x.entryKind === 'RECEIVED' && x.entryId === dropId);
+      for (const x of invoices) x.entryId = keepId;
+      return { keepId, keepVersion: keep.version, dropId, dropVersion: drop.version, allocationIds: allocations.map((a) => a.id), invoiceIds: invoices.map((x) => x.id), before };
+    },
+    splitSame: async (organizationId, join, at) => {
+      const keep = this.pays.get(join.keepId);
+      const drop = this.pays.get(join.dropId);
+      if (!keep || !drop || keep.organizationId !== organizationId || drop.organizationId !== organizationId) return 'gone';
+      if (keep.status !== 'POSTED' || drop.status !== 'REVERSED' || keep.version !== join.keepVersion || drop.version !== join.dropVersion) return 'stale';
+      this.assertOpenMonths(organizationId, [keep.receivedOn, drop.receivedOn]);
+      const back = new Set(join.allocationIds);
+      const moved = [...this.allocs.values()].filter((a) => back.has(a.id) && a.paymentId === join.keepId && !a.releasedAt);
+      const theirs = [...this.allocs.values()].filter((a) => a.paymentId === join.dropId && !a.releasedAt);
+      const freed = new Map<string, bigint>();
+      for (const a of moved) freed.set(a.receivableId, (freed.get(a.receivableId) ?? 0n) + a.amountMinor);
+      // Something else paid the entry since: the other payment can't pay it again.
+      for (const a of theirs) {
+        const r = this.recs.get(a.receivableId);
+        if (!r || a.amountMinor > r.grossMinor - r.paidMinor - r.creditedMinor + (freed.get(a.receivableId) ?? 0n)) return 'stale';
+      }
+      for (const a of moved) {
+        const r = this.recs.get(a.receivableId)!;
+        a.releasedAt = at;
+        r.paidMinor -= a.amountMinor;
+        keep.allocatedMinor -= a.amountMinor;
+        settle(r);
+      }
+      for (const a of theirs) {
+        const r = this.recs.get(a.receivableId)!;
+        r.paidMinor += a.amountMinor;
+        settle(r);
+      }
+      Object.assign(keep, join.before, { version: keep.version + 1, updatedAt: at });
+      Object.assign(drop, { status: 'POSTED', reversedAt: null, reversalReason: null, reversalReasonCode: null, allocatedMinor: theirs.reduce((sum, a) => sum + a.amountMinor, 0n), version: drop.version + 1, updatedAt: at });
+      for (const id of join.invoiceIds) {
+        const x = this.externalInvoiceMap.get(id);
+        if (x && x.entryId === join.keepId) x.entryId = join.dropId;
+      }
+      return 'done';
     },
     markPrivateSale: async (organizationId, paymentId, at) => {
       const p = this.pays.get(paymentId);
