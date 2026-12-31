@@ -33,61 +33,49 @@ const rows = (page: import('@playwright/test').Page) => page.getByTestId('issued
 const numbers = async (page: import('@playwright/test').Page) => (await rows(page).locator('a.hp-issued-doc').allInnerTexts()).map((t) => t.trim().replace(/^.*?(\d{4})$/, '$1'));
 /** Income of the new navigation: one row per document, with its own tick. */
 const incomeRows = (page: import('@playwright/test').Page) => page.getByTestId('income-row');
-const chip = (page: import('@playwright/test').Page, name: string) => page.getByTestId(`issued-chip-${name}`);
 
-test('the state chips carry their counts and narrow the list; Not sent combines with any of them', { tag: '@portal.documents-list.chips' }, async ({ page, step }) => {
+// ADR-603 (MUT-2073) put one State filter where the chips were; ADR-763 (MUT-2539) made Income one list.
+test('Income’s states narrow the documents; Late and Not sent combine with them', { tag: '@portal.documents-list.chips' }, async ({ page, step }) => {
   const api = world();
   await page.clock.setFixedTime(DAY);
+  const row = (n: string) => incomeRows(page).filter({ hasText: n });
 
-  await step('Open Documents on a profile with six documents', async () => {
+  await step('Open Income on a profile with six documents', async () => {
     await api.open(page, LIST);
-    await expect(rows(page)).toHaveCount(6);
+    await expect(incomeRows(page)).toHaveCount(5);
+    await expect(page.getByRole('tab')).toHaveText(['All', 'To collect', 'Collected', 'To issue', 'Written off']);
   });
 
-  await step('Read the chips and each row’s state and delivery', async () => {
-    await expect(chip(page, 'all')).toHaveText('All 6');
-    await expect(chip(page, 'unpaid')).toHaveText('Unpaid 3');
-    await expect(chip(page, 'overdue')).toHaveText('Late 1');
-    await expect(chip(page, 'paid')).toHaveText('Paid 2');
-    await expect(chip(page, 'cancelled')).toHaveText('Cancelled 1');
-    await expect(chip(page, 'not-sent')).toHaveText('Not sent 3');
-    await expect(page.getByTestId('issued-status')).toHaveCount(6);
-    await expect(page.getByTestId('issued-delivery')).toHaveCount(6);
-    await expect(rows(page).filter({ hasText: '1006' }).getByTestId('issued-status')).toHaveText(/^\d+ days? late$/);
-    await expect(rows(page).filter({ hasText: '1006' }).getByTestId('issued-delivery')).toHaveText('Sent');
-    await expect(rows(page).filter({ hasText: '1003' }).getByTestId('issued-delivery')).toHaveText('Shared');
+  await step('Read each row’s state', async () => {
+    await expect(row('1006')).toContainText('10 days late');
+    await expect(row('1005')).toContainText('Partly collected');
+    await expect(row('1004')).toContainText('Collected');
+    await expect(row('1002')).toContainText('Cancelled by credit note');
   });
 
-  await step('Choose Unpaid, then Late, then Paid, then Cancelled', async () => {
-    await chip(page, 'unpaid').click();
-    await expect(chip(page, 'unpaid')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page).toHaveURL(/state=unpaid/);
-    await expect(rows(page)).toHaveCount(3);
-    await chip(page, 'overdue').click();
-    await expect(rows(page)).toHaveCount(1);
-    await expect(rows(page).first()).toContainText('1006');
-    await chip(page, 'paid').click();
-    await expect(rows(page)).toHaveCount(2);
-    await chip(page, 'cancelled').click();
-    await expect(rows(page)).toHaveCount(1);
-    await expect(rows(page).first()).toContainText('1002');
+  await step('Choose To collect, then Late', async () => {
+    await page.getByRole('tab', { name: 'To collect' }).click();
+    await expect(page).toHaveURL(/state=to-collect/);
+    await expect(incomeRows(page)).toHaveCount(3);
+    await page.getByTestId('income-filter-late').click();
+    await expect(incomeRows(page)).toHaveCount(1);
+    await expect(row('1006')).toHaveCount(1);
   });
 
-  await step('Choose Unpaid and turn on Not sent', async () => {
-    await chip(page, 'unpaid').click();
-    await chip(page, 'not-sent').click();
-    await expect(chip(page, 'not-sent')).toHaveAttribute('aria-pressed', 'true');
+  await step('Turn Late off and turn on Not sent', async () => {
+    await page.getByTestId('income-filter-late').click();
+    await page.getByTestId('income-filter-not-sent').click();
     await expect(page).toHaveURL(/notSent=true/);
-    await expect(rows(page)).toHaveCount(2);
-    await expect(rows(page).filter({ hasText: '1007' })).toHaveCount(1);
-    await expect(rows(page).filter({ hasText: '1005' })).toHaveCount(1);
+    await expect(incomeRows(page)).toHaveCount(2);
+    await expect(row('1007')).toHaveCount(1);
+    await expect(row('1005')).toHaveCount(1);
   });
 
   await step('Reload the page', async () => {
     await page.reload();
-    await expect(chip(page, 'unpaid')).toHaveAttribute('aria-pressed', 'true');
-    await expect(chip(page, 'not-sent')).toHaveAttribute('aria-pressed', 'true');
-    await expect(rows(page)).toHaveCount(2);
+    await expect(page.getByRole('tab', { name: 'To collect' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('income-filter-not-sent')).toHaveAttribute('aria-pressed', 'true');
+    await expect(incomeRows(page)).toHaveCount(2);
   });
 });
 
