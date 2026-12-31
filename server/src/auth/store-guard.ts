@@ -2045,7 +2045,6 @@ export const AGENT_STORE_METHODS: ReadonlySet<string> = new Set([
   'vendors.search',
   'inboxEntries.list',
   'expenses.list',
-  'expenses.vendorFilingsBy',
   'expenses.vendorChargesBy',
   'vendorAliases.listOf',
   // MUT-436 write tools: add_expense (profile: compose + vendors + audit; inbox: create) and their idempotency claims.
