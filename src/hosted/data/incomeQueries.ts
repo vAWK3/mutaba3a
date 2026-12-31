@@ -165,12 +165,13 @@ export const SETTLE_CLIENT_PAGE = 200;
  * Owed a person recorded, what the lump sum pays) and ISSUED_DOCUMENT (a tax invoice's Owed, listed apart with its own
  * receipt, ADR-280.4). Under 'receivables', so every income save refetches it.
  */
-export function useOpenEntriesFor(profileId: string, customerId: string, currency: Currency, origin: 'ADJUSTMENT' | 'ISSUED_DOCUMENT') {
+export function useOpenEntriesFor(profileId: string, customerId: string, currency: Currency, origins: readonly Receivable['origin'][]) {
   return useQuery({
-    queryKey: profileKey(profileId, 'receivables', 'settleClient', customerId, currency, origin),
+    queryKey: profileKey(profileId, 'receivables', 'settleClient', customerId, currency, ...origins),
+    enabled: customerId !== '' && origins.length > 0,
     // MUT-1032: every open entry, page after page; the drawer orders them by due date.
     queryFn: async (): Promise<{ items: Receivable[] }> => ({
-      items: await everyPage((cursor) => api.receivables(profileId, { customerId, currency, status: 'OPEN', origin, limit: SETTLE_CLIENT_PAGE, ...(cursor ? { cursor } : {}) })),
+      items: (await Promise.all(origins.map((origin) => everyPage((cursor) => api.receivables(profileId, { customerId, currency, status: 'OPEN', origin, limit: SETTLE_CLIENT_PAGE, ...(cursor ? { cursor } : {}) }))))).flat(),
     }),
     staleTime: 0,
   });

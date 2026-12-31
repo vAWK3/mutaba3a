@@ -1,6 +1,5 @@
 import type { ExpenseCategoryInput, ProfileType, UserLocale } from '../repositories/ports.js';
 import { categoryNameKey } from './names.js';
-import type { ProfileWriter } from '../auth/writability.js';
 import type { CategoryGroupKey } from './category-groups.js';
 
 /**
@@ -148,11 +147,11 @@ const PRESETS: Record<PresetName, readonly CategoryTemplate[]> = { lawFirm: LAW_
  * The profile's type picks the preset (MUT-182): PERSONAL — the MUT-120
  * profile, or one a person created as personal — gets the personal preset;
  * BUSINESS and every operator firm (type null) get the general one. Not "no
- * Malafat link" (ADR-066): a firm without one keeps the general preset, and
- * Malafat as writer of record wins over everything.
+ * Malafat link" (ADR-066): a firm without one keeps the general preset, and a
+ * firm connected to Malafat is a law office whoever owns its money (MUT-2672).
  */
-export function presetFor(profile: { writerOfRecord: ProfileWriter; profileType: ProfileType | null }, locale: UserLocale): { preset: PresetName; categories: ExpenseCategoryInput[] } {
-  const preset: PresetName = profile.writerOfRecord === 'MALAFAT' ? 'lawFirm' : profile.profileType === 'PERSONAL' ? 'personal' : 'general';
+export function presetFor(profile: { malafatFirm: boolean; profileType: ProfileType | null }, locale: UserLocale): { preset: PresetName; categories: ExpenseCategoryInput[] } {
+  const preset: PresetName = profile.malafatFirm ? 'lawFirm' : profile.profileType === 'PERSONAL' ? 'personal' : 'general';
   return { preset, categories: PRESETS[preset].map((t) => ({ name: nameFor(t, locale), color: t.color })) };
 }
 

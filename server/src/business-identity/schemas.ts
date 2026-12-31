@@ -9,6 +9,8 @@ const SINCE = ' MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-
 export const PartnerBusinessIdentitySchema = IssuingIdentitySchema.extend({
   profileId: z.string().uuid(),
   version: z.number().int().min(0).openapi({ description: 'Send it back as If-Match on PATCH. 0 until the first change. Moves on every change, from any app.' }),
+  country: z.string().nullable().openapi({ description: 'The business’s country (ISO 3166-1 alpha-2), the one MTB3A’s own rules use. Null = not known: never read it as a default country. It can differ from `address.country`. Since 1.668.0-mut2438.' }),
+  countryConfirmed: z.boolean().openapi({ description: 'True once the owner confirmed `country`; false while it is only assumed from the invoicing details, or not known. Since 1.668.0-mut2438.' }),
   number: z
     .object({
       kind: z.enum(['companyNumber', 'vatFileNumber', 'idNumber']).openapi({ description: 'Which number documents print: a company’s, nonprofit’s or partnership’s company number; a dealer’s VAT file, else their ID.' }),
@@ -31,6 +33,7 @@ export const PartnerBusinessIdentitySchema = IssuingIdentitySchema.extend({
 
 /** The identity fields a partner may send (Business details' own), and the address. */
 export const BusinessIdentityInputSchema = UpdateTaxIdentityRequestSchema.extend({
+  country: z.string().regex(/^[A-Z]{2}$/).optional().openapi({ description: 'The business’s country (ISO 3166-1 alpha-2), confirmed by its owner. Needs an address: the one sent, or the one the business has (422 ADDRESS_REQUIRED). It does not change after the first issued document (409 COUNTRY_LOCKED). On PATCH, send it alone or with `address`. Since 1.668.0-mut2438.' }),
   address: OrganizationAddressSchema.optional().openapi({ description: 'The business address (the profile’s). Not cleared here.' }),
 })
   .strict()
@@ -73,6 +76,8 @@ export const ProvisionPartnerProfileResponseSchema = z
     integration: IntegrationSchema,
     owner: z.enum(['SET', 'KEPT', 'NONE']).openapi({ description: 'MUT-2554 (ADR-799): SET, the person whose token was sent owns the business (also on a repeated call); KEPT, someone else owns it, it is a firm whose owner did not make it in MTB3A, or no person was sent; NONE, nobody owns it (made before 1.637.0; only the operator gives it an owner). Since 1.638.0-mut2554.' }),
     teamRegistered: z.boolean().optional().openapi({ description: 'Only with owner SET: whether the Team service has the business with this owner now. False = MTB3A’s reconciler does it within minutes. Since 1.638.0-mut2554.' }),
+    country: z.string().nullable().openapi({ description: 'As the business identity’s `country`. Since 1.668.0-mut2438.' }),
+    countryConfirmed: z.boolean().openapi({ description: 'As the business identity’s `countryConfirmed`. Since 1.668.0-mut2438.' }),
     businessIdentityApplied: z.boolean().optional().openapi({ description: `Whether the sent \`businessIdentity\` became the new profile’s; false for a profile that existed (its details are kept). Present only when it was sent.${SINCE}` }),
   })
   .openapi('ProvisionPartnerProfileResponse');

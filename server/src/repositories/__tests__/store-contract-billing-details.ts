@@ -43,6 +43,19 @@ export function describeLedgerStoreBillingDetailsContract(name: string, makeStor
       expect(await save(a, { ...UK, country: 'EE', taxNumber: null }, 1, 2)).toMatchObject({ kind: 'saved', record: { country: 'EE', taxNumber: null, version: 2, createdAt: at(1) } });
     });
 
+    it('tells each connected app when the country, or that it is confirmed, changes; nothing for the rest (MUT-2438)', async () => {
+      const { store, a, save } = await world();
+      await store.integrations.connect({ organizationId: a, provider: 'MTHOOL', externalTenantId: `mt-${unique()}`, displayName: 'a', connectedByApiKeyId: null, at: at(0) });
+      const version = () => store.partnerEvents.businessIdentityVersion(a);
+      const start = await version();
+      await save(a, UK, 0, 1);
+      expect(await version()).toBe(start + 1);
+      await save(a, { ...UK, city: 'York' }, 1, 2);
+      expect(await version()).toBe(start + 1);
+      await save(a, { ...UK, country: 'EE' }, 2, 3);
+      expect(await version()).toBe(start + 2);
+    });
+
     it('names the businesses that owe their details, and makes a new one with them confirmed (MUT-2420)', async () => {
       const { store, a } = await world();
       const { user } = await store.users.create({

@@ -16,14 +16,14 @@ describe('expense category presets', () => {
   });
 
   it('picks law-firm for a Malafat-fed profile, personal for a PERSONAL profile and general for a BUSINESS one or any firm, in the user’s language', () => {
-    expect(presetFor({ writerOfRecord: 'MALAFAT', profileType: null }, 'ar')).toEqual({ preset: 'lawFirm', categories: LAW_FIRM_PRESET.map((c) => ({ name: c.nameAr, color: c.color })) });
-    expect(presetFor({ writerOfRecord: null, profileType: 'PERSONAL' }, 'en')).toEqual({ preset: 'personal', categories: PERSONAL_PRESET.map((c) => ({ name: c.name, color: c.color })) });
-    expect(presetFor({ writerOfRecord: null, profileType: 'PERSONAL' }, 'ar')).toEqual({ preset: 'personal', categories: PERSONAL_PRESET.map((c) => ({ name: c.nameAr, color: c.color })) });
+    expect(presetFor({ malafatFirm: true, profileType: null }, 'ar')).toEqual({ preset: 'lawFirm', categories: LAW_FIRM_PRESET.map((c) => ({ name: c.nameAr, color: c.color })) });
+    expect(presetFor({ malafatFirm: false, profileType: 'PERSONAL' }, 'en')).toEqual({ preset: 'personal', categories: PERSONAL_PRESET.map((c) => ({ name: c.name, color: c.color })) });
+    expect(presetFor({ malafatFirm: false, profileType: 'PERSONAL' }, 'ar')).toEqual({ preset: 'personal', categories: PERSONAL_PRESET.map((c) => ({ name: c.nameAr, color: c.color })) });
     // MUT-182: a BUSINESS profile a person owns gets the general preset, exactly as an operator firm does.
-    expect(presetFor({ writerOfRecord: null, profileType: 'BUSINESS' }, 'en')).toEqual({ preset: 'general', categories: GENERAL_PRESET.map((c) => ({ name: c.name, color: c.color })) });
-    expect(presetFor({ writerOfRecord: null, profileType: null }, 'en')).toEqual({ preset: 'general', categories: GENERAL_PRESET.map((c) => ({ name: c.name, color: c.color })) });
+    expect(presetFor({ malafatFirm: false, profileType: 'BUSINESS' }, 'en')).toEqual({ preset: 'general', categories: GENERAL_PRESET.map((c) => ({ name: c.name, color: c.color })) });
+    expect(presetFor({ malafatFirm: false, profileType: null }, 'en')).toEqual({ preset: 'general', categories: GENERAL_PRESET.map((c) => ({ name: c.name, color: c.color })) });
     // ADR-066: Malafat as writer of record wins, even over a PERSONAL type.
-    expect(presetFor({ writerOfRecord: 'MALAFAT', profileType: 'PERSONAL' }, 'en').preset).toBe('lawFirm');
+    expect(presetFor({ malafatFirm: true, profileType: 'PERSONAL' }, 'en').preset).toBe('lawFirm');
   });
 
   /**
@@ -150,7 +150,7 @@ describe('preset keys (MUT-464)', () => {
       expect(presetKeyForName(t.nameHe)).toBe(t.key);
       expect(presetNameKeys(t.key)).toContain(categoryNameKey(t.nameHe));
     }
-    expect(presetFor({ writerOfRecord: null, profileType: 'PERSONAL' }, 'he')).toEqual({ preset: 'personal', categories: PERSONAL_PRESET.map((c) => ({ name: c.nameHe, color: c.color })) });
+    expect(presetFor({ malafatFirm: false, profileType: 'PERSONAL' }, 'he')).toEqual({ preset: 'personal', categories: PERSONAL_PRESET.map((c) => ({ name: c.nameHe, color: c.color })) });
     expect(displayCategoryNames([{ id: 'a', name: 'Other', createdAt: new Date(0) }], 'he')[0]!.name).toBe('אחר');
   });
 

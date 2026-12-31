@@ -187,7 +187,14 @@ describe('MUT-1899: a Malafat-synced profile whose money MTB3A owns', () => {
     expect(incomeAffordancesFor(profile({ ...synced, moneyInMtb3a: false })).kinds).toEqual([]);
     expect(canAddClient(profile({ ...synced, moneyInMtb3a: false }))).toBe(false);
   });
-  it('a member who does not own it writes nothing', () => {
-    expect(incomeAffordancesFor(profile({ ...synced, owned: false, moneyInMtb3a: true })).kinds).toEqual([]);
+  it('a bookkeeper, who owns nothing, records Received and Owed and adds clients (ADR-815 d3)', () => {
+    const bookkeeper = profile({ ...synced, owned: false, role: 'BOOKKEEPER', moneyInMtb3a: true });
+    expect(incomeAffordancesFor(bookkeeper)).toMatchObject({ kinds: ['received', 'owed'], canSettle: true });
+    expect(canAddClient(bookkeeper)).toBe(true);
+  });
+  it('anyone else on the firm writes nothing', () => {
+    const submitter = profile({ ...synced, owned: false, role: 'SUBMITTER', moneyInMtb3a: true });
+    expect(incomeAffordancesFor(submitter).kinds).toEqual([]);
+    expect(canAddClient(submitter)).toBe(false);
   });
 });

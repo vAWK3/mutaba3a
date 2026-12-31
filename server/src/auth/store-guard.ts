@@ -476,6 +476,8 @@ export const STORE_ACCESS: StoreAccess = {
   projects: {
     create: { write: 'projects' },
     officeMatter: { write: 'projects' },
+    // MUT-2788: income saved before its client's first matter existed; asked only when Malafat sends that matter.
+    takeEarlierIncome: { write: 'projects' },
     getById: 'read',
     list: 'read',
     update: { write: 'projects' },
@@ -577,6 +579,9 @@ export const STORE_ACCESS: StoreAccess = {
     setPaymentAccount: { write: 'capture' },
     setReceiptNumber: { write: 'payments' },
     linkCustomer: { write: 'payments' },
+    // MUT-2560: two entries of one payment made one, and that taken back.
+    joinSame: { write: 'payments' },
+    splitSame: { write: 'payments' },
     // MUT-1956 (S3b): Skip on a Received (at capture or at issue) remembered as a private sale; the same write as linking a client.
     markPrivateSale: { write: 'payments' },
   },

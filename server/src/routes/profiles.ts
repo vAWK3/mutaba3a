@@ -240,7 +240,7 @@ export function profileRoutes(store: LedgerStore, options: { registerTeam?: Regi
       if (isMalafatFirm(current) && MALAFAT_OWNED_PROFILE_FIELDS.some((field) => body[field] !== undefined)) throw managedInMalafat();
       assertRetypable(current, body.type);
       const issuerCopy = await addressCopy(c, current, body.address);
-      const target = body.type ? presetFor({ writerOfRecord: null, profileType: body.type }, user.locale) : null;
+      const target = body.type ? presetFor({ malafatFirm: false, profileType: body.type }, user.locale) : null;
       const now = c.get('now')();
       const result = await store.organizations.updateOwned(
         current.id,
@@ -295,7 +295,7 @@ export function profileRoutes(store: LedgerStore, options: { registerTeam?: Regi
       const to = c.req.valid('query').to;
       assertRetypable(current, to);
       if (to === 'PERSONAL' && profileTypeOf(current) !== 'PERSONAL' && (await ownerCount(current)) > 1) throw coOwned();
-      const { preset } = presetFor({ writerOfRecord: null, profileType: to }, user.locale);
+      const { preset } = presetFor({ malafatFirm: false, profileType: to }, user.locale);
       const impact = to === profileTypeOf(current) ? { uncategorizedExpenses: 0, deletedCategories: 0 } : await store.organizations.typeChangeImpact(current.id);
       return c.json({ ...impact, preset }, 200);
     },

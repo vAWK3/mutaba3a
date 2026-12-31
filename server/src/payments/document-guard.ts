@@ -1,5 +1,5 @@
 import { ApiError } from '../errors.js';
-import type { LedgerStore } from '../repositories/ports.js';
+import type { LedgerStore, ReceivableRecord } from '../repositories/ports.js';
 
 /**
  * MUT-709: refuses (409 HAS_DOCUMENT) to reverse, correct or undo a payment an issued receipt or invoice-receipt stands
@@ -9,6 +9,12 @@ export async function assertNoMoneyDocument(store: LedgerStore, organizationId: 
   const document = await store.issuing.moneyDocumentOn(organizationId, paymentId);
   if (!document) return;
   throw new ApiError('CONFLICT', 'A document was issued for this payment; issue a credit note first', { reason: 'HAS_DOCUMENT', documentId: document.id, docType: document.docType, number: document.number });
+}
+
+/** MUT-2763: a payment on an entry an issued invoice took is never recorded again: the invoice keeps the payment it has. */
+export function assertNoInvoicedEntry(entries: readonly Pick<ReceivableRecord, 'id' | 'origin'>[]): void {
+  const invoiced = entries.find((r) => r.origin === 'ISSUED_DOCUMENT');
+  if (invoiced) throw new ApiError('CONFLICT', 'An invoice was issued for what this payment paid; issue a credit note first', { reason: 'HAS_DOCUMENT', receivableId: invoiced.id });
 }
 
 /**

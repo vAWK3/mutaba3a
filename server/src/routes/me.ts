@@ -97,7 +97,10 @@ export function meRoutes(store: LedgerStore, terms: CurrentTerms | null, billing
     async (c) => {
       const { user, via } = c.get('identity');
       const me = await buildMeFor(c, store, user, terms, billing ? c.get('now')() : null);
-      return c.json(via ? delegatedMe(me, via) : me, 200);
+      if (!via) return c.json(me, 200);
+      const own = delegatedMe(me, via);
+      const link = await store.barmajiyatIdentities.findByUser(user.id);
+      return c.json(link ? { ...own, user: { ...own.user, barmajiyatId: link.uid } } : own, 200);
     },
   );
 
