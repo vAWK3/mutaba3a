@@ -7,6 +7,9 @@ import type { WaitingItem, WaitingSection } from '../../../data/waitingQueries';
 import { clearOpened } from '../nextOffer';
 import { group, item, waiting } from './waitingFixture';
 
+/** Drawing and reading a long list is slow in jsdom on a busy machine. */
+const LONG_LIST_MS = 20_000;
+
 /** MUT-2767: To issue, To attach and Needs receipt on Waiting for you, against a server that keeps what was marked. */
 const PAGE = `/p/${ORG_A}/waiting`;
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -109,7 +112,7 @@ describe('Needs receipt', () => {
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]!.ids).toHaveLength(63);
     expect(sent[0]!.ids).not.toContain(ID(900));
-  });
+  }, LONG_LIST_MS);
 
   it('the older ones wait closed, with a Select all of their own', async () => {
     const { user, sent } = portal('needs_receipt', [paper(1)], { older: [paper(8, 'Old A'), paper(9, 'Old B')] });

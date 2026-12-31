@@ -10,7 +10,7 @@ import { WAITING_FILTER_KEYS, clearOverlay, type WaitingFilterKey, type WaitingP
 import { usePeriodStatus } from '../../data/periodStatusQueries';
 import { isSubmitter, mayApproveExpenses, roleLandingPath } from '../../data/roleAccess';
 import { useCurrentVatPeriod } from '../../data/vatPeriodQueries';
-import { useWaitingList, useWaitingOn, useWaitingSection, type WaitingGroup, type WaitingItem } from '../../data/waitingQueries';
+import { useWaitingList, useWaitingOn, useWaitingSection, type WaitingGroup, type WaitingItem, type WaitingSection } from '../../data/waitingQueries';
 import { todayInZone } from '../../format/dates';
 import { useBellOn, useNotifications } from '../../notifications/notificationQueries';
 import { isNews, type NotificationItem } from '../../notifications/notificationRules';
@@ -87,9 +87,7 @@ function WaitingBody({ profile, search, setSearch }: { profile: HostedProfile; s
   const section = openSection(sections, search.section, itemKey);
   const marking = isMarkSource(section?.source) ? section.source : null;
   const whole = useWaitingSection(profile.id, marking);
-  // One group a reading, so noting the open row again doesn't draw the page again
-  const all = whole.data;
-  const wholeGroup = useMemo((): WaitingGroup | null => (marking && all ? { source: marking, filter: 'DOCUMENTS', count: all.count, items: [...all.items, ...all.older.items] } : null), [marking, all]);
+  const wholeGroup = useWholeGroup(marking ? whole.data : undefined);
   const held = wholeGroup ? [wholeGroup, ...(data?.groups ?? [])] : data?.groups;
 
   // The open row, kept while it is open: finishing it takes it off the list before its drawer closes
@@ -213,6 +211,11 @@ function groupHolding(groups: readonly WaitingGroup[] | undefined, id: string): 
     if (item) return { group, item };
   }
   return null;
+}
+
+/** The section read whole as a group, the same one until it is read again: noting the open row again would draw the page again. */
+function useWholeGroup(section: WaitingSection | undefined): WaitingGroup | null {
+  return useMemo(() => (section ? { source: section.source, filter: 'DOCUMENTS', count: section.count, items: [...section.items, ...section.older.items] } : null), [section]);
 }
 
 /** The VAT period, or what the accountant asked for: Home's own card, with its own buttons. */
