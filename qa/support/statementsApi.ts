@@ -240,8 +240,9 @@ export class StatementsApi {
         return json(this.read(id!));
       }
     }
-    if (key === 'GET /v1/waiting') {
+    if (key === 'GET /v1/waiting' || key === 'GET /v1/waiting/needs_receipt') {
       const items = this.needs.filter((n) => !this.waived.has(n.id)).map((n) => waitingItem('needs_receipt', n.id, { action: 'ATTACH', opens: { kind: 'EXPENSE', id: n.id }, party: n.title, amountMinor: '4500', currency: 'ILS', at: '2026-11-03T00:00:00.000Z' }));
+      if (path !== '/v1/waiting') return json({ source: 'needs_receipt', count: items.length, items, older: { before: '2025-12-31', count: 0, items: [] }, notForInvoiceAllowed: null });
       return json(waitingBody(items.length ? [{ source: 'needs_receipt', filter: 'DOCUMENTS', items }] : []));
     }
     if (key === 'GET /v1/expenses/vat-period') return json({ period: this.options.vatPeriod ?? null });

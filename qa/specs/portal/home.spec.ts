@@ -424,7 +424,7 @@ test('Home\'s To review is four groups by what the row is, each with its newest 
   });
   await step('Show all under Income or expense? opens To review on that tab', async () => {
     await page.getByRole('region', { name: 'Income or expense?' }).getByRole('link', { name: 'Income or expense?' }).click();
-    await expect(page).toHaveURL(new RegExp(`/waiting\\?filter=check&view=unknown`));
+    await expect(page).toHaveURL(new RegExp(`/waiting\\?filter=check&section=review&view=unknown`));
     await expect(page.getByRole('tab', { name: /Income or expense\?/, selected: true })).toBeVisible();
   });
   await step('A statement row opens To review on Statements to review', async () => {
