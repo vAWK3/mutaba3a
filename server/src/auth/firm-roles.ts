@@ -163,6 +163,8 @@ export const SUBMITTER_REFUSED_WRITES: ReadonlySet<string> = new Set([
   'booksCheck.unfileReceipt',
   'booksCheck.deleteExpense',
   'booksCheck.restoreExpense',
+  // MUT-2819: a resolution and its Undo (the resolve and undo routes refuse a submitter first).
+  'booksCheck.commit',
   'expenseGroups.create',
   'expenseGroups.update',
   'expenseGroups.softDelete',
