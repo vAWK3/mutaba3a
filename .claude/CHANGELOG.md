@@ -1,6 +1,7 @@
 ## 2026-12-31 - QA runs with the next release's switches: CORE_INVOICING on, payments closed
 - Why: flows are recorded the way they will be published (ADR-785, ADR-811).
 - Changed (QA only; production.tfvars untouched): `server/.env.next-release-flags` has CORE_INVOICING=true; BILLING_DETAILS_DUE unset unless a run gives it; PAYMENTS_OPEN false in the live-API env and in the stubs' GET /v1/billing (QA_PAYMENTS_OPEN=true opens them). Live flows make businesses with billing details; new flow `accountant-desk.office-billing-prompt`.
+- Flows (with MUT-2791 brought in): Add a business passes the billing address; limit screens expect no way to buy while payments are closed; flows that exist only with payments open pin them open and are not part of this release; office setup approves the accountant first; three flows wait for a sliding drawer or fading card.
 
 ## 2026-12-31 - Phone, email and website save before the business has its number (MUT-2791, ADR-813)
 - Why: the contacts lived only in the issuer details, which need a legal name, a type and a number, so a new business (and any abroad, asked for an Israeli number) got "Complete the business details first", and the Identity tab's names and colour were not sent either.
