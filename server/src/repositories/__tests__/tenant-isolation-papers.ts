@@ -147,6 +147,26 @@ export async function seedPapers(store: LedgerStore, a: { org: string; user: str
   await store.incomeInvoices.complete({ organizationId: org, id: incoming!.id, at: at(2), generation: null, usage: null });
   const [incomingPending] = await store.incomeInvoices.startUploads(upload(org, user));
   const incomeInvoice = must(await store.incomeInvoices.getById(org, incoming!.id), 'income invoice');
+  // MUT-2793: one daily total of A's, of two approved items, for its Undo.
+  const dailyIds: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    const [item] = await store.incomeInvoices.startUploads(upload(org, user));
+    await store.incomeInvoices.complete({ organizationId: org, id: item!.id, at: at(2), generation: null, usage: null });
+    dailyIds.push(item!.id);
+  }
+  const daily = await store.incomeInvoiceApprovals.approve({
+      organizationId: org, userId: user, at: at(3), requestId: null, requireClean: false, allowDuplicate: true, audit: () => [],
+      items: dailyIds.map((invoiceId, i) => ({ invoiceId, number: `90${i}`, documentDate: '2026-12-06', docType: 'RECEIPT' as const })),
+      write: {
+        action: 'daily',
+        customer: { kind: 'walk_in', name: MARK },
+        receivable: { projectId: null, currency: 'ILS', netMinor: 1_000n, vatMinor: 180n, grossMinor: 1_180n, vatTreatment: 'STANDARD_RATED', vatRateBasisPoints: 1_800, title: null, dueDate: '2026-12-06', postingDate: '2026-12-06', postedAt: at(3), createdByUserId: user, requestId: null },
+        payment: { currency: 'ILS', amountMinor: 1_180n, receivedOn: '2026-12-06', method: 'CASH', notes: null, requestId: null, createdByUserId: user, captureSource: 'invoice' },
+      },
+    });
+  if (daily.kind !== 'approved') throw new Error(`seed: daily total ${daily.kind}`);
+  // MUT-2657: the one audit row of a type B has none of.
+  await store.audit.append({ ...audit, entityType: 'isolation_mark' });
   const proposal = await store.feeProposals.create({ organizationId: org, projectId: a.project, customerId: customer, currency: 'ILS', pricingBasis: 'VAT_EXCLUSIVE', proposedAmountMinor: 100n, proposedOn: TODAY, note: MARK, agreementType: 'FIXED', draft: null, requestId: null }, at(1));
 
   const invited = await store.accountantGrants.invite({ organizationId: org, inviteEmail: `${randomUUID()}@office.ps`, locale: 'ar', invitedByUserId: user, tokenDigest: digest(), at: at(1), expiresAt: at(9_999), max: 5, auditFor: noAudit });
@@ -189,6 +209,6 @@ export async function seedPapers(store: LedgerStore, a: { org: string; user: str
   return {
     uniform, logoId, signatureId, linked, pendingLinked, fixAll, dayClose: closed.close, device: paired, ownerInvite: coOwner.invite,
     staff, document, pendingSlip, payslip: slip.payslip, method: method!, statementLink: statementLink.link, revokedLink: revokedLink.link, shareLink: shareLink.link, quoteDraft: draft, repeat, note, sequence: started.record, reminder, evidence,
-    accountant: accountant.id, readyPaper, paper: put.paper, paperUpload, paperLink: paperLink.link, pendingPaper, requested, contacts, incomeInvoice, incomingPending: incomingPending!, proposal, grant: invited.grant, hoursFilingId: hours.filed[0]!.filingId,
+    accountant: accountant.id, dailyReceivableId: daily.made.outcome.receivableId!, readyPaper, paper: put.paper, paperUpload, paperLink: paperLink.link, pendingPaper, requested, contacts, incomeInvoice, incomingPending: incomingPending!, proposal, grant: invited.grant, hoursFilingId: hours.filed[0]!.filingId,
   };
 }
