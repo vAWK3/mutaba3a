@@ -1,5 +1,6 @@
 import { addDays } from '../dates.js';
 import { formatMoney, type Currency } from '../money.js';
+import { STATEMENT_CAPTURE_SOURCE } from '../repositories/ports.js';
 import type { EntryRow, FeedPageRequest, LedgerStore, MoneyDateCursor, Organization, OwnWithdrawalRecord, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
 import { todayFor } from '../agreements/compose.js';
 import { incomeBackingFor, type IncomeBackingOf } from '../income/amount-backing-load.js';
@@ -65,7 +66,7 @@ function ownPayEntry(w: OwnWithdrawalRecord, profileId: string, businessName: st
 
 /** MUT-2622: of the profiles whose rows say what money in is, those that are the viewer's own You. */
 async function ownYouAmong(store: LedgerStore, rows: readonly EntryRow[], viewerUserId: string | undefined): Promise<ReadonlySet<string>> {
-  const ids = [...new Set(rows.flatMap((row) => (row.kind === 'payment' && (row.record.moneyKind || row.record.payer) ? [row.record.organizationId] : [])))];
+  const ids = [...new Set(rows.flatMap((row) => (row.kind === 'payment' && (row.record.moneyKind || row.record.payer || row.record.captureSource === STATEMENT_CAPTURE_SOURCE) ? [row.record.organizationId] : [])))];
   if (!viewerUserId || ids.length === 0) return new Set();
   return new Set((await store.organizations.getByIds(ids)).filter((o) => o.personalOwnerUserId === viewerUserId).map((o) => o.id));
 }
@@ -95,7 +96,7 @@ async function serializeRows(store: LedgerStore, organizationIds: readonly strin
   );
   return page.items.map((row) => {
     const plain = serializeEntry(row, { receiptCounts, settledOwed, expenseContexts });
-    const serialized = row.kind === 'payment' && plain.kind === 'received' && mine.has(row.record.organizationId) ? { ...plain, income: { ...plain.income, ...moneyFields(row.record) } } : plain;
+    const serialized = row.kind === 'payment' && plain.kind === 'received' && mine.has(row.record.organizationId) ? { ...plain, income: { ...plain.income, ...moneyFields(row.record), ...(row.record.captureSource === STATEMENT_CAPTURE_SOURCE ? { onStatement: true } : {}) } } : plain;
     const backing = backings.get(row.record.organizationId);
     const entry =
       row.kind === 'expense' && serialized.kind === 'expense'

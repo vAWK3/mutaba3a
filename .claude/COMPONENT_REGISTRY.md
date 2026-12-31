@@ -3269,7 +3269,7 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 - `src/hosted/session/useLeftProfile.ts`: where the portal goes after Leave.
 
 ## Money in on You (portal, MUT-2622)
-- `pages/income/MoneyInPage` (You's `/owed` with `money_in`), `components/moneyIn/`: `MoneyQuestions` (also on Waiting for you and You's Home), `MoneyInDrawer`, `RegularItemDrawer`, `MoneyKindSection` (entry drawer), `KindChips`. Data: `data/moneyIn.ts`, `data/moneyInQueries.ts`.
+- `pages/income/MoneyInPage` (You's `/owed` with `money_in`), `components/moneyIn/`: `MoneyQuestions` (also on Waiting for you and You's Home), `MoneyInDrawer`, `RegularItemDrawer`, `MoneyKindSection` (entry drawer), `KindChips`. Data: `data/moneyIn.ts`, `data/moneyInQueries.ts` (`useReceivedFeed`: received money from `/v1/profile-entries`, newest first, MUT-2782).
 
 ## Payroll hours (MUT-2576)
 - `pages/employees/hoursRules.ts`: the month of hours as pure rules (columns, formats, sick days, the calendar, shift times as sent).

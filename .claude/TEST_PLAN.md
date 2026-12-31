@@ -1,3 +1,7 @@
+## MUT-2782 (2026-12-31): Money in newest first
+- `pages/income/__tests__/MoneyInPage.test.tsx`: two pages newest first, reversed hidden, the kind filter across pages.
+- `server/src/__tests__/routes-money-in.test.ts`: the received feed's paging order; `onStatement` for statement money, to the owner only.
+
 ## ADR-811 (2026-12-30): payments closed
 - `billing/engine/__tests__/payments-closed.test.ts`: the missing setting; every selling call answers NO_PRICE; the collection job, the month's close, the card page; ending, reading and grants go on.
 - `__tests__/payments-closed-routes.test.ts`: the real app with every other switch on: each door that takes money refuses; `/v1/billing`, `/v1/plans`, `/v1/me`; cancelling, the webhook and an operator grant go on. `infrastructure/terraform/tests/payments_open.tftest.hcl`.

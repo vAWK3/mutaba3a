@@ -175,6 +175,33 @@ describe('the monthly question', () => {
   });
 });
 
+describe('Money in’s feed (MUT-2782)', () => {
+  it('pages the You’s money newest money date first, with what each one is', async () => {
+    const w = await world();
+    await w.receive({ occurredOn: '2026-10-01', payer: 'Oldest' });
+    await w.receive({ occurredOn: '2026-12-08', moneyKind: 'GIFT', payer: 'Newest' });
+    await w.receive({ occurredOn: '2026-11-03', payer: 'Middle' });
+    const first = await w.ok('GET', '/v1/profile-entries?kinds=received&limit=2');
+    expect(first.items.map((e: Loose) => e.income.payer)).toEqual(['Newest', 'Middle']);
+    const second = await w.ok('GET', `/v1/profile-entries?kinds=received&limit=2&cursor=${first.nextCursor}`);
+    expect(second.items.map((e: Loose) => e.income.payer)).toEqual(['Oldest']);
+    expect(second.nextCursor).toBeNull();
+  });
+
+  it('says a statement brought the money, with or without a kind, to the You’s owner only', async () => {
+    const w = await world();
+    await w.h.store.payments.capture(
+      { organizationId: w.lina.personalId, customerId: null, projectId: null, currency: 'ILS', amountMinor: 892000n, receivedOn: '2026-12-04', method: 'BANK', notes: null, requestId: null, createdByUserId: w.lina.userId, captureSource: 'statement', statementConfirmId: randomUUID() },
+      w.h.now(),
+    );
+    expect((await w.ok('GET', '/v1/profile-entries?kinds=received')).items[0].income.onStatement).toBe(true);
+    const omar = await person(w.h, { displayName: 'Omar' });
+    await w.h.store.memberships.grant(omar.userId, w.lina.personalId, w.h.now());
+    const theirs = await read(await w.as(omar.on(w.lina.personalId))('GET', '/v1/profile-entries?kinds=received'));
+    expect(theirs.items[0].income.onStatement).toBeUndefined();
+  });
+});
+
 describe('from my business', () => {
   async function owner(type: BusinessType) {
     const w = await world({ ownWithdrawals: true });

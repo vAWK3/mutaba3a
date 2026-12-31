@@ -13,6 +13,19 @@ const item = (o: Record<string, unknown> = {}) => ({ id: ITEM, kind: 'INCOME', c
 const question = (o: Record<string, unknown> = {}) => ({ itemId: ITEM, month: '2026-12', dueOn: '2026-12-10', amount: '11400.00', currency: 'ILS', statement: null, ...o });
 const payment = (o: Record<string, unknown> = {}) => ({ id: PAY, number: 'P-1', customerId: null, projectId: null, origin: 'capture', capturedBy: { userId: me([YOU]).user.id, displayName: 'Nour' }, currency: 'ILS', amount: '750.00', receivedOn: '2026-12-03', status: 'POSTED', allocations: [], allocated: '0.00', unallocated: '750.00', method: 'BANK', version: 3, captureSource: null, reversalReason: null, ...o });
 
+/** MUT-2782: a payment as `/v1/profile-entries` lists it. */
+const entry = (p: ReturnType<typeof payment> & Record<string, unknown>) => ({
+  kind: 'received',
+  profileId: ORG_A,
+  createdAt: '2026-12-03T08:00:00.000Z',
+  createdByUserId: me([YOU]).user.id,
+  origin: p.origin,
+  settlesOwedId: null,
+  settlesOwedIds: [],
+  replacesPaymentId: null,
+  income: { id: p.id, kind: 'received', amount: p.amount, currency: p.currency, occurredOn: p.receivedOn, customerId: p.customerId, projectId: null, status: p.status === 'REVERSED' ? 'reversed' : 'unallocated', reversalReason: p.reversalReason, version: p.version, payer: p.payer, moneyKind: p.moneyKind, onStatement: p.onStatement },
+});
+
 function page(o: { features?: string[]; items?: unknown[]; questions?: unknown[]; payments?: unknown[]; routes?: Record<string, Handler>; path?: string } = {}) {
   const person = me([YOU]);
   person.user.features = o.features ?? ['money_in'];
@@ -21,6 +34,7 @@ function page(o: { features?: string[]; items?: unknown[]; questions?: unknown[]
     ...emptyProfileRoutes(),
     'GET /v1/me': () => ok(person),
     'GET /v1/payments': () => ok({ items: o.payments ?? [], nextCursor: null }),
+    'GET /v1/profile-entries': () => ok({ items: ((o.payments ?? []) as Parameters<typeof entry>[0][]).map(entry), nextCursor: null }),
     'GET /v1/regular-items': () => ok({ month: '2026-12', items: o.items ?? [], suggestions: [], yearly: [], questions }),
     [`PUT /v1/regular-items/${ITEM}/months/2026-12`]: (r) => {
       questions = [];
@@ -140,10 +154,39 @@ describe('Money in', () => {
   });
 });
 
+describe('Money in with more than one page (MUT-2782)', () => {
+  const rowsText = () => within(screen.getByRole('table')).getAllByRole('row').slice(1).map((r) => r.textContent ?? '');
+  const feed: Handler = (r) =>
+    r.url.searchParams.get('cursor') === 'two'
+      ? ok({ items: [entry(payment({ id: 'p3', receivedOn: '2026-10-02', payer: 'October', moneyKind: 'GIFT' }))], nextCursor: null })
+      : ok({
+          items: [
+            entry(payment({ id: 'p1', receivedOn: '2026-12-09', payer: 'December', moneyKind: 'GIFT' })),
+            entry(payment({ id: 'gone', receivedOn: '2026-12-01', payer: 'Reversed', status: 'REVERSED' })),
+            entry(payment({ id: 'p2', receivedOn: '2026-11-05', payer: 'November' })),
+          ],
+          nextCursor: 'two',
+        });
+
+  it('shows the newest first, down to the oldest, and keeps that under a filter', async () => {
+    const { user, sent } = page({ routes: { 'GET /v1/profile-entries': feed } });
+    await screen.findByRole('table');
+    expect(rowsText()).toEqual([expect.stringContaining('December'), expect.stringContaining('November')]);
+    expect(screen.queryByText('Reversed')).not.toBeInTheDocument();
+    expect(sent('GET', '/v1/profile-entries')[0]!.url.searchParams.getAll('kinds')).toEqual(['received']);
+    await user.click(screen.getByRole('button', { name: 'Show more' }));
+    await waitFor(() => expect(rowsText()).toHaveLength(3));
+    expect(rowsText()).toEqual([expect.stringContaining('December'), expect.stringContaining('November'), expect.stringContaining('October')]);
+    await user.click(within(screen.getByRole('group', { name: 'Kind' })).getByRole('button', { name: 'Gift' }));
+    expect(rowsText()).toEqual([expect.stringContaining('December'), expect.stringContaining('October')]);
+    expect(sent('GET', '/v1/payments')).toHaveLength(0);
+  });
+});
+
 describe('rows', () => {
   const own = { id: 'w1', business: { id: 'b', name: 'Lilac' }, amount: '8000.00', currency: 'ILS', occurredOn: '2026-12-10' };
   it('mixes what was received with what the person paid themselves, newest first, and filters by kind', () => {
-    const rows = moneyRows([payment({ moneyKind: 'GIFT', payer: 'Aunt' }), payment({ id: 'p2', receivedOn: '2026-11-01' })] as never, [own] as never, () => undefined, false);
+    const rows = moneyRows([entry(payment({ moneyKind: 'GIFT', payer: 'Aunt' })), entry(payment({ id: 'p2', receivedOn: '2026-11-01' }))] as never, [own] as never, () => undefined, false);
     expect(rows.map((r) => r.id)).toEqual(['w1', PAY, 'p2']);
     expect(rowsOfKind(rows, 'none').map((r) => r.id)).toEqual(['p2']);
     expect(rowsOfKind(rows, 'FROM_BUSINESS').map((r) => r.id)).toEqual(['w1']);

@@ -29,6 +29,8 @@ export class MoneyInStub {
   }
 
   async install(api: FakeApi): Promise<void> {
+    // MUT-2782: what came in, which the page reads from the profile's feed; these flows start with none.
+    await api.stub('**/v1/profile-entries?*', (route) => route.fulfill(reply({ items: [], nextCursor: null })));
     await api.stub('**/v1/regular-items', (route) => {
       if (route.request().method() !== 'POST') return route.fulfill(reply(this.view()));
       const body = route.request().postDataJSON() as Json;
