@@ -206,6 +206,7 @@ export async function composePreview(store: LedgerStore, organization: Organizat
       trigger: { type: i.trigger.type, ...(i.trigger.date ? { date: i.trigger.date } : {}) },
       paymentTerms: i.paymentTerms ?? null,
       dueDate,
+      dueDateOverride: i.dueDate ?? null,
       status: 'PENDING' as const,
       isCommission: false,
     };

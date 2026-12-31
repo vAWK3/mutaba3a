@@ -456,7 +456,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     }),
     async (c) => {
       const auth = sessionAuth(c);
-      const { organization, user, membershipRole, writerOfRecord } = auth;
+      const { organization, user, membershipRole } = auth;
       const now = c.get('now')();
       const body = c.req.valid('json');
       const receivedOn = body.receivedOn === undefined ? undefined : redateTo(body.receivedOn, 'received', organization, now, 'receivedOn');
@@ -812,6 +812,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const now = c.get('now')();
       const today = todayFor(organization, now);
       const payment = await mustGetPayment(organization.id, c.req.valid('param').paymentId);
+      if (payment.origin === 'ISSUED_DOCUMENT') await assertNoMoneyDocument(store, organization.id, payment.id);
       if (payment.origin !== 'CAPTURE') throw new ApiError('NOT_FOUND', 'No such payment');
       const released = (await store.payments.listAllocations(organization.id, payment.id)).map((a) => ({ receivableId: a.receivableId, amountMinor: a.amountMinor }));
       const entries = await store.receivables.getByIds(organization.id, [...new Set(released.map((a) => a.receivableId))]);

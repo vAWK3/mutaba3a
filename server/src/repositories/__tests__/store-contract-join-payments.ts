@@ -99,7 +99,7 @@ export function describeLedgerStoreJoinPaymentsContract(name: string, makeStore:
       const attachmentId = crypto.randomUUID();
       await w.store.issuing.attachExternal({ organizationId: w.org.id, entryKind: 'RECEIVED', entryId: paid.id, attachmentId, number: 'INV-1', documentDate: '2026-11-10', createdByUserId: w.user.id, createdAt: at(6) }, { filename: 'inv.pdf', mimeType: 'application/pdf', sizeBytes: 10, storageKey: `org/${w.org.id}/${attachmentId}`, customerId: null, paymentId: null, requestId: null });
       const { id: _id, ...rest } = paid;
-      const done = await w.store.payments.correct(w.org.id, paid.id, { expectedVersion: paid.version, reason: 'entered_wrong', reasonCode: null, replacement: { organizationId: rest.organizationId, customerId: rest.customerId, projectId: null, currency: 'ILS', amountMinor: 40_000n, receivedOn: rest.receivedOn, method: 'BANK', reference: null, receiptNumber: null, notes: null, requestId: null, createdByUserId: w.user.id, origin: 'CAPTURE', captureSource: null, allocations: [] } as never }, at(12));
+      const done = await w.store.payments.correct(w.org.id, paid.id, { expectedVersion: paid.version, reason: 'ENTERED_BY_MISTAKE', reasonCode: 'ENTERED_BY_MISTAKE', replacement: { organizationId: rest.organizationId, customerId: rest.customerId, projectId: null, currency: 'ILS', amountMinor: 40_000n, receivedOn: rest.receivedOn, method: 'BANK', reference: null, receiptNumber: null, notes: null, requestId: null, createdByUserId: w.user.id, origin: 'CAPTURE', captureSource: null, allocations: [] } as never }, at(12));
       const moved = await w.store.issuing.liveExternal(w.org.id, 'RECEIVED', [paid.id, done!.payment.id]);
       expect(moved.map((x) => x.entryId)).toEqual([done!.payment.id]);
     });

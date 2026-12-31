@@ -89,7 +89,7 @@ export async function matrixWorld({ door, role, on, app }: { door: Door; role: R
 export type MatrixWorld = Awaited<ReturnType<typeof matrixWorld>>;
 
 /** Every operation of the matrix, by what a person would call it. Each makes its own records and answers a response. */
-export const OPERATIONS: Record<string, (w: MatrixWorld) => Promise<Response>> = {
+export const OPERATIONS: Record<string, (w: MatrixWorld) => Response | Promise<Response>> = {
   'add a client': (w) => w.send('/v1/customers', { name: `Levi ${unique()}` }),
   'edit a client Malafat made': async (w) => w.h.app.request(`/v1/customers/${w.customer.id}`, json({ phone: '0501234567' }, { ...w.as, 'if-match': String((await w.must(await w.get(`/v1/customers/${w.customer.id}`, w.key), 200)).version) }, 'PATCH')),
   'add a matter': (w) => w.send('/v1/projects', { customerId: w.customer.id, name: `Matter ${unique()}`, currency: 'ILS' }),

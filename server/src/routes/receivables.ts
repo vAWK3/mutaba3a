@@ -385,7 +385,7 @@ export async function applyReceived(
 export async function settleOwedBatch(
   store: LedgerStore,
   c: Context<AppEnv>,
-  body: { customerId: string; currency: Currency; allocations: Array<{ receivableId: string; amount: string }>; paidAt?: string | undefined; method?: PaymentMethod | undefined; captureSource?: string | undefined; paymentAccountId?: string | null | undefined; cheque?: ChequeBody | undefined },
+  body: { customerId: string; currency: Currency; allocations: Array<{ receivableId: string; amount: string }>; paidAt?: string | undefined; method?: PaymentMethod | undefined; captureSource?: string | undefined; paymentAccountId?: string | null | undefined; cheque?: ChequeBody | undefined; notes?: string | undefined },
 ): Promise<{ payment: ReturnType<typeof serializePayment>; receivables: ReceivableRecord[]; earlier: boolean }> {
   const { organization, user } = sessionAuth(c);
   const today = todayFor(organization, c.get('now')());
