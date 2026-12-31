@@ -3,6 +3,8 @@ import type { SourceType } from '../general-ledger/journal.js';
 import { assertOpenPeriod } from '../close/period.js';
 import { ApiError } from '../errors.js';
 import { MAX_RECEIPTS_PER_EXPENSE } from '../expenses/compose.js';
+import { expenseVat, storedExpenseVat } from '../expenses/vat.js';
+import { matchedToStatement } from './compare.js';
 import { ownsProfile } from '../personal-profile.js';
 import type { BooksCheckFindingRecord, BooksCheckFixAllRecord, BooksCheckUndoStep, ExpenseRecord, LedgerStore, Organization, PaymentMethod, UpdateExpensePatch } from '../repositories/ports.js';
 import { otherRecordIds } from './engine.js';
@@ -52,12 +54,12 @@ export interface Applied {
 }
 
 /** `CHANGED`: its records moved since the check (MUT-1062: the row says so and offers Check again). `NOT_OPEN`: it was applied, dismissed or replaced already, nothing moved (the row just leaves). */
-const stale = (reason: 'CHANGED' | 'NOT_OPEN' = 'CHANGED') => new ApiError('BOOKS_CHECK_STALE', 'The records this finding was about changed since the check; run it again', { reason });
+export const stale = (reason: 'CHANGED' | 'NOT_OPEN' = 'CHANGED') => new ApiError('BOOKS_CHECK_STALE', 'The records this finding was about changed since the check; run it again', { reason });
 const notApplicable = (action: string) => new ApiError('VALIDATION_FAILED', 'This finding has no fix to apply here; open it instead', { reason: 'NOT_APPLICABLE', action });
 /** MUT-1364: a copy is deleted only by someone who owns the profile it is in (the profiles route's refusal). */
 const notOwner = () => new ApiError('READ_ONLY_PROFILE', 'Only an owner of that profile can delete its copy', { reason: 'NOT_OWNER' });
 
-async function mustFinding(ctx: ApplyContext, id: string): Promise<BooksCheckFindingRecord> {
+export async function mustFinding(ctx: ApplyContext, id: string): Promise<BooksCheckFindingRecord> {
   const finding = await ctx.store.booksCheck.getFinding(ctx.organizationId, id);
   // MUT-2574: a payroll finding does not exist for someone who may not open the client's payroll.
   if (!finding || (ctx.payrollHidden && isPayrollFinding(finding))) throw new ApiError('NOT_FOUND', 'No such finding');
@@ -122,12 +124,19 @@ async function setField(ctx: ApplyContext, args: BooksCheckFindingRecord['action
       before = { vendor: expense.vendor, vendorId: expense.vendorId };
       break;
     }
-    case 'amountMinor':
-      // With VAT recorded, the split would have to change too: that is the person's call, in the expense.
-      if (expense.vatTreatment !== null) throw new ApiError('CONFLICT', 'This expense records VAT; change its amount in the expense', { reason: 'VAT_RECORDED' });
+    case 'amountMinor': {
+      // MUT-2819: a bank row fixes the amount; with VAT recorded it is split again at the same rate.
+      if (matchedToStatement(expense)) throw new ApiError('CONFLICT', 'This expense is matched to a bank statement', { reason: 'MATCHED_TO_STATEMENT' });
       after = { amountMinor: String(args.value), currency: expense.currency };
       before = { amountMinor: expense.amountMinor.toString(), currency: expense.currency };
+      const rate = storedExpenseVat(expense);
+      if (rate) {
+        const split = expenseVat(BigInt(String(args.value)), rate);
+        after = { ...after, netMinor: split.netMinor!.toString(), vatMinor: split.vatMinor!.toString() };
+        before = { ...before, netMinor: expense.netMinor!.toString(), vatMinor: expense.vatMinor!.toString() };
+      }
       break;
+    }
     case 'vat': {
       const vat = typeof args.vatMinor === 'string' ? minor(args.vatMinor) : null;
       const rate = typeof args.vatRateBasisPoints === 'number' ? args.vatRateBasisPoints : null;
@@ -288,7 +297,7 @@ function affectedOf(steps: readonly BooksCheckUndoStep[]): Applied['affected'] {
       receipts.add(s.receiptId);
       expenses.add(s.expenseId);
     } else if (s.op === 'restoreReceipt') receipts.add(s.receiptId);
-    else {
+    else if (s.op !== 'resolution') {
       expenses.add(s.expenseId);
       if (s.op === 'restoreExpense') for (const r of s.receipts) receipts.add(r.id);
     }
@@ -467,6 +476,8 @@ async function undoStep(ctx: ApplyContext, step: BooksCheckUndoStep): Promise<'d
     case 'restoreExpense':
       kind = (await store.booksCheck.restoreExpense(organizationId, step.expenseId, step.version, step.receipts, now)).kind;
       break;
+    case 'resolution':
+      throw new Error('a resolution is undone whole');
     case 'patch': {
       const result = await store.expenses.update(organizationId, step.expenseId, step.version, toPatch(step.before), now);
       kind = result.kind === 'updated' ? 'done' : result.kind;
@@ -482,6 +493,9 @@ async function undoOne(ctx: ApplyContext, finding: BooksCheckFindingRecord): Pro
   // MUT-1284: an entry in the books is never taken back.
   if (finding.action === 'RESYNC_SOURCE') return { undone: false, reason: 'NOT_APPLIED' };
   const steps = (await ctx.store.booksCheck.inverseOf(finding.id)) ?? [];
+  // MUT-2819: a resolution is taken back whole, in one write, or not at all.
+  const [resolution] = steps;
+  if (resolution?.op === 'resolution') return undoResolution(ctx, finding, resolution);
   // MUT-1364: a step in another profile is undone only by someone who owns that profile now.
   for (const id of new Set(steps.flatMap((s) => (s.organizationId && s.organizationId !== ctx.organizationId ? [s.organizationId] : [])))) {
     const organization = await ctx.store.organizations.getById(id);
@@ -493,6 +507,24 @@ async function undoOne(ctx: ApplyContext, finding: BooksCheckFindingRecord): Pro
     if (outcome !== 'done') return { undone: false, reason: outcome };
   }
   await ctx.store.booksCheck.setFindingStatus(finding.id, 'APPLIED', 'UNDONE');
+  await audit(ctx, 'books_check.undone', finding.id, { rule: finding.rule, action: finding.action });
+  return { undone: true };
+}
+
+async function undoResolution(ctx: ApplyContext, finding: BooksCheckFindingRecord, step: Extract<BooksCheckUndoStep, { op: 'resolution' }>): Promise<{ undone: true } | { undone: false; reason: string }> {
+  const result = await ctx.store.booksCheck.commit({
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    at: ctx.now,
+    finding: { id: finding.id, from: 'APPLIED' },
+    expenses: step.expenses.map(({ before, ...change }) => ({ ...change, ...(before ? { patch: toPatch(before) } : {}) })),
+    receipts: step.receipts,
+    purgeAfter: new Date(ctx.now.getTime() + UNDO_WINDOW_MS),
+    maxReceipts: MAX_RECEIPTS_PER_EXPENSE,
+    ...(step.forget ? { forget: step.forget } : {}),
+  });
+  if (result.kind === 'not_open') return { undone: false, reason: 'NOT_APPLIED' };
+  if (result.kind !== 'done') return { undone: false, reason: result.kind === 'gone' ? 'GONE' : 'CHANGED' };
   await audit(ctx, 'books_check.undone', finding.id, { rule: finding.rule, action: finding.action });
   return { undone: true };
 }

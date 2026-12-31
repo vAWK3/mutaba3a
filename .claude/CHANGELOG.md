@@ -1,3 +1,8 @@
+## 2026-12-31 - Books check: choose what to keep, side by side, server (MUT-2819, ADR-815, contract 1.667.0-mut2819)
+- Changed: findings carry `subjectKey` and, for R7 amount, R6 and R2, `compare`; `POST /v1/books-check/findings/{id}/resolve` saves every choice in one transaction (`booksCheck.commit`), one Undo takes it back. R6 now raises two expenses that both have a picture; R7 is silent when the note names the receipt's total (ENGINE_VERSION 11). The one-button amount fix re-splits VAT and refuses a statement-matched expense.
+- No migration. Screens follow (web, phone).
+- Files: server/src/books-check/{compare,resolve,note-amount,apply}.ts, rules/{r6,r7}, repositories/{ports,prisma,memory,*books-check*}.ts, routes/books-check.ts, auth/store-guard.ts.
+
 ## 2026-12-31 - Outdated QA flows brought up to what is live; the sign-out count flow no longer races
 - QA only. 8 flows follow the named change: one Income and Expenses list (ADR-763), the Projects tab (ADR-475), You cannot be hidden (ADR-775). Four documents flows stay failing: sorting, previous/next, the empty drawing and "How to issue" are not on the new Income list, live too.
 - `qa/support/you.ts`: openYou no longer reloads a settings list still drawing, which sent the page's counts after the sign-out click.

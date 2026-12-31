@@ -1530,6 +1530,8 @@ export const STORE_ACCESS: StoreAccess = {
     createFixAll: { write: 'expenses' },
     getFixAll: { read: 'expenses' },
     markFixAllUndone: { write: 'expenses' },
+    // MUT-2819: a resolution and its Undo.
+    commit: { write: 'expenses' },
     deleteReceipt: { write: 'expenses' },
     restoreReceipt: { write: 'expenses' },
     unfileReceipt: { write: 'expenses' },

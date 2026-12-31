@@ -1857,7 +1857,7 @@ export class PrismaLedgerStore implements LedgerStore {
   private readonly planLimitRows: CachedRows;
 
   /** MUT-1060 (ADR-432): books-check runs, findings and dismissals. */
-  readonly booksCheck = prismaBooksCheck(() => this.prisma);
+  readonly booksCheck = prismaBooksCheck(() => this.prisma, { lockOpenPeriod, createExpense: (tx, input, at) => createExpenseRow(tx, input, at), asLockConflict });
 
   /** MUT-1093: past ECB rates; `rate` leaves as the canonical 8-decimal string, never a float. */
   readonly fxDaily: FxDailyRateRepository = {

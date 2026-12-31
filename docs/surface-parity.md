@@ -346,6 +346,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Reports and VAT | Open and run a books check | P/check | Receipts > Check | both |  | |
 | Reports and VAT | Apply, dismiss, restore or undo a finding | PairCard | Finding sheet | both |  | |
 | Reports and VAT | Fix all findings and undo | BooksCheckBatchBanner | Books check screen | both |  | |
+| Reports and VAT | Compare two books-check records and choose what to keep | none yet | none yet | both | Server contract 1.667.0-mut2819 (`resolve`); screens follow | MUT-2819 |
 | Reports and VAT | Set the books-check window | BooksCheck | none (repo has setWindow, no screen) | both | Re-audited 2026-12-22: lib/presentation/screens/receipts/books_check/books_check_screen.dart has the picker (booksCheckWindowLabel, _setWindow calling repository.setWindow); event books_check_window_changed lists ios and android (phone MUT-1665, contract 2.116.0). The old "none" is wrong. | MUT-1654, MUT-1665 (statuses not checked, event contract says shipped) |
 | Reports and VAT | Close a month | P/firm/close | none | gap: phone | ADR-099 firm-books plan Related: MUT-1192 (Done, refusal only), MUT-1285 (Planned, server month and year close on ledger), MUT-971 (Backlog), MUT-312 (portal, done earlier) | MUT-2349 |
 | Reports and VAT | Reopen a closed month | MonthClosePage | none | gap: phone | Related: MUT-312 Done (portal), MUT-1192 Done (phone half = refusal only), MUT-1452 Backlog | MUT-2349 |

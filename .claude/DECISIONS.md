@@ -14214,3 +14214,9 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Alternatives rejected:** nullable columns on `business_brand` (holding a contact would create the brand row, fixing its document language before the details choose one, and move the version the Identity tab saves the colour with); making `issuer_details`' name, number and type nullable (every document reader assumes them).
 
+## ADR-815: A side-by-side comparison is saved by one store transaction (MUT-2819), 2026-12-31
+- `apply` undoes its own earlier steps when a later one fails (compensating). A comparison writes several records, so `booksCheck.commit` writes them, the finding's status and the dismissal together; its Undo is the same write reversed, never partial.
+- The client names the side that wins each detail and only the pictures to delete, so nothing it has not seen is deleted by omission.
+- R7 with the amount kept is remembered as a dismissal at the versions the write leaves, and Undo drops it.
+- Merging two expenses also fills VAT and the allocation number when the first has none (equal amounts), so a tax record is not lost.
+
