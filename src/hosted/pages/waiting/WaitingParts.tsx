@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -7,8 +7,8 @@ import type { Waiting, WaitingGroup, WaitingItem } from '../../data/waitingQueri
 import { useOnline } from '../../data/useOnline';
 import { CLOCK_24H } from '../../format/dates';
 import { Skeleton, Unreachable } from '../../components/QueryView';
-import { GROUP_SHOWN, type AnyFilterKey, type Door, type FilterChip, type Offer } from './waitingRules';
-import { SOURCE_TITLE, amountOf, factsOf, titleOf } from './waitingWords';
+import { type AnyFilterKey, type Door, type FilterChip, type Offer } from './waitingRules';
+import { amountOf, factsOf, titleOf } from './waitingWords';
 import './waiting.css';
 
 /** MUT-2542: the pieces the profile's Waiting for you and the accountant's draw the same way. */
@@ -46,8 +46,8 @@ export function WaitingRow({ source, item, door, onOpen }: RowProps) {
   const inside = (
     <>
       <span className="hp-wait-main">
-        <span className="hp-wait-name" dir="auto">
-          {titleOf(source, item, t, language)}
+        <span className="hp-wait-name">
+          <bdi>{titleOf(source, item, t, language)}</bdi>
         </span>
         {facts.length > 0 && (
           <span className="hp-wait-facts">
@@ -83,41 +83,6 @@ export function WaitingRow({ source, item, door, onOpen }: RowProps) {
   );
 }
 
-/** A group: its name and count, then the first rows (All) or every one read (its filter). The name leads to the group's own page where it has one. */
-export function WaitingGroupList({ group, page, brief, onAll, row }: { group: WaitingGroup; page: { to: string; search?: Record<string, string> } | null; brief: boolean; onAll: () => void; row: (item: WaitingItem) => ReactNode }) {
-  const { t } = useLanguage();
-  const id = useId();
-  const title = t(SOURCE_TITLE[group.source]);
-  const rows = brief ? group.items.slice(0, GROUP_SHOWN) : group.items;
-  return (
-    <section className="hp-wait-group" aria-labelledby={id} data-source={group.source}>
-      <h2 id={id} className="hp-wait-group-title">
-        {page && !brief ? (
-          <Link to={page.to} {...(page.search ? { search: page.search as never } : {})}>
-            {title}
-          </Link>
-        ) : (
-          title
-        )}
-        <span> · {group.count}</span>
-      </h2>
-      <ul className="hp-wait-list">{rows.map(row)}</ul>
-      {group.count > rows.length &&
-        (brief ? (
-          <Button variant="secondary" size="sm" onClick={onAll} aria-label={`${t('hosted.home.showAll')}: ${title}`}>
-            {t('hosted.home.showAll')} {group.count}
-          </Button>
-        ) : (
-          page && (
-            <Link to={page.to} {...(page.search ? { search: page.search as never } : {})} className="hp-wait-more">
-              {t('hosted.home.showAll')} {group.count}
-            </Link>
-          )
-        ))}
-    </section>
-  );
-}
-
 /** What finishing an item leaves: the next of its kind, or that it was the last one. */
 export function NextOffer({ offer, onNext }: { offer: Offer; onNext: (item: WaitingItem) => void }) {
   const { t, language } = useLanguage();
@@ -135,8 +100,8 @@ export function NextOffer({ offer, onNext }: { offer: Offer; onNext: (item: Wait
           <Button ref={button} size="sm" onClick={() => onNext(offer.next!)}>
             {t('hosted.waiting.next')}
           </Button>
-          <span className="hp-wait-next-name" dir="auto">
-            {titleOf(offer.source, offer.next, t, language)}
+          <span className="hp-wait-next-name">
+            <bdi>{titleOf(offer.source, offer.next, t, language)}</bdi>
           </span>
         </>
       ) : (
