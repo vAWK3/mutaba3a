@@ -178,6 +178,12 @@ export function planByLine(org: OrgState, app: App, day: Day): { plan: string; l
   return { plan: l.plan!, lastDay: [l.endsAt, off && addDays(off, -1)].filter((d) => d !== undefined).sort()[0] ?? null };
 }
 
+/** MUT-2813: the plan of an app on a bill nobody paid in time (`readOnlyFrom`): the organization has it still, read-only until it is paid. */
+export function unpaidPlan(org: OrgState, app: App, day: Day): string | null {
+  if (org.paused || !org.pastDue || day < org.pastDue.readOnlyFrom) return null;
+  return org.lines.find((x) => x.plan !== undefined && appOf(x.line) === app && alive(x, day))?.plan ?? null;
+}
+
 export interface LedgerOptions { state: State; now: Date; catalog: Catalog; newId: (prefix: string) => string; rules?: Partial<EngineRules>;
   /** The organizations whose person plans and grants are in the state: only they can be compared with what was told last. */
   known?: ReadonlySet<string> }

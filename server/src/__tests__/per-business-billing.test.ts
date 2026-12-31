@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { harness as engineHarness, CARD } from '../billing/engine/__tests__/harness.js';
 import { organizationLines } from '../billing/engine/lines.js';
 import { MemoryEngineStore } from '../billing/engine/store.js';
+import { buildRouteAccessIndex } from '../auth/middleware.js';
 import { entitlementsFor } from '../billing/coverage.js';
+import { LOCKED_OPEN_ENDPOINTS, READ_POSTS } from '../billing/gate.js';
 import { MALAFAT_GRANTED_BY } from '../billing/entitlement.js';
 import { FakeCheckoutGateway, FakeStripeGateway } from '../billing/stripe/__tests__/fake.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
@@ -17,14 +19,14 @@ import { accountantHarness, idem, json, person, read, type AccountantHarness, ty
 const DAY = '2027-01-10';
 const NOW = new Date(`${DAY}T09:00:00Z`);
 
-function setup(options: { engine?: boolean } = {}) {
+function setup(options: { engine?: boolean; gate?: boolean } = {}) {
   const store = new MemoryLedgerStore({ starterPlan: true, paidBusinessCaps: true });
   const engineStore = new MemoryEngineStore();
   const engine = engineHarness(DAY, { store: engineStore });
   engine.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a'] }]));
   if (options.engine !== false) {
     store.billingEngine = engineStore;
-    store.organizationLines = organizationLines(engineStore, () => NOW);
+    store.organizationLines = organizationLines(engineStore, () => h.now());
   }
   const registered: { organizationId: string; uid: string }[] = [];
   const stripe = new FakeStripeGateway(() => NOW);
@@ -35,6 +37,7 @@ function setup(options: { engine?: boolean } = {}) {
     planCheckout: true,
     planSales: true,
     paymentsOpen: true,
+    billingGate: options.gate ?? false,
     stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway },
     registerBusinessTeam: async ({ organizationId, uid }) => {
       registered.push({ organizationId, uid });
@@ -229,6 +232,72 @@ describe('a business connected to Malafat, with MALAFAT_PAYS on (MUT-2812)', () 
     expect(await read3()).toEqual(before);
     h.store.setMalafatPays(true);
     expect(await read3()).toEqual(before);
+  });
+});
+
+describe('a bill that is not paid (MUT-2813)', () => {
+  /** Pro bought in January, February's payment refused, and nobody paid for the 14 days after it. */
+  async function unpaid(day = '2027-02-18') {
+    const h = setup({ gate: true });
+    const p = await owner(h);
+    const id = await created(h, p, 'Studio');
+    await buy(h, p, id);
+    const [accountId] = Object.keys((await h.engine.store.read({ orgIds: [id] })).accounts);
+    await h.engine.adapter.setCard(accountId!, 'declines');
+    const to = async (d: string) => {
+      await h.engine.adapter.advanceTo(d);
+      await h.engine.engine.job();
+      h.setNow(new Date(`${d}T09:00:00Z`));
+    };
+    await to(day);
+    return { h, p, id, to, pay: async () => { await h.engine.adapter.setCard(accountId!, 'pays'); await h.engine.engine.job(); } };
+  }
+  const billing = async (h: Setup, p: Person, id: string) => (await me(h, p)).profiles.find((x: { id: string }) => x.id === id).billing;
+  const spend = (h: Setup, p: Person, id: string) => h.app.request('/v1/expenses', json({ amount: '12.00', currency: 'ILS', occurredOn: '2027-01-05', title: 'Paper' }, { ...p.on(id), ...idem() }));
+
+  it('works as before for the 14 days the card is tried', async () => {
+    const { h, p, id } = await unpaid('2027-02-17');
+    expect(await billing(h, p, id)).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'SOLO' });
+    expect((await spend(h, p, id)).status).toBe(201);
+  });
+
+  it('is then read-only, never the free plan, and opens as soon as it is paid', async () => {
+    const { h, p, id, pay } = await unpaid();
+    expect(await billing(h, p, id)).toMatchObject({ state: 'READ_ONLY', source: 'STRIPE', tier: 'SOLO', onBill: true });
+    const refused = await spend(h, p, id);
+    expect(refused.status).toBe(402);
+    const { error } = await read(refused);
+    expect(error).toMatchObject({ code: 'SUBSCRIPTION_LAPSED', details: { profileId: id, state: 'READ_ONLY', source: 'STRIPE' } });
+    // Everyone in the business can meet it: it says neither that a bill is open nor who pays.
+    expect(JSON.stringify(error)).not.toMatch(/bill|paid|pay|subscri(?!PTION_LAPSED)/);
+    // The owner has the way to the bill.
+    expect((await read(await h.app.request('/v1/billing/businesses', { headers: p.auth }))).items).toMatchObject([{ profileId: id, readOnly: true, plan: 'solo', line: {} }]);
+    await pay();
+    expect(await billing(h, p, id)).toMatchObject({ state: 'ACTIVE', tier: 'SOLO' });
+    expect((await spend(h, p, id)).status).toBe(201);
+  });
+
+  it('every write is refused with the one answer; reads and downloads are not', async () => {
+    const { h, p, id } = await unpaid();
+    const routes = [...buildRouteAccessIndex(h.app.openAPIRegistry.definitions, h.app.routes)].filter(([key, r]) => key.includes(' /v1/') && r.scopes.length > 0 && r.principals.has('session'));
+    const answers = new Map<string, string>();
+    for (const [key] of routes) {
+      const [method, path] = key.split(' ') as [string, string];
+      const res = await h.app.request(path.replace(/:[A-Za-z]+/g, '00000000-0000-4000-8000-000000000000'), {
+        method, headers: { ...p.on(id), ...idem(), 'content-type': 'application/json', 'if-match': '1' }, ...(method === 'GET' || method === 'DELETE' ? {} : { body: '{}' }),
+      });
+      answers.set(key, res.status === 402 ? (await read(res)).error.code : 'let through');
+    }
+    const reads = (key: string) => key.startsWith('GET ') || READ_POSTS.has(key) || LOCKED_OPEN_ENDPOINTS.has(key);
+    expect([...answers].filter(([key, a]) => !reads(key) && a !== 'SUBSCRIPTION_LAPSED')).toEqual([]);
+    expect([...answers].filter(([key, a]) => reads(key) && a !== 'let through')).toEqual([]);
+    expect([...answers.keys()].filter((key) => !reads(key)).length).toBeGreaterThan(150);
+  });
+
+  it('what others gave the business, or its owner’s own plan, keeps it open', async () => {
+    const { h, p, id } = await unpaid();
+    await h.store.billing.createGrant({ id: crypto.randomUUID(), userId: null, organizationId: id, tier: 'SOLO', reason: 'pilot', expiresAt: null, grantedBy: 'admin', at: NOW, audit: [] });
+    expect(await billing(h, p, id)).toMatchObject({ state: 'ACTIVE', source: 'OPERATOR' });
   });
 });
 

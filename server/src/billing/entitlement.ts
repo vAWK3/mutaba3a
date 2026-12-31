@@ -78,6 +78,8 @@ export interface Entitlement {
   planLimit?: boolean;
   /** MUT-2420 (ADR-785): READ_ONLY because the owner has not confirmed its billing details in time. Laid over at the door (billing-details/deadline.ts), never in the resolver. */
   detailsDue?: boolean;
+  /** MUT-2813: READ_ONLY because the organization's bill was not paid in time. Paying it ends this. Absent is false. */
+  unpaid?: boolean;
 }
 
 /**
@@ -170,6 +172,8 @@ export interface OrganizationLineFact {
   movedFrom?: string;
   /** MUT-2634: what the organization's packs add to its plan's limits now. Absent: none. */
   packs?: Partial<Record<PackedLimit, number>>;
+  /** MUT-2813: the bill it is on was not paid in time: it covers nothing, and the organization is read-only until it is paid. */
+  unpaid?: true;
 }
 /** A plan limit a pack adds to (billing/plans.ts PlanLimits). */
 export type PackedLimit = 'documentsPerMonth' | 'scansPerMonth' | 'aiReadsPerMonth' | 'aiReadsPerWeek' | 'members';
@@ -258,7 +262,7 @@ export function resolveEntitlement(profile: ProfileFacts, allFacts: BillingFacts
   const grant = bestGrant(grants.filter((g) => grantCovers(g, profile) && grantIsLive(g, now)));
   // MUT-2571: paid for this organization alone, so it counts wherever nothing of the person's gives as much.
   const line = facts.lines?.find((l) => l.organizationId === profile.organizationId && l.movedFrom === undefined);
-  const byLine = (over: ProfileBillingTier | undefined): Entitlement | null => (line && (over === undefined || RANK[line.tier] > RANK[over]) ? { state: 'ACTIVE', source: 'ORGANIZATION', tier: line.tier, until: line.until } : null);
+  const byLine = (over: ProfileBillingTier | undefined): Entitlement | null => (line && !line.unpaid && (over === undefined || RANK[line.tier] > RANK[over]) ? { state: 'ACTIVE', source: 'ORGANIZATION', tier: line.tier, until: line.until } : null);
   if (grant) return byLine(grant.tier) ?? { state: 'ACTIVE', source: 'OPERATOR', tier: grant.tier, until: grant.expiresAt };
 
   const subscriptions = facts.subscriptions.filter((s) => subscriptionCovers(s, profile));
@@ -275,6 +279,9 @@ export function resolveEntitlement(profile: ProfileFacts, allFacts: BillingFacts
   const trialStartedAt = profile.ownerUserId ? (facts.trialStarts.get(profile.ownerUserId) ?? null) : null;
   const trialEnd = trialStartedAt && trialTimelineOf(trialStartedAt).endsAt;
   if (trialEnd && now < trialEnd) return { state: 'ACTIVE', source: 'TRIAL', tier: TRIAL_TIER, until: trialEnd };
+
+  // MUT-2813: nothing else covers it, so it waits for its bill: never the free Starter plan, which would open it again.
+  if (line?.unpaid) return { state: 'READ_ONLY', source: 'ORGANIZATION', tier: line.tier, until: null, unpaid: true };
 
   // MUT-532: before the lapse and the trial lock, so a pause is never LOCKED and says when it restarts.
   const paused = bestSubscription(subscriptions.filter((s) => pausedNow(s, now)));

@@ -190,5 +190,7 @@ export function serializeEntitlement(entitlement: Entitlement) {
     // MUT-731: read-only for the plan's business count (the person picks the active one); absent otherwise (additive).
     ...(entitlement.planLimit ? { planLimit: true } : {}),
     ...(entitlement.detailsDue ? { detailsDue: true } : {}),
+    // MUT-2813: where it is settled, never why: a bookkeeper reads this too.
+    ...(entitlement.unpaid ? { onBill: true } : {}),
   };
 }

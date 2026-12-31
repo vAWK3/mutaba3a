@@ -1,5 +1,5 @@
 import { ApiError } from '../errors.js';
-import type { Entitlement, EntitlementState } from './entitlement.js';
+import { wireSource, type Entitlement, type EntitlementState } from './entitlement.js';
 
 /**
  * MUT-361 (ADR-181, amending ADR-160 decision 4): the lapse gate, decided at the door. `authenticate()` applies it
@@ -281,28 +281,32 @@ export function standingRefuses(standing: Standing, method: string): boolean {
 }
 
 /** MUT-2687: the link to sign a document is handed over, never kept. MUT-2546: reads that are a POST so what is typed never sits in an address; a read-only profile answers them as it does a GET. */
-export const READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/search', 'POST /v1/document-requests/:requestId/sign-link']);
+export const READ_POSTS: ReadonlySet<string> = new Set([
+  'POST /v1/search', 'POST /v1/document-requests/:requestId/sign-link',
+  // MUT-2813: downloads that are a POST. A read-only business can take its records with it.
+  'POST /v1/customers/:customerId/statement/pdf', 'POST /v1/issued-documents/zip-ticket',
+]);
 
 /** Whether the gate refuses `endpoint` (`METHOD /hono/:path`) on a profile-scoped route at this standing. */
 export function profileGateRefuses(standing: Standing, method: string, endpoint: string): boolean {
   if (standing === 'locked') return !LOCKED_OPEN_ENDPOINTS.has(endpoint);
-  return standingRefuses(standing, READ_POSTS.has(endpoint) ? 'GET' : method);
+  return standingRefuses(standing, READ_POSTS.has(endpoint) || LOCKED_OPEN_ENDPOINTS.has(endpoint) ? 'GET' : method);
 }
 
 /**
  * The refusal (D2, D3): 402 SUBSCRIPTION_LAPSED, one code with the state in its details. `until` is the lock date
  * while a trial is read-only, else null. `profileId` is null when the person's standing refused (no one profile).
  */
-export function lapsedError(profileId: string | null, entitlement: Pick<Entitlement, 'state' | 'source' | 'until' | 'paused' | 'planLimit' | 'detailsDue'>): ApiError {
+export function lapsedError(profileId: string | null, entitlement: Pick<Entitlement, 'state' | 'source' | 'until' | 'paused' | 'planLimit' | 'detailsDue' | 'unpaid'>): ApiError {
   if (entitlement.state !== 'READ_ONLY' && entitlement.state !== 'LOCKED') throw new Error(`No lapse to report for ${entitlement.state}`);
   const paused = entitlement.paused === true;
   // MUT-731 (ADR-284, eng review #21): read-only for Starter's business count, not a lapse: its own words and reason,
   // the same 402 so every client's read-only handling applies (old phone builds show their generic read-only message).
   const planLimit = entitlement.planLimit === true;
-  return new ApiError('SUBSCRIPTION_LAPSED', entitlement.detailsDue ? DETAILS_DUE_READ_ONLY : planLimit ? PLAN_LIMIT_READ_ONLY : lapsedMessage(entitlement.state, paused), {
+  return new ApiError('SUBSCRIPTION_LAPSED', entitlement.detailsDue ? DETAILS_DUE_READ_ONLY : entitlement.unpaid ? ON_THE_BILL_READ_ONLY : planLimit ? PLAN_LIMIT_READ_ONLY : lapsedMessage(entitlement.state, paused), {
     profileId,
     state: entitlement.state,
-    source: entitlement.source,
+    source: wireSource(entitlement.source),
     until: entitlement.until?.toISOString() ?? null,
     paused,
     ...(entitlement.detailsDue ? { reason: 'BILLING_DETAILS' } : planLimit ? { reason: 'PLAN_LIMIT' } : {}),
@@ -310,6 +314,8 @@ export function lapsedError(profileId: string | null, entitlement: Pick<Entitlem
 }
 
 const DETAILS_DUE_READ_ONLY = 'This business is read-only until its billing details are confirmed; reading and the records export still work';
+/** MUT-2813: everyone in the business can meet it, so it doesn't say why. */
+const ON_THE_BILL_READ_ONLY = 'This business is read-only; reading and the records export still work';
 const PLAN_LIMIT_READ_ONLY = 'This business is read-only on Starter: choose which business stays active, or upgrade; reading and the records export still work';
 
 function lapsedMessage(state: 'READ_ONLY' | 'LOCKED', paused: boolean): string {
