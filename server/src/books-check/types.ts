@@ -1,3 +1,4 @@
+import type { DocumentNumber } from '../expenses/identifiers.js';
 import type { ReceiptDocumentKind } from '../repositories/ports.js';
 import type { IsoDate } from '../dates.js';
 import type { LedgerFacts } from '../general-ledger/audit.js';
@@ -132,6 +133,8 @@ export interface SnapReceipt {
   vendorName: string | null;
   registrationNo: string | null;
   documentNumber: string | null;
+  /** MUT-2764: every number the reading holds, by kind. */
+  numbers?: readonly DocumentNumber[];
   vatMinor: bigint | null;
   vatRateBasisPoints: number | null;
   /** MUT-1421: the stored kind (reader or person); null = never read. */

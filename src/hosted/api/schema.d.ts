@@ -105258,6 +105258,20 @@ export interface components {
                 source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
                 confidence: number;
             };
+            /** @description MUT-2764: the order's number as printed, apart from the document's own. Since 1.678.0-mut2764. */
+            orderNumber?: {
+                value: string;
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
+                confidence: number;
+            };
+            /** @description MUT-2764: the payment's confirmation, reference or transaction number as printed. Since 1.678.0-mut2764. */
+            paymentNumber?: {
+                value: string;
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
+                confidence: number;
+            };
             /** @description MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing. */
             documentKind?: {
                 /** @enum {string} */

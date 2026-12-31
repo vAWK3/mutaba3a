@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { registrationKey, scoreVendorName, vendorNameKey } from '../../vendors/keys.js';
-import { normalizeDocumentNumber } from '../../expenses/identifiers.js';
+import { compareNumbers, normalizeDocumentNumber } from '../../expenses/identifiers.js';
 import { VENDOR_EQUAL_SCORE } from '../match.js';
 import type { SnapReceipt } from '../types.js';
 import { byAge, type DraftFinding } from './draft.js';
@@ -90,7 +90,8 @@ export function samePaymentGroups(receipts: readonly SnapReceipt[]): PaymentGrou
   linkWithin(byDoc, true, (a, b) => sameTotal(a, b) && !vendorConstant(byDoc.get(normalizeDocumentNumber(a.documentNumber)!)!, a));
   // An invoice and its receipt often carry two different numbers (Stripe's invoice and receipt): the payment path links
   // them anyway, SUGGESTED. Two same-price purchases on one day are then one suggestion to dismiss, never applied.
-  linkWithin(byPayment, false, () => true);
+  // MUT-2764: two numbers of one kind that differ are two purchases, however alike the total and the day.
+  linkWithin(byPayment, false, (a, b) => compareNumbers(a.numbers ?? [], b.numbers ?? []).says !== 'different');
 
   const groups = new Map<string, SnapReceipt[]>();
   for (const r of sorted) {

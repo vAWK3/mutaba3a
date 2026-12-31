@@ -1,5 +1,6 @@
 import { addDays, daysBetween, type IsoDate } from '../dates.js';
 import { FUZZY_SUGGESTION_FLOOR, scoreVendorName, vendorNameKey } from '../vendors/keys.js';
+import { compareNumbers, type DocumentNumber } from './identifiers.js';
 
 /**
  * MUT-435 (AC2, epic MUT-432 decision 4): the one rule for "this is probably the same purchase" — same currency, same
@@ -14,6 +15,8 @@ export interface MatchProbe {
   currency: string;
   occurredOn: IsoDate;
   vendor?: string | null | undefined;
+  /** MUT-2764: the numbers its document prints; absent keeps today's rule. */
+  numbers?: readonly DocumentNumber[] | undefined;
 }
 
 export interface MatchCandidate {
@@ -21,6 +24,7 @@ export interface MatchCandidate {
   currency: string;
   occurredOn: IsoDate;
   vendor: string | null;
+  numbers?: readonly DocumentNumber[] | undefined;
 }
 
 export type MatchReason = 'currency' | 'amount' | 'date' | 'vendor';
@@ -34,6 +38,8 @@ export interface MatchResult {
   daysApart: number;
   reasons: MatchReason[];
   vendorMatch: VendorMatch;
+  /** MUT-2764: the number that made these one document, whatever the amount, currency or date. */
+  sameNumber: DocumentNumber | null;
 }
 
 /** The inclusive date range a candidate must fall in: the store's `from`/`to` filter for a probe. */
@@ -56,15 +62,19 @@ function vendorSimilarity(a: string | null | undefined, b: string | null | undef
 
 export function matchScore(probe: MatchProbe, candidate: MatchCandidate): MatchResult {
   const daysApart = Math.abs(daysBetween(probe.occurredOn, candidate.occurredOn));
-  const matches = probe.currency === candidate.currency && probe.amountMinor === candidate.amountMinor && daysApart <= MATCH_DATE_WINDOW_DAYS;
+  const sameAmount = probe.currency === candidate.currency && probe.amountMinor === candidate.amountMinor && daysApart <= MATCH_DATE_WINDOW_DAYS;
   const vendor = vendorSimilarity(probe.vendor, candidate.vendor);
   const similar = vendor !== null && vendor >= FUZZY_SUGGESTION_FLOOR;
+  // MUT-2764: numbers speak only between two documents of one vendor.
+  const numbers = similar ? compareNumbers(probe.numbers ?? [], candidate.numbers ?? []) : null;
+  const sameNumber = numbers?.says === 'same' ? numbers.on : null;
+  const matches = sameNumber !== null || (sameAmount && numbers?.says !== 'different' && numbers?.says !== 'linked');
   const reasons: MatchReason[] = ['currency', 'amount', 'date'];
   if (similar) reasons.push('vendor');
   // Vendor similarity dominates; a nearer date breaks ties (0..1 over the window).
-  const score = (similar ? 1 + vendor : 0) + (MATCH_DATE_WINDOW_DAYS + 1 - daysApart) / (MATCH_DATE_WINDOW_DAYS + 1);
+  const score = (sameNumber ? 3 : 0) + (similar ? 1 + vendor : 0) + Math.max(0, MATCH_DATE_WINDOW_DAYS + 1 - daysApart) / (MATCH_DATE_WINDOW_DAYS + 1);
   const vendorMatch: VendorMatch = vendor === null ? 'unknown' : similar ? 'similar' : 'different';
-  return { matches, score, daysApart, reasons: matches ? reasons : [], vendorMatch };
+  return { matches, score, daysApart, reasons: sameAmount && matches ? reasons : [], vendorMatch, sameNumber };
 }
 
 /** The candidates that match, best first. */

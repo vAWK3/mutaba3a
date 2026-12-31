@@ -1,3 +1,9 @@
+## 2026-12-31 - A document's own numbers in Books check, first part (MUT-2764, ADR-824, contract 1.678.0-mut2764)
+
+- Order and payment confirmation numbers are read from printed text (he/ar/en) into the receipt's reading (`orderNumber`, `paymentNumber`); no migration.
+- Books check: two expenses whose documents carry one number are raised whatever the amount, currency or date (`sameNumber`, `sameNumberKind`); numbers of one kind that differ are neither raised (R6) nor grouped (R2).
+- Not yet: upload review, email intake, the Claude connector, statements, R8, the search across profiles, the AI reader, the reason text on screens, the bench.
+
 ## 2026-12-31 - Books check: choose what to keep, side by side, server (MUT-2819, ADR-818, contract 1.671.0-mut2819)
 - Changed: findings carry `subjectKey` and, for R7 amount, R6 and R2, `compare`; `POST /v1/books-check/findings/{id}/resolve` saves every choice in one transaction (`booksCheck.commit`), one Undo takes it back. R6 now raises two expenses that both have a picture; R7 is silent when the note names the receipt's total (ENGINE_VERSION 11). The one-button amount fix re-splits VAT and refuses a statement-matched expense.
 - No migration. Screens follow (web, phone).

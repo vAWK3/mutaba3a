@@ -143,3 +143,35 @@ export function readDocumentNumber(rows: readonly Row[]): Reading<string> | null
   const own = titleKind(rows);
   return own ? best(candidates.filter((c) => c.kind === own || c.kind === 'both')) : null;
 }
+
+/** MUT-2764: labels of a number that names one order, or one payment. Never a customer, account, card or terminal number. */
+const ORDER_LABELS = words("מספר הזמנה", "מס' הזמנה", 'מס הזמנה', 'رقم الطلب', 'رقم الطلبية', 'order number', 'order no.', 'order no', 'order #', 'order id');
+const PAYMENT_LABELS = words(
+  'מספר אסמכתא', "מס' אסמכתא", 'אסמכתא', 'מספר אישור תשלום', 'מספר אישור', "מס' אישור", 'מספר עסקה', "מס' עסקה", 'מספר פעולה',
+  'رقم التأكيد', 'رقم العملية', 'رقم المرجع', 'رقم الحوالة', 'رقم الإيصال البنكي',
+  'confirmation number', 'confirmation no.', 'confirmation no', 'confirmation #', 'transaction number', 'transaction no.', 'transaction no', 'transaction id', 'reference number', 'reference no.', 'reference no', 'voucher number', 'voucher no.', 'voucher no',
+);
+const LABELLED_MIN = 4;
+
+/** The one number printed beside one of `labels`: after it, before it (right to left), or alone on the row under it. */
+function labelled(rows: readonly Row[], labels: string): Reading<string> | null {
+  const label = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${labels})(?![\p{L}])`, 'u');
+  const found: Reading<string>[] = [];
+  rows.forEach((row, index) => {
+    if (hasKeyword(row.folded, CUSTOMER_NUMBER)) return;
+    const folded = withoutOtherLabels(row.folded);
+    const at = label.exec(folded);
+    if (!at) return;
+    const after = folded.slice(at.index + at[0].length);
+    const beside = new RegExp(String.raw`^${GAP}(${TOKEN})(?![\p{L}\d])(?![.,]\d)`, 'u').exec(after)?.[1] ?? TRAILING_TOKEN.exec(folded.slice(0, at.index))?.[1];
+    const below = rows[index + 1];
+    const under = !beside && below ? LONE_TOKEN.exec(below.folded)?.[1] : undefined;
+    const token = beside ?? under;
+    const value = token ? usable(token, false) : null;
+    if (value && value.length >= LABELLED_MIN) found.push({ value, rule: RULE_NUMBERED, conf: under ? below!.conf : row.conf });
+  });
+  return new Set(found.map((f) => f.value)).size === 1 ? found[0]! : null;
+}
+
+export const readOrderNumber = (rows: readonly Row[]): Reading<string> | null => labelled(rows, ORDER_LABELS);
+export const readPaymentNumber = (rows: readonly Row[]): Reading<string> | null => labelled(rows, PAYMENT_LABELS);

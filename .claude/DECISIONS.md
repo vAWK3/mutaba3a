@@ -14264,3 +14264,9 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 ## ADR-819: the books month is computed from the lists that already exist (MUT-2817, 2026-12-31)
 
 `books/months.ts` reads To review, statement reads, Needs receipt and the newest Books check run, so a step's number and its list cannot drift. A finding about a receipt to review (R3, R5) or a missing receipt (R4, R17) belongs to that step, not to Books check (`books/steps.ts`). "Changed since the check" is one indexed read of the audit log, so no write path has to remember to mark anything. New waiting shapes are behind `books=1`, so a phone in use never meets a group it does not know. Month close is every business's: `closeAvailable` no longer needs a team or an accountant.
+
+---
+
+## ADR-824: a document's numbers speak before the amount and the date (MUT-2764), 2026-12-31
+
+`expenses/identifiers.ts` is the one rule, and `similarity.matchScore` asks it only when the two vendors are similar. A number decides only when read at 0.75 or more. A number of unread kind can say "same", never "different". A number one vendor prints on bills of different totals in one currency is the vendor's own (MUT-2093), for every caller of `vendorOwnNumbers`. `matching/document-match.ts` keeps its own looser rule for linking papers.

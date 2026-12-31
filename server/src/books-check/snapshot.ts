@@ -1,3 +1,4 @@
+import { numbersOf } from '../expenses/identifiers.js';
 import { addDays, isIsoDate, todayIn, type IsoDate } from '../dates.js';
 import { loadPaymentPairs, type PaymentPairStore } from './payment-pairs.js';
 import { form101MissingOf } from './rules/r15-form101-missing.js';
@@ -31,10 +32,10 @@ const supported = (c: string | null | undefined): Currency | null => (c && (SUPP
 const minor = (v: string | null | undefined): bigint | null => (v && MINOR.test(v) ? BigInt(v) : null);
 const text = (v: string | null | undefined): string | null => (v && v.trim() ? v.trim() : null);
 
-export type ReceiptFields = Pick<SnapReceipt, 'date' | 'time' | 'totalMinor' | 'currency' | 'vendorName' | 'registrationNo' | 'documentNumber' | 'vatMinor' | 'vatRateBasisPoints'>;
+export type ReceiptFields = Pick<SnapReceipt, 'date' | 'time' | 'totalMinor' | 'currency' | 'vendorName' | 'registrationNo' | 'documentNumber' | 'numbers' | 'vatMinor' | 'vatRateBasisPoints'>;
 
 /** A receipt's fields, `approved ?? suggested`, any source; a blank or malformed field is unknown (plan D2). MUT-1219: the views read them the same way. */
-export function receiptFieldsOf(r: Pick<ExpenseReceiptRecord, 'approved' | 'suggested'>): ReceiptFields {
+export function receiptFieldsOf(r: Pick<ExpenseReceiptRecord, 'approved' | 'suggested'> & { documentKind?: ExpenseReceiptRecord['documentKind'] }): ReceiptFields {
   const a = r.approved;
   const s = r.suggested;
   const date = a?.occurredOn ?? s?.date?.value ?? null;
@@ -48,6 +49,7 @@ export function receiptFieldsOf(r: Pick<ExpenseReceiptRecord, 'approved' | 'sugg
     vendorName: text(a ? a.vendor : s?.vendorName?.value),
     registrationNo: text(s?.registrationNo?.value),
     documentNumber: text(s?.documentNumber?.value),
+    numbers: numbersOf(s, r.documentKind),
     vatMinor: minor(vat),
     vatRateBasisPoints: s?.vatRateBasisPoints?.value ?? null,
   };
