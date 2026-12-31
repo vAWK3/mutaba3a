@@ -38,10 +38,8 @@ const DAY_S = 24 * 60 * 60;
 
 async function openBilling(page: import('@playwright/test').Page, personalId: string) {
   await page.goto(`/p/${personalId}`);
-  // MUT-1577: Billing is the one row of Settings › Plan (was a row on You › Account)
+  // MUT-2620: the Plan row of Settings opens Billing itself
   await openYou(page, 'plan');
-  // the page's banner has its own Billing button, so the row is picked by its class
-  await page.locator('button.hp-you-row').filter({ hasText: /^(Billing|الاشتراك)/ }).click();
   return page.getByRole('dialog', { name: /^Billing$|^الاشتراك$/ });
 }
 
