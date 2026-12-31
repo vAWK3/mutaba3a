@@ -7506,4 +7506,8 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - Portal: `IncomeCaptureDrawer.malafatFirm.test.tsx`, `BooksCheckSamePayment.test.tsx`, `profileRules.test.ts`, `incomeAffordances.test.ts`.
 - Not covered: two people paying one charge at the same moment on Postgres; a recorded flow (epic step 13).
 
+## MUT-2763 (2026-12-31): tax withheld on a payment already recorded, server
+- `routes-withholding.test.ts`: set with the full amount (the entry ends settled, the year's total follows), changed, removed, nothing to change; refused when all is withheld, on an old version, with a receipt, with the feature off, on someone else's profile. Pure: what a correction keeps, and where the money goes.
+- Not covered yet: the portal screens (not built), files and regular months kept on Postgres.
+
 - **MUT-2791 (2026-12-31):** contacts before the invoicing details: `server/src/__tests__/routes-held-contacts.test.ts`, the held-contacts cases in `repositories/__tests__/store-contract-business-brand.ts` (memory and Postgres), `BrandSection.test.tsx`, `InvoicingSteps.test.tsx`, `CoreDetailsStep.test.tsx`; QA `portal.brand.contacts-before-number` (not run).

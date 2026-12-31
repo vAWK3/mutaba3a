@@ -1,3 +1,10 @@
+## 2026-12-31 - Tax withheld at source on a payment already recorded: server (MUT-2763, API 1.669.0)
+- Why: a payment recorded at what reached the bank could not be told afterwards that part of it was withheld.
+- Changed (API, additive): `withholding` on correct and its preview; left out it stays, null removes it, and an amount it no longer fits in is refused. New `PUT /v1/payments/{paymentId}/withholding` for a person, on a payment they may reverse: the whole amount and the withheld part, on the same entries. A payment with an issued receipt is refused (HAS_DOCUMENT).
+- A corrected payment a person recorded keeps its files and the regular month it answers.
+- Nothing was being lost live: the live correct route takes only payments a connected app sent, and those carry no withholding.
+- Not built: the portal screens (Basel's pick: inbox mut-2763-1231194709). No migration. Files: server/src/{payments/correct,routes/payments,schemas,repositories/memory,repositories/prisma}.ts, __tests__/routes-withholding.test.ts.
+
 ## 2026-12-31 - One country for a business in every app, and corrections to the connected firm (MUT-2438, MUT-2684, MUT-2560, MAL-1439, MAL-1837, MAL-1840; ADR-815 d4, d10, d11, API 1.668.0)
 - Why: each partner app guessed the business's country; Malafat could not tell a line's own due date from its terms, who the person behind a token is, or whether the bank account is printed.
 - Changed (API, additive): `country` and `countryConfirmed` on a partner's business identity and on provisioning, and `country` accepted by both (409 COUNTRY_LOCKED after the first document). A move of the country is on each connected app's feed. An installment carries `dueDateOverride`, and a billed line shows its charge's own due date. `/v1/me` under a delegated token names the person's Barmajiyat account. The shared Money page shows the bank account as printed only when documents print it.
