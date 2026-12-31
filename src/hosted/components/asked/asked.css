@@ -29,7 +29,7 @@
 .hp-asked-wait { color: var(--text-secondary); }
 .hp-asked-reasons { display: flex; flex-direction: column; gap: var(--space-2); }
 .hp-asked-option { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); cursor: pointer; }
-.hp-asked-decline { color: var(--danger, var(--warning)); }
+.hp-asked-decline { color: var(--error); }
 .hp-asked-home { display: block; margin-bottom: var(--space-4); }
 .hp-asked-home-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
 .hp-asked-home-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 44px; padding: var(--space-3) 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
