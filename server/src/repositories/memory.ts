@@ -11489,10 +11489,10 @@ export class MemoryLedgerStore implements LedgerStore {
       for (const event of audit) this.events.push({ id: randomUUID(), createdAt: at, ...event });
       return { ...grant };
     },
-    setGrantEnd: async (id, expiresAt, at, audit) => {
+    setGrantEnd: async (id, { from, to }, at, audit) => {
       const grant = this.grants.get(id);
-      if (!grant || grant.revokedAt || grant.expiresAt) return false;
-      grant.expiresAt = expiresAt;
+      if (!grant || grant.revokedAt || grant.expiresAt?.getTime() !== from?.getTime()) return false;
+      grant.expiresAt = to;
       for (const event of audit) this.events.push({ id: randomUUID(), createdAt: at, ...event });
       return true;
     },
