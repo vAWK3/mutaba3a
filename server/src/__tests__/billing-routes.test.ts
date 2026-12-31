@@ -886,7 +886,7 @@ describe('GET /v1/billing usage (MUT-735)', () => {
       ),
     );
 
-  it('Solo: documents 41 of 50 is near, scans 92 of 100 a nudge; one business allowed, no partners', async () => {
+  it('Solo: documents 41 of 50 is near, scans 92 of 100 a nudge; one business allowed, no number of partners (MUT-2634)', async () => {
     const h = harness();
     const u = await person(h);
     await grantTier(h, u.userId, 'SOLO');
@@ -903,7 +903,7 @@ describe('GET /v1/billing usage (MUT-735)', () => {
         { meter: 'scans', used: 92, limit: 100, level: 'nudge' },
       ],
       businesses: { used: 0, limit: 1 },
-      partners: { limit: 0 },
+      partners: { limit: null },
     });
   });
 
@@ -917,6 +917,6 @@ describe('GET /v1/billing usage (MUT-735)', () => {
     const usage = (await read(await u.get())).usage;
     expect(usage.meters[0]).toEqual({ meter: 'documents', used: 250, limit: 250, level: 'at_cap' });
     expect(usage.businesses).toEqual({ used: 1, limit: 3 });
-    expect(usage.partners).toEqual({ limit: 2 });
+    expect(usage.partners).toEqual({ limit: null });
   });
 });

@@ -3,7 +3,6 @@ import { api, type FirmRole, type ProfileMember, type ProfileMembers } from '../
 import { trackOfficePayrollAccessChanged } from '../analytics/clientManagerAnalytics';
 import { withPayroll, withRole, withoutMember } from '../pages/members/memberRules';
 import { ME_KEY, profileKey } from '../session/me';
-import { billingQuery } from './billingQueries';
 import type { Language } from '../../lib/i18n/types';
 
 /**
@@ -16,13 +15,6 @@ export const membersKey = (profileId: string) => profileKey(profileId, 'members'
 
 export function useMembers(profileId: string) {
   return useQuery({ queryKey: membersKey(profileId), queryFn: ({ signal }) => api.profileMembers(profileId, signal), retry: false });
-}
-
-/** The staff seats the firm's plan includes (GET /v1/billing `plans`, the top plan), or null until they are known. */
-export function useSeatCap(enabled: boolean): number | null {
-  const billing = useQuery({ ...billingQuery, enabled });
-  const firm = billing.data?.plans?.find((plan) => plan.plan === 'firm');
-  return typeof firm?.limits.members === 'number' ? firm.limits.members : null;
 }
 
 function useRefresh(profileId: string) {

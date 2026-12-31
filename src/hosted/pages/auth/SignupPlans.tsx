@@ -129,12 +129,9 @@ function LimitsLine({ plan }: { plan: PublicPlan }) {
   const t = useT();
   const tp = useTp();
   const { limits } = plan;
-  const counts = [tp('hosted.billing.plans.businesses', limits.businesses)];
-  if (limits.partners > 0) counts.push(tp('hosted.signup.plans.partners', limits.partners));
-  if (limits.members > 0) counts.push(tp('hosted.signup.plans.members', limits.members));
   return (
     <span className="hp-type-card-seed">
-      {t('hosted.billing.plans.limits', { businesses: counts.join(' · '), documents: tp('hosted.billing.plans.documents', limits.documentsPerMonth), scans: tp('hosted.billing.plans.scans', limits.scansPerMonth) })}
+      {t('hosted.billing.plans.limits', { businesses: tp('hosted.billing.plans.businesses', limits.businesses), documents: tp('hosted.billing.plans.documents', limits.documentsPerMonth), scans: tp('hosted.billing.plans.scans', limits.scansPerMonth) })}
     </span>
   );
 }

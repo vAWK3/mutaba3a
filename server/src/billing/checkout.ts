@@ -366,9 +366,9 @@ export function checkoutRefusalOf(input: Pick<CheckoutInput, 'country' | 'buyer'
   if (statuses.includes('unpaid')) return 'RESUME_IN_PORTAL';
   if (statuses.includes('paused')) return 'CONTACT_US';
   if (person.owned.length === 0) return 'NOTHING_TO_COVER';
-  if (person.owned.every((e) => e.source === 'MALAFAT')) return 'COVERED_BY_MALAFAT';
+  if (person.owned.every((e) => e.source === 'MALAFAT' && e.until === null)) return 'COVERED_BY_MALAFAT';
   // D5: the operator decides when a person under a no-expiry grant starts paying (revoking it shows Subscribe).
-  if (person.owned.every((e) => e.source === 'MALAFAT' || (e.source === 'OPERATOR' && e.until === null))) return 'COVERED_BY_GRANT';
+  if (person.owned.every((e) => (e.source === 'MALAFAT' || e.source === 'OPERATOR') && e.until === null)) return 'COVERED_BY_GRANT';
   if (!COUNTRY.test(input.country)) return 'VALIDATION_FAILED';
   if (input.buyer === 'person' && !isConsumerCountry(countries, input.country)) return 'COUNTRY_NEEDS_BUSINESS';
   return null;

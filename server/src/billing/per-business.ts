@@ -1,3 +1,4 @@
+import { malafatCovered } from './malafat-cover.js';
 import type { PlanBusinessCount } from './owner-cap.js';
 import { keepOpenChoice } from './business-cap.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
@@ -45,8 +46,8 @@ export const maySellAnother = (count: PlanBusinessCount): boolean => count.plan 
 export async function keepBusinessesOpen(store: LedgerStore, userId: string, cap: number, requestId: string, now: Date): Promise<void> {
   const owned = (await ownedProfilesOf(store, userId)).filter((p): p is Organization => p.personalOwnerUserId === null);
   const [paid, facts] = await Promise.all([businessesWithOwnLine(store, userId, owned.map((o) => o.id), now), store.billing.factsFor({ ownerUserIds: [userId], organizationIds: [] })]);
-  const covered = await Promise.all(owned.map(async (o) => (await store.integrations.findByOrganizationAndProvider(o.id, 'MALAFAT'))?.status === 'CONNECTED'));
-  const free = owned.filter((o, i) => !covered[i] && !paid.has(o.id)).map((o) => o.id);
+  const covered = await malafatCovered(store, owned.map((o) => o.id), now);
+  const free = owned.filter((o) => !covered.has(o.id) && !paid.has(o.id)).map((o) => o.id);
   const choice = keepOpenChoice(free, facts.activeBusinesses?.get(userId) ?? [], cap);
   if (!choice) return;
   const audit = choice.map((organizationId) => ({ organizationId, actorType: 'USER' as const, actorId: userId, action: 'billing.active_businesses_chosen', entityType: 'user', entityId: userId, requestId, metadata: { active: choice } }));

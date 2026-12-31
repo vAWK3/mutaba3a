@@ -699,6 +699,12 @@ variable "pilot_end" {
   default     = false
 }
 
+variable "malafat_pays" {
+  description = "MUT-2812: sets MALAFAT_PAYS=true: a business connected to Malafat is covered only while its Malafat grant runs, and otherwise pays for MTB3A like any business. false (default) = the connection covers it. Run billing:malafat-grants first."
+  type        = bool
+  default     = false
+}
+
 variable "paid_business_caps" {
   description = "MUT-734 (ADR-291): sets PAID_BUSINESS_CAPS=true: Solo, Business and Firm keep their plan's business count active (the rest read-only until picked) and creating another is 409 PLAN_LIMIT businesses. false (default) = only Starter's count is enforced. On with the pricing release."
   type        = bool

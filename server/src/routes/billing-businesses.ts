@@ -32,7 +32,8 @@ export const BILLING_BUSINESSES_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<str
   'DELETE /v1/billing/businesses/:profileId/packs/:pack',
 ]);
 
-const PACKS = ['documents', 'receipts', 'seat'] as const;
+/** MUT-2634 (Basel, 2026-12-31): no Seat pack; MTB3A isn't sold per person. */
+const PACKS = ['documents', 'receipts'] as const;
 type Pack = (typeof PACKS)[number];
 const lineOfPack = (pack: Pack): string => `mtb3a.pack_${pack}`;
 
@@ -59,7 +60,7 @@ const BusinessBillSchema = z
     billPage: z.boolean().openapi({ description: 'Its bill page on business.brmajiyat.com opens.' }),
     line: z.object({ interval: z.enum(['month', 'year']), ...Money, renewsOn: z.string().optional(), endsOn: z.string().optional() }).optional(),
     meters: z.array(z.object({ meter: z.enum(['documents', 'receipts', 'aiReads']), used: z.number().int(), limit: z.number().int().nullable() })),
-    staffLimit: z.number().int().nullable(),
+    staffLimit: z.number().int().nullable().openapi({ description: 'Null: people aren’t counted (every paid plan, MUT-2634).' }),
     /** Empty without a plan of its own: a pack needs one. */
     packs: z.array(PackSchema),
   })
@@ -124,7 +125,7 @@ export function billingBusinessesRoutes(store: LedgerStore, options: { engine: B
             if (!price || (!open && !on)) return [];
             return [{
               pack, quantity: on ? (on.quantity ?? 1) : 0, ...(on?.next ? { nextQuantity: on.next.quantity } : {}), ...(on?.endsAt ? { endsOn: on.endsAt } : {}),
-              priceMinor: price.amountMinor, currency: price.currency, interval: price.interval, many: pack === 'seat',
+              priceMinor: price.amountMinor, currency: price.currency, interval: price.interval, many: false,
             }];
           })
         : [],
@@ -171,7 +172,7 @@ export function billingBusinessesRoutes(store: LedgerStore, options: { engine: B
       path: '/v1/billing/businesses/{profileId}/packs/{pack}/preview',
       tags: ['Billing'],
       summary: 'What switching a pack on charges now',
-      description: 'MUT-2634: charged in full, whatever the day. `quantity` is how many are on after it (seats only). Additive since 1.653.0.',
+      description: 'MUT-2634: charged in full, whatever the day. Additive since 1.653.0.',
       security: SESSION_ONLY,
       request: { params: Params, body: { required: true, content: { 'application/json': { schema: PackRequestSchema } } } },
       responses: { 200: { description: 'The charge', content: { 'application/json': { schema: PackPreviewSchema } } }, ...errorResponses, 409: refused },
@@ -201,7 +202,7 @@ export function billingBusinessesRoutes(store: LedgerStore, options: { engine: B
       method: 'put',
       path: '/v1/billing/businesses/{profileId}/packs/{pack}',
       tags: ['Billing'],
-      summary: 'Switch a pack on, or change how many seats',
+      summary: 'Switch a pack on',
       description: 'MUT-2634: more starts now and is charged now in full; fewer applies from next month. Event `pack_added` or `pack_removed`. Additive since 1.653.0.',
       security: SESSION_ONLY,
       request: { params: Params, body: { required: true, content: { 'application/json': { schema: PackRequestSchema } } } },

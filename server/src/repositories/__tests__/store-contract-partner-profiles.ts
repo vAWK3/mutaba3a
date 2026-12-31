@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { MALAFAT_GRANTED_BY } from '../../billing/entitlement.js';
 import { UniqueViolation } from '../memory.js';
 import type { AssignProfileOwnerInput, ConnectOwnedProfileInput, LedgerStore, ProvisionPartnerProfileInput } from '../ports.js';
 
@@ -93,6 +95,21 @@ export function describeLedgerStorePartnerProfilesContract(name: string, makeSto
       expect(await chosen(store, userId)).toEqual([first]);
       expect(await actions(store, first)).toContain('billing.active_businesses_chosen');
       expect(await actions(store, second)).not.toContain('billing.active_businesses_chosen');
+    });
+
+    it('with MALAFAT_PAYS on, only a business whose Malafat grant runs does not count (MUT-2812)', async () => {
+      const store = await makeStore();
+      (store.billing as { malafatPays: boolean }).malafatPays = true;
+      const connect = (organizationId: string) => store.integrations.connect({ organizationId, provider: 'MALAFAT', externalTenantId: `m-${unique()}`, displayName: 'M', connectedByApiKeyId: null, at });
+      const userId = await person(store);
+      const kept = (await made(store, input(userId))).organization.id;
+      await connect(kept);
+      await store.billing.createGrant({ id: randomUUID(), userId: null, organizationId: kept, tier: 'FIRM', reason: 'test', expiresAt: null, grantedBy: MALAFAT_GRANTED_BY, at, audit: [] });
+      const unpaid = (await made(store, input(userId))).organization.id;
+      await connect(unpaid);
+      expect(await chosen(store, userId)).toEqual([]);
+      await made(store, input(userId));
+      expect(await chosen(store, userId)).toEqual([unpaid]);
     });
 
     it('gives nothing to a disabled person or one nobody knows', async () => {

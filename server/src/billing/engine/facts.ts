@@ -3,7 +3,7 @@ import { profileOwnerOf } from '../../personal-profile.js';
 import type { ProfileEntitlementRecord } from '../../platform/entitlements/resolve.js';
 import type { BillingFactsRecord, LedgerStore, Organization } from '../../repositories/ports.js';
 import { entitlementsWithFactsFor } from '../coverage.js';
-import { liveGrantsOver, NEVER_PAID_STATUSES, type Entitlement } from '../entitlement.js';
+import { liveGrantsOver, malafatGrantOf, NEVER_PAID_STATUSES, type Entitlement } from '../entitlement.js';
 import { intervalOfLookupKey, type ProfilePlanTier } from '../plans.js';
 import type { Catalog } from './contract/catalog.schema.js';
 import { dayOf } from './contract/calendar.js';
@@ -48,9 +48,11 @@ export function personFacts(o: { store: FactsStore; catalog: Catalog; idsAfter: 
       }] : [],
       granted: [
         ...(on !== null && (source === 'PILOT_GRACE' || source === 'TRIAL') ? grantsOf(on).map((g) => ({ key: g.key, ...(g.limits ? { limits: g.limits } : {}) })) : []),
+        // MUT-2812: a firm's Malafat grant turns MTB3A on in the bill's answer, which is what Malafat reads. It can be bought over.
+        ...(source === 'MALAFAT' && malafatGrantOf(organization.id, facts.grants, now) ? grantsOf('firm').map((g) => ({ key: g.key, ...(g.limits ? { limits: g.limits } : {}) })) : []),
         ...live.map((r) => ({ key: r.key, ...(r.limits ? { limits: Object.fromEntries(Object.entries(r.limits).map(([k, v]) => [k, v ?? NO_LIMIT])) } : {}) })),
       ],
-      // Malafat's add-on pays there, so no grant is what turns MTB3A on.
+      // While Malafat covers the organization, no operator's grant is what turns MTB3A on.
       given: source === 'MALAFAT' ? [] : grantsOver(organization, facts, now).map((g) => {
         const uid = g.userId === null ? undefined : uids.get(g.userId);
         return {

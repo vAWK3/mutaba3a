@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { MemoryLedgerStore } from '../../../repositories/memory.js';
 import { entitlementsFor } from '../../coverage.js';
-import { resolveEntitlement, wireSource, type BillingFacts, type GrantFact, type SubscriptionFact } from '../../entitlement.js';
+import { MALAFAT_GRANTED_BY, resolveEntitlement, wireSource, type BillingFacts, type GrantFact, type SubscriptionFact } from '../../entitlement.js';
 import { SUITE_CATALOG } from '../catalog.js';
 import { personFacts } from '../facts.js';
 import { emptyOrg, type OrgState } from '../ledger.js';
@@ -74,6 +74,22 @@ describe('what a person’s own plan already gives', () => {
     s.store.integrations.listByOrganizationsAndProvider = async () => [{ organizationId: s.orgId, status: 'CONNECTED' }] as never;
     expect((await s.of()).given).toEqual([]);
   });
+  it('a firm’s Malafat grant turns MTB3A on in the bill’s answer while it is connected, and leaves it for sale (MUT-2812)', async () => {
+    const s = await setup();
+    s.facts.grants = [grant(s.userId, { userId: null, organizationId: s.orgId, tier: 'FIRM', grantedBy: MALAFAT_GRANTED_BY })];
+    // Not connected: nothing, and never told as an operator’s plan, which would stop the sale.
+    expect(await s.of()).toEqual({ covered: [], granted: [], given: [] });
+    await s.store.integrations.connect({ organizationId: s.orgId, provider: 'MALAFAT', externalTenantId: 't-kept', displayName: 'Firm', connectedByApiKeyId: null, at: NOW });
+    for (const on of [false, true]) {
+      s.store.setMalafatPays(on);
+      const f = await s.of();
+      expect(f).toMatchObject({ covered: [], given: [] });
+      expect(f.granted.length).toBeGreaterThan(0);
+      expect(f.granted.every((g) => g.key.startsWith('mtb3a.'))).toBe(true);
+    }
+    s.facts.grants = [];
+    expect((await s.of()).granted).toEqual([]);
+  });
   it('a grant moved away no longer hides the plan its owner pays for', async () => {
     const s = await setup();
     s.facts.grants = [grant(s.userId)];
@@ -132,13 +148,20 @@ describe('MTB3A’s own gates and an organization’s line', () => {
   it('another organization’s line gives nothing here', () => {
     expect(resolveEntitlement({ ...profile, organizationId: 'o2' }, line('FIRM'), NOW).state).toBe('READ_ONLY');
   });
-  it('reads a line that is on, and none that ended, was paused or is off for not paying', async () => {
+  it('reads a line that is on or whose bill is not paid (MUT-2813), and none that ended or was paused', async () => {
     const on: OrgState = { ...emptyOrg('2027-01-01'), lines: [{ line: 'mtb3a.business', plan: 'business', kind: 'flat', interval: 'month', since: '2027-01-01' }] };
     const of = (o: Partial<OrgState>) => organizationLines({ orgs: async () => new Map([['o1', { ...on, ...o }]]) }, () => NOW)(['o1']);
     expect(await of({})).toEqual([{ organizationId: 'o1', tier: 'BUSINESS', until: null }]);
     expect(await of({ paused: true })).toEqual([]);
-    expect(await of({ pastDue: { since: '2026-12-04', readOnlyFrom: '2027-01-01' } })).toEqual([]);
+    expect(await of({ pastDue: { since: '2026-12-04', readOnlyFrom: '2027-01-01' } })).toEqual([{ organizationId: 'o1', tier: 'BUSINESS', until: null, unpaid: true }]);
     expect(await of({ lines: [{ ...on.lines[0]!, endsAt: '2027-01-05' }] })).toEqual([]);
+    // Ended while its bill is open: still that plan, unpaid.
+    const pastDue = { since: '2026-12-04', readOnlyFrom: '2027-01-01' };
+    expect(await of({ lines: [], pastDue, unpaidPlans: { mtb3a: 'business' } })).toMatchObject([{ tier: 'BUSINESS', unpaid: true }]);
+    // Another app's bill doesn't end a trial; the day after its last, the business is read-only like the rest.
+    const trial = (trialEndsOn: string) => ({ pastDue, lines: [{ ...on.lines[0]!, trialEndsOn }] });
+    expect(await of(trial('2027-01-10'))).toEqual([{ organizationId: 'o1', tier: 'BUSINESS', until: new Date('2027-01-10T22:00:00Z') }]);
+    expect(await of(trial('2027-01-09'))).toMatchObject([{ unpaid: true }]);
     // Midnight in Jerusalem after its last day.
     expect(await of({ lines: [], planGrants: [{ app: 'mtb3a', plan: 'solo', until: '2027-01-05', grantRef: 'g1', charged: 0 }] })).toEqual([{ organizationId: 'o1', tier: 'SOLO', until: new Date('2027-01-05T22:00:00Z'), movedFrom: 'g1' }]);
   });

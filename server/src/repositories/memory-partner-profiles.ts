@@ -11,6 +11,8 @@ export interface PartnerProfileRows {
   memberships: Map<string, MembershipRecord>;
   people: Map<string, UserRecord>;
   choices: Map<string, string[]>;
+  /** MUT-2812: whether a business connected to Malafat is covered by it. */
+  malafatCovers: (organizationId: string, at: Date) => boolean;
   hasLiveKey: (organizationId: string) => boolean;
   audit: (events: AuditEventInput[], at: Date) => void;
 }
@@ -31,7 +33,7 @@ export function memoryPartnerProfiles(rows: PartnerProfileRows): PartnerProfileR
     if ([...rows.integrations.values()].some((i) => i.provider === provider && i.externalTenantId === externalTenantId)) throw new UniqueViolation('integrations.provider_externalTenantId');
   };
   const keepOpen = (userId: string, exceptId: string | null, cap: number, requestId: string | null, at: Date) => {
-    const malafat = (id: string) => connectionOf(id, 'MALAFAT')?.status === 'CONNECTED';
+    const malafat = (id: string) => connectionOf(id, 'MALAFAT')?.status === 'CONNECTED' && rows.malafatCovers(id, at);
     const existing = [...rows.orgs.values()].filter((o) => o.ownerUserId === userId && o.personalOwnerUserId === null && o.id !== exceptId && !malafat(o.id)).map((o) => o.id);
     const choice = keepOpenChoice(existing, rows.choices.get(userId) ?? [], cap);
     if (!choice) return;

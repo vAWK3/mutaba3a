@@ -13,7 +13,7 @@ import { provisioningView } from './operator-provisioning.js';
 import { ApiError, ownedProfileConflict } from '../errors.js';
 import { featureActions, featureOf, type FeatureActionOptions } from '../operator/actions/features.js';
 import { termsAccepted, type CurrentTerms } from '../legal.js';
-import { MAX_PROFILE_OWNERS } from '../co-owners.js';
+import { OWNERS_CEILING } from '../co-owners.js';
 import { businessCapFor, storeBusinessCapOf } from '../billing/owner-cap.js';
 import { handoverRefusalError } from './owner-invites.js';
 import { MAX_OWNED_PROFILES } from './profiles.js';
@@ -154,14 +154,14 @@ export function adminUserRoutes(options: AdminUserOptions): OpenAPIHono<AppEnv> 
     if (partners >= cap) throw new ApiError('CONFLICT', 'The creator’s plan includes no more partners', { reason: 'PLAN_LIMIT', limit: 'partners', plan, cap, nextPlan: nextPlanFor(plan) });
   }
 
-  /** MUT-373 (ADR-163): the pilot's one way to add a co-owner (design review DR11: at most MAX_PROFILE_OWNERS). */
+  /** MUT-373 (ADR-163): the pilot's one way to add a co-owner (design review DR11: held only to OWNERS_CEILING since MUT-2634). */
   async function grantCoOwner(c: Context<AppEnv>, user: UserRecord, organizationId: string) {
     // Basel (qa-reconcile D2): a disabled account can't sign in, so it never takes one of the profile's owner places.
     if (user.status !== 'ACTIVE') throw new ApiError('CONFLICT', 'Only an active account can be made a co-owner (enable it, or approve its signup, first)', { reason: 'USER_DISABLED' });
     await refuseOnPartnerlessPlan(c, user, organizationId);
     // The audit commits with the membership (adversarial review 1): pre-roll recognizes a co-owner by this row.
     const [grantAudit] = auditEvents(c, [organizationId], user.id, 'membership.granted', { role: 'OWNER' }) as [AuditEventInput];
-    const result = await store.memberships.grantOwner(user.id, organizationId, c.get('now')(), MAX_PROFILE_OWNERS, grantAudit);
+    const result = await store.memberships.grantOwner(user.id, organizationId, c.get('now')(), OWNERS_CEILING, grantAudit);
     switch (result.kind) {
       case 'granted':
         return c.json({ membership: serializeMembership(result.membership), created: result.created }, result.created ? 201 : 200);
@@ -174,7 +174,7 @@ export function adminUserRoutes(options: AdminUserOptions): OpenAPIHono<AppEnv> 
       case 'not_co_ownable':
         throw new ApiError('CONFLICT', 'Co-owners are for profiles a person created; roles on firms arrive with MUT-305', { reason: 'NOT_CO_OWNABLE' });
       case 'limit':
-        throw new ApiError('CONFLICT', `This profile already has ${result.count} owners, the most it can have`, { reason: 'OWNER_LIMIT', limit: MAX_PROFILE_OWNERS });
+        throw new ApiError('CONFLICT', `This profile already has ${result.count} owners, the most it can have`, { reason: 'OWNER_LIMIT', limit: OWNERS_CEILING });
       case 'role_conflict':
         throw new ApiError('CONFLICT', `Already a member as ${result.role}; changing a role isn't supported yet`, { reason: 'ROLE_CHANGE_NOT_SUPPORTED', role: result.role });
     }

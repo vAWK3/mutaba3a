@@ -5,6 +5,7 @@
  * Rules run in order and the first that matches wins (mut-358-billing-core.md §2.2):
  *
  *   1 MALAFAT   CONNECTED Malafat integration          → ACTIVE (Malafat's add-on pays, MAL-870)
+ *               MUT-2812, with MALAFAT_PAYS on: only while its Malafat grant runs (`isMalafatGrant`), else as any business
  *   2 OPERATOR  an unrevoked, unexpired grant           → ACTIVE
  *   3 STRIPE    a covering subscription, active/past_due → ACTIVE / GRACE (until its period end + 7 days, MUT-360)
  *     ORGANIZATION (MUT-2571, BILLING_ENGINE on) the profile's own mtb3a.* line, if no plan of the person's
@@ -77,6 +78,8 @@ export interface Entitlement {
   planLimit?: boolean;
   /** MUT-2420 (ADR-785): READ_ONLY because the owner has not confirmed its billing details in time. Laid over at the door (billing-details/deadline.ts), never in the resolver. */
   detailsDue?: boolean;
+  /** MUT-2813: READ_ONLY because the organization's bill was not paid in time. Paying it ends this. Absent is false. */
+  unpaid?: boolean;
 }
 
 /**
@@ -153,6 +156,8 @@ export interface GrantFact {
   revokedAt: Date | null;
   /** MUT-752 (ADR-296): set = a pilot grant. Absent reads as null (MUT-1102's grace needs it; older doubles omit it). */
   cohort?: string | null;
+  /** MUT-2812: `MALAFAT_GRANTED_BY` marks a firm's Malafat grant. */
+  grantedBy?: string;
 }
 
 /** MUT-2571: the plan an organization has by its own line in Barmajiyat's billing (billing/engine). `until`: when it ends, if that is known. */
@@ -167,6 +172,8 @@ export interface OrganizationLineFact {
   movedFrom?: string;
   /** MUT-2634: what the organization's packs add to its plan's limits now. Absent: none. */
   packs?: Partial<Record<PackedLimit, number>>;
+  /** MUT-2813: the bill it is on was not paid in time: it covers nothing, and the organization is read-only until it is paid. */
+  unpaid?: true;
 }
 /** A plan limit a pack adds to (billing/plans.ts PlanLimits). */
 export type PackedLimit = 'documentsPerMonth' | 'scansPerMonth' | 'aiReadsPerMonth' | 'aiReadsPerWeek' | 'members';
@@ -187,6 +194,24 @@ export interface ResolveOptions {
   starter: boolean;
   /** MUT-1102 (ADR-388, plan T16): the server's PILOT_END. Off (or absent) resolves exactly as before the pilot grace. */
   pilotEnd?: boolean;
+  /** MUT-2812: the server's MALAFAT_PAYS. Off (or absent): being connected to Malafat covers the profile, as before. */
+  malafatPays?: boolean;
+}
+
+/**
+ * MUT-2812: what a firm connected to Malafat had free on the day MTB3A became a paid add-on (scripts/malafat-grants.ts).
+ * It keeps the MALAFAT answer itself, limits included, and only while the firm stays connected. It is never an operator's
+ * plan grant: every reader of those leaves it out, so MTB3A can be bought while it runs.
+ */
+export const MALAFAT_GRANTED_BY = 'migration:mut2812';
+
+export function isMalafatGrant(grant: Pick<GrantFact, 'grantedBy'>): boolean {
+  return grant.grantedBy === MALAFAT_GRANTED_BY;
+}
+
+/** The organization's live Malafat grant, the one that lasts longest. */
+export function malafatGrantOf<G extends GrantFact>(organizationId: string, grants: readonly G[], now: Date): G | undefined {
+  return bestGrant(grants.filter((g) => isMalafatGrant(g) && g.organizationId === organizationId && grantIsLive(g, now)));
 }
 
 /** MUT-731: Stripe ends a trial cancelled at its end seconds after `trial_end`; within a day it never was paid for. */
@@ -225,7 +250,11 @@ export function resolveEntitlement(profile: ProfileFacts, allFacts: BillingFacts
   // MUT-565: every row below the covering ones reads the profile plans only (no ACCOUNTANT fact).
   const filtered = profileFacts(withMovedGrants(allFacts, profile.organizationId));
   const facts = { ...filtered, subscriptions: filtered.subscriptions as readonly ProfileSubscriptionFact[], grants: filtered.grants as readonly ProfileGrantFact[] };
-  if (profile.malafatConnected) return { state: 'ACTIVE', source: 'MALAFAT', tier: null, until: null };
+  if (profile.malafatConnected) {
+    if (!options.malafatPays) return { state: 'ACTIVE', source: 'MALAFAT', tier: null, until: null };
+    const kept = malafatGrantOf(profile.organizationId, allFacts.grants, now);
+    if (kept) return { state: 'ACTIVE', source: 'MALAFAT', tier: null, until: kept.expiresAt };
+  }
 
   // MUT-1724: a live ACCOUNTANT grant or covering subscription competes on rank for the subscriber's own businesses.
   const accountant = accountantCovers(profile) ? withMovedGrants(allFacts, profile.organizationId) : NO_FACTS;
@@ -233,7 +262,7 @@ export function resolveEntitlement(profile: ProfileFacts, allFacts: BillingFacts
   const grant = bestGrant(grants.filter((g) => grantCovers(g, profile) && grantIsLive(g, now)));
   // MUT-2571: paid for this organization alone, so it counts wherever nothing of the person's gives as much.
   const line = facts.lines?.find((l) => l.organizationId === profile.organizationId && l.movedFrom === undefined);
-  const byLine = (over: ProfileBillingTier | undefined): Entitlement | null => (line && (over === undefined || RANK[line.tier] > RANK[over]) ? { state: 'ACTIVE', source: 'ORGANIZATION', tier: line.tier, until: line.until } : null);
+  const byLine = (over: ProfileBillingTier | undefined): Entitlement | null => (line && !line.unpaid && (over === undefined || RANK[line.tier] > RANK[over]) ? { state: 'ACTIVE', source: 'ORGANIZATION', tier: line.tier, until: line.until } : null);
   if (grant) return byLine(grant.tier) ?? { state: 'ACTIVE', source: 'OPERATOR', tier: grant.tier, until: grant.expiresAt };
 
   const subscriptions = facts.subscriptions.filter((s) => subscriptionCovers(s, profile));
@@ -250,6 +279,9 @@ export function resolveEntitlement(profile: ProfileFacts, allFacts: BillingFacts
   const trialStartedAt = profile.ownerUserId ? (facts.trialStarts.get(profile.ownerUserId) ?? null) : null;
   const trialEnd = trialStartedAt && trialTimelineOf(trialStartedAt).endsAt;
   if (trialEnd && now < trialEnd) return { state: 'ACTIVE', source: 'TRIAL', tier: TRIAL_TIER, until: trialEnd };
+
+  // MUT-2813: nothing else covers it, so it waits for its bill: never the free Starter plan, which would open it again.
+  if (line?.unpaid) return { state: 'READ_ONLY', source: 'ORGANIZATION', tier: line.tier, until: null, unpaid: true };
 
   // MUT-532: before the lapse and the trial lock, so a pause is never LOCKED and says when it restarts.
   const paused = bestSubscription(subscriptions.filter((s) => pausedNow(s, now)));
@@ -378,6 +410,7 @@ export function liveGrantsOver<G extends GrantFact>(profile: ProfileFacts, grant
 }
 
 function grantCovers(grant: GrantFact, profile: ProfileFacts): boolean {
+  if (isMalafatGrant(grant)) return false;
   if (grant.organizationId !== null) return grant.organizationId === profile.organizationId;
   return grant.userId !== null && grant.userId === profile.ownerUserId;
 }

@@ -81,7 +81,8 @@ describe('PricingSection', () => {
     renderPricing();
     const starter = card('Starter');
     for (const line of ['Free', 'One business per owner', '3 documents a month', '12 scans a month']) expect(starter).toHaveTextContent(line);
-    for (const line of ['100 documents a month', '200 receipts filed', '200 AI reads', '100 receipts by email', '300 accountant messages', '1 partner', 'Up to 3 staff', 'Accountant free']) expect(card('Pro')).toHaveTextContent(line);
+    for (const line of ['100 documents a month', '200 receipts filed', '200 AI reads', '100 receipts by email', '300 accountant messages', 'Accountant free']) expect(card('Pro')).toHaveTextContent(line);
+    expect(card('Pro')).not.toHaveTextContent(/partner|staff/);
     expect(section()).toHaveTextContent('Personal is free, always');
   });
 

@@ -3450,7 +3450,7 @@
       "reload": "Reload"
     },
     "billing": {
-      "business": {"monthly": "Monthly", "yearly": "Yearly", "aMonth": "{price} a month", "aYear": "{price} a year", "renewsOn": "Renews on {date}", "endsOn": "Ends on {date}", "meter": {"documents": "Documents this month", "receipts": "Receipts this month", "aiReads": "AI reads this month"}, "staff": "Staff: up to {count}", "buy": "Upgrade to Pro", "packs": "Add-ons", "add": "Add", "remove": "Remove", "addOne": "Add one", "removeOne": "Remove one", "fromNextMonth": "{count} from next month", "charge": "Charged now: {now}. Then {next} from {date}.", "removeConfirm": "Remove “{name}” from next month? No refund.", "failed": "Couldn't change the add-on", "pack": {"documents": {"name": "Documents", "adds": "+250 issued documents"}, "receipts": {"name": "Receipts", "adds": "+500 receipts and +250 AI reads"}, "seat": {"name": "Seat", "adds": "+1 partner or staff"}}},
+      "business": {"monthly": "Monthly", "yearly": "Yearly", "aMonth": "{price} a month", "aYear": "{price} a year", "renewsOn": "Renews on {date}", "endsOn": "Ends on {date}", "meter": {"documents": "Documents this month", "receipts": "Receipts this month", "aiReads": "AI reads this month"}, "buy": "Upgrade to Pro", "packs": "Add-ons", "add": "Add", "remove": "Remove", "addOne": "Add one", "removeOne": "Remove one", "fromNextMonth": "{count} from next month", "charge": "Charged now: {now}. Then {next} from {date}.", "removeConfirm": "Remove “{name}” from next month? No refund.", "failed": "Couldn't change the add-on", "pack": {"documents": {"name": "Documents", "adds": "+250 issued documents"}, "receipts": {"name": "Receipts", "adds": "+500 receipts and +250 AI reads"}}},
       "title": "Billing",
       "chip": {
         "trial": "Free trial",
@@ -3792,7 +3792,6 @@
         },
         "aMonth": "a month",
         "aYear": "a year",
-        "staffSoon": "Staff: coming soon",
         "firstYear": "First year {price}"
       },
       "address": {
@@ -3989,15 +3988,7 @@
         "offer": "{percent}% off your first year",
         "until": "until {date}",
         "vat": "These prices do not include VAT",
-        "continueWith": "Continue with {plan}",
-        "partners": {
-          "one": "{count} co-owner",
-          "other": "{count} co-owners"
-        },
-        "members": {
-          "one": "{count} team member",
-          "other": "{count} team members"
-        }
+        "continueWith": "Continue with {plan}"
       }
     },
     "recover": {
@@ -6189,7 +6180,6 @@
       "sent": "Invitation sent to {email}",
       "expires": "Expires {date}",
       "done": "Done",
-      "seats": "{n} of {max}",
       "invitedUntil": "Invited · expires {date}",
       "invitedExpired": "Invited · expired",
       "resend": "Resend",

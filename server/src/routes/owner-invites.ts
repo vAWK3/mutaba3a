@@ -8,7 +8,7 @@ import { defaultDisplayName } from '../auth/self-service.js';
 import { requestClientIp, sessionDigest } from '../auth/sessions.js';
 import type { TurnstileVerifier } from '../auth/turnstile.js';
 import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
-import { MAX_PROFILE_OWNERS } from '../co-owners.js';
+import { OWNERS_CEILING } from '../co-owners.js';
 import { businessCapFor, profileOwnerCap, storeBusinessCapOf } from '../billing/owner-cap.js';
 import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import type { HandoverRefusal } from '../co-owners.js';
@@ -170,7 +170,7 @@ export function ownerInviteRefusalError(refusal: OwnerInviteRefusal | OwnerInvit
     case 'already_invited':
       return new ApiError('CONFLICT', 'This address is already invited to this profile', { reason: 'ALREADY_INVITED' });
     case 'limit':
-      return new ApiError('CONFLICT', 'This profile has all the owners it can', { reason: 'OWNER_LIMIT', limit: 'limit' in refusal ? refusal.limit : MAX_PROFILE_OWNERS, ...(offer ? { plan: offer.plan, nextPlan: offer.nextPlan } : {}) });
+      return new ApiError('CONFLICT', 'This profile has all the owners it can', { reason: 'OWNER_LIMIT', limit: 'limit' in refusal ? refusal.limit : OWNERS_CEILING, ...(offer ? { plan: offer.plan, nextPlan: offer.nextPlan } : {}) });
     case 'email_mismatch':
       return new ApiError('INVITE_EMAIL_MISMATCH', 'This invite is for another address; sign in with it to accept', { maskedEmail: maskEmail(refusal.inviteEmail) });
   }
@@ -333,7 +333,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
       if (isRefusedInviteDomain(domainOf(email))) throw new ApiError('VALIDATION_FAILED', 'Invite your partner’s own address, not a throwaway or forwarding one', { reason: 'INVITE_ADDRESS_REFUSED' });
       const token = generateSetupToken();
       const requestId = c.get('requestId');
-      // MUT-704: the seats follow the creator's plan (the main owner is the creator): Solo none, Business and Firm two.
+      // MUT-704: the seats follow the creator's plan (the main owner is the creator): Starter none, a paid plan has no number (MUT-2634).
       // MUT-1722: a Malafat-covered profile takes Firm's.
       const { cap: planCap, plan } = await profileOwnerCap(store, organization, user.id, now);
       const result = await store.ownerInvites.invite({

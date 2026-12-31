@@ -2,7 +2,7 @@ import { firstContacts, NO_CONTACTS, patchContacts, type Contacts } from '../iss
 import { bellFieldsOf } from '../receipts/bell-target.js';
 import { firmOwnerAudit, isUncreatedFirm, settledFirmOwner } from '../firm-owner.js';
 import { FirmMembers } from './memory-firm-owner.js';
-import type { OrganizationLineFact } from '../billing/entitlement.js';
+import { malafatGrantOf, type OrganizationLineFact } from '../billing/entitlement.js';
 import { isWalkInSalesCustomer, walkInSalesCustomer, walkInSalesCustomerIdOf } from '../customers/walk-in.js';
 import { linesOfDocument } from '../issuing/payment-lines.js';
 import { dayCloseFigures, dayCloseWindow, type DayCloseCash, type DayCloseDocument } from '../issuing/day-close.js';
@@ -470,9 +470,9 @@ import { todayIn, type IsoDate } from '../dates.js';
 import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf, moneyDateOf } from '../entries/merge.js';
 import { allocationStateOf } from '../payments/allocation-state.js';
 import { isBusinessProfile, issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail, currenciesWrite } from '../personal-profile.js';
-import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
+import { OWNERS_CEILING, grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { firmAuditRow, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal } from '../firm.js';
-import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
+import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import { memberSyncRoleChangeAudit, membershipRoleOf, SYSTEM_ACTOR } from '../malafat-members.js';
 import { resolveClaim } from './idempotency-claim.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
@@ -640,9 +640,10 @@ const AS_APPROVED_VERSION = 2;
 
 export class MemoryLedgerStore implements LedgerStore {
   /** MUT-731 (ADR-284): `starterPlan` is the server's STARTER_PLAN (BillingRepository.starterPlan). Absent = off. */
-  constructor(options: { billingDetailsDue?: Date | null; starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean } = {}) {
+  constructor(options: { billingDetailsDue?: Date | null; starterPlan?: boolean; pilotEnd?: boolean; malafatPays?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean } = {}) {
     if (options.starterPlan) this.setStarterPlan(true);
     if (options.pilotEnd) this.setPilotEnd(true);
+    if (options.malafatPays) this.setMalafatPays(true);
     if (options.paidBusinessCaps) this.setPaidBusinessCaps(true);
     if (options.paidHardCaps) this.setPaidHardCaps(true);
     if (options.billingDetailsDue) this.setBillingDetailsDue(options.billingDetailsDue);
@@ -666,6 +667,11 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-734: turns PAID_BUSINESS_CAPS on or off for this store. */
   setPaidBusinessCaps(on: boolean): void {
     (this.billing as { paidBusinessCaps: boolean }).paidBusinessCaps = on;
+  }
+
+  /** MUT-2812: turns MALAFAT_PAYS on or off for this store. */
+  setMalafatPays(on: boolean): void {
+    (this.billing as { malafatPays: boolean }).malafatPays = on;
   }
 
   /** MUT-1102: turns PILOT_END on or off for this store (tests switch it on an existing store). */
@@ -1951,7 +1957,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const organization = this.orgs.get(found.organizationId);
       if (!organization) return { kind: 'unusable', reason: 'not_found' };
       const members = [...this.members.values()].filter((m) => m.organizationId === found.organizationId);
-      const refusal = grantOwnerRefusal(organization, null, ownerIdsOf(organization, members).length, ownerCapOf(organization));
+      const refusal = grantOwnerRefusal(organization, null, ownerIdsOf(organization, members).length, OWNERS_CEILING);
       if (refusal) return refusal.kind === 'role_conflict' ? { kind: 'unusable', reason: 'not_found' } : refusal;
       this.assertUidFree(input.identityLink);
       const { user, personalOrganization } = this.insertPerson({
@@ -2086,7 +2092,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const members = [...this.members.values()].filter((m) => m.organizationId === invite.organizationId);
     const role = this.members.get(membershipKey(userId, invite.organizationId))?.role ?? null;
     if (role === 'OWNER' || profileOwnerOf(organization) === userId) return { kind: 'already_owner' };
-    return grantOwnerRefusal(organization, role, ownerIdsOf(organization, members).length, ownerCapOf(organization));
+    return grantOwnerRefusal(organization, role, ownerIdsOf(organization, members).length, OWNERS_CEILING);
   }
 
   /** MUT-1098: the writes of an accept (refusals already checked): membership, invite, the accountant grant it ends, audits. */
@@ -10053,6 +10059,7 @@ export class MemoryLedgerStore implements LedgerStore {
     memberships: this.members,
     people: this.people,
     choices: this.activeBusinessChoices,
+    malafatCovers: (organizationId, at) => !this.billing.malafatPays || malafatGrantOf(organizationId, [...this.grants.values()], at) !== undefined,
     hasLiveKey: (organizationId) => [...this.keys.values()].some((k) => k.organizationId === organizationId && !k.revokedAt),
     audit: (events, at) => this.pushEvents(events, at),
   });
@@ -11361,6 +11368,7 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly billing: BillingRepository = {
     starterPlan: false,
     pilotEnd: false,
+    malafatPays: false,
     paidBusinessCaps: false,
     paidHardCaps: false,
     overCapGiftOf: async (userId) => {

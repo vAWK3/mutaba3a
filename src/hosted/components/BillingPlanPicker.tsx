@@ -44,8 +44,7 @@ export function PlanRow({
         onChange={onChange}
         options={plans.map((plan) => {
           const line = price(plan, country, vatRate);
-          // MUT-705: Firm says its staff seats are coming (MUT-305/306).
-          const base = plan.plan === 'firm' ? `${limits(plan.limits)} · ${t('hosted.billing.plans.staffSoon')}` : limits(plan.limits);
+          const base = limits(plan.limits);
           const offer = offerNote?.(plan) ?? null;
           const note = offer ? `${base} · ${offer}` : base;
           return { value: plan.plan, label: line ? `${t(`hosted.plan.name.${plan.plan}`)} · ${line}` : t(`hosted.plan.name.${plan.plan}`), note };

@@ -1,17 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, type ProfileMember, type ProfileMembers } from '../../../api/client';
-import { isLastOwner, memberFailure, pendingFor, seatsUsed, withRole, withoutMember } from '../memberRules';
+import { isLastOwner, memberFailure, pendingFor, withRole, withoutMember } from '../memberRules';
 
 const member = (over: Partial<ProfileMember>): ProfileMember => ({ name: 'Rana', role: 'OWNER', malafatRole: null, pending: false, you: false, kind: 'member', userId: 'u-1', invitationId: null, expiresAt: null, ...over });
 const invite = (over: Partial<ProfileMember> = {}) => member({ name: 'sami@x.ps', role: 'SUBMITTER', pending: true, kind: 'invitation', userId: null, invitationId: 'i-1', expiresAt: '2026-12-10T10:00:00.000Z', ...over });
-
-describe('seats (MUT-306: owners never count; pending invitations do)', () => {
-  it('counts bookkeepers, submitters and pending invitations', () => {
-    expect(seatsUsed([member({}), member({ userId: 'u-2', role: 'BOOKKEEPER' }), member({ userId: 'u-3', role: 'SUBMITTER' }), invite()])).toBe(3);
-    expect(seatsUsed([member({})])).toBe(0);
-    expect(seatsUsed([member({}), invite({ expired: true })])).toBe(0);
-  });
-});
 
 describe('the last owner', () => {
   it('is the only owner member', () => {

@@ -277,7 +277,7 @@ export const NOT_AN_ORGANIZATIONS: readonly Listed[] = [
   },
   {
     reason: 'The same for everyone: product settings or published rates.',
-    methods: ['twoFactor.listTotpSecrets', 'partners.termsStatus', 'consents.countAnswer', 'moments.switches', 'productNews.sentSince', 'support.settings', 'planLimits.rows', 'representativeRates.latestOnOrBefore', 'representativeRates.putMany', 'usage.addRouteUsage', 'billing.starterPlan', 'billing.pilotEnd', 'billing.paidBusinessCaps', 'billing.paidHardCaps'],
+    methods: ['twoFactor.listTotpSecrets', 'partners.termsStatus', 'consents.countAnswer', 'moments.switches', 'productNews.sentSince', 'support.settings', 'planLimits.rows', 'representativeRates.latestOnOrBefore', 'representativeRates.putMany', 'usage.addRouteUsage', 'billing.starterPlan', 'billing.pilotEnd', 'billing.malafatPays', 'billing.paidBusinessCaps', 'billing.paidHardCaps'],
   },
   {
     reason: 'The review desk: reviewers and their items, on no organization.',

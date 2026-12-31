@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OWNER_INVITE_TTL_MS, ownerInviteAudit } from '../../co-owner-invites.js';
+import { OWNERS_CEILING } from '../../co-owners.js';
 import type { AuditEventInput, CreateUserInput, LedgerStore, UserRecord } from '../ports.js';
 
 /**
@@ -51,6 +52,12 @@ export function describeLedgerStoreOwnerInvitesContract(name: string, makeStore:
   const auditOf = async (store: LedgerStore, organizationId: string, action: string) => (await store.audit.listByOrganization(organizationId, 200)).filter((e) => e.action === action);
   // The Postgres store also audits the creator's own OWNER grant when a profile is created; only the invite's grants count here.
   const inviteGrantsOf = async (store: LedgerStore, organizationId: string) => (await auditOf(store, organizationId, 'membership.granted')).filter((e) => e.metadata?.via === 'invite');
+  /** Memberships planted past the invites (no seat check), until one seat is left under the ceiling an accept is held to (MUT-2634). */
+  async function fillToLastSeat(store: LedgerStore, organizationId: string): Promise<void> {
+    for (let n = (await ownersOf(store, organizationId)).length; n < OWNERS_CEILING - 1; n += 1) {
+      await store.memberships.grant((await store.users.create(userInput(`Planted ${n}`))).user.id, organizationId, at(3));
+    }
+  }
   const ownersOf = async (store: LedgerStore, organizationId: string) => (await store.memberships.listOwnersOf([organizationId])).map((o) => o.userId);
 
   describe(`${name} LedgerStore owner invites contract (MUT-1098)`, () => {
@@ -276,13 +283,11 @@ export function describeLedgerStoreOwnerInvitesContract(name: string, makeStore:
         const omar = (await store.users.create(userInput('Omar'))).user;
         const a = await invited(store, creator, profile.id, lina.email);
         const b = await invited(store, creator, profile.id, omar.email);
-        // A membership planted past the invites (no seat check): one seat left for two accepts.
-        const planted = (await store.users.create(userInput('Planted'))).user;
-        await store.memberships.grant(planted.id, profile.id, at(3));
+        await fillToLastSeat(store, profile.id);
         const results = await Promise.all([accept(store, a.tokenDigest!, lina), accept(store, b.tokenDigest!, omar)]);
         expect(results.filter((r) => r.kind === 'accepted')).toHaveLength(1);
         expect(results.filter((r) => r.kind === 'limit')).toHaveLength(1);
-        expect(await ownersOf(store, profile.id)).toHaveLength(MAX);
+        expect(await ownersOf(store, profile.id)).toHaveLength(OWNERS_CEILING);
       });
     } else {
       it('two accepts at the last seat of an over-subscribed profile: the first wins, the second is refused', async () => {
@@ -292,11 +297,10 @@ export function describeLedgerStoreOwnerInvitesContract(name: string, makeStore:
         const omar = (await store.users.create(userInput('Omar'))).user;
         const a = await invited(store, creator, profile.id, lina.email);
         const b = await invited(store, creator, profile.id, omar.email);
-        const planted = (await store.users.create(userInput('Planted'))).user;
-        await store.memberships.grant(planted.id, profile.id, at(3));
+        await fillToLastSeat(store, profile.id);
         expect(await accept(store, a.tokenDigest!, lina)).toMatchObject({ kind: 'accepted' });
-        expect(await accept(store, b.tokenDigest!, omar)).toEqual({ kind: 'limit', count: MAX });
-        expect(await ownersOf(store, profile.id)).toHaveLength(MAX);
+        expect(await accept(store, b.tokenDigest!, omar)).toEqual({ kind: 'limit', count: OWNERS_CEILING });
+        expect(await ownersOf(store, profile.id)).toHaveLength(OWNERS_CEILING);
       });
     }
   });

@@ -117,6 +117,8 @@ function LapseNote({ profile, notice }: { profile: HostedProfile; notice: Exclud
   }
 
   if (notice.kind === 'paused') return <PausedNote notice={notice} resumable={coverage?.covered !== false && !coverage?.closed} />;
+  // MUT-2813: whoever pays got the bill's link above; anyone else is told that it is read-only, not why.
+  if (notice.onBill) return <OnBillNote />;
   // MUT-731 (Basel Q5): read-only because the person keeps another business active on Starter; Change is in Billing.
   if (notice.planLimit) return <PlanLimitNote />;
   // MUT-731 (wireframe 4, 13540 Q3): read-only after a cancel offers the free plan beside Subscribe.
@@ -196,6 +198,25 @@ function BillPageNote({ profileId, bought }: { profileId: string; bought: boolea
             </a>
           </div>
         )}
+      </div>
+    </section>
+  );
+}
+
+/** MUT-2813: the bill is another person's, so there is nothing to press but the records. */
+function OnBillNote() {
+  const t = useT();
+  const drawers = useAccountDrawers();
+  return (
+    <section className="hp-banner hp-banner-info hp-lapse-banner" aria-label={t('hosted.billing.gate.label')} data-testid="lapse-on-bill">
+      <LockIcon className="hp-banner-icon" />
+      <div className="hp-lapse-banner-body">
+        <p className="hp-lapse-banner-title">{t('hosted.billing.gate.readOnlyTitle')}</p>
+        <div className="hp-lapse-banner-actions">
+          <Button variant="secondary" size="sm" onClick={drawers.openYourData}>
+            {t('hosted.billing.gate.download')}
+          </Button>
+        </div>
       </div>
     </section>
   );

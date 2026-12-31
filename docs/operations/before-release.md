@@ -1638,3 +1638,13 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
   - **Off again:** `client_answers = false`. With one office that is the only way: Terraform refuses `client_answers = true` with an empty list. What clients already sent stays with the office.
   - Going back to an API before 1.660.0 turns it off as well; MUT-2740's own notes on going back apply.
   - The portal says nothing of requests yet: its bell, dot and Waiting for you leave them out, because no page reads `?asked=`. MUT-2690 brings the page and puts them back (`clientNotices` in `notifications/context.ts`, `clientRequests` in `routes/waiting.ts`).
+- [ ] **MUT-2812, MUT-2813, MUT-2634 (API 1.683.0-mut2813): firms on Malafat pay for MTB3A, an unpaid business is read-only, people aren't counted.** No migration. `MALAFAT_PAYS` (`malafat_pays`) ships **false**: with it off a connected firm has exactly what it has today. MUT-2813 and MUT-2634 have no switch: they start with the deploy.
+  ⚠️ ONE ORDER, each step on Basel's command. **Steps 1 to 4 come before Malafat's `SUITE_MONEY`**, or connected firms lose their money screens.
+  1. `make release server` with `malafat_pays` false.
+  2. The dry run, from `server/`: `npm run billing:malafat-grants`. It prints counts only. `different` must be 0.
+  3. The grants: the same with `-- --apply --connected-before <the moment step 4 is applied, ISO>`. Then `-- --check`, which counts only the grants that exist: `without it` 0, `different` 0 and exit code 0. Write the counts here.
+  4. `malafat_pays = true` in the production tfvars, then apply. **Straight after**, repeat step 3's `--apply` with the moment the switch really went on (a firm can connect, or reconnect, in between), then `-- --check` again: exit code 0 before step 5.
+  5. Only then may Malafat turn `SUITE_MONEY` on (MAL-1946's release steps).
+  - **Off again:** first `SUITE_MONEY=off` in Malafat, then `malafat_pays = false`. The grants stay: MTB3A's own access is as today, and the shared bill's answer goes on showing MTB3A as on for those firms, with the switch on or off.
+  - The grants have no end date. Their 14 days of notice start only on Basel's word, once payments are open and billing runs through Barmajiyat (with MAL-1943's).
+  - The Seat pack is not shown or sold here any more. Before the deploy, check that no business has a `mtb3a.pack_seat` line: it could no longer be taken off on this page.

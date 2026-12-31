@@ -4,22 +4,25 @@ import { limitsOf } from './plan-limits-store.js';
 import type { LimitsTable } from './plan-limits.js';
 import { ownedProfilesOf } from '../personal-profile.js';
 import { ownLineMeterOf, personPlanOf } from '../usage/plan-of.js';
-import { stockLimitOf } from '../usage/caps.js';
+import { hasLimits, limitsPlanOf, stockLimitOf } from '../usage/caps.js';
+import { OWNERS_CEILING } from '../co-owners.js';
 import type { UsagePlan } from '../usage/kinds.js';
+import { malafatCovered } from './malafat-cover.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 
 /**
  * MUT-704 (amends ADR-163 and ADR-387): how many owners a business may have follows its creator's plan, from the plan
- * limits as data (MUT-950): the creator plus the plan's `partners` (Starter and Solo 0, Business and Firm 2). Null is
+ * limits as data (MUT-950): Starter is the creator alone, a paid plan has no number (MUT-2634, `OWNERS_CEILING`). Null is
  * the legacy cap (`MAX_PROFILE_OWNERS`): PAID_BUSINESS_CAPS off, a creator with no plan row (legacy Freelancer,
  * none), and a profile with no creator (a firm an operator made). Only a new invite is checked against it; owners a
- * profile already has are never removed, and an accept or an operator grant keeps the legacy cap, so a seat a pending
+ * profile already has are never removed, and an accept or an operator grant is held to the ceiling only, so a seat a pending
  * invite already holds can't be taken back by a later plan change.
  */
 export function ownerCapForPlan(plan: UsagePlan | null, paidBusinessCaps: boolean, limits: LimitsTable): number | null {
   if (!paidBusinessCaps || plan === null) return null;
+  if (!hasLimits(limitsPlanOf(plan))) return null;
   const partners = stockLimitOf(plan, 'partners', limits);
-  return partners === null ? null : 1 + partners;
+  return partners === null ? OWNERS_CEILING : 1 + partners;
 }
 
 type OwnerCapStore = Pick<LedgerStore, 'billing' | 'memberships' | 'organizations' | 'integrations' | 'planLimits'>;
@@ -32,11 +35,11 @@ export async function creatorOwnerCap(store: OwnerCapStore, userId: string, now:
 }
 
 /**
- * MUT-1722 (ADR-512 B7): the owner seats of one profile. A Malafat-covered profile takes Firm's (Malafat is its plan);
+ * MUT-1722 (ADR-512 B7): the owner seats of one profile. A Malafat-covered profile takes Firm's (Malafat is its plan: no number, MUT-2634);
  * every other follows its creator's plan (`creatorOwnerCap`).
  */
 export async function profileOwnerCap(store: OwnerCapStore, organization: Pick<Organization, 'id'>, creatorUserId: string, now: Date): Promise<{ cap: number | null; plan: UsagePlan }> {
-  const malafat = (await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT'))?.status === 'CONNECTED';
+  const malafat = (await malafatCovered(store, [organization.id], now)).has(organization.id);
   if (!malafat) {
     const business = store.billing.paidBusinessCaps ? await store.organizations.getById(organization.id) : null;
     const own = business ? await ownLineMeterOf(store, business, now) : null;
@@ -87,13 +90,12 @@ export async function planBusinessCountOf(store: Parameters<typeof businessCapFo
 }
 
 /**
- * The businesses `userId` created that don't count against their plan: Malafat covers them (MUT-1722, a CONNECTED
- * integration) or they pay with a line of their own (MUT-2630). Never their personal profile.
+ * The businesses `userId` created that don't count against their plan: Malafat covers them (MUT-1722,
+ * `malafatCovered`) or they pay with a line of their own (MUT-2630). Never their personal profile.
  */
 export async function uncountedBusinessesOf(store: Pick<LedgerStore, 'memberships' | 'organizations' | 'integrations' | 'billing'>, userId: string, now: Date): Promise<Set<string>> {
   const ids = (await ownedProfilesOf(store, userId)).filter((p) => p.personalOwnerUserId === null).map((p) => p.id);
-  const connected = await Promise.all(ids.map(async (id) => (await store.integrations.findByOrganizationAndProvider(id, 'MALAFAT'))?.status === 'CONNECTED'));
-  return new Set([...ids.filter((_, i) => connected[i]), ...(await businessesWithOwnLine(store, userId, ids, now))]);
+  return new Set([...(await malafatCovered(store, ids, now)), ...(await businessesWithOwnLine(store, userId, ids, now))]);
 }
 
 /** MUT-1722: the cap a store-side count of owned businesses is checked against (a handover): Malafat's are added back. */
