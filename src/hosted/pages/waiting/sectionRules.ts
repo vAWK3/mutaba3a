@@ -14,6 +14,17 @@ export const SECTION_ORDER: readonly WaitingSource[] = [
 const PLACE = new Map(SECTION_ORDER.map((source, i) => [source, i]));
 const placeOf = (source: WaitingSource) => PLACE.get(source) ?? SECTION_ORDER.length;
 
+/** MUT-2817: the books' five steps as sections, in step order. */
+export const BOOK_SOURCES: readonly WaitingSource[] = ['review', 'statements', 'needs_receipt', 'books_check', 'month_not_closed'];
+
+/** The book sections together, in step order, after what has a date or a person waiting and before the documents to issue. */
+export function withBooksTogether(sections: readonly WaitingGroup[]): WaitingGroup[] {
+  const books = BOOK_SOURCES.flatMap((source) => sections.filter((s) => s.source === source));
+  const rest = sections.filter((s) => !BOOK_SOURCES.includes(s.source));
+  const at = rest.findIndex((s) => placeOf(s.source) >= placeOf('to_issue'));
+  return at < 0 ? [...rest, ...books] : [...rest.slice(0, at), ...books, ...rest.slice(at)];
+}
+
 /** Two groups one part of the page draws together: invoice copies are rows of To review, an accountant's ask is on the period's card. */
 const JOINS: Partial<Record<WaitingSource, WaitingSource>> = { invoice_copy: 'review', period_request: 'vat_period' };
 

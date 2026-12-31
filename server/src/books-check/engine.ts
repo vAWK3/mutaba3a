@@ -1,3 +1,4 @@
+import type { DocumentNumber } from '../expenses/identifiers.js';
 import { dataFingerprint } from './fingerprint.js';
 import { ExpenseIndex } from './match.js';
 import type { DraftFinding } from './rules/draft.js';
@@ -81,10 +82,13 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
   const r3 = r3Findings(receipts, covered);
   const candidateIds = new Set(results.flatMap((r) => r.candidates.map((c) => c.expenseId)));
   const r4 = snapshot.business ? r4Findings(expenses, snapshot.needsReceiptIds, new Set([...candidateIds, ...(snapshot.salaryNoPayslipIds ?? [])])) : [];
-  const r6 = r6Findings(expenses);
+  // MUT-2764: an expense's numbers are those of the documents on it.
+  const numbers = new Map<string, DocumentNumber[]>();
+  for (const r of receipts) if (r.expenseId) numbers.set(r.expenseId, [...(numbers.get(r.expenseId) ?? []), ...(r.numbers ?? [])]);
+  const r6 = r6Findings(expenses, numbers);
   const r7 = r7Findings(expenses, receiptById, vendorById, snapshot.business);
   // MUT-1364: R1's copies stay out (one pair is never raised twice); the other side's records join the fingerprint.
-  const r8 = r8Findings(receipts, expenses, copies.copyIds, snapshot.siblings);
+  const r8 = r8Findings(receipts, expenses, copies.copyIds, snapshot.siblings, numbers);
   const others = new Map<string, { id: string; version: number }>();
   for (const s of snapshot.siblings) for (const row of [...s.receipts, ...s.expenses]) others.set(row.id, row);
   const r9 = r9Findings(snapshot);

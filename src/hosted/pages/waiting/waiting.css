@@ -27,6 +27,7 @@
 .hp-wait-pick:hover { background: var(--surface-2); }
 .hp-wait-pick[aria-current] { border-color: currentColor; background: var(--accent-subtle); color: var(--on-accent-subtle); }
 .hp-wait-pick-title { font-weight: 600; overflow-wrap: anywhere; }
+.hp-wait-books { flex: none; display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); min-block-size: 2.75rem; padding-inline: var(--space-3); color: inherit; }
 .hp-wait-count { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-weight: 500; }
 .hp-wait-pane { min-inline-size: 0; border: 1px solid var(--border-control); border-radius: var(--radius-card); background: var(--surface); overflow: clip; }
 .hp-wait-head { position: sticky; inset-block-start: var(--hp-chrome-top, 0px); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-block-size: 4.5rem; padding: var(--space-2) var(--space-4); border-block-end: 1px solid var(--border-control); background: var(--surface); }

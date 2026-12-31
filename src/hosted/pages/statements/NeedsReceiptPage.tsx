@@ -63,7 +63,12 @@ export function NeedsReceiptPage({ search = {}, setSearch = () => undefined }: N
   );
 }
 
-function NeedsBody({ search, setSearch }: Required<NeedsReceiptPageProps>) {
+/** MUT-2817, step 3: the same list with its actions, for one month of the books; the list's own filters stay on its page. */
+export function NeedsMonth({ month }: { month: string }) {
+  return <NeedsBody month={month} search={{}} setSearch={() => undefined} />;
+}
+
+function NeedsBody({ search, setSearch, month }: Required<NeedsReceiptPageProps> & { month?: string }) {
   const profile = useProfile();
   const { t, language } = useLanguage();
   const showToast = useToast();
@@ -134,18 +139,21 @@ function NeedsBody({ search, setSearch }: Required<NeedsReceiptPageProps>) {
   const suppliers = suppliersOf((everything.data?.groups ?? []).flatMap((g) => g.items).map((e) => ({ supplier: e.vendor })));
   const narrowed = hasSupplierDate(search);
   const visible = (expense: Expense) => matchesSupplierDate({ supplier: expense.vendor, date: expense.occurredOn }, search);
+  const invoicesOf = (rows: NeedsInvoiceItem[] | null | undefined) => (rows ?? []).filter((row) => !month || row.occurredOn.slice(0, 7) === month);
 
   return (
     <>
-      <SupplierDateBar view="needs" filters={search} suppliers={suppliers} presets={presets} onChange={(next) => setSearch({ ...clearedSupplierDate(search), ...next })} />
-      {/* MUT-1796: the VAT that might be lost on this period's rows; never an expense total, never on Home. */}
-      <VatAtRiskLine
-        profileId={profile.id}
-        canWrite={canWrite}
-        online={online}
-        rows={(everything.data?.groups ?? []).flatMap((g) => g.items)}
-        onFilter={(period) => setSearch({ ...search, from: period.start, to: period.end })}
-      />
+      {!month && <SupplierDateBar view="needs" filters={search} suppliers={suppliers} presets={presets} onChange={(next) => setSearch({ ...clearedSupplierDate(search), ...next })} />}
+      {!month && (
+        // MUT-1796: the VAT that might be lost on this period's rows; never an expense total, never on Home.
+        <VatAtRiskLine
+          profileId={profile.id}
+          canWrite={canWrite}
+          online={online}
+          rows={(everything.data?.groups ?? []).flatMap((g) => g.items)}
+          onFilter={(period) => setSearch({ ...search, from: period.start, to: period.end })}
+        />
+      )}
       <QueryView
         queries={[needs]}
         data={needs.data}
@@ -155,7 +163,7 @@ function NeedsBody({ search, setSearch }: Required<NeedsReceiptPageProps>) {
       >
         {(page) => (
           <>
-            {page.groups.filter((group) => group.items.some(visible)).map((group) => (
+            {page.groups.filter((group) => (!month || group.statementMonth === month) && group.items.some(visible)).map((group) => (
               <section key={group.statementMonth} className="hp-stmt-section" aria-label={monthName(group.statementMonth, language)}>
                 <div className="hp-needs-month-head">
                   <h3>{monthName(group.statementMonth, language)}</h3>
@@ -187,11 +195,11 @@ function NeedsBody({ search, setSearch }: Required<NeedsReceiptPageProps>) {
                 </ul>
               </section>
             ))}
-            {!narrowed && page.needsInvoice && page.needsInvoice.length > 0 && (
+            {!narrowed && invoicesOf(page.needsInvoice).length > 0 && (
               <section className="hp-stmt-section" aria-label={t('hosted.statements.needs.invoiceTitle')} data-section="needs-invoice">
                 <h3>{t('hosted.statements.needs.invoiceTitle')}</h3>
                 <ul className="hp-stmt-needs-list">
-                  {page.needsInvoice.map((income) => (
+                  {invoicesOf(page.needsInvoice).map((income) => (
                     <InvoiceRow key={income.id} income={income} client={income.customerId ? customers.data?.get(income.customerId)?.name : undefined} profileId={profile.id} />
                   ))}
                 </ul>

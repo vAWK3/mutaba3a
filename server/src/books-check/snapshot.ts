@@ -1,3 +1,5 @@
+import { numberKeys, numbersOf } from '../expenses/identifiers.js';
+import type { ExpensePaperRead } from '../repositories/ports.js';
 import { categoryNameKey } from '../expenses/names.js';
 import { presetNameKeys } from '../expenses/presets.js';
 import { addDays, isIsoDate, todayIn, type IsoDate } from '../dates.js';
@@ -33,10 +35,10 @@ const supported = (c: string | null | undefined): Currency | null => (c && (SUPP
 const minor = (v: string | null | undefined): bigint | null => (v && MINOR.test(v) ? BigInt(v) : null);
 const text = (v: string | null | undefined): string | null => (v && v.trim() ? v.trim() : null);
 
-export type ReceiptFields = Pick<SnapReceipt, 'date' | 'time' | 'totalMinor' | 'currency' | 'vendorName' | 'registrationNo' | 'documentNumber' | 'vatMinor' | 'vatRateBasisPoints'>;
+export type ReceiptFields = Pick<SnapReceipt, 'date' | 'time' | 'totalMinor' | 'currency' | 'vendorName' | 'registrationNo' | 'documentNumber' | 'numbers' | 'vatMinor' | 'vatRateBasisPoints'>;
 
 /** A receipt's fields, `approved ?? suggested`, any source; a blank or malformed field is unknown (plan D2). MUT-1219: the views read them the same way. */
-export function receiptFieldsOf(r: Pick<ExpenseReceiptRecord, 'approved' | 'suggested'>): ReceiptFields {
+export function receiptFieldsOf(r: Pick<ExpenseReceiptRecord, 'approved' | 'suggested'> & { documentKind?: ExpenseReceiptRecord['documentKind'] }): ReceiptFields {
   const a = r.approved;
   const s = r.suggested;
   const date = a?.occurredOn ?? s?.date?.value ?? null;
@@ -50,6 +52,7 @@ export function receiptFieldsOf(r: Pick<ExpenseReceiptRecord, 'approved' | 'sugg
     vendorName: text(a ? a.vendor : s?.vendorName?.value),
     registrationNo: text(s?.registrationNo?.value),
     documentNumber: text(s?.documentNumber?.value),
+    numbers: numbersOf(s, r.documentKind),
     vatMinor: minor(vat),
     vatRateBasisPoints: s?.vatRateBasisPoints?.value ?? null,
   };
@@ -95,14 +98,16 @@ export function snapExpense(e: ExpenseRecord, receiptIds: readonly string[]): Sn
   };
 }
 
-/** MUT-1364 (R8): one sibling's rows as the engine reads them, narrowed to this profile's (currency, amount) buckets. */
-export function snapSibling(rows: BooksCheckSiblingRows, buckets: ReadonlySet<string>): SnapSibling {
+/** MUT-1364 (R8): one sibling's rows as the engine reads them, narrowed to this profile's (currency, amount) buckets and, MUT-2764, the expenses `numbered` by one of its numbers. */
+export function snapSibling(rows: BooksCheckSiblingRows, buckets: ReadonlySet<string>, numbered: readonly ExpensePaperRead[] = [], onTheirs: readonly ExpensePaperRead[] = []): SnapSibling {
+  const found = new Set(numbered.map((p) => p.expenseId));
   const onExpense = new Map<string, string[]>();
   for (const r of rows.receiptsOnExpenses) onExpense.set(r.expenseId, [...(onExpense.get(r.expenseId) ?? []), r.id]);
   return {
     profileId: rows.organizationId,
     receipts: rows.receipts.map(snapReceipt),
-    expenses: rows.expenses.filter((e) => buckets.has(`${e.currency}|${e.amountMinor}`)).map((e) => snapExpense(e, onExpense.get(e.id) ?? [])),
+    expenses: rows.expenses.filter((e) => found.has(e.id) || buckets.has(`${e.currency}|${e.amountMinor}`)).map((e) => snapExpense(e, onExpense.get(e.id) ?? [])),
+    ...(onTheirs.length ? { papers: onTheirs.filter((p) => p.organizationId === rows.organizationId).map((p) => ({ expenseId: p.expenseId, numbers: numbersOf(p.suggested, p.documentKind) })) } : {}),
   };
 }
 
@@ -110,16 +115,23 @@ export function snapSibling(rows: BooksCheckSiblingRows, buckets: ReadonlySet<st
  * MUT-1364 (R8, ADR-502): the rows of the person's other profiles that can match this snapshot's: files with one of its
  * hashes and expenses in its (currency, amount) buckets, in the same window. One read for every sibling together.
  */
-export async function loadSiblings(store: { booksCheck: Pick<LedgerStore['booksCheck'], 'siblingRows'>; organizations: Pick<LedgerStore['organizations'], 'listOwnedBy'> }, organization: Organization, snapshot: Snapshot, bounds: ReturnType<typeof boundsFor>): Promise<SnapSibling[]> {
+export async function loadSiblings(store: { booksCheck: Pick<LedgerStore['booksCheck'], 'siblingRows'>; expenseReceipts: Pick<LedgerStore['expenseReceipts'], 'papersCarrying' | 'papersOnExpenses'>; organizations: Pick<LedgerStore['organizations'], 'listOwnedBy'> }, organization: Organization, snapshot: Snapshot, bounds: ReturnType<typeof boundsFor>): Promise<SnapSibling[]> {
   const siblings = await siblingProfiles(store, organization);
   if (siblings.length === 0) return [];
   const hashes = [...new Set(snapshot.receipts.flatMap((r) => (r.contentSha256 && r.billId === null ? [r.contentSha256] : [])))].sort();
   const open = snapshot.expenses.filter((e) => !e.billPosted);
   const buckets = new Set(open.map((e) => `${e.currency}|${e.amountMinor}`));
   const amounts = [...new Set(open.map((e) => e.amountMinor))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const ids = siblings.map((s) => s.id);
+  // MUT-2764: the other profiles' papers that carry one of this profile's numbers, whatever their amounts.
+  const onExpense = new Set(open.map((e) => e.id));
+  const keys = numberKeys(snapshot.receipts.flatMap((r) => (r.expenseId && onExpense.has(r.expenseId) ? (r.numbers ?? []) : [])));
+  const numbered = keys.length ? await store.expenseReceipts.papersCarrying(ids, keys) : [];
   if (hashes.length === 0 && amounts.length === 0) return [];
-  const rows = await store.booksCheck.siblingRows(siblings.map((s) => s.id), { hashes, amounts, bounds });
-  return rows.map((r) => snapSibling(r, buckets));
+  const rows = await store.booksCheck.siblingRows(ids, { hashes, amounts, expenseIds: [...new Set(numbered.map((p) => p.expenseId))], bounds });
+  const theirs = rows.flatMap((r) => r.expenses.map((e) => e.id));
+  const onTheirs = theirs.length ? await store.expenseReceipts.papersOnExpenses(ids, theirs) : [];
+  return rows.map((r) => snapSibling(r, buckets, numbered, onTheirs));
 }
 
 /** A business profile (R4, R7's VAT): personal-profile.ts's rule, re-exported where the Books check always read it. */
@@ -263,7 +275,7 @@ async function salaryCategoriesOf(store: { expenseCategories: Pick<LedgerStore['
 }
 
 /** Reads the profile, then fetches its FX pairs (when `fx` is given) before the engine runs. */
-export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck']; expenses: Pick<LedgerStore['expenses'], 'needsReceiptIds'>; organizations: Pick<LedgerStore['organizations'], 'listOwnedBy'>; expenseCategories: Pick<LedgerStore['expenseCategories'], 'list'> }, organization: Organization, now: Date, fx: FxHistoryDeps | null, taxIdentities: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null = null, paidWithSince: IsoDate | null = null, writeOff = false, form101: Form101Source | null = null, vatAtRisk: VatAtRiskSource | null = null, reconcile: ReconcileSource | null = null, ledger: LedgerSource | null = null, paymentPairs: PaymentPairStore | null = null): Promise<LoadedSnapshot> {
+export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck']; expenseReceipts: Pick<LedgerStore['expenseReceipts'], 'papersCarrying' | 'papersOnExpenses'>; expenses: Pick<LedgerStore['expenses'], 'needsReceiptIds'>; organizations: Pick<LedgerStore['organizations'], 'listOwnedBy'>; expenseCategories: Pick<LedgerStore['expenseCategories'], 'list'> }, organization: Organization, now: Date, fx: FxHistoryDeps | null, taxIdentities: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null = null, paidWithSince: IsoDate | null = null, writeOff = false, form101: Form101Source | null = null, vatAtRisk: VatAtRiskSource | null = null, reconcile: ReconcileSource | null = null, ledger: LedgerSource | null = null, paymentPairs: PaymentPairStore | null = null): Promise<LoadedSnapshot> {
   const today = todayIn(organization.timezone, now);
   const bounds = { ...boundsFor(today, now), withWrittenOff: writeOff };
   const [first, dismissals] = await Promise.all([store.booksCheck.snapshot(organization.id, bounds), store.booksCheck.dismissals(organization.id)]);

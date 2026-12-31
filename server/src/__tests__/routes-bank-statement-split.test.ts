@@ -191,12 +191,12 @@ describe('profile per row (MUT-1358)', () => {
     expect(rowOf(await getRead(h, onA, id), 'Coffee shop').suggestedProfileId).toBeNull();
   });
 
-  it('matches are computed against the row’s target: an expense in B is a LINK only once the row goes to B', async () => {
+  it('matches are computed against the row’s target: an expense in B links the untouched row there (MUT-2768), and the chosen target keeps it', async () => {
     const { h, onA, onB, id, doc, b } = await opened();
     const coffee = rowOf(doc, 'Coffee shop');
     const made = await h.app.request('/v1/expenses', json({ amount: '4.50', currency: 'USD', occurredOn: '2026-11-02', title: 'Coffee', vendor: 'Coffee shop' }, { ...onB, ...idem() }));
     expect(made.status, await made.clone().text()).toBe(201);
-    expect(rowOf(await getRead(h, onA, id), 'Coffee shop').suggestion.choice).toBe('EXPENSE');
+    expect(rowOf(await getRead(h, onA, id), 'Coffee shop')).toMatchObject({ suggestion: { choice: 'LINK' }, profileId: b, choice: null });
     const moved = await put(h, onA, id, doc.version, [{ rowKey: coffee.rowKey, targetProfileId: b }]);
     expect(moved.status, await moved.clone().text()).toBe(200);
     const row = rowOf(await read(moved), 'Coffee shop');

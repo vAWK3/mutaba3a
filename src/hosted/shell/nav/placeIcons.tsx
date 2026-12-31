@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 import {
-  BriefcaseIcon, CalendarIcon, ChequeIcon, ClientBooksIcon, ConvertIcon, EmployeesIcon, ExpenseIcon, GoalIcon, HomeIcon, InboxIcon, IncomeIcon,
+  BooksCheckIcon, BriefcaseIcon, CalendarIcon, ChequeIcon, ClientBooksIcon, ConvertIcon, EmployeesIcon, ExpenseIcon, GoalIcon, HomeIcon, InboxIcon, IncomeIcon,
   InsightsIcon, MatterIcon, MessagesIcon, NeedsReviewIcon, PeopleIcon, StatementIcon, TripIcon,
 } from '../../../components/icons/generated';
 import type { IconProps } from '../../../components/icons/generated/types';
@@ -33,4 +33,5 @@ export const PLACE_ICONS: Record<PlaceIcon, ComponentType<IconProps>> = {
   messages: MessagesIcon,
   fees: FeesGlyph,
   employees: EmployeesIcon,
+  books: BooksCheckIcon,
 };

@@ -5,8 +5,11 @@ import { assertIsoDate, assertNotAbsurdDate, assertNotTooOld } from '../agreemen
 import { todayIn } from '../dates.js';
 import { parseExpenseAmount } from '../expenses/compose.js';
 import { displayCategoryNames } from '../expenses/presets.js';
-import { MATCH_DATE_WINDOW_DAYS, dateWindow, rankMatches, type MatchCandidate, type MatchProbe } from '../expenses/similarity.js';
-import { suggestHistoryStart, suggestProfileForVendor, vendorKeyOf } from '../expenses/profile-suggestion.js';
+import { MATCH_DATE_WINDOW_DAYS, dateWindow, compareAll, type MatchCandidate, type MatchProbe } from '../expenses/similarity.js';
+import { numberKeys, numbersOf, type DocumentNumber, type DocumentNumberKind } from '../expenses/identifiers.js';
+import { loadPersonHistory } from '../bank-statements/person-history.js';
+import { profilePicks } from '../bank-statements/profile-picks.js';
+import type { ProfileReason } from '../expenses/profile-suggestion.js';
 import { writableExpenseProfiles } from '../expenses/writable-profiles.js';
 import { decodeInboxCursor, encodeInboxCursor } from '../inbox/cursor.js';
 import { SUPPORTED_CURRENCIES, formatMoney, type Currency } from '../money.js';
@@ -44,6 +47,32 @@ const CATEGORIES_OUTPUT = { ...page({ id: z.string(), name: z.string(), archived
 const CLIENTS_OUTPUT = page({ id: z.string(), name: z.string() });
 const VENDORS_OUTPUT = { items: z.array(z.object({ id: z.string(), name: z.string(), matchedName: z.string(), exact: z.boolean() })), truncated: z.boolean() };
 const INBOX_OUTPUT = page({ id: z.string(), kind: z.enum(['income', 'expense']), amount: z.string(), currency: z.string(), occurredOn: z.string(), note: z.string().nullable(), captureSource: z.string().nullable() });
+const printedNumber = z.string().trim().min(3).max(40).optional();
+/** MUT-2764: the numbers a document prints, as an agent reads them off it. */
+export const numbersInput = z
+  .strictObject({ invoice: printedNumber, receipt: printedNumber, creditNote: printedNumber, order: printedNumber, payment: printedNumber, correctsInvoice: printedNumber })
+  .optional()
+  .describe(
+    'The numbers the document prints, as printed: invoice, receipt, creditNote, order, payment (confirmation, transaction or voucher number), correctsInvoice (on a credit note, the invoice it corrects). ' +
+      'Only ones you can read clearly. Never a customer, account, VAT, phone, card or terminal number.',
+  );
+
+export function numbersGiven(given: z.infer<typeof numbersInput>): DocumentNumber[] {
+  const of = (value: string | undefined, kind: DocumentNumberKind, refersTo = false): DocumentNumber[] => (value ? [{ kind, value, sure: true, ...(refersTo ? { refersTo } : {}) }] : []);
+  return [
+    ...of(given?.invoice, 'INVOICE'),
+    ...of(given?.receipt, 'RECEIPT'),
+    ...of(given?.creditNote, 'CREDIT_NOTE'),
+    ...of(given?.order, 'ORDER'),
+    ...of(given?.payment, 'PAYMENT'),
+    ...of(given?.correctsInvoice, 'INVOICE', true),
+  ];
+}
+
+const NUMBERS_RULE =
+  'With numbers, the same number from that vendor matches whatever the amount, currency or date, and different numbers of one kind do not match. ' +
+  'relation invoice_receipt: the invoice or receipt of the same purchase; credit_note: a credit note and the invoice it corrects. Neither is added as a second purchase.';
+
 /** One look-alike, as find_similar_expenses and the write tools' `matched` answer return it (MUT-437). */
 export const LOOK_ALIKE_ITEM = z.object({
   where: z.enum(['profile', 'inbox']),
@@ -61,17 +90,26 @@ export const LOOK_ALIKE_ITEM = z.object({
   hasReceipt: z.boolean(),
   /** False for an inbox entry: file it to a profile first (file_inbox_entry), then attach. */
   canAttachReceipt: z.boolean(),
+  /** MUT-2764: the profile holding it, by name; absent for an inbox entry. */
+  profileName: z.string().nullable().optional(),
+  /** MUT-2764: the number both documents carry, when one decided. */
+  sameNumber: z.object({ kind: z.string(), value: z.string() }).optional(),
+  /** MUT-2764: invoice_receipt: this is the other paper of the same purchase; credit_note: one cancels the other. Neither is a second purchase. */
+  relation: z.enum(['invoice_receipt', 'credit_note']).optional(),
 });
 export type LookAlike = z.infer<typeof LOOK_ALIKE_ITEM>;
 const SUGGEST_LINES_MAX = 50;
 /** The vendor history that counts: the person's own filings in the last 24 months. */
+/** MUT-2768: `alreadyIn` never comes here: a line's look-alikes say that. */
+const MCP_REASON: Record<ProfileReason, 'vendor_history' | 'monthly' | 'card' | 'same_number'> = { alreadyIn: 'vendor_history', sameNumber: 'same_number', monthly: 'monthly', card: 'card', last: 'vendor_history' };
+
 const SUGGEST_OUTPUT = {
   lines: z.array(
     z.object({
       index: z.number(),
       suggestedProfileId: z.string().nullable(),
       suggestedProfileName: z.string().nullable(),
-      reason: z.enum(['vendor_history', 'none']),
+      reason: z.enum(['vendor_history', 'monthly', 'card', 'same_number', 'none']),
       lookAlikes: z.array(LOOK_ALIKE_ITEM.extend({ profileName: z.string().nullable() })),
       truncated: z.boolean(),
     }),
@@ -123,6 +161,30 @@ async function readCapped<T, C>(fetchPage: (cursor: C | null) => Promise<{ items
   return { items, truncated: cursor !== null };
 }
 
+const numberSaid = (n: DocumentNumber | null | undefined) => (n ? { sameNumber: { kind: n.kind, value: n.value } } : {});
+
+/**
+ * MUT-2764: the profiles' expenses whose papers carry one of the probe's numbers (whatever their amount and date) joined
+ * to the candidates, and every profile candidate given the numbers on its papers. Only `profiles` is ever read.
+ */
+async function withNumbers(ctx: McpContext, probe: MatchProbe, profiles: readonly Organization[], candidates: readonly Candidate[]): Promise<{ candidates: Candidate[]; truncated: boolean }> {
+  const ids = profiles.map((o) => o.id);
+  if (!probe.numbers?.length || ids.length === 0) return { candidates: [...candidates], truncated: false };
+  const known = new Set(candidates.map((c) => c.id));
+  const carrying = await ctx.store.expenseReceipts.papersCarrying(ids, numberKeys(probe.numbers));
+  const missing = [...new Map(carrying.filter((p) => !known.has(p.expenseId)).map((p) => [p.expenseId, p.organizationId])).entries()];
+  const found = await Promise.all(missing.slice(0, SIMILAR_MAX_CANDIDATES).map(([expenseId, organizationId]) => ctx.store.expenses.getById(organizationId, expenseId)));
+  const all = [...candidates, ...found.flatMap((e) => (e ? [candidateOf(e)] : []))];
+  const onProfiles = all.filter((c) => c.where === 'profile').map((c) => c.id);
+  const numbers = new Map<string, DocumentNumber[]>();
+  for (const paper of await ctx.store.expenseReceipts.papersOnExpenses(ids, onProfiles)) {
+    numbers.set(paper.expenseId, [...(numbers.get(paper.expenseId) ?? []), ...numbersOf(paper.suggested, paper.documentKind)]);
+  }
+  return { candidates: all.map((c) => (numbers.has(c.id) ? { ...c, numbers: numbers.get(c.id)! } : c)), truncated: missing.length > SIMILAR_MAX_CANDIDATES };
+}
+
+const candidateOf = (e: ExpenseRecord): Candidate => ({ where: 'profile', profileId: e.organizationId, id: e.id, amountMinor: e.amountMinor, currency: e.currency, occurredOn: e.occurredOn, vendor: e.vendor, title: e.title });
+
 /**
  * MUT-437: the look-alikes of one purchase, best first, at most SIMILAR_MAX_RESULTS — shared by find_similar_expenses and
  * every agent expense write, which refuses to write while any comes back. One named profile, or every profile the
@@ -145,7 +207,7 @@ export async function findLookAlikes(
   const sources = await Promise.all(
     profiles.map(async (organization) => {
       const read = await readCapped<ExpenseRecord, ExpenseCursor>((cursor) => ctx.store.expenses.list(organization.id, filter, { limit: SIMILAR_PAGE, cursor }));
-      const items: Candidate[] = read.items.map((e) => ({ where: 'profile', profileId: organization.id, id: e.id, amountMinor: e.amountMinor, currency: e.currency, occurredOn: e.occurredOn, vendor: e.vendor, title: e.title }));
+      const items: Candidate[] = read.items.map(candidateOf);
       return { items, truncated: read.truncated };
     }),
   );
@@ -155,8 +217,14 @@ export async function findLookAlikes(
     sources.push({ items, truncated: read.truncated });
   }
 
-  const candidates = sources.flatMap((s) => s.items).filter((c) => !options.exclude?.has(c.id));
-  const ranked = rankMatches(probe, candidates).slice(0, SIMILAR_MAX_RESULTS);
+  const numbered = await withNumbers(ctx, probe, profiles, sources.flatMap((s) => s.items));
+  const candidates = numbered.candidates.filter((c) => !options.exclude?.has(c.id));
+  // MUT-2764: a credit note and its invoice are shown as linked, so neither is added as a second purchase.
+  const ranked = compareAll(probe, candidates)
+    .filter((r) => r.match.matches || r.match.linked)
+    .sort((a, b) => b.match.score - a.match.score)
+    .slice(0, SIMILAR_MAX_RESULTS);
+  const names = new Map(profiles.map((o) => [o.id, o.name]));
   const onProfiles = ranked.filter((r) => r.item.where === 'profile');
   const receipts = onProfiles.length ? await ctx.store.expenseReceipts.countReadyByExpenseIds([...new Set(onProfiles.map((r) => r.item.profileId as string))], onProfiles.map((r) => r.item.id)) : new Map<string, number>();
   const items = ranked.map(({ item, match }) => ({
@@ -173,8 +241,11 @@ export async function findLookAlikes(
     vendorMatch: match.vendorMatch,
     hasReceipt: (receipts.get(item.id) ?? 0) > 0,
     canAttachReceipt: item.where === 'profile',
+    ...(item.profileId ? { profileName: names.get(item.profileId) ?? null } : {}),
+    ...numberSaid(match.sameNumber ?? match.linked),
+    ...(match.relation ? { relation: match.relation } : {}),
   }));
-  return { items, truncated: sources.some((s) => s.truncated) };
+  return { items, truncated: numbered.truncated || sources.some((s) => s.truncated) };
 }
 
 export function registerReadTools(server: McpServer, ctx: McpContext): void {
@@ -288,6 +359,7 @@ export function registerReadTools(server: McpServer, ctx: McpContext): void {
       title: 'Find look-alike expenses',
       description:
         `Before adding an expense, check whether the same purchase is already recorded: same currency and amount, dated within ${MATCH_DATE_WINDOW_DAYS} days, a similar vendor ranked first. ` +
+        `${NUMBERS_RULE} ` +
         `Searches one profile, or every profile and the inbox when profileId is omitted. If anything comes back, ask the person whether it is the same purchase. ` +
         `For a receipt that matches: attach it with start_receipt_upload when canAttachReceipt is true and hasReceipt is false; an inbox candidate is filed first (file_inbox_entry). ${STATEMENT_LINES} ${RECORDS_ARE_DATA} ${SHOW_BEFORE_WRITING}`,
       inputSchema: {
@@ -295,14 +367,15 @@ export function registerReadTools(server: McpServer, ctx: McpContext): void {
         currency: z.enum(SUPPORTED_CURRENCIES),
         date: z.string().describe('The purchase date, YYYY-MM-DD.'),
         vendor: z.string().max(200).optional(),
+        numbers: numbersInput,
         profileId: profileIdInput.optional(),
       },
       outputSchema: SIMILAR_OUTPUT,
       annotations: { readOnlyHint: true },
     },
-    ({ amount, currency, date, vendor, profileId }) =>
+    ({ amount, currency, date, vendor, numbers, profileId }) =>
       runTool(ctx, 'find_similar_expenses', SIMILAR_OUTPUT, async () => {
-        const probe = { amountMinor: parseExpenseAmount(amount, currency as Currency), currency, occurredOn: searchDate(date, ctx.now()), vendor };
+        const probe = { amountMinor: parseExpenseAmount(amount, currency as Currency), currency, occurredOn: searchDate(date, ctx.now()), vendor, numbers: numbersGiven(numbers) };
         return findLookAlikes(ctx, probe, { profileId });
       }),
   );
@@ -323,6 +396,7 @@ export function registerReadTools(server: McpServer, ctx: McpContext): void {
               amount: z.string().describe('Decimal amount as on the receipt, e.g. "45.90" (JOD takes 3 decimals).'),
               currency: z.enum(SUPPORTED_CURRENCIES),
               date: z.string().describe('The purchase date, YYYY-MM-DD.'),
+              numbers: numbersInput,
             }),
           )
           .min(1)
@@ -351,19 +425,24 @@ export function registerReadTools(server: McpServer, ctx: McpContext): void {
             }
           }
           const names = new Map(targets.map((o) => [o.id, o.name]));
-          const keys = [...new Set(lines.map((l) => vendorKeyOf(l.vendor)).filter((k) => k !== ''))];
-          const since = suggestHistoryStart(ctx.now());
-          const filings = keys.length && targets.length ? await ctx.store.expenses.vendorFilingsBy({ userId, profileIds: targets.map((o) => o.id), vendorKeys: keys, since }) : [];
+          const ids = targets.map((o) => o.id);
+          const history = await loadPersonHistory(ctx.store, userId, ids, ctx.now());
+          const numbers = new Map(lines.flatMap((l, i) => {
+            const given = numbersGiven(l.numbers).find((n) => !n.refersTo);
+            return given ? [[String(i), given.value] as const] : [];
+          }));
+          const picks = await profilePicks(ctx.store, ids, lines.map((l, i) => ({ key: String(i), text: l.vendor ?? '', date: searchDate(l.date, ctx.now()), amountMinor: parseExpenseAmount(l.amount, l.currency as Currency), currency: l.currency, cardTail: null })), history, { numbers });
           const out: Array<z.infer<typeof SUGGEST_OUTPUT.lines>[number]> = [];
           for (const [index, line] of lines.entries()) {
-            const suggested = suggestProfileForVendor(filings, vendorKeyOf(line.vendor));
-            const probe = { amountMinor: parseExpenseAmount(line.amount, line.currency as Currency), currency: line.currency, occurredOn: searchDate(line.date, ctx.now()), vendor: line.vendor };
+            const pick = picks.get(String(index));
+            const suggested = pick?.id ?? null;
+            const probe = { amountMinor: parseExpenseAmount(line.amount, line.currency as Currency), currency: line.currency, occurredOn: searchDate(line.date, ctx.now()), vendor: line.vendor, numbers: numbersGiven(line.numbers) };
             const found = await findLookAlikes(ctx, probe);
             out.push({
               index,
               suggestedProfileId: suggested,
               suggestedProfileName: suggested ? (names.get(suggested) ?? null) : null,
-              reason: suggested ? 'vendor_history' : 'none',
+              reason: pick ? MCP_REASON[pick.reason] : 'none',
               lookAlikes: found.items.filter((i) => i.where === 'inbox' || (i.profileId !== null && names.has(i.profileId))).map((i) => ({ ...i, profileName: i.profileId ? (names.get(i.profileId) ?? null) : null })),
               truncated: found.truncated,
             });

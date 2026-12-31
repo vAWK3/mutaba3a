@@ -58,6 +58,7 @@ import { useAccountWord } from '../../data/useAccountWord';
 import { useCauseText } from './useCauseText';
 import { useR17Text } from './useR17Text';
 import { trackVatAtRiskOpened } from '../../analytics/vatAtRisk';
+import { useBooksState, useCheckOnChange, type Books } from '../../data/booksMonths';
 import './booksCheck.css';
 
 /**
@@ -79,10 +80,24 @@ interface BooksCheckProps {
   leaveTo: string;
   /** An accountant on a client's books: the teaser has no See plans (the client pays). */
   accountant?: boolean;
+  /** MUT-2817: one month of the books (YYYY-MM). */
+  month?: string;
 }
 
-export function BooksCheck({ profileId, readOnly, leaveTo, accountant = false }: BooksCheckProps) {
-  const latest = useBooksCheckLatest(profileId);
+/** The rules whose things another step of the books counts (the server's `books/steps.ts`). */
+const REVIEW_RULES: ReadonlySet<string> = new Set(['R3', 'R5']);
+const NEEDS_RULES: ReadonlySet<string> = new Set(['R4', 'R17']);
+
+/** MUT-2817: in the books, a finding is shown in one step only, and on a month's page in its month only. */
+const inBooks = (finding: BooksCheckFinding, books: Books, month: string | undefined) =>
+  !(books.hasReview && REVIEW_RULES.has(finding.rule)) && !(books.hasNeedsReceipt && NEEDS_RULES.has(finding.rule)) && (!month || finding.subjectOn?.slice(0, 7) === month);
+
+export function BooksCheck({ profileId, readOnly, leaveTo, accountant = false, month }: BooksCheckProps) {
+  const profile = useOptionalProfile();
+  const state = useBooksState(accountant ? null : profile);
+  const books = state.status === 'on' ? state.books : null;
+  // In the books the whole year's report is read, so every month has its own; the period control goes
+  const latest = useBooksCheckLatest(profileId, state.status !== 'pending', books ? 'M12' : undefined);
   const queryClient = useQueryClient();
   const { t } = useLanguage();
   if (latest.isError && isBooksCheckOff(latest.error)) return <Navigate to={leaveTo} replace />;
@@ -98,7 +113,7 @@ export function BooksCheck({ profileId, readOnly, leaveTo, accountant = false }:
       </div>
     );
   }
-  return <Report profileId={profileId} data={latest.data} readOnly={readOnly} accountant={accountant} />;
+  return <Report profileId={profileId} data={latest.data} readOnly={readOnly} accountant={accountant} books={books} month={month} />;
 }
 
 function readLastOpened(profileId: string): number | null {
@@ -118,7 +133,7 @@ function writeLastOpened(profileId: string, at: number) {
   }
 }
 
-function Report({ profileId, data, readOnly, accountant }: { profileId: string; data: BooksCheckLatest; readOnly: boolean; accountant: boolean }) {
+function Report({ profileId, data, readOnly, accountant, books, month }: { profileId: string; data: BooksCheckLatest; readOnly: boolean; accountant: boolean; books: Books | null; month: string | undefined }) {
   const { t, language } = useLanguage();
   const showToast = useToast();
   const navigate = useNavigate();
@@ -140,16 +155,18 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
 
   // MUT-2117: R20's row names the account; ask for the accounts only when one is on the page.
   useAccountWord(profileId, (data.findings ?? []).some((f) => f.rule === 'R20'));
-  const state = pageStateOf(data);
   // MUT-1662: R14 is a write-off surface: it hides with WRITE_OFF.
   const writeOffOn = useWriteOffOn();
   // MUT-1903: R15 waits for its row (the Form 101 employer surfaces, MUT-1905); the server sends it only while FORM_101 is on.
   // MUT-2206: a row whose expense is being deleted (held behind its Undo toast) is hidden until Undo or the next check.
   const [heldIds, setHeldIds] = useState<ReadonlySet<string>>(new Set());
   const findings = useMemo(
-    () => (data.findings ?? []).filter((f) => (f.rule !== 'R14' || writeOffOn) && f.rule !== 'R15' && !f.expenseIds.some((id) => heldIds.has(id))),
-    [data.findings, writeOffOn, heldIds],
+    () => (data.findings ?? []).filter((f) => (f.rule !== 'R14' || writeOffOn) && f.rule !== 'R15' && !f.expenseIds.some((id) => heldIds.has(id)) && (!books || inBooks(f, books, month))),
+    [data.findings, writeOffOn, heldIds, books, month],
   );
+  const state = pageStateOf(books ? { ...data, findings } : data);
+  // Fix all applies the whole run, so it is offered only when every sure one is on this page
+  const fixesAll = !books || summaryOf(data.findings ?? []).fixAll <= summaryOf(findings).fixAll;
   const [expanded, setExpanded] = useState<ReadonlySet<Kind>>(new Set());
   const allGroups = useMemo(() => groupsOf(findings, data.subjects, expanded), [findings, data.subjects, expanded]);
   // R8 and R27 pairs are cards in their own section (layout A, no detail pane); every other group is the list beside the pane.
@@ -229,6 +246,8 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
         setChangedIds(new Set());
       },
     });
+
+  useCheckOnChange(Boolean(books?.check?.changed) && !readOnly && !accountant && online && !data.running, () => startCheck());
 
   const undoToast = (message: string, onAction: () => void) => showToast(message, { tone: 'info', motion: 'undo', action: { label: t('hosted.booksCheck.undo'), onAction } });
 
@@ -580,7 +599,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   const header = (
     <div className="hp-bc-head">
       <h2>{t('hosted.booksCheck.title')}</h2>
-      {windowTabs}
+      {!books && windowTabs}
       {data.run?.finishedAt && (
         <p className="hp-bc-checked">
           {t('hosted.booksCheck.checked', { d: formatRunTime(data.run.finishedAt, language) })}
@@ -593,6 +612,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
         </Button>
       )}
       {state !== 'first' && (accountant || readOnly) && <span />}
+      {books?.check?.changed && !running && <p className="hp-bc-checked">{t('hosted.booksCheck.changed')}</p>}
     </div>
   );
 
@@ -643,7 +663,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
 
   if (state === 'counts') return <Teaser data={data} accountant={accountant} header={header} offline={offline} />;
 
-  const dismissedFindings = data.dismissed ?? [];
+  const dismissedFindings = (data.dismissed ?? []).filter((f) => !books || inBooks(f, books, month));
   const dismissedList = dismissedFindings.length > 0 && (
     <section className="hp-bc-dismissed" aria-labelledby="hp-bc-dismissed-title">
       <h3 id="hp-bc-dismissed-title">
@@ -697,7 +717,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
         {summary.fixAll > 0 && <span className="hp-bc-chip hp-bc-chip-exact">{t('hosted.booksCheck.exactN', { n: summary.fixAll })}</span>}
         {summary.need > 0 && <span className="hp-bc-chip hp-bc-chip-possible">{t('hosted.booksCheck.needN', { n: summary.need })}</span>}
         {/* With no exact finding there is nothing for Fix all to do: it isn't shown (MUT-1306), only the chips that remain. */}
-        {summary.fixAll > 0 && !readOnly && !accountant && (
+        {summary.fixAll > 0 && fixesAll && !readOnly && !accountant && (
           <Button variant="primary" size="sm" onClick={onFixAll} disabled={!idle} isLoading={fixAll.isPending} keepLabelWhileLoading>
             {t('hosted.booksCheck.fixAll', { n: summary.fixAll })}
           </Button>

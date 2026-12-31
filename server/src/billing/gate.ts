@@ -132,6 +132,9 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'POST /v1/operator/organizations/:organizationId/malafat-delegation': 'open',
   // MUT-1899: the per-profile "MTB3A owns the money" switch.
   'POST /v1/operator/organizations/:organizationId/money-owner': 'open',
+  // MUT-2496: the paper copies in Makhzan.
+  'POST /v1/operator/organizations/:organizationId/paper-copies': 'open',
+  'GET /v1/operator/paper-copies': 'open',
   // MUT-1881: the same two switches for any partner app.
   'PUT /v1/operator/organizations/:organizationId/integrations/:provider': 'open',
   'DELETE /v1/operator/organizations/:organizationId/integrations/:provider': 'open',

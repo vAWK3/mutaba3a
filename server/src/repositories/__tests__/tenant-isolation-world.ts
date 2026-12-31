@@ -1,3 +1,4 @@
+import type { CreateExpenseReceiptInput } from '../ports.js';
 import { randomUUID } from 'node:crypto';
 import type { StatementReading } from '../../bank-statements/types.js';
 import { ENGINE_VERSION, type Finding, type RunCounts } from '../../books-check/types.js';
@@ -91,7 +92,7 @@ const must = <T extends { kind: string }, K extends T['kind']>(result: T, kind: 
   return result as Extract<T, { kind: K }>;
 };
 
-export async function readyReceipt(store: LedgerStore, organizationId: string, input: ReturnType<ReturnType<typeof inputs>['receipt']>) {
+export async function readyReceipt(store: LedgerStore, organizationId: string, input: ReturnType<ReturnType<typeof inputs>['receipt']> & Pick<CreateExpenseReceiptInput, 'suggested'>) {
   const made = await store.expenseReceipts.create(input, at(1));
   return (await store.expenseReceipts.complete(organizationId, made.id, at(1)))!;
 }
@@ -154,7 +155,8 @@ export async function seedWorld(store: LedgerStore) {
   const toWaive = await store.expenses.create(make.expense(), at(2));
   const waivedExpense = (await store.expenses.setReceiptWaived(A, toWaive.id, true, at(3)))!.record;
   const batchId = randomUUID();
-  const filedReceipt = await readyReceipt(store, A, make.receipt(expense.id));
+  // MUT-2764: a paper with a number, so `papersCarrying` has something of A’s to find.
+  const filedReceipt = await readyReceipt(store, A, { ...make.receipt(expense.id), suggested: { readerVersion: 't', documentNumber: { value: '47820', source: 'ocr', confidence: 0.9 } } });
   const loose = await readyReceipt(store, A, make.receipt(null, batchId));
   await store.expenseReceipts.setKey(A, loose.id, `k/${loose.id}`);
   await store.expenseReceipts.setContentHash(loose.id, 'a'.repeat(64));
