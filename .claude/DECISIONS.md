@@ -14275,3 +14275,5 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 ## ADR-819: the books month is computed from the lists that already exist (MUT-2817, 2026-12-31)
 
 `books/months.ts` reads To review, statement reads, Needs receipt and the newest Books check run, so a step's number and its list cannot drift. A finding about a receipt to review (R3, R5) or a missing receipt (R4, R17) belongs to that step, not to Books check (`books/steps.ts`). "Changed since the check" is one indexed read of the audit log, so no write path has to remember to mark anything. New waiting shapes are behind `books=1`, so a phone in use never meets a group it does not know. Month close is every business's: `closeAvailable` no longer needs a team or an accountant.
+
+**Website (2026-12-31).** The Books place shows with `portal_nav` and a server that answers `books/months`; without it every page stays as it was. In the books, Books check reads the 12-month report, has no period control, and leaves out the rules another step counts; Fix all is offered only when every exact finding is on the page, because the call applies the whole run.

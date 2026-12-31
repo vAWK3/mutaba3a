@@ -1,5 +1,6 @@
 import { useLocation } from '@tanstack/react-router';
 import type { HostedProfile } from '../../api/client';
+import { useBooks } from '../../data/booksMonths';
 import { useConversationsOn } from '../../conversations/useConversations';
 import { useAccountantMessagesOn } from '../../data/accountantMessageQueries';
 import { useStatementsAvailability } from '../../data/bankStatementQueries';
@@ -90,11 +91,13 @@ export function useNavSections(profile: HostedProfile | null): NavModel {
   // MUT-2622: You's Income reads Money in, and a month still asked about counts in Waiting for you.
   const moneyIn = useMoneyInOn(profile) && !desk;
   const asked = useRegularItems(profile?.id ?? '', moneyIn && !locked).data?.questions?.length ?? 0;
+  // MUT-2817: the months and what is left in them
+  const books = useBooks(desk ? null : profile);
   if (desk) return { sections: deskSections, lit: deskPlaceOf(pathname, view), bar: [...BAR.desk], desk };
   if (!profile || !kind) return { sections: [], lit: null, bar: [], desk };
-  const sections = placesFor({ profile, features: me.user.features, locked, statements, records }).map(({ group, places }) => ({
+  const sections = placesFor({ profile, features: me.user.features, locked, statements, records, books: books !== null }).map(({ group, places }) => ({
     group,
-    items: places.map((place) => ({ id: place.id, to: placePath(profile.id, place), label: moneyIn && place.id === 'income' ? 'hosted.moneyIn.title' : place.label, icon: place.icon, count: place.id === 'waiting' ? waiting + asked : place.id === 'unassigned' ? unassigned : 0 })),
+    items: places.map((place) => ({ id: place.id, to: placePath(profile.id, place), label: moneyIn && place.id === 'income' ? 'hosted.moneyIn.title' : place.label, icon: place.icon, count: place.id === 'waiting' ? waiting + asked : place.id === 'unassigned' ? unassigned : place.id === 'books' ? (books?.left ?? 0) : 0 })),
   }));
   // Without Goals, You's bar has Income in its place
   const has = (id: string) => sections.some((section) => section.items.some((item) => item.id === id));

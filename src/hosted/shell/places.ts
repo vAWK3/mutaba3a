@@ -28,7 +28,7 @@ export const PAGE_BUILT = {
 } as const satisfies Partial<Record<PlaceId, boolean>>;
 
 export type PlaceId =
-  | 'home' | 'waiting' | 'unassigned'
+  | 'home' | 'waiting' | 'books' | 'unassigned'
   | 'income' | 'quotes' | 'cheques' | 'expenses' | 'statements' | 'exchange'
   | 'customers' | 'suppliers'
   | 'goals' | 'year' | 'reports' | 'ledger' | 'budget' | 'matters' | 'projects' | 'events'
@@ -39,7 +39,7 @@ export type NavKind = 'business' | 'you' | 'personal' | 'submitter';
 export type PlaceIcon =
   | 'home' | 'inbox' | 'missing' | 'income' | 'quote' | 'cheque' | 'expense' | 'statement' | 'convert' | 'people' | 'truck'
   | 'goal' | 'calendar' | 'insights' | 'ledger' | 'budget' | 'matter' | 'trip' | 'briefcase' | 'needsReview'
-  | 'clientBooks' | 'messages' | 'fees' | 'employees';
+  | 'clientBooks' | 'messages' | 'fees' | 'employees' | 'books';
 
 export interface Place<Id extends string = PlaceId> {
   id: Id;
@@ -55,6 +55,7 @@ const place = <Id extends PlaceId>(id: Id, path: string, icon: PlaceIcon): Place
 export const PLACES: { readonly [Id in PlaceId]: Place<Id> } = {
   home: place('home', '', 'home'),
   waiting: place('waiting', '/waiting', 'inbox'),
+  books: place('books', '/books', 'books'),
   unassigned: place('unassigned', '/unassigned', 'missing'),
   income: place('income', '/owed', 'income'),
   quotes: place('quotes', '/quotes', 'quote'),
@@ -85,20 +86,20 @@ const isBuilt = (id: PlaceId, built: Partial<Record<PlaceId, boolean>>): boolean
 /** The groups of each kind, in the design's order. A profile typed Personal that is not You keeps its pages. */
 export const GROUPS: Record<NavKind, ReadonlyArray<{ group: PlaceGroup; places: readonly PlaceId[] }>> = {
   business: [
-    { group: 'top', places: ['home', 'waiting', 'unassigned'] },
+    { group: 'top', places: ['home', 'waiting', 'books', 'unassigned'] },
     { group: 'money', places: ['income', 'quotes', 'cheques', 'expenses', 'statements', 'exchange'] },
     { group: 'people', places: ['customers', 'suppliers'] },
     { group: 'plan', places: ['reports', 'ledger', 'budget', 'matters', 'projects', 'events'] },
     { group: 'business', places: ['business'] },
   ],
   you: [
-    { group: 'top', places: ['home', 'waiting'] },
+    { group: 'top', places: ['home', 'waiting', 'books'] },
     { group: 'plan', places: ['goals', 'year', 'budget', 'events', 'projects', 'reports'] },
     { group: 'money', places: ['expenses', 'income', 'statements', 'exchange'] },
     { group: 'people', places: ['customers'] },
   ],
   personal: [
-    { group: 'top', places: ['home', 'waiting'] },
+    { group: 'top', places: ['home', 'waiting', 'books'] },
     { group: 'plan', places: ['goals', 'year', 'reports', 'budget', 'matters', 'projects', 'events'] },
     { group: 'money', places: ['expenses', 'income', 'statements', 'exchange'] },
     { group: 'people', places: ['customers'] },
@@ -129,12 +130,14 @@ export interface PlaceFacts {
   statements?: boolean;
   /** You only: what it already holds. Customers and Projects show there only with records (Basel, 2026-12-25). */
   records?: YouRecords;
+  /** MUT-2817: the server answers each month's steps for this profile. */
+  books?: boolean;
   /** Tests only: which pages are built. */
   built?: Partial<Record<PlaceId, boolean>>;
 }
 
 /** The person's features and role decide; the server stays the authority. */
-function allowed(id: PlaceId, { profile, features, statements = true, records, built = PAGE_BUILT }: PlaceFacts): boolean {
+function allowed(id: PlaceId, { profile, features, statements = true, records, books = false, built = PAGE_BUILT }: PlaceFacts): boolean {
   const has = (feature: string) => features.includes(feature);
   if (navKindOf(profile) === 'you') {
     if (id === 'customers' && !records?.customers) return false;
@@ -143,6 +146,8 @@ function allowed(id: PlaceId, { profile, features, statements = true, records, b
     if (id === 'budget' && isBuilt('year', built)) return false;
   }
   switch (id) {
+    case 'books':
+      return books;
     case 'statements':
       return statements;
     case 'unassigned':
@@ -203,6 +208,7 @@ const PLACE_OF_SEGMENT: Record<string, PlaceId> = {
   waiting: 'waiting',
   review: 'waiting',
   unassigned: 'unassigned',
+  books: 'books',
   owed: 'income',
   receivables: 'income',
   payments: 'income',

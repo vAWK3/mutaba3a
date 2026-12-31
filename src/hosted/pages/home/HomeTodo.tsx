@@ -23,6 +23,7 @@ import { BillsDueGroup } from './BillsDueGroup';
 import { ReviewGroup } from './ReviewGroup';
 import { ToApproveGroup } from './ToApproveGroup';
 import { BooksCheckGroup } from './BooksCheckGroup';
+import { BooksMonthGroup } from './BooksMonthGroup';
 import { NotClosedGroup } from './NotClosedGroup';
 import { NoTaxIdGroup } from './NoTaxIdGroup';
 import { useFilingLate, useWaiting } from './useWaiting';
@@ -93,6 +94,7 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
       <>
         {filingLate && filing}
         {w.toApprove > 0 && <ToApproveGroup profileId={profile.id} count={w.toApprove} />}
+        {w.booksMonth && <BooksMonthGroup profileId={profile.id} {...w.booksMonth} />}
         {w.notClosed && <NotClosedGroup profileId={profile.id} month={w.notClosed} />}
         {w.reviewCounts && w.reviewCount > 0 && <ReviewGroup profileId={profile.id} counts={w.reviewCounts} />}
         {w.reviewing > 0 && <ToReviewGroup profileId={profile.id} count={w.reviewing} />}

@@ -1987,7 +1987,13 @@ export const api = {
   /** MUT-2542: everything that waits on the person on this profile, by filter and source; each group's first rows. */
   /** MUT-2767: one of the sections whose rows are marked together, whole. */
   waitingSection: (profileId: string, source: Schemas['WaitingSection']['source'], signal?: AbortSignal) => request<Schemas['WaitingSection']>('GET', `/v1/waiting/${source}`, { profileId, signal }),
-  waiting: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/waiting'>>('GET', '/v1/waiting', { profileId, signal }),
+  /** MUT-2817: `books` puts statements apart and counts Books check as the months do; an older server ignores it. */
+  waiting: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/waiting'>>('GET', '/v1/waiting', { profileId, query: { books: '1' }, signal }),
+  /** MUT-2817: each month's five steps. */
+  booksMonths: (profileId: string, year: number, signal?: AbortSignal) => request<Schemas['BooksMonths']>('GET', '/v1/books/months', { profileId, query: { year }, signal }),
+  /** MUT-2519: a financial year's VAT periods, for the month page's filing day and hand-over. 404 on a personal profile. */
+  booksYear: (profileId: string, year: number, signal?: AbortSignal) =>
+    request<Get<'/v1/profiles/{profileId}/books-year'>>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/books-year`, { query: { year }, signal }),
   /** MUT-2547: the files nobody recognised, each with a suggestion or why there is none, and the number of them. */
   unassigned: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/unassigned'>>('GET', '/v1/unassigned', { profileId, signal }),
   unassignedCount: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/unassigned/count'>>('GET', '/v1/unassigned/count', { profileId, signal }),

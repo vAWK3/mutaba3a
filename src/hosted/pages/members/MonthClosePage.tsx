@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
+import { ReopenMonthForm } from './ReopenMonthForm';
 import { Link, Navigate } from '@tanstack/react-router';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
-import { Input } from '../../../components/ui/Input';
 import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import type { HostedProfile } from '../../api/client';
@@ -42,7 +42,6 @@ function MonthCloseBody({ profile }: { profile: HostedProfile }) {
   const [confirming, setConfirming] = useState(false);
   const [reopening, setReopening] = useState(false);
   const [reason, setReason] = useState('');
-  const [missing, setMissing] = useState(false);
   const month = (m: string) => formatMonth(m, language);
 
   function onClose(next: string) {
@@ -53,14 +52,10 @@ function MonthCloseBody({ profile }: { profile: HostedProfile }) {
     });
   }
 
-  function onReopen(event: FormEvent, latest: string) {
+  function onReopen(event: FormEvent, latest: string, text: string) {
     event.preventDefault();
-    if (reason.trim() === '') {
-      setMissing(true);
-      return;
-    }
     reopen.mutate(
-      { month: latest, reason: reason.trim() },
+      { month: latest, reason: text },
       {
         onSuccess: () => {
           setReopening(false);
@@ -128,28 +123,7 @@ function MonthCloseBody({ profile }: { profile: HostedProfile }) {
                   </div>
                 )}
                 {reopening && (
-                  <form className="hp-passkey-confirm" onSubmit={(event) => onReopen(event, data.closedThrough!)} noValidate>
-                    <Input
-                      label={t('hosted.close.reason')}
-                      value={reason}
-                      maxLength={500}
-                      autoFocus
-                      required
-                      error={missing ? t('hosted.approval.reasonRequired') : undefined}
-                      onChange={(event) => {
-                        setReason(event.target.value);
-                        setMissing(false);
-                      }}
-                    />
-                    <div className="hp-passkey-actions">
-                      <Button type="submit" size="sm" disabled={reopen.isPending}>
-                        {t('hosted.close.reopenMonth', { month: month(data.closedThrough) })}
-                      </Button>
-                      <Button type="button" size="sm" variant="secondary" onClick={() => setReopening(false)}>
-                        {t('common.cancel')}
-                      </Button>
-                    </div>
-                  </form>
+                  <ReopenMonthForm month={month(data.closedThrough)} reason={reason} onReason={setReason} onSubmit={(event, text) => onReopen(event, data.closedThrough!, text)} onCancel={() => setReopening(false)} busy={reopen.isPending} />
                 )}
               </li>
             )}
