@@ -12,6 +12,10 @@ import { formatDay, todayInZone } from '../../format/dates';
 import { profilePagePath } from '../../shell/youRoutes';
 import { QueryView, Skeleton } from '../QueryView';
 import { RowButton, RowGroup, RowNavLink, RowNote } from '../YouRows';
+import { useToast } from '../Toast';
+import { useUpdatePaymentAccount } from '../../data/paymentAccountQueries';
+import { useUpdateProfile } from '../../data/profileQueries';
+import { answerOf, bankLabel, hasFullDetails, isPrinted, showsBankDetails } from '../../data/transferRules';
 import { AccountName } from './AccountName';
 import { useKindWord } from './accountNaming';
 import { AccountPane } from './PaymentAccountLine';
@@ -42,8 +46,16 @@ function AccountList({ profile, work, accounts }: { profile: HostedProfile; work
   const [showRemoved, setShowRemoved] = useState(false);
   const live = accounts.filter((a) => !a.archived);
   const removed = accounts.filter((a) => a.archived);
+  // MUT-2809: the mark shows while the invoicing setup's switch is on.
+  const prints = (a: PaymentAccount) => isPrinted(a) && showsBankDetails(answerOf(profile), true);
   const row = (a: PaymentAccount) => (
-    <RowNavLink key={a.id} label={<AccountName account={a} />} sub={a.isDefault ? `${kindWord(a.kind)} · ${t('hosted.paymentAccounts.default')}` : kindWord(a.kind)} to={sectionPath(work, profile)} search={{ account: a.id }} />
+    <RowNavLink
+      key={a.id}
+      label={<AccountName account={a} />}
+      sub={[kindWord(a.kind), a.isDefault ? t('hosted.paymentAccounts.default') : null, prints(a) ? t('hosted.businessDetails.printsMark') : null].filter(Boolean).join(' · ')}
+      to={sectionPath(work, profile)}
+      search={{ account: a.id }}
+    />
   );
   return (
     <div className="hp-accounts-section" data-testid="payment-accounts-section">
@@ -75,6 +87,28 @@ function AccountPage({ profile, work, account }: { profile: HostedProfile; work:
   const { t, language } = useLanguage();
   const [editing, setEditing] = useState(false);
   const expenses = useEntityExpenses(profile.id, { paymentAccountId: account.id });
+  const toast = useToast();
+  const update = useUpdatePaymentAccount(profile.id);
+  const answer = useUpdateProfile(profile.id);
+  const printedHere = isPrinted(account) && showsBankDetails(answerOf(profile), true);
+  // MUT-2809: Undo brings the account back and, for the printed one, its print mark and the switch. Archiving cleared the
+  // full details, so they are sent again from what this page was showing (never kept past the toast).
+  const removed = (archived: PaymentAccount) => {
+    const details = hasFullDetails(account) ? { onDocuments: true, bankName: account.bankName ?? null, branchCode: account.branchCode ?? null, accountNumber: account.accountNumber ?? null, holderName: account.holderName ?? null, iban: account.iban ?? null } : {};
+    const wasOn = printedHere;
+    toast(t('hosted.paymentAccounts.removedOne'), {
+      tone: 'info',
+      action: {
+        label: t('hosted.moneyPages.undo'),
+        onAction: () =>
+          void update
+            .mutateAsync({ accountId: account.id, version: archived.version, body: { archived: false, ...(isPrinted(account) ? details : {}) } })
+            // The server turned the answer off without moving the profile's version.
+            .then(() => (wasOn ? answer.mutateAsync({ body: { customersPayByTransfer: true }, version: profile.version }) : undefined))
+            .catch(() => toast(t('hosted.businessDetails.saveFailed'))),
+      },
+    });
+  };
   const today = todayInZone(profile.timezone);
   const totals = useMemo(() => monthTotals(expenses.data ?? [], today), [expenses.data, today]);
   useEffect(() => {
@@ -88,8 +122,31 @@ function AccountPage({ profile, work, account }: { profile: HostedProfile; work:
       <h3 className="hp-account-page-title">
         <AccountName account={account} />
       </h3>
+      {printedHere && !account.archived && (
+        <p className="hp-account-printed">
+          <bdi>{bankLabel(account, language)}</bdi>
+          {hasFullDetails(account) && (
+            <>
+              {' '}
+              <bdi dir="ltr">{[account.branchCode, account.accountNumber].filter(Boolean).join(' · ')}</bdi>
+              {account.holderName && <> · <bdi>{account.holderName}</bdi></>}
+            </>
+          )}
+          <small className="hp-transfer-mark">{t('hosted.businessDetails.printsMark')}</small>
+        </p>
+      )}
       {editing ? (
-        <AccountPane profileId={profile.id} kind={account.kind} account={account} first={false} onDone={() => setEditing(false)} onCancel={() => setEditing(false)} />
+        <AccountPane
+          profileId={profile.id}
+          kind={account.kind}
+          account={account}
+          first={false}
+          onDone={(saved) => {
+            setEditing(false);
+            if (saved?.archived) removed(saved);
+          }}
+          onCancel={() => setEditing(false)}
+        />
       ) : (
         !account.archived && (
           <button type="button" className="hp-link-button" onClick={() => setEditing(true)}>

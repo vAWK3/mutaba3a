@@ -1825,6 +1825,33 @@ test('Style and defaults asks no payment terms and no bank box, and the preview 
   });
 });
 
+test('Style and defaults shows bank details on the invoice with one switch', { tag: '@portal.invoicing.bank-details-switch' }, async ({ page, step }) => {
+  const api = transferWorld();
+  await step('Open Invoicing › Style and defaults: the printed account in full, the other by its last 4', async () => {
+    await api.open(page, setupPath);
+    await page.getByRole('button', { name: /^Step 3:/ }).click();
+    await expect(page.getByRole('switch', { name: 'Show my bank details on the invoice' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByText('Prints on invoices')).toBeVisible();
+  });
+  await step('Choose the other account: its number must end in its last 4', async () => {
+    await page.getByRole('radio', { name: new RegExp(leumiAccount.tail) }).last().check();
+    await page.getByLabel('Branch').fill('610');
+    await page.getByLabel('Account number').fill('1111111');
+    await page.getByRole('button', { name: 'Print on invoices' }).click();
+    await expect(page.getByText(`Must end in ${leumiAccount.tail}`)).toBeVisible();
+  });
+  await step('Type the right number and press Print on invoices', async () => {
+    await page.getByLabel('Account number').fill(`55${leumiAccount.tail}`);
+    await page.getByRole('button', { name: 'Print on invoices' }).click();
+    await expect.poll(() => api.calls('PATCH', /^\/v1\/payment-accounts\//).length).toBe(1);
+  });
+  await step('Switch it off: only the answer is saved', async () => {
+    await page.getByRole('switch', { name: 'Show my bank details on the invoice' }).click();
+    await expect.poll(() => api.last('PATCH', new RegExp(`^/v1/profiles/${OFFICE_A}$`))?.body).toEqual({ customersPayByTransfer: false });
+    expect(api.calls('PATCH', /^\/v1\/payment-accounts\//)).toHaveLength(1);
+  });
+});
+
 /**
  * MUT-1964 (ONE_BUSINESS_IDENTITY, MUT-1949): Invoicing step 1 (Contact details) reads the business identity from Business
  * details: done rows with Edit, or one line with Complete; both open Business details over the page.

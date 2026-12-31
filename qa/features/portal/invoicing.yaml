@@ -855,6 +855,22 @@ features:
     expect:
       - No payment terms field
       - No bank details field
+  - id: bank-details-switch
+    title: "Style and defaults shows bank details on the invoice with one switch (MUT-2809)"
+    tier: secondary
+    tickets: [MUT-2809]
+    paths:
+      - src/hosted/pages/invoicing/BankDetailsSwitch.tsx
+      - src/hosted/components/TransferAccountForm.tsx
+      - server/src/payment-accounts/transfer.ts
+    steps:
+      - Open Invoicing › Style and defaults of a business with two bank accounts
+      - Choose the other account, type a number that does not end in its last 4, then the right one, and press Print on invoices
+      - Switch Show my bank details on the invoice off
+    expect:
+      - The printed account shows in full with Prints on invoices; the other shows bank and ••last 4
+      - The wrong ending reads "Must end in" and nothing is sent; then one PATCH moves the mark
+      - Off sends only customersPayByTransfer false; the account keeps its mark
   - id: customer-business-form
     title: "Add a Business customer with a company number, contact name and email; its card shows the business name and the contact (MUT-1582)"
     tier: secondary

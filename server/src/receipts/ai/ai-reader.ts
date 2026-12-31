@@ -188,7 +188,8 @@ export function createReceiptAiReader(options: ReceiptAiReaderOptions): ReceiptA
   }
 
   async function categoryFromTextUnscrubbed(receipt: ExpenseReceiptRecord, text: string): Promise<boolean> {
-    if (!flagOn || !reviewable(receipt) || receipt.suggested?.categoryId || !text.trim()) return false;
+    // MUT-1576: nor is a transfer that is no spending sent for a category.
+    if (!flagOn || !reviewable(receipt) || receipt.suggested?.categoryId || receipt.suggested?.transferNotSpent || !text.trim()) return false;
     const at = now();
     const gate = await phase.gateOf(receipt, at);
     // The text-only pick is never capped (it is metered, not counted against the AI-read cap): `cap` is no refusal here.

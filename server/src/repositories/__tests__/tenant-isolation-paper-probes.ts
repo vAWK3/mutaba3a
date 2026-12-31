@@ -328,6 +328,7 @@ write('expenses.waiveNeedsReceiptMonth', ({ s, org }) => s.expenses.waiveNeedsRe
 write('booksCheck.startRun', ({ s, org }) => s.booksCheck.startRun({ organizationId: org, trigger: 'ON_DEMAND', uploadBatchId: null, engineVersion: ENGINE_VERSION, requestedByUserId: null, startedAt: at(20) }, at(0)));
 write('booksCheck.createFixAll', ({ s, org, user, w }) => s.booksCheck.createFixAll({ runId: w.run.id, organizationId: org, userId: user, at: at(20), findingIds: [w.finding.id] }), 'over A’s run');
 read('booksCheck.getFixAll', ({ s, org, w }) => s.booksCheck.getFixAll(org, w.papers.fixAll.id));
+write('incomeInvoiceApprovals.undoDaily', ({ s, org, w }) => s.incomeInvoiceApprovals.undoDaily({ organizationId: org, receivableId: w.papers.dailyReceivableId, at: at(20), audit: () => [] }));
 read('reminders.overdueCustomerCount', ({ s, org }) => s.reminders.overdueCustomerCount(org, TODAY));
 read('reminders.periodCounts', ({ s, org }) => s.reminders.periodCounts(org, [{ startDate: FROM, endDate: TO }]));
 read('dayCloses.draft', ({ s, org }) => s.dayCloses.draft(org, { currency: 'ILS', openingFloatMinor: null }));

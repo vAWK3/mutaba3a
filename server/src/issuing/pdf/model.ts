@@ -16,10 +16,13 @@ import { iqrTextOf, type IqrFacts } from '../iqr.js';
  * how big; never what they say. Everything comes from the issued record (its snapshots), never from the profile now.
  */
 
-export type CopyMark = 'ORIGINAL' | 'COPY' | 'DRAFT';
+
+export type CopyMark = 'ORIGINAL' | 'COPY' | 'CERTIFIED_COPY' | 'DRAFT';
 
 export interface PdfRenderOptions {
   mark: CopyMark;
+  /** MUT-2800: what a certified copy is marked with, per language: the document's country's words. */
+  certifiedWords?: Readonly<Record<'he' | 'ar' | 'en', string>> | undefined;
   /** The tax invoice a credit note credits or a receipt pays, by number (MUT-662: PR-0007 for a payment request). */
   originalNumber: number | string | null;
   /** The business's logo (PNG or JPEG), when it has one. */
@@ -328,7 +331,7 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     legalTitle: language === 'he' || core ? null : docTypeTitle('he', doc.docType, doc.jurisdictionPackVersion),
     number: documentNumberLabel(doc.docType, doc.number),
     notice,
-    mark: options.mark === 'ORIGINAL' ? l.original : options.mark === 'COPY' ? l.copy : l.draft,
+    mark: options.mark === 'ORIGINAL' ? l.original : options.mark === 'COPY' ? l.copy : options.mark === 'CERTIFIED_COPY' ? (options.certifiedWords?.[language] ?? l.copy) : l.draft,
     isDraft: options.mark === 'DRAFT',
     logo: options.logo ? Buffer.from(options.logo) : null,
     signature: signatureBlock(doc, l, options),

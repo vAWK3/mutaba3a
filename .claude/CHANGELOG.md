@@ -7,6 +7,15 @@
 - Rollback: an older revision doesn't find keys stored by this one, so move all traffic at once.
 - No migration, no switch. Files: server/src/{idempotency,auth/{middleware,store-guard},books-check/{apply,payment-pairs},payments/{correct,document-guard},repositories/{ports,prisma,memory},routes/{payments,income,cheques,bills,receivables,documents-due,customers,projects,import},malafat/two-way}.ts; tests beside each.
 
+## 2026-12-31 - Allocation numbers added after issuing; Original, Copy or Certified copy on a download (MUT-2799, MUT-2800, ADR-823)
+- Why: a number requested by hand had nowhere to be kept, nothing said which documents lacked one, and the zip handed the same kept original to every download without recording it.
+- Changed: `GET /v1/issued-documents/without-allocation`, `POST /v1/issued-documents/download-check`, `POST /v1/issued-documents/{id}/allocation-number`; `mark` on the copy and zip requests; every zip file is a recorded copy and there is never a second original; a zip that breaks off owes its originals again. Portal: Income filter and list, Add number, the notice before Download and Send, the choice on Download. Rules in `server/src/jurisdictions/il/after-issue.ts`. Contract 1.674.0-mut2799.
+- Order: apply migration `20261231200000_mut2800_certified_copies` (additive) and deploy the API before the portal. Phone: MUT-2801.
+## 2026-12-31 - Books check: choose what to keep, side by side, website (MUT-2819, ADR-818)
+- Changed: an expense and its receipt, two expenses that look the same, and two documents of one payment open side by side: the pictures, one choice for each detail that differs, the expense's note, and "After saving". One save, one Undo. Three documents or more, and an older server, keep the pane as it was.
+- An amount from a statement, a closed month and an expense a bill payment posted are shown and locked.
+- Files: src/hosted/data/{comparisonRules,booksCheckQueries}.ts, src/hosted/pages/check/{ComparePane,ComparePictures,BooksCheck}.tsx, booksCheck.css, src/hosted/api/{client,schema.d}.ts, i18n, qa portal/books-check (`compare`).
+
 ## 2026-12-31 - The accountant who asked hears once that a request is answered, server and portal (MUT-2696, ADR-817)
 - Why: nobody heard that a client had sent everything, or had declined.
 - Changed: push and bell kind `document_request_answered`, once in a request's life, to the person who asked while they may open it: the client's name, and that the documents arrived or the request was declined. The bell row (`answer`, target `client_document_request`) goes to the portal, where it opens the request on the client's page, and to an app that sends `X-Mutaba3a-Notices: answered`. Moments catalog 1.25.0, analytics contract 2.310.0 (the phone's copies follow in its ticket). API 1.673.0-mut2694.
@@ -33,6 +42,10 @@
 - Added (server, 1.675.0-mut2793, additive): POST /v1/income-invoices/daily-totals/{receivableId}/undo (all or nothing; a repeat writes nothing; ENTRY_CHANGED, INVOICED, PERIOD_CLOSED); To review's invoice copies carry `paper` (type, number) and walk-in receipts `dayTotal` (day, VAT rate, total, ids); the Income list's `external.papers` when more than one. Counts still count papers.
 - Added (portal): one row per day (per VAT rate) with one Confirm, Leave out, Undo; papers named by type and number; Income says "Daily total · n".
 - Phone: later, separately.
+## 2026-12-31 - A bank transfer confirmation is read as who was paid, how much and when (MUT-1576)
+- Added (server, 1.682.0-mut1576, additive): `receipts/extract/transfer.ts` (he/ar/en); `suggested.transfer`; a transfer keeps no account, ID or document number and takes no layout fingerprint; rejected, cancelled, future-dated and money received fill no payee or amount, and the AI fills no payee, amount or date on them (`suggested.transferNotSpent`, no paid call). Books check R5 offers the one Salaries expense of that amount from that month or the one before.
+- Portal: the review says Payee instead of Supplier.
+- Not done: the phone's label; the reference number (waits for MUT-2764); no receipt bench run.
 
 ## 2026-12-31 - Tax withheld at source on a payment already recorded: server (MUT-2763, API 1.669.0)
 - Why: a payment recorded at what reached the bank could not be told afterwards that part of it was withheld.
@@ -41,6 +54,12 @@
 - A corrected payment a person recorded keeps its files and the regular month it answers.
 - Nothing was being lost live: the live correct route takes only payments a connected app sent, and those carry no withholding.
 - Not built: the portal screens (Basel's pick: inbox mut-2763-1231194709). No migration. Files: server/src/{payments/correct,routes/payments,schemas,repositories/memory,repositories/prisma}.ts, __tests__/routes-withholding.test.ts.
+
+## 2026-12-31 - Bank details on invoices: one switch in the invoicing setup (MUT-2809; ADR-821, API 1.676.0)
+- Why: the account invoices print was chosen in Business details, which a business looking for it in the invoicing setup did not find.
+- Changed (API, additive behaviour): archiving the printed account also turns `customersPayByTransfer` off; the letterhead preview's tax invoice and payment request samples print the printed account.
+- Website: the switch and the accounts in Style and defaults; "Bank transfer" left Business details; the free text bank box is gone; "Payment accounts" is "Accounts and cards", with the print mark and Undo after Archive.
+- No migration, no new switch. Issued documents do not change.
 
 ## 2026-12-31 - One country for a business in every app, and corrections to the connected firm (MUT-2438, MUT-2684, MUT-2560, MAL-1439, MAL-1837, MAL-1840; ADR-815 d4, d10, d11, API 1.668.0)
 - Why: each partner app guessed the business's country; Malafat could not tell a line's own due date from its terms, who the person behind a token is, or whether the bank account is printed.

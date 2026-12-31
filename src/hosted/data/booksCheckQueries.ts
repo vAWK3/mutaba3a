@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { ApiError, api, apiErrorReason, type BooksCheckBatch, type BooksCheckFinding, type BooksCheckLatest, type BooksCheckWindow, type HostedProfile } from '../api/client';
+import { ApiError, api, apiErrorReason, type BooksCheckBatch, type BooksCheckFinding, type BooksCheckLatest, type BooksCheckWindow, type HostedProfile, type ResolveBooksCheckFindingRequest } from '../api/client';
 import { profileKey, useMeOrNull } from '../session/me';
 import { isSubmitter } from './roleAccess';
 import { invalidateExpenses } from './expenseQueries';
@@ -191,6 +191,26 @@ export function useApplyFinding(profileId: string) {
       dropFromReport(queryClient, profileId, [finding.id]);
       refreshAfterFix(queryClient, profileId);
       refreshOtherProfile(queryClient, finding);
+    },
+  });
+}
+
+export interface ResolveInput {
+  finding: FindingRef;
+  body: ResolveBooksCheckFindingRequest;
+}
+const resolveKey = ({ finding, body }: ResolveInput) => `resolve:${finding.id}:${JSON.stringify(body)}`;
+
+/** MUT-2819: the comparison's one save. Other choices are another intent, so they get their own key. */
+export function useResolveFinding(profileId: string) {
+  const queryClient = useQueryClient();
+  const attempts = useAttemptKeys();
+  return useMutation({
+    mutationFn: (input: ResolveInput) => api.booksCheckResolve(profileId, input.finding.id, input.body, attempts.keyFor(resolveKey(input))),
+    onSuccess: (_resolved, input) => {
+      attempts.done(resolveKey(input));
+      dropFromReport(queryClient, profileId, [input.finding.id]);
+      refreshAfterFix(queryClient, profileId);
     },
   });
 }

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { postManualEntry, reverseManualEntry } from '../../general-ledger/manual.js';
 import { addAccount, deleteAccount, putMapping, updateAccount } from '../../general-ledger/service.js';
-import type { ApprovedReceiptFields, CreateBillInput, StatementConfirmEntry } from '../ports.js';
+import type { ApprovedReceiptFields, BooksCheckResolutionInput, CreateBillInput, StatementConfirmEntry } from '../ports.js';
 import { FROM, MARK, PAGE, TO, TODAY, at, noAudit } from './tenant-isolation-values.js';
 import { collector, type Call } from './tenant-isolation-probe.js';
 import { ROW_KEY, TAIL, TAX_ID, budgetLine, cheque, installment, issuerDetails, savedItem, statement, type World } from './tenant-isolation-world.js';
@@ -402,6 +402,12 @@ read('issuing.moneyDocumentOn', ({ s, org, w }) => s.issuing.moneyDocumentOn(org
 read('issuing.linkedDocuments', ({ s, org, w }) => s.issuing.linkedDocuments(org, { receivableIds: [w.invoice.receivableId!], paymentIds: [w.receiptDoc.paymentId!], documentIds: [w.invoice.id] }));
 write('issuing.recordCopy', ({ s, org, user, w }) => s.issuing.recordCopy(org, w.invoice.id, { producedByUserId: user, channel: 'DOWNLOAD' }, at(20)));
 read('issuing.copiesOf', ({ s, org, w }) => s.issuing.copiesOf(org, [w.invoice.id]));
+read('issuing.originalsOf', ({ s, org, w }) => s.issuing.originalsOf(org, [w.receiptDoc.id, w.invoice.id]));
+write('issuing.markOriginalsUndelivered', ({ s, org, w }) => s.issuing.markOriginalsUndelivered(org, [w.receiptDoc.id], at(20)));
+read('issuing.copyMarkOf', ({ s, org, w }) => s.issuing.copyMarkOf(org, w.invoice.id, 0));
+read('issuing.allocationCandidates', ({ s, org, w }) => s.issuing.allocationCandidates(org, { docTypes: ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'RECEIPT'], minNetMinor: 0n, ids: [w.receiptDoc.id] }));
+write('issuing.recordClearance', ({ s, org, w }) => s.issuing.recordClearance(org, w.receiptDoc.id, { jurisdiction: 'IL', kind: 'IL_ALLOCATION', reference: '123456789', source: 'MANUAL' }, at(20)));
+read('issuing.clearanceReferences', ({ s, org, w }) => s.issuing.clearanceReferences(org, [w.invoice.id, w.receiptDoc.id], 'IL_ALLOCATION'));
 write('issuing.keepOriginalPdf', ({ s, org, w }) => s.issuing.keepOriginalPdf(org, w.invoice.id, { bytes: new Uint8Array([1]), sha256: '1'.repeat(64), copyIndex: 1 }, at(20)));
 read('issuing.gaps', ({ s, org }) => s.issuing.gaps(org));
 write('issuing.attachExternal', ({ s, org, user, w }) => {
@@ -469,11 +475,26 @@ read('periodPack.estimate', ({ s, org }) => s.periodPack.estimate(org, { occurre
 read('periodPack.names', ({ s, org, w }) => s.periodPack.names(org, { customers: new Set([w.customer.id]), projects: new Set([w.project.id]), vendors: new Set([w.vendor.id]), users: new Set() }));
 read('audit.listByOrganization', ({ s, org }) => s.audit.listByOrganization(org, 50));
 read('audit.list', ({ s, org }) => s.audit.list(org, {}, PAGE));
+// Only A has a row of this type, so B's answer must be no.
+read('audit.changedSince', ({ s, org }) => s.audit.changedSince(org, ['isolation_mark'], new Date(0)));
 
 // Own record, A's reference: the row is B's, what it points at is A's. Each reads its record's version first, since an earlier probe may have moved it.
 const own = <T>(c: Call, b: T, a: T): T => (c.org === c.w.B ? b : a);
 const ownExpense = async (c: Call) => (await c.s.expenses.getById(c.org, own(c, c.w.bExpense, c.w.waivedExpense).id))!;
 const ownPayment = async (c: Call, a: { id: string }) => (await c.s.payments.getById(c.org, own(c, c.w.bPayment, a).id))!;
+
+// MUT-2819: a resolution names a finding, expenses and receipts. But for the first probe the finding is the caller's own, so that the record's own check is what refuses.
+const resolve = (c: Call, over: Partial<BooksCheckResolutionInput>) =>
+  c.s.booksCheck.commit({ organizationId: c.org, userId: c.user, at: at(20), finding: { id: own(c, c.w.bFinding, c.w.finding).id, from: 'OPEN' }, expenses: [], receipts: [], purgeAfter: at(9_999), maxReceipts: 10, ...over });
+const expenseOfA = async (c: Call) => (await c.s.expenses.getById(c.w.A, c.w.bareExpense.id))!;
+const receiptOfA = async (c: Call) => (await c.s.expenseReceipts.getById(c.w.A, c.w.looseReceipt.id))!;
+write('booksCheck.commit', (c) => resolve(c, { finding: { id: c.w.finding.id, from: 'OPEN' } }), 'A’s finding');
+write('booksCheck.commit', async (c) => resolve(c, { expenses: [{ id: c.w.bareExpense.id, version: (await expenseOfA(c)).version, patch: { notes: 'Changed' } }] }), 'A’s expense');
+write('booksCheck.commit', async (c) => resolve(c, { receipts: [{ id: c.w.looseReceipt.id, version: (await receiptOfA(c)).version, remove: true }] }), 'A’s receipt');
+write('booksCheck.commit', async (c) => {
+  const r = (await c.s.expenseReceipts.getById(c.org, own(c, c.w.bReceipt, c.w.looseReceipt).id))!;
+  return resolve(c, { receipts: [{ id: r.id, version: r.version, expenseId: c.w.bareExpense.id }] });
+}, 'own receipt onto A’s expense');
 write('expenses.update', async (c) => {
   const e = await ownExpense(c);
   return c.s.expenses.update(c.org, e.id, e.version, { customerId: c.w.customer.id, projectId: c.w.project.id, categoryId: c.w.category.id, vendorId: c.w.vendor.id }, at(20));

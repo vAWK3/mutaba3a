@@ -1,4 +1,7 @@
+import type { ReactNode } from 'react';
 import { Button } from '../../components/ui/Button';
+import { ChevronIcon } from '../../components/icons/generated/ChevronIcon';
+import './allocation/allocation.css';
 import { useLanguage } from '../../lib/i18n/core';
 import type { IssuedZipPhase } from '../data/issuedZip';
 
@@ -24,9 +27,12 @@ export interface IssuedSelectionBarProps {
   onSelectAll: () => void;
   onDownload: () => void;
   onSend: () => void;
+  /** MUT-2800: Download opens a choice (a chevron says so), drawn above it while `choice` is set. */
+  asks?: boolean;
+  choice?: ReactNode;
 }
 
-export function IssuedSelectionBar({ open, count, allMatching, selectAllCount, overCount, canSend, sendFirst, offline, phase, onClear, onSelectAll, onDownload, onSend }: IssuedSelectionBarProps) {
+export function IssuedSelectionBar({ open, count, allMatching, selectAllCount, overCount, canSend, sendFirst, offline, phase, onClear, onSelectAll, onDownload, onSend, asks = false, choice }: IssuedSelectionBarProps) {
   const { t } = useLanguage();
   const busy = phase === 'busy';
   const refused = overCount || phase === 'count';
@@ -46,9 +52,13 @@ export function IssuedSelectionBar({ open, count, allMatching, selectAllCount, o
           <button type="button" className="hp-link-button press" onClick={onClear} data-testid="issued-clear-selection">
             {t('hosted.issue.list.sel.clear')}
           </button>
-          <Button variant={downloadFilled ? 'primary' : 'secondary'} size="sm" onClick={onDownload} disabled={offline || busy || refused || count === 0} data-testid="issued-download">
-            {busy ? t('hosted.issue.list.preparing') : t('hosted.issue.list.download')}
-          </Button>
+          <span className="hp-menu-anchor">
+            <Button variant={downloadFilled ? 'primary' : 'secondary'} size="sm" onClick={onDownload} disabled={offline || busy || refused || count === 0} data-testid="issued-download" {...(asks ? { 'aria-haspopup': 'menu' as const, 'aria-expanded': !!choice } : {})}>
+              {busy ? t('hosted.issue.list.preparing') : t('hosted.issue.list.download')}
+              {asks && !busy && <ChevronIcon className="hp-chevron-down" />}
+            </Button>
+            {choice}
+          </span>
           {canSend && (
             <Button variant={downloadFilled ? 'secondary' : 'primary'} size="sm" onClick={onSend} disabled={offline || count === 0} data-testid="issued-send">
               {t('hosted.issue.list.send', { n: String(count) })}

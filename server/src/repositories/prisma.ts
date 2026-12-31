@@ -489,7 +489,7 @@ function collectionSequenceOf(r: { id: string; organizationId: string; customerI
   return { ...r, state: r.state as CollectionSequenceState, pauseReason: r.pauseReason as CollectionPauseReason | null, endReason: r.endReason as CollectionEndReason | null };
 }
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditStatus, SupplierCreditTarget, SupplierCreditView } from './ports.js';
-import { COPY_REPLAY_MS } from '../issuing/copies.js';
+import { COPY_REPLAY_MS, type CopyKind } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, paidByOf, type MoneyDocument } from '../issuing/billing-documents.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
@@ -622,6 +622,11 @@ const heldContactsOf = (row: { heldPhone: string | null; heldEmail: string | nul
 async function lockHeldContacts(tx: Prisma.TransactionClient, organizationId: string): Promise<Contacts> {
   await tx.$queryRaw`SELECT 1 FROM "organizations" WHERE "id" = ${organizationId}::uuid FOR NO KEY UPDATE`;
   return heldContactsOf(await tx.organization.findUnique({ where: { id: organizationId }, select: HELD_SELECT }));
+}
+
+/** MUT-2800: takes the row of an original that never arrived. One DELETE, so of two racing copies only one gets it. */
+async function claimOriginal(tx: Prisma.TransactionClient, organizationId: string, documentId: string): Promise<boolean> {
+  return (await tx.issuedDocumentOriginalUndelivered.deleteMany({ where: { organizationId, documentId } })).count === 1;
 }
 
 export class PrismaLedgerStore implements LedgerStore {
@@ -2882,6 +2887,42 @@ export class PrismaLedgerStore implements LedgerStore {
       for (const a of allocations) owedOfPayment.set(a.paymentId, [...(owedOfPayment.get(a.paymentId) ?? []), a.receivableId]);
       return new Map(documents.map((d) => [d.id, paidByOf(d, candidates, owedOfPayment)]));
     },
+    originalsOf: async (organizationId, documentIds) => {
+      if (documentIds.length === 0) return new Map();
+      const where = { organizationId, documentId: { in: [...documentIds] } };
+      const [kept, undelivered] = await Promise.all([
+        this.prisma.issuedDocumentOriginal.findMany({ where, select: { documentId: true, copyIndex: true, createdAt: true } }),
+        this.prisma.issuedDocumentOriginalUndelivered.findMany({ where, select: { documentId: true } }),
+      ]);
+      const owed = new Set(undelivered.map((r) => r.documentId));
+      return new Map(kept.map((r) => [r.documentId, { copyIndex: r.copyIndex, createdAt: r.createdAt, undelivered: owed.has(r.documentId) }]));
+    },
+    markOriginalsUndelivered: async (organizationId, documentIds, at) => {
+      const kept = await this.prisma.issuedDocumentOriginal.findMany({ where: { organizationId, documentId: { in: [...documentIds] } }, select: { documentId: true } });
+      if (kept.length > 0) await this.prisma.issuedDocumentOriginalUndelivered.createMany({ data: kept.map((r) => ({ documentId: r.documentId, organizationId, at })), skipDuplicates: true });
+    },
+    copyMarkOf: async (organizationId, documentId, copyIndex) =>
+      ((await this.prisma.issuedDocumentCopy.findFirst({ where: { organizationId, documentId, copyIndex }, select: { mark: true } }))?.mark as CopyKind | null | undefined) ?? null,
+    allocationCandidates: async (organizationId, { docTypes, minNetMinor, ids }) => {
+      const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT d."id" FROM "issued_documents" d
+        WHERE d."organizationId" = ${organizationId}::uuid AND d."docType"::text IN (${Prisma.join([...docTypes])})
+          AND d."allocationNumber" IS NULL AND d."vatMinor" > 0 AND COALESCE(d."netBaseMinor", d."netMinor") >= ${minNetMinor}
+          ${ids ? (ids.length > 0 ? Prisma.sql`AND d."id"::text IN (${Prisma.join([...ids])})` : Prisma.sql`AND FALSE`) : Prisma.empty}
+          AND NOT EXISTS (SELECT 1 FROM "issued_document_clearances" c WHERE c."documentId" = d."id")
+        ORDER BY d."documentDate" DESC, d."number" DESC, d."id" DESC`;
+      const documents = await Promise.all(rows.map((r) => this.issuing.getById(organizationId, r.id)));
+      return documents.filter((d): d is IssuedDocumentRecord => d !== null);
+    },
+    recordClearance: async (organizationId, documentId, clearance, at) => {
+      if (!(await this.prisma.issuedDocument.findFirst({ where: { id: documentId, organizationId }, select: { id: true } }))) return null;
+      // INSERT-only, unique per document and kind: the first one stays.
+      const made = await this.prisma.issuedDocumentClearance.createMany({ data: [{ organizationId, documentId, ...clearance, createdAt: at }], skipDuplicates: true });
+      const kept = await this.prisma.issuedDocumentClearance.findFirstOrThrow({ where: { organizationId, documentId, kind: clearance.kind } });
+      return { reference: kept.reference, created: made.count === 1 };
+    },
+    clearanceReferences: async (organizationId, documentIds, kind) =>
+      new Map((await this.prisma.issuedDocumentClearance.findMany({ where: { organizationId, kind, documentId: { in: [...documentIds] } }, select: { documentId: true, reference: true } })).map((r) => [r.documentId, r.reference])),
     recordCopy: (organizationId, documentId, copy, at) =>
       this.prisma.$transaction(async (tx) => {
         // A row lock, not an UPDATE: the immutability trigger never fires, and concurrent copies queue here.
@@ -2897,7 +2938,7 @@ export class PrismaLedgerStore implements LedgerStore {
           if (again) requestKey = null;
         }
         const copyIndex = await tx.issuedDocumentCopy.count({ where: { documentId } });
-        await tx.issuedDocumentCopy.create({ data: { documentId, copyIndex, organizationId, producedAt: at, producedByUserId: copy.producedByUserId, channel: copy.channel, requestKey } });
+        await tx.issuedDocumentCopy.create({ data: { documentId, copyIndex, organizationId, producedAt: at, producedByUserId: copy.producedByUserId, channel: copy.channel, requestKey, mark: !copy.keepOwed && (await claimOriginal(tx, organizationId, documentId)) ? 'ORIGINAL' : (copy.mark ?? null) } });
         return { copyIndex };
       }),
     recordSend: (organizationId, documentId, send, at) =>
@@ -2915,7 +2956,7 @@ export class PrismaLedgerStore implements LedgerStore {
         if (!covering && send.consent) covering = (await recordConsentIn(tx, organizationId, send.consent, at)).record;
         if (!covering) return { kind: 'consent_required' as const };
         const copyIndex = await tx.issuedDocumentCopy.count({ where: { documentId } });
-        await tx.issuedDocumentCopy.create({ data: { documentId, copyIndex, organizationId, producedAt: at, producedByUserId: send.producedByUserId, channel: 'SEND', requestKey, recipient: send.recipient, consentId: covering.id } });
+        await tx.issuedDocumentCopy.create({ data: { mark: (await claimOriginal(tx, organizationId, documentId)) ? 'ORIGINAL' : null, documentId, copyIndex, organizationId, producedAt: at, producedByUserId: send.producedByUserId, channel: 'SEND', requestKey, recipient: send.recipient, consentId: covering.id } });
         return { kind: 'recorded' as const, copyIndex, consentId: covering.id, replayed: false };
       }),
     deliveryOf: async (organizationId, documentId, copyIndex) => {
@@ -3248,7 +3289,7 @@ export class PrismaLedgerStore implements LedgerStore {
         document: d,
         copies: copies.map((c) => {
           const delivery = deliveryOfCopy.get(c.copyIndex);
-          return { copyIndex: c.copyIndex, channel: c.channel, producedAt: c.producedAt, producedByUserId: c.producedByUserId, recipient: c.recipient, delivery: delivery ? { state: delivery.state, updatedAt: delivery.updatedAt } : null };
+          return { copyIndex: c.copyIndex, channel: c.channel, producedAt: c.producedAt, producedByUserId: c.producedByUserId, mark: c.mark as CopyKind | null, recipient: c.recipient, delivery: delivery ? { state: delivery.state, updatedAt: delivery.updatedAt } : null };
         }),
         allocations: allocations.map((a) => ({ amountMinor: a.amountMinor, createdAt: a.createdAt, releasedAt: a.releasedAt, paymentCreatedByUserId: a.payment.createdByUserId, paymentReversedAt: a.payment.reversedAt })),
         writeOffs: writeOffRows.flatMap((r) => writeOffOfAudit(r, d.currency as Currency) ?? []),
@@ -7559,6 +7600,8 @@ export class PrismaLedgerStore implements LedgerStore {
           const onDocuments = archivedAt ? false : (patch.onDocuments ?? current.onDocuments);
           if (isDefault && !current.isDefault) await clearPaymentAccountDefault(tx, organizationId, current.kind, at);
           if (onDocuments && !current.onDocuments) await clearPrintedAccount(tx, organizationId, id, at);
+          // MUT-2809: with the printed account gone there is nothing to show: the invoicing setup's switch reads off.
+          if (archivedAt && current.onDocuments) await tx.organization.updateMany({ where: { id: organizationId, customersPayByTransfer: true }, data: { customersPayByTransfer: false } });
           const data: Prisma.PaymentAccountUpdateManyMutationInput = { version: { increment: 1 }, updatedAt: at, archivedAt, isDefault, onDocuments, ...definedTransferFields(patch.transfer ?? {}), ...(onDocuments ? {} : PRINTED_ONLY_CLEARED) };
           if (patch.label !== undefined) data.label = patch.label;
           if (patch.issuer !== undefined) data.issuer = patch.issuer;
