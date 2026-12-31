@@ -225,10 +225,10 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
 
   const vatRate = profile.income.owedVatRateBasisPoints ?? null;
   const typedAmount = parseIncomeAmount(amount, currency);
-  const pays = useIncomePays(profile, { on: firmReceived && !chequeMode, customerId, currency, amountMinor: typedAmount.kind === 'ok' ? typedAmount.minor : 0, today });
+  const covers = useIncomePays(profile, { on: firmReceived && !chequeMode, customerId, currency, amountMinor: typedAmount.kind === 'ok' ? typedAmount.minor : 0, today });
   const settleFirm = useSettleBatch(profile.id);
-  const overPays = pays.selectedIds.size > 0 && pays.allocation.excessMinor > 0;
-  const paysError = overPays ? t('hosted.settleClient.live.over', { excess: isolateAmount(formatDecimal(minorToDecimal(pays.allocation.excessMinor, currency), currency, language)) }) : null;
+  const overPays = covers.selectedIds.size > 0 && covers.allocation.excessMinor > 0;
+  const paysError = overPays ? t('hosted.settleClient.live.over', { excess: isolateAmount(formatDecimal(minorToDecimal(covers.allocation.excessMinor, currency), currency, language)) }) : null;
   // MUT-2560: what may be the same money, asked once for these values; any change to them asks again.
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState<{ key: string; items: LookalikePayment[] } | null>(null);
@@ -275,7 +275,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
     const request: SettleBatchRequest = {
       customerId: values.customerId,
       currency: values.currency,
-      allocations: pays.allocation.allocations.map((a) => ({ receivableId: a.receivableId, amount: minorToDecimal(a.amountMinor, values.currency) })),
+      allocations: covers.allocation.allocations.map((a) => ({ receivableId: a.receivableId, amount: minorToDecimal(a.amountMinor, values.currency) })),
       paidAt: values.occurredOn,
       method: values.method,
       ...(entered.paymentAccountId ? { paymentAccountId: entered.paymentAccountId } : {}),
@@ -357,7 +357,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
       ...(privateSale ? { skipCustomer: true } : {}),
     };
     try {
-      if (firmReceived && pays.allocation.allocations.length > 0) return await saveAgainstEntries(values, body);
+      if (firmReceived && covers.allocation.allocations.length > 0) return await saveAgainstEntries(values, body);
       if (chequeMode && (drafts.length > 1 || paysId)) {
         const request = toBundleRequest(drafts, values.currency, values.customerId, values.occurredOn, paysId ? [paysId] : []);
         const idempotencyKey = attempt.keyFor(request);
@@ -674,7 +674,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
             {isMalafatMoney(profile) && <p className="form-hint">{t(kind === 'received' ? 'hosted.income.clientInMalafatReceived' : 'hosted.income.clientInMalafat')}</p>}
           </div>
           {matterFirst && matterField}
-          <IncomePays profile={profile} pays={pays} currency={currency} error={paysError} />
+          <IncomePays profile={profile} pays={covers} currency={currency} error={paysError} />
 
           {kind === 'owed' && (
             <div className="form-group">

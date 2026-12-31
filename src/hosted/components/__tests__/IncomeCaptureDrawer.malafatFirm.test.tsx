@@ -68,7 +68,7 @@ function open(props: { customer?: boolean } = {}) {
   return { onClose, user: userEvent.setup() };
 }
 
-const save = () => screen.getByRole('button', { name: 'Save' });
+const save = () => screen.getByRole('button', { name: 'Save income' });
 const posts = (sent: StubRequest[], path: string) => sent.filter((r) => r.method !== 'GET' && r.url.pathname === path);
 
 beforeEach(() => localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en'));
