@@ -1,3 +1,11 @@
+import { createHash } from 'node:crypto';
+import { rulesOf } from '../jurisdictions/index.js';
+import type { MembershipRole } from '../repositories/ports.js';
+import { canIssueOn } from '../personal-profile.js';
+import { afterIssueOf } from '../issuing/after-issue.js';
+import { copyWord } from '../issuing/pdf/labels.js';
+import type { CopyMark } from '../issuing/pdf/model.js';
+import { renderIssuedCopy } from './issued-copy.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import type { Context } from 'hono';
@@ -223,6 +231,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
         return resolved.documents.length;
       })();
       if (count === 0) throw new ApiError('VALIDATION_FAILED', 'No documents match', { reason: 'NOTHING_TO_DOWNLOAD' });
+      if (body.mark === 'CERTIFIED_COPY' && !afterIssueOf((await rulesOf(store, auth.organization.id)).country)) throw new ApiError('VALIDATION_FAILED', 'A certified copy is not available here', { reason: 'CERTIFIED_COPY_UNAVAILABLE', field: 'mark' });
       const { ticket, expiresAt } = mintTicket(
         settings.pepper,
         {
@@ -237,6 +246,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
           sid: auth.session?.id ?? null,
           gid: auth.via?.grantId ?? null,
           ...(body.ids ? { ids: [...body.ids] } : { issuedFilter: stripUndefined(body.filter!) as never }),
+          ...(body.mark ? { mark: body.mark } : {}),
         },
         now,
       );
@@ -430,6 +440,81 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
     };
   }
 
+  /**
+   * MUT-2800: the files of one selection zip, as produced copies. Someone who may issue gives an original that never went
+   * out as the original (made and kept here if it never was); everything else is a copy, certified if asked. An accountant
+   * gets copies only and leaves originals to the business. Written on the unguarded store (the stream's is read-only).
+   */
+  function selectionHandout(c: Context<AppEnv>, organization: Organization, who: { userId: string; mayIssue: boolean; mark: 'COPY' | 'CERTIFIED_COPY'; lang: 'ar' | 'en' | 'he' }) {
+    const pdf = options.issuedPdf;
+    let signing = Boolean(pdf?.sign);
+    /** Documents whose original this zip is the one carrying. */
+    const taken: string[] = [];
+    const record = async (doc: IssuedDocumentRecord) => {
+      const made = await baseStore.issuing.recordCopy(organization.id, doc.id, { producedByUserId: who.userId, channel: 'DOWNLOAD', mark: who.mark, keepOwed: !who.mayIssue }, c.get('now')());
+      return made?.copyIndex ?? null;
+    };
+    /** Rendered and signed; null once the signer has failed (an outage would stall every document). */
+    const make = async (doc: IssuedDocumentRecord, mark: CopyMark): Promise<Uint8Array | null> => {
+      if (!signing || !pdf?.sign) return null;
+      const rendered = await renderIssuedCopy(store, pdf, pdf.render, doc, mark, c.get('now')());
+      try {
+        return await pdf.sign(doc, rendered, c.get('now')(), { original: mark === 'ORIGINAL' });
+      } catch (error) {
+        signing = false;
+        pdf.signingFailed?.({ organizationId: organization.id, documentId: doc.id, error });
+        return null;
+      }
+    };
+    const file = async ({ document: doc, path }: IssuedLine): Promise<IssuedPdfFile | null> => {
+      const certified = who.mark === 'CERTIFIED_COPY' && afterIssueOf(doc.jurisdiction)?.certifiedCopy.mayProduce(doc.docType) === true;
+      const mark = certified && who.mayIssue ? 'CERTIFIED_COPY' : 'COPY';
+      // MUT-2800: where there is a choice, the file's name says which it is.
+      const named = (kind: 'ORIGINAL' | 'COPY' | 'CERTIFIED_COPY') => {
+        const rules = afterIssueOf(doc.jurisdiction);
+        return rules ? { path: path.replace(/\.pdf$/, ` - ${kind === 'CERTIFIED_COPY' ? rules.certifiedCopy.words[who.lang] : copyWord(who.lang, kind)}.pdf`) } : {};
+      };
+      const original = (bytes: Uint8Array): IssuedPdfFile => ({ bytes, print: 'original', ...named('ORIGINAL') });
+      const state = (await store.issuing.originalsOf(organization.id, [doc.id])).get(doc.id);
+      if (state && !(state.undelivered && who.mayIssue)) {
+        const bytes = await make(doc, mark);
+        if (!bytes) return null;
+        const index = await record(doc);
+        return index === null ? null : { bytes, print: 'copy', ...named(mark) };
+      }
+      if (state) {
+        const index = await record(doc);
+        if (index === null) return null;
+        if ((await store.issuing.copyMarkOf(organization.id, doc.id, index)) === 'ORIGINAL') {
+          taken.push(doc.id);
+          return original((await store.issuing.getOriginalPdf(organization.id, doc.id))!.bytes);
+        }
+        // Another download took it first.
+        const bytes = await make(doc, mark);
+        return bytes ? { bytes, print: 'copy', ...named(mark) } : null;
+      }
+      const bytes = await make(doc, who.mayIssue ? 'ORIGINAL' : mark);
+      if (!bytes) return null;
+      const index = await record(doc);
+      if (index === null) return null;
+      if (!who.mayIssue) return { bytes, print: 'copy', ...named(mark) };
+      const kept = await baseStore.issuing.keepOriginalPdf(organization.id, doc.id, { bytes, sha256: createHash('sha256').update(bytes).digest('hex'), copyIndex: index }, c.get('now')());
+      if (!kept) return null;
+      if (kept.copyIndex === index) {
+        taken.push(doc.id);
+        return original(kept.bytes);
+      }
+      const copy = await make(doc, mark);
+      return copy ? { bytes: copy, print: 'copy', ...named(mark) } : null;
+    };
+    return {
+      file,
+      broke: async () => {
+        if (taken.length > 0) await baseStore.issuing.markOriginalsUndelivered(organization.id, taken, c.get('now')());
+      },
+    };
+  }
+
   async function stream(c: Context<AppEnv>, body: { ticket: string; viewerToken?: string | undefined }): Promise<Response> {
     const now = c.get('now')();
     const claims = verifyTicket(settings.pepper, body.ticket, now);
@@ -437,7 +522,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
     if (!services.usedTickets.claim(claims.n, claims.exp, now)) throw downloadUnavailable();
     // Before any read: nothing below may write, whoever asked.
     c.set('storeGuard', periodDownloadStoreGuard(claims.kind));
-    const { organization, shareLinkId, uploadsOnlyBy, noExpenses } = await recheckAccess(claims, { store: baseStore, pepper: settings.pepper, accountantAccess: options.accountantAccess, accountantOffice: c.get('accountantOffice') ?? false, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), viewerToken: body.viewerToken ?? null, now });
+    const { organization, shareLinkId, uploadsOnlyBy, noExpenses, role } = await recheckAccess(claims, { store: baseStore, pepper: settings.pepper, accountantAccess: options.accountantAccess, accountantOffice: c.get('accountantOffice') ?? false, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), viewerToken: body.viewerToken ?? null, now });
     // MUT-1336: a selection is a person's, never a link's, and a role with no access to the profile's expenses has none.
     if (claims.type === SELECTION_TYPE && (claims.kind === 'link' || noExpenses)) throw downloadUnavailable();
     // MUT-1323: the detailed VAT report is a person's who sees all the profile's expenses, while the flag is on.
@@ -446,7 +531,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
     const release = services.slots.tryAcquire();
     if (!release) throw rateLimited(c, PERIOD_DOWNLOAD_POLICY.busyRetryAfterSeconds, 'Too many downloads on this server right now; retry shortly');
     try {
-      if (claims.type === ISSUED_SELECTION_TYPE) return await respondIssuedSelection(c, claims, organization, release);
+      if (claims.type === ISSUED_SELECTION_TYPE) return await respondIssuedSelection(c, claims, organization, role, release);
       if (claims.type === VAT_DETAILED_TYPE) return await respondVatDetailed(c, claims, organization, release);
       if (claims.type === SELECTION_TYPE) return await respondSelection(c, claims, organization, uploadsOnlyBy, release);
       return await respond(c, claims as PeriodClaims, organization, shareLinkId, release);
@@ -510,10 +595,11 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
 
   /**
    * MUT-1636: a selection of issued documents. Read again under the caller's own access (a person's, never a link's or a
-   * delegated grant's, on a profile that still issues), then streamed: the kept signed original, else a signed copy, and
-   * nothing written (the store guard). A document deleted since the mint is simply not there.
+   * delegated grant's, on a profile that still issues), then streamed. MUT-2800: each file is a produced copy, recorded
+   * like the single download's (issued-selection.ts); an original that went out is never handed out again, unless this
+   * zip breaks off, when the originals it took are owed again. A document deleted since the mint is simply not there.
    */
-  async function respondIssuedSelection(c: Context<AppEnv>, claims: TicketClaims, organization: Organization, release: () => void): Promise<Response> {
+  async function respondIssuedSelection(c: Context<AppEnv>, claims: TicketClaims, organization: Organization, role: MembershipRole | null, release: () => void): Promise<Response> {
     if (claims.kind === 'link' || claims.gid || !(await invoicingOn(baseStore, organization, c.get('invoicingForAll'), c.get('malafatFirmIssuing'))) || (!c.get('malafatFirmIssuing') && (await profileWriterOf(baseStore, organization.id)) === 'MALAFAT')) throw downloadUnavailable();
     const now = c.get('now')();
     const documents = await (async () => {
@@ -538,13 +624,21 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
     const word = { ar: 'مستندات', he: 'מסמכים', en: 'Documents' }[claims.lang];
     c.header('Content-Disposition', contentDisposition(`${word} ${todayIn(organization.timezone, now)}.zip`));
     c.header('X-Content-Type-Options', 'nosniff');
+    const handout = selectionHandout(c, organization, { userId: claims.sub, mayIssue: claims.kind === 'member' && canIssueOn(organization, claims.sub, role), mark: claims.mark ?? 'COPY', lang: claims.lang });
     const zip = issuedSelectionZip(lines, {
-      issuedPdf: issuedFiles(c, organization, lines),
+      issuedPdf: handout.file,
       onMissing: (missing) => logger.error({ requestId, organizationId: organization.id, missing }, 'documents selection: documents could not be produced'),
     });
+    const owedAgain = () => void handout.broke().catch((err: unknown) => logger.error({ err, requestId, organizationId: organization.id }, 'documents selection: originals could not be marked as not delivered'));
     const body = pullStream(zip, {
-      onError: (error) => logger.error({ err: error, requestId }, 'documents selection failed mid-stream'),
-      onCancel: () => logger.info({ requestId }, 'documents selection cancelled'),
+      onError: (error) => {
+        logger.error({ err: error, requestId }, 'documents selection failed mid-stream');
+        owedAgain();
+      },
+      onCancel: () => {
+        logger.info({ requestId }, 'documents selection cancelled');
+        owedAgain();
+      },
       onSettled: release,
     });
     c.header('Content-Type', ZIP_MIME);

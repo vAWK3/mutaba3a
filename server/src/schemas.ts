@@ -458,7 +458,7 @@ const BillingEntitlementSchema = z
     planLimit: z.boolean().optional(),
     /** MUT-2420: READ_ONLY until the owner confirms the business's billing details. On GET /v1/me; absent is false. Since 1.657.0-mut2420. */
     detailsDue: z.boolean().optional(),
-    /** MUT-2813: READ_ONLY, and whoever manages the business’s plan opens it again on brmajiyat.com. Every member gets it: show them only that it is read-only. Absent is false. Since 1.677.0-mut2813. */
+    /** MUT-2813: READ_ONLY, and whoever manages the business’s plan opens it again on brmajiyat.com. Every member gets it: show them only that it is read-only. Absent is false. Since 1.683.0-mut2813. */
     onBill: z.boolean().optional(),
   })
   .openapi('BillingEntitlement');
@@ -1879,7 +1879,7 @@ export const HostedProfileSchema = z
         planLimit: z.boolean().optional(),
         /** MUT-2420: READ_ONLY until the owner confirms the business's billing details. On GET /v1/me; absent is false. Since 1.657.0-mut2420. */
         detailsDue: z.boolean().optional(),
-        /** MUT-2813: READ_ONLY, and whoever manages the business’s plan opens it again on brmajiyat.com. Every member gets it: show them only that it is read-only. Absent is false. Since 1.677.0-mut2813. */
+        /** MUT-2813: READ_ONLY, and whoever manages the business’s plan opens it again on brmajiyat.com. Every member gets it: show them only that it is read-only. Absent is false. Since 1.683.0-mut2813. */
         onBill: z.boolean().optional(),
       })
       .nullable()
@@ -6715,6 +6715,8 @@ export const ReceiptSuggestionSchema = z
     paidWith: suggestedField(PaidWithSchema).optional().openapi({ description: 'MUT-1792: how the document says it was paid (CARD, CASH, BANK, CHEQUE), from its payments table or a card slip row. Since 1.406.0-mut1792.' }),
     cardTail: suggestedField(z.string().regex(/^\d{4}$/)).optional().openapi({ description: "MUT-1792: the card's last four digits as the payments table prints them. Never a longer number. Since 1.406.0-mut1792." }),
     paymentDate: suggestedField(IsoDateSchema).optional().openapi({ description: 'MUT-1792: the charge date from the payments table. Not the document date; a client shows it and does not file it. Since 1.406.0-mut1792.' }),
+    transfer: z.boolean().optional().openapi({ description: 'MUT-1576: read as a bank transfer confirmation: `vendorName` is the payee. Since 1.682.0-mut1576.' }),
+    transferNotSpent: z.boolean().optional().openapi({ description: 'MUT-1576: a transfer that is no spending (rejected, cancelled, future-dated or money received). Since 1.682.0-mut1576.' }),
   })
   .openapi('ReceiptSuggestion');
 
@@ -9437,6 +9439,9 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
   paymentLines: z.array(IssuedPaymentLineSchema).openapi({ description: 'MUT-1481 (ADR-534): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481.' }),
   allocationNumber: z.string().nullable(),
   allocationSource: z.enum(['API', 'MANUAL']).nullable().openapi({ description: 'MUT-711: where the allocation number came from: requested by MTB3A (API) or entered by the business (MANUAL). Null when there is none. Since 1.133.0-mut711.' }),
+  allocationNumberMissing: z.boolean().optional().openapi({ description: 'MUT-2799: on one document’s own read, present only when true: it needs an allocation number and has none. Since 1.674.0-mut2799.' }),
+  addedAllocationNumber: z.string().optional().openapi({ description: 'MUT-2799: on one document’s own read, present only when there is one: the number added after it was issued, kept on its record and not printed. Since 1.674.0-mut2799.' }),
+  originalGivenAt: z.string().datetime().optional().openapi({ description: 'MUT-2800: on one document’s own read, absent while its original has not gone out: when it did. Since 1.674.0-mut2799.' }),
   receivableId: uuid.nullable(),
   paymentId: uuid.nullable(),
   shareReceivableId: uuid.nullable().openapi({ description: 'MUT-85 (ADR-372): a lump sum’s per-entry document: the Owed whose share of paymentId it covers. Since 1.234.0-mut85.' }),
@@ -9696,6 +9701,7 @@ export const IssuedDocumentEventSchema = z
     to: z.string().nullable().openapi({ description: 'The address or number sent to (SENT, SEND_FAILED, BOUNCED); always null for an accountant.' }),
     copyIndex: z.number().int().nullable().openapi({ description: 'The copy (0 = the original) on SENT, SEND_FAILED, BOUNCED, SHARED and DOWNLOADED.' }),
     copyMark: z.enum(['ORIGINAL', 'COPY']).nullable().openapi({ description: 'MUT-1598: the mark the paper carries (ADR-261: the original, then every copy reads Copy), on the same kinds as `copyIndex`. Since 1.423.0-mut1598.' }),
+    certifiedCopy: z.boolean().openapi({ description: 'MUT-2800: that copy (`copyMark` COPY) was a certified one. Since 1.674.0-mut2799.' }),
     source: z.enum(['undo', 'payment']).nullable().openapi({ description: 'MUT-1598: WRITE_OFF_UNDONE only: undone by the person, or reopened by a payment. Since 1.423.0-mut1598.' }),
     amount: AmountSchema.nullable().openapi({ description: 'PAYMENT, PAYMENT_REVERSED, WRITTEN_OFF, WRITE_OFF_UNDONE and CREDITED, in the document\'s own currency.' }),
     number: z.number().int().nullable().openapi({ description: 'ISSUED: the document\'s number; CREDITED: the credit note\'s; PAYMENT on a payment request: the 320/400\'s; CANCELLED: the cancellation\'s.' }),
@@ -9761,7 +9767,10 @@ export const DigitalConsentsSchema = z
   .openapi('DigitalConsents');
 export const IssuedCopyRequestSchema = z
   .discriminatedUnion('channel', [
-    z.object({ channel: z.enum(['DOWNLOAD', 'EMAIL', 'SHARE', 'PRINT']) }),
+    z.object({
+      channel: z.enum(['DOWNLOAD', 'EMAIL', 'SHARE', 'PRINT']),
+      mark: z.enum(['COPY', 'CERTIFIED_COPY']).optional().openapi({ description: 'MUT-2800: what to make once the original has gone out (COPY when absent). While it has not, the original is given whatever this says. CERTIFIED_COPY where the country has one, else 422 CERTIFIED_COPY_UNAVAILABLE. The response’s X-Document-Mark says what was made. Since 1.674.0-mut2799.' }),
+    }),
     z.object({ channel: z.literal('SEND'), recipient: ConsentContactInputSchema, consent: InlineConsentSchema.optional() }),
   ])
   .openapi('IssuedCopyRequest', { description: 'MUT-1184: SEND records a copy handed to a recipient (a partner app on the owner\'s session); it needs a GIVEN consent for that contact or an inline one, else 409 DIGITAL_CONSENT_REQUIRED.' });
@@ -9839,6 +9848,7 @@ export const IssuedZipTicketRequestSchema = z
     ids: z.array(uuid).min(1).max(200).optional(),
     filter: IssuedSelectionFilterSchema.optional(),
     locale: z.enum(['ar', 'he', 'en']).optional().openapi({ description: 'The language of the file names; the caller\'s own when absent.' }),
+    mark: z.enum(['COPY', 'CERTIFIED_COPY']).optional().openapi({ description: 'MUT-2800: one choice for every document whose original already went out (COPY when absent). Since 1.674.0-mut2799.' }),
   })
   .refine((b) => (b.ids ? 1 : 0) + (b.filter ? 1 : 0) === 1, { message: 'Give ids or a filter, not both' })
   .refine((b) => !b.ids || new Set(b.ids).size === b.ids.length, { message: 'ids must not repeat' })
@@ -9846,6 +9856,67 @@ export const IssuedZipTicketRequestSchema = z
 export const IssuedZipTicketSchema = z
   .object({ ticket: z.string(), expiresAt: z.string().datetime(), count: z.number().int().openapi({ description: 'Documents the zip will hold.' }) })
   .openapi('IssuedZipTicket');
+// ---- MUT-2799, MUT-2800: before a download, and allocation numbers added after issuing ----
+export const DownloadCheckRequestSchema = z
+  .object({
+    ids: z.array(uuid).min(1).max(1000).optional(),
+    filter: IssuedSelectionFilterSchema.optional(),
+  })
+  .refine((b) => (b.ids ? 1 : 0) + (b.filter ? 1 : 0) === 1, { message: 'Give ids or a filter, not both' })
+  .refine((b) => !b.ids || new Set(b.ids).size === b.ids.length, { message: 'ids must not repeat' })
+  .openapi('DownloadCheckRequest');
+export const MissingAllocationItemSchema = z
+  .object({
+    id: uuid,
+    docType: IssuedDocTypeSchema,
+    number: z.number().int(),
+    documentDate: IsoDateSchema,
+    customerName: z.string(),
+    customerTaxId: z.string().nullable().openapi({ description: 'Null: ask for the client’s number with the allocation number.' }),
+    currency: CurrencySchema.openapi({ description: 'The currency of the three amounts: the legal one (ILS), also for a document in a foreign currency.' }),
+    net: AmountSchema,
+    vat: AmountSchema,
+    gross: AmountSchema,
+  })
+  .openapi('MissingAllocationItem');
+export const MissingAllocationsSchema = z
+  .object({
+    available: z.boolean().openapi({ description: 'False where the business’s country has no allocation numbers: show no filter, list or notice.' }),
+    items: z.array(MissingAllocationItemSchema).openapi({ description: 'Newest first.' }),
+    total: z.number().int(),
+    requestUrl: z.string().nullable().openapi({ description: 'The Tax Authority’s page for requesting a number by hand.' }),
+  })
+  .openapi('MissingAllocations');
+export const DownloadCheckSchema = z
+  .object({
+    count: z.number().int(),
+    copies: z
+      .object({
+        original: z.number().int().openapi({ description: 'Documents that go out as the original: it never went out.' }),
+        given: z.number().int().openapi({ description: 'Documents whose original already went out: these go out as the chosen copy.' }),
+        givenAt: z.string().datetime().nullable().openapi({ description: 'When the original went out, for a single document.' }),
+        choices: z.array(z.enum(['COPY', 'CERTIFIED_COPY'])).openapi({ description: 'What to ask before downloading; empty: ask nothing and download.' }),
+      })
+      .openapi('DownloadCheckCopies')
+      .nullable()
+      .openapi({ description: 'Null for someone who may not issue (an accountant): their downloads are copies, ask nothing.' }),
+    allocation: z
+      .object({ items: z.array(MissingAllocationItemSchema), total: z.number().int().openapi({ description: 'Every document of the business without a number.' }), requestUrl: z.string().nullable() })
+      .nullable()
+      .openapi({ description: 'Of the asked documents, those without an allocation number: show them before download, send or share. Null where the country has none.' }),
+  })
+  .openapi('DownloadCheck');
+export const LateAllocationRequestSchema = z
+  .object({
+    allocationNumber: z.string().max(32),
+    customerTaxId: z.string().max(32).optional().openapi({ description: 'The client’s number, when none is on record: kept on the client.' }),
+  })
+  .strict()
+  .openapi('LateAllocationRequest');
+export const LateAllocationSchema = z
+  .object({ allocationNumber: z.string(), remaining: z.number().int().openapi({ description: 'Documents of the business still without a number.' }) })
+  .openapi('LateAllocation');
+
 export const IssuingGapsSchema = z
   .object({ types: z.array(z.object({ docType: IssuedDocTypeSchema, start: z.number().int(), last: z.number().int(), missing: z.array(z.number().int()) })) })
   .openapi('IssuingGaps');

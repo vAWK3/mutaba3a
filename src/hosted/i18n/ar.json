@@ -29,6 +29,16 @@
     "loadingSlow": "ما زلنا نحمّل…"
   },
   "hosted": {
+    "copies": {
+      "lackOf": "بلا رقم تخصيص · {m} من {n}",
+      "downloadAnyway": "التنزيل على أي حال",
+      "complete": "أرقام التخصيص مكتملة",
+      "certified": "نسخة طبق الأصل",
+      "given": "سُلّم الأصل في {d}",
+      "originalN": "الأصل · {n}",
+      "givenN": "سُلّم الأصل · {n}",
+      "addNumber": "إضافة الرقم"
+    },
     "billingAddress": {
       "title": "عنوان الفوترة",
       "confirmTitle": "تأكيد بيانات الفوترة",
@@ -973,7 +983,7 @@
         "invoicing": "الفوترة",
         "employees": "الموظفون",
         "categories": "التصنيفات",
-        "accounts": "حسابات الدفع",
+        "accounts": "الحسابات والبطاقات",
         "import": "استيراد من ملف",
         "export": "تصدير",
         "firm": "الفريق"
@@ -3361,6 +3371,7 @@
       "deleted": "محذوف",
       "deleteReceipt": "حذف هذا الإيصال؟",
       "openRecord": "فتح {kind}: {vendor}، {amount}، {date}",
+      "compare": { "after": "بعد الحفظ", "deleted": "تُحذف", "keepPicture": "إبقاء الصورة", "inclVat": "شامل ضريبة {amount}", "closeReceipt": "إغلاق الإيصال" },
       "ask": { "copy": "إبقاء واحدة", "match": "إرفاق كل إيصال بمصروفه", "unfiled": "تسجيل أو إرفاق", "noreceipt": "إضافة الناقص", "profiles": "إبقاؤه في ملف واحد", "paywith": "تحديد طريقة الدفع", "detail": "تصحيح البيانات" }
     },
     "linkedDocs": {
@@ -6799,7 +6810,7 @@
         "no": "لا",
         "paymentTerms": "مدة السداد بالأيام",
         "paymentTermsInvalid": "أدخِل عدد أيام من 0 إلى 365.",
-        "bankDetails": "التفاصيل البنكية",
+        "showBankDetails": "إظهار تفاصيلي البنكية على الفاتورة",
         "footerNote": "ملاحظة التذييل",
         "offerAfterSave": "بعد حفظ دخل، اقتراح إصدار مستنده",
         "offerSendAfterIssue": "اقتراح الإرسال بالبريد بعد الإصدار",
@@ -11439,7 +11450,6 @@
       "yes": "نعم",
       "no": "لا",
       "later": "لاحقًا",
-      "group": "التحويل البنكي",
       "bank": "البنك",
       "otherBank": "بنك آخر",
       "branch": "الفرع",
@@ -11451,8 +11461,6 @@
       "printHere": "طباعته على الفواتير",
       "clearsOld": "لن يُحفظ من حساب {bank} ••{tail} إلا آخر 4 أرقام.",
       "add": "إضافة حساب",
-      "legacyRow": "من إعدادات الفواتير",
-      "legacyReview": "مراجعة",
       "saveFailed": "تعذّر الحفظ. حاول مجددًا.",
       "errors": {
         "bank": "اختر البنك",

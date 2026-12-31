@@ -347,3 +347,6 @@ export function coreLabels(language: DocumentLanguage, taxName: string): PdfLabe
 }
 
 export { DOC_TYPE_TITLES };
+
+/** MUT-2800: the word a produced file's name carries for an original or a copy; the same words the page prints. */
+export const copyWord = (language: DocumentLanguage, kind: 'ORIGINAL' | 'COPY'): string => (kind === 'ORIGINAL' ? PDF_LABELS[language].original : PDF_LABELS[language].copy);

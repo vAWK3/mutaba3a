@@ -136,6 +136,8 @@ export interface SnapReceipt {
   vatRateBasisPoints: number | null;
   /** MUT-1421: the stored kind (reader or person); null = never read. */
   documentKind: ReceiptDocumentKind | null;
+  /** MUT-1576: read as a bank transfer confirmation. */
+  transfer?: boolean;
 }
 
 export interface SnapExpense {
@@ -322,6 +324,8 @@ export interface Snapshot {
   form101Missing?: SnapForm101Missing[];
   /** MUT-1575 (R16, PAYROLL on): the live approved Salaries expenses in the window that no live payslip proves. Empty when off. */
   salaryNoPayslipIds?: ReadonlySet<string>;
+  /** MUT-1576: the expenses in a Salaries category, read only while a transfer confirmation waits. */
+  salaryExpenseIds?: ReadonlySet<string>;
   /** MUT-1795 (R17, VAT_AT_RISK_ENABLED on): the VAT at risk in the period whose return is next due. Absent or null when off. */
   vatAtRisk?: VatAtRisk | null;
   /** MUT-1804 (R13): the profile's live cheques in the window. Read whatever BOOKS_RECONCILE_ENABLED says. */

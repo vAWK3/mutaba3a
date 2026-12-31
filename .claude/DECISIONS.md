@@ -596,6 +596,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-817 | What an office has seen of a document request is kept on the request, for the whole office (MUT-2694, MUT-2696), 2026-12-31 | Built, not released. | 2026-12-31 |
 | ADR-815 | On a connected firm the connection and the person's role decide, not who owns the money (MUT-1894; amends ADR-662 d7, ADR-367, ADR-369), 2026-12-31 | Accepted (Basel, 2026-12-31). Built, behind the per-firm switch (`moneyOwnerMtb3aAt`), which stays off. Number re-checked at merge. | 2026-12-31 |
 | ADR-816 | GBP, EGP, LBP and KWD; three of them have no exchange rate (MUT-2421; narrows ADR-166), 2026-12-31 | Accepted (Basel approved MUT-2421, 2026-12-31). The handling of a missing rate is the builder's and waits for Basel. | 2026-12-31 |
+| ADR-821 | The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31 | Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31). | 2026-12-31 |
 <!-- index:end -->
 
 ---
@@ -14275,3 +14276,29 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 ## ADR-819: the books month is computed from the lists that already exist (MUT-2817, 2026-12-31)
 
 `books/months.ts` reads To review, statement reads, Needs receipt and the newest Books check run, so a step's number and its list cannot drift. A finding about a receipt to review (R3, R5) or a missing receipt (R4, R17) belongs to that step, not to Books check (`books/steps.ts`). "Changed since the check" is one indexed read of the audit log, so no write path has to remember to mark anything. New waiting shapes are behind `books=1`, so a phone in use never meets a group it does not know. Month close is every business's: `closeAvailable` no longer needs a team or an accountant.
+
+## ADR-823: What happens to a document after it is issued is a jurisdiction rule: a late allocation number and which copy goes out (MUT-2799, MUT-2800; amends ADR-261), 2026-12-31
+
+**Status:** Built, not released.
+
+**Context:** A number requested by hand after issuing had nowhere to go, an issued and signed PDF never changes, and the zip handed out the kept original again and recorded nothing.
+
+**Decision:**
+1. `JurisdictionPack.afterIssue` says which documents need a number, whether a certified copy may be given and its words. A country without it gets no list, notice, filter or choice. No client keeps a rule of its own.
+2. A late number is kept on the document's record (`issued_document_clearances`, first one stays). It is not printed and the PDF is not signed again. The PCN874 and uniform file still read the number issued with the document.
+3. There is never a second original. Every copy, each file in a zip included, is recorded. A document whose original never went out gives it first, to the business's own people; an accountant gets copies and leaves it owed.
+4. A zip that breaks off marks the originals it had taken as undelivered, and the next copy of each is the original. A single download whose response is lost is retried with the same Idempotency-Key.
+
+**Open, for the accountant:** how a late number appears on the invoice; when a certified copy may be given and what it must say. Both sit in `il/after-issue.ts`.
+## ADR-821: The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31
+
+**Status:** Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31).
+
+**Decision.**
+1. "Show my bank details on the invoice" in Style and defaults reads and saves the profile's `customersPayByTransfer`, on its own, at once. Bank accounts only.
+2. Off never removes an account's print mark: unmarking erases the full number (ADR-488 d2).
+3. Archiving the printed account turns the answer from true to false in the same write; the profile's version does not move. The full details are cleared as before, so the website's Undo sends them again from what it was showing.
+4. An unanswered profile with a printed account reads as on. The sample in the setup's preview prints the printed account unless the answer is false.
+5. The free text for bank details is gone from the website. No document has printed it since MUT-1607; its stored value is kept, and it prefills the add form of a business with no printed account.
+6. The "Bank transfer" group left Business details; "Payment accounts" is "Accounts and cards".
+
