@@ -7,6 +7,13 @@
 - Held back: the AI reader returning `orderNumber` and `paymentNumber`, until a measured run.
 - Bench: `server/scripts/bench-document-numbers.ts`, 30 invented he, ar and en samples: everything read was right; document numbers found 67% (he, en) and 80% (ar), order numbers in en 50%, the rest 100%.
 - A receipt that arrives (uploaded, shared or by email) and carries the number of a paper already on an expense is offered onto that expense, whatever the amount, currency or date (R2; suggested, never in Fix all, when the totals differ). A number the vendor prints on bills of different totals in one currency decides nothing. A credit note is never offered as another paper of a purchase. R2 and R6 say `relation: invoice_receipt` for an invoice and its receipt. Books check engine version 12.
+## 2027-01-01 - The vendor behind a card name, server and website (MUT-2768, ADR-825, contract 1.687.0-mut2768)
+- A statement row suggests the profile, with why, from the person's own history, the number in the bank's text, or the purchase already being in another profile (linked there by default, changeable before Confirm).
+- Category from the vendor's last charges in that profile; known billing names are saved as the vendor; typed names, links and renames are learned per person.
+- `suggest_profiles` uses the same rule (`reason`: also `monthly`, `card`, `same_number`).
+- Order: apply migration `20270101100000_mut2768_person_vendor_aliases` (additive), `prisma generate` for the schema, then the API, then the portal. Phone: not built here.
+- Bench: `npm run bank-text:bench` in server/, 300 invented rows.
+
 ## 2026-12-31 - The client answers an accountant's document request on the website (MUT-2690; ADR-826, API 1.686.0)
 - Why: a request could be answered on the accountant's link or the phone only.
 - Website: the request over any page (`?asked=`), the emailed code before an office's first answer, decline, read-only, and Home › Your accountant.

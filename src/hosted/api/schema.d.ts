@@ -113051,9 +113051,10 @@ export interface components {
              * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358. On an agent’s review (MUT-1391): the profile suggested when the line was sent, whichever it is.
              */
             suggestedProfileId: string | null;
+            suggestedProfile?: components["schemas"]["StatementSuggestedProfile"];
             /**
              * Format: uuid
-             * @description MUT-1391, an agent’s review only (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Absent on an uploaded statement. Since 1.553.0-mut1391.
+             * @description MUT-1391, an agent’s review (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Since 1.553.0-mut1391. On an uploaded statement, since 1.687.0-mut2768, present only on a row with no choice that is already in another profile: Confirm links it there.
              */
             profileId?: string | null;
         };
@@ -113152,6 +113153,21 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         } | null;
+        /** @description MUT-2768: `suggestedProfileId` with why. Since 1.687.0-mut2768. */
+        StatementSuggestedProfile: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description alreadyIn: the purchase is already in that profile. sameNumber: the number in the bank’s text is on a document there. monthly: the same charge each month. card: this card’s charges from this vendor. last: the vendor’s last charges.
+             * @enum {string}
+             */
+            reason: "alreadyIn" | "sameNumber" | "monthly" | "card" | "last";
+            /** @description The earlier charges behind monthly, card and last. */
+            count: number | null;
+            /** @description The number behind sameNumber. */
+            number: string | null;
+            sure: boolean;
+        };
         StatementUnreadableRow: {
             page: number;
             /** @description The row as printed, for the person to type in. */
@@ -113193,9 +113209,10 @@ export interface components {
              * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358. On an agent’s review (MUT-1391): the profile suggested when the line was sent, whichever it is.
              */
             suggestedProfileId: string | null;
+            suggestedProfile?: components["schemas"]["StatementSuggestedProfile"];
             /**
              * Format: uuid
-             * @description MUT-1391, an agent’s review only (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Absent on an uploaded statement. Since 1.553.0-mut1391.
+             * @description MUT-1391, an agent’s review (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Since 1.553.0-mut1391. On an uploaded statement, since 1.687.0-mut2768, present only on a row with no choice that is already in another profile: Confirm links it there.
              */
             profileId?: string | null;
         };

@@ -14348,3 +14348,13 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 8. **Its own job**, apart from the document requests' sweep, so neither holds up the other.
 
 **Consequences.** Test businesses only until the privacy part of MAKH-9. Nothing in the app shows the copies.
+
+## ADR-825: the vendor behind a bank card name, and whose history picks the profile (MUT-2768), 2027-01-01
+
+- **Split, never rewrite.** `vendors/bank-text.ts` reads a line into vendor, reference and processor. The row's `description` stays as printed: `rowKeyOf` is built from it.
+- **Certain names only are saved.** A public billing name (`vendors/bank-names.ts`) or the person's own name for the line replaces the bank's text on the expense; anything else keeps it.
+- **Facts, then habits.** The purchase already in a profile, or the line's number on a document there, decides alone; two facts that differ say nothing. Else the same monthly charge, the card and the last charges, and all that speak must agree.
+- **One person's history.** Only expenses they added, in profiles they write to now. Their names for vendors are keyed by the person (`person_vendor_aliases`), never `vendor_names`, which co-owners share.
+- **Already elsewhere, uploaded statements:** linked there by default only for the same vendor and in one other profile; found in two, nothing is chosen.
+- `vendorFilingsBy` stays for the inbox's matching (`unassigned/`).
+
