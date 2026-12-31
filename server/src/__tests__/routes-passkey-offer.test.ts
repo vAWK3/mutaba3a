@@ -77,9 +77,16 @@ describe('/v1/me: the passkey offer and the door', () => {
     expect((await meOf(t, await linkedPerson(t))).identity.passkeyDoor).toBe(false);
   });
 
-  it('a server with no passkey service leaves /v1/me as it was', async () => {
+  it('a server with no passkey service hides the offer for a linked account: the count is unknown', async () => {
     const t = setup(null);
     const user = await meOf(t, await linkedPerson(t));
+    expect(user.identity).toEqual({ passkeys: null, passkeyDoor: true });
+    expect(user.passkeyPrompt.due).toBe(false);
+  });
+
+  it('a server with no passkey service keeps the offer for a person with no link', async () => {
+    const t = setup(null);
+    const user = await meOf(t, await person(t.h, { flag: false }));
     expect(user.identity).toBeUndefined();
     expect(user.passkeyPrompt.due).toBe(true);
   });

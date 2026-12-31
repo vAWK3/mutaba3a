@@ -112,7 +112,8 @@ export function IdentityReturnPage() {
     queryClient.removeQueries();
     queryClient.setQueryData(ME_KEY, me);
     adoptAccountLocale(me.user.locale);
-    if (passkeySupport() && passkeyOffer.due()) return setStep({ kind: 'offer', next });
+    // MUT-2771: this account is linked, so only a Barmajiyat count known to be none may be offered one (passkeyPrompt.ts).
+    if (me.user.identity?.passkeys === 0 && passkeySupport() && passkeyOffer.due()) return setStep({ kind: 'offer', next });
     void navigate({ ...(next ? { to: safeNext(next) } : firstRunPath(me)), replace: true } as never);
   }
 

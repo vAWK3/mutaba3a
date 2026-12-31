@@ -3,6 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { emptyProfileRoutes, fail, locationOf, me, ok, renderPortal, stubApi, type Handler } from '../../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../../i18n/HostedLanguageProvider';
 import * as identityPage from '../identityPage';
+import * as webauthn from '../../../../passkeys/webauthn';
 
 /** BAR-38 (ADR-720): the sign-in door, the return from the Barmajiyat page, and the link screens. */
 
@@ -86,6 +87,39 @@ describe('the return: a linked account', () => {
     stubApi(routes());
     expect(await screen.findByText('Sign-in was cancelled.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute('href', '/sign-in');
+  });
+});
+
+describe('MUT-2771: the passkey offer after signing in', () => {
+  const signIn = async (identity?: { passkeys: number | null; passkeyDoor: boolean }) => {
+    vi.spyOn(webauthn, 'passkeySupport').mockReturnValue(true);
+    const account = me();
+    const signedIn = { ...account, user: { ...account.user, ...(identity ? { identity } : {}) } };
+    stubApi(routes({ [SIGN_IN]: () => ok({ state: 'signed_in', me: signedIn }), 'GET /v1/me': () => ok(signedIn) }));
+    return renderPortal(arrive());
+  };
+  const offer = () => screen.queryByRole('button', { name: 'Add a passkey' });
+
+  it('offers one to an identity with none', async () => {
+    await signIn({ passkeys: 0, passkeyDoor: true });
+    expect(await screen.findByRole('button', { name: 'Add a passkey' })).toBeInTheDocument();
+  });
+
+  it('keeps the limit: nothing once it was taken, though the identity still counts none', async () => {
+    identityPage.passkeyOffer.done();
+    const { router } = await signIn({ passkeys: 0, passkeyDoor: true });
+    await waitFor(() => expect(locationOf(router)).not.toMatch(/^\/identity/));
+    expect(offer()).toBeNull();
+  });
+
+  it.each([
+    ['an identity with a passkey, on a fresh browser', { passkeys: 1, passkeyDoor: true }],
+    ['an unknown count', { passkeys: null, passkeyDoor: true }],
+    ['no identity in the answer', undefined],
+  ])('offers nothing for %s', async (_case, identity) => {
+    const { router } = await signIn(identity);
+    await waitFor(() => expect(locationOf(router)).not.toMatch(/^\/identity/));
+    expect(offer()).toBeNull();
   });
 });
 

@@ -730,11 +730,10 @@ const buildMeBase = (c: Context<AppEnv>, store: LedgerStore, user: UserRecord, t
  */
 type MeBody = Awaited<ReturnType<typeof buildMeBase>>;
 export async function withIdentity(c: Context<AppEnv>, store: LedgerStore, user: UserRecord, me: MeBody): Promise<MeBody> {
-  const service = c.get('passkeyService');
-  if (!service) return me;
   const link = await store.barmajiyatIdentities.findByUser(user.id);
   if (!link) return me;
-  const [passkeys, passkeyDoor] = await Promise.all([service.count(link.uid), service.door()]);
+  const service = c.get('passkeyService');
+  const [passkeys, passkeyDoor] = service ? await Promise.all([service.count(link.uid), service.door()]) : [null, true];
   const suppressed = passkeys === null || passkeys > 0;
   const { passkeyPrompt } = me.user;
   return { ...me, user: { ...me.user, ...(passkeyPrompt && suppressed ? { passkeyPrompt: { ...passkeyPrompt, due: false } } : {}), identity: { passkeys, passkeyDoor } } } as MeBody;
