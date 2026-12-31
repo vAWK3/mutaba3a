@@ -11,8 +11,8 @@ import { stubTurnstile } from '../../support/turnstile';
  */
 const PASSWORD = 'Qa-outside-israel-2026!';
 const ISRAELI_WORDING = /tax invoice|allocation number|dealer|shekel|₪/i;
-/** Home's suggestion of the Israeli layer: clients without a tax number. */
-const NO_TAX_NUMBER = 'Clients without a tax number';
+/** Home's suggestion of the Israeli layer, in either wording: "tax ID" in Israel, "tax number" in the words outside it. */
+const NO_TAX_NUMBER = /without a tax (ID|number)/i;
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
 
 interface Owner {
