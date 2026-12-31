@@ -276,7 +276,7 @@ function Documents({ profile, request, answers, writable, online, onRefetch }: D
               <b>{title(doc)}</b>
               {tag(doc)}
             </div>
-            <DocNotes doc={doc} note={answers.notes.get(doc.id)} />
+            {open && <DocNotes doc={doc} note={answers.notes.get(doc.id)} />}
             {action(doc, false)}
           </section>
         ))
@@ -293,8 +293,9 @@ function Documents({ profile, request, answers, writable, online, onRefetch }: D
           {current && (
             <div className="hp-asked-pane" key={current.id}>
               <b>{title(current)}</b>
-              <DocNotes doc={current} note={answers.notes.get(current.id)} />
-              {action(current, true)}
+              {open && <DocNotes doc={current} note={answers.notes.get(current.id)} />}
+              {/* Nothing to do with it: where it stands, as the drawing has it. */}
+              {action(current, true) ?? tag(current)}
             </div>
           )}
         </div>
