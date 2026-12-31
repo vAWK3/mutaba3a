@@ -8632,6 +8632,9 @@ export class MemoryLedgerStore implements LedgerStore {
       this.assertTransferChecks(a.kind, details, onDocuments, archivedAt, a.tail);
       if (isDefault && !a.isDefault) this.clearAccountDefault(organizationId, a.kind, at);
       if (onDocuments && !a.onDocuments) this.clearPrintedAccount(organizationId, a.id, at);
+      // MUT-2809: with the printed account gone there is nothing to show: the invoicing setup's switch reads off.
+      const org = this.orgs.get(organizationId);
+      if (archivedAt && a.onDocuments && org?.customersPayByTransfer === true) org.customersPayByTransfer = false;
       if (patch.label !== undefined) a.label = patch.label;
       if (patch.issuer) {
         if (a.kind !== 'CARD') throw new StateConflict('payment_accounts', 'issuer belongs to a card');

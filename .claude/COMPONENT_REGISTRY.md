@@ -3285,4 +3285,7 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 
 ## Allocation numbers and the copy choice (MUT-2799, MUT-2800)
 - `data/useDownloadFlow`: what stands between Download or Send and the thing itself (the choice, then the documents without a number). `CopyChoiceMenu` draws the choice; `allocation/AllocationNoticeDrawer`, `allocation/AllocationDrawer` and `allocation/AllocationNumberForm` draw the rest. Used by Income, the documents table and the document page.
+## MUT-2809: bank details in the invoicing setup
+- `pages/invoicing/BankDetailsSwitch`: the switch and the bank accounts under it.
+- `components/TransferAccountForm` (`AccountForm`, `prefillOf`): add, mark as printed or edit the printed account. Replaces `TransferGroup`.
 

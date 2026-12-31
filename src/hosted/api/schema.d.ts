@@ -26635,7 +26635,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a card or bank account (archives it)
-         * @description It leaves the picker and stops being the default; expenses, payments and statements that name it keep reading it. 204 again for one already archived. Owners and bookkeepers add, change and remove accounts; accountants and firm submitters read them (403 ROLE_NOT_PERMITTED or READ_ONLY_PROFILE on a write). MUT-1606 (ADR-488, BUSINESS_DETAILS): only owners and co-owners write the transfer details and the print mark, or remove the printed account (403 ROLE_NOT_PERMITTED { action: paymentAccounts.transferDetails }); owners, co-owners and bookkeepers read the full details, accountants and submitters `bankName` and `onDocuments` only. While BUSINESS_DETAILS is off those fields are absent and refused (422 FEATURE_OFF).
+         * @description It leaves the picker and stops being the default; expenses, payments and statements that name it keep reading it. 204 again for one already archived. MUT-2809: archiving the account printed on invoices also turns the business’s `customersPayByTransfer` from true to false (by DELETE or PATCH; since 1.676.0-mut2809). Owners and bookkeepers add, change and remove accounts; accountants and firm submitters read them (403 ROLE_NOT_PERMITTED or READ_ONLY_PROFILE on a write). MUT-1606 (ADR-488, BUSINESS_DETAILS): only owners and co-owners write the transfer details and the print mark, or remove the printed account (403 ROLE_NOT_PERMITTED { action: paymentAccounts.transferDetails }); owners, co-owners and bookkeepers read the full details, accountants and submitters `bankName` and `onDocuments` only. While BUSINESS_DETAILS is off those fields are absent and refused (422 FEATURE_OFF).
          */
         delete: {
             parameters: {
@@ -32316,7 +32316,7 @@ export interface paths {
         put?: never;
         /**
          * The PDF a sample document prints like with these unsaved letterhead choices
-         * @description MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile's saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615. MUT-2106: in the posted `pageLayout` (unsaved; null = the style’s own; absent = the saved one); `X-Page-Count` is its page count.
+         * @description MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile's saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615. MUT-2106: in the posted `pageLayout` (unsaved; null = the style’s own; absent = the saved one); `X-Page-Count` is its page count. MUT-2809: a tax invoice or payment request sample prints the printed bank account unless `customersPayByTransfer` is false (since 1.676.0-mut2809).
          */
         post: {
             parameters: {

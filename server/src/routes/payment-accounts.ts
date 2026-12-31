@@ -172,7 +172,7 @@ export function paymentAccountRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/payment-accounts/{paymentAccountId}',
       tags: ['Expenses'],
       summary: 'Remove a card or bank account (archives it)',
-      description: `It leaves the picker and stops being the default; expenses, payments and statements that name it keep reading it. 204 again for one already archived. ${WHO}`,
+      description: `It leaves the picker and stops being the default; expenses, payments and statements that name it keep reading it. 204 again for one already archived. MUT-2809: archiving the account printed on invoices also turns the business’s \`customersPayByTransfer\` from true to false (by DELETE or PATCH; since 1.676.0-mut2809). ${WHO}`,
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write')] as const,
       request: { params: PaymentAccountIdParamSchema },

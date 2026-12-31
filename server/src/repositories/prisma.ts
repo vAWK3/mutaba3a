@@ -7585,6 +7585,8 @@ export class PrismaLedgerStore implements LedgerStore {
           const onDocuments = archivedAt ? false : (patch.onDocuments ?? current.onDocuments);
           if (isDefault && !current.isDefault) await clearPaymentAccountDefault(tx, organizationId, current.kind, at);
           if (onDocuments && !current.onDocuments) await clearPrintedAccount(tx, organizationId, id, at);
+          // MUT-2809: with the printed account gone there is nothing to show: the invoicing setup's switch reads off.
+          if (archivedAt && current.onDocuments) await tx.organization.updateMany({ where: { id: organizationId, customersPayByTransfer: true }, data: { customersPayByTransfer: false } });
           const data: Prisma.PaymentAccountUpdateManyMutationInput = { version: { increment: 1 }, updatedAt: at, archivedAt, isDefault, onDocuments, ...definedTransferFields(patch.transfer ?? {}), ...(onDocuments ? {} : PRINTED_ONLY_CLEARED) };
           if (patch.label !== undefined) data.label = patch.label;
           if (patch.issuer !== undefined) data.issuer = patch.issuer;
