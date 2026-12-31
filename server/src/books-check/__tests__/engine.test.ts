@@ -317,3 +317,20 @@ describe('MUT-1060 performance (plan D17)', () => {
     expect(findings.length).toBeGreaterThan(0);
   });
 });
+
+describe('MUT-1576: a salary transfer is offered its salary expense', () => {
+  const transfer = receipt({ id: 't', transfer: true, currency: 'ILS', date: '2026-12-09', totalMinor: 900_000n, vendorName: 'Reem Haddad' });
+  const salary = expense({ id: 's', occurredOn: '2026-11-30', amountMinor: 900_000n, vendor: null });
+  const run = (expenses: (typeof salary)[], salaries: string[]) =>
+    by(runBooksCheck(snapshot({ receipts: [transfer], expenses, salaryExpenseIds: new Set(salaries) })).findings, 'R5').map((f) => [f.confidence, f.actionArgs.expenseId]);
+
+  it('asks about the one salary of that amount, never as sure', () => {
+    expect(run([salary], ['s'])).toEqual([['SUGGESTED', 's']]);
+  });
+
+  it('asks nothing for two, for another category, or for a month too early', () => {
+    expect(run([salary, { ...salary, id: 's2' }], ['s', 's2'])).toEqual([]);
+    expect(run([salary], [])).toEqual([]);
+    expect(run([{ ...salary, occurredOn: '2026-10-31' }], ['s'])).toEqual([]);
+  });
+});

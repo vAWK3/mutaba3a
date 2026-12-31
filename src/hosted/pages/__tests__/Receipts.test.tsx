@@ -206,6 +206,12 @@ const suggested = {
 };
 
 describe('the review page (AC3, D7, D8)', () => {
+  it('calls the name Payee on a bank transfer confirmation (MUT-1576)', async () => {
+    portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { suggested: { ...suggested, transfer: true } })] });
+    expect(await screen.findByLabelText('Payee')).toHaveValue('Shufersal');
+    expect(screen.queryByLabelText('Supplier')).toBeNull();
+  });
+
   it('prefills from the suggestion and marks each filled field', async () => {
     portal(`${BASE}/${R1}`, { receipts: [receipt(R1, { suggested })] });
     const amount = await screen.findByLabelText(/Amount/);

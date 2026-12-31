@@ -74,6 +74,8 @@ const ClaimsSchema = z.object({
   filter: SelectionFilterSchema.optional(),
   /** MUT-1636: an `issued-selection` ticket names its documents by id (the `ids` above) or by this filter, never both. */
   issuedFilter: IssuedFilterSchema.optional(),
+  /** MUT-2800: an `issued-selection` ticket's one choice for every document whose original already went out. */
+  mark: z.enum(['COPY', 'CERTIFIED_COPY']).optional(),
   /** MUT-1323: a `vat-detailed` ticket's VAT period key (`2026-B5`); its `from`/`to` are the period's first and last days. */
   vatPeriod: z.string().regex(/^\d{4}-(?:M(?:[1-9]|1[0-2])|B[1-6]|Y)$/).optional(),
 });

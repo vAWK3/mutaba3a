@@ -63,7 +63,8 @@ async function zip(h: DownloadHarness, w: Issuing, body: Record<string, unknown>
 }
 
 describe('MUT-1636: a zip of chosen issued documents', () => {
-  it('holds each document as "<type> <number>.pdf" at the top: the kept original, else a signed copy, with no index and nothing written', async () => {
+  // MUT-2800: every file is a recorded copy, the first of each its original, and the name says which it is.
+  it('holds each document at the top: the kept original to whoever never had it, the original first where none was made', async () => {
     const h = harness();
     const w = await issuingProfile(h);
     const first = await issue(h, w);
@@ -71,20 +72,21 @@ describe('MUT-1636: a zip of chosen issued documents', () => {
     const receipt = await issue(h, w, { docType: 'RECEIPT', documentDate: '2026-11-06', payment: { method: 'CASH', receivedOn: '2026-11-06' } });
     const original = await produce(h, w, first.id);
     const files = await zip(h, w, { ids: [first.id, second.id, receipt.id], locale: 'en' });
-    expect(Object.keys(files).sort()).toEqual(['Receipt 1.pdf', 'Tax invoice 1.pdf', 'Tax invoice 2.pdf']);
-    expect(Buffer.compare(Buffer.from(files['Tax invoice 1.pdf']!), Buffer.from(original))).toBe(0);
-    expect(checkSignedPdf(files['Tax invoice 2.pdf']!).problems).toEqual([]);
-    expect(await textOf(files['Tax invoice 2.pdf']!)).toContain('העתק');
-    // No copy was counted and no original made: the first produced copy of the second is still its original.
-    expect(await h.store.issuing.getOriginalPdf(w.profileId, second.id)).toBeNull();
-    expect(await textOf(await produce(h, w, second.id))).toContain('מקור');
+    expect(Object.keys(files).sort()).toEqual(['Receipt 1 - Original.pdf', 'Tax invoice 1 - Copy.pdf', 'Tax invoice 2 - Original.pdf']);
+    // Never a second original of the first.
+    expect(Buffer.compare(Buffer.from(files['Tax invoice 1 - Copy.pdf']!), Buffer.from(original))).not.toBe(0);
+    expect(await textOf(files['Tax invoice 1 - Copy.pdf']!)).toContain('העתק');
+    expect(checkSignedPdf(files['Tax invoice 2 - Original.pdf']!).problems).toEqual([]);
+    expect(await textOf(files['Tax invoice 2 - Original.pdf']!)).toContain('מקור');
+    expect(await h.store.issuing.getOriginalPdf(w.profileId, second.id)).not.toBeNull();
+    expect(await textOf(await produce(h, w, second.id))).toContain('העתק');
   });
 
   it('names the files in the chosen language, and by the list\'s filter', async () => {
     const h = harness();
     const w = await issuingProfile(h);
     await issue(h, w);
-    expect(Object.keys(await zip(h, w, { filter: { state: 'unpaid' }, locale: 'ar' }))).toEqual(['فاتورة ضريبية 1.pdf']);
+    expect(Object.keys(await zip(h, w, { filter: { state: 'unpaid' }, locale: 'ar' }))).toEqual(['فاتورة ضريبية 1 - أصل.pdf']);
   }, 30_000);
 
   it('refuses an unknown id (404), nothing matching, more than 200 ids (422) and a filter over 200 (422 TOO_MANY with the count)', async () => {

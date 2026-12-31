@@ -7519,3 +7519,8 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 ## MUT-2421: GBP, EGP, LBP, KWD (ADR-816)
 
 `server/src/__tests__/currencies-mut2421.test.ts` and `currencies-mut2421-routes.test.ts` (switch on), `currencies-mut2421-blend.test.ts` (blended rates, recorded answers), `currencies-mut2421-off.test.ts` (switch off: refusals, lists, readers as before; the older suites run unchanged), `src/hosted/format/__tests__/currencies-mut2421.test.ts` (pickers, decimals, billions, typed amounts). Not covered: the phone, recorded flows.
+
+## MUT-2809: bank details switch (ADR-821)
+- Server: routes-issuing-transfer (archive turns the answer off, off keeps the mark, another business gets 404), routes-issuing-letterhead-preview (the sample prints the account only while on); roles in routes-payment-accounts.
+- Web: BankDetailsSwitch, EntityHomes (mark and Undo); QA flow portal.invoicing.bank-details-switch.
+

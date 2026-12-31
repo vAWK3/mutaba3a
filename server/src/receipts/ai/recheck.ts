@@ -24,7 +24,8 @@ const AI_FIELDS: ReadonlySet<SuggestionField> = new Set(['date', 'totalMinor', '
 
 /** Any of date, total or vendor absent. */
 export function missesFillField(suggestion: ReceiptSuggestion | null | undefined): boolean {
-  return AI_FILL_FIELDS.some((field) => !suggestion?.[field]);
+  // MUT-1576: a transfer that is no spending is left as it is.
+  return !suggestion?.transferNotSpent && AI_FILL_FIELDS.some((field) => !suggestion?.[field]);
 }
 
 /** OCR's own total, read under `threshold`: worth a second read. A total from a QR, a PDF's text or a vendor is not. */

@@ -1,4 +1,7 @@
 import { useCallback, useState } from 'react';
+import { useLanguage } from '../../../lib/i18n/core';
+import { usePaymentAccounts } from '../../data/paymentAccountQueries';
+import { answerOf, bankLabel, isPrinted, showsBankDetails, transferAccountsOf } from '../../data/transferRules';
 import { Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { useT } from '../../../lib/i18n/core';
@@ -141,7 +144,7 @@ function Intro({ profile }: { profile: HostedProfile }) {
 
 const doneSteps = (setup: IssuingSetup): Set<SetupStep> => new Set(SETUP_STEPS.filter((step) => setup.steps[step] === 'done'));
 
-function paperOf(issuer: IssuerDetails | null, logoUrl: string | null, nextNumber: number, detailsOn: boolean): PaperModel {
+function paperOf(issuer: IssuerDetails | null, logoUrl: string | null, nextNumber: number, bankDetails: string): PaperModel {
   return {
     legalName: issuer?.legalName ?? '',
     vatId: issuer?.vatId ?? '',
@@ -153,8 +156,8 @@ function paperOf(issuer: IssuerDetails | null, logoUrl: string | null, nextNumbe
     style: (issuer?.documentStyle ?? 'PROFESSIONAL') as PaperModel['style'],
     ink: (issuer?.ink ?? DEFAULT_INK) as PaperModel['ink'],
     language: (issuer?.defaultLanguage ?? 'he') as PaperModel['language'],
-    // MUT-1580: with the business's details on, the preview prints no bank line (the transfer block is per document).
-    bankDetails: detailsOn ? '' : (issuer?.bankDetails ?? ''),
+    // MUT-2809: the printed account while the switch is on; the old free text prints on nothing.
+    bankDetails,
     footerNote: issuer?.footerNote ?? '',
     logoUrl,
     nextNumber,
@@ -174,7 +177,11 @@ function Workspace({ profile, setup, issuer, owner, initialStep, onFinished }: {
   // What the open step's form holds, over what is saved: the letterhead follows the typing (AC3).
   const [draft, setDraft] = useState<Partial<PaperModel>>({});
   const nextNumber = counters.data?.counters.find((c) => c.docType === 'TAX_INVOICE')?.next ?? 1;
-  const model = { ...paperOf(issuer, logoUrl, nextNumber, businessDetailsOn(useMeOrNull())), ...draft, logoUrl, statutory: offers(profile, 'STATUTORY_VAT') };
+  const printed = transferAccountsOf(usePaymentAccounts(profile.id).data).find(isPrinted) ?? null;
+  const bankShown = businessDetailsOn(useMeOrNull()) && showsBankDetails(answerOf(profile), printed !== null) ? printed : null;
+  const { language: uiLanguage } = useLanguage();
+  const bankLine = bankShown ? [bankLabel(bankShown, uiLanguage), bankShown.branchCode, bankShown.accountNumber].filter(Boolean).join(' · ') : '';
+  const model = { ...paperOf(issuer, logoUrl, nextNumber, bankLine), ...draft, logoUrl, statutory: offers(profile, 'STATUTORY_VAT') };
 
   const go = (step: SetupStep) => {
     setDraft({});
@@ -218,7 +225,7 @@ function Workspace({ profile, setup, issuer, owner, initialStep, onFinished }: {
 
   return (
     <div className={showPdf ? 'hp-setup-columns hp-setup-columns--look' : 'hp-setup-columns'}>
-      {showPdf ? <LetterheadPreview profileId={profile.id} choice={choice} imagesKey={imagesKey} /> : <Letterhead model={model} current={current} done={done} steps={steps} onPick={go} identityOn={setup.identity !== undefined} />}
+      {showPdf ? <LetterheadPreview profileId={profile.id} choice={choice} imagesKey={`${imagesKey}-${bankShown ? `${bankShown.id}.${bankShown.version}` : ''}`} /> : <Letterhead model={model} current={current} done={done} steps={steps} onPick={go} identityOn={setup.identity !== undefined} />}
       <section className="hp-setup-panel" aria-labelledby="hp-setup-step-title">
         <p className="hp-setup-progress" role="status" data-testid="setup-progress">
           {t('hosted.invoicing.progress', { done: String(done.size) })}
@@ -236,7 +243,7 @@ function Workspace({ profile, setup, issuer, owner, initialStep, onFinished }: {
         ) : current === 'logo' ? (
           <LogoStep {...stepProps} hasLogo={setup.hasLogo} />
         ) : current === 'defaults' ? (
-          <DefaultsStep {...stepProps} issuer={issuer} jurisdiction={profile.jurisdiction} hasSignature={setup.hasSignature} hasStamp={setup.hasStamp} imagesKey={imagesKey} onImagesChanged={bumpImages} />
+          <DefaultsStep {...stepProps} profile={profile} issuer={issuer} jurisdiction={profile.jurisdiction} hasSignature={setup.hasSignature} hasStamp={setup.hasStamp} imagesKey={imagesKey} onImagesChanged={bumpImages} />
         ) : current === 'numbering' ? (
           <NumberingStep {...stepProps} answered={setup.steps.numbering === 'done'} counters={counters.data} jurisdiction={profile.jurisdiction} />
         ) : (

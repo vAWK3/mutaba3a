@@ -1,6 +1,7 @@
 import { ISSUED_DOC_TYPES, type DealerType, type IssuedDocType } from '../issuing/types.js';
 import type { BusinessType } from '../tax-identity/business-type.js';
 import type { IssuerDetailsRecord } from '../repositories/ports.js';
+import type { AfterIssueRules } from './il/after-issue.js';
 import type { aboveAllocationThreshold, allocationNumberRequired, normalizeAllocationNumber } from './il/allocation-number.js';
 import type * as TaxAuthorityService from './il/tax-authority/service.js';
 import type { defaultVatPeriodKind, latestEndedVatPeriod, vatFilingDueDate, vatPeriodFromKey } from './il/vat-periods.js';
@@ -149,6 +150,8 @@ export interface JurisdictionPack {
    * refusal. Absent where the country has no such law (no warning).
    */
   readonly cashLimits?: CashLimits;
+  /** MUT-2799, MUT-2800: what an issued document may still need or give afterwards (Israel: a late allocation number, a certified copy). Absent where the country has neither. */
+  readonly afterIssue?: AfterIssueRules;
   /** MUT-2057: why a bank returns a cheque in this country (Israel: Bank of Israel appendix 305 section A). Absent where there is no list: a reason is then free text only. */
   readonly chequeReturnReasons?: ChequeReturnReasonList;
   /** The file the authority takes on request (Israel: the uniform file, מבנה אחיד 1.31). Absent where there is none. */

@@ -2,6 +2,10 @@
 - Changed: with `portal_nav` on and a server that answers `GET /v1/books/months`, a Books place lists the months, oldest open first, with what is left in each. A month shows To review, Statements, Needs receipt, Books check and Month close in order; the filing day, hand to the accountant and Download stand under them. Closing names what is left and, on the first close, that earlier months close too; reopening is here. Waiting for you puts the book sections together under "Books" (`?books=1`), Home names the oldest month to finish, and the check starts by itself when something changed. In the books, Books check leaves out what another step counts (R3/R5, R4/R17) and reads 12 months with no period control. An older server keeps the pages as they were.
 - Files: src/hosted/{pages/books,data/booksMonths.ts,pages/members/ReopenMonthForm.tsx,pages/home/BooksMonthGroup.tsx}, shell, router, pages/{waiting,review,statements,check,home}, api/client.ts, i18n; qa portal/books.
 
+## 2026-12-31 - Allocation numbers added after issuing; Original, Copy or Certified copy on a download (MUT-2799, MUT-2800, ADR-823)
+- Why: a number requested by hand had nowhere to be kept, nothing said which documents lacked one, and the zip handed the same kept original to every download without recording it.
+- Changed: `GET /v1/issued-documents/without-allocation`, `POST /v1/issued-documents/download-check`, `POST /v1/issued-documents/{id}/allocation-number`; `mark` on the copy and zip requests; every zip file is a recorded copy and there is never a second original; a zip that breaks off owes its originals again. Portal: Income filter and list, Add number, the notice before Download and Send, the choice on Download. Rules in `server/src/jurisdictions/il/after-issue.ts`. Contract 1.674.0-mut2799.
+- Order: apply migration `20261231200000_mut2800_certified_copies` (additive) and deploy the API before the portal. Phone: MUT-2801.
 ## 2026-12-31 - Books check: choose what to keep, side by side, website (MUT-2819, ADR-818)
 - Changed: an expense and its receipt, two expenses that look the same, and two documents of one payment open side by side: the pictures, one choice for each detail that differs, the expense's note, and "After saving". One save, one Undo. Three documents or more, and an older server, keep the pane as it was.
 - An amount from a statement, a closed month and an expense a bill payment posted are shown and locked.
@@ -33,6 +37,10 @@
 - Added (server, 1.675.0-mut2793, additive): POST /v1/income-invoices/daily-totals/{receivableId}/undo (all or nothing; a repeat writes nothing; ENTRY_CHANGED, INVOICED, PERIOD_CLOSED); To review's invoice copies carry `paper` (type, number) and walk-in receipts `dayTotal` (day, VAT rate, total, ids); the Income list's `external.papers` when more than one. Counts still count papers.
 - Added (portal): one row per day (per VAT rate) with one Confirm, Leave out, Undo; papers named by type and number; Income says "Daily total · n".
 - Phone: later, separately.
+## 2026-12-31 - A bank transfer confirmation is read as who was paid, how much and when (MUT-1576)
+- Added (server, 1.682.0-mut1576, additive): `receipts/extract/transfer.ts` (he/ar/en); `suggested.transfer`; a transfer keeps no account, ID or document number and takes no layout fingerprint; rejected, cancelled, future-dated and money received fill no payee or amount, and the AI fills no payee, amount or date on them (`suggested.transferNotSpent`, no paid call). Books check R5 offers the one Salaries expense of that amount from that month or the one before.
+- Portal: the review says Payee instead of Supplier.
+- Not done: the phone's label; the reference number (waits for MUT-2764); no receipt bench run.
 
 ## 2026-12-31 - Tax withheld at source on a payment already recorded: server (MUT-2763, API 1.669.0)
 - Why: a payment recorded at what reached the bank could not be told afterwards that part of it was withheld.
@@ -41,6 +49,12 @@
 - A corrected payment a person recorded keeps its files and the regular month it answers.
 - Nothing was being lost live: the live correct route takes only payments a connected app sent, and those carry no withholding.
 - Not built: the portal screens (Basel's pick: inbox mut-2763-1231194709). No migration. Files: server/src/{payments/correct,routes/payments,schemas,repositories/memory,repositories/prisma}.ts, __tests__/routes-withholding.test.ts.
+
+## 2026-12-31 - Bank details on invoices: one switch in the invoicing setup (MUT-2809; ADR-821, API 1.676.0)
+- Why: the account invoices print was chosen in Business details, which a business looking for it in the invoicing setup did not find.
+- Changed (API, additive behaviour): archiving the printed account also turns `customersPayByTransfer` off; the letterhead preview's tax invoice and payment request samples print the printed account.
+- Website: the switch and the accounts in Style and defaults; "Bank transfer" left Business details; the free text bank box is gone; "Payment accounts" is "Accounts and cards", with the print mark and Undo after Archive.
+- No migration, no new switch. Issued documents do not change.
 
 ## 2026-12-31 - One country for a business in every app, and corrections to the connected firm (MUT-2438, MUT-2684, MUT-2560, MAL-1439, MAL-1837, MAL-1840; ADR-815 d4, d10, d11, API 1.668.0)
 - Why: each partner app guessed the business's country; Malafat could not tell a line's own due date from its terms, who the person behind a token is, or whether the bank account is printed.

@@ -64,7 +64,7 @@ export interface HistoryRow {
   by: string;
 }
 
-const paperMark = (t: Translate, e: IssuedDocumentEvent) => (e.copyMark === null ? '' : ` · ${t(e.copyMark === 'ORIGINAL' ? 'hosted.issue.history.mark.original' : 'hosted.issue.history.mark.copy')}`);
+const paperMark = (t: Translate, e: IssuedDocumentEvent) => (e.copyMark === null ? '' : ` · ${t(e.certifiedCopy ? 'hosted.copies.certified' : e.copyMark === 'ORIGINAL' ? 'hosted.issue.history.mark.original' : 'hosted.issue.history.mark.copy')}`);
 
 function textOf(t: Translate, e: IssuedDocumentEvent, currency: Currency, language: Language): string {
   const k = (key: string, vars?: Record<string, string>) => t(`hosted.issue.history.ev.${key}`, vars);
