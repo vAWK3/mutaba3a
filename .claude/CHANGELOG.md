@@ -3,6 +3,11 @@
 - Changed (QA only): `BARMAJIYAT_REQUIRED` is off in `selfservice-live.mjs` and `billing-live.mjs` unless `QA_BARMAJIYAT_REQUIRED=true` (with `IDENTITY_PROJECT_ID`); the door stays covered by `portal/barmajiyat-door.spec.ts` and the server tests. webmail-starter expects Starter, free, with no trial, price or card, and Billing opening from Plan.
 - Files: qa/support/{selfservice,billing}-live.mjs, qa/specs/portal-selfservice/signup.spec.ts, qa/features/portal-selfservice/signup.yaml.
 
+## 2026-12-31 - No passkey offer after a Barmajiyat sign-in when the identity has one, or nobody can say (MUT-2771)
+- Why: `/identity/return` offered "Add a passkey" from the browser's own counter alone, so a fresh browser offered one to someone whose Barmajiyat identity already had it.
+- Changed: the offer also needs `me.user.identity.passkeys === 0`. A server with no passkey service now says `identity { passkeys: null, passkeyDoor: true }` for a linked account and turns `passkeyPrompt.due` off, as BAR-77 decided. No contract or migration change.
+- Files: src/hosted/pages/auth/identity/IdentityReturnPage.tsx, server/src/routes/me.ts; their tests.
+
 ## 2026-12-31 - Ready for CORE_INVOICING: no tax number suggestion outside Israel, and QA with the switch on (MUT-2754, MUT-2743)
 - Why: Basel turns CORE_INVOICING on in production on 1 January 2027; "Clients without a tax number" belongs to Israel's layer, and the QA flows must not fail on the new billing address.
 - Changed: Home's suggestion, in the portal and in `GET /v1/profiles/{id}/home` (so the phone too), shows only where the country has registration numbers (`REGISTRATION_NUMBERS`): Israel and an unconfirmed business. The switch is not turned on here.
