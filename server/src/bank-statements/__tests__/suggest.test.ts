@@ -218,3 +218,25 @@ describe('a To-review receipt is the same purchase (MUT-1831)', () => {
     expect(only(reading([back]), context({ candidates: [receipt({ id: 'r1' })] })).suggestion.choice).toBe('INCOME');
   });
 });
+
+describe('a line that came with its receipt (MUT-2764)', () => {
+  const invoice = (value: string, sure = true) => ({ kind: 'INVOICE' as const, value, sure });
+  const row = tx({ description: 'SUN BAKERY HAIFA', amountMinor: '-5000' });
+  const run = (mine: ReturnType<typeof invoice>[], theirs: ReturnType<typeof invoice>[], over: Partial<SuggestCandidate> = {}) =>
+    only(reading([row]), context({ rowNumbers: new Map([[row.rowKey, mine]]), candidates: [expense({ id: 'e1', numbers: theirs, ...over })] }));
+
+  it('links the entry with the same number whatever its amount, and says which number', () => {
+    const result = run([invoice('47820')], [invoice('INV-47820')], { amountMinor: 7400n, currency: 'USD' });
+    expect(result.suggestion).toMatchObject({ choice: 'LINK', link: { kind: 'expense', id: 'e1' } });
+    expect(result.matches).toMatchObject([{ sameNumber: { kind: 'INVOICE', value: '47820' } }]);
+  });
+
+  it('does not link two numbers that differ', () => {
+    expect(run([invoice('47820')], [invoice('47821')]).suggestion.choice).toBe('EXPENSE');
+  });
+
+  it('decides nothing by a number read without confidence, and a plain bank row matches as before', () => {
+    expect(run([invoice('47820', false)], [invoice('47821')]).suggestion.choice).toBe('LINK');
+    expect(only(reading([row]), context({ candidates: [expense({ id: 'e1', numbers: [invoice('47821')] })] })).suggestion.choice).toBe('LINK');
+  });
+});

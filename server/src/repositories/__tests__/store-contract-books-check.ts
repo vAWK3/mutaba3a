@@ -131,6 +131,9 @@ export function describeLedgerStoreBooksCheckContract(name: string, makeStore: (
       expect(rows!.receipts.map((r) => r.id)).toEqual([file.id]);
       expect(rows!.expenses.map((e) => e.id)).toEqual([match.id]);
       expect(rows!.receiptsOnExpenses).toEqual([{ id: onMatch.id, expenseId: match.id }]);
+      // MUT-2764: an expense asked for by id comes whatever its amount.
+      const [named] = await store.booksCheck.siblingRows([b.organizationId], { hashes: [], amounts: [], expenseIds: [match.id], bounds });
+      expect(named!.expenses.map((e) => e.id)).toEqual([match.id]);
       expect(await store.booksCheck.siblingRows([], { hashes: [hash], amounts: [4500n], bounds })).toEqual([]);
       const empty = await store.booksCheck.siblingRows([b.organizationId], { hashes: [], amounts: [], bounds });
       expect(empty).toEqual([{ organizationId: b.organizationId, receipts: [], expenses: [], receiptsOnExpenses: [] }]);

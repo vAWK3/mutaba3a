@@ -38215,6 +38215,17 @@ components:
         vendor:
           type: string
           nullable: true
+        sameNumber:
+          type: object
+          properties:
+            kind:
+              type: string
+            value:
+              type: string
+          required:
+            - kind
+            - value
+          description: "Since 1.678.0-mut2764: the number the line’s receipt and the entry both carry, with its kind (INVOICE, RECEIPT, CREDIT_NOTE, ORDER, PAYMENT, DOCUMENT)."
       required:
         - kind
         - id

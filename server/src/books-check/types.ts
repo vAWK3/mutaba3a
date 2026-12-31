@@ -303,6 +303,8 @@ export interface SnapSibling {
   profileId: string;
   receipts: SnapReceipt[];
   expenses: SnapExpense[];
+  /** MUT-2764: what is printed on the papers of those expenses. */
+  papers?: Array<Pick<SnapReceipt, 'expenseId' | 'numbers'>>;
 }
 
 export interface Snapshot {

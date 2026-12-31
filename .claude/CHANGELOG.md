@@ -2,6 +2,10 @@
 
 - Order and payment confirmation numbers are read from printed text (he/ar/en) into the receipt's reading (`orderNumber`, `paymentNumber`); no migration.
 - Books check: two expenses whose documents carry one number are raised whatever the amount, currency or date (`sameNumber`, `sameNumberKind`); numbers of one kind that differ are neither raised (R6) nor grouped (R2).
+- The Claude connector's look-alike search takes the numbers a document prints, looks them up whatever the amount or date in every profile the person can open (naming it), and says `relation: invoice_receipt` or `credit_note`. No migration.
+- A statement line that came with its receipt is matched by that receipt's numbers; a bank row's own reference is never one. Books check across profiles (R8) raises one number whatever the amount and date, and not two that differ.
+- The AI reader may return `orderNumber` and `paymentNumber`. Not measured: no paid call was made.
+- Bench: `server/scripts/bench-document-numbers.ts`, 30 invented he, ar and en samples: everything read was right; document numbers found 67% (he, en) and 80% (ar), order numbers in en 50%, the rest 100%.
 - A receipt that arrives (uploaded, shared or by email) and carries the number of a paper already on an expense is offered onto that expense, whatever the amount, currency or date (R2; suggested, never in Fix all, when the totals differ). A number the vendor prints on bills of different totals in one currency decides nothing. A credit note is never offered as another paper of a purchase. R2 and R6 say `relation: invoice_receipt` for an invoice and its receipt. Books check engine version 12.
 
 ## 2026-12-31 - The accountant who asked hears once that a request is answered, server and portal (MUT-2696, ADR-817)

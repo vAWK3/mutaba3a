@@ -1,3 +1,4 @@
+import { numbersOf, type DocumentNumber } from '../expenses/identifiers.js';
 import { createHash } from 'node:crypto';
 import { vendorKeyOf, suggestHistoryStart, suggestProfileForVendor } from '../expenses/profile-suggestion.js';
 import type { Currency } from '../money.js';
@@ -95,6 +96,29 @@ export function lacksProfile(read: BankStatementReadRecord, choices: readonly St
   });
 }
 
+/**
+ * MUT-2764: a line that came with its receipt has that receipt's numbers; give them and the expenses' own to the
+ * matcher. A line without one has no number: a bank's reference is not a document's.
+ */
+async function numbered(store: LedgerStore, targets: readonly Organization[], rows: readonly StatementTransaction[], context: SuggestContext): Promise<SuggestContext> {
+  const rowNumbers = new Map<string, DocumentNumber[]>();
+  for (const row of rows) {
+    for (const o of targets) {
+      const receipt = await store.expenseReceipts.getById(o.id, row.receiptId!);
+      if (!receipt) continue;
+      const numbers = numbersOf(receipt.suggested, receipt.documentKind);
+      if (numbers.length) rowNumbers.set(row.rowKey, numbers);
+      break;
+    }
+  }
+  if (rowNumbers.size === 0) return context;
+  const theirs = new Map<string, DocumentNumber[]>();
+  for (const p of await store.expenseReceipts.papersOnExpenses(targets.map((o) => o.id), context.candidates.map((c) => c.id))) {
+    theirs.set(p.expenseId, [...(theirs.get(p.expenseId) ?? []), ...numbersOf(p.suggested, p.documentKind)]);
+  }
+  return { ...context, rowNumbers, candidates: context.candidates.map((c) => (theirs.has(c.id) ? { ...c, numbers: theirs.get(c.id)! } : c)) };
+}
+
 export interface AgentRowDecisions {
   results: Map<string, RowResult>;
   /** The profile each row goes to now; null: the person chooses. */
@@ -137,7 +161,8 @@ export async function decideAgentRows(
     const own = new Set(reading.transactions.flatMap((t) => (t.receiptId ? [t.receiptId] : [])));
     const free = { ...context, candidates: context.candidates.filter((c) => c.kind !== 'receipt' || !own.has(c.id)) };
     for (const r of suggest(only(rows.filter((t) => !t.receiptId)), free).transactions) results.set(r.rowKey, r);
-    for (const r of suggest(only(rows.filter((t) => t.receiptId)), expensesOnly(context)).transactions) results.set(r.rowKey, r);
+    const withReceipt = rows.filter((t) => t.receiptId);
+    for (const r of suggest(only(withReceipt), await numbered(store, targets, withReceipt, expensesOnly(context))).transactions) results.set(r.rowKey, r);
   }
   const open = debits.filter((t) => !choices.has(t.rowKey) && results.get(t.rowKey)!.suggestion.choice === 'EXPENSE');
   for (const profile of targets) {

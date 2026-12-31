@@ -247,7 +247,9 @@ export function prismaBooksCheck(db: () => PrismaClient, writes: BooksCheckWrite
               },
             })
           : [],
-        filter.amounts.length ? prisma.expense.findMany({ where: { organizationId: orgs, deletedAt: null, approval: { not: 'TO_REVIEW' }, occurredOn: { gte: filter.bounds.expensesFrom }, amountMinor: { in: [...filter.amounts] } } }) : [],
+        filter.amounts.length || filter.expenseIds?.length
+          ? prisma.expense.findMany({ where: { organizationId: orgs, deletedAt: null, approval: { not: 'TO_REVIEW' }, occurredOn: { gte: filter.bounds.expensesFrom }, OR: [{ amountMinor: { in: [...filter.amounts] } }, { id: { in: [...(filter.expenseIds ?? [])] } }] } })
+          : [],
       ]);
       const onExpenses = expenses.length
         ? await prisma.expenseReceipt.findMany({ where: { expenseId: { in: expenses.map((e) => e.id) }, deletedAt: null, status: 'READY' }, select: { id: true, expenseId: true, organizationId: true } })

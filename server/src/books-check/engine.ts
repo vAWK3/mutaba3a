@@ -88,7 +88,7 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
   const r6 = r6Findings(expenses, numbers);
   const r7 = r7Findings(expenses, receiptById, vendorById, snapshot.business);
   // MUT-1364: R1's copies stay out (one pair is never raised twice); the other side's records join the fingerprint.
-  const r8 = r8Findings(receipts, expenses, copies.copyIds, snapshot.siblings);
+  const r8 = r8Findings(receipts, expenses, copies.copyIds, snapshot.siblings, numbers);
   const others = new Map<string, { id: string; version: number }>();
   for (const s of snapshot.siblings) for (const row of [...s.receipts, ...s.expenses]) others.set(row.id, row);
   const r9 = r9Findings(snapshot);

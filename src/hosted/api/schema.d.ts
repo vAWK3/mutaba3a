@@ -112563,6 +112563,11 @@ export interface components {
             /** Format: date */
             occurredOn: string;
             vendor: string | null;
+            /** @description Since 1.678.0-mut2764: the number the line’s receipt and the entry both carry, with its kind (INVOICE, RECEIPT, CREDIT_NOTE, ORDER, PAYMENT, DOCUMENT). */
+            sameNumber?: {
+                kind: string;
+                value: string;
+            };
         };
         /** @description What the person chose; it wins over the suggestion. Null: they have not. */
         StatementChoice: {
