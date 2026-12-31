@@ -100,7 +100,8 @@ describe('invoicing_setup_completed', () => {
       saved = true;
       return ok({ version: 1 });
     };
-    stubApi({ 'GET /v1/issuing/setup': () => ok(setup(saved)), 'PUT /v1/issuer': save });
+    // MUT-2791: a first save holds the contacts first.
+    stubApi({ 'GET /v1/issuing/setup': () => ok(setup(saved)), 'PUT /v1/business-brand/contacts': () => ok({}), 'PUT /v1/issuer': save });
     const both = hook(useBoth);
     await waitFor(() => expect(both.current.setup.data?.canIssue).toBe(false));
     await act(() => both.current.details.mutateAsync({ version: null, body: {} as IssuerDetailsRequest }));
@@ -108,7 +109,8 @@ describe('invoicing_setup_completed', () => {
   });
 
   it('a step that leaves a required one to do sends nothing', async () => {
-    stubApi({ 'GET /v1/issuing/setup': () => ok(setup(false)), 'PUT /v1/issuer': () => ok({ version: 1 }) });
+    // MUT-2791: a first save holds the contacts first.
+    stubApi({ 'GET /v1/issuing/setup': () => ok(setup(false)), 'PUT /v1/business-brand/contacts': () => ok({}), 'PUT /v1/issuer': () => ok({ version: 1 }) });
     const both = hook(useBoth);
     await waitFor(() => expect(both.current.setup.data?.canIssue).toBe(false));
     await act(() => both.current.details.mutateAsync({ version: null, body: {} as IssuerDetailsRequest }));

@@ -32,6 +32,7 @@ type Kind = 'ltr' | 'rtl' | 'auto';
  * classified here; see the brief's §3.2 for each site's reason.
  */
 const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
+  'src/hosted/components/AlsoUseCurrencies.tsx': { ltr: 1 }, // MUT-2773: a currency's code (B)
   'src/hosted/components/BillingAddressFields.tsx': { auto: 2, ltr: 1 }, // MUT-2420: the typed name and address, and the account's name (D); the postal code and tax number (B)
   // MUT-2420: the portal outside Israel, classified in MUT-2740
   'src/hosted/components/OwnTaxFields.tsx': { auto: 1, ltr: 1 }, // the tax's typed name (D); its rate (B)
