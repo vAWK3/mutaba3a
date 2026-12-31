@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import { keepOpenChoice } from '../billing/business-cap.js';
+import { MALAFAT_GRANTED_BY } from '../billing/entitlement.js';
 import { assignRefusal, connectedAudit, keptOpenAudit, mayOwn, ownerAssignedAudit, provisionedAudit } from '../partner-profiles.js';
 import type { PartnerProfileRepository, UserStatus } from './ports.js';
 import { auditRows, lockOrganization, translate } from './prisma.js';
@@ -16,9 +17,13 @@ async function lockPerson(tx: Tx, userId: string): Promise<LockedPerson | null> 
 const usable = (person: LockedPerson | null) => mayOwn(person && { status: person.status, closing: person.deleteAfter !== null });
 
 /** `keepOpenChoice` for the businesses they had, `exceptId` (the one being added) left out. */
-async function keepOpen(tx: Tx, userId: string, person: LockedPerson, exceptId: string | null, cap: number, requestId: string | null, at: Date): Promise<void> {
+async function keepOpen(tx: Tx, malafatPays: boolean, userId: string, person: LockedPerson, exceptId: string | null, cap: number, requestId: string | null, at: Date): Promise<void> {
   const existing = await tx.organization.findMany({
-    where: { ownerUserId: userId, personalOwnerUserId: null, ...(exceptId ? { id: { not: exceptId } } : {}), integrations: { none: { provider: 'MALAFAT', status: 'CONNECTED' } } },
+    where: { ownerUserId: userId, personalOwnerUserId: null, ...(exceptId ? { id: { not: exceptId } } : {}), NOT: {
+        integrations: { some: { provider: 'MALAFAT', status: 'CONNECTED' } },
+        // MUT-2812: with MALAFAT_PAYS on, only while its Malafat grant runs.
+        ...(malafatPays ? { entitlementGrants: { some: { grantedBy: MALAFAT_GRANTED_BY, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: at } }] } } } : {}),
+      } },
     select: { id: true },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
@@ -37,14 +42,14 @@ const connectableBy = (userId: string) => ({
 });
 
 /** MUT-2554 (ADR-799): an app's business with its owner, on Postgres. */
-export function prismaPartnerProfiles(db: () => PrismaClient): PartnerProfileRepository {
+export function prismaPartnerProfiles(db: () => PrismaClient, malafatPays: () => boolean): PartnerProfileRepository {
   return {
     provision: (input) =>
       translate(() =>
         db().$transaction(async (tx) => {
           const person = await lockPerson(tx, input.ownerUserId);
           if (!person || !usable(person)) return { kind: 'owner_unavailable' as const };
-          await keepOpen(tx, input.ownerUserId, person, null, input.freeBusinessCap, input.requestId, input.at);
+          await keepOpen(tx, malafatPays(), input.ownerUserId, person, null, input.freeBusinessCap, input.requestId, input.at);
           const organization = await tx.organization.create({
             data: { name: input.name, slug: input.slug, defaultCurrency: input.defaultCurrency, timezone: input.timezone, profileType: 'BUSINESS', ownerUserId: input.ownerUserId, createdAt: input.at },
           });
@@ -95,7 +100,7 @@ export function prismaPartnerProfiles(db: () => PrismaClient): PartnerProfileRep
           const reason = assignRefusal({ organization, connected: connected > 0, hasLiveKey: liveKeys > 0, ownerUserId: input.ownerUserId, ownerUsable: usable(person) });
           if (reason) return { kind: 'refused' as const, reason };
           if (input.dryRun) return { kind: 'would_assign' as const, organization };
-          await keepOpen(tx, input.ownerUserId, person!, organization.id, input.freeBusinessCap, null, input.at);
+          await keepOpen(tx, malafatPays(), input.ownerUserId, person!, organization.id, input.freeBusinessCap, null, input.at);
           const updated = await tx.organization.update({ where: { id: organization.id }, data: { ownerUserId: input.ownerUserId, profileType: 'BUSINESS', firmOwnerUserId: null, version: { increment: 1 } } });
           const key = { userId: input.ownerUserId, organizationId: organization.id };
           await tx.membership.upsert({ where: { userId_organizationId: key }, create: { ...key, role: 'OWNER', createdAt: input.at }, update: { role: 'OWNER' } });

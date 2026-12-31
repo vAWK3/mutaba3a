@@ -1042,6 +1042,8 @@ export const STORE_ACCESS: StoreAccess = {
     starterPlan: 'read',
     // MUT-1102 (ADR-388): the server's PILOT_END, a value like starterPlan.
     pilotEnd: 'read',
+    // MUT-2812: the server's MALAFAT_PAYS, a value like starterPlan.
+    malafatPays: 'read',
     // MUT-734: the server's PAID_BUSINESS_CAPS, a value like starterPlan.
     paidBusinessCaps: 'read',
     // MUT-733: the server's PAID_HARD_CAPS, a value; the gift is the payer's own, read for a stamp and taken by the route.

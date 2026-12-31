@@ -12,6 +12,7 @@ import { subjectKeyOf, userIdOfSubject } from './subject.js';
 import { giftAvailable, giftCovers, NO_GIFT } from './gift.js';
 import { usageMonthOf } from './month.js';
 import { payerLimitsOf } from '../billing/pilot-allowance.js';
+import { malafatCovered } from '../billing/malafat-cover.js';
 
 type PlanStore = Pick<LedgerStore, 'billing' | 'memberships' | 'organizations' | 'integrations' | 'planLimits'>;
 
@@ -65,7 +66,8 @@ export async function usageStampFor(
   now: Date,
 ): Promise<UsageStamp> {
   const door = doorOf(action.principal);
-  const byMalafat = door === 'MALAFAT' || action.writerOfRecord === 'MALAFAT';
+  // MUT-2812: Malafat's own sync (an API key) is never refused, paid or not. Its people are, once the business pays for itself.
+  const byMalafat = action.principal.kind === 'apiKey' || ((door === 'MALAFAT' || action.writerOfRecord === 'MALAFAT') && (!store.billing.malafatPays || (await malafatCovered(store, [action.organization.id], now)).has(action.organization.id)));
   const own = byMalafat ? null : await ownLineMeterOf(store, action.organization, now);
   if (own) return { ...own, door, actorUserId: action.actorUserId };
   const plan = byMalafat ? 'malafat' : await payerPlanOf(store, action.organization, now);
@@ -81,7 +83,6 @@ export async function usageStampFor(
  * so it lifts nothing here.
  */
 export async function ownLineMeterOf(store: PlanStore & Pick<LedgerStore, 'planLimits'>, organization: Organization, now: Date): Promise<Pick<UsageStamp, 'subjectKey' | 'plan' | 'caps' | 'limits'> | null> {
-  if (!profileOwnerOf(organization)) return null;
   const { lines } = await store.billing.factsFor({ ownerUserIds: [], organizationIds: [organization.id] });
   const line = lines?.find((l) => l.organizationId === organization.id && l.movedFrom === undefined);
   if (!line) return null;

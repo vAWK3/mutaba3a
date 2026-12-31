@@ -173,14 +173,10 @@ describe('invite (AC1, AC2)', () => {
     expect(notice).not.toHaveTextContent(/Upgrade/);
   });
 
-  it('with seats already full the drawer opens on the notice, and offers Revoke an invite when one is pending', async () => {
-    const billing = { configured: true, plans: [{ plan: 'firm', limits: { businesses: 5, partners: 0, documentsPerMonth: 0, scansPerMonth: 0, members: 2 } }] };
-    const { user } = portal('OWNER', [person({}), SAMI, PENDING], { 'GET /v1/billing': () => ok(billing) });
-    await waitFor(() => expect(screen.getByTestId('seat-count')).toHaveTextContent('2 of 2'));
-    await user.click(screen.getByRole('button', { name: 'Invite' }));
-    const drawer = await screen.findByRole('dialog', { name: 'Invite' });
-    expect(within(drawer).queryByLabelText('Email')).not.toBeInTheDocument();
-    expect(within(drawer).getByRole('button', { name: 'Revoke an invite' })).toBeInTheDocument();
+  it('shows no number of people beside Invite (MUT-2634)', async () => {
+    portal('OWNER', [person({}), SAMI, PENDING]);
+    await screen.findByRole('button', { name: 'Invite' });
+    expect(screen.queryByText(/\d+ of \d+/)).not.toBeInTheDocument();
   });
 
   it('too many invitations says when to try again', async () => {

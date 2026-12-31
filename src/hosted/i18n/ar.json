@@ -3694,7 +3694,7 @@
       "reload": "إعادة التحميل"
     },
     "billing": {
-      "business": {"monthly": "شهري", "yearly": "سنوي", "aMonth": "{price} شهريًا", "aYear": "{price} سنويًا", "renewsOn": "يتجدد في {date}", "endsOn": "ينتهي في {date}", "meter": {"documents": "المستندات هذا الشهر", "receipts": "الإيصالات هذا الشهر", "aiReads": "قراءات الذكاء الاصطناعي هذا الشهر"}, "staff": "الموظفون: حتى {count}", "buy": "الترقية إلى احترافي", "packs": "الإضافات", "add": "أضف", "remove": "إزالة", "addOne": "إضافة واحد", "removeOne": "إزالة واحد", "fromNextMonth": "{count} من الشهر القادم", "charge": "يُخصم الآن: {now}. ثم {next} من {date}.", "removeConfirm": "إزالة «{name}» من الشهر القادم؟ لا استرداد.", "failed": "تعذّر تغيير الإضافة", "pack": {"documents": {"name": "المستندات", "adds": "+250 مستندًا صادرًا"}, "receipts": {"name": "الإيصالات", "adds": "+500 إيصال و+250 قراءة بالذكاء الاصطناعي"}, "seat": {"name": "مقعد", "adds": "+1 شريك أو موظف"}}},
+      "business": {"monthly": "شهري", "yearly": "سنوي", "aMonth": "{price} شهريًا", "aYear": "{price} سنويًا", "renewsOn": "يتجدد في {date}", "endsOn": "ينتهي في {date}", "meter": {"documents": "المستندات هذا الشهر", "receipts": "الإيصالات هذا الشهر", "aiReads": "قراءات الذكاء الاصطناعي هذا الشهر"}, "buy": "الترقية إلى احترافي", "packs": "الإضافات", "add": "أضف", "remove": "إزالة", "addOne": "إضافة واحد", "removeOne": "إزالة واحد", "fromNextMonth": "{count} من الشهر القادم", "charge": "يُخصم الآن: {now}. ثم {next} من {date}.", "removeConfirm": "إزالة «{name}» من الشهر القادم؟ لا استرداد.", "failed": "تعذّر تغيير الإضافة", "pack": {"documents": {"name": "المستندات", "adds": "+250 مستندًا صادرًا"}, "receipts": {"name": "الإيصالات", "adds": "+500 إيصال و+250 قراءة بالذكاء الاصطناعي"}}},
       "title": "الاشتراك",
       "chip": {
         "trial": "تجربة مجانية",
@@ -4092,7 +4092,6 @@
         },
         "aMonth": "شهريًا",
         "aYear": "سنويًا",
-        "staffSoon": "الموظفون: قريبًا",
         "firstYear": "السنة الأولى {price}"
       },
       "address": {
@@ -4313,23 +4312,7 @@
         "offer": "خصم {percent}% على السنة الأولى",
         "until": "حتى {date}",
         "vat": "هذه الأسعار لا تشمل ضريبة القيمة المضافة",
-        "continueWith": "اختيار {plan}",
-        "partners": {
-          "zero": "{count} شريك",
-          "one": "شريك واحد",
-          "two": "شريكان",
-          "few": "{count} شركاء",
-          "many": "{count} شريكًا",
-          "other": "{count} شريك"
-        },
-        "members": {
-          "zero": "{count} عضو في الفريق",
-          "one": "عضو واحد في الفريق",
-          "two": "عضوان في الفريق",
-          "few": "{count} أعضاء في الفريق",
-          "many": "{count} عضوًا في الفريق",
-          "other": "{count} عضو في الفريق"
-        }
+        "continueWith": "اختيار {plan}"
       }
     },
     "recover": {
@@ -6604,7 +6587,6 @@
       "sent": "أُرسلت الدعوة إلى {email}",
       "expires": "تنتهي {date}",
       "done": "تم",
-      "seats": "{n} من {max}",
       "invitedUntil": "مدعوّ · تنتهي {date}",
       "invitedExpired": "مدعوّ · انتهت الدعوة",
       "resend": "إعادة الإرسال",

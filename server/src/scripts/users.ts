@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
-import { MAX_PROFILE_OWNERS } from '../co-owners.js';
+import { OWNERS_CEILING } from '../co-owners.js';
 import { FEATURES } from '../features.js';
 
 /**
@@ -73,7 +73,7 @@ const USAGE = [
   '          --marketing-email on: the person told you they agree to marketing email (MUT-2375); off or left out: nothing is recorded, no marketing email',
   '  grant   --email <email> --organization-id <uuid> [--role owner]',
   '  transfer-owner --organization-id <uuid> --to <email>   (MUT-834: the co-owner becomes the main owner, at once)',
-  `          --role owner: a co-owner of a Business profile someone created (MUT-373; at most ${MAX_PROFILE_OWNERS} owners); prints the note for both partners`,
+  `          --role owner: a co-owner of a Business profile someone created (MUT-373; at most ${OWNERS_CEILING} owners); prints the note for both partners`,
   '  revoke  --email <email> --organization-id <uuid>',
   '  rotate  --email <email> [--valid-hours <1-720>] [--lock]',
   '          prints a new setup link; their current password keeps working until they use it.',

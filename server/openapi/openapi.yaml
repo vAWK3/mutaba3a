@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.682.0-mut1576
+  version: 1.683.0-mut2813
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -1357,6 +1357,8 @@ components:
             planLimit:
               type: boolean
             detailsDue:
+              type: boolean
+            onBill:
               type: boolean
           required:
             - state
@@ -37176,6 +37178,7 @@ components:
         staffLimit:
           type: integer
           nullable: true
+          description: "Null: people aren’t counted (every paid plan, MUT-2634)."
         packs:
           type: array
           items:
@@ -37197,7 +37200,6 @@ components:
           enum:
             - documents
             - receipts
-            - seat
         quantity:
           type: integer
           minimum: 0
@@ -46929,6 +46931,8 @@ components:
         planLimit:
           type: boolean
         detailsDue:
+          type: boolean
+        onBill:
           type: boolean
       required:
         - state
@@ -98231,7 +98235,7 @@ paths:
       tags:
         - Billing
       summary: What switching a pack on charges now
-      description: "MUT-2634: charged in full, whatever the day. `quantity` is how many are on after it (seats only). Additive since 1.653.0."
+      description: "MUT-2634: charged in full, whatever the day. Additive since 1.653.0."
       security:
         - session: []
         - deviceSession: []
@@ -98247,7 +98251,6 @@ paths:
             enum:
               - documents
               - receipts
-              - seat
           required: true
           name: pack
           in: path
@@ -98292,7 +98295,7 @@ paths:
     put:
       tags:
         - Billing
-      summary: Switch a pack on, or change how many seats
+      summary: Switch a pack on
       description: "MUT-2634: more starts now and is charged now in full; fewer applies from next month. Event `pack_added` or `pack_removed`. Additive since 1.653.0."
       security:
         - session: []
@@ -98309,7 +98312,6 @@ paths:
             enum:
               - documents
               - receipts
-              - seat
           required: true
           name: pack
           in: path
@@ -98370,7 +98372,6 @@ paths:
             enum:
               - documents
               - receipts
-              - seat
           required: true
           name: pack
           in: path

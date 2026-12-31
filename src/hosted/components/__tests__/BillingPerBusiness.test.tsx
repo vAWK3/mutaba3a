@@ -40,7 +40,7 @@ const studio: BusinessBill = {
   billPage: true,
   line: { interval: 'month', amountMinor: 3900, totalMinor: 4602, currency: 'ILS', renewsOn: '2027-02-01' },
   meters: [{ meter: 'documents', used: 42, limit: 100 }],
-  staffLimit: 3,
+  staffLimit: null,
   packs: [{ pack: 'documents', quantity: 0, priceMinor: 1900, currency: 'ILS', interval: 'month', many: false }],
 };
 
@@ -112,7 +112,7 @@ describe('Billing by business (MUT-2630, MUT-2634)', () => {
     const drawer = await screen.findByRole('dialog', { name: 'Billing' });
     const card = await within(drawer).findByRole('region', { name: 'Rana Studio' });
     expect(within(card).getByText(/Renews on/)).toBeInTheDocument();
-    expect(within(card).getByText('Staff: up to 3')).toBeInTheDocument();
+    expect(card).not.toHaveTextContent(/Staff/);
     expect(within(card).getByRole('link', { name: 'Change plan' })).toHaveAttribute('href', `https://business.brmajiyat.com/?business=${ORG_A}&section=subscription&from=mtb3a`);
     expect(within(drawer).queryByRole('button', { name: /Subscribe|See plans/ })).not.toBeInTheDocument();
   });

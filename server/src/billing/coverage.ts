@@ -50,9 +50,9 @@ function starterOn(store: Pick<LedgerStore, 'billing'>): boolean {
   return store.billing.starterPlan === true;
 }
 
-/** MUT-731 STARTER_PLAN and MUT-1102 PILOT_END (ADR-388), as the store was built with them: every reader agrees. */
+/** MUT-731 STARTER_PLAN, MUT-1102 PILOT_END (ADR-388) and MUT-2812 MALAFAT_PAYS, as the store was built with them: every reader agrees. */
 function resolveOptionsOf(store: Pick<LedgerStore, 'billing'>): ResolveOptions {
-  return { starter: starterOn(store), pilotEnd: store.billing.pilotEnd === true };
+  return { starter: starterOn(store), pilotEnd: store.billing.pilotEnd === true, malafatPays: store.billing.malafatPays === true };
 }
 
 /**
@@ -190,5 +190,7 @@ export function serializeEntitlement(entitlement: Entitlement) {
     // MUT-731: read-only for the plan's business count (the person picks the active one); absent otherwise (additive).
     ...(entitlement.planLimit ? { planLimit: true } : {}),
     ...(entitlement.detailsDue ? { detailsDue: true } : {}),
+    // MUT-2813: where it is settled, never why: a bookkeeper reads this too.
+    ...(entitlement.unpaid ? { onBill: true } : {}),
   };
 }

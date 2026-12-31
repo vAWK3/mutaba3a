@@ -87,6 +87,10 @@ describe('planCheckout refusals (MUT-362 §2.3)', () => {
     expect(plan({}, { owned: [malafat, malafat] })).toEqual({ ok: false, code: 'COVERED_BY_MALAFAT' });
   });
 
+  it('a firm whose Malafat grant has an end may buy (MUT-2812)', () => {
+    expect(plan({}, { owned: [{ ...malafat, until: new Date('2099-01-01T00:00:00Z') }] }).ok).toBe(true);
+  });
+
   it('a no-expiry operator grant on every owned profile is COVERED_BY_GRANT (eng review D5)', () => {
     expect(plan({}, { owned: [foreverGrant] })).toEqual({ ok: false, code: 'COVERED_BY_GRANT' });
     expect(plan({}, { owned: [foreverGrant, malafat] })).toEqual({ ok: false, code: 'COVERED_BY_GRANT' });

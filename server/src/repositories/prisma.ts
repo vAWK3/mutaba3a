@@ -131,8 +131,8 @@ import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
 import { issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail, currenciesWrite } from '../personal-profile.js';
 import { firmAuditRow, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal, withOwnerTeamAccessOne } from '../firm.js';
-import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
-import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
+import { OWNERS_CEILING, grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
+import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import type { DealerType } from '../issuing/types.js';
 import { dealerTypeOf } from '../tax-identity/business-type.js';
 import { withYearlyLatest, YEARLY_KEY_END } from '../vat-periods/pack.js';
@@ -633,7 +633,7 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-731 (ADR-284): `starterPlan` is the server's STARTER_PLAN (BillingRepository.starterPlan). Absent = off. */
   constructor(
     private readonly prisma: PrismaClient,
-    options: { billingDetailsDue?: Date | null; starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void; posting?: PrismaPosting; postWrites?: PostingOptions; billingEngine?: boolean } = {},
+    options: { billingDetailsDue?: Date | null; starterPlan?: boolean; pilotEnd?: boolean; malafatPays?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void; posting?: PrismaPosting; postWrites?: PostingOptions; billingEngine?: boolean } = {},
   ) {
     this.planLimitRows = cachedRows(async () => (await this.prisma.planLimitChange.findMany({ orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toPlanLimitRow), options.onPlanLimitsError ? { onError: options.onPlanLimitsError } : {});
     this.posting = options.posting ?? null;
@@ -642,6 +642,7 @@ export class PrismaLedgerStore implements LedgerStore {
     if (options.postWrites) this.prisma = withPosting(prisma, options.postWrites);
     (this.billing as { starterPlan: boolean }).starterPlan = options.starterPlan === true;
     (this.billing as { pilotEnd: boolean }).pilotEnd = options.pilotEnd === true;
+    (this.billing as { malafatPays: boolean }).malafatPays = options.malafatPays === true;
     (this.billing as { paidBusinessCaps: boolean }).paidBusinessCaps = options.paidBusinessCaps === true;
     (this.billing as { paidHardCaps: boolean }).paidHardCaps = options.paidHardCaps === true;
     (this.billingDetails as { due: Date | null }).due = options.billingDetailsDue ?? null;
@@ -653,7 +654,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly billingEngine: PrismaEngineStore | null;
   private readonly organizationLines: ReturnType<typeof organizationLines> | null;
 
-  static connect(databaseUrl: string, options: { billingDetailsDue?: Date | null; starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void; posting?: PrismaPosting; postWrites?: PostingOptions; billingEngine?: boolean } = {}): PrismaLedgerStore {
+  static connect(databaseUrl: string, options: { billingDetailsDue?: Date | null; starterPlan?: boolean; pilotEnd?: boolean; malafatPays?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void; posting?: PrismaPosting; postWrites?: PostingOptions; billingEngine?: boolean } = {}): PrismaLedgerStore {
     // ADR-091 (MUT-148): a minimal error never prints the query input into a log line or an error report.
     // MUTABA3A-API-4: a read is retried once when Postgres closed an idle connection (P1017).
     return new PrismaLedgerStore(withReadRetry(new PrismaClient({ datasources: { db: { url: databaseUrl } }, errorFormat: SENTRY_RULES.serverPrismaErrorFormat })), options);
@@ -8441,7 +8442,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly businessBrand = prismaBusinessBrand(() => this.prisma, auditRows);
   readonly partnerEvents = prismaPartnerEvents(() => this.prisma);
 
-  readonly partnerProfiles = prismaPartnerProfiles(() => this.prisma);
+  readonly partnerProfiles = prismaPartnerProfiles(() => this.prisma, () => this.billing.malafatPays);
   readonly entitlements = prismaEntitlements(() => this.prisma);
   readonly backgroundJobs = prismaBackgroundJobs(() => this.prisma);
   readonly partnerDevices = prismaPartnerDevices(() => this.prisma);
@@ -8768,6 +8769,7 @@ export class PrismaLedgerStore implements LedgerStore {
     // MUT-731: set by the constructor (field initializers run before it).
     starterPlan: false,
     pilotEnd: false,
+    malafatPays: false,
     paidBusinessCaps: false,
     paidHardCaps: false,
     overCapGiftOf: async (userId) => {
@@ -10070,7 +10072,7 @@ async function ownerSeatRefusalTx(tx: Tx, invite: OwnerInviteRecord, userId: str
   const members = await tx.membership.findMany({ where: { organizationId: invite.organizationId }, select: { userId: true, role: true } });
   const role = userId ? (members.find((m) => m.userId === userId)?.role ?? null) : null;
   if (userId && (role === 'OWNER' || profileOwnerOf(organization) === userId)) return { kind: 'already_owner' };
-  return grantOwnerRefusal(organization, role, ownerIdsOf(organization, members).length, ownerCapOf(organization));
+  return grantOwnerRefusal(organization, role, ownerIdsOf(organization, members).length, OWNERS_CEILING);
 }
 
 /** MUT-1098: the writes of an accept (refusals already checked, row lock held): membership, invite, the accountant grant it ends, audits. */

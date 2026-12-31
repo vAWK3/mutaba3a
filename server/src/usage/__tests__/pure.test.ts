@@ -198,8 +198,10 @@ describe('caps from a resolved table (MUT-950)', () => {
 
   it('meter and stock limits and the usage view follow the table', () => {
     expect(meterView('DOCUMENTS', 70, 'solo', table)).toEqual({ meter: 'documents', used: 70, limit: 80, level: 'near' });
-    expect(stockLimitOf('business', 'partners', table)).toBe(4);
-    expect(stockLimitOf('business', 'partners')).toBe(2);
+    expect(table.business.partners).toBe(4);
+    // MUT-2634: a paid plan has no number of people, whatever its row says.
+    for (const stock of ['partners', 'members'] as const) for (const plan of ['solo', 'business', 'firm', 'accountant', 'malafat'] as const) expect(stockLimitOf(plan, stock, table)).toBeNull();
+    expect(stockLimitOf('starter', 'members', table)).toBe(0);
     const view = usageView({ month: '2026-11', resetsOn: '2026-12-01', plan: 'solo', counts: { DOCUMENTS: 60, SCANS: 0 }, businessesOwned: 1, limits: table });
     expect(view.meters[0]?.limit).toBe(80);
   });

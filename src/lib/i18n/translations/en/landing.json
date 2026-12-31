@@ -99,22 +99,6 @@
         "solo": "Pro"
       },
       "limits": {
-        "partners": {
-          "zero": "{count} partners",
-          "one": "{count} partner",
-          "two": "{count} partners",
-          "few": "{count} partners",
-          "many": "{count} partners",
-          "other": "{count} partners"
-        },
-        "members": {
-          "zero": "{count} team members",
-          "one": "{count} team member",
-          "two": "{count} team members",
-          "few": "{count} team members",
-          "many": "{count} team members",
-          "other": "{count} team members"
-        },
         "documents": {
           "zero": "{count} documents a month",
           "one": "{count} document a month",
@@ -162,14 +146,6 @@
           "few": "{count} accountant messages",
           "many": "{count} accountant messages",
           "other": "{count} accountant messages"
-        },
-        "staff": {
-          "zero": "Up to {count} staff",
-          "one": "Up to {count} staff",
-          "two": "Up to {count} staff",
-          "few": "Up to {count} staff",
-          "many": "Up to {count} staff",
-          "other": "Up to {count} staff"
         }
       },
       "personal": "Personal is free, always: your expenses and your goals. Add a business when you have one.",

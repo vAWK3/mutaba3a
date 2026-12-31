@@ -966,6 +966,15 @@ resource "google_cloud_run_v2_service" "api" {
           }
         }
 
+        # MUT-2812: a Malafat connection covers a business only while its Malafat grant runs; off = the connection covers it.
+        dynamic "env" {
+          for_each = var.malafat_pays ? { MALAFAT_PAYS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+
         # MUT-734 (ADR-291): the paid plans' business counts enforced; off = Starter's only.
         dynamic "env" {
           for_each = var.paid_business_caps ? { PAID_BUSINESS_CAPS = "true" } : {}

@@ -411,7 +411,13 @@ export async function buildMe(
   // MUT-704: the caller's own plan (over the profiles they created, as personPlanOf) decides how many owners their businesses may have.
   const createdByCaller = entitlements ? loaded.filter(({ organization }) => profileOwnerOf(organization) === user.id).flatMap(({ organization }) => entitlements.get(organization.id) ?? []) : [];
   const ownerCapLimits = entitlements && createdByCaller.length > 0 ? await limitsOf(store, planAt) : null;
-  const planOwnerCap = ownerCapLimits ? ownerCapForPlan(currentPlanOf(createdByCaller), store.billing.paidBusinessCaps, ownerCapLimits) : null;
+  // MUT-2634: as `profileOwnerCap` counts it. A business paid on its own line follows that line; it lifts none of the others.
+  const personPays = createdByCaller.filter((e) => e.source !== 'ORGANIZATION');
+  const planOwnerCap = ownerCapLimits ? ownerCapForPlan(currentPlanOf(personPays) ?? (personPays.length < createdByCaller.length ? FREE_PLAN : null), store.billing.paidBusinessCaps, ownerCapLimits) : null;
+  const lineOwnerCap = (organizationId: string) => {
+    const e = entitlements?.get(organizationId);
+    return ownerCapLimits && e?.source === 'ORGANIZATION' && e.tier ? ownerCapForPlan(planOfTier(e.tier), store.billing.paidBusinessCaps, ownerCapLimits) : undefined;
+  };
   // MUT-1722 (ADR-512 B7): a Malafat-covered profile takes Firm's owner seats, whatever the creator's own plan.
   const malafatOwnerCap = ownerCapLimits ? ownerCapForPlan('malafat', store.billing.paidBusinessCaps, ownerCapLimits) : null;
   // MUT-846: a profile someone else created and the caller co-owns: is its creator's plan ending? One read per creator.
@@ -424,7 +430,8 @@ export async function buildMe(
   const hosted = new Map(
     loaded.map(({ organization: row, membership, malafatConnected }) => {
       const organization = teamOrganizations.get(row.id) ?? row;
-      return [organization.id, hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, malafatConnected ? malafatOwnerCap : planOwnerCap)] as const;
+      const malafatCovers = entitlements?.get(row.id)?.source === 'MALAFAT';
+      return [organization.id, hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, malafatCovers ? malafatOwnerCap : (lineOwnerCap(row.id) ?? planOwnerCap))] as const;
     }),
   );
   // MUT-2612: where each profile has Malafat's matters, the connections read once.

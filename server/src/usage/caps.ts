@@ -27,7 +27,7 @@ const LIMIT_FIELD: Readonly<Record<UsageMeter, 'documentsPerMonth' | 'scansPerMo
   DOC_SMS: 'documentSmsPerMonth',
 };
 
-function hasLimits(plan: UsagePlan): plan is keyof typeof PLAN_LIMITS {
+export function hasLimits(plan: UsagePlan): plan is keyof typeof PLAN_LIMITS {
   return Object.hasOwn(PLAN_LIMITS, plan);
 }
 
@@ -112,8 +112,17 @@ export function meterView<M extends UsageMeter>(meter: M, used: number, plan: Us
   return { meter: meter.toLowerCase() as Lowercase<M>, used, limit, level: levelOf(used, limit) };
 }
 
-/** A stock limit of the plan (businesses owned, partners or members on a business), or null where the plan has no row. */
+/**
+ * MUT-2634 (Basel, 2026-12-31: MTB3A is not sold per person): only the free Starter counts the people on a business. A
+ * paid plan, and a business Malafat covers, has no number of partners or staff, whatever the limits rows say.
+ */
+export function countsPeople(plan: UsagePlan): boolean {
+  return plan === 'starter';
+}
+
+/** A stock limit of the plan (businesses owned, partners or members on a business), or null for none: no row, or people on a paid plan. */
 export function stockLimitOf(plan: UsagePlan, stock: 'businesses' | 'partners' | 'members' | 'employees' | 'savedItemsMax' | 'budgetLinesMax' | 'budgetYears', table: LimitsTable = PLAN_LIMITS): number | null {
+  if ((stock === 'partners' || stock === 'members') && !countsPeople(plan)) return null;
   const limited = limitsPlanOf(plan);
   return hasLimits(limited) ? table[limited][stock] : null;
 }

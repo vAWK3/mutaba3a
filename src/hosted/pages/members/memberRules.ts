@@ -2,7 +2,7 @@ import { ApiError, apiErrorReason, retryMinutes, type FirmRole, type ProfileMemb
 import { planLimitOf, type PlanLimit } from '../../data/planUsage';
 
 /**
- * MUT-1130 (MUT-306's contract, MUT-298 ux §3.1): the Members page's pure rules. What counts as a seat, who is the last
+ * MUT-1130 (MUT-306's contract, MUT-298 ux §3.1): the Members page's pure rules. Who is the last
  * owner, and what each refusal means. The server decides every one of them; this only names what the page shows.
  */
 
@@ -10,11 +10,6 @@ export const FIRM_ROLES: readonly FirmRole[] = ['SUBMITTER', 'BOOKKEEPER', 'OWNE
 
 /** A person on the firm, or an owner's pending invitation. */
 export const isInvitation = (member: ProfileMember): boolean => member.kind === 'invitation';
-
-/** Staff seats: bookkeepers, submitters and live pending invitations to either; an owner never takes one, nor an expired invitation (MUT-306). */
-export function seatsUsed(items: readonly ProfileMember[]): number {
-  return items.filter((item) => item.role !== 'OWNER' && !item.expired).length;
-}
 
 /** One owner left: their role and Remove are off (the server answers 409 LAST_OWNER). */
 export function isLastOwner(items: readonly ProfileMember[], member: ProfileMember): boolean {

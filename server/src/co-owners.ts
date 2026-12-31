@@ -10,6 +10,12 @@ import type { AuditEventInput, GrantOwnerResult, MembershipRole, Organization, P
 /** How many people may own one profile, its creator included (design review DR11). A product limit, not configuration. */
 export const MAX_PROFILE_OWNERS = 3;
 
+/**
+ * MUT-2634: a paid plan has no number of owners. This only stops a runaway: it is what a paid business's invites are
+ * checked against, and every accept and operator grant (an invite's seat was checked when it was sent).
+ */
+export const OWNERS_CEILING = 50;
+
 type CoOwnable = Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType' | 'memberSyncAt'>;
 
 /** The ids that own the profile: its creator, then — where it can be co-owned — its other OWNER members. */

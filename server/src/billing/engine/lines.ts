@@ -2,7 +2,7 @@ import type { OrganizationLineFact, PackedLimit } from '../entitlement.js';
 import { TIER_OF, type PlanName } from '../plans.js';
 import { addDays, dayOf, startOfDay } from './contract/calendar.js';
 import { SUITE_CATALOG } from './catalog.js';
-import { alive, planByLine, type OrgState } from './ledger.js';
+import { alive, planByLine, unpaidPlan, type OrgState } from './ledger.js';
 import type { EngineStore } from './store.js';
 
 /** The catalog's grant for a pack, and the plan limit it adds to. A seat is one more partner or staff member. */
@@ -39,10 +39,12 @@ export function organizationLines(store: Pick<EngineStore, 'orgs'>, now: () => D
     [...(await store.orgs(organizationIds))].flatMap(([organizationId, org]) => {
       const today = dayOf(now());
       const on = planByLine(org, 'mtb3a', today);
+      const unpaid = unpaidPlan(org, 'mtb3a', today);
       const tierOf = (plan: string) => TIER_OF[plan as PlanName] as OrganizationLineFact['tier'];
       const after = (last: string) => startOfDay(addDays(last, 1));
       return [
         ...(on ? [{ organizationId, tier: tierOf(on.plan), until: on.lastDay ? after(on.lastDay) : null, ...withPacks(packsOf(org, today)) }] : []),
+        ...(unpaid ? [{ organizationId, tier: tierOf(unpaid), until: null, unpaid: true as const, ...withPacks(packsOf(org, today)) }] : []),
         ...org.planGrants.filter((g) => g.app === 'mtb3a').map((g) => ({ organizationId, tier: tierOf(g.plan), until: after(g.until), movedFrom: g.grantRef })),
       ];
     });

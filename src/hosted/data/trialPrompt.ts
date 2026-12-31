@@ -29,6 +29,8 @@ export type TrialNotice =
       planLimit?: boolean;
       /** MUT-2420: read-only until an owner confirms the billing address; paying changes nothing. */
       detailsDue?: boolean;
+      /** MUT-2813: read-only until the business's Barmajiyat bill is settled. */
+      onBill?: boolean;
     }
   /** MUT-361: only Subscribe and Download my records. */
   | { kind: 'locked' }
@@ -66,6 +68,7 @@ export function lapseNoticeOf(me: Pick<Me, 'billingStanding'>, profile: Pick<Hos
   if (gate === 'locked') return { kind: 'locked' };
   if (gate === 'read-only' && billing.paused === true) return { kind: 'paused', until: billing.until };
   if (gate === 'read-only' && billing.detailsDue === true) return { kind: 'read-only', source: billing.source, locksAt: null, detailsDue: true };
+  if (gate === 'read-only' && billing.onBill === true) return { kind: 'read-only', source: billing.source, locksAt: null, onBill: true };
   if (gate === 'read-only' && billing.planLimit === true) return { kind: 'read-only', source: billing.source, locksAt: null, planLimit: true };
   if (gate === 'read-only') return { kind: 'read-only', source: billing.source, locksAt: billing.source === 'TRIAL' ? billing.until : null };
   return null;

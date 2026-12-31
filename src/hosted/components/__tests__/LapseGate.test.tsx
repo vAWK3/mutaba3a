@@ -110,6 +110,25 @@ describe('read-only (MUT-361)', () => {
   });
 });
 
+describe('a bill that is not paid (MUT-2813)', () => {
+  const unpaid = (): BillingEntitlement => ({ ...ent('READ_ONLY', 'STRIPE'), tier: 'SOLO', onBill: true });
+
+  it('whoever pays gets the way to the bill', async () => {
+    const bill = { profileId: ORG_B, name: 'Studio', plan: 'solo', readOnly: true, billPage: true, line: { interval: 'month', amountMinor: 3900, totalMinor: 4602, currency: 'ILS' }, meters: [], staffLimit: null, packs: [] };
+    portal(`/p/${ORG_B}`, { billing: unpaid(), routes: { 'GET /v1/billing/businesses': () => ok({ items: [bill] }) } });
+    const banner = await screen.findByTestId('lapse-bill-page');
+    expect(within(banner).getByRole('link')).toHaveAttribute('href', `https://business.brmajiyat.com/?business=${ORG_B}&section=subscription&from=mtb3a`);
+  });
+
+  it('anyone else reads that it is read-only, not why', async () => {
+    portal(`/p/${ORG_B}`, { billing: unpaid(), covered: [] });
+    const banner = await screen.findByTestId('lapse-on-bill');
+    expect(banner).toHaveTextContent('This profile is read-only');
+    expect(banner).not.toHaveTextContent(/pay|subscri|bill/i);
+    expect(within(banner).getByRole('button', { name: 'Download my records' })).toBeInTheDocument();
+  });
+});
+
 describe('a failed payment (GRACE)', () => {
   it('warns and links to Billing, and everything still works', async () => {
     const { user, router } = portal(`/p/${ORG_B}/expenses`, { billing: ent('GRACE', 'STRIPE', iso(3)), standing: 'open' });

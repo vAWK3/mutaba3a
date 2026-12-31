@@ -107,6 +107,8 @@ export interface OrgState {
   /** The day of each month it was claimed in. Kept: the month is counted after the handover is over. */
   claims: Record<Month, Day>;
   pastDue?: { since: Day; readOnlyFrom: Day };
+  /** By app: the plan that ended while a bill was open. Until it is paid, ending a plan doesn't leave a free one. */
+  unpaidPlans?: Record<string, string>;
   /** The last request was denied. One that ran out is still among the requests. */
   denied?: Day;
   paused: boolean;
@@ -169,13 +171,23 @@ const countedAmount = (units: number, unitMinor: number, minimum = 0): { amountM
 export const alive = (l: OwnLine, day: Day) => l.since <= day && (l.endsAt === undefined || l.endsAt >= day);
 const trialing = (l: OwnLine, day: Day) => l.trialEndsOn !== undefined && day <= l.trialEndsOn;
 
+/** Off for a bill nobody paid in time. A trial isn't on the bill yet, so it runs to its last day. */
+const offBill = (org: OrgState, l: OwnLine, day: Day): boolean => org.pastDue !== undefined && day >= org.pastDue.readOnlyFrom && !trialing(l, day);
+
 /** The plan of an app an organization has by its own line on `day`, and the last day of it when that is known. */
 export function planByLine(org: OrgState, app: App, day: Day): { plan: string; lastDay: Day | null } | null {
-  const off = org.pastDue?.readOnlyFrom;
-  if (org.paused || (off !== undefined && day >= off)) return null;
   const l = org.lines.find((x) => x.plan !== undefined && appOf(x.line) === app && alive(x, day));
-  if (!l) return null;
-  return { plan: l.plan!, lastDay: [l.endsAt, off && addDays(off, -1)].filter((d) => d !== undefined).sort()[0] ?? null };
+  if (!l || org.paused || offBill(org, l, day)) return null;
+  const off = org.pastDue && addDays(org.pastDue.readOnlyFrom, -1);
+  return { plan: l.plan!, lastDay: [l.endsAt, off && l.trialEndsOn !== undefined && l.trialEndsOn > off ? l.trialEndsOn : off].filter((d) => d !== undefined).sort()[0] ?? null };
+}
+
+/** MUT-2813: the plan of an app on a bill nobody paid in time (`readOnlyFrom`): the organization has it still, read-only until it is paid. */
+export function unpaidPlan(org: OrgState, app: App, day: Day): string | null {
+  if (org.paused || !org.pastDue || day < org.pastDue.readOnlyFrom) return null;
+  const l = org.lines.find((x) => x.plan !== undefined && appOf(x.line) === app && alive(x, day));
+  if (l) return offBill(org, l, day) ? l.plan! : null;
+  return org.unpaidPlans?.[app] ?? null;
 }
 
 export interface LedgerOptions { state: State; now: Date; catalog: Catalog; newId: (prefix: string) => string; rules?: Partial<EngineRules>;
@@ -225,6 +237,7 @@ export class Ledger {
   private runDay(id: string, org: OrgState, day: Day): void {
     const started = Object.entries(org.planned).filter(([, p]) => p.from <= day).map(([app, p]) => this.startPlanned(org, app, p));
     org.counted.push(...org.lines.filter((l) => l.kind === 'per_unit' && l.endsAt !== undefined && l.endsAt < day));
+    if (org.pastDue) for (const l of org.lines) if (l.plan !== undefined && l.endsAt !== undefined && l.endsAt < day) (org.unpaidPlans ??= {})[appOf(l.line)] = l.plan;
     org.lines = org.lines.filter((l) => l.endsAt === undefined || l.endsAt >= day);
     for (const l of org.lines) if (l.lower && l.lower.from <= day) {
       l.quantity = l.lower.quantity;
@@ -401,6 +414,7 @@ export class Ledger {
     const org = this.org(orgId);
     const wasOff = this.isOff(org, day);
     delete org.pastDue;
+    delete org.unpaidPlans;
     if (wasOff) this.chargeDue(orgId, org, day, day);
   }
   /** The card was tried for a document. Refused: its charges are open, and the days to pay start with the first refusal. */
@@ -1373,9 +1387,9 @@ export class Ledger {
     };
     for (const c of org.covered) give(this.cat(`${c.app}.${c.plan}`).grants, { type: 'person-plan', plan: c.plan });
     const packs: OwnLine[] = [];
-    if (!org.paused && !this.isOff(org, today))
+    if (!org.paused)
       for (const l of org.lines) {
-        if (!alive(l, today)) continue;
+        if (!alive(l, today) || offBill(org, l, today)) continue;
         if (this.cat(l.line).pack) { packs.push(l); continue; }
         const c = this.cat(l.line);
         for (const from of [c, ...(c.includes ?? []).map((i) => this.cat(i))]) give(from.grants, { type: 'line', line: l.line });
@@ -1396,7 +1410,7 @@ export class Ledger {
   /** The next day the answer is known to change if nobody does anything. */
   private nextChange(orgId: string, org: OrgState): Day | undefined {
     const today = this.today();
-    const days = [...org.lines.flatMap((l) => [...(l.endsAt ? [addDays(l.endsAt, 1)] : []), l.since]), ...(org.pastDue ? [org.pastDue.readOnlyFrom] : []), ...(org.handover && !this.nextLink(org, today) ? [addDays(org.handover.graceEndsOn, 1)] : []), ...this.grantsOn(orgId, org, today).flatMap((g) => (g.until ? [addDays(g.until, 1)] : []))];
+    const days = [...org.lines.flatMap((l) => [...(l.endsAt ? [addDays(l.endsAt, 1)] : []), l.since]), ...(org.pastDue ? [org.pastDue.readOnlyFrom, ...org.lines.flatMap((l) => (l.trialEndsOn ? [addDays(l.trialEndsOn, 1)] : []))] : []), ...(org.handover && !this.nextLink(org, today) ? [addDays(org.handover.graceEndsOn, 1)] : []), ...this.grantsOn(orgId, org, today).flatMap((g) => (g.until ? [addDays(g.until, 1)] : []))];
     return days.filter((d) => d > today).sort()[0];
   }
   /** An organization whose answer differs from the last one told gets a new version and an event. */

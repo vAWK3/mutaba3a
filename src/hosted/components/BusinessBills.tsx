@@ -13,7 +13,7 @@ import { MeterRow } from './MeterRow';
 import { RowGroup, RowSwitch } from './YouRows';
 
 /**
- * MUT-2630 / MUT-2634 (Basel, wireframe A): a card per business, with its plan, total, meters, staff limit and pack
+ * MUT-2630 / MUT-2634 (Basel, wireframe A): a card per business, with its plan, total, meters and pack
  * switches. The plan is bought and changed on the business's bill page; the packs are switched here.
  */
 export function BusinessBills({ items }: { items: BusinessBill[] }) {
@@ -61,7 +61,6 @@ function BusinessCard({ bill }: { bill: BusinessBill }) {
           limit !== null &&
           limit > 0 && <MeterRow key={meter} testId={`meter-${meter}`} name={t(`hosted.billing.business.meter.${meter}`)} used={used} cap={limit} tone={used >= limit ? 'butter' : 'plain'} />,
       )}
-      {bill.staffLimit !== null && bill.staffLimit > 0 && <p className="hp-billing-fine">{t('hosted.billing.business.staff', { count: String(bill.staffLimit) })}</p>}
       {bill.packs.length > 0 && <Packs bill={bill} />}
       {bill.billPage && (
         <p>
