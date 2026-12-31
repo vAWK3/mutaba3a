@@ -48,6 +48,7 @@ import { useCustomerDirectory, useProjectDirectory } from '../data/queries';
 import { matterLineOf } from '../data/matterLine';
 import { formatDecimal } from '../format/DecimalAmount';
 import { IncomePays, useIncomePays } from './IncomePays';
+import { toMinor } from './SettleEntryRow';
 import { LookalikeQuestion } from './LookalikeQuestion';
 import { useHeldCreate } from './SaveMoment/useHeldCreate';
 import { formatDay, moneyDateCeiling, todayInZone } from '../format/dates';
@@ -311,7 +312,14 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
   /** MUT-2560: the same money: nothing is saved twice; the entry gains the client it was missing. */
   const keepRecorded = async (item: LookalikePayment) => {
     if (joining) return;
-    const applying = { allocations: covers.allocation.allocations.map((a) => ({ receivableId: a.receivableId, amount: minorToDecimal(a.amountMinor, currency) })), issue: false };
+    // Only what that payment has left: it may be the net of the amount typed, or have paid something already.
+    let left = toMinor(item.unallocated, currency);
+    const allocations = covers.allocation.allocations.flatMap((a) => {
+      const amountMinor = Math.min(a.amountMinor, left);
+      left -= amountMinor;
+      return amountMinor > 0 ? [{ receivableId: a.receivableId, amount: minorToDecimal(amountMinor, currency) }] : [];
+    });
+    const applying = { allocations, issue: false };
     setJoining(true);
     try {
       if (!item.customer && customerId) {
@@ -321,7 +329,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
         setAsking((now) => now && { ...now, items: now.items.map((i) => (i.id === item.id ? { ...i, customer } : i)) });
       }
       // The entries ticked here are what that money paid, so it is put on them instead of being saved again.
-      if (covers.selectedIds.size > 0) await api.applyPayment(profile.id, item.id, applying, attempt.keyFor({ ...applying, paymentId: item.id }));
+      if (allocations.length > 0) await api.applyPayment(profile.id, item.id, applying, attempt.keyFor({ ...applying, paymentId: item.id }));
       invalidateIncome(queryClient, profile.id);
       showToast(t('hosted.lookalike.saved'), { tone: 'info' });
       onClose();

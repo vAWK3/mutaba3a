@@ -5734,6 +5734,15 @@ export class MemoryLedgerStore implements LedgerStore {
   };
 
   /** MUT-2547: a live, uploaded paper on no issued document (never a cheque's photo or an attached invoice, which others point at). */
+  /** MUT-2763: the statement Confirm that made this payment, or the one it stands for after corrections (Postgres's statementMadePayments). */
+  private madeByStatement(p: PaymentRecord): string | null {
+    if (p.statementConfirmId) return p.statementConfirmId;
+    if (!p.statementLinkConfirmId) return null;
+    let previous = p.replacesPaymentId ? this.pays.get(p.replacesPaymentId) : undefined;
+    while (previous && !previous.statementConfirmId) previous = previous.replacesPaymentId ? this.pays.get(previous.replacesPaymentId) : undefined;
+    return previous?.statementConfirmId === p.statementLinkConfirmId ? p.statementLinkConfirmId : null;
+  }
+
   private isUnplaced(f: AttachmentRecord, organizationId: string): boolean {
     return f.organizationId === organizationId && !notApiFile(f.kind) && f.status === 'READY' && !f.deletedAt && !!f.paperKind && !f.customerId && !f.projectId && !f.paymentId && !f.issuedDocumentId;
   }
@@ -7320,12 +7329,12 @@ export class MemoryLedgerStore implements LedgerStore {
       [...this.pays.values()]
         .filter(
           (p) =>
-            p.organizationId === organizationId && p.status === 'POSTED' && p.statementConfirmId &&
+            p.organizationId === organizationId && p.status === 'POSTED' && this.madeByStatement(p) &&
             ![...this.externalInvoiceMap.values()].some((x) => x.organizationId === organizationId && x.entryKind === 'RECEIVED' && x.entryId === p.id && !x.removedAt),
         )
         .sort((a, b) => (a.receivedOn !== b.receivedOn ? (a.receivedOn < b.receivedOn ? 1 : -1) : a.id < b.id ? 1 : -1))
         .slice(0, limit)
-        .map((p) => ({ payment: { ...p }, statementMonth: this.statementConfirmMap.get(p.statementConfirmId!)?.statementMonth ?? '' })),
+        .map((p) => ({ payment: { ...p }, statementMonth: this.statementConfirmMap.get(this.madeByStatement(p)!)?.statementMonth ?? '' })),
     recentReceivedFromOthers: async (organizationIds, userId, since, limit) =>
       [...this.pays.values()]
         .filter((p) => organizationIds.includes(p.organizationId) && p.status === 'POSTED' && p.createdAt.getTime() > since.getTime() && !p.statementConfirmId && (p.origin === 'INTEGRATION' || (p.createdByUserId !== null && p.createdByUserId !== userId)))
@@ -7352,7 +7361,7 @@ export class MemoryLedgerStore implements LedgerStore {
       tallyByCurrency(
         [...this.pays.values()].filter(
           (p) =>
-            p.organizationId === organizationId && p.status === 'POSTED' && p.statementConfirmId &&
+            p.organizationId === organizationId && p.status === 'POSTED' && this.madeByStatement(p) &&
             ![...this.externalInvoiceMap.values()].some((x) => x.organizationId === organizationId && x.entryKind === 'RECEIVED' && x.entryId === p.id && !x.removedAt),
         ),
       ),

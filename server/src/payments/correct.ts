@@ -148,9 +148,10 @@ export function sameWithholding(w: Withholding | null, payment: Pick<PaymentReco
 
 /**
  * MUT-2763: where a payment's money goes when only its amount changes: on the entries it already pays, in that order,
- * each up to what it owes once the original is reversed. More money tops them up; less leaves the last one short.
+ * each up to what it owes once the original is reversed. Only the money added tops them up, so what was left on account
+ * stays there; less money leaves the last one short.
  */
-export function sameEntries(amountMinor: bigint, released: readonly AllocationRequest[], capacity: ReadonlyMap<string, bigint>): AllocationRequest[] {
+export function sameEntries(amountMinor: bigint, originalMinor: bigint, released: readonly AllocationRequest[], capacity: ReadonlyMap<string, bigint>): AllocationRequest[] {
   let left = amountMinor;
   const placed = new Map<string, bigint>();
   const put = (id: string, most: bigint) => {
@@ -162,7 +163,12 @@ export function sameEntries(amountMinor: bigint, released: readonly AllocationRe
     left -= take;
   };
   for (const a of released) put(a.receivableId, a.amountMinor);
-  for (const a of released) put(a.receivableId, left);
+  let added = amountMinor > originalMinor ? amountMinor - originalMinor : 0n;
+  for (const a of released) {
+    const before = left;
+    put(a.receivableId, added);
+    added -= before - left;
+  }
   return [...placed].map(([receivableId, amount]) => ({ receivableId, amountMinor: amount }));
 }
 

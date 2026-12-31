@@ -5868,6 +5868,7 @@ export const LookalikePaymentSchema = z
     number: z.string(),
     amount: AmountSchema,
     withheld: AmountSchema,
+    unallocated: AmountSchema.openapi({ description: 'What it has not paid anything with yet.' }),
     currency: CurrencySchema,
     receivedOn: IsoDateSchema,
     method: PaymentMethodSchema,

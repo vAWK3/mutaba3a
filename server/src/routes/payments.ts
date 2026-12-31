@@ -811,7 +811,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (payment.origin !== 'CAPTURE') throw new ApiError('NOT_FOUND', 'No such payment');
       const released = (await store.payments.listAllocations(organization.id, payment.id)).map((a) => ({ receivableId: a.receivableId, amountMinor: a.amountMinor }));
       const entries = await store.receivables.getByIds(organization.id, [...new Set(released.map((a) => a.receivableId))]);
-      if (!byRole && entries.some((r) => r.origin !== 'ADJUSTMENT' && r.origin !== 'ISSUED_DOCUMENT')) throw new ApiError('NOT_FOUND', 'No such payment');
+      if (!byRole && entries.some((r) => r.origin !== 'ADJUSTMENT')) throw new ApiError('NOT_FOUND', 'No such payment');
       if (payment.status !== 'POSTED') throw await paymentNotPosted(store, organization.id, payment);
       if (payment.version !== c.get('expectedVersion')) throw versionMismatch(payment.version);
       await assertNoMoneyDocument(store, organization.id, payment.id);
@@ -827,7 +827,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 
       const capacity = new Map(entries.map((r) => [r.id, outstandingOf(r)]));
       for (const a of released) capacity.set(a.receivableId, (capacity.get(a.receivableId) ?? 0n) + a.amountMinor);
-      const allocations = sameEntries(amountMinor, released, capacity);
+      const allocations = sameEntries(amountMinor, payment.amountMinor, released, capacity);
       let result;
       try {
         result = await store.payments.correct(
@@ -919,6 +919,7 @@ async function lookalikeView(store: LedgerStore, p: PaymentRecord) {
     number: p.number,
     amount: money(p.amountMinor),
     withheld: money(p.withheldMinor ?? 0n),
+    unallocated: money(p.amountMinor - p.allocatedMinor),
     currency: p.currency as Currency,
     receivedOn: p.receivedOn,
     method: p.method,

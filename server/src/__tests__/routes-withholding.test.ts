@@ -216,10 +216,13 @@ describe('the withheld part of a correction (MUT-2763)', () => {
   it('keeps the money on the same entries: more tops them up, less leaves the last short', () => {
     const released = [{ receivableId: 'a', amountMinor: 100n }, { receivableId: 'b', amountMinor: 50n }];
     const capacity = new Map([['a', 120n], ['b', 80n]]);
-    expect(sameEntries(150n, released, capacity)).toEqual(released);
-    expect(sameEntries(180n, released, capacity)).toEqual([{ receivableId: 'a', amountMinor: 120n }, { receivableId: 'b', amountMinor: 60n }]);
-    expect(sameEntries(120n, released, capacity)).toEqual([{ receivableId: 'a', amountMinor: 100n }, { receivableId: 'b', amountMinor: 20n }]);
-    expect(sameEntries(500n, released, capacity)).toEqual([{ receivableId: 'a', amountMinor: 120n }, { receivableId: 'b', amountMinor: 80n }]);
-    expect(sameEntries(500n, [], capacity)).toEqual([]);
+    expect(sameEntries(150n, 150n, released, capacity)).toEqual(released);
+    expect(sameEntries(180n, 150n, released, capacity)).toEqual([{ receivableId: 'a', amountMinor: 120n }, { receivableId: 'b', amountMinor: 60n }]);
+    expect(sameEntries(120n, 150n, released, capacity)).toEqual([{ receivableId: 'a', amountMinor: 100n }, { receivableId: 'b', amountMinor: 20n }]);
+    expect(sameEntries(500n, 150n, released, capacity)).toEqual([{ receivableId: 'a', amountMinor: 120n }, { receivableId: 'b', amountMinor: 80n }]);
+    expect(sameEntries(500n, 500n, [], capacity)).toEqual([]);
+    // 50 left on account stays there; only the 10 added is placed.
+    expect(sameEntries(200n, 200n, released, capacity)).toEqual(released);
+    expect(sameEntries(210n, 200n, released, capacity)).toEqual([{ receivableId: 'a', amountMinor: 110n }, { receivableId: 'b', amountMinor: 50n }]);
   });
 });

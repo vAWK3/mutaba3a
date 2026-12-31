@@ -28,7 +28,7 @@ const FIRM = profile({
   defaultCurrency: 'ILS',
 });
 const installment = { ...receivable('r1', C1, 'p1', '100.00', 'DUE'), title: 'First installment', origin: 'INSTALLMENT' };
-const LOOKALIKE = { id: 'pay-1', number: 'P-1', amount: '100.00', withheld: '0.00', currency: 'ILS', receivedOn: '2026-12-20', method: 'BANK', customer: null, project: null, recordedIn: 'MALAFAT', onStatement: false, document: null, version: 3 };
+const LOOKALIKE = { id: 'pay-1', number: 'P-1', amount: '100.00', withheld: '0.00', unallocated: '100.00', currency: 'ILS', receivedOn: '2026-12-20', method: 'BANK', customer: null, project: null, recordedIn: 'MALAFAT', onStatement: false, document: null, version: 3 };
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -148,6 +148,20 @@ describe('Add income on a Malafat firm whose money MTB3A owns', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(posts(sent, '/v1/payments/pay-1/apply')[0]!.body).toEqual({ allocations: [{ receivableId: 'r1', amount: '100.00' }], issue: false });
     expect(posts(sent, '/v1/receivables/settle')).toHaveLength(0);
+  });
+
+  it.each([
+    ['only what it has left', '95.00', [{ allocations: [{ receivableId: 'r1', amount: '95.00' }], issue: false }]],
+    ['nothing once it is all used', '0.00', []],
+  ])('Same payment puts %s on the entries ticked', async (_what, unallocated, applied) => {
+    const sent = stub({ lookalikes: [{ ...LOOKALIKE, unallocated }], owed: [installment] });
+    const { user, onClose } = open({ customer: true });
+    await user.type(screen.getByLabelText('Amount'), '100');
+    expect(within(await screen.findByTestId('settle-client-row')).getByRole('checkbox')).toBeChecked();
+    await user.click(save());
+    await user.click(within(await screen.findByTestId('lookalike-question')).getByRole('button', { name: 'Same payment' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(posts(sent, '/v1/payments/pay-1/apply').map((p) => p.body)).toEqual(applied);
   });
 
   it('Different payment saves it; a changed amount asks again', async () => {

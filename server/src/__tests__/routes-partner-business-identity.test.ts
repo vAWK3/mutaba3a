@@ -232,7 +232,7 @@ describe('the business’s country (MUT-2438)', () => {
     return { country, countryConfirmed, address: address?.country ?? null };
   };
 
-  it('is null while nobody said, and confirmed once the owner sets it, with one event for each app', async () => {
+  it('is null while nobody said, and confirmed once the owner sets it, and each app is told', async () => {
     const t = await h();
     const { firm, conn } = await firmWithPartner(t);
     expect(await countryOf(t, firm)).toEqual({ country: null, countryConfirmed: false, address: null });
@@ -256,6 +256,10 @@ describe('the business’s country (MUT-2438)', () => {
     const { firm, conn } = await firmWithPartner(t);
     expect((await patch(t, firm, bearer(conn.access_token), { address: ADDRESS })).status).toBe(200);
     expect(await countryOf(t, firm)).toEqual({ country: null, countryConfirmed: false, address: 'IL' });
+    // The country by itself, now there is an address: one event for each app.
+    const seen = (await feed(t, 'MTHOOL')).items.length;
+    expect((await patch(t, firm, bearer(conn.access_token), { country: 'IL' })).status).toBe(200);
+    expect((await feed(t, 'MTHOOL')).items.length).toBe(seen + 1);
   });
 
   it('refuses a country with other fields, or one that isn’t a country, and writes nothing', async () => {

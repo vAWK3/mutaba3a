@@ -20,6 +20,6 @@ export const malafatFirmWorld = () =>
     profiles: [malafatFirmOn()],
     clients: 2,
     receivables: [receivable(1, { customerId: CLIENT, gross: '1000.00', origin: 'INSTALLMENT', title: 'First installment' })],
-    lookalikes: [{ id: RECORDED, number: 'PAY-2026-0009', amount: '400.00', withheld: '0.00', currency: 'ILS', receivedOn: '2026-11-19', method: 'BANK', customer: { id: CLIENT, name: 'Client 1' }, project: null, recordedIn: 'MALAFAT', onStatement: false, document: null, version: 1 }],
+    lookalikes: [{ id: RECORDED, number: 'PAY-2026-0009', amount: '400.00', withheld: '0.00', unallocated: '400.00', currency: 'ILS', receivedOn: '2026-11-19', method: 'BANK', customer: { id: CLIENT, name: 'Client 1' }, project: null, recordedIn: 'MALAFAT', onStatement: false, document: null, version: 1 }],
     booksCheck: { findings: [pair(1, null), pair(2, 'BOTH_DOCUMENTS')], subjects: { receipts: {}, expenses: {} } },
   });

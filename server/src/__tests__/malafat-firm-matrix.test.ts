@@ -36,6 +36,7 @@ const EXPECTED: Record<string, Row> = {
   'reverse a capture applied to an installment': [['200', '200', 'READ_ONLY > ROLE'], ['200', '200', 'READ_ONLY > ROLE'], '200'],
   'correct a payment made in Malafat': [['DOOR', 'DOOR', 'DOOR'], ['200', '200', 'ROLE'], '200'],
   'correct a capture': [['DOOR', 'DOOR', 'DOOR'], ['PAYMENT_NOT_CORRECTABLE > 200', 'PAYMENT_NOT_CORRECTABLE > 200', 'ROLE'], 'PAYMENT_NOT_CORRECTABLE'],
+  'set what was withheld on a capture': [['READ_ONLY > 200', 'READ_ONLY > 200', 'READ_ONLY > ROLE'], ['READ_ONLY > 200', 'READ_ONLY > 200', 'READ_ONLY > ROLE'], 'DOOR'],
   'read the firm’s expenses': [['200', '200', '200'], ['200', '200', '200'], '200'],
   'add an expense': [['201', '201', '201'], ['201', '201', '201'], 'DOOR'],
   'look up a save': [['200', '200', '200'], ['200', '200', '200'], '200'],

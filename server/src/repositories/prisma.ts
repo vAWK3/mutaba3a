@@ -553,6 +553,22 @@ function toAllocationHold(row: { id: string; organizationId: string; requestKey:
   return { ...rest, status: row.status as AllocationHoldRecord['status'], decidedVia: row.decidedVia as AllocationHoldRecord['decidedVia'], entry };
 }
 
+/**
+ * MUT-2763: the live payments a statement made, with the Confirm that made each: the payment itself, or what stands for it
+ * after one or more corrections, while the statement's row is still its own (an undone statement clears that link).
+ */
+const statementMadePayments = (organizationId: string) => Prisma.sql`
+  WITH RECURSIVE chain AS (
+    SELECT p."id" AS "paymentId", p."statementLinkConfirmId" AS "confirmId", p."replacesPaymentId" AS "previousId" FROM "payments" p
+    WHERE p."organizationId" = ${organizationId}::uuid AND p."status" = 'POSTED' AND p."statementConfirmId" IS NULL AND p."statementLinkConfirmId" IS NOT NULL AND p."replacesPaymentId" IS NOT NULL
+    UNION ALL
+    SELECT chain."paymentId", chain."confirmId", b."replacesPaymentId" FROM chain JOIN "payments" b ON b."id" = chain."previousId"
+    WHERE b."statementConfirmId" IS NULL AND b."replacesPaymentId" IS NOT NULL
+  ), made AS (
+    SELECT p."id" AS "paymentId", p."statementConfirmId" AS "confirmId" FROM "payments" p WHERE p."organizationId" = ${organizationId}::uuid AND p."status" = 'POSTED' AND p."statementConfirmId" IS NOT NULL
+    UNION ALL
+    SELECT chain."paymentId", chain."confirmId" FROM chain JOIN "payments" b ON b."id" = chain."previousId" WHERE b."statementConfirmId" = chain."confirmId"
+  )`;
 const NEEDS_RECEIPT_MONTH = Prisma.sql`COALESCE(c."statementMonth", substr(e."occurredOn", 1, 7))`;
 
 /** A business profile (personal-profile.ts `isBusinessProfile`) as SQL, for the expense alias `e`. */
@@ -6167,7 +6183,8 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     statementIncomeWithoutInvoice: async (organizationId, limit) => {
       const rows = await this.prisma.$queryRaw<Array<{ id: string; statementMonth: string }>>`
-        SELECT p."id", c."statementMonth" FROM "payments" p JOIN "bank_statement_confirms" c ON c."id" = p."statementConfirmId"
+        ${statementMadePayments(organizationId)}
+        SELECT p."id", c."statementMonth" FROM made JOIN "payments" p ON p."id" = made."paymentId" JOIN "bank_statement_confirms" c ON c."id" = made."confirmId"
         WHERE p."organizationId" = ${organizationId}::uuid AND p."status" = 'POSTED'
           AND NOT EXISTS (SELECT 1 FROM "external_invoices" x WHERE x."organizationId" = p."organizationId" AND x."entryKind" = 'RECEIVED' AND x."entryId" = p."id" AND x."removedAt" IS NULL)
         ORDER BY p."receivedOn" DESC, p."id" DESC LIMIT ${limit}`;
@@ -6212,7 +6229,8 @@ export class PrismaLedgerStore implements LedgerStore {
     statementIncomeWithoutInvoiceCounts: async (organizationId) =>
       tallyByCurrency(
         await this.prisma.$queryRaw<Array<{ currency: string }>>`
-          SELECT p."currency"::text AS "currency" FROM "payments" p JOIN "bank_statement_confirms" c ON c."id" = p."statementConfirmId"
+          ${statementMadePayments(organizationId)}
+          SELECT p."currency"::text AS "currency" FROM made JOIN "payments" p ON p."id" = made."paymentId" JOIN "bank_statement_confirms" c ON c."id" = made."confirmId"
           WHERE p."organizationId" = ${organizationId}::uuid AND p."status" = 'POSTED'
             AND NOT EXISTS (SELECT 1 FROM "external_invoices" x WHERE x."organizationId" = p."organizationId" AND x."entryKind" = 'RECEIVED' AND x."entryId" = p."id" AND x."removedAt" IS NULL)`,
       ),

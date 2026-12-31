@@ -126,6 +126,10 @@ export const OPERATIONS: Record<string, (w: MatrixWorld) => Promise<Response>> =
   },
   'correct a payment made in Malafat': async (w) => w.correct(w.as, (await w.must(await w.pay(w.key, [], '400.00'), 201)).id),
   'correct a capture': async (w) => w.correct(w.as, (await w.capture()).id),
+  'set what was withheld on a capture': async (w) => {
+    const capture = await w.capture();
+    return w.h.app.request(`/v1/payments/${capture.id}/withholding`, json({ amount: '310.00', withholding: null }, { ...w.as, ...idem(), 'if-match': String(capture.version) }, 'PUT'));
+  },
   'read the firm’s expenses': (w) => w.get('/v1/expenses'),
   'add an expense': (w) => w.expense(),
   'look up a save': async (w) => {

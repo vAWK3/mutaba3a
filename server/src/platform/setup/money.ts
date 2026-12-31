@@ -154,7 +154,9 @@ export function setupMoneyRoutes(app: OpenAPIHono<AppEnv>, options: SetupMoneyOp
       }
       // MAL-1840: the account saved here is the one to print. Only an owner's answer turns printing on; without it the read says nothing is printed.
       if (customersPayByTransferOf(before.organization) !== true) {
-        const turned = await store.organizations.updateOwned(profileId, caller.person.userId, before.organization.version, { customersPayByTransfer: true }, null, now, { actorId: caller.person.userId, requestId: c.get('requestId') ?? null, fields: ['customersPayByTransfer'], preset: null });
+        // Read again: the account is saved, so another change since must not leave it unprinted.
+        const version = (await store.organizations.getById(profileId))?.version ?? before.organization.version;
+        const turned = await store.organizations.updateOwned(profileId, caller.person.userId, version, { customersPayByTransfer: true }, null, now, { actorId: caller.person.userId, requestId: c.get('requestId') ?? null, fields: ['customersPayByTransfer'], preset: null });
         if (turned.kind === 'stale') throw new ApiError('CONFLICT', 'This was changed since you read it', { reason: 'VERSION_MISMATCH' });
       }
       const after = await read(c, profileId);
