@@ -61,7 +61,7 @@ export function bookRecordOf(profileId: string, subject: InquirySubject): { to: 
  */
 const RULE_REASON: Record<BooksCheckFinding['rule'], InquiryReason | null> = {
   R1: null, R2: null, R3: null, R4: 'missing_receipt', R5: null, R6: null, R7: null, R8: null, R9: null, R10: null, R11: null, R12: 'missing_receipt', R13: 'missing_receipt',
-  R14: null, R15: null, R16: null, R17: 'missing_receipt', R18: null, R19: null, R20: null, R21: null, R22: null, R23: null, R24: null, R25: null, R26: null,
+  R14: null, R15: null, R16: null, R17: 'missing_receipt', R18: null, R19: null, R20: null, R21: null, R22: null, R23: null, R24: null, R25: null, R26: null, R27: null,
 };
 const FIELD_REASON: Readonly<Record<string, InquiryReason>> = { category: 'wrong_category', categoryId: 'wrong_category', vendor: 'unknown_counterparty', vendorId: 'unknown_counterparty', amount: 'unclear_amount', currency: 'unclear_amount' };
 

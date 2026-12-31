@@ -2982,7 +2982,12 @@
       "fixAll": "Fix {n} exact",
       "exact": "Exact",
       "possible": "Possible",
+      "samePay": {
+        "stays": "This one stays",
+        "bothDocuments": "Both have a document"
+      },
       "g": {
+        "samepay": "Same payment?",
         "billproof": "Missing receipt",
         "writtenoff": "Written off with a tax invoice",
         "billdue": "Bills past due",
