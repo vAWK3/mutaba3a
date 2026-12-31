@@ -70,7 +70,7 @@ describe('billing:malafat-grants-end', () => {
   it('confirms no firm whose owner has MTB3A personally beyond that day', async () => {
     const created = await store.users.create({ email: 'o@example.test', displayName: 'O', passwordHash: 'x', locale: 'en', personal: { name: 'Personal', slug: 'p-o', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: NOW });
     const owner = created.user.id;
-    const [org] = (await store.organizations.listOwnedBy(owner)) as [{ id: string }];
+    const org = (await store.organizations.listOwnedBy(owner))[0]!;
     await store.integrations.connect({ organizationId: org.id, provider: 'MALAFAT', externalTenantId: `t-${org.id}`, displayName: 'own', connectedByApiKeyId: null, at: NOW });
     const grant = (userId: string | null, organizationId: string | null, grantedBy: string) => store.billing.createGrant({ id: crypto.randomUUID(), userId, organizationId, tier: 'FIRM', reason: 'x', expiresAt: null, grantedBy, at: NOW, audit: [] });
     await grant(null, org.id, MALAFAT_GRANTED_BY);
