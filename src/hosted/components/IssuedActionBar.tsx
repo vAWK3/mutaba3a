@@ -1,4 +1,6 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useState, type ReactNode, type RefObject } from 'react';
+import { ChevronIcon } from '../../components/icons/generated/ChevronIcon';
+import './allocation/allocation.css';
 import { Button } from '../../components/ui/Button';
 import { useLanguage } from '../../lib/i18n/core';
 import { MoreActionsMenu, type MoreAction } from './MoreActionsMenu';
@@ -10,6 +12,8 @@ export interface BarMain {
   onSelect: () => void;
   busy?: boolean;
   disabled?: boolean;
+  /** MUT-2800: the press opens a choice: a chevron says so. */
+  asks?: boolean;
 }
 
 /**
@@ -17,7 +21,7 @@ export interface BarMain {
  * the status line has scrolled out of view, narrow screens), the Actions menu and the one main button. The bar is
  * solid at rest and turns translucent only while the page scrolls under it. `statusRef` is the status line it watches.
  */
-export function IssuedActionBar({ main, actions, statusRef, chip, owed }: { main: BarMain; actions: readonly MoreAction[]; statusRef: RefObject<HTMLElement | null>; chip: { label: string; tone: ChipTone }; owed: string | null }) {
+export function IssuedActionBar({ main, actions, statusRef, chip, owed, choice }: { /** MUT-2800: the Copy / Certified copy menu while it is open, above the bar's end. */ choice?: ReactNode; main: BarMain; actions: readonly MoreAction[]; statusRef: RefObject<HTMLElement | null>; chip: { label: string; tone: ChipTone }; owed: string | null }) {
   const { t } = useLanguage();
   const [statusVisible, setStatusVisible] = useState(true);
 
@@ -37,7 +41,8 @@ export function IssuedActionBar({ main, actions, statusRef, chip, owed }: { main
           {owed && <span className="hp-issued-bar-owed">{owed}</span>}
         </span>
       )}
-      <div className="hp-issued-bar-end">
+      <div className="hp-issued-bar-end hp-menu-anchor">
+        {choice}
         {actions.length > 0 && (
           <div className="hp-issued-bar-menu">
             <MoreActionsMenu label={t('hosted.issue.action.actions')} actions={actions} buttonClassName="btn btn-secondary btn-md hp-issued-bar-actions" placement="up">
@@ -47,6 +52,7 @@ export function IssuedActionBar({ main, actions, statusRef, chip, owed }: { main
         )}
         <Button type="button" className="hp-issued-bar-main" onClick={main.onSelect} isLoading={main.busy} disabled={main.disabled} data-testid="issued-main-action">
           {main.label}
+          {main.asks && <ChevronIcon className="hp-chevron-down" />}
         </Button>
       </div>
     </div>

@@ -483,7 +483,7 @@ import { billPaymentCounterKey, billPaymentNumber, ledgerYear, paymentNumber, re
 import { planBillPayment, splitPlan } from '../bills/allocate.js';
 import { postingFor } from '../bills/posting.js';
 import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state.js';
-import { COPY_REPLAY_MS } from '../issuing/copies.js';
+import { COPY_REPLAY_MS, type CopyKind } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, owedPaidBy, paidByOf, standsForAmount, type MoneyDocument } from '../issuing/billing-documents.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
 import { deliveryNoteRefusal, isLiveNoteInvoice, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
@@ -810,6 +810,8 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-647 */
   private readonly externalInvoiceMap = new Map<string, ExternalInvoiceRecord>();
   private readonly issuedOriginals = new Map<string, IssuedOriginalPdfRecord>();
+  /** MUT-2800: documents whose kept original never arrived. */
+  private readonly undeliveredOriginals = new Map<string, { documentId: string; organizationId: string; at: Date }>();
   /** MUT-571 */
   private readonly taxConnectionMap = new Map<string, TaxAuthorityConnectionRecord>();
   private readonly taxConnectionLocks = new Map<string, Promise<unknown>>();
@@ -837,7 +839,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly allocationGrants = new Map<string, AllocationGrantRecord>();
   private readonly allocationHolds = new Map<string, AllocationHoldRecord>();
   private readonly cancellationCounters = new Map<string, number>();
-  private readonly issuedCopies = new Map<string, { copyIndex: number; producedByUserId: string; channel: string; producedAt: Date; requestKey: string | null; recipient?: string | null; consentId?: string | null }[]>();
+  private readonly issuedCopies = new Map<string, { copyIndex: number; producedByUserId: string; channel: string; producedAt: Date; requestKey: string | null; recipient?: string | null; consentId?: string | null; mark?: CopyKind | null }[]>();
   private readonly consentMap = new Map<string, DigitalConsentRecord>();
   private readonly deliveryMap = new Map<string, IssuedDeliveryRecord>();
   /** MUT-644: the retention log (no profile foreign key, as in Postgres). */
@@ -3050,13 +3052,44 @@ export class MemoryLedgerStore implements LedgerStore {
       const last = items[items.length - 1];
       return { items: items.map(cloneIssued), nextCursor: rows.length > page.limit && last ? { createdAt: last.issuedAt, id: last.id, key: cursorKeyOf(sort, last) } : null };
     },
+    originalsOf: async (organizationId, documentIds) =>
+      new Map(
+        documentIds.flatMap((id) => {
+          const r = this.issuedOriginals.get(id);
+          return r && r.organizationId === organizationId ? [[id, { copyIndex: r.copyIndex, createdAt: r.createdAt, undelivered: this.undeliveredOriginals.has(id) }] as const] : [];
+        }),
+      ),
+    markOriginalsUndelivered: async (organizationId, documentIds, at) => {
+      for (const id of documentIds) if (this.issuedOriginals.get(id)?.organizationId === organizationId) this.undeliveredOriginals.set(id, { documentId: id, organizationId, at });
+    },
+    copyMarkOf: async (organizationId, documentId, copyIndex) =>
+      this.issuedDocMap.get(documentId)?.organizationId === organizationId ? (this.issuedCopies.get(documentId)?.[copyIndex]?.mark ?? null) : null,
+    allocationCandidates: async (organizationId, { docTypes, minNetMinor, ids }) => {
+      const only = ids ? new Set(ids) : null;
+      return [...this.issuedDocMap.values()]
+        .filter((d) => d.organizationId === organizationId && docTypes.includes(d.docType) && (!only || only.has(d.id)) && !d.allocationNumber && d.vatMinor > 0n)
+        .filter((d) => (d.netBaseMinor ?? d.netMinor) >= minNetMinor && !(this.issuedClearances.get(d.id)?.length))
+        .sort((a, b) => b.documentDate.localeCompare(a.documentDate) || b.number - a.number || b.id.localeCompare(a.id))
+        .map(cloneIssued);
+    },
+    recordClearance: async (organizationId, documentId, clearance, at) => {
+      const d = this.issuedDocMap.get(documentId);
+      if (!d || d.organizationId !== organizationId) return null;
+      const rows = this.issuedClearances.get(documentId) ?? [];
+      const kept = rows.find((c) => c.kind === clearance.kind);
+      if (kept) return { reference: kept.reference, created: false };
+      this.issuedClearances.set(documentId, [...rows, { id: randomUUID(), organizationId, documentId, ...clearance, createdAt: at }]);
+      return { reference: clearance.reference, created: true };
+    },
+    clearanceReferences: async (organizationId, documentIds, kind) =>
+      new Map(documentIds.flatMap((id) => (this.issuedClearances.get(id) ?? []).filter((c) => c.organizationId === organizationId && c.kind === kind).map((c) => [id, c.reference] as const))),
     recordCopy: async (organizationId, documentId, copy, at) => {
       const d = this.issuedDocMap.get(documentId);
       if (!d || d.organizationId !== organizationId) return null;
       const copies = this.issuedCopies.get(documentId) ?? [];
       const again = copy.requestKey ? copies.find((c) => c.requestKey === copy.requestKey) : undefined;
       if (again && again.producedByUserId === copy.producedByUserId && at.getTime() - again.producedAt.getTime() <= COPY_REPLAY_MS) return { copyIndex: again.copyIndex };
-      copies.push({ copyIndex: copies.length, producedByUserId: copy.producedByUserId, channel: copy.channel, producedAt: at, requestKey: again ? null : (copy.requestKey ?? null) });
+      copies.push({ copyIndex: copies.length, producedByUserId: copy.producedByUserId, channel: copy.channel, producedAt: at, requestKey: again ? null : (copy.requestKey ?? null), mark: !copy.keepOwed && this.undeliveredOriginals.delete(documentId) ? 'ORIGINAL' : (copy.mark ?? null) });
       this.issuedCopies.set(documentId, copies);
       return { copyIndex: copies.length - 1 };
     },
@@ -3070,7 +3103,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (covering?.state !== 'GIVEN') covering = null;
       if (!covering && send.consent) covering = (await this.issuing.recordConsent(organizationId, send.consent, at)).record;
       if (!covering) return { kind: 'consent_required' };
-      copies.push({ copyIndex: copies.length, producedByUserId: send.producedByUserId, channel: 'SEND', producedAt: at, requestKey: again ? null : send.requestKey, recipient: send.recipient, consentId: covering.id });
+      copies.push({ mark: this.undeliveredOriginals.delete(documentId) ? 'ORIGINAL' : null, copyIndex: copies.length, producedByUserId: send.producedByUserId, channel: 'SEND', producedAt: at, requestKey: again ? null : send.requestKey, recipient: send.recipient, consentId: covering.id });
       this.issuedCopies.set(documentId, copies);
       return { kind: 'recorded', copyIndex: copies.length - 1, consentId: covering.id, replayed: false };
     },
@@ -3461,7 +3494,7 @@ export class MemoryLedgerStore implements LedgerStore {
       writeOffs,
       copies: (this.issuedCopies.get(d.id) ?? []).map((c) => {
         const delivery = this.deliveryMap.get(`${d.id}:${c.copyIndex}`);
-        return { copyIndex: c.copyIndex, channel: c.channel, producedAt: c.producedAt, producedByUserId: c.producedByUserId, recipient: c.recipient ?? null, delivery: delivery ? { state: delivery.state, updatedAt: delivery.updatedAt } : null };
+        return { copyIndex: c.copyIndex, channel: c.channel, producedAt: c.producedAt, producedByUserId: c.producedByUserId, mark: c.mark ?? null, recipient: c.recipient ?? null, delivery: delivery ? { state: delivery.state, updatedAt: delivery.updatedAt } : null };
       }),
       allocations: allocations
         .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
@@ -10823,6 +10856,7 @@ export class MemoryLedgerStore implements LedgerStore {
     this.issuedCopies.delete(doc.id);
     for (const [key, row] of this.deliveryMap) if (row.documentId === doc.id) { this.deliveryMap.delete(key); rows++; }
     if (this.issuedOriginals.delete(doc.id)) rows++;
+    if (this.undeliveredOriginals.delete(doc.id)) rows++;
     if (this.issuedCancellations.delete(doc.id)) rows++;
     // MUT-1975: a conversion goes with the document it issued (one row each).
     if (this.quoteConversions.delete(doc.id)) rows++;

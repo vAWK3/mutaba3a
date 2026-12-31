@@ -21,6 +21,11 @@ import { brandedIssuer, missingItems, withFixUrls, type MissingItem } from '../i
 import { assertBrandUnchanged, assertUnchanged, BRAND_DEFAULT_FIELDS, brandImportPending, brandingInMtb3a, issuerFieldSources, managedByOf, managedInMalafat, type ManagedBy } from '../issuing/managed-by.js';
 import { countIssuingRefusals, logIssuingRefusals, SILENT_ISSUING_EVENTS, surfaceOf, type IssuingEvents, type SetupChangeField } from '../issuing/issuing-events.js';
 import { PDFDocument } from 'pdf-lib';
+import { copyFactsOf, originalNumberOf, renderIssuedCopy } from './issued-copy.js';
+import { afterIssueOf } from '../issuing/after-issue.js';
+import { afterIssueFactsOf, registerAfterIssueRoutes } from './after-issue.js';
+import { copyKindOf } from '../issuing/copies.js';
+import type { CopyMark } from '../issuing/pdf/model.js';
 import { familyOf } from '../business-brand/page-layout.js';
 import { ISSUER_LOGO_MAX_BYTES, logoTypeOf, saveBusinessLogo } from '../business-brand/logo.js';
 import { billsDeliveryNote } from '../issuing/delivery-note-invoice.js';
@@ -32,7 +37,7 @@ import { taxAuthorityPlanOf } from '../issuing/tax-authority-plan.js';
 import { suggestDue } from '../issuing/due-suggestion.js';
 import { suggestType } from '../issuing/type-suggestion.js';
 import { resolveTransfer } from '../issuing/transfer.js';
-import { type UniformFileLedger, confirmedCountryOf, countryRules, hasPack, issuedUnderCore, organizationRules, packFor, rulesOf, UNIFORM_FILE_HOUSE_PLACEHOLDER, UNIFORM_FILE_MIME, WALK_IN_NAME, type JurisdictionPack, type StatutoryFileBuild, type TaxAuthorityDeps, type UniformFileHouse } from '../jurisdictions/index.js';
+import { type UniformFileLedger, confirmedCountryOf, countryRules, hasPack, issuedUnderCore, organizationRules, rulesOf, UNIFORM_FILE_HOUSE_PLACEHOLDER, UNIFORM_FILE_MIME, WALK_IN_NAME, type JurisdictionPack, type StatutoryFileBuild, type TaxAuthorityDeps, type UniformFileHouse } from '../jurisdictions/index.js';
 import { collectBytes } from '../http/collect-bytes.js';
 import { pullStream } from '../http/pull-stream.js';
 import { uniformFileBooksOf } from '../issuing/uniform-file-books.js';
@@ -41,9 +46,8 @@ import { claimKeyFor, idempotent } from '../idempotency.js';
 import { pastMoneyDate } from '../income/compose.js';
 import { composeDocument, parseQuantity, type ComposeInput } from '../issuing/compose.js';
 import { docTypeName, documentNumberLabel } from '../issuing/labels.js';
-import { amendmentOf, convertRefusal, convertStartOf, defaultValidUntil, isExpired, QUOTE_VALIDITY_MAX_DAYS, quoteFacts, shareOf, validUntilRefusal, type ConvertStart, type QuoteFacts, type ShareChoice } from '../issuing/quote.js';
+import { amendmentOf, convertRefusal, convertStartOf, defaultValidUntil, QUOTE_VALIDITY_MAX_DAYS, quoteFacts, shareOf, validUntilRefusal, type ConvertStart, type QuoteFacts, type ShareChoice } from '../issuing/quote.js';
 import { positionOf, type RoundRefusal } from '../issuing/quote-rounds.js';
-import { todayIn } from '../dates.js';
 import { sampleDocument } from '../issuing/sample.js';
 import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, ORDER_REF_TYPES, issueAccent, isNoMoneyDocType, SIGN_IMAGE_SLOT, type DealerType, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { documentTypeSettings, isTypeOn, type DocumentTypeSetting } from '../issuing/document-switches.js';
@@ -417,7 +421,7 @@ function splitBundle(body: IssueRequest): IssueBody {
  * these routes in the browser, where Node's fonts and files don't exist: it passes none, and the PDF routes aren't
  * registered there (it has no issuing either). Typed here so the browser bundle never imports the renderer.
  */
-export type IssuedPdfRenderer = (doc: IssuedDocumentRecord, options: { mark: 'ORIGINAL' | 'COPY' | 'DRAFT'; originalNumber: number | string | null; logo: Uint8Array | null; signatureImage?: Uint8Array | null; stampImage?: Uint8Array | null; cancelledAs?: number | null; expired?: boolean; fromQuote?: { number: string; percent: string | null } | null }) => Promise<Uint8Array>;
+export type IssuedPdfRenderer = (doc: IssuedDocumentRecord, options: { mark: CopyMark; originalNumber: number | string | null; logo: Uint8Array | null; signatureImage?: Uint8Array | null; stampImage?: Uint8Array | null; cancelledAs?: number | null; expired?: boolean; fromQuote?: { number: string; percent: string | null } | null }) => Promise<Uint8Array>;
 export interface IssuedPdf {
   render: IssuedPdfRenderer;
   /**
@@ -2384,6 +2388,13 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     },
   );
 
+  registerAfterIssueRoutes(app, {
+    store,
+    manualAllocationUrl: tax.manualAllocationUrl ?? null,
+    profileFor: (c, access) => issuingProfile(c, access),
+    audit: (c, action, documentId) => audit(c, action, 'issued_document', documentId),
+  });
+
   app.openapi(
     createRoute({
       method: 'get',
@@ -2403,7 +2414,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const read = (await withState(c, organization, [document], undefined, true))[0]!;
       // MUT-2176 (ADR-643): the papers linked to it, in link order; never part of the chain.
       const papers = c.get('linkedPapers') ? { papers: (await store.attachments.papersOf(organization.id, document.id, MAX_ISSUED_PAPERS)).map(serializePaper) } : {};
-      return c.json({ ...read, ...papers }, 200);
+      // MUT-2799, MUT-2800: what may still be owed to this document, and when its original went out.
+      const after = await afterIssueFactsOf(c, store, organization, document);
+      return c.json({ ...read, ...papers, ...after }, 200);
     },
   );
 
@@ -2431,7 +2444,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const events = acceptance ? withAcceptedEvent(logged, acceptance) : logged;
       const hideRecipients = sessionAuth(c).access === 'accountant';
       const viewer = { userId: sessionAuth(c).user.id, names: await actorNamesOf(store, events.map((e) => e.actorUserId)) };
-      return c.json({ items: events.map((e) => serializeDocumentEvent(e, document.currency, hideRecipients, viewer)) }, 200);
+      const keeper = await store.issuing.originalCopyIndex(organization.id, documentId);
+      return c.json({ items: events.map((e) => serializeDocumentEvent(e, document.currency, hideRecipients, viewer, keeper)) }, 200);
     },
   );
 
@@ -2505,12 +2519,6 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     },
   );
 
-  /** MUT-662: a payment request's facts, or null for other types (no read). */
-  async function factsOf(organizationId: string, document: IssuedDocumentRecord) {
-    if (document.docType !== 'PAYMENT_REQUEST') return null;
-    return (await store.issuing.paymentRequestFacts(organizationId, [document.id])).get(document.id) ?? null;
-  }
-
   /**
    * MUT-1739: Malafat names a client and a matter by its own ids. Each is looked up through the externalReference this
    * profile linked (provider MALAFAT) and becomes the customerId / projectId filter; a match with a filter the caller also
@@ -2549,34 +2557,6 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       },
     } as const;
 
-    /** The number of the document a credit note credits or a receipt pays (printed on it; PR-0007 for a payment request). */
-    async function originalNumberOf(organizationId: string, doc: IssuedDocumentRecord): Promise<string | null> {
-      if (!doc.originalId) return null;
-      const original = await store.issuing.getById(organizationId, doc.originalId);
-      return original ? documentNumberLabel(original.docType, original.number) : null;
-    }
-
-    /** MUT-662: a cancelled payment request prints its cancellation on later copies. MUT-1975: a quote too. */
-    async function cancelledAsOf(organizationId: string, doc: IssuedDocumentRecord): Promise<number | null> {
-      // MUT-2143: a cancelled delivery note too.
-      if (doc.docType === 'DELIVERY_NOTE') return (await store.issuing.cancellationsOf(organizationId, [doc.id])).get(doc.id)?.number ?? null;
-      if (doc.docType === 'QUOTE') return (await store.issuing.quoteRows(organizationId, [doc.id])).get(doc.id)?.cancellation?.number ?? null;
-      return (await factsOf(organizationId, doc))?.cancellation?.number ?? null;
-    }
-
-    /** The zone a document's day is read in: its layer's, else its business's own. */
-    async function zoneOf(doc: IssuedDocumentRecord): Promise<string> {
-      if (hasPack(doc.jurisdiction)) return packFor(doc.jurisdiction).timezone;
-      return (await store.issuing.rulesFactsOf([doc.organizationId])).get(doc.organizationId)?.timezone ?? 'UTC';
-    }
-
-    /** MUT-1975: a copy's own facts: its cancellation, and whether a quote has expired by the day it is produced (its country's day). */
-    async function copyFactsOf(c: Context<AppEnv>, organizationId: string, doc: IssuedDocumentRecord): Promise<{ cancelledAs: number | null; expired: boolean; fromQuote: { number: string; percent: string | null } | null }> {
-      const expired = doc.docType === 'QUOTE' && !!doc.validUntil && isExpired(doc.validUntil, todayIn(await zoneOf(doc), c.get('now')()));
-      const from = doc.docType === 'QUOTE' ? null : (await store.issuing.fromQuoteOf(organizationId, [doc.id])).get(doc.id);
-      return { cancelledAs: await cancelledAsOf(organizationId, doc), expired, fromQuote: from ? fromQuoteMeta(from) : null };
-    }
-
     function pdf(c: Context<AppEnv>, bytes: Uint8Array, filename: string) {
       return c.body(new Uint8Array(bytes), 200, { 'content-type': 'application/pdf', 'content-disposition': `inline; filename="${filename}"`, 'cache-control': 'no-store' });
     }
@@ -2612,13 +2592,15 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     const VIEW_COPY_TTL_MS = 10 * 60 * 1000;
     const VIEW_COPY_MAX = 32;
     const viewCopies = new Map<string, { bytes: Uint8Array; until: number }>();
-    async function signedViewCopy(c: Context<AppEnv>, doc: IssuedDocumentRecord, render: () => Promise<Uint8Array>): Promise<Uint8Array> {
+    async function signedViewCopy(c: Context<AppEnv>, doc: IssuedDocumentRecord, render: () => Promise<Uint8Array>, mark: CopyMark = 'COPY'): Promise<Uint8Array> {
+      // MUT-2800: one cached file per mark, so a certified copy's link never serves the plain one.
+      const id = `${doc.id}:${mark}`;
       const now = c.get('now')().getTime();
-      const cached = viewCopies.get(doc.id);
+      const cached = viewCopies.get(id);
       if (cached && cached.until > now) return cached.bytes;
       const bytes = await signed(c, doc, await render(), 'Try again shortly.');
-      viewCopies.delete(doc.id);
-      viewCopies.set(doc.id, { bytes, until: now + VIEW_COPY_TTL_MS });
+      viewCopies.delete(id);
+      viewCopies.set(id, { bytes, until: now + VIEW_COPY_TTL_MS });
       if (viewCopies.size > VIEW_COPY_MAX) viewCopies.delete(viewCopies.keys().next().value!);
       return bytes;
     }
@@ -2627,14 +2609,16 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
      * MUT-641: the original goes out on exactly one produced copy, signed once and kept with that copy's index; a
      * retry of that copy gets the same bytes. Until an original has been signed and kept (a signing outage), the next
      * produced copy (any key, any person) is the original. Every other copy, including a racing twin that lost the
-     * keep, is a copy ("העתק"), signed afresh.
+     * keep, is a copy ("העתק"), or a certified one if it was asked for (MUT-2800), signed afresh. A copy marked
+     * ORIGINAL holds the kept original that had never arrived: the same file again, never a second one.
      */
     async function producedPdf(c: Context<AppEnv>, doc: IssuedDocumentRecord, copyIndex: number): Promise<Uint8Array> {
-      const render = (mark: 'ORIGINAL' | 'COPY') => async () => renderPdf(renderIssuedDocumentPdf, doc, { mark, originalNumber: await originalNumberOf(doc.organizationId, doc), ...(await copyFactsOf(c, doc.organizationId, doc)) });
-      const asCopy = async () => signed(c, doc, await render('COPY')(), 'Try again shortly with the same Idempotency-Key to get the same copy.');
+      const render = (mark: CopyMark) => renderIssuedCopy(store, issuedPdf, renderIssuedDocumentPdf, doc, mark, c.get('now')());
+      const marked = await store.issuing.copyMarkOf(doc.organizationId, doc.id, copyIndex);
+      const asCopy = async () => signed(c, doc, await render(marked === 'CERTIFIED_COPY' ? 'CERTIFIED_COPY' : 'COPY'), 'Try again shortly with the same Idempotency-Key to get the same copy.');
       const keeper = await store.issuing.originalCopyIndex(doc.organizationId, doc.id);
-      if (keeper !== null) return keeper === copyIndex ? (await store.issuing.getOriginalPdf(doc.organizationId, doc.id))!.bytes : asCopy();
-      const bytes = await signed(c, doc, await render('ORIGINAL')(), 'Try again shortly: the next produced copy is still the original.', true);
+      if (keeper !== null) return keeper === copyIndex || marked === 'ORIGINAL' ? (await store.issuing.getOriginalPdf(doc.organizationId, doc.id))!.bytes : asCopy();
+      const bytes = await signed(c, doc, await render('ORIGINAL'), 'Try again shortly: the next produced copy is still the original.', true);
       const kept = await store.issuing.keepOriginalPdf(doc.organizationId, doc.id, { bytes, sha256: createHash('sha256').update(bytes).digest('hex'), copyIndex }, c.get('now')());
       if (!kept) throw new ApiError('NOT_FOUND', 'No such document');
       return kept.copyIndex === copyIndex ? kept.bytes : asCopy();
@@ -2788,7 +2772,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           return c.json({ url, expiresAt: new Date(expiresAt * 1000).toISOString() }, 200);
         }
         signer();
-        const bytes = await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(organization.id, doc), ...(await copyFactsOf(c, organization.id, doc)) }));
+        const bytes = await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(store, organization.id, doc), ...(await copyFactsOf(store, organization.id, doc, c.get('now')())) }));
         return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
       },
     );
@@ -2812,7 +2796,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const doc = await store.issuing.getById(p.organizationId, p.documentId);
         if (!doc) throw gone();
         signer();
-        const bytes = await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(doc.organizationId, doc), ...(await copyFactsOf(c, doc.organizationId, doc)) }));
+        const bytes = await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(store, doc.organizationId, doc), ...(await copyFactsOf(store, doc.organizationId, doc, c.get('now')())) }));
         return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
       },
     );
@@ -2842,6 +2826,10 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const body = c.req.valid('json');
         const key = c.req.valid('header')['idempotency-key'];
         const now = c.get('now')();
+        // MUT-2800: a certified copy only where the country offers one. A document whose original never went out gives
+        // the original whatever was asked.
+        const asked = body.channel === 'SEND' ? null : (body.mark ?? null);
+        if (asked === 'CERTIFIED_COPY' && !afterIssueOf(doc.jurisdiction)?.certifiedCopy.mayProduce(doc.docType)) throw validationError('CERTIFIED_COPY_UNAVAILABLE', 'A certified copy is not available for this document', { field: 'mark' });
         let copy: { copyIndex: number } | null;
         if (body.channel === 'SEND') {
           // MUT-1184 (§18ב): a copy handed to a recipient needs that contact's consent (or one sent with it), in one write.
@@ -2852,10 +2840,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           copy = sent;
           if (sent) await audit(c, 'issued_document.sent', 'issued_document', documentId, { contactKind: contact.kind, copyIndex: sent.copyIndex });
         } else {
-          copy = await store.issuing.recordCopy(organization.id, documentId, { producedByUserId: user.id, channel: body.channel, requestKey: key }, now);
+          copy = await store.issuing.recordCopy(organization.id, documentId, { producedByUserId: user.id, channel: body.channel, requestKey: key, mark: asked }, now);
         }
         if (!copy) throw new ApiError('NOT_FOUND', 'No such document');
         const bytes = await producedPdf(c, doc, copy.copyIndex);
+        const marked = await store.issuing.copyMarkOf(organization.id, documentId, copy.copyIndex);
+        c.header('x-document-mark', copyKindOf({ copyIndex: copy.copyIndex, mark: marked }, await store.issuing.originalCopyIndex(organization.id, documentId)));
         return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
       },
     );
@@ -3019,7 +3009,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const delivery = await store.issuing.deliveryOf(p.organizationId, p.documentId, p.copyIndex);
         if (!doc || !delivery) throw gone();
         const keeper = await store.issuing.originalCopyIndex(doc.organizationId, doc.id);
-        const bytes = keeper === p.copyIndex ? (await store.issuing.getOriginalPdf(doc.organizationId, doc.id))!.bytes : await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(doc.organizationId, doc), ...(await copyFactsOf(c, doc.organizationId, doc)) }));
+        const marked = await store.issuing.copyMarkOf(doc.organizationId, doc.id, p.copyIndex);
+        const mark = marked === 'CERTIFIED_COPY' ? 'CERTIFIED_COPY' : 'COPY';
+        const bytes = keeper !== null && (keeper === p.copyIndex || marked === 'ORIGINAL') ? (await store.issuing.getOriginalPdf(doc.organizationId, doc.id))!.bytes : await signedViewCopy(c, doc, () => renderIssuedCopy(store, issuedPdf, renderIssuedDocumentPdf, doc, mark, c.get('now')()), mark);
         return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
       },
     );

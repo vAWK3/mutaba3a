@@ -12,6 +12,10 @@ import { trackDocumentsList } from '../../analytics/portalAnalytics';
 import { BulkSendDrawer } from '../../components/BulkSendDrawer';
 import { IssuedDocumentChips } from '../../components/IssuedDocumentChips';
 import { IssuedSelectionBar } from '../../components/IssuedSelectionBar';
+import { AllocationNoticeDrawer } from '../../components/allocation/AllocationNoticeDrawer';
+import { CopyChoiceMenu } from '../../components/CopyChoiceMenu';
+import type { CopyChoice } from '../../data/afterIssue';
+import { useDownloadFlow } from '../../data/useDownloadFlow';
 import { BULK_SEND_MAX } from '../../data/issuedBulkSend';
 import { useIssuedBulkSend } from '../../data/useIssuedBulkSend';
 import { ISSUED_ZIP_MAX_FILES, useIssuedZip } from '../../data/issuedZip';
@@ -164,7 +168,7 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
   const zip = useIssuedZip(profile.id, JSON.stringify(query) + selectedCount);
   const filterBody = (): Schemas['IssuedSelectionFilter'] =>
     ({ ...(query.state ? { state: query.state } : {}), ...(query.notSent ? { notSent: true } : {}), ...(query.q ? { q: query.q } : {}), ...(query.from ? { from: query.from } : {}), ...(query.to ? { to: query.to } : {}), ...(query.docType ? { docType: query.docType } : {}), ...(query.customerId ? { customerId: query.customerId } : {}), ...(query.currency ? { currency: query.currency } : {}) }) as Schemas['IssuedSelectionFilter'];
-  const download = () => void zip.download(selection.state.allMatching ? { filter: filterBody(), locale: language } : { ids: pickedIds, locale: language }, selectedCount, selection.state.allMatching);
+  const download = (mark?: CopyChoice) => void zip.download({ ...(selection.state.allMatching ? { filter: filterBody() } : { ids: pickedIds }), locale: language, ...(mark ? { mark } : {}) }, selectedCount, selection.state.allMatching);
   const pick = (id: string, shift: boolean) => (shift ? selection.range(id, loadedIds) : selection.toggle(id));
   useEffect(() => {
     if (!selection.active) return;
@@ -181,6 +185,13 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
     onSent: (ids) => (selection.state.allMatching ? selection.clear() : selection.drop(ids)),
   });
   const bulk = bulkSend.phase;
+  // MUT-2799, MUT-2800: the choice of copy and the documents without an allocation number, before either leaves.
+  const flow = useDownloadFlow({
+    profileId: profile.id,
+    request: !selection.active ? null : selection.state.allMatching ? { filter: filterBody() } : { ids: pickedIds },
+    download,
+    send: () => void bulkSend.start(),
+  });
   const titleOf = (id: string, docType: string, number: number) => {
     const row = rows.find((r) => r.id === id);
     return `${t(`hosted.issue.types.${docType}`)} ${row?.displayNumber ?? number}`;
@@ -373,9 +384,12 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
         phase={zip.phase}
         onClear={selection.clear}
         onSelectAll={selection.selectAllMatching}
-        onDownload={download}
-        onSend={() => void bulkSend.start()}
+        onDownload={() => void flow.pressDownload()}
+        onSend={flow.pressSend}
+        asks={flow.asks}
+        choice={flow.asking && flow.check?.copies ? <CopyChoiceMenu copies={flow.check.copies} timeZone={profile.timezone} onPick={flow.pick} onClose={flow.closeAsk} /> : null}
       />
+      <AllocationNoticeDrawer profileId={profile.id} flow={flow} count={selectedCount} />
       {bulk && (
         <BulkSendDrawer
           phase={bulk}

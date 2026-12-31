@@ -603,6 +603,8 @@ export interface IncomeListFilters {
   external?: true;
   /** Past its due date. */
   late?: true;
+  /** MUT-2799: only the documents still without an allocation number. */
+  noNumber?: true;
 }
 export const parseIncomeList = (raw: Raw): IncomeListFilters =>
   compact({
@@ -614,6 +616,7 @@ export const parseIncomeList = (raw: Raw): IncomeListFilters =>
     docType: oneOf(raw.docType, INCOME_DOC_TYPES),
     external: flag(raw.external),
     late: flag(raw.late),
+    noNumber: flag(raw.noNumber),
   });
 
 /** MUT-2227: `?state=to-review` is the State filter's To review, in place: the inbox's keys (invoice, filter, copies) or the review list's `item`. */

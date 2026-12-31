@@ -1,3 +1,8 @@
+## 2026-12-31 - Allocation numbers added after issuing; Original, Copy or Certified copy on a download (MUT-2799, MUT-2800, ADR-814)
+- Why: a number requested by hand had nowhere to be kept, nothing said which documents lacked one, and the zip handed the same kept original to every download without recording it.
+- Changed: `GET /v1/issued-documents/without-allocation`, `POST /v1/issued-documents/download-check`, `POST /v1/issued-documents/{id}/allocation-number`; `mark` on the copy and zip requests; every zip file is a recorded copy and there is never a second original; a zip that breaks off owes its originals again. Portal: Income filter and list, Add number, the notice before Download and Send, the choice on Download. Rules in `server/src/jurisdictions/il/after-issue.ts`. Contract 1.667.0-mut2799.
+- Order: apply migration `20261231200000_mut2800_certified_copies` (additive) and deploy the API before the portal. Phone: MUT-2801.
+
 ## 2026-12-31 - Outdated QA flows brought up to what is live; the sign-out count flow no longer races
 - QA only. 8 flows follow the named change: one Income and Expenses list (ADR-763), the Projects tab (ADR-475), You cannot be hidden (ADR-775). Four documents flows stay failing: sorting, previous/next, the empty drawing and "How to issue" are not on the new Income list, live too.
 - `qa/support/you.ts`: openYou no longer reloads a settings list still drawing, which sent the page's counts after the sign-out click.

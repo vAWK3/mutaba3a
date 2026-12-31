@@ -5051,6 +5051,10 @@ model IssuedDocumentCopy {
   /// MUT-1184: a SEND copy's recipient (an E.164 phone or a lowercased email) and the consent row that covered it.
   recipient        String?  @db.VarChar(254)
   consentId        String?  @db.Uuid
+  /// MUT-2800: what this copy was made as, where its place does not say: COPY, CERTIFIED_COPY, or ORIGINAL (the signed
+  /// original handed out again after it never arrived). Null: the original if it is the one the original was kept for,
+  /// else a copy.
+  mark             String?  @db.VarChar(16)
 
   @@id([documentId, copyIndex])
   @@unique([documentId, requestKey])
@@ -5525,6 +5529,18 @@ model IssuedDocumentOriginal {
 
   @@index([organizationId])
   @@map("issued_document_originals")
+}
+
+/// MUT-2800: a kept signed original whose download broke off (a zip that failed midway), so it never reached anyone:
+/// the next download takes this row and hands the same file out again. No row means it went out. Deleted when taken,
+/// and with its document by the retention sweep.
+model IssuedDocumentOriginalUndelivered {
+  documentId     String   @id @db.Uuid
+  organizationId String   @db.Uuid
+  at             DateTime @default(now())
+
+  @@index([organizationId])
+  @@map("issued_document_original_undelivered")
 }
 
 /// MUT-644 (ADR-277 D5): the retention log of closed profiles' issued documents: each sweep that deleted them and each

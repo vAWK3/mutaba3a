@@ -29,6 +29,16 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "copies": {
+      "lackOf": "No allocation number · {m} of {n}",
+      "downloadAnyway": "Download anyway",
+      "complete": "Allocation numbers complete",
+      "certified": "Certified copy",
+      "given": "Original given {d}",
+      "originalN": "Original · {n}",
+      "givenN": "Original given · {n}",
+      "addNumber": "Add number"
+    },
     "billingAddress": {
       "title": "Billing address",
       "confirmTitle": "Confirm billing details",

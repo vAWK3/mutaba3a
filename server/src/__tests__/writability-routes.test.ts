@@ -228,7 +228,8 @@ describe('every route sits inside the matrix', () => {
     // MUT-2545: the quotes page, a quote's rounds and an unsent quote make 156.
     // MUT-2400: the accountant's custom document types (GET /v1/business-papers/types; dark here, 404) make 157.
     // MUT-2767: one section of Waiting for you, whole (GET /v1/waiting/{source}), makes 159.
-    expect(SESSION_READS.length).toBe(159);
+    // MUT-2799: the documents without an allocation number (GET /v1/issued-documents/without-allocation) makes 160.
+    expect(SESSION_READS.length).toBe(160);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {

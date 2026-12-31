@@ -213,7 +213,7 @@ export async function seedWorld(store: LedgerStore) {
 
   await store.issuing.putIssuer(A, issuerDetails, null, at(1));
   const invoice = must(await store.issuing.issue(make.document(customer.id, { customerOrderRef: MARK, allocationNumber: '123456789' }), at(2)), 'issued').document;
-  await store.issuing.recordCopy(A, invoice.id, { producedByUserId: user.id, channel: 'DOWNLOAD' }, at(3));
+  await store.issuing.recordCopy(A, invoice.id, { producedByUserId: user.id, channel: 'DOWNLOAD', mark: 'COPY' }, at(3));
   await store.issuing.markSetup(A, 'introSeenAt', at(3));
   const quote = must(await store.issuing.issue(make.document(customer.id, { docType: 'QUOTE', validUntil: '2027-02-01' }), at(2)), 'issued').document;
   const spareQuote = must(await store.issuing.issue(make.document(customer.id, { docType: 'QUOTE', validUntil: '2027-02-01' }), at(3)), 'issued').document;

@@ -14214,3 +14214,17 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Alternatives rejected:** nullable columns on `business_brand` (holding a contact would create the brand row, fixing its document language before the details choose one, and move the version the Identity tab saves the colour with); making `issuer_details`' name, number and type nullable (every document reader assumes them).
 
+## ADR-814: What happens to a document after it is issued is a jurisdiction rule: a late allocation number and which copy goes out (MUT-2799, MUT-2800; amends ADR-261), 2026-12-31
+
+**Status:** Built, not released.
+
+**Context:** A number requested by hand after issuing had nowhere to go, an issued and signed PDF never changes, and the zip handed out the kept original again and recorded nothing.
+
+**Decision:**
+1. `JurisdictionPack.afterIssue` says which documents need a number, whether a certified copy may be given and its words. A country without it gets no list, notice, filter or choice. No client keeps a rule of its own.
+2. A late number is kept on the document's record (`issued_document_clearances`, first one stays). It is not printed and the PDF is not signed again. The PCN874 and uniform file still read the number issued with the document.
+3. There is never a second original. Every copy, each file in a zip included, is recorded. A document whose original never went out gives it first, to the business's own people; an accountant gets copies and leaves it owed.
+4. A zip that breaks off marks the originals it had taken as undelivered, and the next copy of each is the original. A single download whose response is lost is retried with the same Idempotency-Key.
+
+**Open, for the accountant:** how a late number appears on the invoice; when a certified copy may be given and what it must say. Both sit in `il/after-issue.ts`.
+

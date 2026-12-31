@@ -29,6 +29,16 @@
     "loadingSlow": "ما زلنا نحمّل…"
   },
   "hosted": {
+    "copies": {
+      "lackOf": "بلا رقم تخصيص · {m} من {n}",
+      "downloadAnyway": "التنزيل على أي حال",
+      "complete": "أرقام التخصيص مكتملة",
+      "certified": "نسخة طبق الأصل",
+      "given": "سُلّم الأصل في {d}",
+      "originalN": "الأصل · {n}",
+      "givenN": "سُلّم الأصل · {n}",
+      "addNumber": "إضافة الرقم"
+    },
     "billingAddress": {
       "title": "عنوان الفوترة",
       "confirmTitle": "تأكيد بيانات الفوترة",

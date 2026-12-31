@@ -28,7 +28,7 @@ How to read this file:
 | Area | both | gap: phone | gap: portal | not built | partial | exempt | n/a | Total |
 |---|---|---|---|---|---|---|---|---|
 | Home | 16 | 1 | 1 | 0 | 1 | 0 | 0 | 19 |
-| Owed and income | 22 | 0 | 0 | 1 | 1 | 0 | 0 | 24 |
+| Owed and income | 22 | 2 | 0 | 1 | 1 | 0 | 0 | 26 |
 | Payments and cheques | 11 | 0 | 0 | 0 | 1 | 0 | 0 | 12 |
 | Customers | 14 | 4 | 0 | 1 | 2 | 0 | 0 | 21 |
 | Expenses | 25 | 1 | 0 | 0 | 0 | 1 | 0 | 27 |
@@ -100,6 +100,8 @@ How to read this file:
 | Owed and income | Move an income entry to another profile | none (expense and receipt only) | none (expense, receipt, statement rows only) | not built | Decided 2026-12-22 (Basel): build for both. The brief must settle issued documents, allocation numbers and payments. Feature ticket, not a parity gap. | MUT-2371 |
 | Owed and income | Remind a client about money owed | RemindDrawer | Remind sheet (WhatsApp, mail, copy) | both |  | |
 | Owed and income | Undo a reminder | Remind toast | Remind sheet | both |  | |
+| Owed and income | See which documents have no allocation number and add one | P/owed filter, document page, Add number | none | gap: phone | MUT-2801 |
+| Owed and income | Choose a copy or a certified copy on a download | CopyChoiceMenu | none | gap: phone | MUT-2801 |
 | Owed and income | Send reminders to several clients at once | BulkSendDrawer | Late to pay queue, one by one | both | Re-audited 2026-12-22: The portal's BulkSendDrawer is the bulk send of issued documents (MUT-1595). The phone has the same: lib/domain/models/documents_bulk.dart, screens/invoicing/documents_bulk_widgets.dart, CHANGELOG "Select documents, send them or share them as one zip" (MUT-1637), event documents_bulk_sent (ios, android). The phone's Remind sheet (MUT-2213) ticks several late documents of one customer; the portal RemindDrawer is per customer too, so the row's description is wrong. | MUT-1637 Done, MUT-2213 Done |
 | Owed and income | Set a repeat on income | RepeatDrawer | Repeat sheet (flag repeat_documents) | both |  | |
 | Owed and income | Skip, change or stop a repeat date | RepeatDueRow | Repeat sheet | both |  | |

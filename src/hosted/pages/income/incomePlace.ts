@@ -28,6 +28,8 @@ export interface IncomeFilters {
   external?: true | undefined;
   late?: true | undefined;
   notSent?: true | undefined;
+  /** MUT-2799: the documents without an allocation number, instead of the list. */
+  noNumber?: true | undefined;
 }
 
 const STATE_OF: Partial<Record<NonNullable<IncomePageSearch['state']>, IncomeState>> = {
@@ -54,6 +56,7 @@ export function incomeFiltersOf(search: IncomePageSearch): IncomeFilters {
     external: plain ? search.external : undefined,
     late: state === 'to-collect' ? late : undefined,
     notSent: plain && !search.external ? search.notSent : undefined,
+    noNumber: plain ? search.noNumber : undefined,
   };
 }
 
@@ -67,7 +70,7 @@ export const incomeNarrowed = ({ state: _state, ...rest }: IncomeFilters): boole
 const SERVER_STATE = { all: undefined, 'to-collect': 'unpaid', collected: 'paid', 'to-issue': 'to-issue', 'written-off': 'written-off' } as const;
 
 /** `GET /v1/income/amounts` for the filters; the export sends the same. */
-export function incomeQueryOf({ state, external, late, notSent, ...rest }: IncomeFilters) {
+export function incomeQueryOf({ state, external, late, notSent, noNumber: _noNumber, ...rest }: IncomeFilters) { // eslint-disable-line @typescript-eslint/no-unused-vars
   const query = { ...rest, state: late ? ('overdue' as const) : SERVER_STATE[state], source: external ? ('external' as const) : undefined, notSent: notSent ? ('true' as const) : undefined };
   return Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined)) as { [K in keyof typeof query]?: NonNullable<(typeof query)[K]> };
 }

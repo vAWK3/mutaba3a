@@ -305,6 +305,10 @@ const ISSUING_OPERATIONS = [
   // MUT-1435: send to a customer by email.
   'POST /v1/issued-documents/send-batch',
   'POST /v1/issued-documents/zip-ticket',
+  // MUT-2799, MUT-2800: the check before a download, the documents without an allocation number, and recording one.
+  'POST /v1/issued-documents/download-check',
+  'GET /v1/issued-documents/without-allocation',
+  'POST /v1/issued-documents/{documentId}/allocation-number',
   'POST /v1/period-downloads/documents-job',
   'POST /v1/issued-documents/{documentId}/send',
   'POST /v1/issued-documents/preview/pdf',

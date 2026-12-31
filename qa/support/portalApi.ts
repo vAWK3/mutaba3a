@@ -935,6 +935,10 @@ export interface StubIssuedSeed {
   to?: string | null;
   /** Bulk send skips it: the customer has no email on record. */
   noEmail?: boolean;
+  /** MUT-2799: the document needs an allocation number and has none; the client's VAT number, null when unsaved. */
+  allocationMissing?: { customerTaxId: string | null };
+  /** MUT-2800: when its original went out; unset = never produced. */
+  originalGivenAt?: string;
   /** MUT-1909: the document's log (GET …/events), oldest first; none = one ISSUED entry. */
   events?: StubEventSeed[];
   /** MUT-1909: the document's internal notes (GET …/notes), oldest first. */
@@ -3432,6 +3436,8 @@ export class FakeApi {
           return;
         }
         state.docs.push({
+          ...(d.allocationMissing ? { allocationNumberMissing: true, qaTaxId: d.allocationMissing.customerTaxId } : {}),
+          ...(d.originalGivenAt ? { originalGivenAt: d.originalGivenAt } : {}),
           ...this.composeDoc({ docType: d.docType, pricesIncludeVat: true, lines: [{ description: 'Services', kind: 'SERVICE', quantity: '1', unitPrice: d.gross, discount: '' }] }),
           style: 'PROFESSIONAL', ink: 'BLACK', issuer: state.issuer ?? {}, notes: null, paymentId: null, refundId: null,
           id, docType: d.docType, number: d.number, documentDate: d.documentDate, issuedAt: `${d.documentDate}T10:00:00.000Z`, currency: 'ILS', language: 'en',
@@ -3759,6 +3765,33 @@ export class FakeApi {
       return paged(rows, Number(e.query.get('limit') ?? 50), e.query.get('cursor') ?? undefined);
     }
     if (method === 'POST' && id === 'send-batch') return this.sendBatchAnswer(e, matching, state);
+    // MUT-2799, MUT-2800: the documents without an allocation number, the check before a download or send, and Add number.
+    const lackingItem = (d: Record<string, Json>): Record<string, Json> => ({ id: d.id!, docType: d.docType!, number: d.number!, documentDate: d.documentDate!, customerName: (d.customer as { name?: string }).name ?? '', customerTaxId: d.qaTaxId ?? null, currency: d.currency!, net: d.net ?? d.subtotal!, vat: d.vat!, gross: d.gross! });
+    const lacking = () => state.docs.filter((d) => d.allocationNumberMissing === true);
+    const requestUrl = 'https://tax.example.test/allocation';
+    if (method === 'GET' && id === 'without-allocation') {
+      const items = lacking().map(lackingItem);
+      return json({ available: true, items, total: items.length, requestUrl });
+    }
+    if (method === 'POST' && id === 'download-check') {
+      const b = (e.body ?? {}) as { ids?: string[]; filter?: Record<string, string> };
+      const rows = b.ids ? state.docs.filter((d) => b.ids!.includes(String(d.id))) : (matching((k) => b.filter?.[k] ?? null, true) as Record<string, Json>[]);
+      const given = rows.filter((d) => typeof d.originalGivenAt === 'string');
+      const items = rows.filter((d) => d.allocationNumberMissing === true).map(lackingItem);
+      return json({
+        count: rows.length,
+        copies: { original: rows.length - given.length, given: given.length, givenAt: rows.length === 1 ? (given[0]?.originalGivenAt ?? null) : null, choices: given.length > 0 ? ['COPY', 'CERTIFIED_COPY'] : [] },
+        allocation: { items, total: lacking().length, requestUrl },
+      });
+    }
+    if (method === 'POST' && id && sub === 'allocation-number') {
+      const d = state.docs.find((x) => x.id === id);
+      if (!d) return notFound();
+      const number = String((e.body as { allocationNumber?: string }).allocationNumber ?? '');
+      delete d.allocationNumberMissing;
+      d.addedAllocationNumber = number;
+      return json({ allocationNumber: number, remaining: lacking().length });
+    }
     if (method === 'POST' && id === 'zip-ticket') {
       const b = (e.body ?? {}) as { ids?: string[]; filter?: Record<string, string> };
       const rows = b.ids ? state.docs.filter((d) => b.ids!.includes(String(d.id))) : matching((k) => b.filter?.[k] ?? null, true);

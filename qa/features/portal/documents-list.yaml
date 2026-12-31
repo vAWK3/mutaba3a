@@ -10,6 +10,7 @@ paths:
   - src/hosted/pages/views/issuedStatus.ts
   - src/hosted/components/IssuedDocumentChips.tsx
   - src/hosted/components/IssuedSelectionBar.tsx
+  - src/hosted/components/CopyChoiceMenu.tsx
   - src/hosted/components/BulkSendDrawer.tsx
   - src/hosted/components/stateLabel.ts
   - src/hosted/data/issuedListQuery.ts
