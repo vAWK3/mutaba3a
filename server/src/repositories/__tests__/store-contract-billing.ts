@@ -310,6 +310,19 @@ export function describeLedgerStoreBillingContract(name: string, makeStore: () =
       expect(await store.billing.pilotDocumentsAllowanceOf(user.id, at(11))).toBeNull();
     });
 
+    it('MAL-1943: a grant with no end gets one, once; a revoked grant none', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const base = { organizationId: null, userId: user.id, tier: 'FIRM' as const, reason: 'x', grantedBy: 'admin', at: at(1), audit: [] };
+      const open = await store.billing.createGrant({ id: randomUUID(), ...base, expiresAt: null });
+      expect(await store.billing.setGrantEnd(open.id, at(20), at(2), [])).toBe(true);
+      expect(await store.billing.setGrantEnd(open.id, at(30), at(3), [])).toBe(false);
+      expect((await store.billing.getGrant(open.id))?.expiresAt).toEqual(at(20));
+      const revoked = await store.billing.createGrant({ id: randomUUID(), ...base, expiresAt: null });
+      await store.billing.revokeGrant(revoked.id, at(2), []);
+      expect(await store.billing.setGrantEnd(revoked.id, at(20), at(3), [])).toBe(false);
+    });
+
     it('MUT-1102: a pilot-end notice is kept once per person, grant, stage and channel; `sent` is final', async () => {
       const store = await makeStore();
       const { user } = await store.users.create(userInput());
