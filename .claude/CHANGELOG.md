@@ -1,3 +1,8 @@
+## 2026-12-31 - Not for invoice on an owed entry is taken back from the Income list (MUT-2760)
+- Why: the list of MUT-2539 dropped the row's "Needs a document" for owed entries; only money received had it, in the Without document drawer.
+- Changed (portal only): an owed row marked Not for invoice offers "Needs a document" to who may issue, with Undo. The marks are read from `documents-due?view=not-for-invoice`, only while a row could carry one. No contract change.
+- Files: src/hosted/pages/income/IncomeListPage.tsx and its test; qa/{features,specs}/portal/income (`income.no-document-chip`, not run or recorded).
+
 ## 2026-12-31 - The new Expenses and Income lists give back what they lost (MUT-2595)
 - Why: the lists of MUT-2539 dropped marks and actions people need; Basel chose what returns (2026-12-27). The allocation marks returned earlier.
 - Changed (portal only): a late bill on Expenses says how many days late; a Late filter on All and To pay (bills past due, totals follow, "Nothing late"; an old `?status=overdue` link turns it on); a late Owed on a project page carries Late; an entry MTB3A can issue for offers Attach invoice beside Issue document; the empty Income list has the documents drawing again.

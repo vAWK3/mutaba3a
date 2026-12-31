@@ -24,6 +24,7 @@ import { ExportListButton } from '../../components/transfer/ExportListButton';
 import { INCOME_DOC_TYPES, splitIncomeDrawer, type IncomePageSearch } from '../../data/filters';
 import { incomeAffordancesFor, redateAffordancesFor } from '../../data/incomeAffordances';
 import { useNoteMark } from '../../data/noteMark';
+import { useDocumentsDue, useMarkNotForInvoice } from '../../data/documentsDueQueries';
 import { BULK_SEND_MAX } from '../../data/issuedBulkSend';
 import { useIncomeList } from '../../data/issuedQueries';
 import { ISSUED_ZIP_MAX_FILES, useIssuedZip } from '../../data/issuedZip';
@@ -54,7 +55,8 @@ const STATE_WORD: Record<IncomeState, string> = { all: 'all', 'to-collect': 'toC
  * none, another program's invoices, delivery notes still to invoice and what was written off, in one list with its states,
  * search and filters in the address. The filters and the total row (MUT-2616) are the server's, over the whole list. Picking documents
  * brings the bar of the issued list (send, ZIP). To issue adds what is due a document (DocumentsDuePage) under the notes, and
- * Without document closes All and Collected: its drawer is the one place that takes a Not for invoice mark back off.
+ * Without document closes All and Collected: its drawer holds the money
+ * received that is marked not for invoice. An owed entry so marked offers Needs a document on its own row (MUT-2760).
  */
 export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch; setSearch: (next: IncomePageSearch) => void }) {
   const profile = useProfile();
@@ -119,6 +121,14 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
   const [issuing, setIssuing] = useState(false);
   const note = useNoteInvoice(profile, canIssue);
   const mark = useNoteMark(profile.id);
+  // MUT-2760: which owed rows carry "Not for invoice"; read only while a row could, and by who may issue.
+  const mayBeMarked = mayIssue && (rows ?? []).some((r) => r.kind === 'owed' && r.entry?.mark === 'WITHOUT_DOCUMENT' && !r.writtenOff);
+  const optedOut = useDocumentsDue(profile.id, 'not-for-invoice', 0, mayBeMarked);
+  const marked = useMemo(() => new Set((optedOut.data?.groups ?? []).flatMap((g) => g.items).filter((i) => i.entry.kind === 'owed').map((i) => i.entry.id)), [optedOut.data]);
+  const entryMark = useMarkNotForInvoice(profile.id);
+  const setEntryMark = (id: string, value: boolean, done?: () => void) =>
+    entryMark.mutate({ items: [{ kind: 'owed', id }], value }, { ...(done ? { onSuccess: done } : {}), onError: () => toast(t('hosted.documentsDue.markFailed')) });
+  const needsDocument = (id: string) => setEntryMark(id, false, () => toast(t('hosted.documentsDue.rowBack'), { tone: 'info', action: { label: t('hosted.documentsDue.undo'), onAction: () => setEntryMark(id, true) } }));
   const openRecord = kinds.length > 0 ? () => openOver({ newIncome: state === 'collected' && kinds.includes('received') ? 'received' : kinds.includes('owed') ? 'owed' : kinds[0] }) : undefined;
   const undoWriteOff = (receivableId: string) =>
     undo.mutate({ receivableId, idempotencyKey: crypto.randomUUID() }, { onSuccess: () => trackWriteOffUndone('undo'), onError: () => toast(t('hosted.writeOff.failed')) });
@@ -241,6 +251,10 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
                         <Button variant="secondary" size="sm" disabled={undo.isPending} onClick={() => undoWriteOff(row.writtenOff!)} data-testid="income-undo-write-off">
                           {t('hosted.moneyPages.undo')}
                         </Button>
+                      ) : mayIssue && row.kind === 'owed' && !row.writtenOff && marked.has(row.id) ? (
+                        <button type="button" className="hp-link-button press" disabled={!online || entryMark.isPending} onClick={() => needsDocument(row.id)} data-testid="income-needs-document">
+                          {t('hosted.documentFirst.needsDocument')}
+                        </button>
                       ) : undefined
                     }
                   >

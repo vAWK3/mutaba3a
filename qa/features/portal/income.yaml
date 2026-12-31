@@ -564,19 +564,20 @@ features:
       - The drawer opens at ?withoutDocument=1 with the payment
       - Needs a document takes the mark off and the payment is back in To issue
   - id: no-document-chip
-    title: An Owed marked not for invoice shows a neutral No document chip and Needs a document (MUT-1652, MUT-1650 D14)
+    title: An Owed marked not for invoice offers Needs a document on the Income list (MUT-1652, MUT-2760)
     tier: secondary
-    tickets: [MUT-1652]
+    tickets: [MUT-1652, MUT-2760]
     paths:
-      - src/hosted/components/NotForInvoiceAction.tsx
-      - src/hosted/pages/views/ReceivablesList.tsx
+      - src/hosted/pages/income/IncomeListPage.tsx
+      - src/hosted/data/documentsDueQueries.ts
     steps:
-      - Mark an Owed item Not for invoice
-      - Open Income › Owed
-      - Choose Needs a document on it
+      - Open To issue and mark an Owed item Not for invoice, and let the Undo go
+      - Open All
+      - Choose Needs a document on its row
+      - Open To issue
     expect:
-      - The row shows the No document chip
-      - Needs a document takes the mark off and the item is in To issue again
+      - Its row reads Without document and offers Needs a document
+      - Needs a document takes the mark off with its amount still in the total, and the item is in To issue again
   - id: owed-vat-choice
     title: Owed on a profile that charges VAT opens on Before VAT, shows net, VAT and total as typed, and sends the choice (MUT-2028)
     tier: secondary
