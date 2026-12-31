@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { registrationKey, scoreVendorName, vendorNameKey } from '../../vendors/keys.js';
-import { compareNumbers, normalizeDocumentNumber } from '../../expenses/identifiers.js';
+import { compareNumbers, invoiceAndReceipt, normalizeDocumentNumber, vendorOwnNumbers, type DocumentNumber } from '../../expenses/identifiers.js';
 import { VENDOR_EQUAL_SCORE } from '../match.js';
 import type { SnapReceipt } from '../types.js';
 import { byAge, type DraftFinding } from './draft.js';
@@ -11,6 +11,10 @@ export interface PaymentGroup {
   receipts: SnapReceipt[];
   /** Every link in the group is an equal document number with the same vendor: the only EXACT path (plan D4). */
   byDocumentNumber: boolean;
+  /** MUT-2764: the number two of them carry, when one decided. */
+  sameNumber: DocumentNumber | null;
+  /** MUT-2764: an invoice and the receipt that pays it are among them. */
+  invoiceAndReceipt: boolean;
 }
 
 /** Both receipts name a vendor and it is the same one: registration number, or the name key (a prefix both ways). */
@@ -29,18 +33,42 @@ function sameTotal(a: SnapReceipt, b: SnapReceipt): boolean {
   return a.totalMinor !== null && b.totalMinor !== null && a.currency !== null && a.currency === b.currency && a.totalMinor === b.totalMinor;
 }
 
+/** A receipt's numbers; a reading that says nothing of their kinds still has its one document number. */
+const numbersOn = (r: SnapReceipt): readonly DocumentNumber[] => r.numbers ?? (r.documentNumber ? [{ kind: 'DOCUMENT', value: r.documentNumber, sure: true }] : []);
+
 /**
- * MUT-2093: the number is printed by this vendor on receipts of different totals, so it is the vendor's (an address, a
- * phone, an account), not one document's: two documents of one payment never differ in total.
+ * Each receipt's numbers without its vendor's own (MUT-2093: an address, a phone, an account read as a number), told by
+ * every receipt of that vendor that carries it: two documents of one payment never differ in total in one currency.
  */
-function vendorConstant(sharing: readonly SnapReceipt[], of: SnapReceipt): boolean {
-  const totals = new Set(sharing.filter((r) => r.totalMinor !== null && r.currency && sameReceiptVendor(r, of)).map((r) => `${r.currency}|${r.totalMinor}`));
-  return totals.size > 1;
+function ownNumbersOnly(receipts: readonly SnapReceipt[]): (r: SnapReceipt) => readonly DocumentNumber[] {
+  const carriers = new Map<string, SnapReceipt[]>();
+  for (const r of receipts) {
+    for (const key of new Set(numbersOn(r).map((n) => normalizeDocumentNumber(n.value)))) if (key) carriers.set(key, [...(carriers.get(key) ?? []), r]);
+  }
+  const vendorOwn = (key: string, of: SnapReceipt) => {
+    const records = (carriers.get(key) ?? []).flatMap((r) =>
+      r.totalMinor !== null && r.currency && sameReceiptVendor(r, of) ? [{ vendor: '', currency: r.currency, amountMinor: r.totalMinor, numbers: [{ kind: 'DOCUMENT' as const, value: key, sure: true }] }] : [],
+    );
+    return vendorOwnNumbers(records).size > 0;
+  };
+  const kept = new Map(
+    receipts.map((r) => [
+      r.id,
+      numbersOn(r).filter((n) => {
+        const key = normalizeDocumentNumber(n.value);
+        return !key || !vendorOwn(key, r);
+      }),
+    ]),
+  );
+  return (r) => kept.get(r.id) ?? [];
 }
+
+const isCreditNote = (r: SnapReceipt) => r.documentKind === 'CREDIT_NOTE';
+const hasTotal = (r: SnapReceipt) => r.totalMinor !== null && r.currency !== null;
 
 /**
  * R2's grouping (plan D4): receipts of one payment. Linked by an equal normalised document number, the same vendor and
- * the same total (MUT-2093), or by the same vendor, total, currency and date (an invoice and the receipt for it). Copies of one file are R1's and
+ * the same total (MUT-2093), by one number of one kind whatever the total (MUT-2764), or by the same vendor, total, currency and date (an invoice and the receipt for it). Copies of one file are R1's and
  * never reach here. Groups are kept only while one of them still waits To review.
  */
 export function samePaymentGroups(receipts: readonly SnapReceipt[]): PaymentGroup[] {
@@ -72,26 +100,34 @@ export function samePaymentGroups(receipts: readonly SnapReceipt[]): PaymentGrou
       for (let i = 0; i < list.length; i += 1) {
         for (let j = i + 1; j < list.length; j += 1) {
           const [a, b] = [list[i]!, list[j]!];
-          if (sameReceiptVendor(a, b) && also(a, b)) union(a.id, b.id, byDoc);
+          // MUT-2764: a credit note cancels a purchase; it is never another paper of it.
+          if (isCreditNote(a) === isCreditNote(b) && sameReceiptVendor(a, b) && also(a, b)) union(a.id, b.id, byDoc);
         }
       }
     }
   };
   const push = (map: Map<string, SnapReceipt[]>, key: string, r: SnapReceipt) => map.set(key, [...(map.get(key) ?? []), r]);
+  const numbers = ownNumbersOnly(sorted);
   const byDoc = new Map<string, SnapReceipt[]>();
+  const byNumber = new Map<string, SnapReceipt[]>();
   const byPayment = new Map<string, SnapReceipt[]>();
   for (const r of sorted) {
+    // The document number links alone only when it was read surely (MUT-2764) and is not the vendor's own.
     const doc = normalizeDocumentNumber(r.documentNumber);
-    if (doc) push(byDoc, doc, r);
+    if (doc && numbers(r).some((n) => n.sure && normalizeDocumentNumber(n.value) === doc)) push(byDoc, doc, r);
+    for (const key of new Set(numbers(r).map((n) => normalizeDocumentNumber(n.value)))) if (key) push(byNumber, key, r);
     if (r.date && r.totalMinor !== null && r.currency) push(byPayment, `${r.currency}|${r.totalMinor}|${r.date}`, r);
   }
-  // MUT-2093: one number links two documents of one payment only when both carry the same total, and never a number the
-  // vendor prints on receipts of different totals (Namecheap's street number, 4600, read as the document number).
-  linkWithin(byDoc, true, (a, b) => sameTotal(a, b) && !vendorConstant(byDoc.get(normalizeDocumentNumber(a.documentNumber)!)!, a));
+  const says = (a: SnapReceipt, b: SnapReceipt) => compareNumbers(numbers(a), numbers(b)).says;
+  // MUT-2093: one number links two documents of one payment only when both carry the same total.
+  linkWithin(byDoc, true, sameTotal);
+  // MUT-2764: one number of one kind is one document, whatever the total, currency or date; only ever SUGGESTED when the
+  // totals differ.
+  linkWithin(byNumber, false, (a, b) => hasTotal(a) && hasTotal(b) && says(a, b) === 'same');
   // An invoice and its receipt often carry two different numbers (Stripe's invoice and receipt): the payment path links
   // them anyway, SUGGESTED. Two same-price purchases on one day are then one suggestion to dismiss, never applied.
   // MUT-2764: two numbers of one kind that differ are two purchases, however alike the total and the day.
-  linkWithin(byPayment, false, (a, b) => compareNumbers(a.numbers ?? [], b.numbers ?? []).says !== 'different');
+  linkWithin(byPayment, false, (a, b) => says(a, b) !== 'different' && says(a, b) !== 'linked');
 
   const groups = new Map<string, SnapReceipt[]>();
   for (const r of sorted) {
@@ -100,7 +136,11 @@ export function samePaymentGroups(receipts: readonly SnapReceipt[]): PaymentGrou
   }
   return [...groups.entries()]
     .filter(([, list]) => list.length > 1 && list.some((r) => r.filingStatus === 'TO_REVIEW'))
-    .map(([root, list]) => ({ receipts: [...list].sort(byAge), byDocumentNumber: !viaOther.has(root) }))
+    .map(([root, list]) => {
+      const pairs = list.flatMap((a, i) => list.slice(i + 1).map((b) => [a, b] as const));
+      const decided = pairs.map(([a, b]) => compareNumbers(numbers(a), numbers(b))).find((v) => v.says === 'same');
+      return { receipts: [...list].sort(byAge), byDocumentNumber: !viaOther.has(root), sameNumber: decided?.on ?? null, invoiceAndReceipt: pairs.some(([a, b]) => invoiceAndReceipt(numbers(a), numbers(b))) };
+    })
     .sort((a, b) => a.receipts[0]!.id.localeCompare(b.receipts[0]!.id));
 }
 
@@ -129,7 +169,12 @@ export function r2Findings(groups: readonly PaymentGroup[], matches: ReadonlyMap
       subjectOn: first.date ?? first.receivedOn,
       refs: { receiptIds: group.receipts.map((r) => r.id), expenseIds: target ? [target] : [], candidates: filedOn.length === 0 && match ? storedCandidates(match.candidates) : [] },
       action: 'FILE_TOGETHER',
-      actionArgs: { receiptIds: group.receipts.map((r) => r.id), expenseId: target },
+      actionArgs: {
+        receiptIds: group.receipts.map((r) => r.id),
+        expenseId: target,
+        ...(group.sameNumber ? { sameNumber: group.sameNumber.value, sameNumberKind: group.sameNumber.kind } : {}),
+        ...(group.invoiceAndReceipt ? { relation: 'invoice_receipt' } : {}),
+      },
     } satisfies DraftFinding;
   });
 }

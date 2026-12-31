@@ -1,5 +1,5 @@
 import { daysBetween } from '../../dates.js';
-import { normalizeDocumentNumber, vendorOwnNumbers, type DocumentNumber } from '../../expenses/identifiers.js';
+import { invoiceAndReceipt, normalizeDocumentNumber, vendorOwnNumbers, type DocumentNumber } from '../../expenses/identifiers.js';
 import { MATCH_DATE_WINDOW_DAYS, matchScore } from '../../expenses/similarity.js';
 import { vendorNameKey } from '../../vendors/keys.js';
 import type { SnapExpense } from '../types.js';
@@ -41,7 +41,7 @@ export function r6Findings(expenses: readonly SnapExpense[], numbers: ReadonlyMa
       subjectOn: extra.occurredOn,
       refs: { receiptIds: [], expenseIds: [keep.id, extra.id], candidates: [] },
       action: 'DELETE_EXTRA',
-      actionArgs: { keepExpenseId: keep.id, deleteExpenseId: extra.id, ...(m.sameNumber ? { sameNumber: m.sameNumber.value, sameNumberKind: m.sameNumber.kind } : {}) },
+      actionArgs: { keepExpenseId: keep.id, deleteExpenseId: extra.id, ...(m.sameNumber ? { sameNumber: m.sameNumber.value, sameNumberKind: m.sameNumber.kind } : {}), ...(invoiceAndReceipt(numbersFor(a), numbersFor(b)) ? { relation: 'invoice_receipt' } : {}) },
     });
   };
 

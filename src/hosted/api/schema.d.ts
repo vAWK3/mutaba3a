@@ -103327,7 +103327,7 @@ export interface components {
              */
             confidence: "EXACT" | "SUGGESTED";
             action: components["schemas"]["BooksCheckAction"];
-            /** @description Ids and field values the action needs. */
+            /** @description Ids and field values the action needs. Since 1.678.0-mut2764, R2 and R6 may add `sameNumber` and `sameNumberKind` (the number the two documents carry) and `relation` `invoice_receipt` (an invoice and the receipt that pays it). */
             actionArgs: {
                 [key: string]: string | number | string[] | unknown;
             };

@@ -2,7 +2,7 @@
 
 - Order and payment confirmation numbers are read from printed text (he/ar/en) into the receipt's reading (`orderNumber`, `paymentNumber`); no migration.
 - Books check: two expenses whose documents carry one number are raised whatever the amount, currency or date (`sameNumber`, `sameNumberKind`); numbers of one kind that differ are neither raised (R6) nor grouped (R2).
-- Not yet: upload review, email intake, the Claude connector, statements, R8, the search across profiles, the AI reader, the reason text on screens, the bench.
+- A receipt that arrives (uploaded, shared or by email) and carries the number of a paper already on an expense is offered onto that expense, whatever the amount, currency or date (R2; suggested, never in Fix all, when the totals differ). A number the vendor prints on bills of different totals in one currency decides nothing. A credit note is never offered as another paper of a purchase. R2 and R6 say `relation: invoice_receipt` for an invoice and its receipt. Books check engine version 12.
 
 ## 2026-12-31 - The accountant who asked hears once that a request is answered, server and portal (MUT-2696, ADR-817)
 - Why: nobody heard that a client had sent everything, or had declined.

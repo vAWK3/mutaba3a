@@ -79,6 +79,13 @@ export function compareNumbers(a: readonly DocumentNumber[], b: readonly Documen
   return pairs[0] ? { says: 'same', on: printed(pairs[0].x) } : UNKNOWN;
 }
 
+/** MUT-2764: one side is an invoice and the other the receipt that pays it: one purchase, never a second one. */
+export function invoiceAndReceipt(a: readonly DocumentNumber[], b: readonly DocumentNumber[]): boolean {
+  const kindOf = (list: readonly DocumentNumber[]) => list.find((n) => !n.refersTo && (n.kind === 'INVOICE' || n.kind === 'RECEIPT'))?.kind;
+  const [x, y] = [kindOf(a), kindOf(b)];
+  return x !== undefined && y !== undefined && x !== y;
+}
+
 function printed({ kind, value, sure, refersTo }: DocumentNumber): DocumentNumber {
   return { kind, value, sure, ...(refersTo ? { refersTo } : {}) };
 }

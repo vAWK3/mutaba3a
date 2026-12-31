@@ -83,3 +83,46 @@ describe('Books check', () => {
     expect(findings(monthly.map((e) => ({ ...e, occurredOn: '2026-11-05' })), receipts)).toEqual([]);
   });
 });
+
+/** Upload review and email intake: every receipt that arrives is To review, and R2 is what says it is already recorded. */
+describe('a receipt that arrives', () => {
+  const vendor = 'Ministry of Justice';
+  const filedExpense = expense({ id: 'x1', occurredOn: '2026-10-05', amountMinor: 7400n, vendor });
+  const filed = (numbers: DocumentNumber[], over: Partial<ReturnType<typeof receipt>> = {}) =>
+    receipt({ id: 'r1', filingStatus: 'FILED', expenseId: 'x1', vendorName: vendor, date: '2026-10-05', totalMinor: 7400n, currency: 'ILS', numbers, ...over });
+  const arriving = (numbers: DocumentNumber[], over: Partial<ReturnType<typeof receipt>> = {}) =>
+    receipt({ id: 'r2', vendorName: vendor, date: '2026-11-20', totalMinor: 2000n, currency: 'USD', numbers, ...over });
+  const r2 = (receipts: ReturnType<typeof receipt>[]) => runBooksCheck(snapshot({ receipts, expenses: [filedExpense] })).findings.filter((f) => f.rule === 'R2');
+
+  it('is offered onto the expense that carries its invoice number, in another currency and weeks later', () => {
+    const [found] = r2([filed([invoice('47820')]), arriving([invoice('47820')])]);
+    expect(found).toMatchObject({ confidence: 'SUGGESTED', action: 'FILE_TOGETHER', actionArgs: { expenseId: 'x1', sameNumber: '47820', sameNumberKind: 'INVOICE' } });
+  });
+
+  it('is not offered for the same number from another vendor, or one read without confidence', () => {
+    expect(r2([filed([invoice('47820')]), arriving([invoice('47820')], { vendorName: 'Garage' })])).toEqual([]);
+    expect(r2([filed([invoice('47820')]), arriving([{ ...invoice('47820'), sure: false }])])).toEqual([]);
+  });
+
+  it('is not offered for a number the vendor prints on bills of different totals', () => {
+    const older = filed([invoice('4600')], { id: 'r0', expenseId: null, filingStatus: 'FILED', totalMinor: 900n });
+    expect(r2([older, filed([invoice('4600')]), arriving([invoice('4600')], { currency: 'ILS' })])).toEqual([]);
+  });
+
+  it('of a second ₪12 payment with its own confirmation number is not the first one again', () => {
+    const same = { date: '2026-10-05', totalMinor: 1200n, currency: 'ILS' };
+    expect(r2([filed([paid('111111')], same), arriving([paid('222222')], same)])).toEqual([]);
+  });
+
+  it('of the payment for an invoice is one purchase with it, told apart from a duplicate', () => {
+    const order: DocumentNumber = { kind: 'ORDER', value: '55001', sure: true };
+    const [found] = r2([filed([invoice('47820'), order]), arriving([{ kind: 'RECEIPT', value: '1200', sure: true }, order])]);
+    expect(found).toMatchObject({ actionArgs: { expenseId: 'x1', relation: 'invoice_receipt' } });
+  });
+
+  it('of a credit note is never filed as a second paper of the purchase it cancels', () => {
+    const same = { date: '2026-10-05', totalMinor: 7400n, currency: 'ILS', documentKind: 'CREDIT_NOTE' as const };
+    expect(r2([filed([invoice('47820')]), arriving([{ kind: 'CREDIT_NOTE', value: '77', sure: true }, { ...invoice('47820'), refersTo: true }], same)])).toEqual([]);
+    expect(r2([filed([]), arriving([], same)])).toEqual([]);
+  });
+});

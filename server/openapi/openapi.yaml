@@ -15216,7 +15216,7 @@ components:
                 items:
                   type: string
               - nullable: true
-          description: Ids and field values the action needs.
+          description: Ids and field values the action needs. Since 1.678.0-mut2764, R2 and R6 may add `sameNumber` and `sameNumberKind` (the number the two documents carry) and `relation` `invoice_receipt` (an invoice and the receipt that pays it).
         receiptIds:
           type: array
           items:

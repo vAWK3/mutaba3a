@@ -154,7 +154,7 @@ const BooksCheckFindingSchema = z
     rule: BooksCheckRuleSchema,
     confidence: z.enum(['EXACT', 'SUGGESTED']).openapi({ description: 'Only EXACT findings of R1, R2 and R5 are applied by Fix all (MUT-1094).' }),
     action: BooksCheckActionSchema,
-    actionArgs: z.record(z.string(), z.union([z.string(), z.number(), z.array(z.string()), z.null()])).openapi({ description: 'Ids and field values the action needs.' }),
+    actionArgs: z.record(z.string(), z.union([z.string(), z.number(), z.array(z.string()), z.null()])).openapi({ description: 'Ids and field values the action needs. Since 1.678.0-mut2764, R2 and R6 may add `sameNumber` and `sameNumberKind` (the number the two documents carry) and `relation` `invoice_receipt` (an invoice and the receipt that pays it).' }),
     receiptIds: z.array(z.string().uuid()),
     expenseIds: z.array(z.string().uuid()),
     candidates: z.array(BooksCheckCandidateSchema),
