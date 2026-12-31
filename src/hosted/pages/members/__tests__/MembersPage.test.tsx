@@ -338,9 +338,10 @@ describe("an accountant office's owners (MUT-2617, MUT-1551)", () => {
     'GET /v1/clients': () => ok({ items: [{ profileId: 'c1', name: 'Safa Garage', status: 'active', managerUserId: 'u-rana' }] }),
   };
 
-  it('each owner says how many clients they manage', async () => {
+  it('each owner says how many clients they manage, under a heading in order', async () => {
     portal('OWNER', [person({}), LINA], office);
     const list = await screen.findByRole('list', { name: 'Owners' });
     expect(await within(list).findByTestId('member-client-count')).toHaveTextContent('1 client');
+    expect(screen.getByRole('heading', { level: 2, name: 'Owners' })).toBeInTheDocument();
   });
 });

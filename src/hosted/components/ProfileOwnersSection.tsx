@@ -285,9 +285,9 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
 
   return (
     <section className="hp-owners" aria-labelledby={`${ids}-heading`}>
-      <h3 id={`${ids}-heading`} ref={headingRef} tabIndex={-1} className={quietHeading ? 'sr-only' : 'form-label'}>
+      <h2 id={`${ids}-heading`} ref={headingRef} tabIndex={-1} className={quietHeading ? 'sr-only' : 'form-label'}>
         {t('hosted.profiles.owners.title')}
-      </h3>
+      </h2>
       {banner && <ProfileBanner banner={banner} />}
       {offer && (
         <div className="hp-confirm hp-owner-takeover" role="group" aria-labelledby={`${ids}-takeover`}>
