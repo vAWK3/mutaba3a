@@ -154,6 +154,8 @@ features:
       - src/hosted/pages/views/ClientDetailPage.tsx
       - src/hosted/pages/views/ClientsPage.tsx
       - src/hosted/pages/views/ClientMatters.tsx
+      - src/hosted/pages/views/ProjectPage.tsx
+      - src/hosted/data/projectEntries.ts
       - src/hosted/components/ledger/LedgerCard.tsx
       - src/hosted/data/statementQueries.ts
       - src/hosted/format/ledger.ts

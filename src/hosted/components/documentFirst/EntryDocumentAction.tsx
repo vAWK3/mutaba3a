@@ -9,7 +9,7 @@ import { useOfferIssue } from '../IssueOffer';
 
 /**
  * MUT-2387: what the drawer of an undocumented entry offers, with the To issue page's own rules and words. To issue: Issue,
- * from the entry's due item (none, or nothing to issue: Attach, as there). To attach and Without document: Attach invoice. Issued elsewhere: the attached
+ * from the entry's due item, with Attach invoice beside it (MUT-2595; alone when there is nothing to issue). To attach and Without document: Attach invoice. Issued elsewhere: the attached
  * invoice, whose drawer opens the file and takes it off.
  */
 export interface EntryDocumentActionProps {
@@ -42,7 +42,7 @@ export function EntryDocumentAction({ profile, entry, onIssuing, onAttach }: Ent
   const issue = item && offerIssue && (item.issuable || item.reason === 'NEEDS_CUSTOMER') ? item : undefined;
   return (
     <section className="hp-correct-actions">
-      {issue ? (
+      {issue && (
         <Button
           type="button"
           size="sm"
@@ -54,11 +54,10 @@ export function EntryDocumentAction({ profile, entry, onIssuing, onAttach }: Ent
         >
           {t('hosted.issueFirst.issueDocument')}
         </Button>
-      ) : (
-        <Button type="button" variant="secondary" size="sm" data-testid="entry-attach-invoice" onClick={() => onAttach()}>
-          {t('hosted.documentFirst.attachInvoice')}
-        </Button>
       )}
+      <Button type="button" variant="secondary" size="sm" data-testid="entry-attach-invoice" onClick={() => onAttach()}>
+        {t('hosted.documentFirst.attachInvoice')}
+      </Button>
     </section>
   );
 }

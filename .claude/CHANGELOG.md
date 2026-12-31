@@ -25,6 +25,32 @@
 - Files (Books check, portal): server/src/payments/join.ts, books-check/{payment-pairs,apply,engine,run,snapshot,types}.ts, books-check/rules/r27-same-payment.ts, repositories/{ports,memory,prisma}.ts; src/hosted/components/{IncomeCaptureDrawer,IncomePays,LookalikeQuestion,SettleEntryRow,SettleClientDrawer}.tsx, data/{profileRules,incomeAffordances,booksCheckRules}.ts, pages/check/{BooksCheck,SamePaymentCard}.tsx.
 
 - 2026-12-31 · QA spec only: `portal.invoicing.setup-identity-from-profile` waits for the invoicing details to be saved (MUT-2791 saves contacts first). Lands after the release.
+## 2026-12-31 - The QA flow for deleting several To-review files is retired (MUT-2814)
+- Why: with To review on, the files are not in the Receipts gallery, and bulk delete there was dropped (Basel, 2026-12-27).
+- Changed (QA only): `portal.receipts.selection-delete` and its spec removed. No code removed: the gallery's To-review filter and its Delete still work where the server has REVIEW_INBOX off.
+- Files: qa/features/portal/receipts.yaml, qa/specs/portal/receipts.spec.ts.
+
+## 2026-12-31 - A rejected expense reads Rejected in the Expenses list, not Paid (MUT-2822)
+- Why: the mark was given only to a row with no document, and only with "Show without document" on; every other rejected expense read Paid.
+- Changed (portal only): the row's state is the existing Rejected mark, with or without a document. Totals unchanged: rejected expenses are not in "spent" (the server counts approved ones only).
+- Files: src/hosted/pages/expenses/expenseDocumentRows.ts; tests.
+
+## 2026-12-31 - The web Books check stays on its item when a new check runs (MUT-2818, web part)
+- Why: every check gives each finding a new id and the pane remembered the open one by id, so after a real change it jumped to the first item.
+- Changed (portal only): the open finding is followed by its rule and records (a subject for one with none), by the phone's rules; a solved one gives way to the next still open. No contract change.
+- Files: src/hosted/data/booksCheckFollow.ts, pages/check/BooksCheck.tsx; tests.
+
+## 2026-12-31 - Not for invoice on an owed entry is taken back from the Income list (MUT-2760)
+- Why: the list of MUT-2539 dropped the row's "Needs a document" for owed entries; only money received had it, in the Without document drawer.
+- Changed (portal only): an owed row marked Not for invoice offers "Needs a document" to who may issue, with Undo. The marks are read from `documents-due?view=not-for-invoice`, only while a row could carry one. No contract change.
+- Files: src/hosted/pages/income/IncomeListPage.tsx and its test; qa/{features,specs}/portal/income (`income.no-document-chip`, not run or recorded).
+
+## 2026-12-31 - The new Expenses and Income lists give back what they lost (MUT-2595)
+- Why: the lists of MUT-2539 dropped marks and actions people need; Basel chose what returns (2026-12-27). The allocation marks returned earlier.
+- Changed (portal only): a late bill on Expenses says how many days late; a Late filter on All and To pay (bills past due, totals follow, "Nothing late"; an old `?status=overdue` link turns it on); a late Owed on a project page carries Late; an entry MTB3A can issue for offers Attach invoice beside Issue document; the empty Income list has the documents drawing again.
+- Not restored, by the same decision: Income's state counts, sort, month menu, previous/next and "How to issue" on the empty list, and bulk delete of waiting receipts (MUT-2814 asks for it again; Basel to say). Their QA flows are rewritten; `receipts.selection-delete` is left as it was.
+- Files: src/hosted/{pages/{expenses,income,views},components/documentFirst,data}; tests; qa/{features,specs}/portal/{bills,shell,documents-list,guides,income-documents}. Specs not run or recorded.
+
 ## 2026-12-31 - Outdated QA flows brought up to what is live; the sign-out count flow no longer races
 - QA only. 8 flows follow the named change: one Income and Expenses list (ADR-763), the Projects tab (ADR-475), You cannot be hidden (ADR-775). Four documents flows stay failing: sorting, previous/next, the empty drawing and "How to issue" are not on the new Income list, live too.
 - `qa/support/you.ts`: openYou no longer reloads a settings list still drawing, which sent the page's counts after the sign-out click.

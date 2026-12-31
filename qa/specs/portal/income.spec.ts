@@ -1394,6 +1394,43 @@ test('a personal profile keeps Owed and Received on Income while business_terms 
   });
 });
 
+// MUT-2760: the list is where an owed entry marked Not for invoice is taken back.
+test('An Owed marked not for invoice offers Needs a document on the Income list', { tag: '@portal.income.no-document-chip' }, async ({ page, step }) => {
+  const C1 = customer(0).id;
+  const owed = receivable(1, { customerId: C1, gross: '900.00' });
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    clients: 2,
+    invoicing: 'ready',
+    receivables: [owed],
+    documentsDue: [{ kind: 'TAX_INVOICE', entry: { kind: 'owed', id: owed.id, number: 'CHG-2026-0001' }, customerId: C1, amount: '900.00', date: '2026-12-01' }],
+  });
+  const dueRow = page.getByTestId(`due-row-${owed.id}`);
+
+  await step('Open To issue, select the Owed entry and mark it Not for invoice', async () => {
+    await api.open(page, `/p/${OFFICE_A}/owed?state=to-issue`);
+    await dueRow.getByRole('checkbox').click();
+    await page.getByTestId('due-bulk-action').click();
+    await page.getByRole('button', { name: 'Mark 1' }).click();
+    await expect(dueRow).toHaveCount(0);
+  });
+  await step('Open All: the entry reads Without document and offers Needs a document', async () => {
+    await page.getByRole('tab', { name: 'All', exact: true }).click();
+    await expect(incomeRow(page, /900\.00/)).toContainText('Without document');
+    await expect(incomeRow(page, /900\.00/).getByTestId('income-needs-document')).toHaveText('Needs a document');
+  });
+  await step('Choose Needs a document: the mark is off and the amount stays', async () => {
+    await page.getByTestId('income-needs-document').click();
+    await expect.poll(() => api.last('POST', /^\/v1\/documents-due\/not-for-invoice$/)?.body).toEqual({ items: [{ kind: 'owed', id: owed.id }], value: false });
+    await expect(page.getByTestId('income-needs-document')).toHaveCount(0);
+    await expect(incomeRow(page, /900\.00/)).toBeVisible();
+  });
+  await step('Open To issue: the entry is back', async () => {
+    await page.getByRole('tab', { name: 'To issue', exact: true }).click();
+    await expect(dueRow).toBeVisible();
+  });
+});
+
 /**
  * MUT-1652 (D9, D14) and MUT-1296: income with no document, on a business profile (business_terms, so Income is
  * Documents). Invoice copies and the Without document read are stubbed; the FakeApi does the rest.

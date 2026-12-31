@@ -226,6 +226,44 @@ describe('Income of the new navigation (MUT-2539)', () => {
     expect(screen.queryByTestId('income-not-for-invoice')).toBeNull();
   });
 
+  describe('an owed item marked Not for invoice (MUT-2760)', () => {
+    const OWED = '7a000000-0000-4000-8000-000000000001';
+    const marked = () => ok({ view: 'not-for-invoice', groups: [{ customerId: C1, items: [{ kind: null, entry: { kind: 'owed', id: OWED, number: 'CHG-43' }, customerId: C1, amount: '1200.00', currency: 'ILS', date: '2026-11-04', issuable: false, linkOnly: false }] }], counts: { total: 1, byKind: {} } });
+    const routes = { 'GET /v1/documents-due': (r: Parameters<Handler>[0]) => (r.url.searchParams.get('view') === 'not-for-invoice' ? marked() : ok({ view: 'to-issue', groups: [], counts: { total: 0, byKind: {} } })), 'POST /v1/documents-due/not-for-invoice': () => ok({ changed: 1 }) };
+
+    it('offers Needs a document, which takes the mark off, with Undo', async () => {
+      const { user, stub } = setup([owed()], { routes });
+      await user.click(await screen.findByRole('button', { name: 'Needs a document' }));
+      const marks = () => stub.calls.filter((c) => c.method === 'POST' && c.url.pathname === '/v1/documents-due/not-for-invoice').map((c) => c.body);
+      await waitFor(() => expect(marks()).toEqual([{ items: [{ kind: 'owed', id: OWED }], value: false }]));
+      await user.click(await screen.findByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(marks().at(-1)).toEqual({ items: [{ kind: 'owed', id: OWED }], value: true }));
+    });
+
+    it('is not offered for an entry without the mark', async () => {
+      const { stub } = setup([owed({ id: '7a000000-0000-4000-8000-000000000002' })], { routes });
+      await waitFor(() => expect(stub.calls.some((c) => c.url.searchParams.get('view') === 'not-for-invoice')).toBe(true));
+      expect(screen.queryByRole('button', { name: 'Needs a document' })).toBeNull();
+    });
+
+    it('is not offered to who may not issue', async () => {
+      const reader = { ...BUSINESS, owned: false, role: 'ACCOUNTANT', access: { payments: 'read', expenses: 'read', capture: 'read' } } as never;
+      setup([owed()], { p: reader, routes });
+      await waitFor(() => expect(screen.queryAllByTestId('income-row').length + screen.queryAllByTestId('income-document-row').length).toBeGreaterThan(0));
+      expect(screen.queryByRole('button', { name: 'Needs a document' })).toBeNull();
+    });
+
+    it('is disabled offline', async () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      try {
+        setup([owed()], { routes });
+        expect(await screen.findByRole('button', { name: 'Needs a document' })).toBeDisabled();
+      } finally {
+        vi.restoreAllMocks();
+      }
+    });
+  });
+
   it('takes a write-off back with Undo', async () => {
     const receivable = '7a000000-0000-4000-8000-000000000001';
     const { user, stub } = setup([owed({ state: 'WRITTEN_OFF', left: '0.00', writtenOff: { receivableId: receivable, amount: '1200.00', on: '2026-12-01', reason: null } })], {
@@ -254,6 +292,15 @@ describe('Income of the new navigation (MUT-2539)', () => {
     setup(() => fail(500, 'INTERNAL'));
     expect(await screen.findByRole('button', { name: /try again|retry/i }, { timeout: 12_000 })).toBeInTheDocument();
   }, 20_000);
+
+  it('MUT-2595: draws the empty-documents drawing on an empty list, not on an empty state tab', async () => {
+    const { user } = setup([]);
+    const title = await screen.findByText('No income yet.');
+    expect(title.parentElement!.querySelector('[data-scene="documents-empty"]')).not.toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'Collected' }));
+    await screen.findByText('Nothing here.');
+    expect(window.document.querySelector('[data-scene="documents-empty"]')).toBeNull();
+  });
 
   it('gives a read-only person the list and no actions', async () => {
     const reader = { ...BUSINESS, owned: false, role: 'ACCOUNTANT', access: { payments: 'read', expenses: 'read', capture: 'read' } } as never;
