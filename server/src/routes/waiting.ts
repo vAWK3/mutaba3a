@@ -141,7 +141,7 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
       description: `One group per list with something in it, in the page’s order: its count and its first ${WAITING_ITEMS} rows, from one read. Only what your role can open; a submitter gets their own expenses that came back. A source that fails or runs late is in \`failed\` and the rest are answered. 403 for an accountant (GET /v1/clients/waiting is theirs). \`Cache-Control: private, no-store\`. ${SINCE}`,
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
-      request: { query: z.object({ books: z.literal('1').optional().openapi({ description: 'MUT-2817, since 1.668.0-mut2817: statements in their own group (`statements`) instead of inside `review`, and `books_check` as the month pages count it (every month, without receipts to review and missing receipts). Without it, nothing changes.' }) }) },
+      request: { query: z.object({ books: z.literal('1').optional().openapi({ description: 'MUT-2817, since 1.672.0-mut2817: statements in their own group (`statements`) instead of inside `review`, and `books_check` as the month pages count it (every month, without receipts to review and missing receipts). Without it, nothing changes.' }) }) },
       responses: { 200: { description: 'What waits', content: { 'application/json': { schema: WaitingSchema } } }, ...errorResponses },
     }),
     async (c) => {

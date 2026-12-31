@@ -1,4 +1,5 @@
 import { addDays, isIsoDate, todayIn, type IsoDate } from '../dates.js';
+import { loadPaymentPairs, type PaymentPairStore } from './payment-pairs.js';
 import { form101MissingOf } from './rules/r15-form101-missing.js';
 import { prefetchRates, type FxHistoryDeps, type FxPair } from '../fx-history.js';
 import { SUPPORTED_CURRENCIES, type Currency } from '../money.js';
@@ -253,7 +254,7 @@ export interface LoadedSnapshot {
 }
 
 /** Reads the profile, then fetches its FX pairs (when `fx` is given) before the engine runs. */
-export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck']; expenses: Pick<LedgerStore['expenses'], 'needsReceiptIds'>; organizations: Pick<LedgerStore['organizations'], 'listOwnedBy'> }, organization: Organization, now: Date, fx: FxHistoryDeps | null, taxIdentities: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null = null, paidWithSince: IsoDate | null = null, writeOff = false, form101: Form101Source | null = null, vatAtRisk: VatAtRiskSource | null = null, reconcile: ReconcileSource | null = null, ledger: LedgerSource | null = null): Promise<LoadedSnapshot> {
+export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck']; expenses: Pick<LedgerStore['expenses'], 'needsReceiptIds'>; organizations: Pick<LedgerStore['organizations'], 'listOwnedBy'> }, organization: Organization, now: Date, fx: FxHistoryDeps | null, taxIdentities: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null = null, paidWithSince: IsoDate | null = null, writeOff = false, form101: Form101Source | null = null, vatAtRisk: VatAtRiskSource | null = null, reconcile: ReconcileSource | null = null, ledger: LedgerSource | null = null, paymentPairs: PaymentPairStore | null = null): Promise<LoadedSnapshot> {
   const today = todayIn(organization.timezone, now);
   const bounds = { ...boundsFor(today, now), withWrittenOff: writeOff };
   const [first, dismissals] = await Promise.all([store.booksCheck.snapshot(organization.id, bounds), store.booksCheck.dismissals(organization.id)]);
@@ -262,7 +263,7 @@ export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck'
   // MUT-1651 (D2): R4's rows are Needs receipt's own query, over the widest window (MUT-1654).
   const needsReceiptIds = isBusinessProfile(organization) ? new Set(await store.expenses.needsReceiptIds(organization.id, { from: windowFrom(today, WIDEST_BOOKS_CHECK_WINDOW), to: today })) : new Set<string>();
   const own = snapshotFromRows(organization, rows, today, dismissals, await taxIdentityOpenOf(taxIdentities, organization), paidWithSince, needsReceiptIds);
-  const snapshot = { ...own, siblings: await loadSiblings(store, organization, own, wider), form101Missing: await form101MissingFor(form101, organization, today), salaryNoPayslipIds: await salaryNoPayslipFor(form101, organization, today), vatAtRisk: vatAtRisk ? await loadVatAtRisk(vatAtRisk.store, vatAtRisk.rates, organization, now) : null, ledger: ledger ? await ledger.audit(organization.id) : null, ...(await reconcileParts(reconcile, organization, windowFrom(today, WIDEST_BOOKS_CHECK_WINDOW))) };
+  const snapshot = { ...own, siblings: await loadSiblings(store, organization, own, wider), form101Missing: await form101MissingFor(form101, organization, today), salaryNoPayslipIds: await salaryNoPayslipFor(form101, organization, today), vatAtRisk: vatAtRisk ? await loadVatAtRisk(vatAtRisk.store, vatAtRisk.rates, organization, now) : null, ledger: ledger ? await ledger.audit(organization.id) : null, paymentPairs: await loadPaymentPairs(paymentPairs, organization, windowFrom(today, WIDEST_BOOKS_CHECK_WINDOW), today, own.dismissals), ...(await reconcileParts(reconcile, organization, windowFrom(today, WIDEST_BOOKS_CHECK_WINDOW))) };
   const pairs = fxPairsNeeded(snapshot);
   if (!fx || pairs.length === 0) return { snapshot, fxSkipped: fx ? 0 : pairs.length };
   const { rates, missing } = await prefetchRates(fx, pairs);

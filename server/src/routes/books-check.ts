@@ -18,6 +18,7 @@ import type { FxHistoryDeps } from '../fx-history.js';
 import type { Logger } from '../logger.js';
 import type { BooksCheckFindingRecord, BooksCheckRunRecord, LedgerStore, Organization } from '../repositories/ports.js';
 import { ownsProfile } from '../personal-profile.js';
+import { mayRecordReceived, mtb3aOwnsFirmMoney } from '../income/compose.js';
 import { ownedSiblings } from '../books-check/siblings.js';
 import { PaymentMethodSchema, BooksCheckActionSchema, BooksCheckCandidateSchema, BooksCheckRuleSchema, BooksCheckSubjectsSchema, BooksCheckWindowSchema, ErrorEnvelopeSchema, type ReceiptCheckSchema } from '../schemas.js';
 import { checkRole, liveFindings, loadSubjects, subjectsOfFinding, type Subjects } from '../books-check/subjects.js';
@@ -149,7 +150,7 @@ const BooksCheckFindingSchema = z
     id: z.string().uuid(),
     subjectKey: z.string().openapi({ description: 'MUT-2818: stable across runs for the same records; the finding’s `id` is not.' }),
     compare: CompareSchema.optional().openapi({ description: 'MUT-2819: on an open R7 amount, R6 or R2 finding in `latest`, what the side-by-side comparison draws.' }),
-    step: z.enum(['TO_REVIEW', 'NEEDS_RECEIPT', 'BOOKS_CHECK']).openapi({ description: 'MUT-2817: the month step that counts it. A screen with the steps draws only BOOKS_CHECK ones under Books check. Since 1.668.0-mut2817.' }),
+    step: z.enum(['TO_REVIEW', 'NEEDS_RECEIPT', 'BOOKS_CHECK']).openapi({ description: 'MUT-2817: the month step that counts it. A screen with the steps draws only BOOKS_CHECK ones under Books check. Since 1.672.0-mut2817.' }),
     rule: BooksCheckRuleSchema,
     confidence: z.enum(['EXACT', 'SUGGESTED']).openapi({ description: 'Only EXACT findings of R1, R2 and R5 are applied by Fix all (MUT-1094).' }),
     action: BooksCheckActionSchema,
@@ -335,7 +336,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
 
   function runDeps(c: Context<AppEnv>): BooksCheckRunDeps {
     const now = c.get('now');
-    return { store, ledger: options.ledger ?? null, paidWithSince: options.paidWithSince ?? null, writeOff: options.writeOff ?? false, form101: options.form101 ?? null, vatAtRisk: options.vatAtRisk ? { store, rates: options.vatAtRisk.rates } : null, reconcile: { store, on: options.reconcile ?? false }, taxIdentities: options.clientIdentity ? store.taxIdentities : null, fx: options.fx ? { store: options.fx.store, url: options.fx.url, timeoutMs: options.fx.timeoutMs, logger: options.logger, now } : null, logger: options.logger, now };
+    return { store, ledger: options.ledger ?? null, paidWithSince: options.paidWithSince ?? null, writeOff: options.writeOff ?? false, form101: options.form101 ?? null, vatAtRisk: options.vatAtRisk ? { store, rates: options.vatAtRisk.rates } : null, reconcile: { store, on: options.reconcile ?? false }, paymentPairs: store, taxIdentities: options.clientIdentity ? store.taxIdentities : null, fx: options.fx ? { store: options.fx.store, url: options.fx.url, timeoutMs: options.fx.timeoutMs, logger: options.logger, now } : null, logger: options.logger, now };
   }
 
   app.openapi(
@@ -459,7 +460,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
   async function writerOf(c: Context<AppEnv>): Promise<ApplyContext> {
     const { organization, access, userId } = await accessOf(c);
     if (access !== 'full') throw new ApiError('PLAN_REQUIRED', 'Fixing the books check comes with Pro', { feature: 'booksCheck', nextPlan: BOOKS_CHECK_NEXT_PLAN });
-    return { store, ledger: options.ledger ?? null, organizationId: organization.id, userId, now: c.get('now')(), requestId: c.get('requestId'), payrollHidden: await payrollHidden(c) };
+    return { store, ledger: options.ledger ?? null, organizationId: organization.id, userId, now: c.get('now')(), requestId: c.get('requestId'), payrollHidden: await payrollHidden(c), joins: mtb3aOwnsFirmMoney(sessionAuth(c)) && mayRecordReceived(sessionAuth(c)) ? store : null };
   }
 
   const fixRoute = <P extends z.ZodObject, S extends z.ZodType>(path: string, summary: string, description: string, params: P, schema: S, operation: string) =>
@@ -505,7 +506,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
     summary: 'Save every choice of one comparison (MUT-2819)',
     description:
       'For a finding with `compare`: applies all the choices together or nothing. R7: the chosen details go onto the expense, its VAT split again at the same rate. R6: the two expenses become one (the first stays, its empty category, notes, payment method and project are filled from the second, the kept pictures are on it). R2: the documents are filed on their expense, or on a new one recorded from the chosen details. ' +
-      'One `undo` takes the whole step back. 409 CONFLICT `details.reason` POSTED_BY_BILL, PERIOD_CLOSED (thrown as PERIOD_CLOSED), MATCHED_TO_STATEMENT, TOO_MANY_RECEIPTS or RECEIPT_IS_CREDIT_NOTE; 409 BOOKS_CHECK_STALE when a record changed since the check; 422 VALIDATION_FAILED `details.reason` NOT_A_SIDE, NO_VALUE, NOT_A_PICTURE, KEEP_ONE_PICTURE, NOTHING_CHOSEN (keep as is: dismiss), NOT_FOR_THIS_FINDING or NOT_APPLICABLE. Since 1.667.0-mut2819.',
+      'One `undo` takes the whole step back. 409 CONFLICT `details.reason` POSTED_BY_BILL, PERIOD_CLOSED (thrown as PERIOD_CLOSED), MATCHED_TO_STATEMENT, TOO_MANY_RECEIPTS or RECEIPT_IS_CREDIT_NOTE; 409 BOOKS_CHECK_STALE when a record changed since the check; 422 VALIDATION_FAILED `details.reason` NOT_A_SIDE, NO_VALUE, NOT_A_PICTURE, KEEP_ONE_PICTURE, NOTHING_CHOSEN (keep as is: dismiss), NOT_FOR_THIS_FINDING or NOT_APPLICABLE. Since 1.671.0-mut2819.',
     security: PERSON,
     middleware: [requireScope('expenses:write'), idempotent(store, 'books-check.resolve')] as const,
     request: { params: FindingParam, headers: IdempotencyHeaderSchema, body: { required: true, content: { 'application/json': { schema: ResolveBodySchema } } } },

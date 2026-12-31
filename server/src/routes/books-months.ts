@@ -51,7 +51,7 @@ export function booksMonthsRoute(app: OpenAPIHono<AppEnv>, read: (c: Context<App
       tags: ['Books check'],
       summary: 'Each month’s five steps and what is left in each (MUT-2817)',
       description:
-        'A step that does not apply to this profile is null (a personal profile has no Needs receipt and no close). Each thing is counted in one step. The year’s months up to this one. 403 for a firm’s submitter and for an accountant. Since 1.668.0-mut2817.',
+        'A step that does not apply to this profile is null (a personal profile has no Needs receipt and no close). Each thing is counted in one step. The year’s months up to this one. 403 for a firm’s submitter and for an accountant. Since 1.672.0-mut2817.',
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
       request: { query: z.object({ year: z.coerce.number().int().min(2000).max(2100).optional().openapi({ description: 'Absent: this year.' }) }) },

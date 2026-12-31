@@ -69,7 +69,7 @@ export function monthCloseRoutes(store: LedgerStore, ledger: LedgerClose | null 
       path: '/v1/close',
       tags: ['Month close'],
       summary: 'The firm’s month close: closed through, the next month to close, and what blocks it (MUT-312)',
-      description: 'OWNER and BOOKKEEPER (403 ROLE_NOT_PERMITTED, details.domain close, otherwise; 409 CONFLICT NOT_FIRM on a personal profile with no team features; every business since 1.668.0-mut2817).',
+      description: 'OWNER and BOOKKEEPER (403 ROLE_NOT_PERMITTED, details.domain close, otherwise; 409 CONFLICT NOT_FIRM on a personal profile with no team features; every business since 1.672.0-mut2817).',
       security: PERSON,
       responses: { 200: { description: 'The close', content: { 'application/json': { schema: MonthCloseSchema } } }, 403: errors('Role'), 409: errors('Not a firm') },
     }),

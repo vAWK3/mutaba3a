@@ -26,11 +26,18 @@ type Operation = ReturnType<typeof serializeOperation>;
  * the same 404 as a key never claimed, so the lookup never says whose a key is.
  */
 async function sessionOperation(c: Context<AppEnv>, store: LedgerStore, key: string): Promise<Operation | null> {
-  const userId = c.get('identity').user.id;
+  const { user, via } = c.get('identity');
+  const userId = user.id;
   const [memberships, grants] = await Promise.all([store.memberships.listByUser(userId), store.accountantGrants.listActiveByAccountant(userId)]);
   const reachable = new Set([...memberships.map((m) => m.organizationId), ...grants.map((g) => g.organizationId)]);
   const named = c.req.header(PROFILE_HEADER);
   // Named: that profile only (a profile switch never reads another profile's namespace); else every reachable one.
+  // MUT-2685: Malafat acting as the person finds only what they saved on its own firm, never their other profiles.
+  if (via && named && named !== via.organizationId) return null;
+  if (via) {
+    const record = reachable.has(via.organizationId) ? await store.idempotency.get(via.organizationId, sessionClaimKey(userId, key)) : null;
+    return record ? serializeOperation(record, key) : null;
+  }
   const searched = named ? [named].filter((id) => reachable.has(id)) : [...reachable];
   const claimKey = sessionClaimKey(userId, key);
   for (const organizationId of searched) {
@@ -52,8 +59,8 @@ export function operationRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Payments'],
       summary: 'The stored outcome of an idempotent write',
       description:
-        'COMPLETED carries the response the original request received (2xx or 4xx, both final). PENDING means a request with this key is still running. 404 means the key was never claimed or was released after a server error — retrying with the same key is safe. An API key (payments:read) looks up its organization\'s keys. A session or device session (MUT-201) looks up only its own person\'s keys: those it sent on profiles it is a member of today or that are shared with it as an accountant, and its person-level writes (inbox, profiles); it needs no X-Mutaba3a-Profile (when sent, only that profile and the person-level writes are searched). Another person\'s or another profile\'s key answers the same 404, never 403.',
-      security: [{ apiKey: [] }, { session: [] }, { deviceSession: [] }],
+        'COMPLETED carries the response the original request received (2xx or 4xx, both final). PENDING means a request with this key is still running. 404 means the key was never claimed or was released after a server error — retrying with the same key is safe. An API key (payments:read) looks up its organization\'s keys. A session or device session (MUT-201) looks up only its own person\'s keys: those it sent on profiles it is a member of today or that are shared with it as an accountant, and its person-level writes (inbox, profiles); it needs no X-Mutaba3a-Profile (when sent, only that profile and the person-level writes are searched). Another person\'s or another profile\'s key answers the same 404, never 403. Malafat acting as the person (MUT-2685) looks up only what that person saved on its own firm.',
+      security: [{ apiKey: [] }, { session: [] }, { deviceSession: [] }, { delegated: [] }],
       middleware: [requireKeyScope('payments:read')] as const,
       request: { params: OperationKeyParamSchema },
       responses: { 200: { description: 'The operation', content: { 'application/json': { schema: OperationSchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },

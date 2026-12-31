@@ -55,6 +55,8 @@ export interface OldLine {
   triggerDate: IsoDate | null;
   paymentTerms: PaymentTerms | null;
   dueDateOverride: IsoDate | null;
+  /** The due date on its charge, once posted: sending it back is no change (MAL-1439). */
+  billedDueDate?: IsoDate | null;
   receivable: OldReceivable | null;
 }
 
@@ -204,7 +206,7 @@ function unchanged(input: CorrectionInput, old: readonly OldLine[]): boolean {
   if (old.length !== input.scheduled.length) return false;
   return old.every((o, k) => {
     const s = input.scheduled[k]!;
-    return o.label === s.label && o.amountMinor === s.amountMinor && o.vatTreatment === s.vatTreatment && sameTrigger(o, s) && o.paymentTerms === (s.paymentTerms ?? null) && o.dueDateOverride === (s.dueDate ?? null);
+    return o.label === s.label && o.amountMinor === s.amountMinor && o.vatTreatment === s.vatTreatment && sameTrigger(o, s) && o.paymentTerms === (s.paymentTerms ?? null) && (o.dueDateOverride === (s.dueDate ?? null) || (s.dueDate !== undefined && s.dueDate === o.billedDueDate));
   });
 }
 

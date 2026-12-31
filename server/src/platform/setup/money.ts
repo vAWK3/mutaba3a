@@ -13,6 +13,7 @@ import { checkedBankCode } from '../../payment-accounts/rules.js';
 import { assertBusinessDetailsOn, checkedNewTransfer } from '../../payment-accounts/transfer.js';
 import { UniqueViolation } from '../../repositories/memory.js';
 import type { AccountantGrantRecord, IssuerDetailsInput, PaymentAccountRecord } from '../../repositories/ports.js';
+import { customersPayByTransferOf } from '../../serializers.js';
 import * as R from './declare.js';
 import { assertConfirmed, assertMay, assertWritable, setupCaller, setupMoneyReader, type SetupCaller, type SetupDoorOptions } from './door.js';
 import type { SetupRights } from './rights.js';
@@ -87,11 +88,13 @@ export function setupMoneyRoutes(app: OpenAPIHono<AppEnv>, options: SetupMoneyOp
     const current = await read(c, profileId);
     const details = rights.bankDetails;
     const listed = (rights.edit || caller.person === null) && options.accountants !== null;
+    // MAL-1840: documents print the account only for a business whose customers pay by transfer.
+    const prints = customersPayByTransferOf(current.organization) === true;
     const taxConnection = await store.issuing.getTaxConnection(profileId);
     c.header('Cache-Control', 'no-store');
     return c.json({
-      bankAccount: details !== 'none' && current.printed ? accountView(current.printed, details) : null,
-      otherBankAccounts: details === 'none' ? [] : current.banks.filter((a) => !a.onDocuments).map((a) => accountView(a, details)),
+      bankAccount: details !== 'none' && current.printed && prints ? accountView(current.printed, details) : null,
+      otherBankAccounts: details === 'none' ? [] : current.banks.filter((a) => !a.onDocuments || !prints).map((a) => accountView(a, details)),
       ...current.terms,
       invoicingReady: current.issuer !== null && current.setup?.numberingAnsweredAt != null,
       taxAuthorityConnected: taxConnection !== null && (await hasClearance(store, profileId)),
@@ -149,8 +152,16 @@ export function setupMoneyRoutes(app: OpenAPIHono<AppEnv>, options: SetupMoneyOp
         if (err instanceof UniqueViolation) throw new ApiError('CONFLICT', 'This business already has that bank account', { reason: 'DUPLICATE_ACCOUNT' });
         throw err;
       }
+      // MAL-1840: the account saved here is the one to print. Only an owner's answer turns printing on; without it the read says nothing is printed.
+      const { userId } = caller.person;
+      if (userId !== null && customersPayByTransferOf(before.organization) !== true) {
+        // Read again: the account is saved, so another change since must not leave it unprinted.
+        const version = (await store.organizations.getById(profileId))?.version ?? before.organization.version;
+        const turned = await store.organizations.updateOwned(profileId, userId, version, { customersPayByTransfer: true }, null, now, { actorId: userId, requestId: c.get('requestId') ?? null, fields: ['customersPayByTransfer'], preset: null });
+        if (turned.kind === 'stale') throw new ApiError('CONFLICT', 'This was changed since you read it', { reason: 'VERSION_MISMATCH' });
+      }
       const after = await read(c, profileId);
-      const changed = after.versions.bank === before.versions.bank ? [] : ['bankAccount'];
+      const changed = after.versions.bank === before.versions.bank && customersPayByTransferOf(after.organization) === customersPayByTransferOf(before.organization) ? [] : ['bankAccount'];
       if (changed.length > 0) await audit(c, caller, profileId, 'bank', changed);
       return { status: 200 as const, body: { version: after.versions.bank, changed } };
     });

@@ -454,7 +454,8 @@ import type {
   ScanRepository,
   FixLinkTemplates,
 } from './ports.js';
-import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, MCP_CAPTURE_SOURCE, AGENT_REVIEW_MIME, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, pickFirstReceipts, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES, SENT_REMINDER_CHANNELS } from './ports.js';
+import { bothOnStatement, givenBack, keptValuesOf, takenFrom, withinFree } from '../payments/join.js';
+import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, SAME_PAYMENT_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, MCP_CAPTURE_SOURCE, AGENT_REVIEW_MIME, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, pickFirstReceipts, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES, SENT_REMINDER_CHANNELS } from './ports.js';
 import { featureOfOffKey, GRANT_NAMES, isFeature, LISTED_FEATURES, SELF_GRANTED_BY } from '../features.js';
 import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment, splitPlan } from '../bills/allocate.js';
@@ -552,6 +553,22 @@ function toAllocationHold(row: { id: string; organizationId: string; requestKey:
   return { ...rest, status: row.status as AllocationHoldRecord['status'], decidedVia: row.decidedVia as AllocationHoldRecord['decidedVia'], entry };
 }
 
+/**
+ * MUT-2763: the live payments a statement made, with the Confirm that made each: the payment itself, or what stands for it
+ * after one or more corrections, while the statement's row is still its own (an undone statement clears that link).
+ */
+const statementMadePayments = (organizationId: string) => Prisma.sql`
+  WITH RECURSIVE chain AS (
+    SELECT p."id" AS "paymentId", p."statementLinkConfirmId" AS "confirmId", p."replacesPaymentId" AS "previousId" FROM "payments" p
+    WHERE p."organizationId" = ${organizationId}::uuid AND p."status" = 'POSTED' AND p."statementConfirmId" IS NULL AND p."statementLinkConfirmId" IS NOT NULL AND p."replacesPaymentId" IS NOT NULL
+    UNION ALL
+    SELECT chain."paymentId", chain."confirmId", b."replacesPaymentId" FROM chain JOIN "payments" b ON b."id" = chain."previousId"
+    WHERE b."statementConfirmId" IS NULL AND b."replacesPaymentId" IS NOT NULL
+  ), made AS (
+    SELECT p."id" AS "paymentId", p."statementConfirmId" AS "confirmId" FROM "payments" p WHERE p."organizationId" = ${organizationId}::uuid AND p."status" = 'POSTED' AND p."statementConfirmId" IS NOT NULL
+    UNION ALL
+    SELECT chain."paymentId", chain."confirmId" FROM chain JOIN "payments" b ON b."id" = chain."previousId" WHERE b."statementConfirmId" = chain."confirmId"
+  )`;
 const NEEDS_RECEIPT_MONTH = Prisma.sql`COALESCE(c."statementMonth", substr(e."occurredOn", 1, 7))`;
 
 /** A business profile (personal-profile.ts `isBusinessProfile`) as SQL, for the expense alias `e`. */
@@ -2555,7 +2572,7 @@ export class PrismaLedgerStore implements LedgerStore {
               const contacts = firstContacts(input, await lockHeldContacts(tx, organizationId));
               const created = await tx.issuerDetails.create({ data: { organizationId, ...input, ...contacts, createdAt: at, updatedAt: at } });
               await tx.organization.updateMany({ where: { id: organizationId, OR: [{ heldPhone: { not: null } }, { heldEmail: { not: null } }, { heldWebsite: { not: null } }] }, data: { heldPhone: null, heldEmail: null, heldWebsite: null } });
-              await syncTaxIdentityFromIssuer(tx, organizationId, created, at);
+              await syncTaxIdentityFromIssuer(tx, organizationId, created, null, at);
               return created;
             }),
           );
@@ -2567,11 +2584,12 @@ export class PrismaLedgerStore implements LedgerStore {
         }
       }
       return this.prisma.$transaction(async (tx) => {
+        const before = await tx.issuerDetails.findUnique({ where: { organizationId }, select: { country: true } });
         const { count } = await tx.issuerDetails.updateMany({ where: { organizationId, version: expectedVersion }, data: { ...input, version: { increment: 1 }, updatedAt: at } });
         const record = await tx.issuerDetails.findUnique({ where: { organizationId } });
         if (!record) return { kind: 'not_found' as const };
         if (count !== 1) return { kind: 'stale' as const, record };
-        await syncTaxIdentityFromIssuer(tx, organizationId, record, at);
+        await syncTaxIdentityFromIssuer(tx, organizationId, record, before?.country ?? null, at);
         return { kind: 'updated' as const, record };
       });
     },
@@ -5322,6 +5340,25 @@ export class PrismaLedgerStore implements LedgerStore {
   };
 
   readonly projects: ProjectRepository = {
+    takeEarlierIncome: (organizationId, projectId, at, auditFor) =>
+      this.prisma.$transaction(async (tx) => {
+        const none = { paymentIds: [], receivableIds: [] };
+        const project = await tx.project.findFirst({ where: { id: projectId, organizationId } });
+        if (!project?.customerId) return none;
+        const { customerId } = project;
+        if ((await tx.project.count({ where: { organizationId, customerId, isMatter: true, id: { not: projectId }, createdAt: { lte: project.createdAt } } })) > 0) return none;
+        // Held until this commits, so a month can't close under it.
+        const [books] = await tx.$queryRaw<Array<{ closedThroughMonth: string | null }>>`SELECT "closedThroughMonth" FROM organizations WHERE id = ${organizationId}::uuid FOR SHARE`;
+        const closedThroughMonth = books?.closedThroughMonth ?? null;
+        const loose = { organizationId, customerId, projectId: null, createdAt: { lte: project.createdAt }, ...(project.currency ? { currency: project.currency } : {}) };
+        // Dates are ISO text: every day of the closed month sorts below `-99`.
+        const open = closedThroughMonth === null ? {} : { gt: `${closedThroughMonth}-99` };
+        const payments = await tx.payment.updateManyAndReturn({ where: { ...loose, status: 'POSTED', receivedOn: open }, data: { projectId, version: { increment: 1 }, updatedAt: at }, select: { id: true } });
+        const receivables = await tx.receivable.updateManyAndReturn({ where: { ...loose, deletedAt: null, agreementId: null, postingDate: open }, data: { projectId, version: { increment: 1 } }, select: { id: true } });
+        const taken = { paymentIds: payments.map((p) => p.id), receivableIds: receivables.map((r) => r.id) };
+        await writeAudit(tx, auditFor(taken), at);
+        return taken;
+      }),
     create: (input, at, reference, capacity) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
@@ -6126,6 +6163,13 @@ export class PrismaLedgerStore implements LedgerStore {
           // MUT-2558: the statement row stays this money's, so no other row can be linked to the replacement.
           const onStatement = reversed.statementLinkConfirmId ?? reversed.statementConfirmId;
           if (onStatement) created.payment = await tx.payment.update({ where: { id: created.payment.id }, data: { statementLinkConfirmId: onStatement } });
+          // MUT-2787: an invoice from another program is this money's too, so no second document comes due for it.
+          await tx.externalInvoice.updateMany({ where: { organizationId, entryKind: 'RECEIVED', entryId: paymentId }, data: { entryId: created.payment.id } });
+          // MUT-2763: a person's own money keeps its files (a payslip) and the regular month it answers.
+          if (input.origin === 'CAPTURE') {
+            await tx.attachment.updateMany({ where: { organizationId, paymentId }, data: { paymentId: created.payment.id } });
+            await tx.regularMonth.updateMany({ where: { organizationId, paymentId }, data: { paymentId: created.payment.id } });
+          }
           return { reversed, ...created };
         }, CORRECT_TX_OPTIONS),
       ).catch((err: unknown) => {
@@ -6141,7 +6185,8 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     statementIncomeWithoutInvoice: async (organizationId, limit) => {
       const rows = await this.prisma.$queryRaw<Array<{ id: string; statementMonth: string }>>`
-        SELECT p."id", c."statementMonth" FROM "payments" p JOIN "bank_statement_confirms" c ON c."id" = p."statementConfirmId"
+        ${statementMadePayments(organizationId)}
+        SELECT p."id", c."statementMonth" FROM made JOIN "payments" p ON p."id" = made."paymentId" JOIN "bank_statement_confirms" c ON c."id" = made."confirmId"
         WHERE p."organizationId" = ${organizationId}::uuid AND p."status" = 'POSTED'
           AND NOT EXISTS (SELECT 1 FROM "external_invoices" x WHERE x."organizationId" = p."organizationId" AND x."entryKind" = 'RECEIVED' AND x."entryId" = p."id" AND x."removedAt" IS NULL)
         ORDER BY p."receivedOn" DESC, p."id" DESC LIMIT ${limit}`;
@@ -6186,7 +6231,8 @@ export class PrismaLedgerStore implements LedgerStore {
     statementIncomeWithoutInvoiceCounts: async (organizationId) =>
       tallyByCurrency(
         await this.prisma.$queryRaw<Array<{ currency: string }>>`
-          SELECT p."currency"::text AS "currency" FROM "payments" p JOIN "bank_statement_confirms" c ON c."id" = p."statementConfirmId"
+          ${statementMadePayments(organizationId)}
+          SELECT p."currency"::text AS "currency" FROM made JOIN "payments" p ON p."id" = made."paymentId" JOIN "bank_statement_confirms" c ON c."id" = made."confirmId"
           WHERE p."organizationId" = ${organizationId}::uuid AND p."status" = 'POSTED'
             AND NOT EXISTS (SELECT 1 FROM "external_invoices" x WHERE x."organizationId" = p."organizationId" AND x."entryKind" = 'RECEIVED' AND x."entryId" = p."id" AND x."removedAt" IS NULL)`,
       ),
@@ -6245,6 +6291,62 @@ export class PrismaLedgerStore implements LedgerStore {
         if (!record) return { kind: 'not_found' };
         return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
       }),
+    joinSame: async (organizationId, { keepId, keepVersion, dropId, dropVersion }, at) =>
+      this.prisma
+        .$transaction(async (tx) => {
+          await lockPaymentPeriodTx(tx, organizationId, keepId);
+          await lockPaymentPeriodTx(tx, organizationId, dropId);
+          const rows = await lockPaymentsInIdOrder(tx, organizationId, [keepId, dropId]);
+          const keep = rows.get(keepId);
+          const drop = rows.get(dropId);
+          if (!keep || !drop || keep.status !== 'POSTED' || drop.status !== 'POSTED' || keep.version !== keepVersion || drop.version !== dropVersion || bothOnStatement(keep, drop)) return null;
+          await assertNoRefundTx(tx, dropId);
+          const paid = await tx.paymentAllocation.findMany({ where: { paymentId: dropId, releasedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+          await lockReceivablesInIdOrder(tx, paid.map((a) => a.receivableId));
+          await markReversedTx(tx, dropId, dropVersion, SAME_PAYMENT_REASON, null, at);
+          await releaseAllocationsTx(tx, paid);
+          const taken = await tx.payment.update({ where: { id: keepId }, data: { ...takenFrom(keep, drop), version: { increment: 1 }, updatedAt: at } });
+          const allocations = await applyAllocations(tx, taken, withinFree(keep, paid), at);
+          const invoices = await tx.externalInvoice.findMany({ where: { organizationId, entryKind: 'RECEIVED', entryId: dropId }, select: { id: true } });
+          const invoiceIds = invoices.map((x) => x.id);
+          if (invoiceIds.length > 0) await tx.externalInvoice.updateMany({ where: { id: { in: invoiceIds } }, data: { entryId: keepId } });
+          const { version } = await tx.payment.findUniqueOrThrow({ where: { id: keepId }, select: { version: true } });
+          return { keepId, keepVersion: version, dropId, dropVersion: dropVersion + 1, allocationIds: allocations.map((a) => a.id), invoiceIds, before: keptValuesOf(keep) };
+        }, CORRECT_TX_OPTIONS)
+        .catch((err: unknown) => {
+          throw asLockConflict(err);
+        }),
+    splitSame: async (organizationId, join, at) =>
+      this.prisma
+        .$transaction(async (tx): Promise<'done' | 'stale' | 'gone'> => {
+          await lockPaymentPeriodTx(tx, organizationId, join.keepId);
+          const rows = await lockPaymentsInIdOrder(tx, organizationId, [join.keepId, join.dropId]);
+          const keep = rows.get(join.keepId);
+          const drop = rows.get(join.dropId);
+          if (!keep || !drop) return 'gone';
+          if (keep.status !== 'POSTED' || drop.status !== 'REVERSED' || keep.version !== join.keepVersion || drop.version !== join.dropVersion) return 'stale';
+          await lockOpenPeriod(tx, organizationId, [drop.receivedOn]);
+          const moved = await tx.paymentAllocation.findMany({ where: { id: { in: join.allocationIds }, paymentId: join.keepId, releasedAt: null } });
+          const theirs = await tx.paymentAllocation.findMany({ where: { paymentId: join.dropId, releasedAt: null } });
+          await lockReceivablesInIdOrder(tx, [...moved, ...theirs].map((a) => a.receivableId));
+          const freed = new Map<string, bigint>();
+          for (const a of moved) freed.set(a.receivableId, (freed.get(a.receivableId) ?? 0n) + a.amountMinor);
+          for (const a of theirs) {
+            const r = await tx.receivable.findUniqueOrThrow({ where: { id: a.receivableId } });
+            if (a.amountMinor > r.grossMinor - r.paidMinor - r.creditedMinor - r.writtenOffMinor + (freed.get(a.receivableId) ?? 0n)) return 'stale';
+          }
+          await tx.paymentAllocation.updateMany({ where: { id: { in: moved.map((a) => a.id) } }, data: { releasedAt: at } });
+          await releaseAllocationsTx(tx, moved);
+          for (const a of theirs) await settleReceivable(tx, a.receivableId, { paidMinor: { increment: a.amountMinor } });
+          const sum = (list: ReadonlyArray<{ amountMinor: bigint }>) => list.reduce((total, a) => total + a.amountMinor, 0n);
+          await tx.payment.update({ where: { id: join.keepId }, data: { ...givenBack(keep, drop, join.before), allocatedMinor: { decrement: sum(moved) }, version: { increment: 1 }, updatedAt: at } });
+          await tx.payment.update({ where: { id: join.dropId }, data: { status: 'POSTED', reversedAt: null, reversalReason: null, reversalReasonCode: null, allocatedMinor: sum(theirs), version: { increment: 1 }, updatedAt: at } });
+          if (join.invoiceIds.length > 0) await tx.externalInvoice.updateMany({ where: { id: { in: join.invoiceIds }, organizationId, entryId: join.keepId }, data: { entryId: join.dropId } });
+          return 'done';
+        }, CORRECT_TX_OPTIONS)
+        .catch((err: unknown) => {
+          throw asLockConflict(err);
+        }),
     markPrivateSale: async (organizationId, paymentId, at) => {
       await this.prisma.payment.updateMany({ where: { id: paymentId, organizationId, status: 'POSTED', customerId: null }, data: { privateSale: true, updatedAt: at } });
     },
@@ -10765,6 +10867,13 @@ async function lockReceivable(tx: Tx, receivableId: string): Promise<{ id: strin
  * receivables (`receivablesMoved`), so a payment write and an outcome write can't deadlock (MUT-130). The caller then
  * works in its own order on rows it already holds.
  */
+/** MUT-2560: this organization's payments among `ids`, their rows locked in id order. */
+async function lockPaymentsInIdOrder(tx: Tx, organizationId: string, ids: readonly string[]): Promise<Map<string, PaymentRecord>> {
+  for (const id of [...ids].sort()) await tx.$queryRaw`SELECT "id" FROM "payments" WHERE "id" = ${id}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+  const rows = await tx.payment.findMany({ where: { id: { in: [...ids] }, organizationId } });
+  return new Map(rows.map((p) => [p.id, p]));
+}
+
 async function lockReceivablesInIdOrder(tx: Tx, receivableIds: readonly string[]): Promise<void> {
   for (const id of [...new Set(receivableIds)].sort()) await lockReceivable(tx, id);
 }

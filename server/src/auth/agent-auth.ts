@@ -50,7 +50,7 @@ async function delegatedVia(store: LedgerStore, service: OAuthService, grant: OA
   const client = await store.oauth.findClient(grant.clientId);
   if (client?.kind !== 'CONFIDENTIAL' || client.disabledAt) return undefined;
   const firm = await delegatedFirm(store, grant.tenantId, client.provider);
-  return firm ? { clientId: client.id, grantId: grant.id, tenantId: grant.tenantId, organizationId: firm.organizationId, scopes: grant.scopes } : undefined;
+  return firm ? { clientId: client.id, grantId: grant.id, tenantId: grant.tenantId, organizationId: firm.organizationId, scopes: grant.scopes, provider: firm.provider } : undefined;
 }
 
 /**

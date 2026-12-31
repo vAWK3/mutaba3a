@@ -655,6 +655,8 @@ export interface FakeApiSeed {
   projects?: ReturnType<typeof project>[];
   receivables?: StubReceivable[];
   payments?: StubPayment[];
+  /** MUT-2560: what GET /v1/payments/lookalikes answers for an amount: the recorded payments that may be the same money. */
+  lookalikes?: Json[];
   attachments?: ReturnType<typeof attachment>[];
   categories?: ReturnType<typeof category>[];
   /** MUT-2139: GET /v1/expense-categories/offers answers this (the templates' add / restore / off); review and apply act on it. 404 without a seed. */
@@ -1380,6 +1382,7 @@ export class FakeApi {
   private readonly customers;
   private readonly projects;
   private readonly receivables;
+  private readonly lookalikes: Json[];
   private readonly payments;
   private readonly attachments;
   private readonly categories;
@@ -1642,6 +1645,7 @@ export class FakeApi {
     this.projects = [...(seed.projects ?? [])];
     this.receivables = [...(seed.receivables ?? [])];
     this.payments = [...(seed.payments ?? [])];
+    this.lookalikes = seed.lookalikes ?? [];
     this.attachments = [...(seed.attachments ?? [])];
     this.categories = [...(seed.categories ?? [])];
     this.categoryOffers = seed.categoryOffers ? structuredClone(seed.categoryOffers) : null;
@@ -2873,6 +2877,7 @@ export class FakeApi {
         ),
       );
     }
+    if (resource === 'payments' && id === 'lookalikes') return json({ items: this.lookalikes.filter((p) => p.amount === q('amount') && p.currency === q('currency')) });
     if (resource === 'payments' && id) return this.paymentAnswer(e, id, sub);
     // MUT-1415: cheques (qa/support/chequesStub.ts).
     if (this.chequesFake && (resource === 'cheques' || resource === 'cheque-bundles')) {
@@ -4758,9 +4763,12 @@ export class FakeApi {
     return json({ from, to, rows: [...rows.values()].map((r) => ({ ...r, withheld: toDecimal(r.withheld), settled: toDecimal(r.settled) })) });
   }
 
+  /** MUT-2786: on a firm whose money MTB3A owns, Malafat's installments and retainer charges are paid here too. */
+  private readonly payable = (r: StubReceivable) => r.origin === 'ADJUSTMENT' || (r.origin !== 'ISSUED_DOCUMENT' && this.profiles.some((p) => p.stub.moneyInMtb3a));
+
   private settleBatch(body: SettleBatchBody) {
     const touched = body.allocations.map((a) => ({ a, r: this.receivables.find((r) => r.id === a.receivableId) }));
-    if (touched.some(({ r }) => !r || r.origin !== 'ADJUSTMENT' || r.customerId !== body.customerId || r.currency !== body.currency)) return notFound();
+    if (touched.some(({ r }) => !r || !this.payable(r) || r.customerId !== body.customerId || r.currency !== body.currency)) return notFound();
     const over = touched.find(({ a, r }) => toMinor(a.amount) > toMinor(r!.outstanding));
     if (over) return json({ error: { code: 'VALIDATION_FAILED', message: 'VALIDATION_FAILED', details: { reason: 'ALLOCATION_EXCEEDS_OUTSTANDING', receivableId: over.r!.id, outstanding: over.r!.outstanding } } }, 422);
     const allocations = touched.map(({ a, r }) => {
@@ -4870,7 +4878,7 @@ export class FakeApi {
    */
   private applyPayment(found: StubPayment, body: { allocations: { receivableId: string; amount: string }[] }) {
     const touched = body.allocations.map((a) => ({ a, r: this.receivables.find((r) => r.id === a.receivableId) }));
-    if (found.status !== 'POSTED' || touched.some(({ r }) => !r || r.origin !== 'ADJUSTMENT' || r.customerId !== found.customerId || r.currency !== found.currency)) return notFound();
+    if (found.status !== 'POSTED' || touched.some(({ r }) => !r || !this.payable(r) || r.customerId !== found.customerId || r.currency !== found.currency)) return notFound();
     const total = touched.reduce((sum, { a }) => sum + toMinor(a.amount), 0);
     const over = touched.find(({ a, r }) => toMinor(a.amount) > toMinor(r!.outstanding));
     if (over || total > toMinor(found.unallocated)) {

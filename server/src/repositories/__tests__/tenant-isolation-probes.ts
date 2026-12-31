@@ -33,6 +33,7 @@ write('projects.officeMatter', ({ s, org, w }) => s.projects.officeMatter({ orga
 read('projects.getById', ({ s, org, w }) => s.projects.getById(org, w.project.id));
 read('projects.list', ({ s, org, w }) => s.projects.list(org, { customerId: w.customer.id }, PAGE));
 write('projects.update', ({ s, org, w }) => s.projects.update(org, w.project.id, w.project.version, { name: 'Changed' }, at(20)));
+write('projects.takeEarlierIncome', ({ s, org, w }) => s.projects.takeEarlierIncome(org, w.firstMatter.id, at(20), () => []));
 write('projects.archive', ({ s, org, w }) => s.projects.archive(org, w.project.id, at(20)));
 read('projects.countActiveByCustomer', ({ s, org, w }) => s.projects.countActiveByCustomer(org, w.customer.id));
 read('projects.hasMatters', ({ s, org }) => s.projects.hasMatters(org));
@@ -113,6 +114,8 @@ write('payments.undoCapture', ({ s, org, w }) => s.payments.undoCapture(org, w.c
 write('payments.redateCapture', ({ s, org, w }) => s.payments.redateCapture(org, w.captured.id, w.userA, w.captured.version, '2026-12-07', at(20), true));
 write('payments.setPaymentAccount', ({ s, org, w }) => s.payments.setPaymentAccount(org, w.captured.id, w.userA, w.captured.version, w.account.id, at(20), true));
 write('payments.linkCustomer', ({ s, org, w }) => s.payments.linkCustomer(org, w.anonymous.id, w.anonymous.version, w.customer.id, at(20)));
+write('payments.joinSame', ({ s, org, w }) => s.payments.joinSame(org, { keepId: w.captured.id, keepVersion: w.captured.version, dropId: w.anonymous.id, dropVersion: w.anonymous.version }, at(20)));
+write('payments.splitSame', ({ s, org, w }) => s.payments.splitSame(org, w.joined, at(20)));
 write('payments.markPrivateSale', ({ s, org, w }) => s.payments.markPrivateSale(org, w.anonymous.id, at(20)));
 write('payments.setReceiptNumber', ({ s, org, w }) => s.payments.setReceiptNumber(org, w.allocated.id, w.allocated.version, 'R-1', at(20)));
 
