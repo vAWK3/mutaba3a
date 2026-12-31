@@ -4,6 +4,16 @@
 - Order: apply the migration and deploy the API before the portal. No phone release.
 - Files: server/prisma, server/src/{issuing/held-contacts.ts,repositories,business-brand,routes/{business-brand,issuing}.ts,platform/setup}; src/hosted/{pages/brand,pages/invoicing,data/issuingQueries.ts,api}; qa/{features,specs}/portal/brand, qa/support/portalApi.ts; tests.
 
+## 2026-12-31 - A reversed payment stays on its entry's drawer (MUT-2792)
+- Why: the drawer listed posted payments only, and only on a paid entry, so after a reversal the date and reason could not be found.
+- Changed (web only, no contract change): the entry's Payments list includes reversed ones with their date and reason; an Undo is left out. The four invoice flows run through Waiting for you; daily-total still fails (MUT-2793).
+- Files: src/hosted/{components/RedateDrawer.tsx,data/incomeQueries.ts,data/incomeAffordances.ts}; qa/support/{portalApi,incomeInvoicesApi}.ts, qa/specs/portal/invoices.spec.ts, qa/features/portal/invoices.yaml.
+
+## 2026-12-31 - Desk search lights nothing when empty; an office's owners show their client counts; Owners is a level 2 heading
+- Why: with nothing searched every client name on the desk was highlighted (MUT-1408); since MUT-2617 moved owners out of the member rows, an office owner's client count was gone (MUT-1551), and the Team page jumped from h1 to h3.
+- Changed (portal only): the highlight needs a query; the Owners list takes the office's counts; its heading is h2.
+- Files: src/hosted/pages/client-books/ClientBooksPage.tsx, src/hosted/components/ProfileOwnersSection.tsx, src/hosted/pages/members/MembersPage.tsx, src/hosted/hosted.css; tests; qa/specs/portal/accountant-desk.spec.ts (the one paid plan since MUT-2630; owners under Owners).
+
 ## 2026-12-31 - Waiting for you: sections beside the open one, and rows marked together (MUT-2767, ADR-812)
 - Why: headings were hard to tell apart, a Latin name in Arabic started on the wrong side, and a year of old papers could only be cleared one by one.
 - Changed (portal): the list of sections beside the open one, on a profile and on the accountant's desk; Without receipt and Not for invoice on each row; Select all, one Undo, the older group closed at the end. To review confirms and Expenses to approve approves from the same heading. Home's links open their section.
@@ -424,7 +434,6 @@
 - Why: renaming a business showed two Cancel/Save pairs, the second under tax details nobody had touched.
 - Changed: on the settings page the tax details' Cancel and Save show only once something there changed. A legal name only offered from the profile name doesn't add a second Save while the name form is unsaved. The drawer is unchanged.
 - Files: src/hosted/{components/{BusinessDetailsDrawer,ProfileEditForm,TaxIdentityForm}.tsx,pages/profile/ProfilePage.tsx}, tests, qa/.
-
 
 ## 2026-12-26 - Close account opens with the date alone (MUT-2654)
 - Why: a sole partner's Malafat firm is kept, so "the profiles you own are deleted" was not always true (Basel, inbox mut-2654-1226021134, option A).
@@ -1454,7 +1463,6 @@
 - Migrations: mut1750_sondok_provider (enum value, can't be rolled back), mut1750_api_key_provider.
 - Files: server/src/platform/partner-apps.ts, server/src/routes/{integration,admin,operator,partner-provisioning,partner-business-identity}.ts, server/src/auth/{middleware,scopes}.ts, server/prisma/, server/infrastructure/terraform/, server/openapi/openapi.yaml.
 
-
 ## 2026-12-23 - MUT-823: list rows stack on a phone instead of scrolling sideways
 - Below 760px every HostedTable list shows title and amount, then details (date always; a status only when late, due or actionable, never "paid"). Layout and rule are Basel's pick. `Column.phone` says where a cell goes; a column without one is left out on a phone.
 - Not covered: the portal's hand-written tables (Issued documents, group members, client ledger, client invoices).
@@ -1735,7 +1743,6 @@
 - Infra: `passkey_service_url`, `passkey_service_secret` (Terraform, off by default). Analytics contract 2.216.0 (`docs/analytics/events.json`). Not done: the PostHog dashboard "Barmajiyat sign-in" and the 85% alert (AC3), which need the events to exist first (before-release.md).
 - Deviations from the plan: the "not now" and three-offer cap stay in the existing `users.passkeyPrompt` (MUT-370), which already holds across devices; `signed_in` has a sixth method `email_code` (the phone's mailed sign-in code); a sign-in that needed a second step counts as `barmajiyat` even when its first step was a passkey.
 - Files: `server/src/{identity/passkey-client,analytics/sign-in-events,routes/me,routes/self-service,routes/identity-sign-in,auth/sign-in,auth/middleware,app-shell,app,config,index,schemas}.ts`, `src/hosted/{passkeys/ceremonyReport,components/PasskeySuggestion,pages/auth/SignInPage,data/passkeyPrompt,analytics/portalAnalytics,api/*}`, `docs/analytics/events.json`, `qa/features/portal/barmajiyat-sign-in.yaml`, Terraform, tests alongside.
-
 
 ## 2026-12-21 - Server + portal (BAR-69, ADR-711 d10): the profile list follows the Team service; no-access rows; removed-from-team screen
 - Why: in TEAM state MTB3A lists every business the person is in from the Team service (Basel picked wireframe A; moments pass: reuse `share-ended`, fade only).
@@ -2653,7 +2660,6 @@ Why: it reads the receipts library like link-targets, which was gated earlier to
 - Changed: eight SVGs in `assets/icons/source/` (`quote`, `transaction-invoice`, `issue-document`, `suggested`, each with `-rtl`), byte-identical to the phone's; generated `QuoteIcon`/`QuoteRtlIcon`, `TransactionInvoiceIcon`/`TransactionInvoiceRtlIcon`, `IssueDocumentIcon`/`IssueDocumentRtlIcon`, `SuggestedIcon`/`SuggestedRtlIcon`. No slot wired, `DocTypeIcon` untouched.
 - Tests: `icons:generate`, `icons:check`.
 
-
 ## 2026-12-17 - Server (MUT-2151, epic MUT-2132): the document type the issue form opens on, behind ISSUE_FIRST
 - Why: Basel 2026-12-17 ("MUT-2132 fully completely"): a document starts the income, so the portal and the phone must open the issue form on the same type. One server answer, so they cannot drift.
 - Changed: `GET /v1/issuing/type-suggestion?customerId=` answers `{docType, source}` (PREFERENCE, LAST_TO_CLIENT, LAST_BY_BUSINESS, PROFILE_PREFERENCE, DEFAULT): the client's documents preference (NO_DOCUMENT skipped; an exempt dealer maps tax invoice to payment request and tax invoice/receipt to receipt), the last opening document issued to the client, the profile's last, the profile's default documents preference (Basel 2026-12-17: a client with none falls back to it), the pack's default; anything the dealer type may not issue falls through, a quote only while QUOTES is on. Opening = not a credit note, not issued against another document, not from a quote, not cancelled. 404 for another profile's or an unknown customer, `issuing:read`, accountant read under grant, `cache-control: private, max-age=30`, answers whatever the flag says. Flag `ISSUE_FIRST` (env, terraform `issue_first`) names `issue_first` in /v1/me features. No migration: one query of at most 20 rows on the existing `(organizationId, issuedAt desc, id desc)` index (a client's rows by `(organizationId, customerId, documentDate)`).
@@ -2662,14 +2668,12 @@ Why: it reads the receipts library like link-targets, which was gated earlier to
 - Tests: `type-suggestion.test.ts`, `routes-issuing-type-suggestion.test.ts`, the store contract (memory and Prisma on a scratch database), `analytics-taxonomy.test.ts`; server typecheck, lint, `openapi:check`, root typecheck clean.
 - Not added: `ISSUE_FIRST` in `server/.env.next-release-flags` (only when Basel says); the ADR-637 text is MUT-2152's.
 
-
 ## 2026-12-17 - Words (MUT-2153, epic MUT-2132): "Issue from quote" replaces Convert, and חשבונית עסקה everywhere
 - Why: Basel 2026-12-17 ("process should be clear"): تحويل / המרה already mean currency conversion and bank transfer, so a quote is issued from, not converted; glossary Question 2 answered. The Hebrew transaction invoice is חשבונית עסקה (S1), never חשבון עסקה.
 - Changed: portal strings (ar/en/he) for the quote action, remainder, issued-documents list, cancel text, "Issued from quote {number}" line, Quotes filter chips (Partly issued / Issued) and the issue drawer's quote states and refusal; wire values (`CONVERTED`, `PARTLY_CONVERTED`, `convert-start`, the `convert` action) unchanged. חשבון עסקה became חשבונית עסקה in server labels (legacy PDF notice, uniform-file label), docs comments and the OpenAPI text. Glossary: Question 2 answered, rows `issue-from-quote`, `partly-issued`, `quote-issued`; the lint fails a Convert word on a quote key (`quoteKeyProblems`). Arabic is a draft until Basel approves it (arabic-copy-pass).
 - Kept on purpose: the receipt reader still recognises the older spelling חשבון עסקה on a scanned document (written as an escape in `document-kind.ts`), and the glossary's "replaces" cells and the legacy fixture still name it, because the lint reads them.
 - Files: `src/hosted/i18n/{en,ar,he}.json`, `docs/i18n/glossary.{md,json}`, `scripts/i18n/glossary-lint.{mjs,test.mjs}`, `server/src/issuing/labels.ts`, `server/src/jurisdictions/il/uniform-file/journal.ts`, `server/src/receipts/extract/document-kind.ts`, comments in `server/src` and `src/hosted`, `server/openapi/openapi.yaml`, `qa/features/portal/issuing.yaml`, `qa/specs/portal/quotes.spec.ts`, the payment-request PDF baseline.
 - Tests: glossary lint tests (quote-key ban, shipped dictionaries, rows), QuotePortal, IssuedDocumentsList, LedgerCard, stateLabel, server issuing and receipt suites; root and server typecheck, `openapi:check`, `release-qa lint` clean.
-
 
 ## 2026-12-17 - Fix (portal): Settings > Notifications rows line up
 - Why: the Daily check-in's Time select took the whole row and broke its label into one letter per line; a row with an (i) pushed its switch 44px out of line and lost the divider above and below it; the day toggles were underlined like links; on a phone the Days label was crushed too.
@@ -2883,7 +2887,6 @@ Why: it reads the receipts library like link-targets, which was gated earlier to
 - Server: `POST /v1/expenses/{id}/allocation-check` keeps status, reason, fields and time on the expense (no version bump); an edit of the number, supplier, date, amount or VAT clears it, a move too. Expense gains `allocationCheck`. Migration `20261215200000_mut574_expense_allocation_check` (additive). API 1.454.0-mut574. ADR-629 (amends ADR-553 d4).
 - Portal: ✦ row Allocation number (business, not submitters; not connected → the Tax Authority step), `AllocationCheckDrawer` (field, Check, Upload the invoice, answer card, Which amount?, Add as expense with the file), Fill and per-field mismatch lines in the expense drawer, checks after save / confirm / receipt approve (never blocking), kept problem badge on Expenses. Events `allocation_number_checked` / `allocation_number_filled`, `more_item_opened` item `allocation_check` (contract 2.161.0 from the MUT-1939 branch).
 - Files: `server/src/routes/allocation-check.ts`, `server/src/repositories/{ports,memory,prisma,allocation-check-columns,prisma-records-export}.ts`, `server/src/{schemas,serializers}.ts`, `server/prisma/**`, `src/hosted/components/{AllocationCheckDrawer,ExpenseDrawer}.tsx`, `src/hosted/components/expenseForm/**`, `src/hosted/data/allocationCheckQueries.ts`, `src/hosted/lib/allocation{Fill,Problem}.ts`, `src/hosted/shell/{specialItems.ts,SpecialCorner.tsx}`, `qa/**`.
-
 
 ## 2026-12-15 - MUT-1945: allocation-check icon in the set
 - Why: Claude Design delivered the allocation number check icon (Basel picked A); the phone's More tile (MUT-1939) needs it, and the set stays byte-identical across both repos
@@ -3131,7 +3134,6 @@ Why: it reads the receipts library like link-targets, which was gated earlier to
 - `GET /v1/suppliers?q&limit&cursor` -> `{items: [{vendorId, name, expenseCount, lastOccurredOn}], nextCursor}`: vendors with at least one live expense, newest last date first then vendor id, keyset-paged on its own cursor envelope. `q` matches `VendorName.nameKey` through `vendorNameKey` (Arabic forms, tashkeel, legal suffixes fold; punctuation, so `%` and `_`, is ignored and never a wildcard). Expenses with only a typed vendor are not listed. Session only (like `/v1/vendors`; the plan said the expenses list's key-read array, which Malafat has no use for).
 - Store: `expenses.supplierSummaries` (one grouped `$queryRaw` on Postgres; memory twin), registered in `store-guard.ts` (`read: 'expenses'`), `ownRowsView` (submitter: own rows) and `accountantExpenseView` (accountant: receipted expenses only).
 - Files: `server/src/routes/suppliers.ts`, `portal-routes.ts`, `expenses/cursor.ts`, `repositories/{ports,prisma,memory}.ts`, `auth/{store-guard,firm-roles,writability}.ts`, `schemas.ts`, openapi, `src/hosted/api/schema.d.ts`. Tests: supplier contract in `store-contract-list-search.ts` (Memory and Postgres), `routes-suppliers.test.ts`, route matrices (`accountant-route-matrix`, `route-security`, `writability-routes` inventory 103), `firm-roles.test.ts`.
-
 
 ## 2026-12-14 - MUT-1925 (server): C100 carries no allocation number, written down and pinned
 - Why: the MUT-1922 run found 305/320 issued with an allocation number and a C100 without it. Spec 1.31 has no such field (1233 producing user, 1234 linking field, 1235 reserved); addendum 1 (3.2026) adds the API upload only. The number reaches the Tax Authority through the allocation API and PCN874. No behaviour change, no flag, no API or analytics change.
@@ -3405,7 +3407,6 @@ Why: it reads the receipts library like link-targets, which was gated earlier to
 - Deviations from the plan: writes tagged `issuing:read` and a notes-only accountant gate instead of `issuing:write` + `ACCOUNTANT_WRITE_ROUTES` (that list only serves writing offices; a read grant would have been refused); idempotency through the table's `requestKey`, not the idempotency middleware (its `control` claims are closed to accountants); a top-level `documentNotes` port, not `issuing.notes`. AC6 (records file) not built: issued documents are not in the records file at all (no issuing signed out), so their notes have nothing to travel with.
 - `src/hosted/api/schema.d.ts` regenerated (also picks up MUT-1881's `provider` query that main's copy was missing).
 
-
 ## 2026-12-13 — Analytics 2.146.0: quick_surface_opened (MUT-1913, epic MUT-1261)
 - Why: one phone event that counts how often people reach Capture or a rate from outside the app (widget, Quick Settings tile, FX widget, control, lock widget), to measure Android parity.
 - `docs/analytics/events.json`: `quick_surface_opened` (ios, android; `via` enum). Version hash pinned in `scripts/__tests__/analytics-taxonomy.test.ts`. No server or portal change.
@@ -3513,7 +3514,6 @@ Why: it reads the receipts library like link-targets, which was gated earlier to
 - Why: the local (signed-out) app shares `server/src/app.ts`; its static graph reached the SDK through `card-trial-mail` and through value imports from the gateway files (error classes, catalog TTLs), putting the SDK's strings (docs.stripe.com, stripe.com, nodejs.org) in the portal chunk.
 - `card-trial-mail` loads by dynamic import in `app.ts`; `StripeGatewayError` and `InvalidStripeSignature` moved to `billing/stripe/errors.ts`, the catalog TTLs to `billing/stripe/catalog-ttl.ts` (both re-exported from the gateway files); routes and billing modules import from them. `dist-hosted` index chunk 1,176 kB to 949 kB.
 - `scripts/bundle-origins.json`: dropped docs.stripe.com, stripe.com and nodejs.org; `https://host` stays (an OpenAPI description string, MUT-726). `check-bundles` passes.
-
 
 ## 2026-12-13 — Signed PDFs leave as PAdES B-LT: a DSS with OCSP/CRL in an incremental update (MUT-855, epic MUT-566, ADR-545)
 - Why: the signature carried a time-stamp but no revocation data, so once the signer's or the time-stamp authority's certificate ended a validator could not prove they were good at signing time (TD-316).
@@ -4482,7 +4482,6 @@ Why: it reads the receipts library like link-targets, which was gated earlier to
 - Arabic and Hebrew text are the ux.md copy-deck drafts (the arabic-copy-pass has not run; Basel or a native reviewer approves).
 - Files: `server/src/issuing/sample.ts`, `server/src/routes/{issuing,me}.ts`, `server/src/{schemas,app,app-shell}.ts`, `server/src/auth/middleware.ts`, `src/hosted/pages/invoicing/{LetterheadDesign,LetterheadPreview,letterheadAccents,InvoicingSteps,InvoicingSetupPage,setupSteps}`, `src/hosted/components/PdfPages.tsx`, `src/hosted/{api/client,data/issuingQueries,analytics/portalAnalytics}`, i18n ar/en/he, `docs/analytics/events.json`; tests and `qa/features/portal/invoicing.yaml` (`letterhead-style`).
 
-
 ## 2026-12-11 — The recap sheet at 7 days (MUT-1697 M1, epic MUT-1101; behind PILOT_END)
 - Portal: `notice.pilot_recap` as a drawer over Home, once per person (the ledger, MUT-1696). Title is the Home line's sentence for the stage (`usePilotNoticeText`, extracted from `PilotEndLine`); the person's numbers in the figure type; the creator gets Choose a plan (the line's own `openUpgrade` path, answer `accept`) and Later; a co-owner gets "Managed by {name}" and Done (the shared recap, `sharedPilotRecap`). Esc, scrim and Done answer `ignored`. Entrance: the drawer's own (pilot-sheet), rows rising 50 ms apart; reduced motion shows the final pose. No new copy, all strings shipped (ar, en, he).
 - `pilot_recap_viewed` carries `place: sheet` once per opening (contract 2.95.0). Needs the `moments` feature: without the arbiter there is no ledger, so no sheet.
@@ -4496,14 +4495,12 @@ Why: it reads the receipts library like link-targets, which was gated earlier to
 - Phone catalog pin: sha256 row for 1.9.0 in `scripts/__tests__/moments-catalog.test.ts`. The portal lists the ids in `PORTAL_SURFACE_MOMENT_IDS` (not drawn until MUT-1697, so named in `exclude`).
 - Files: `server/src/moments/catalog.json`, `catalog.ts`, `choose.ts`, `docs/analytics/events.json`, `docs/moments/README.md`, `src/hosted/moments/portalMoments.ts`, `scripts/__tests__/moments-catalog.test.ts`.
 
-
 ## 2026-12-11 — Issued documents in direction B, behind DOCUMENT_LOOK_V2 (MUT-1614, epic MUT-1611)
 - The three styles are rebuilt as direction B (colour band): one accent and its tint, a heading row with the document tag, parties, a styled lines table that repeats its header, totals, transfer and payment panels, notices, and a signature row (digital mark, signature, stamp, hand line) kept with the totals on the last page. Professional has an accent footer band; Modern a full-bleed header band and figures strip; Minimal a footer band carrying the business details. Page 2+ prints a running header with "continued".
 - Behind `DOCUMENT_LOOK_V2` (default off); off prints the first look unchanged (`styles-v1.ts`). The accent comes from the snapshot (`accentOf`); BLACK ink → graphite, BLUE → blue.
 - Bidi: an en dash or Arabic comma in RTL text no longer lands on the wrong side (`isolateNeutrals`).
 - The PDF colour reader in tests now reads pdfkit's `scn` operators; before, the MUT-640 ink check read no colours at all.
 - Files: `server/src/issuing/pdf/{look.ts,styles.ts,styles-v1.ts,model.ts,labels.ts,render.ts}`, `server/src/{config.ts,app.ts,index.ts}`, `server/.env.example`, `server/infrastructure/terraform/{main.tf,variables.tf}`, `docs/operations/before-release.md`, tests `server/src/issuing/pdf/__tests__/{look.test.ts,gate-fixture.ts,gate.test.ts,pdf-inspection.ts}`, look strips and renderer in `.claude/designs/mut-1611/spike/`.
-
 
 ## 2026-12-11 — Pilot-end moments in the catalog: recap at 7 days, now on Starter (MUT-1696, epic MUT-1101; moments catalog 1.9.0, contract 2.95.0)
 - `notice.pilot_recap` and `notice.pilot_starter` (class `service`, phone + portal, interrupting, client detectors `pilot_recap_due` and `pilot_starter_due`, goal `moment_accepted`). Detected by the clients only while PILOT_END is on; the server decides nothing new.
@@ -4781,7 +4778,6 @@ Why: it reads the receipts library like link-targets, which was gated earlier to
 - Portal: the Details step marks address, city and phone-or-email Required, disables Next until they are filled, adds a Website field, and opens with the missing fields flagged when the server holds a saved row back. The issue drawer links to the Details step on a 409.
 - Tests: `routes-issuing-setup.test.ts` (gaps, 409 with `fields`, PUT permissive); `InvoicingSteps.test.tsx`. ~35 server test fixtures that saved partial issuer details now carry an address and a phone.
 - QA: `portal.invoicing.issue-gate-details` added; `portal.invoicing.setup` extended (Next disabled, website saved). `FakeApi` mirrors the gate (`invoicing: 'ready-no-contact'`).
-
 
 ## 2026-12-10 — Letterhead data: accent, signature and stamp images, sign-by-hand line (MUT-1633, epic MUT-1611, API 1.361.0-mut1633, ADR-495)
 **Why:** issued documents need colour and a signature area to look finished (epic MUT-1611, direction B). This is the data layer only; printing it waits for `DOCUMENT_LOOK_V2` (MUT-1614).

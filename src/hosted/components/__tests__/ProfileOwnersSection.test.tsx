@@ -117,7 +117,7 @@ describe('Owners section (MUT-373)', () => {
     const dialog = await findTeamPage();
     await user.click(within(dialog).getByRole('button', { name: 'Remove Lina Saleh' }));
     await user.click(within(within(dialog).getByRole('group', { name: 'Remove Lina Saleh?' })).getByRole('button', { name: 'Remove Lina Saleh' }));
-    await waitFor(() => expect(within(dialog).getByRole('heading', { level: 3, name: 'Owners' })).toHaveFocus());
+    await waitFor(() => expect(within(dialog).getByRole('heading', { level: 2, name: 'Owners' })).toHaveFocus());
   });
 
   it('moves focus to the next owner’s Remove after a removal, not the heading (DR6)', async () => {

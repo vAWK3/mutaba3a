@@ -129,7 +129,7 @@ export function canCreditOwed(profile: HostedProfile, receivable: Receivable, wr
 }
 
 /** The reason a person's own Undo records (server CAPTURE_UNDO_REASON): an undone capture is gone, not "reversed". */
-const CAPTURE_UNDO_REASON = 'capture_undo';
+export const CAPTURE_UNDO_REASON = 'capture_undo';
 
 /**
  * MUT-453: whether a payment row opens its drawer: to change its date, to reverse it, or to show its reversal. A

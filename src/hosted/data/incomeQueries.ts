@@ -1,3 +1,4 @@
+import { CAPTURE_UNDO_REASON } from './incomeAffordances';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type CreateIncomeRequest, type CreditRequest, type Currency, type Payment, type ApplyPaymentRequest, type Receivable, type SettleAndIssueRequest, type SettleBatchRequest, type SettleReceivableRequest } from '../api/client';
 import { isZeroDecimal } from '../format/DecimalAmount';
@@ -47,7 +48,10 @@ export function usePayment(profileId: string, paymentId: string, enabled = true)
   });
 }
 
-/** MUT-224, MUT-883: every posted payment applied to one Owed entry, all pages. */
+/**
+ * MUT-224, MUT-883: every payment applied to one Owed entry, all pages. MUT-2792: a reversed one stays listed, so its date
+ * and reason can be read; an Undo is not a reversal and is left out.
+ */
 export function usePaymentsForEntry(profileId: string, receivableId: string, enabled: boolean) {
   return useQuery({
     queryKey: profileKey(profileId, 'paymentsForEntry', receivableId),
@@ -55,11 +59,11 @@ export function usePaymentsForEntry(profileId: string, receivableId: string, ena
       const payments: Payment[] = [];
       let cursor: string | undefined;
       do {
-        const page = await api.payments(profileId, { receivableId, status: 'POSTED', limit: 100, ...(cursor ? { cursor } : {}) });
+        const page = await api.payments(profileId, { receivableId, limit: 100, ...(cursor ? { cursor } : {}) });
         payments.push(...page.items);
         cursor = page.nextCursor ?? undefined;
       } while (cursor);
-      return payments;
+      return payments.filter((p) => p.reversalReason !== CAPTURE_UNDO_REASON);
     },
     enabled,
   });
