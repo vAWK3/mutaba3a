@@ -71,7 +71,7 @@ export function registerAfterIssueRoutes(app: OpenAPIHono<AppEnv>, deps: AfterIs
       path: '/v1/issued-documents/without-allocation',
       tags: ['Issuing'],
       summary: 'The issued documents still without an allocation number',
-      description: 'MUT-2799. Tax invoices and invoice-receipts that need a number (type, date, threshold, client) and have none, newest first. `available` false where the country has no allocation numbers. Since 1.667.0-mut2799.',
+      description: 'MUT-2799. Tax invoices and invoice-receipts that need a number (type, date, threshold, client) and have none, newest first. `available` false where the country has no allocation numbers. Since 1.674.0-mut2799.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:read')] as const,
       responses: { 200: json('The documents', MissingAllocationsSchema), ...notFoundResponse, ...errorResponses },
@@ -91,7 +91,7 @@ export function registerAfterIssueRoutes(app: OpenAPIHono<AppEnv>, deps: AfterIs
       tags: ['Issuing'],
       summary: 'What to show before downloading, sending or sharing these documents',
       description:
-        'MUT-2799, MUT-2800. Reads only. `copies`: how many go out as the original and how many already had it, and the choices to offer (none: ask nothing); null for someone who may not issue, whose downloads are copies. `allocation`: those of them without an allocation number. Over 1000 by filter is 422 TOO_MANY. Since 1.667.0-mut2799.',
+        'MUT-2799, MUT-2800. Reads only. `copies`: how many go out as the original and how many already had it, and the choices to offer (none: ask nothing); null for someone who may not issue, whose downloads are copies. `allocation`: those of them without an allocation number. Over 1000 by filter is 422 TOO_MANY. Since 1.674.0-mut2799.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:read')] as const,
       request: { body: jsonBody(DownloadCheckRequestSchema) },
@@ -142,7 +142,7 @@ export function registerAfterIssueRoutes(app: OpenAPIHono<AppEnv>, deps: AfterIs
       tags: ['Issuing'],
       summary: 'Record the allocation number of an already issued document',
       description:
-        'MUT-2799. The number requested by hand after issuing. Kept on the document’s record; the issued PDF is not changed or signed again. Once recorded it stays: the same number again answers 200, another 409 ALLOCATION_NUMBER_RECORDED. 422 ALLOCATION_NUMBER_INVALID, ALLOCATION_NOT_NEEDED or VAT_ID_INVALID. Since 1.667.0-mut2799.',
+        'MUT-2799. The number requested by hand after issuing. Kept on the document’s record; the issued PDF is not changed or signed again. Once recorded it stays: the same number again answers 200, another 409 ALLOCATION_NUMBER_RECORDED. 422 ALLOCATION_NUMBER_INVALID, ALLOCATION_NOT_NEEDED or VAT_ID_INVALID. Since 1.674.0-mut2799.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:write')] as const,
       request: { params: IssuedDocumentIdParamSchema, body: jsonBody(LateAllocationRequestSchema) },

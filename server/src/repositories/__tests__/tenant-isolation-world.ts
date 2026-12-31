@@ -138,6 +138,12 @@ export async function seedWorld(store: LedgerStore) {
   const toBounce = (await store.cheques.forPayments(A, [bouncedPayment.id])).get(bouncedPayment.id)!;
   const bounced = must(await store.cheques.bounce(A, toBounce.id, toBounce.version, TODAY, at(3), { customerId: customer.id, projectId: null, postingDate: TODAY, dueDate: TODAY, postedAt: at(3), createdByUserId: user.id, requestId: null }), 'bounced').record;
   const chequeIntake = (await store.chequeIntakes.create({ organizationId: A, receiptId: null, inboundEmailId: null, classifiedAs: 'CHEQUE_RECEIVED', fields: { number: { value: '000123', confidence: 0.9 } }, directionScore: 0.1, paymentAccountId: null, customerId: customer.id, receivableId: null, imageFileId: null, readId: randomUUID(), receivedOn: TODAY }, at(2))).record;
+  // MUT-2560: two entries made one. MUT-2788: a client whose income came before its first matter.
+  const [{ payment: joinKeep }, { payment: joinDrop }] = [await store.payments.create(make.payment(), at(2)), await store.payments.create(make.payment(), at(2))];
+  const joined = (await store.payments.joinSame(A, { keepId: joinKeep.id, keepVersion: joinKeep.version, dropId: joinDrop.id, dropVersion: joinDrop.version }, at(3)))!;
+  const laterClient = await store.customers.create({ organizationId: A, name: MARK, email: null, phone: null, notes: null }, at(1));
+  await store.payments.create(make.payment({ customerId: laterClient.id }), at(2));
+  const firstMatter = await store.projects.create({ organizationId: A, customerId: laterClient.id, name: MARK, currency: 'ILS' }, at(3));
   const { payment: replaced } = await store.payments.create(make.payment({ customerId: customer.id, origin: 'INTEGRATION' }), at(2));
   await store.payments.correct(A, replaced.id, { expectedVersion: replaced.version, reason: MARK, reasonCode: 'WRONG_AMOUNT', replacement: make.payment({ customerId: customer.id, amountMinor: 900n, origin: 'INTEGRATION' }) }, at(3));
 
@@ -259,7 +265,7 @@ export async function seedWorld(store: LedgerStore) {
     papers,
     A, B, userA: user.id, userB: b.user.id, orgA: a.org, make, makeB: b.make,
     customer, emptyCustomer, project, emptyProject, proposed, archivedProject, category, vendor, unusedVendor, account, agreement, installments, owed, invoiceable, partPaid, credited, writtenOff,
-    allocated, unallocated: allocatedLater.payment, captured, anonymous, byCheque, bareCheque, chequeIn, bounced, chequeOut, chequeExpense, chequeIntake, replaced,
+    allocated, unallocated: allocatedLater.payment, captured, anonymous, byCheque, bareCheque, chequeIn, bounced, chequeOut, chequeExpense, chequeIntake, replaced, joined, firstMatter,
     expense, bareExpense, waivedExpense, filedReceipt, looseReceipt, pendingReceipt, pendingOnExpense, batchId, bill, unpaidBill, billReceipt, billPayment, supplierCredit: (await store.supplierCredits.getById(A, supplierCredit.view.credit.id))!, creditNote, looseCreditNote, external, glSpare,
     attachment, conversion, group, budget: budget.budget, lines: budget.lines, goal, goalEntry, regularItem, boughtGoal, withdrawal, regularMonth, readId, statementConfirm, invoice, quote, spareQuote, paymentRequest, note, receiptDoc, saved, books, glAccounts, entry, run, finding: foundFinding!,
     bCustomer, bProject, bVendor, bPayment, bExpense, bReceipt, bBill,

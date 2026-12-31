@@ -2997,7 +2997,12 @@
       "fixAll": "Fix {n} exact",
       "exact": "Exact",
       "possible": "Possible",
+      "samePay": {
+        "stays": "This one stays",
+        "bothDocuments": "Both have a document"
+      },
       "g": {
+        "samepay": "Same payment?",
         "billproof": "Missing receipt",
         "writtenoff": "Written off with a tax invoice",
         "billdue": "Bills past due",
@@ -8248,7 +8253,13 @@
       }
     },
     "madeIn": {
-      "malafat": "From Malafat"
+      "malafat": "From Malafat",
+      "mtb3a": "From MTB3A"
+    },
+    "lookalike": {
+      "title": "Already recorded?",
+      "different": "Different payment",
+      "saved": "Recorded as one payment"
     },
     "phone": {
       "title": "Phone",

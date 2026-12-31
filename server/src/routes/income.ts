@@ -1,9 +1,10 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { owedVatRateOf } from '../income/owed-vat.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
+import { mayRecordMoney } from '../auth/money-roles.js';
 import { writeRefusal } from '../auth/writability.js';
 import { assertIsoDate, parseAmount, todayFor, validationError } from '../agreements/compose.js';
-import { dueDateAfterRedate, incomeCaptureRulesFor, incomeMoneyDate, isOwnCapture, isOwnProfile, mayCorrectMoney, owedDueDate, owedVatFields, redateTo, resolveIncomeLinks } from '../income/compose.js';
+import { dueDateAfterRedate, incomeCaptureRulesFor, incomeMoneyDate, isOwnCapture, isOwnProfile, mayCorrectMoney, mtb3aOwnsFirmMoney, owedDueDate, owedVatFields, redateTo, resolveIncomeLinks, roleDecidesMoney } from '../income/compose.js';
 import { ifMatch } from '../if-match.js';
 import { OWED_REDATED } from './audit.js';
 import { redateOwnCapture, setOwnCaptureAccount } from './payments.js';
@@ -221,10 +222,11 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       responses: { 200: { description: 'Changed', content: { 'application/json': { schema: IncomeResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, user, membershipRole, writerOfRecord } = sessionAuth(c);
+      const auth = sessionAuth(c);
+      const { organization, user, membershipRole } = auth;
       const body = c.req.valid('json');
       const raw = body.occurredOn === undefined ? undefined : assertIsoDate(body.occurredOn, 'occurredOn');
-      const onMalafat = writerOfRecord === 'MALAFAT';
+      const onMalafat = roleDecidesMoney(auth);
       const now = c.get('now')();
       const { incomeId } = c.req.valid('param');
       const notFound = () => new ApiError('NOT_FOUND', 'No such income entry');
@@ -237,8 +239,10 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         if (describes) throw notHere();
         if (body.paymentAccountId !== undefined) throw validationError('ACCOUNT_KIND_MISMATCH', 'Owed money has no bank account yet', { field: 'paymentAccountId' });
         if (raw === undefined) throw validationError('DATE_INVALID', 'occurredOn is required', { field: 'occurredOn' });
+        // MUT-2787: once MTB3A owns the firm's money a Bookkeeper records Owed too, so the date of their own is theirs to fix.
+        const mayRedateOwnOwed = receivable.createdByUserId === user.id && (!onMalafat || (mtb3aOwnsFirmMoney(auth) && mayRecordMoney(membershipRole, 'received')));
         // MUT-712: on a Malafat firm any Owed entry is a Partner's to re-date, whichever app made it.
-        if (receivable.origin !== 'ADJUSTMENT' || (onMalafat ? !mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'owed') : receivable.createdByUserId !== user.id)) throw notFound();
+        if (receivable.origin !== 'ADJUSTMENT' || (!(onMalafat && mayCorrectMoney(organization, user.id, membershipRole, auth, 'owed')) && !mayRedateOwnOwed)) throw notFound();
         await assertNoInvoiceDocument(store, organization.id, receivable.id);
         const occurredOn = redateTo(raw, 'owed', organization, now, 'occurredOn');
         const expected = c.get('expectedVersion');
@@ -254,7 +258,7 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       }
 
       const payment = await store.payments.getById(organization.id, incomeId);
-      if (!payment || (onMalafat ? payment.status !== 'POSTED' || !mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'received') : !isOwnCapture(payment, user.id))) throw notFound();
+      if (!payment || (onMalafat ? payment.status !== 'POSTED' || !mayCorrectMoney(organization, user.id, membershipRole, auth, 'received') : !isOwnCapture(payment, user.id))) throw notFound();
       /** MUT-2622: neither changes money. Written after whatever else the request changes, at the version that left. */
       const describe = async (from: PaymentRecord) => {
         if (!describes) return from;

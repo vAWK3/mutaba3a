@@ -50,7 +50,7 @@ export function IssuedActionBar({ main, actions, statusRef, chip, owed, choice }
             </MoreActionsMenu>
           </div>
         )}
-        <Button type="button" className="hp-issued-bar-main" onClick={main.onSelect} isLoading={main.busy} disabled={main.disabled} data-testid="issued-main-action">
+        <Button type="button" className="hp-issued-bar-main" onClick={main.onSelect} isLoading={main.busy} disabled={main.disabled} {...(main.asks ? { 'aria-haspopup': 'menu' as const, 'aria-expanded': !!choice } : {})} data-testid="issued-main-action">
           {main.label}
           {main.asks && <ChevronIcon className="hp-chevron-down" />}
         </Button>

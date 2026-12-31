@@ -11,7 +11,9 @@ export function CopyChoiceMenu({ copies, timeZone, onPick, onClose }: { copies: 
   const { t, language } = useLanguage();
   const panel = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
-  close.current = onClose;
+  useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
   useEffect(() => {
     panel.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
     const onPointerDown = (event: PointerEvent) => {

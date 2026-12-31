@@ -34,11 +34,11 @@ features:
     tier: core
     tickets: [MUT-2799]
     steps:
-      - Open Income and tick three documents, one without a number
+      - Open Income and tick three documents, two without a number
       - Choose Download
       - Choose Download anyway
     expect:
-      - The notice says No allocation number · 1 of 3 and offers Add number
+      - The notice says No allocation number · 2 of 3 and offers Add number
       - The zip downloads
   - id: copy-choice
     title: A document whose original went out asks Copy or Certified copy
@@ -46,7 +46,7 @@ features:
     tickets: [MUT-2800]
     steps:
       - Open a document whose original went out
-      - Choose Download
+      - Choose Download under Actions
       - Choose Certified copy
     expect:
       - The menu says when the original was given and offers Copy and Certified copy
@@ -57,6 +57,6 @@ features:
     tickets: [MUT-2800]
     steps:
       - Open a document that was never downloaded or sent
-      - Choose Download the original
+      - Choose Download the original under Actions
     expect:
-      - The button says Download the original and one press downloads it
+      - Download the original is named under Actions and one press downloads it

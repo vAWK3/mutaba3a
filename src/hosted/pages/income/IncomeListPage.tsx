@@ -27,7 +27,7 @@ import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
 import { useToast } from '../../components/Toast';
 import { ExportListButton } from '../../components/transfer/ExportListButton';
 import { INCOME_DOC_TYPES, splitIncomeDrawer, type IncomePageSearch } from '../../data/filters';
-import { incomeAffordancesFor, redateAffordancesFor } from '../../data/incomeAffordances';
+import { canWriteOff, incomeAffordancesFor, redateAffordancesFor } from '../../data/incomeAffordances';
 import { useNoteMark } from '../../data/noteMark';
 import { BULK_SEND_MAX } from '../../data/issuedBulkSend';
 import { useIncomeList } from '../../data/issuedQueries';
@@ -274,7 +274,7 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
                             </Button>
                           )}
                         </>
-                      ) : row.writtenOff && writeOffOn && redate.owed ? (
+                      ) : row.writtenOff && writeOffOn && redate.owed && canWriteOff(profile) ? (
                         <Button variant="secondary" size="sm" disabled={undo.isPending} onClick={() => undoWriteOff(row.writtenOff!)} data-testid="income-undo-write-off">
                           {t('hosted.moneyPages.undo')}
                         </Button>

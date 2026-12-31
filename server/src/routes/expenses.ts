@@ -10,7 +10,7 @@ import { removeThumbnail } from '../receipts/thumbnails/keys.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
-import { profileWriterOf } from '../auth/writability.js';
+import { malafatLinkOf } from '../auth/writability.js';
 import { isDownloadable } from '../attachments/rules.js';
 import { todayFor, validationError } from '../agreements/compose.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
@@ -167,12 +167,12 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
 
   /**
    * MUT-717 (ADR-367): the organization a read answers for. A session is its own profile's; Malafat's key reads only the
-   * firm its integration is connected to (never a profile that merely holds a key), and only through `expenses:read`.
+   * firm its integration is connected to, whoever owns its money (MUT-2672; never a profile that merely holds a key), and only through `expenses:read`.
    */
   async function readerOrganization(c: Context<AppEnv>): Promise<Organization> {
     const auth = c.get('auth');
     if (auth.kind === 'session') return auth.organization;
-    if ((await profileWriterOf(store, auth.organization.id)) !== 'MALAFAT') throw new ApiError('PRINCIPAL_NOT_ACCEPTED', 'This operation does not accept this kind of credential');
+    if (!(await malafatLinkOf(store, auth.organization.id)).connected) throw new ApiError('PRINCIPAL_NOT_ACCEPTED', 'This operation does not accept this kind of credential');
     return auth.organization;
   }
 

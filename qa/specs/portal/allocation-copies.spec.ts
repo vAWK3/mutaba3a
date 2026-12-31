@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, type StubIssuedSeed } from '../../support/portalApi';
@@ -16,6 +17,12 @@ const DOCS: StubIssuedSeed[] = [
 
 const world = () =>
   new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], clients: 3, today: '2026-12-30', invoicing: 'ready', issuedDocs: { [OFFICE_A]: DOCS }, documentFeatures: { send: true } });
+
+/** A document not sent yet leads with Send; its Download is under Actions. */
+const inActions = async (page: Page, name: string) => {
+  await page.getByTestId('issued-bar').getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menuitem', { name, exact: true }).click();
+};
 
 test('the documents without an allocation number are listed, and Add number records one', { tag: '@portal.allocation-copies.add-number' }, async ({ page, step }) => {
   const api = world();
@@ -57,6 +64,7 @@ test('before a download the documents without a number are named, and Download a
 
   await step('Open Income and tick three documents, two without a number', async () => {
     await api.open(page, LIST);
+    await expect(page.getByTestId('income-pick')).toHaveCount(3);
     for (const box of await page.getByTestId('income-pick').all()) await box.click();
   });
 
@@ -83,8 +91,8 @@ test('a document whose original went out asks Copy or Certified copy', { tag: '@
     await page.getByTestId('income-row').filter({ hasText: '1203' }).getByRole('button').first().click();
   });
 
-  await step('Choose Download', async () => {
-    await page.getByTestId('issued-download').or(page.getByTestId('issued-main-action').filter({ hasText: 'Download' })).first().click();
+  await step('Choose Download under Actions', async () => {
+    await inActions(page, 'Download');
     await expect(page.getByTestId('copy-choice')).toContainText('Original given');
   });
 
@@ -100,17 +108,15 @@ test('a document whose original went out asks Copy or Certified copy', { tag: '@
 test('a document never produced gives the original, asking nothing', { tag: '@portal.allocation-copies.original-first' }, async ({ page, step }) => {
   const api = world();
   await page.clock.setFixedTime(DAY);
-  const button = page.getByRole('button', { name: 'Download the original' });
 
   await step('Open a document that was never downloaded or sent', async () => {
     await api.open(page, LIST);
     await page.getByTestId('income-row').filter({ hasText: '1204' }).getByRole('button').first().click();
-    await expect(button).toBeVisible();
   });
 
-  await step('Choose Download the original', async () => {
+  await step('Choose Download the original under Actions', async () => {
     const download = page.waitForEvent('download');
-    await button.click();
+    await inActions(page, 'Download the original');
     await download;
     await expect(page.getByTestId('copy-choice')).toHaveCount(0);
   });

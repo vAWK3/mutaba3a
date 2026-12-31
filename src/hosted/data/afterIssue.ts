@@ -37,6 +37,7 @@ export function useRecordAllocation(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ documentId, body }: { documentId: string; body: Schemas['LateAllocationRequest'] }) => api.recordAllocation(profileId, documentId, body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: issuedKey(profileId) }),
+    // Not awaited: the refreshed list drops the row and its form, and the form's own "Saved" must run first.
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: issuedKey(profileId) }),
   });
 }

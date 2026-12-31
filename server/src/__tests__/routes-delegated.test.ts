@@ -81,6 +81,16 @@ describe('a delegated call (AC1, ADR-254 §4.2)', () => {
     expect(me.billingStanding).toBeNull();
   });
 
+  it('/v1/me names the person’s Barmajiyat account to Malafat, and only there (MAL-1837)', async () => {
+    const { h, firm, p, conn } = await setup();
+    const asMalafat = async () => (await read(await h.app.request('/v1/me', { headers: { authorization: conn.headers().authorization! } }))).user;
+    expect(await asMalafat()).not.toHaveProperty('barmajiyatId');
+    await h.store.barmajiyatIdentities.link({ uid: 'barmajiyat-uid-1', userId: p.userId, proof: 'EMAIL', at: h.now(), audit: [] } as never);
+    expect((await asMalafat()).barmajiyatId).toBe('barmajiyat-uid-1');
+    const own = await read(await h.app.request('/v1/me', { headers: { ...p.cookie, 'x-mutaba3a-profile': firm.organizationId } }));
+    expect(own.user).not.toHaveProperty('barmajiyatId');
+  });
+
   it('keeps the person’s firm role: a write the session may not make, Malafat may not make either', async () => {
     const { h, firm, p, conn } = await setup();
     const asSession = await h.app.request('/v1/conversions', { headers: { ...p.cookie, 'x-mutaba3a-profile': firm.organizationId } });

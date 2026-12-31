@@ -145,6 +145,8 @@ const ALLOWED_GETS = [
   // MUT-1795: the VAT at risk on the client's Needs receipt (read, as Needs receipt).
   'GET /v1/expenses/vat-at-risk',
   'GET /v1/payments',
+  // MUT-2560: which payment already recorded this may be; the same rows as GET /v1/payments.
+  'GET /v1/payments/lookalikes',
   // MUT-314: the period download's mint, tagged expenses/payments/attachments:read (no list edit: D7).
   'GET /v1/period-downloads/documents-job',
   'GET /v1/period-downloads/ticket',
@@ -200,6 +202,7 @@ const QUERIES: Record<string, string> = {
   'GET /v1/summaries/period': '?from=2026-11-01&to=2026-11-30&currency=ILS',
   'GET /v1/summaries/vat': '?from=2026-11-01&to=2026-11-30',
   'GET /v1/summaries/books': '?from=2026-11-01&to=2026-11-30',
+  'GET /v1/payments/lookalikes': '?currency=ILS&amount=100.00&receivedOn=2026-11-05',
   'GET /v1/summaries/vat/rows': '?from=2026-11-01&to=2026-11-30&currency=ILS&side=output',
   'GET /v1/customers/{customerId}/statement': '?currency=ILS',
   'GET /v1/period-downloads/ticket': '?type=report&from=2026-10&to=2026-10',

@@ -1,7 +1,7 @@
-import { planBillingSave, type BillingDetailsRecord, type BillingDetailsRepository } from '../billing-details/records.js';
+import { countryMoved, planBillingSave, type BillingDetailsRecord, type BillingDetailsRepository } from '../billing-details/records.js';
 
 /** MUT-2418 (ADR-785): billing details in the store's own map. */
-export function memoryBillingDetails(rows: Map<string, BillingDetailsRecord>, issuedCountry: (organizationId: string) => string | null, owes: (organizationId: string) => boolean): BillingDetailsRepository {
+export function memoryBillingDetails(rows: Map<string, BillingDetailsRecord>, issuedCountry: (organizationId: string) => string | null, owes: (organizationId: string) => boolean, changed: (organizationId: string, at: Date) => void): BillingDetailsRepository {
   return {
     due: null,
     owing: async (organizationIds) => organizationIds.filter((id) => owes(id) && !rows.get(id)?.confirmedAt),
@@ -15,6 +15,7 @@ export function memoryBillingDetails(rows: Map<string, BillingDetailsRecord>, is
       if (plan.kind !== 'write') return { kind: plan.kind, record: plan.record && { ...plan.record } } as typeof plan;
       const record: BillingDetailsRecord = { ...details, organizationId, confirmedAt: at, confirmedByUserId: userId, countryLockedAt: plan.countryLockedAt, version: expectedVersion + 1, createdAt: current?.createdAt ?? at, updatedAt: at };
       rows.set(organizationId, record);
+      if (countryMoved(current, details)) changed(organizationId, at);
       return { kind: 'saved', record: { ...record } };
     },
   };

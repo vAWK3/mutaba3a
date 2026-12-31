@@ -17,7 +17,7 @@ const ISRAELI = /\bVAT\b|tax invoice|Tax Authority|allocation|withh|dealer|Israe
 
 const NEVER_MET: Record<string, readonly string[]> = {
   'needs CLEARANCE (allocation numbers, the Tax Authority)': [
-    'allocationCheck', 'billing.pilotEnd', 'billing.gate.starterLimits', 'documentsDue.heldN', 'expenses.allocation', 'expenses.vatRisk', 'expenses.move.field.allocationNumber', 'getStarted.steps.tax_authority',
+    'allocationCheck', 'billing.pilotEnd', 'copies.complete', 'copies.lackOf', 'billing.gate.starterLimits', 'documentsDue.heldN', 'expenses.allocation', 'expenses.vatRisk', 'expenses.move.field.allocationNumber', 'getStarted.steps.tax_authority',
     'invoicing.taxAuthority', 'invoicing.steps.taxAuthority', 'invoicing.intro.allocationTitle', 'issue.allocation', 'issue.refusals.ALLOCATION_', 'issue.refusals.TAX_AUTHORITY_',
     'issue.refusals.actions.connect', 'malafat.item.taxAuthority', 'nav.create.allocation_check', 'plan.starter.taxAuthority', 'securityAlert.tax_authority_', 'special.allocation', 'support.cat.tax_authority', 'tips.taxAuthority',
     'twoFactor.requiredNote',

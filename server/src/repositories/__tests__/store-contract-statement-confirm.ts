@@ -322,6 +322,19 @@ export function describeLedgerStoreStatementConfirmContract(name: string, makeSt
       // MUT-1402: the real totals, per currency, whatever a page holds; the income's too.
       expect(await store.expenses.needsReceiptCounts(s.a.id)).toEqual([{ currency: 'USD', count: 2 }, { currency: 'ILS', count: 1 }]);
       expect(await store.payments.statementIncomeWithoutInvoiceCounts(s.a.id)).toEqual([{ currency: 'ILS', count: 1 }]);
+      // MUT-2763: corrected twice, it still needs its invoice; its files go with it.
+      let live = (await store.payments.getById(s.a.id, second.made.paymentIds[0]!))!;
+      for (const withheldMinor of [1n, 2n]) {
+        const corrected = await store.payments.correct(
+          s.a.id,
+          live.id,
+          { expectedVersion: live.version, reason: 'x', reasonCode: 'ENTERED_BY_MISTAKE', replacement: { organizationId: s.a.id, customerId: live.customerId, projectId: live.projectId, currency: live.currency, amountMinor: live.amountMinor, receivedOn: live.receivedOn, method: live.method, reference: live.reference, receiptNumber: null, notes: live.notes, requestId: null, createdByUserId: live.createdByUserId, origin: live.origin, captureSource: live.captureSource, withheldMinor, allocations: [] } },
+          at(48 + Number(withheldMinor)),
+        );
+        live = corrected!.payment;
+      }
+      expect(await store.payments.statementIncomeWithoutInvoice(s.a.id, 10)).toEqual([{ payment: expect.objectContaining({ id: live.id, withheldMinor: 2n }), statementMonth: '2026-11' }]);
+      expect(await store.payments.statementIncomeWithoutInvoiceCounts(s.a.id)).toEqual([{ currency: 'ILS', count: 1 }]);
       const b2 = await org(store, 'B');
       expect((await store.expenses.needsReceipt(b2.id, { limit: 10, cursor: null })).items).toEqual([]);
       expect(await store.expenses.needsReceiptCounts(b2.id)).toEqual([]);

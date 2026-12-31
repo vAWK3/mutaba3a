@@ -125,7 +125,7 @@ const EXPENSE_OPERATIONS = [
 
 /** MUT-65: personal-profile income capture — session-only (Malafat has its own richer payment/allocation routes). */
 // MUT-223 adds the two re-date PATCHes: a person's own entries and captured payments, never a key's.
-const INCOME_OPERATIONS = ['POST /v1/income/{incomeId}/payslip', 'POST /v1/income/{incomeId}/payslip/{attachmentId}/complete', 'POST /v1/income', 'DELETE /v1/income/{incomeId}', 'PATCH /v1/income/{incomeId}', 'POST /v1/receivables/{receivableId}/settle', 'PATCH /v1/payments/{paymentId}', 'PUT /v1/payments/{paymentId}/client'];
+const INCOME_OPERATIONS = ['POST /v1/income/{incomeId}/payslip', 'POST /v1/income/{incomeId}/payslip/{attachmentId}/complete', 'POST /v1/income', 'DELETE /v1/income/{incomeId}', 'PATCH /v1/income/{incomeId}', 'POST /v1/receivables/{receivableId}/settle', 'PATCH /v1/payments/{paymentId}', 'PUT /v1/payments/{paymentId}/client', 'PUT /v1/payments/{paymentId}/withholding', 'GET /v1/payments/lookalikes'];
 
 /** MUT-453: Malafat's reverse and credit, also open to a person on rows a person recorded (both principals). */
 const CORRECTION_OPERATIONS = ['POST /v1/payments/{paymentId}/reverse', 'POST /v1/receivables/{receivableId}/credits'];

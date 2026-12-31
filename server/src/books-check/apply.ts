@@ -4,11 +4,16 @@ import { assertOpenPeriod } from '../close/period.js';
 import { ApiError } from '../errors.js';
 import { MAX_RECEIPTS_PER_EXPENSE } from '../expenses/compose.js';
 import { ownsProfile } from '../personal-profile.js';
+import { LockConflict, StateConflict } from '../repositories/memory.js';
+import { SAME_PAYMENT_REASON } from '../repositories/ports.js';
 import type { BooksCheckFindingRecord, BooksCheckFixAllRecord, BooksCheckUndoStep, ExpenseRecord, LedgerStore, Organization, PaymentMethod, UpdateExpensePatch } from '../repositories/ports.js';
 import { otherRecordIds } from './engine.js';
 import { dataFingerprint } from './fingerprint.js';
 import { isPayrollFinding } from './payroll-findings.js';
+import { joinBlock, sideOf, stays, type PaymentPairStore } from './payment-pairs.js';
+import { paymentParts } from './rules/r27-same-payment.js';
 import { siblingProfiles } from './siblings.js';
+import { isLookalike, moneyOf } from '../payments/lookalike.js';
 import { assertAccountFits } from '../payment-accounts/rules.js';
 
 /**
@@ -44,7 +49,12 @@ export interface ApplyContext {
   ledger?: Pick<LedgerStore['generalLedger'], 'sync'> | null;
   /** MUT-2574: the person may not open this client's payroll. */
   payrollHidden?: boolean;
+  /** MUT-2560 (R27): where payments are joined; null when the person's role may not correct them here. */
+  joins?: PaymentPairStore | null;
 }
+
+/** MUT-2560: `BOTH_DOCUMENTS` needs a credit note first; the others are settled on the entries themselves. */
+const notJoinable = (reason: string) => new ApiError('CONFLICT', 'These two payments can’t be made one', { reason });
 
 export interface Applied {
   finding: BooksCheckFindingRecord;
@@ -79,6 +89,38 @@ export async function assertFresh(ctx: Pick<ApplyContext, 'store' | 'organizatio
   if (dataFingerprint([...now, ...theirs]) === finding.dataFingerprint) return;
   await ctx.store.booksCheck.setFindingStatus(finding.id, 'OPEN', 'STALE');
   throw stale();
+}
+
+/** MUT-2560: both payments as they are now, or STALE; the same reading decides which stays and whether it may. */
+async function joinPayments(ctx: ApplyContext, finding: BooksCheckFindingRecord): Promise<BooksCheckUndoStep> {
+  const { joins } = ctx;
+  if (!joins) throw new ApiError('READ_ONLY_PROFILE', 'Your role can’t correct payments here', { reason: 'NOT_OWNER' });
+  const ids = [String(finding.actionArgs.keepPaymentId), String(finding.actionArgs.dropPaymentId)];
+  const payments = await Promise.all(ids.map((id) => joins.payments.getById(ctx.organizationId, id)));
+  const [first, second] = payments;
+  if (!first || !second || dataFingerprint(paymentParts([first, second]).map((id) => ({ id, version: 0 }))) !== finding.dataFingerprint) {
+    await ctx.store.booksCheck.setFindingStatus(finding.id, 'OPEN', 'STALE');
+    throw stale();
+  }
+  const cheques = await joins.cheques.forPayments(ctx.organizationId, ids);
+  const sides = await Promise.all([first, second].map((p) => sideOf(joins, { payment: p, money: moneyOf(p, cheques.get(p.id)?.number ?? null) })));
+  // A statement confirmed since the check links a payment without moving its version, and may show they are two.
+  if (!isLookalike(sides[0]!.money, sides[1]!.money)) throw stale();
+  // Read again: a document issued since the check moves no payment's version, and it decides which one stays.
+  const [keep, drop] = stays(sides[0]!, sides[1]!);
+  const blocked = joinBlock(keep, drop);
+  if (blocked) throw notJoinable(blocked);
+  if (keep.payment.id !== ids[0]) throw stale();
+  const join = await joins.payments.joinSame(ctx.organizationId, { keepId: keep.payment.id, keepVersion: keep.payment.version, dropId: drop.payment.id, dropVersion: drop.payment.version }, ctx.now).catch((err: unknown) => {
+    if (err instanceof StateConflict) throw notJoinable(err.reason);
+    if (err instanceof LockConflict) throw stale();
+    throw err;
+  });
+  if (!join) throw stale();
+  const entry = { organizationId: ctx.organizationId, actorType: 'USER' as const, actorId: ctx.userId, entityType: 'payment', requestId: ctx.requestId };
+  await ctx.store.audit.append({ ...entry, action: 'payment.joined', entityId: join.keepId, metadata: { number: keep.payment.number, joined: drop.payment.number, allocationsMoved: join.allocationIds.length } });
+  await ctx.store.audit.append({ ...entry, action: 'payment.reversed', entityId: join.dropId, metadata: { number: drop.payment.number, reason: SAME_PAYMENT_REASON, keptAs: keep.payment.number } });
+  return { op: 'splitPayments', ...join };
 }
 
 async function liveExpense(ctx: ApplyContext, id: string): Promise<ExpenseRecord> {
@@ -263,6 +305,9 @@ async function runAction(ctx: ApplyContext, finding: BooksCheckFindingRecord): P
       case 'KEEP_ONE_OF_PAIR':
         steps.push(await keepOneOfPair(ctx, finding));
         break;
+      case 'JOIN_PAYMENTS':
+        steps.push(await joinPayments(ctx, finding));
+        break;
       case 'RESYNC_SOURCE': {
         if (!ctx.ledger) throw notApplicable(finding.action);
         // A closed month refuses as PERIOD_CLOSED; a record with no rate stays out, and the finding stays open.
@@ -288,7 +333,7 @@ function affectedOf(steps: readonly BooksCheckUndoStep[]): Applied['affected'] {
       receipts.add(s.receiptId);
       expenses.add(s.expenseId);
     } else if (s.op === 'restoreReceipt') receipts.add(s.receiptId);
-    else {
+    else if (s.op !== 'splitPayments') {
       expenses.add(s.expenseId);
       if (s.op === 'restoreExpense') for (const r of s.receipts) receipts.add(r.id);
     }
@@ -304,7 +349,8 @@ async function applyOne(ctx: ApplyContext, finding: BooksCheckFindingRecord, fix
   if (finding.status !== 'OPEN') throw stale('NOT_OPEN');
   if (OPEN_ONLY.has(finding.action)) throw notApplicable(finding.action);
   // MUT-1284: posting a record again changes nothing when it is already in step, so it needs no freshness read.
-  if (finding.action !== 'RESYNC_SOURCE') await assertFresh(ctx, finding);
+  // MUT-2560: a pair of payments reads its own two rows (`joinPayments`).
+  if (finding.action !== 'RESYNC_SOURCE' && finding.action !== 'JOIN_PAYMENTS') await assertFresh(ctx, finding);
   const steps = await runAction(ctx, finding);
   if (!(await ctx.store.booksCheck.markApplied(finding.id, { at: ctx.now, userId: ctx.userId, inverse: steps, fixAllId }))) {
     // Applied twice at once: the other one won; this one's writes go back.
@@ -467,6 +513,12 @@ async function undoStep(ctx: ApplyContext, step: BooksCheckUndoStep): Promise<'d
     case 'restoreExpense':
       kind = (await store.booksCheck.restoreExpense(organizationId, step.expenseId, step.version, step.receipts, now)).kind;
       break;
+    case 'splitPayments': {
+      if (!ctx.joins) throw new ApiError('READ_ONLY_PROFILE', 'Your role can’t correct payments here', { reason: 'NOT_OWNER' });
+      kind = await ctx.joins.payments.splitSame(organizationId, step, now);
+      if (kind === 'done') await store.audit.append({ organizationId, actorType: 'USER', actorId: ctx.userId, action: 'payment.restored', entityType: 'payment', entityId: step.dropId, metadata: { splitFrom: step.keepId }, requestId: ctx.requestId });
+      break;
+    }
     case 'patch': {
       const result = await store.expenses.update(organizationId, step.expenseId, step.version, toPatch(step.before), now);
       kind = result.kind === 'updated' ? 'done' : result.kind;

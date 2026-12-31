@@ -57,7 +57,7 @@ describe('the copy choice on a document (MUT-2800)', () => {
     await user.click(main);
     const menu = await screen.findByTestId('copy-choice');
     expect(menu).toHaveTextContent('Original given');
-    expect(menu).toHaveTextContent('28 Dec 2026');
+    expect(menu).toHaveTextContent('Dec 28, 2026');
     await user.click(within(menu).getByTestId('copy-choice-certified'));
     await waitFor(() => expect(posted(stub, `/v1/issued-documents/${id(1)}/pdf`)).toBeDefined());
     expect(posted(stub, `/v1/issued-documents/${id(1)}/pdf`)!.body).toEqual({ channel: 'DOWNLOAD', mark: 'CERTIFIED_COPY' });
@@ -95,7 +95,7 @@ describe('a missing allocation number (MUT-2799)', () => {
     await user.click(await screen.findByTestId('issued-add-number'));
     const form = await screen.findByTestId('allocation-form');
     expect(form).toHaveTextContent('514244511');
-    expect(form).toHaveTextContent('22 Dec 2026');
+    expect(form).toHaveTextContent('Dec 22, 2026');
     expect(within(form).getByTestId('allocation-link')).toHaveAttribute('href', 'https://tax.example.test/allocation');
     await user.type(within(form).getByTestId('allocation-input'), '1234');
     await user.click(screen.getByTestId('allocation-save'));

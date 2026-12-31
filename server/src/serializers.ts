@@ -374,6 +374,7 @@ export interface InstallmentView {
   currency: string;
   /** Due date (posted) or the date it would get if posted today. */
   dueDate: IsoDate;
+  dueDateOverride: IsoDate | null;
   status: ItemStatus;
 }
 
@@ -392,6 +393,7 @@ export function serializeInstallment(v: InstallmentView) {
     trigger: { type: i.triggerType, ...(i.triggerDate ? { date: i.triggerDate } : {}) },
     paymentTerms: i.paymentTerms,
     dueDate: v.dueDate,
+    dueDateOverride: v.dueDateOverride,
     status: v.status,
     postedAt: iso(i.postedAt),
     receivableId: i.receivableId,
