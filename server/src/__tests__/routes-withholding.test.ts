@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { carriedWithholding, sameEntries } from '../payments/correct.js';
-import { ADMIN, accountantHarness, businessOf, idem, json, person, read, type AccountantHarness } from './helpers/accountants.js';
+import { ADMIN, accountantHarness, businessOf, idem, json, person, read, shared, type AccountantHarness } from './helpers/accountants.js';
 
 /**
  * MUT-1322 (ADR-705): withholding tax (ניכוי במקור). The client keeps part of a payment and passes it to the Tax
@@ -18,7 +18,7 @@ async function world(h: AccountantHarness) {
     if (documentsPreference) expect((await h.app.request(`/v1/customers/${c.id}`, json({ documentsPreference }, { ...on, 'if-match': String(c.version) }, 'PATCH'))).status).toBe(200);
     return c;
   };
-  return { on, rami: await client('Rami Haddad', 'TAX_INVOICE_FIRST'), nour: await client('Nour Design') };
+  return { owner, profileId, on, rami: await client('Rami Haddad', 'TAX_INVOICE_FIRST'), nour: await client('Nour Design') };
 }
 type World = Awaited<ReturnType<typeof world>>;
 
@@ -190,6 +190,29 @@ describe('tax withheld set on a payment already recorded (MUT-2763)', () => {
     const v = await world(off);
     const plain = await settled(off, v, '2000.00', { method: 'BANK' });
     expect(await reasonOf(await set(off, v, plain.payment, { withholding: { percent: '5' } }))).toBe('WITHHOLDING_UNAVAILABLE');
+  });
+
+  it('money left on account stays there', async () => {
+    const h = accountantHarness({ withholdingTax: true });
+    const w = await world(h);
+    const owed = await owedOf(h, w, '1000.00', w.nour.id);
+    const received = await read(await h.app.request('/v1/income', json({ kind: 'received', amount: '1000.00', currency: 'ILS', occurredOn: '2026-11-05', customerId: w.nour.id, method: 'BANK' }, { ...w.on, ...idem() })));
+    const applied = await h.app.request(`/v1/payments/${received.id}/apply`, json({ allocations: [{ receivableId: owed.id, amount: '600.00' }], issue: false }, { ...w.on, ...idem() }));
+    expect(applied.status, await applied.clone().text()).toBeLessThan(300);
+    const now = await read(await h.app.request(`/v1/payments/${received.id}`, { headers: w.on }));
+    const res = await set(h, w, now, { withholding: { percent: '5' } });
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect((await read(res)).payment).toMatchObject({ amount: '1000.00', withheld: '50.00', unallocated: '400.00', allocations: [{ receivableId: owed.id, amount: '600.00' }] });
+  });
+
+  it('is not the profile’s accountant’s to set', async () => {
+    const h = accountantHarness({ withholdingTax: true });
+    const w = await world(h);
+    const { payment } = await settled(h, w, '2000.00', { method: 'BANK' });
+    const accountant = await shared(h, w.owner, w.profileId);
+    const res = await set(h, { ...w, on: accountant.on(w.profileId) }, payment, { withholding: { percent: '5' } });
+    expect(res.status).toBeGreaterThanOrEqual(403);
+    expect(await withheldTotal(h, w)).toEqual([]);
   });
 
   it('is not another person’s to set', async () => {
