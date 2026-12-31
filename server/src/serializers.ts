@@ -150,6 +150,7 @@ export function hostedProfileFor(
     name: organization.name,
     source: 'hosted' as const,
     defaultCurrency: organization.defaultCurrency as 'ILS' | 'USD' | 'EUR',
+    currencies: (organization.currencies ?? []) as Currency[],
     timezone: organization.timezone,
     writerOfRecord,
     // MUT-65: per-organization, not a constant — three rows' access depend on whether a Malafat writer of record feeds this profile (not on isPersonalDefault).

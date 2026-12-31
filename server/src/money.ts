@@ -30,6 +30,15 @@ export function isSupportedCurrency(value: string): value is Currency {
   return (SUPPORTED_CURRENCIES as readonly string[]).includes(value);
 }
 
+/**
+ * MUT-2773: a business's chosen currencies as stored: supported ones, in the supported order, its default always among
+ * them. An empty choice stays empty (never asked).
+ */
+export function chosenCurrencies(chosen: readonly string[], defaultCurrency: string): Currency[] {
+  if (chosen.length === 0) return [];
+  return SUPPORTED_CURRENCIES.filter((c) => c === defaultCurrency || chosen.includes(c));
+}
+
 export function currencyExponent(currency: Currency): number {
   return EXPONENT[currency];
 }

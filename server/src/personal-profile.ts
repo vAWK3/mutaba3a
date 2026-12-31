@@ -1,3 +1,4 @@
+import { chosenCurrencies } from './money.js';
 import { randomUUID } from 'node:crypto';
 import { ApiError } from './errors.js';
 import type { VerdictProfileKind } from './summaries/verdict.js';
@@ -186,6 +187,19 @@ export function ownedProfileCreatedAudit(organization: Organization, audit: Owne
 export function ledgerLock(currentCurrency: string, patch: { defaultCurrency?: string | undefined; profileType?: string | undefined }, retype: boolean): 'defaultCurrency' | 'profileType' | null {
   if (patch.defaultCurrency !== undefined && patch.defaultCurrency !== currentCurrency) return 'defaultCurrency';
   return retype && patch.profileType === 'PERSONAL' ? 'profileType' : null;
+}
+
+/**
+ * MUT-2773: what an owned-profile write does to the chosen currencies (undefined = leave them). A new default joins an
+ * existing choice; a change to PERSONAL forgets it.
+ */
+export function currenciesWrite(
+  current: { defaultCurrency: string; currencies?: string[] },
+  patch: { defaultCurrency?: string | undefined; currencies?: string[] | undefined; profileType?: string | undefined },
+): string[] | undefined {
+  if (patch.profileType === 'PERSONAL') return [];
+  if (patch.currencies === undefined && patch.defaultCurrency === undefined) return undefined;
+  return chosenCurrencies(patch.currencies ?? current.currencies ?? [], patch.defaultCurrency ?? current.defaultCurrency);
 }
 
 /**
