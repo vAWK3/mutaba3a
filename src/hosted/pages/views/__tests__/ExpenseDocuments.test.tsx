@@ -166,6 +166,16 @@ describe('To pay on Needs receipt (MUT-2070, MUT-2029)', () => {
   });
 });
 
+describe('a rejected expense that has a receipt (MUT-2822)', () => {
+  it('reads Rejected, never Paid', async () => {
+    const filed = paidExpense(X1, { approval: 'REJECTED' });
+    setup(['business_terms'], { 'GET /v1/expenses': () => ok(page([filed])), 'GET /v1/bills': () => ok(page([])) } as never);
+    const row = await screen.findByTestId('expense-document-row');
+    expect(within(row).getByTestId('expense-document-mark')).toHaveTextContent('Rejected');
+    expect(within(row).queryByTestId('expense-document-state')).toBeNull();
+  });
+});
+
 describe('Show without document on Expenses (MUT-2387)', () => {
   const bare = (id: string, awaiting: string | null, over: Record<string, unknown> = {}) =>
     paidExpense(id, { title: 'Fuel', vendor: 'North Station', backing: { state: 'PAID', documents: [], proof: false, vatDeductible: false, awaiting }, ...over });

@@ -1,3 +1,8 @@
+## 2026-12-31 - A rejected expense reads Rejected in the Expenses list, not Paid (MUT-2822)
+- Why: the mark was given only to a row with no document, and only with "Show without document" on; every other rejected expense read Paid.
+- Changed (portal only): the row's state is the existing Rejected mark, with or without a document. Totals unchanged: rejected expenses are not in "spent" (the server counts approved ones only).
+- Files: src/hosted/pages/expenses/expenseDocumentRows.ts; tests.
+
 ## 2026-12-31 - The web Books check stays on its item when a new check runs (MUT-2818, web part)
 - Why: every check gives each finding a new id and the pane remembered the open one by id, so after a real change it jumped to the first item.
 - Changed (portal only): the open finding is followed by its rule and records (a subject for one with none), by the phone's rules; a solved one gives way to the next still open. No contract change.
