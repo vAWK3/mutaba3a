@@ -12,7 +12,11 @@ import type { Page, Request, Route } from '@playwright/test';
 import type { BusinessBill, Verdict } from '../../src/hosted/api/client';
 import { QA_TERMS_VERSION, QA_USER_ID, customer, meBody, openSignedInPortal, type StubProfile } from './portal';
 import { FakeBills, type StubBill } from './billsApi';
+import { paymentsClosedAsReleased } from './releaseSwitches';
 import { entriesFromLedger, fullIncome, type IncomeEntrySeed } from './incomeListApi';
+
+// ADR-811: the stubs answer the payments switch as the release will, unless a flow names it.
+const PAYMENTS_CLOSED = paymentsClosedAsReleased();
 
 /**
  * A small in-memory hosted API for portal specs (shapes from src/hosted/api/schema.d.ts).
@@ -1955,7 +1959,7 @@ export class FakeApi {
       ...(this.starter ? { plan: this.starterPlan() } : {}),
       ...(this.paid ? { plan: this.paidPlan(), limits: { ...body.limits, maxOwnedProfiles: PAID_CAPS[this.paid.plan].businesses + 1, ...(this.paid.businessCaps ? { businesses: { owned: this.ownedBusinesses().length, cap: PAID_CAPS[this.paid.plan].businesses, plan: this.paid.plan } } : {}) } } : {}),
       // MUT-731: the server publishes Starter's one business plus the personal profile as the owned-profile cap (me.ts).
-      ...(this.starter && !this.starter.cancelled ? { limits: { ...body.limits, maxOwnedProfiles: Math.min(body.limits.maxOwnedProfiles, 2), ...(this.starter.businessBills ? { businesses: { owned: this.ownedBusinesses().length, cap: 1, plan: 'starter', payPerBusiness: true } } : {}), ...(this.starter.businessCaps ? { businesses: { owned: this.ownedBusinesses().length, cap: 1, plan: 'starter' } } : {}) } } : {}),
+      ...(this.starter && !this.starter.cancelled ? { limits: { ...body.limits, maxOwnedProfiles: Math.min(body.limits.maxOwnedProfiles, 2), ...(this.starter.businessBills ? { businesses: { owned: this.ownedBusinesses().length, cap: 1, plan: 'starter', ...((this.starter.paymentsClosed ?? PAYMENTS_CLOSED) ? {} : { payPerBusiness: true }) } } : {}), ...(this.starter.businessCaps ? { businesses: { owned: this.ownedBusinesses().length, cap: 1, plan: 'starter' } } : {}) } } : {}),
       profiles: body.profiles.map((p) => {
         const state = this.profiles.find((s) => s.stub.id === p.id);
         const base = state ? { ...p, defaultCurrency: state.defaultCurrency, version: state.version, ...(this.oneIdentity && this.addresses.has(p.id) ? { address: this.addresses.get(p.id) } : {}) } : p;
@@ -2188,8 +2192,8 @@ export class FakeApi {
       return json({
         ...BILLING_OFF,
         configured: s.sellable !== false,
-        ...(s.paymentsClosed ? { paymentsOpen: false } : {}),
-        catalog: s.sellable === false || s.paymentsClosed ? { ILS: null, USD: null } : { ILS: { month: 2900, year: 29000 }, USD: null },
+        ...((s.paymentsClosed ?? PAYMENTS_CLOSED) ? { paymentsOpen: false } : {}),
+        catalog: s.sellable === false || (s.paymentsClosed ?? PAYMENTS_CLOSED) ? { ILS: null, USD: null } : { ILS: { month: 2900, year: 29000 }, USD: null },
         coveredProfileIds: this.profiles.filter((p) => p.stub.owned).map((p) => p.stub.id),
         currentPlan: plan.current,
         usage: { month: nextMonthStart().slice(0, 7), resetsOn: nextMonthStart(), plan: s.cancelled ? 'none' : 'starter', meters, businesses: { used: Math.max(1, this.profiles.filter((p) => p.stub.owned && p.stub.type === 'BUSINESS').length), limit: 1 }, partners: { limit: 0 } },
@@ -2267,7 +2271,7 @@ export class FakeApi {
         scheduledChange: p.scheduled ? { plan: p.scheduled.plan, at: p.periodEnd, kind: p.scheduled.kind } : null,
         pendingChange: null,
         ...(p.included ? { subscription: null, canManage: false } : {}),
-        ...(p.paymentsClosed ? { paymentsOpen: false, catalog: { ILS: null, USD: null }, plans: undefined } : {}),
+        ...((p.paymentsClosed ?? PAYMENTS_CLOSED) ? { paymentsOpen: false, catalog: { ILS: null, USD: null }, plans: undefined } : {}),
         planChange: p.scheduled || p.included
           ? { canUpgradeTo: [], canDowngradeTo: [] }
           : {

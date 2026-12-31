@@ -7,6 +7,7 @@ import type { MessagesStub } from './messagesStub';
 import type { ConversationsStub } from './conversationsStub';
 import type { ReviewsStub } from './reviewsStub';
 import { waitingBody } from './waitingStub';
+import { paymentsClosedAsReleased } from './releaseSwitches';
 
 /**
  * MUT-562: an in-memory API for the accountant's side of sharing (MUT-559/560/575's routes): the Client books desk,
@@ -403,7 +404,7 @@ export class ClientBooksApi {
     if (key === 'GET /v1/billing') {
       const priced = this.options.prices ? { plans: PLANS, vatRate: { country: 'IL', percent: 18 }, vatRates: [{ country: 'IL', percent: 18 }] } : {};
       if (!this.options.freeBooksUsed) return json({ ...(this.options.prices ? { configured: true, ...priced } : { configured: false }), ...(this.options.perBusiness ? { planRefusal: 'BILLED_PER_BUSINESS' } : {}) });
-      return json({ configured: true, ...(this.options.paymentsClosed ? { paymentsOpen: false } : {}), ...priced, countries: { consumer: ['IL'], consumerEverywhere: false, customTaxId: [] }, accountantPlan: { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false, interval: null, currency: null, catalog: { ILS: { month: 9900 }, USD: { month: 2900 } } } });
+      return json({ configured: true, ...((this.options.paymentsClosed ?? paymentsClosedAsReleased()) ? { paymentsOpen: false } : {}), ...priced, countries: { consumer: ['IL'], consumerEverywhere: false, customTaxId: [] }, accountantPlan: { state: 'NONE', source: null, until: null, cancelAtPeriodEnd: false, interval: null, currency: null, catalog: { ILS: { month: 9900 }, USD: { month: 2900 } } } });
     }
     if (key === 'POST /v1/billing/checkout-session') {
       // Stripe's side is not driven here: the spec opens the success return itself
