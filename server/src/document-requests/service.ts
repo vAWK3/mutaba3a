@@ -11,6 +11,7 @@ import { MakhzanRefused, MakhzanUnavailable, MAX_MAKHZAN_FILE_BYTES, type Makhza
 import { isRequestEvent, TYPES_CHANGED_EVENT, type MakhzanRequest, type NewRequest } from '../makhzan/contract.js';
 import type { AttachmentRecord, BusinessPaperRecord, LedgerStore } from '../repositories/ports.js';
 import type { ClientTeller } from './client-news.js';
+import type { OfficeTeller } from './office-news.js';
 import { isOpen, REMIND_EVERY_MS, signerMarkOf, type DocumentRequestRecord, type MakhzanEventRecord, type RequestFileRecord, type RequestItem, type RequestReading } from './records.js';
 
 /**
@@ -29,6 +30,8 @@ export interface DocumentRequestDeps {
   events?: ServerEvents;
   /** MUT-2687 (CLIENT_ANSWERS): tells the client's owners in MTB3A. Null: only Makhzan's email reaches them. */
   tellClient?: ClientTeller | null;
+  /** MUT-2696: tells the person who asked that it is answered. */
+  tellOffice?: OfficeTeller | null;
 }
 
 /** What a request belongs to in MTB3A, as Makhzan keeps it. */
@@ -101,6 +104,7 @@ export function readingOf(r: MakhzanRequest): RequestReading {
       signerMark: signer?.email ? signerMarkOf(r.id, signer.email) : null,
       told: null,
       appRemindedAt: null,
+      officeTold: null,
     },
   };
 }
@@ -149,13 +153,14 @@ export class DocumentRequests {
   async #apply(id: string, askingOrganizationId: string, read: MakhzanRequest): Promise<DocumentRequestRecord | null> {
     const kept = await this.#rows.applyReading({ id, askingOrganizationId, reading: readingOf(read), at: this.deps.now() });
     if (!kept) return null;
-    const { request, was, news } = kept;
+    const { request, was, news, officeNews } = kept;
     // MUT-2688: a request with a document to sign is counted as a signature, and only as one.
     const signature = request.snapshot.items.some((i) => i.kind === 'SIGN');
     if (was === 'SENDING') this.deps.events?.emit(signature ? 'signature_request_sent' : 'doc_request_sent', { ...COUNTED });
     if (request.status === 'COMPLETED' && was !== 'COMPLETED') this.deps.events?.emit(signature ? 'signature_request_signed' : 'doc_request_completed', { ...COUNTED });
     if (signature && request.status === 'DECLINED' && was !== 'DECLINED') this.deps.events?.emit('signature_request_declined', { ...COUNTED });
     if (news) await this.deps.tellClient?.tell(request, news);
+    if (officeNews) await this.deps.tellOffice?.tell(request, officeNews);
     return request;
   }
 

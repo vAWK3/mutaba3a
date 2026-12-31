@@ -10453,6 +10453,8 @@
         "period_taken": "התקבל אצל רואה החשבון",
         "document_request": "בקשת מסמכים מאת {accountant}",
         "document_sent_back": "נדרש מסמך מחדש: {accountant}",
+        "document_request_arrived": "{client}: המסמכים שביקשתם התקבלו",
+        "document_request_declined": "{client}: בקשת המסמכים נדחתה",
         "payroll_hours_filed": "{client}: התקבלו שעות העבודה לחודש {month}",
         "invoices_arrived": {
           "one": "התקבלה חשבונית",

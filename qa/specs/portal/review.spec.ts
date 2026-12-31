@@ -322,3 +322,26 @@ test('Rows Claude sent that are gone say so', { tag: '@portal.review.from-claude
     await expect(page.getByText("Statement not found")).toBeVisible();
   });
 });
+
+test("A day's receipts are one row: leave one out, confirm the day, Undo", { tag: '@portal.review.day-total' }, async ({ page, step }) => {
+  const api = new ReviewApi({ nav: true, day: true });
+  const day = page.getByTestId('review-day');
+  await step('Open To review: the day is one row with its count and total', async () => {
+    await api.open(page);
+    await expect(day).toContainText('2 receipts');
+    await expect(day).toContainText('300');
+  });
+  await step('Open the day and leave one receipt out', async () => {
+    await day.getByRole('button', { name: /total/ }).click();
+    await page.getByRole('button', { name: 'Leave out' }).first().click();
+    await expect(day).toContainText('1 of 2');
+  });
+  await step('Confirm the day', async () => {
+    await day.getByRole('button', { name: 'Confirm' }).click();
+    await expect(page.getByText('Daily total added')).toBeVisible();
+  });
+  await step('Press Undo: the receipt is back in To review', async () => {
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => api.calls('POST', /\/undo$/).length).toBe(1);
+  });
+});

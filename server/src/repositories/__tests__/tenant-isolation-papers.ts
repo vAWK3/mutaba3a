@@ -77,7 +77,11 @@ async function seedDocumentRequest(store: LedgerStore, org: string, user: string
   const [listId, batchId] = [randomUUID(), randomUUID()];
   await store.documentRequestBatches.createList({ id: listId, organizationId: org, name: MARK, documents: [], createdByUserId: user, createdAt: at(1), updatedAt: at(1) });
   await store.documentRequestBatches.create({ id: batchId, organizationId: org, name: MARK, documents: [], dueOn: null, heldReason: null, createdByUserId: user, createdAt: at(1) }, [{ batchId, organizationId: org, position: 0, language: 'ar', state: 'NOT_SENT', reason: 'REFUSED', requestId: randomUUID(), userId: user }]);
-  return { id, makhzanId, items: [sent, waiting] as [string, string], fileId: file.id, pendingId, listId, batchId };
+  // MUT-2694: one more that the client declined and nobody has looked at.
+  const declinedId = randomUUID();
+  await store.documentRequests.start({ id: declinedId, organizationId: org, askingOrganizationId: org, byEmail: true, dueOn: null, createdByUserId: user, createdAt: at(4) });
+  await store.documentRequests.applyReading({ id: declinedId, askingOrganizationId: org, reading: { ...requestReading(randomUUID(), [randomUUID(), randomUUID()], MARK), status: 'DECLINED' }, at: at(5) });
+  return { declinedId, id, makhzanId, items: [sent, waiting] as [string, string], fileId: file.id, pendingId, listId, batchId };
 }
 
 export async function seedPapers(store: LedgerStore, a: { org: string; user: string; customer: string; project: string; invoice: string; quote: string; receiptDoc: string; run: string; finding: string }) {

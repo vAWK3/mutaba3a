@@ -6,7 +6,7 @@ import { OFFICE_A } from '../../support/portal';
 /** MUT-2690: the client's side of document requests, with a stand-in for Makhzan behind the in-memory API. */
 type Page = import('@playwright/test').Page;
 
-async function world(page: Page) {
+async function world() {
   const asked = new AskedStub(askedDocuments());
   const api = new ClientBooksApi({ clients: [], businessProfile: true, features: ['document_requests'], extend: asked.handle });
   return { api, asked };
@@ -16,11 +16,14 @@ const file = (name: string) => ({ name, mimeType: 'application/pdf', buffer: Buf
 const picture = (name: string) => ({ name, mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) });
 /** QA_SHOTS=<folder> keeps a picture of a step, to read the screens by eye. */
 const shot = async (page: Page, name: string) => {
-  if (process.env.QA_SHOTS) await page.screenshot({ path: `${process.env.QA_SHOTS}/${name}.png` });
+  if (!process.env.QA_SHOTS) return;
+  // The drawer slides in; the picture is of where it rests.
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${process.env.QA_SHOTS}/${name}.png` });
 };
 
 test('Answer a request: the code, two pictures, sent again, a failed sending', { tag: '@portal.document-requests.answer' }, async ({ page, step }) => {
-  const { api, asked } = await world(page);
+  const { api, asked } = await world();
   await step('Open the request from Home', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
     await expect(page.getByRole('region', { name: 'Your accountant' })).toBeVisible();
@@ -30,6 +33,7 @@ test('Answer a request: the code, two pictures, sent again, a failed sending', {
     await shot(page, 'en-request');
   });
   await step('Send two pictures as one document: the emailed code is asked first', async () => {
+    await drawer(page).getByRole('button', { name: /^Owner’s ID/ }).click();
     await drawer(page).getByTestId('asked-file').setInputFiles([picture('front.jpg'), picture('back.jpg')]);
     await expect(drawer(page)).toContainText('r•••@example.test');
     await drawer(page).getByRole('button', { name: 'Send code' }).click();
@@ -42,7 +46,7 @@ test('Answer a request: the code, two pictures, sent again, a failed sending', {
     await expect(drawer(page)).toContainText('Being checked');
   });
   await step('The one sent back fails once, then goes on Try again', async () => {
-    await drawer(page).getByRole('button', { name: /Bank account confirmation/ }).click();
+    await drawer(page).getByRole('button', { name: /^Bank account confirmation/ }).click();
     asked.failNext = true;
     await drawer(page).getByTestId('asked-file').setInputFiles([file('bank.pdf')]);
     await expect(drawer(page)).toContainText('Not sent');
@@ -55,7 +59,7 @@ test('Answer a request: the code, two pictures, sent again, a failed sending', {
 
 test('The request in Arabic on a small phone, declined, and Back', { tag: '@portal.document-requests.answer' }, async ({ page, step }) => {
   await page.setViewportSize({ width: 375, height: 667 });
-  const { api, asked } = await world(page);
+  const { api, asked } = await world();
   await step('Open the request over Home', async () => {
     await api.open(page, `/p/${OFFICE_A}`, 'ar');
     await shot(page, 'ar-home');

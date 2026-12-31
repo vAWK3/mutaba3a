@@ -593,6 +593,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-811 | Payments are closed by one switch, in front of every other one (amends ADR-288), 2026-12-30 | Accepted (Basel, 2026-12-30: "no cards and no payment until we have a stable release for good"). Built, closed. Number re-checked at merge. | 2026-12-30 |
 | ADR-812 | Waiting for you is a list of sections beside the open one, and rows are marked together (extends ADR-758; amends MUT-307's DR11), 2026-12-31 | Accepted (Basel, 2026-12-31: layout B; no reason stored; old items count; Not for invoice allowed unless a country says no; Select all leaves out the older gro… | 2026-12-31 |
 | ADR-813 | Contacts are held on the profile until the invoicing details exist (MUT-2791; narrows ADR-542 d2 and ADR-554 d1), 2026-12-31 | Built, not released. | 2026-12-31 |
+| ADR-817 | What an office has seen of a document request is kept on the request, for the whole office (MUT-2694, MUT-2696), 2026-12-31 | Built, not released. | 2026-12-31 |
 | ADR-815 | On a connected firm the connection and the person's role decide, not who owns the money (MUT-1894; amends ADR-662 d7, ADR-367, ADR-369), 2026-12-31 | Accepted (Basel, 2026-12-31). Built, behind the per-firm switch (`moneyOwnerMtb3aAt`), which stays off. Number re-checked at merge. | 2026-12-31 |
 | ADR-816 | GBP, EGP, LBP and KWD; three of them have no exchange rate (MUT-2421; narrows ADR-166), 2026-12-31 | Accepted (Basel approved MUT-2421, 2026-12-31). The handling of a missing rate is the builder's and waits for Basel. | 2026-12-31 |
 | ADR-821 | The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31 | Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31). | 2026-12-31 |
@@ -14240,9 +14241,6 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Alternatives rejected:** nullable columns on `business_brand` (holding a contact would create the brand row, fixing its document language before the details choose one, and move the version the Identity tab saves the colour with); making `issuer_details`' name, number and type nullable (every document reader assumes them).
 
-
----
-
 ## ADR-816: GBP, EGP, LBP and KWD; three of them have no exchange rate (MUT-2421; narrows ADR-166), 2026-12-31
 
 **Status:** Accepted (Basel approved MUT-2421, 2026-12-31). The handling of a missing rate is the builder's and waits for Basel.
@@ -14275,3 +14273,25 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 5. The free text for bank details is gone from the website. No document has printed it since MUT-1607; its stored value is kept, and it prefills the add form of a business with no printed account.
 6. The "Bank transfer" group left Business details; "Payment accounts" is "Accounts and cards".
 
+## ADR-817: What an office has seen of a document request is kept on the request, for the whole office (MUT-2694, MUT-2696), 2026-12-31
+
+**Status:** Built, not released.
+
+**Context:** Waiting for you across an accountant's clients has to say that documents came, that a client declined and that an email did not arrive, and stop once the office has looked. The bell's read marks belong to one person.
+
+**Decision:**
+1. The look is the office's: `document_request_files.firstOpenedAt` (the office's file route sets it once) and `document_requests.declineSeenAt` (opening the declined request, or the office asking the same client again). The two GETs write once, beside their answer, and a write that fails is logged and changes nothing.
+2. Only the sending a document stands at is to review: one sent back leaves, and the next sending is a new file row. A file that will not open (infected) is not to review, as nothing could clear it.
+3. One bounded query over the pairs of client and office of the person's live grants, beneath the store guard, through one reader. Makhzan is never asked.
+4. The portal gets the rows too: they open the request on the client's page (MUT-1850), in the words that page has. The accountant's many-client screens stay in MUT-2402.
+5. The push `document_request_answered` is one per request, for its first end (completed or declined): the mark (`officeTold` in the snapshot) is made under the row's lock, and the bell's event key is the claim. It goes to who asked, if the request's own door still opens for them at that moment; to nobody else instead.
+6. The bell row has its own target, `client_document_request`: installed phones open `document_request` as the client's side. An app gets the row once it names `answered`; the portal always, and opens the request on the client's page.
+## ADR-818: A side-by-side comparison is saved by one store transaction (MUT-2819), 2026-12-31
+- `apply` undoes its own earlier steps when a later one fails (compensating). A comparison writes several records, so `booksCheck.commit` writes them, the finding's status and the dismissal together; its Undo is the same write reversed, never partial.
+- The client names the side that wins each detail and only the pictures to delete, so nothing it has not seen is deleted by omission.
+- R7 with the amount kept is remembered as a dismissal at the versions the write leaves, and Undo drops it.
+- Merging two expenses also fills VAT and the allocation number when the first has none (equal amounts), so a tax record is not lost.
+
+## ADR-819: the books month is computed from the lists that already exist (MUT-2817, 2026-12-31)
+
+`books/months.ts` reads To review, statement reads, Needs receipt and the newest Books check run, so a step's number and its list cannot drift. A finding about a receipt to review (R3, R5) or a missing receipt (R4, R17) belongs to that step, not to Books check (`books/steps.ts`). "Changed since the check" is one indexed read of the audit log, so no write path has to remember to mark anything. New waiting shapes are behind `books=1`, so a phone in use never meets a group it does not know. Month close is every business's: `closeAvailable` no longer needs a team or an accountant.

@@ -13,10 +13,11 @@ import { isolate, shortDay } from '../../pages/sharing/sharingRules';
 import { useWritableFor } from '../../session/me';
 import { Drawer } from '../Drawer';
 import { Skeleton } from '../QueryView';
-import { ChooseFile, DocNotes, DocTag, useDocTitle } from './DocumentParts';
+import { ChooseFile, DocNotes, DocTag } from './DocumentParts';
 import { SignAction } from './SignAction';
 import { useAskedAnswers, type AskedAnswers, type DeclineChoice } from './useAskedAnswers';
 import { useCodeStep, type CodeStep } from './useCodeStep';
+import { useDocTitle } from './useDocTitle';
 import './asked.css';
 
 /** Where the two panes become cards, one under the other. */
@@ -225,7 +226,7 @@ function Documents({ profile, request, answers, writable, online, onRefetch }: D
   const open = isOpen(request);
   const live = open && writable;
   const [picked, setPicked] = useState<string | null>(null);
-  const current = request.documents.find((doc) => doc.id === picked) ?? request.documents.find((doc) => needsSending(doc) || docState(doc) === 'toSign') ?? request.documents[0];
+  const current = request.documents.find((doc) => doc.id === picked) ?? request.documents.find((doc) => docState(doc) === 'sentBack') ?? request.documents.find((doc) => needsSending(doc) || docState(doc) === 'toSign') ?? request.documents[0];
   const banner = !online ? 'offline' : request.status === 'DECLINED' ? 'declined' : request.status === 'CANCELLED' ? 'cancelled' : request.status === 'COMPLETED' ? 'allIn' : null;
   // A declined request shows only what did arrive.
   const tagged = (doc: OwnDocument) => request.status !== 'DECLINED' || ['received', 'signed'].includes(docState(doc));

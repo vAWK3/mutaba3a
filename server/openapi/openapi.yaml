@@ -7191,8 +7191,9 @@ components:
             - document_request
             - document_sent_back
             - payroll_hours_filed
+            - document_request_answered
             - null
-          description: "MUT-2575: `payroll_hours_filed` (subject: the month, YYYY-MM; `profileName` is the client; target `payroll`) since 1.644.0-mut2576, to an accountant who may read that month’s hours; left out for a phone that does not send `X-Mutaba3a-Notices: hours`. MUT-2687: `document_request` and `document_sent_back` (id `document_request:<requestId>`; subject: the asking office’s name) since 1.641.0-mut2687, left out for a phone that does not send `X-Mutaba3a-Notices: requests`. MUT-2619: `money_received` (id `money:<paymentId>`; `money`; target `payment`) since 1.625.0-mut2619, left out for a phone that does not send `X-Mutaba3a-Notices: money`. MUT-2523: `invoices_arrived` (subject null; `count`; target `receipts`) since 1.614.0-mut2523, left out for a phone that does not send `X-Mutaba3a-Notices: invoices`. MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`."
+          description: "MUT-2696: `document_request_answered` (`answer`; `profileName` is the client; target `client_document_request`) since 1.673.0-mut2694, once per request, to the person who asked while they may open it; left out for a phone that does not send `X-Mutaba3a-Notices: answered`. MUT-2575: `payroll_hours_filed` (subject: the month, YYYY-MM; `profileName` is the client; target `payroll`) since 1.644.0-mut2576, to an accountant who may read that month’s hours; left out for a phone that does not send `X-Mutaba3a-Notices: hours`. MUT-2687: `document_request` and `document_sent_back` (id `document_request:<requestId>`; subject: the asking office’s name) since 1.641.0-mut2687, left out for a phone that does not send `X-Mutaba3a-Notices: requests`. MUT-2619: `money_received` (id `money:<paymentId>`; `money`; target `payment`) since 1.625.0-mut2619, left out for a phone that does not send `X-Mutaba3a-Notices: money`. MUT-2523: `invoices_arrived` (subject null; `count`; target `receipts`) since 1.614.0-mut2523, left out for a phone that does not send `X-Mutaba3a-Notices: invoices`. MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`."
         profileId:
           type: string
           nullable: true
@@ -7217,6 +7218,12 @@ components:
             - APPROVED
             - REJECTED
           description: "MUT-2525: `expense_decided` only. Since 1.605.0-mut2525."
+        answer:
+          type: string
+          enum:
+            - ARRIVED
+            - DECLINED
+          description: "MUT-2696: `document_request_answered` only: everything arrived, or the client declined. Since 1.673.0-mut2694."
         at:
           type: string
           format: date-time
@@ -7287,7 +7294,8 @@ components:
             - payment
             - document_request
             - payroll
-          description: "MUT-2575: `payroll` (with `profileId` and `month`) for `payroll_hours_filed`, since 1.644.0-mut2576: that month of the client’s Payroll. MUT-2687: `document_request` (with `profileId` and `requestId`: GET /v1/document-requests/{requestId}) for `document_request` and `document_sent_back`, since 1.641.0-mut2687. MUT-2619: `payment` (with `profileId` and `paymentId`) for `money_received`, since 1.625.0-mut2619. MUT-2528: `people` (with `profileId`) for `member_joined`, since 1.606.0-mut2528: the business’s people. MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525."
+            - client_document_request
+          description: "MUT-2696: `client_document_request` (with `profileId` and `requestId`: GET /v1/clients/{profileId}/document-requests/{requestId}) for `document_request_answered`, since 1.673.0-mut2694. MUT-2575: `payroll` (with `profileId` and `month`) for `payroll_hours_filed`, since 1.644.0-mut2576: that month of the client’s Payroll. MUT-2687: `document_request` (with `profileId` and `requestId`: GET /v1/document-requests/{requestId}) for `document_request` and `document_sent_back`, since 1.641.0-mut2687. MUT-2619: `payment` (with `profileId` and `paymentId`) for `money_received`, since 1.625.0-mut2619. MUT-2528: `people` (with `profileId`) for `member_joined`, since 1.606.0-mut2528: the business’s people. MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525."
         threadId:
           type: string
           format: uuid
@@ -14874,6 +14882,10 @@ components:
             docType:
               type: string
               nullable: true
+            papers:
+              type: integer
+              minimum: 2
+              description: "MUT-2793 (since -mut2793): how many originals stand behind the entry, a day's total; absent for one."
           required:
             - number
             - documentDate
@@ -15172,6 +15184,18 @@ components:
         id:
           type: string
           format: uuid
+        subjectKey:
+          type: string
+          description: "MUT-2818: stable across runs for the same records; the finding’s `id` is not."
+        compare:
+          $ref: "#/components/schemas/BooksCheckComparison"
+        step:
+          type: string
+          enum:
+            - TO_REVIEW
+            - NEEDS_RECEIPT
+            - BOOKS_CHECK
+          description: "MUT-2817: the month step that counts it. A screen with the steps draws only BOOKS_CHECK ones under Books check. Since 1.672.0-mut2817."
         rule:
           $ref: "#/components/schemas/BooksCheckRule"
         confidence:
@@ -15250,6 +15274,8 @@ components:
           description: "MUT-1364: on an R8 finding only, the profile holding the other copy. Never its amount, vendor or date. Since 1.375.0-mut1364."
       required:
         - id
+        - subjectKey
+        - step
         - rule
         - confidence
         - action
@@ -15259,6 +15285,137 @@ components:
         - candidates
         - subjectOn
         - status
+    BooksCheckComparison:
+      type: object
+      properties:
+        expenseId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The expense that changes on save; null when saving records a new one.
+        sides:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+                description: "The expense’s or the receipt’s id: what `amountFrom`, `dateFrom` and `supplierFrom` name."
+              role:
+                type: string
+                enum:
+                  - expense
+                  - receipt
+                  - original
+                  - copy
+                  - invoice
+                  - document
+              amountMinor:
+                type: string
+                nullable: true
+              currency:
+                type: string
+                nullable: true
+              date:
+                type: string
+                nullable: true
+              supplier:
+                type: string
+                nullable: true
+              note:
+                type: string
+                nullable: true
+                description: The expense’s own note.
+              vatMinor:
+                type: string
+                nullable: true
+                description: The VAT recorded on the expense, or read off the receipt.
+              pictureIds:
+                type: array
+                items:
+                  type: string
+                  format: uuid
+                description: Which of `pictures` belong to this record.
+            required:
+              - id
+              - role
+              - amountMinor
+              - currency
+              - date
+              - supplier
+              - note
+              - vatMinor
+              - pictureIds
+        pictures:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+                description: The receipt’s id.
+              mimeType:
+                type: string
+                enum:
+                  - application/pdf
+                  - image/jpeg
+                  - image/png
+              hasPreview:
+                type: boolean
+            required:
+              - id
+              - mimeType
+              - hasPreview
+        locks:
+          type: object
+          properties:
+            amount:
+              type: string
+              nullable: true
+              enum:
+                - POSTED_BY_BILL
+                - PERIOD_CLOSED
+                - MATCHED_TO_STATEMENT
+                - null
+            date:
+              type: string
+              nullable: true
+              enum:
+                - POSTED_BY_BILL
+                - PERIOD_CLOSED
+                - MATCHED_TO_STATEMENT
+                - null
+            supplier:
+              type: string
+              nullable: true
+              enum:
+                - POSTED_BY_BILL
+                - PERIOD_CLOSED
+                - MATCHED_TO_STATEMENT
+                - null
+          required:
+            - amount
+            - date
+            - supplier
+          description: Why a detail cannot change.
+        blocked:
+          type: string
+          nullable: true
+          enum:
+            - POSTED_BY_BILL
+            - PERIOD_CLOSED
+            - MATCHED_TO_STATEMENT
+            - null
+          description: "Why the step as a whole cannot be saved: the pictures cannot change, or the second expense cannot go."
+      required:
+        - expenseId
+        - sides
+        - pictures
+        - locks
+        - blocked
+      description: "MUT-2819: on an open R7 amount, R6 or R2 finding in `latest`, what the side-by-side comparison draws."
     BooksCheckRule:
       type: string
       enum:
@@ -15558,6 +15715,52 @@ components:
           minItems: 1
           maxItems: 50
           description: "MUT-2091: receipts taken out of a same-number group (R2, FILE_TOGETHER) before it is filed; they stay as they are. 422 VALIDATION_FAILED reason NOT_A_GROUP on another action, NOT_IN_GROUP for an id the group doesn’t name, NOTHING_LEFT when no receipt would be left. Since 1.474.0-mut2091."
+      additionalProperties: false
+    BooksCheckResolved:
+      allOf:
+        - $ref: "#/components/schemas/BooksCheckApplied"
+        - type: object
+          properties:
+            expenseId:
+              type: string
+              format: uuid
+              description: The expense the records ended up on.
+          required:
+            - expenseId
+    ResolveBooksCheckFindingRequest:
+      type: object
+      properties:
+        amountFrom:
+          type: string
+          format: uuid
+          description: The side (`compare.sides[].id`) whose amount wins; absent keeps it as it is.
+        dateFrom:
+          type: string
+          format: uuid
+        supplierFrom:
+          type: string
+          format: uuid
+        removeReceiptIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 20
+          description: The unticked pictures, deleted (restorable for 30 days). At least one must stay.
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Only when a new expense is recorded; absent = the supplier’s usual one.
+        paidWith:
+          allOf:
+            - $ref: "#/components/schemas/PaymentMethod"
+            - description: Only when a new expense is recorded.
+        paymentAccountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Only when a new expense is recorded.
       additionalProperties: false
     BooksCheckDismissed:
       type: object
@@ -30810,6 +31013,62 @@ components:
           minimum: 0
           exclusiveMinimum: true
           description: The record's version, the If-Match of route and confirm.
+        paper:
+          type: object
+          properties:
+            docType:
+              type: string
+              nullable: true
+              enum:
+                - TAX_INVOICE
+                - INVOICE_RECEIPT
+                - RECEIPT
+                - CREDIT_NOTE
+                - DAILY_SUMMARY
+                - null
+            number:
+              type: string
+              nullable: true
+          required:
+            - docType
+            - number
+          description: "MUT-2793: an invoice copy's type and number as read or corrected; absent for every other row. Since -mut2793."
+        dayTotal:
+          type: object
+          properties:
+            date:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            currency:
+              type: string
+            vatRateBasisPoints:
+              type: integer
+              nullable: true
+            count:
+              type: integer
+              minimum: 0
+              exclusiveMinimum: true
+            totalMinor:
+              type: string
+            complete:
+              type: boolean
+              description: False when a paper of the row has no amount yet.
+            ids:
+              type: array
+              items:
+                type: string
+                format: uuid
+              description: "Every waiting paper of the row (invoice ids): what `dailyTotals` of POST /v1/income-invoices/approve takes."
+          required:
+            - date
+            - currency
+            - vatRateBasisPoints
+            - count
+            - totalMinor
+            - complete
+            - ids
+          description: "MUT-2793: on GET /v1/review, a walk-in receipt's day row: its day, currency and VAT rate over every waiting paper. Absent for a named client's paper, a Z report and every other row. Counts still count papers. Since -mut2793."
         findings:
           type: array
           items:
@@ -39196,6 +39455,17 @@ components:
         - day
         - currency
       additionalProperties: false
+    UndoDailyTotalResponse:
+      type: object
+      properties:
+        invoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/IncomeInvoice"
+          description: The receipts of the total, as they are now.
+      required:
+        - invoices
+      description: MUT-2793 (since -mut2793).
     MoveIncomeInvoiceToReceiptsResponse:
       type: object
       properties:
@@ -56557,6 +56827,7 @@ components:
                   - payroll_hours
                   - needs_receipt
                   - month_not_closed
+                  - statements
                   - bill
                   - cheque_out
                   - cheque_in
@@ -56623,6 +56894,7 @@ components:
             - payroll_hours
             - needs_receipt
             - month_not_closed
+            - statements
             - bill
             - cheque_out
             - cheque_in
@@ -56844,6 +57116,140 @@ components:
         - items
         - older
         - notForInvoiceAllowed
+    BooksMonths:
+      type: object
+      properties:
+        year:
+          type: integer
+        closedThrough:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        check:
+          type: object
+          nullable: true
+          properties:
+            lastRunAt:
+              type: string
+              nullable: true
+              format: date-time
+            changed:
+              type: boolean
+              description: "Something changed since the last check, or none ran: start one (POST /v1/books-check/runs)."
+          required:
+            - lastRunAt
+            - changed
+        months:
+          type: array
+          items:
+            $ref: "#/components/schemas/BooksMonth"
+        undated:
+          type: object
+          properties:
+            review:
+              type: integer
+              minimum: 0
+            statements:
+              type: integer
+              minimum: 0
+            booksCheck:
+              type: integer
+              minimum: 0
+          required:
+            - review
+            - statements
+            - booksCheck
+          description: Things with no date, in no month.
+        otherYears:
+          type: integer
+          minimum: 0
+          description: Things dated in another year.
+      required:
+        - year
+        - closedThrough
+        - check
+        - months
+        - undated
+        - otherYears
+    BooksMonth:
+      type: object
+      properties:
+        month:
+          type: string
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        current:
+          type: boolean
+        closed:
+          type: boolean
+        closable:
+          type: boolean
+          description: POST /v1/close takes this month now (waiting approvals still refuse it).
+        steps:
+          type: object
+          properties:
+            review:
+              type: integer
+              nullable: true
+              minimum: 0
+            statements:
+              type: integer
+              nullable: true
+              minimum: 0
+            needsReceipt:
+              type: integer
+              nullable: true
+              minimum: 0
+            booksCheck:
+              type: integer
+              nullable: true
+              minimum: 0
+            close:
+              type: string
+              nullable: true
+              enum:
+                - OPEN
+                - CLOSED
+                - null
+          required:
+            - review
+            - statements
+            - needsReceipt
+            - booksCheck
+            - close
+        left:
+          type: integer
+          minimum: 0
+          description: The counted steps added.
+        missingStatements:
+          type: array
+          items:
+            type: object
+            properties:
+              accountId:
+                type: string
+                format: uuid
+              kind:
+                type: string
+              label:
+                type: string
+                nullable: true
+              tail:
+                type: string
+                nullable: true
+            required:
+              - accountId
+              - kind
+              - label
+              - tail
+          description: Named, never counted.
+      required:
+        - month
+        - current
+        - closed
+        - closable
+        - steps
+        - left
+        - missingStatements
     SearchResults:
       type: object
       properties:
@@ -58078,6 +58484,9 @@ components:
         linkExpiresAt:
           type: string
           nullable: true
+        linkExpired:
+          type: boolean
+          description: The request is open and its link has ended, so the client can’t open it. False again once a renewed link is read. Since 1.673.0-mut2694.
         declineReason:
           type: string
           nullable: true
@@ -58135,6 +58544,7 @@ components:
         - sentAt
         - remindedAt
         - linkExpiresAt
+        - linkExpired
         - declineReason
         - declineNote
         - documents
@@ -58292,6 +58702,9 @@ components:
         linkExpiresAt:
           type: string
           nullable: true
+        linkExpired:
+          type: boolean
+          description: The request is open and its link has ended, so the client can’t open it. False again once a renewed link is read. Since 1.673.0-mut2694.
         declineReason:
           type: string
           nullable: true
@@ -58319,6 +58732,7 @@ components:
         - sentAt
         - remindedAt
         - linkExpiresAt
+        - linkExpired
         - declineReason
         - declineNote
         - documents
@@ -73062,6 +73476,80 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BooksCheckApplied"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/books-check/findings/{findingId}/resolve:
+    post:
+      tags:
+        - Books check
+      summary: Save every choice of one comparison (MUT-2819)
+      description: "For a finding with `compare`: applies all the choices together or nothing. R7: the chosen details go onto the expense, its VAT split again at the same rate. R6: the two expenses become one (the first stays, its empty category, notes, payment method and project are filled from the second, the kept pictures are on it). R2: the documents are filed on their expense, or on a new one recorded from the chosen details. One `undo` takes the whole step back. 409 CONFLICT `details.reason` POSTED_BY_BILL, PERIOD_CLOSED (thrown as PERIOD_CLOSED), MATCHED_TO_STATEMENT, TOO_MANY_RECEIPTS or RECEIPT_IS_CREDIT_NOTE; 409 BOOKS_CHECK_STALE when a record changed since the check; 422 VALIDATION_FAILED `details.reason` NOT_A_SIDE, NO_VALUE, NOT_A_PICTURE, KEEP_ONE_PICTURE, NOTHING_CHOSEN (keep as is: dismiss), NOT_FOR_THIS_FINDING or NOT_APPLICABLE. Since 1.671.0-mut2819."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: findingId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveBooksCheckFindingRequest"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BooksCheckResolved"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:
@@ -89997,7 +90485,7 @@ paths:
       tags:
         - Month close
       summary: "The firm’s month close: closed through, the next month to close, and what blocks it (MUT-312)"
-      description: OWNER and BOOKKEEPER (403 ROLE_NOT_PERMITTED, details.domain close, otherwise; 409 CONFLICT NOT_FIRM on a profile with no team features and no accountant).
+      description: OWNER and BOOKKEEPER (403 ROLE_NOT_PERMITTED, details.domain close, otherwise; 409 CONFLICT NOT_FIRM on a personal profile with no team features; every business since 1.672.0-mut2817).
       security:
         - session: []
         - deviceSession: []
@@ -99359,6 +99847,76 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/income-invoices/daily-totals/{receivableId}/undo:
+    post:
+      tags:
+        - Invoice inbox
+      summary: Take a daily total back to To review (MUT-2793)
+      description: "All or nothing: the payment is reversed as an undone capture, the Owed is deleted, the files leave both entries and every receipt of the total is To review again. A repeat answers the same and writes nothing. 409 CONFLICT ENTRY_CHANGED once the Owed or its payment was changed, credited, written off or matched to a statement; INVOICED once a document or an invoice stands for it; 409 PERIOD_CLOSED in a closed month. 404 for an entry that is no daily total."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: The Owed a daily total made (its approval’s `outcome.receivableId`).
+          required: true
+          description: The Owed a daily total made (its approval’s `outcome.receivableId`).
+          name: receivableId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      responses:
+        "200":
+          description: Its receipts, To review again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UndoDailyTotalResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
           content:
             application/json:
               schema:
@@ -119700,6 +120258,16 @@ paths:
       security:
         - session: []
         - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - "1"
+            description: "MUT-2817, since 1.672.0-mut2817: statements in their own group (`statements`) instead of inside `review`, and `books_check` as the month pages count it (every month, without receipts to review and missing receipts). Without it, nothing changes."
+          required: false
+          description: "MUT-2817, since 1.672.0-mut2817: statements in their own group (`statements`) instead of inside `review`, and `books_check` as the month pages count it (every month, without receipts to review and missing receipts). Without it, nothing changes."
+          name: books
+          in: query
       responses:
         "200":
           description: What waits
@@ -119781,12 +120349,62 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/books/months:
+    get:
+      tags:
+        - Books check
+      summary: Each month’s five steps and what is left in each (MUT-2817)
+      description: A step that does not apply to this profile is null (a personal profile has no Needs receipt and no close). Each thing is counted in one step. The year’s months up to this one. 403 for a firm’s submitter and for an accountant. Since 1.672.0-mut2817.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+            description: "Absent: this year."
+          required: false
+          description: "Absent: this year."
+          name: year
+          in: query
+      responses:
+        "200":
+          description: The months
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BooksMonths"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/clients/waiting:
     get:
       tags:
         - Waiting for you
       summary: Everything waiting for you across your client books (MUT-2542)
-      description: "For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its `client`. Empty for a person with neither. MUT-2575 (since 1.644.0-mut2576): `payroll_hours`, one row per client and month of hours an HR app filed, while an employee in it has no payslip or one older than the hours; `opens` is `PAYROLL_MONTH` with the month (YYYY-MM) as `id`, `count` the employees. Left out for anyone who may not read those hours. 404 while accountant access is off. `Cache-Control: private, no-store`. Since 1.591.0-mut2542."
+      description: "For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its `client`. Empty for a person with neither. MUT-2575 (since 1.644.0-mut2576): `payroll_hours`, one row per client and month of hours an HR app filed, while an employee in it has no payslip or one older than the hours; `opens` is `PAYROLL_MONTH` with the month (YYYY-MM) as `id`, `count` the employees. Left out for anyone who may not read those hours. MUT-2694 (since 1.673.0-mut2694): `document_request`, one row per request of the office that needs it; `opens` is `DOCUMENT_REQUEST` with the request’s id, `params.reason` is `TO_REVIEW` (`count` documents came that nobody of the office opened, added or sent back), `DECLINED` (nobody opened the request since) or `NOT_DELIVERED` (the last email did not arrive). 404 while accountant access is off. `Cache-Control: private, no-store`. Since 1.591.0-mut2542."
       security:
         - session: []
         - deviceSession: []

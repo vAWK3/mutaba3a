@@ -36,7 +36,7 @@ import type { PushService } from './service.js';
  * MUT-2083 (ADR-631): before the decision, the four reminder kinds (`NOTIFICATION_REMINDER_KINDS`) are also stored as the
  * person's bell events, whatever the push's outcome: the bell lists what happened, and a skipped or dark push is still news.
  */
-export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'claude_review' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken' | 'invoices_arrived' | 'document_request' | 'document_sent_back' | 'payroll_hours_filed'>;
+export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'claude_review' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken' | 'invoices_arrived' | 'document_request' | 'document_sent_back' | 'payroll_hours_filed' | 'document_request_answered'>;
 
 export type EventPushSkip = 'off' | 'moment_off' | 'no_person' | 'switch_off' | 'quiet_hours' | 'day_off' | 'outside_slot' | 'budget' | 'no_device' | 'repeat';
 export type EventPushResult = { status: 'sent' } | { status: 'failed' } | { status: 'skipped'; reason: EventPushSkip };
@@ -90,6 +90,8 @@ export const EVENT_PUSH: Readonly<Record<EventPushKind, EventSpec>> = {
   document_sent_back: { momentId: 'push.document_sent_back', replaces: null, nudge: false },
   // MUT-2575: a client's month of hours arrived; news to the accountant, under the accountant notices' switch.
   payroll_hours_filed: { momentId: 'push.payroll_hours_filed', replaces: null, nudge: false },
+  // MUT-2696: a client answered what the accountant asked for; under the same switch.
+  document_request_answered: { momentId: 'push.document_request_answered', replaces: null, nudge: false },
 };
 
 export interface EventPushInput {

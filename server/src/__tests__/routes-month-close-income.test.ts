@@ -27,11 +27,12 @@ const closedMonth = async (res: Response) => {
 };
 
 describe('month close on income (MUT-1452)', () => {
-  it('a business with an accountant closes a month; one without can’t', async () => {
+  it('a business closes a month with or without an accountant (MUT-2817); a personal profile can’t', async () => {
     const { h, owner, close } = await served();
     expect((await close()).status).toBe(200);
     const alone = await businessOf(h, owner, 'Alone Studio');
-    expect((await call(h, owner, alone, '/v1/close', { month: '2026-10' })).status).toBe(409);
+    expect((await call(h, owner, alone, '/v1/close', { month: '2026-10' })).status).toBe(200);
+    expect((await call(h, owner, owner.personalId, '/v1/close', { month: '2026-10' })).status).toBe(409);
   });
 
   it('refuses a new, moved, deleted or reversed entry dated in the closed month, and lets today’s money settle an old Owed', async () => {

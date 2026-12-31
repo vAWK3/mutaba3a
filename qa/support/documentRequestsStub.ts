@@ -46,7 +46,7 @@ export class DocumentRequestsStub {
 
   private view(r: StubRequest) {
     return {
-      id: r.id, status: r.status, overdue: r.overdue ?? false, dueOn: r.dueOn, delivery: r.delivery, notDelivered: false, emailWaiting: false, createdAt: '2026-12-20T09:00:00.000Z', sentAt: null, remindedAt: null, linkExpiresAt: null, declineReason: null, declineNote: null, canWrite: true, fresh: true,
+      id: r.id, status: r.status, overdue: r.overdue ?? false, dueOn: r.dueOn, delivery: r.delivery, notDelivered: false, emailWaiting: false, createdAt: '2026-12-20T09:00:00.000Z', sentAt: null, remindedAt: null, linkExpiresAt: null, linkExpired: false, declineReason: null, declineNote: null, canWrite: true, fresh: true,
       documents: r.documents.map((d) => ({
         id: d.id, documentType: d.documentType, name: d.name, status: d.status, submission: 1, rejectReason: d.rejectReason ?? null, problem: null, receivedAt: d.status === 'PENDING' ? null : '2026-12-24T10:00:00.000Z',
         file: d.status === 'PENDING' ? null : { state: 'READY', mimeType: 'application/pdf', sizeBytes: 1000 },

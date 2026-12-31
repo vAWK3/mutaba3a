@@ -150,7 +150,7 @@ const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/ba
   // MUT-1061: an upload batch's summary.
   'GET /v1/books-check/batches/{batchId}',
   // MUT-1094: apply, dismiss, Undo, Fix all.
-  'POST /v1/books-check/findings/{findingId}/apply', 'POST /v1/books-check/findings/{findingId}/dismiss', 'POST /v1/books-check/findings/{findingId}/undo', 'POST /v1/books-check/findings/{findingId}/restore',
+  'POST /v1/books-check/findings/{findingId}/apply', 'POST /v1/books-check/findings/{findingId}/resolve', 'POST /v1/books-check/findings/{findingId}/dismiss', 'POST /v1/books-check/findings/{findingId}/undo', 'POST /v1/books-check/findings/{findingId}/restore',
   'POST /v1/books-check/runs/{runId}/fix-all', 'POST /v1/books-check/fix-alls/{fixAllId}/undo'];
 
 /** MUT-507 (ADR-448 decision 2): the invoice inbox — a person's session or the phone's device session, never a key or Malafat. */
@@ -165,6 +165,7 @@ const INCOME_INVOICE_OPERATIONS = [
   'POST /v1/income-invoices/{invoiceId}/discard',
   // Slice 5: approve, and a supplier's bill to receipts.
   'POST /v1/income-invoices/approve',
+  'POST /v1/income-invoices/daily-totals/{receivableId}/undo',
   'POST /v1/income-invoices/{invoiceId}/move-to-receipts',
   // MUT-1297 (ADR-458): the copies address, beside the inbox under the same rule.
   'GET /v1/invoice-copies',
@@ -174,7 +175,7 @@ const INCOME_INVOICE_OPERATIONS = [
   // MUT-1489: To review's list and count.
   'GET /v1/review', 'GET /v1/review/counts',
   // MUT-2542: everything waiting on a person.
-  'GET /v1/waiting', 'GET /v1/waiting/{source}',
+  'GET /v1/waiting', 'GET /v1/waiting/{source}', 'GET /v1/books/months',
   // MUT-2546: the one search, on a profile and over a person's businesses.
   'POST /v1/search', 'POST /v1/me/search',
   // MUT-1490: re-route and bulk confirm.

@@ -32,6 +32,11 @@ const expenseRow = (over: Partial<BooksCheckExpenseSubjectRow> = {}): BooksCheck
   billId: null,
   billPaymentId: null,
   readyReceipts: 0,
+  notes: null,
+  vatMinor: null,
+  statementConfirmId: null,
+  statementLinkConfirmId: null,
+  pictures: [],
   ...over,
 });
 

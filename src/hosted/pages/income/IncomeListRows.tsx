@@ -28,7 +28,10 @@ export interface IncomeListRowProps {
 function useRowName() {
   const { t } = useLanguage();
   const named = (docType: string | null, number: string) => (docType ? `${t(`hosted.issue.types.${docType}`)} ${number}` : t('hosted.invoiceCopies.item', { number }));
-  return (row: IncomeListRow): string => (row.external ? named(row.external.docType, row.external.number) : row.entry ? row.entry.title || row.number : named(row.docType, row.number));
+  // MUT-2793: an entry with several papers behind it says how many, never the first one's number as if it were alone.
+  const daily = (count: number) => t('hosted.invoices.external.daily', { count });
+  return (row: IncomeListRow): string =>
+    row.external ? (row.external.papers ? daily(row.external.papers) : named(row.external.docType, row.external.number)) : row.entry ? row.entry.title || row.number : named(row.docType, row.number);
 }
 
 /**

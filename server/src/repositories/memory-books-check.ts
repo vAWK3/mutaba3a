@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { Finding, RunCounts } from '../books-check/types.js';
 import { backToReview } from '../receipts/unknown.js';
+import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
+import { beforeOf, type ResolutionStep } from './books-check-resolution.js';
 import { registrationKey } from '../vendors/keys.js';
 import type { IsoDate } from '../dates.js';
 import type {
@@ -13,6 +15,7 @@ import type {
   BooksCheckUndoStep,
   BooksCheckRunRecord,
   ConversionRecord,
+  CreateExpenseInput,
   CustomerRecord,
   ExpenseReceiptRecord,
   ExpenseRecord,
@@ -37,6 +40,9 @@ export interface MemoryBooksCheckSources {
   receivables: () => Iterable<ReceivableRecord>;
   issuedDocuments: () => Iterable<IssuedDocumentRecord>;
   customers: () => Iterable<CustomerRecord>;
+  /** MUT-2819: the resolution writes. */
+  assertOpenMonths: (organizationId: string, dates: ReadonlyArray<string | null | undefined>) => void;
+  createExpense: (input: CreateExpenseInput, at: Date) => Promise<ExpenseRecord>;
 }
 
 const byRuleThenKey = (a: BooksCheckFindingRecord, b: BooksCheckFindingRecord) => a.rule.localeCompare(b.rule) || a.subjectKey.localeCompare(b.subjectKey);
@@ -380,17 +386,97 @@ export class MemoryBooksCheck implements BooksCheckRepository {
     return { kind: 'done', version: e.version };
   };
 
+  commit: BooksCheckRepository['commit'] = async (input) => {
+    const { organizationId, at } = input;
+    const dates = input.expenses.map((c) => this.#expense(organizationId, c.id)?.occurredOn);
+    this.sources.assertOpenMonths(organizationId, [...dates, ...input.expenses.map((c) => c.patch?.occurredOn), input.create?.occurredOn]);
+    // Every refusal is decided before anything is written (the memory store's stand-in for the one transaction).
+    for (const c of input.expenses) {
+      const e = this.#expense(organizationId, c.id);
+      if (!e || (e.deletedAt !== null) !== Boolean(c.restore) || e.version !== c.version) return { kind: 'stale' };
+      if (e.billPaymentId && (c.patch || c.remove)) return { kind: 'posted' };
+      if (c.remove) {
+        const listed = new Set(input.receipts.map((r) => r.id));
+        if ([...this.sources.receipts()].some((r) => r.organizationId === organizationId && r.expenseId === c.id && r.status === 'READY' && r.deletedAt === null && !listed.has(r.id))) return { kind: 'stale' };
+      }
+    }
+    for (const c of input.receipts) {
+      const r = this.#receipt(organizationId, c.id);
+      if (!r) return { kind: 'stale' };
+      if (c.restore && (!r.purgeAfter || r.purgeAfter <= at)) return { kind: 'gone' };
+      if (Boolean(r.deletedAt) !== Boolean(c.restore) || r.version !== c.version || r.status !== 'READY') return { kind: 'stale' };
+      if (c.expenseId && c.expenseId !== 'new' && c.expenseId !== r.expenseId) {
+        const target = this.#expense(organizationId, c.expenseId);
+        const change = input.expenses.find((x) => x.id === c.expenseId);
+        if (!target || change?.remove || (target.deletedAt !== null && !change?.restore)) return { kind: 'stale' };
+      }
+    }
+    const after = new Map<string, Set<string>>();
+    for (const r of this.sources.receipts()) {
+      if (r.organizationId !== organizationId || !r.expenseId || r.status !== 'READY' || r.deletedAt) continue;
+      after.set(r.expenseId, (after.get(r.expenseId) ?? new Set()).add(r.id));
+    }
+    const receiving = new Set<string>();
+    for (const c of input.receipts) {
+      if (c.expenseId === undefined || c.expenseId === null || c.expenseId === this.#receipt(organizationId, c.id)!.expenseId) continue;
+      after.set(c.expenseId, (after.get(c.expenseId) ?? new Set()).add(c.id));
+      receiving.add(c.expenseId);
+    }
+    for (const id of receiving) if ((after.get(id)?.size ?? 0) > input.maxReceipts) return { kind: 'too_many_receipts' };
+    const finding = this.#findings.get(input.finding.id);
+    if (!finding || finding.organizationId !== organizationId || finding.status !== input.finding.from) return { kind: 'not_open' };
+
+    const created = input.create ? await this.sources.createExpense(input.create, at) : null;
+    const undo: ResolutionStep = { op: 'resolution', expenses: [], receipts: [], ...(input.remember ? { forget: input.remember.subjectKey } : {}) };
+    if (created) undo.expenses.push({ id: created.id, version: created.version, remove: true });
+    for (const c of input.expenses) {
+      const e = this.#expense(organizationId, c.id)!;
+      if (!c.patch && !c.remove && !c.restore) {
+        undo.expenses.push({ id: c.id, version: e.version });
+        continue;
+      }
+      const before = c.patch ? beforeOf(e, c.patch) : undefined;
+      const patch = Object.fromEntries(Object.entries(c.patch ?? {}).filter(([, v]) => v !== undefined));
+      Object.assign(e, patch, c.patch && clearsAllocationCheck(c.patch) ? allocationCheckColumns(null) : {}, c.remove ? { deletedAt: at } : {}, c.restore ? { deletedAt: null } : {}, { version: e.version + 1, updatedAt: at });
+      undo.expenses.push({ id: c.id, version: e.version, ...(before ? { before } : {}), ...(c.remove ? { restore: true } : {}), ...(c.restore ? { remove: true } : {}) });
+    }
+    for (const c of input.receipts) {
+      const r = this.#receipt(organizationId, c.id)!;
+      const target = c.expenseId === 'new' ? created!.id : c.expenseId;
+      const was = r.expenseId;
+      const moves = target !== undefined && target !== was;
+      if (!moves && !c.remove && !c.restore) {
+        undo.receipts.push({ id: c.id, version: r.version });
+        continue;
+      }
+      if (moves) Object.assign(r, target ? { expenseId: target, filingStatus: 'FILED' } : { expenseId: null, ...backToReview(r) });
+      if (c.approved) Object.assign(r, { approved: c.approved, approvedAt: at, approvedByUserId: input.userId });
+      if (c.remove) Object.assign(r, { deletedAt: at, purgeAfter: input.purgeAfter });
+      if (c.restore) Object.assign(r, { deletedAt: null, purgeAfter: null });
+      r.version += 1;
+      undo.receipts.push({ id: c.id, version: r.version, ...(moves ? { expenseId: was } : {}), ...(c.remove ? { restore: true } : {}), ...(c.restore ? { remove: true } : {}) });
+    }
+    if (input.remember) this.putDismissal(organizationId, input.remember.subjectKey, input.remember.dataFingerprint, at, input.userId);
+    if (input.forget) this.#dismissals.delete(`${organizationId}\n${input.forget}`);
+    if (input.finding.from === 'OPEN') {
+      Object.assign(finding, { status: 'APPLIED', appliedAt: at, appliedByUserId: input.userId, fixAllId: null });
+      this.#inverse.set(finding.id, structuredClone([undo]));
+    } else finding.status = 'UNDONE';
+    return { kind: 'done', createdExpenseId: created?.id ?? null };
+  };
+
   subjects: BooksCheckRepository['subjects'] = async (organizationId, receiptIds, expenseIds, options) => {
     const rs = new Set(receiptIds);
     const es = new Set(expenseIds);
-    const ready = new Map<string, number>();
-    if (es.size > 0) for (const r of this.sources.receipts()) if (r.expenseId && es.has(r.expenseId) && r.status === 'READY' && r.deletedAt === null) ready.set(r.expenseId, (ready.get(r.expenseId) ?? 0) + 1);
+    const ready = new Map<string, ExpenseReceiptRecord[]>();
+    if (es.size > 0) for (const r of this.sources.receipts()) if (r.expenseId && es.has(r.expenseId) && r.status === 'READY' && r.deletedAt === null) ready.set(r.expenseId, [...(ready.get(r.expenseId) ?? []), r]);
+    const picturesOf = (id: string) => (ready.get(id) ?? []).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id)).map(({ id: picture, mimeType, status, scanStatus }) => ({ id: picture, mimeType, status, ...(scanStatus ? { scanStatus } : {}) }));
     const receipts = rs.size === 0 ? [] : [...this.sources.receipts()]
       .filter((r) => r.organizationId === organizationId && rs.has(r.id) && r.deletedAt === null)
       .map(({ id, filename, mimeType, status, scanStatus, filingStatus, expenseId, suggested, approved, documentKind }) => structuredClone({ id, filename, mimeType, status, documentKind: documentKind ?? null, ...(scanStatus ? { scanStatus } : {}), filingStatus, expenseId, suggested, approved }));
     const expenses = es.size === 0 ? [] : [...this.sources.expenses()]
       .filter((e) => e.organizationId === organizationId && es.has(e.id) && e.deletedAt === null)
-      .map((e) => ({ id: e.id, vendor: e.vendor, amountMinor: e.amountMinor, currency: e.currency, occurredOn: e.occurredOn, occurredTime: e.occurredTime ?? null, categoryId: e.categoryId, billId: e.billId ?? null, billPaymentId: e.billPaymentId ?? null, readyReceipts: ready.get(e.id) ?? 0 }))
+      .map((e) => ({ id: e.id, vendor: e.vendor, amountMinor: e.amountMinor, currency: e.currency, occurredOn: e.occurredOn, occurredTime: e.occurredTime ?? null, categoryId: e.categoryId, billId: e.billId ?? null, billPaymentId: e.billPaymentId ?? null, readyReceipts: picturesOf(e.id).length, pictures: picturesOf(e.id), notes: e.notes, vatMinor: e.vatMinor, statementConfirmId: e.statementConfirmId ?? null, statementLinkConfirmId: e.statementLinkConfirmId ?? null }))
       .filter((e) => !options?.expensesWithReceipt || e.readyReceipts > 0);
     return { receipts, expenses };
   };

@@ -63,6 +63,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '1.23.0': 'ba617b44b197500425009c2399d7f7135bf523659af6361b9709fe7c5ae362c3',
   // MUT-2575 (epic MUT-1747): + push.payroll_hours_filed. The phone's copy is re-synced by MUT-2577.
   '1.24.0': '1d01026df44591da5e9d5afed85f2132434e9546212d5fdb3aea16e40c4812a5',
+  // MUT-2696 (epic MUT-1840): + push.document_request_answered. The phone's copy is re-synced by the phone ticket.
+  '1.25.0': '51f13a0d079b92407a19b19c38f71ebe9a71c5ca75a8fda9b1728e239ef5ffc1',
 };
 
 /** sha256 of budget-cases.json per its `version`, append-only, for the phone's copy (MUT-1225). */

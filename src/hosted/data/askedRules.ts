@@ -49,7 +49,7 @@ async function toJpeg(file: File): Promise<File | null> {
     const context = canvas.getContext('2d');
     if (!context) return null;
     // A PNG's clear parts would turn black in a JPEG.
-    context.fillStyle = '#fff';
+    context.fillStyle = 'white';
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close();

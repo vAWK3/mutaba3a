@@ -1952,6 +1952,9 @@ export const api = {
     request<IncomeInvoice>('PATCH', `/v1/income-invoices/${encodeURIComponent(id)}`, { profileId, body, ifMatchVersion: String(version) }),
   approveIncomeInvoices: (profileId: string, body: ApproveIncomeInvoicesRequest, idempotencyKey: string) =>
     request<ApproveIncomeInvoicesResponse>('POST', '/v1/income-invoices/approve', { profileId, body, idempotencyKey }),
+  /** MUT-2793: a daily total back to To review, all of it or nothing. */
+  undoDailyTotal: (profileId: string, receivableId: string, idempotencyKey: string) =>
+    request<Schemas['UndoDailyTotalResponse']>('POST', `/v1/income-invoices/daily-totals/${encodeURIComponent(receivableId)}/undo`, { profileId, idempotencyKey }),
   discardIncomeInvoice: (profileId: string, id: string, idempotencyKey: string) =>
     request<IncomeInvoice>('POST', `/v1/income-invoices/${encodeURIComponent(id)}/discard`, { profileId, idempotencyKey }),
   moveIncomeInvoiceToReceipts: (profileId: string, id: string, idempotencyKey: string) =>

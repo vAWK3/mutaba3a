@@ -136,3 +136,61 @@ export function placeInWalk(items: readonly ReviewItem[], id: string): { index: 
 export function afterConfirm(items: readonly ReviewItem[], id: string): ReviewItem | null {
   return walkTo(items, id, 1) ?? walkTo(items, id, -1);
 }
+
+/** MUT-2793: a day's walk-in receipts of one VAT rate as one row, in place of its papers. */
+export interface ReviewDay {
+  key: string;
+  date: string;
+  currency: string;
+  /** Said only when the day has more than one rate. */
+  rate: number | null;
+  /** Every waiting paper of the row (invoice ids), loaded or not. */
+  ids: string[];
+  totalMinor: string;
+  complete: boolean;
+  /** The papers on the pages read so far. */
+  papers: ReviewItem[];
+}
+
+export type ReviewUnit = { day: null; item: ReviewItem } | { day: ReviewDay; item: null };
+
+const dayKeyOf = (total: NonNullable<ReviewItem['dayTotal']>) => `${total.date}:${total.currency}:${total.ids[0]}`;
+
+/** The list's rows: a day with two receipts or more stands where its first one did; one alone stays itself. */
+export function dayUnits(items: readonly ReviewItem[]): ReviewUnit[] {
+  const units: ReviewUnit[] = [];
+  const days = new Map<string, ReviewDay>();
+  for (const item of items) {
+    const total = item.dayTotal;
+    if (!total || total.count < 2) {
+      units.push({ day: null, item });
+      continue;
+    }
+    const key = dayKeyOf(total);
+    let day = days.get(key);
+    if (!day) {
+      day = { key, date: total.date, currency: total.currency, rate: total.vatRateBasisPoints, ids: total.ids, totalMinor: total.totalMinor, complete: total.complete, papers: [] };
+      days.set(key, day);
+      units.push({ day, item: null });
+    }
+    day.papers.push(item);
+  }
+  const perDate = new Map<string, number>();
+  for (const day of days.values()) perDate.set(`${day.date}:${day.currency}`, (perDate.get(`${day.date}:${day.currency}`) ?? 0) + 1);
+  for (const day of days.values()) if ((perDate.get(`${day.date}:${day.currency}`) ?? 0) < 2) day.rate = null;
+  return units;
+}
+
+/** What a day's Confirm takes, what it adds up to, and whether it can: something left in, and every amount read. */
+export function dayPick(day: ReviewDay, leftOut: ReadonlySet<string>): { ids: string[]; totalMinor: string; short: boolean } {
+  const ids = day.ids.filter((id) => !leftOut.has(id));
+  const out = day.papers.filter((p) => leftOut.has(p.opens.id));
+  const totalMinor = out.reduce((sum, p) => sum - BigInt(p.read.amountMinor ?? '0'), BigInt(day.totalMinor)).toString();
+  const lacking = day.papers.some((p) => !leftOut.has(p.opens.id) && !p.read.amountMinor);
+  // An incomplete total with papers not read yet cannot be told apart from a short one.
+  const short = !day.complete && (lacking || day.papers.length < day.ids.length);
+  return { ids, totalMinor, short };
+}
+
+/** MUT-2793: «Receipt 2044», «Z report 118». */
+export const paperName = (t: (key: string) => string, paper: NonNullable<ReviewItem['paper']>): string => `${t(`hosted.invoices.docType.${paper.docType ?? 'unknown'}`)} ${paper.number ?? ''}`.trim();

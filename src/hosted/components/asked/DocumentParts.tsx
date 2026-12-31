@@ -3,11 +3,7 @@ import { Button } from '../../../components/ui/Button';
 import { useT } from '../../../lib/i18n/core';
 import { docState, FILE_ACCEPT, type DocState, type OwnDocument } from '../../data/askedRules';
 import type { Held, Note } from './useAskedAnswers';
-
-export function useDocTitle() {
-  const t = useT();
-  return (doc: OwnDocument) => doc.name ?? t(`hosted.docRequests.type.${doc.documentType}`);
-}
+import { useDocTitle } from './useDocTitle';
 
 const TONE: Record<DocState | 'toConfirm' | 'sending' | 'notSent', 'warn' | 'ok' | 'plain'> = {
   asked: 'warn', sentBack: 'warn', toConfirm: 'warn', notSent: 'warn', toSign: 'warn', cantSign: 'plain', sending: 'plain', checking: 'plain', sealing: 'plain', received: 'ok', signed: 'ok',

@@ -61,7 +61,17 @@ export class ReviewApi {
   /** MUT-1809: `credits` turns on supplier credits (the server switch, bills on the profile) and adds the credit note with a bill it names. */
   private credit: { exists: boolean; applied: boolean; appliedMinor: number; liveApplication: boolean} = { exists: false, applied: false, appliedMinor: 0, liveApplication: false };
   /** MUT-1826: `askSupplier` makes the scan's read lack the supplier (the drawer asks for it first); `otherBill` adds a second open bill of the supplier. */
-  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean; creditNote?: boolean; credits?: boolean; askSupplier?: boolean; otherBill?: boolean; reconcile?: boolean; statement?: boolean; agent?: boolean; nav?: boolean; claudeRows?: 'open' | 'closed-month' | 'gone' } = {}) {
+  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean; creditNote?: boolean; credits?: boolean; askSupplier?: boolean; otherBill?: boolean; reconcile?: boolean; statement?: boolean; agent?: boolean; nav?: boolean; claudeRows?: 'open' | 'closed-month' | 'gone'; day?: boolean } = {}) {
+    // MUT-2793: two walk-in receipts of one day with no name on them: one day row in To review.
+    if (options.day) {
+      this.items = [1, 2].map((n) => ({
+        id: `invoice:${uuid(n)}`, source: 'POS', kind: 'INVOICE_COPY', direction: 'IN', profileId: PROFILE,
+        read: { party: null, amountMinor: String(n * 10000), currency: 'ILS', date: '2026-12-03' }, readState: 'READ', missing: ['PARTY'], alsoIn: null, rows: null,
+        expiresOn: null, arrivedAt: STAMP, opens: { kind: 'INVOICE_COPY', id: uuid(n) }, documentKind: null, version: 1,
+        paper: { docType: 'RECEIPT', number: `204${n}` },
+        dayTotal: { date: '2026-12-03', currency: 'ILS', vatRateBasisPoints: 1800, count: 2, totalMinor: '30000', complete: true, ids: [uuid(1), uuid(2)] },
+      }) as Item);
+    }
     // MUT-1391: a card statement Claude sent: one row of To review, and its three rows behind it.
     if (options.claudeRows) this.items.push({ id: `claude:${CLAUDE_ROWS}`, source: 'CLAUDE', kind: 'BATCH', direction: 'UNKNOWN', profileId: PROFILE, read: { party: null, amountMinor: null, currency: null, date: null }, readState: 'READ', missing: ['PROFILE'], alsoIn: null, rows: 3, expiresOn: '2026-12-10', arrivedAt: STAMP, opens: { kind: 'STATEMENT', id: CLAUDE_ROWS }, documentKind: null, version: 1 } as Item);
     if (options.credits) options = { ...options, creditNote: true };
@@ -109,7 +119,7 @@ export class ReviewApi {
         let body: Record<string, unknown> | null = null;
         try { body = request.postDataJSON() as Record<string, unknown> | null; } catch { body = null; }
         const method = request.method();
-        if (url.pathname.startsWith('/v1/review') || url.pathname.startsWith('/v1/expenses/') || url.pathname.startsWith('/v1/books-check') || url.pathname.startsWith('/v1/inbox') || url.pathname.startsWith('/v1/supplier-credits') || url.pathname.startsWith('/v1/receipts') || url.pathname === '/v1/me') this.log.push({ method, path: url.pathname, body });
+        if (url.pathname.startsWith('/v1/review') || url.pathname.startsWith('/v1/expenses/') || url.pathname.startsWith('/v1/books-check') || url.pathname.startsWith('/v1/inbox') || url.pathname.startsWith('/v1/supplier-credits') || url.pathname.startsWith('/v1/income-invoices') || url.pathname.startsWith('/v1/receipts') || url.pathname === '/v1/me') this.log.push({ method, path: url.pathname, body });
         if (method === 'GET' && url.pathname === '/v1/me') {
           const me = meBody(profiles, 'en');
           me.user.features = this.options.off ? [] : this.options.credits ? ['review_inbox', 'supplier_credits'] : ['review_inbox'];
@@ -135,6 +145,7 @@ export class ReviewApi {
 
   /** MUT-1391: the rows as the statement routes answer them: two with a suggested profile, one the person decides. */
   private decided: string | null = null;
+  private undone: Item[] = [];
   private claudeRead() {
     const row = (rowKey: string, description: string, minor: string, suggested: string | null) => ({
       page: 1, date: '2026-11-0' + rowKey, description, category: null, amountMinor: minor, currency: 'ILS', original: null, installment: null, balanceMinor: null, rowKey,
@@ -234,6 +245,18 @@ export class ReviewApi {
   }
 
   private answer(method: string, url: URL, body: Record<string, unknown> | null) {
+    // MUT-2793: the day's one Confirm, and its Undo.
+    if (this.options.day && method === 'POST' && url.pathname === '/v1/income-invoices/approve') {
+      const ids = (body?.dailyTotals as Array<{ ids: string[] }>)[0]!.ids;
+      const taken = this.items.filter((i) => ids.includes((i.opens as { id: string }).id));
+      this.undone = taken;
+      this.items = this.items.filter((i) => !taken.includes(i));
+      return json({ results: ids.map((id) => ({ id, status: 'approved', reason: null, outcome: { action: 'daily', receivableId: uuid(7) }, entry: { kind: 'OWED', id: uuid(7) } })), approved: ids.length });
+    }
+    if (this.options.day && method === 'POST' && url.pathname === `/v1/income-invoices/daily-totals/${uuid(7)}/undo`) {
+      this.items = [...this.undone, ...this.items];
+      return json({ invoices: [] });
+    }
     if (this.options.claudeRows) {
       const sent = this.answerClaudeRows(method, url, body);
       if (sent) return sent;

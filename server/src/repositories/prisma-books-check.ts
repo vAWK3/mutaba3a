@@ -1,7 +1,9 @@
 import type { BooksCheckFinding, BooksCheckFixAll, BooksCheckRun, Prisma, PrismaClient } from '@prisma/client';
 import type { Confidence, Finding, FindingAction, FindingRefs, FindingStatus, Rule, RunCounts, RunStatus, RunTrigger } from '../books-check/types.js';
 import type { IsoDate } from '../dates.js';
-import type { ApprovedReceiptFields, BooksCheckFindingRecord, BooksCheckFixAllRecord, BooksCheckRepository, BooksCheckRunRecord, BooksCheckUndoStep, ReceiptDocumentKind, ReceiptSuggestion } from './ports.js';
+import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
+import { beforeOf, type ResolutionStep } from './books-check-resolution.js';
+import type { ApprovedReceiptFields, BooksCheckFindingRecord, BooksCheckFixAllRecord, BooksCheckRepository, BooksCheckResolutionInput, BooksCheckResolutionResult, CreateExpenseInput, ExpenseRecord, BooksCheckRunRecord, BooksCheckUndoStep, ReceiptDocumentKind, ReceiptSuggestion } from './ports.js';
 import { toExpenseReceipt } from './prisma.js';
 
 /**
@@ -49,7 +51,121 @@ function toFixAll(row: BooksCheckFixAll): BooksCheckFixAllRecord {
 
 const lockKey = (organizationId: string) => `books_check:${organizationId}`;
 
-export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
+type Tx = Prisma.TransactionClient;
+
+/** What the resolution's transaction borrows from the ledger store. */
+export interface BooksCheckWrites {
+  lockOpenPeriod(tx: Tx, organizationId: string, dates: ReadonlyArray<string | null | undefined>): Promise<void>;
+  createExpense(tx: Tx, input: CreateExpenseInput, at: Date): Promise<ExpenseRecord>;
+  asLockConflict(err: unknown): unknown;
+}
+
+/** Rolls the resolution back with its outcome. */
+class Refused extends Error {
+  constructor(readonly result: Exclude<BooksCheckResolutionResult, { kind: 'done' }>) {
+    super(result.kind);
+  }
+}
+
+async function commitTx(tx: Tx, writes: BooksCheckWrites, input: BooksCheckResolutionInput): Promise<BooksCheckResolutionResult> {
+  const { organizationId, at } = input;
+  const refuse = (kind: 'stale' | 'gone' | 'not_open' | 'posted' | 'too_many_receipts') => new Refused({ kind });
+  // The org row, then expenses, then receipts, each in id order: the order the other expense writes lock in.
+  const planned = [...input.expenses].sort((a, b) => a.id.localeCompare(b.id));
+  const dated = await tx.expense.findMany({ where: { organizationId, id: { in: planned.map((e) => e.id) } }, select: { occurredOn: true } });
+  await writes.lockOpenPeriod(tx, organizationId, [...dated.map((e) => e.occurredOn), ...planned.map((e) => e.patch?.occurredOn), input.create?.occurredOn]);
+
+  const expenses = new Map<string, ExpenseRecord>();
+  for (const change of planned) {
+    await tx.$queryRaw`SELECT "id" FROM "expenses" WHERE "id" = ${change.id}::uuid AND "organizationId" = ${organizationId}::uuid FOR NO KEY UPDATE`;
+    const row = await tx.expense.findFirst({ where: { id: change.id, organizationId } });
+    if (!row || (row.deletedAt !== null) !== Boolean(change.restore) || row.version !== change.version) throw refuse('stale');
+    if (row.billPaymentId && (change.patch || change.remove)) throw refuse('posted');
+    expenses.set(change.id, row as ExpenseRecord);
+  }
+  const receipts = new Map<string, { expenseId: string | null; status: string; deletedAt: Date | null; purgeAfter: Date | null; version: number }>();
+  for (const change of [...input.receipts].sort((a, b) => a.id.localeCompare(b.id))) {
+    await tx.$queryRaw`SELECT "id" FROM "expense_receipts" WHERE "id" = ${change.id}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+    const row = await tx.expenseReceipt.findFirst({ where: { id: change.id, organizationId }, select: { expenseId: true, status: true, deletedAt: true, purgeAfter: true, version: true } });
+    if (!row) throw refuse('stale');
+    if (change.restore && (!row.purgeAfter || row.purgeAfter <= at)) throw refuse('gone');
+    if ((row.deletedAt !== null) !== Boolean(change.restore) || row.version !== change.version || row.status !== 'READY') throw refuse('stale');
+    receipts.set(change.id, row);
+  }
+  for (const change of input.expenses) {
+    if (!change.remove) continue;
+    // A receipt filed on it since it was read is not in the plan: it would be left on a deleted expense.
+    const unlisted = await tx.expenseReceipt.count({ where: { organizationId, expenseId: change.id, status: 'READY', deletedAt: null, id: { notIn: input.receipts.map((r) => r.id) } } });
+    if (unlisted > 0) throw refuse('stale');
+  }
+
+  const created = input.create ? await writes.createExpense(tx, input.create, at) : null;
+  const undo: ResolutionStep = { op: 'resolution', expenses: [], receipts: [], ...(input.remember ? { forget: input.remember.subjectKey } : {}) };
+  if (created) undo.expenses.push({ id: created.id, version: created.version, remove: true });
+  for (const change of input.expenses) {
+    const was = expenses.get(change.id)!;
+    if (!change.patch && !change.remove && !change.restore) {
+      undo.expenses.push({ id: change.id, version: was.version });
+      continue;
+    }
+    const data: Prisma.ExpenseUncheckedUpdateInput = { version: { increment: 1 }, updatedAt: at };
+    for (const [k, v] of Object.entries(change.patch ?? {})) if (v !== undefined) (data as Record<string, unknown>)[k] = v;
+    if (change.patch && clearsAllocationCheck(change.patch)) Object.assign(data, allocationCheckColumns(null));
+    if (change.remove) data.deletedAt = at;
+    if (change.restore) data.deletedAt = null;
+    await tx.expense.update({ where: { id: change.id }, data });
+    undo.expenses.push({ id: change.id, version: was.version + 1, ...(change.patch ? { before: beforeOf(was, change.patch) } : {}), ...(change.remove ? { restore: true } : {}), ...(change.restore ? { remove: true } : {}) });
+  }
+
+  const receiving = new Set<string>();
+  for (const change of input.receipts) {
+    const was = receipts.get(change.id)!;
+    const target = change.expenseId === 'new' ? created!.id : change.expenseId;
+    const moves = target !== undefined && target !== was.expenseId;
+    if (!moves && !change.remove && !change.restore) {
+      undo.receipts.push({ id: change.id, version: was.version });
+      continue;
+    }
+    if (target && moves) {
+      const live = await tx.expense.count({ where: { id: target, organizationId, deletedAt: null } });
+      if (!live) throw refuse('stale');
+      receiving.add(target);
+    }
+    await tx.expenseReceipt.update({
+      where: { id: change.id },
+      data: {
+        version: { increment: 1 },
+        ...(moves ? { expenseId: target, filingStatus: target ? 'FILED' : 'TO_REVIEW', ...(target ? {} : { unknownAt: null }) } : {}),
+        ...(change.approved ? { approved: change.approved as unknown as Prisma.InputJsonValue, approvedAt: at, approvedByUserId: input.userId } : {}),
+        ...(change.remove ? { deletedAt: at, purgeAfter: input.purgeAfter } : {}),
+        ...(change.restore ? { deletedAt: null, purgeAfter: null } : {}),
+      },
+    });
+    undo.receipts.push({ id: change.id, version: was.version + 1, ...(moves ? { expenseId: was.expenseId } : {}), ...(change.remove ? { restore: true } : {}), ...(change.restore ? { remove: true } : {}) });
+  }
+  for (const id of receiving) {
+    if ((await tx.expenseReceipt.count({ where: { organizationId, expenseId: id, status: 'READY', deletedAt: null } })) > input.maxReceipts) throw refuse('too_many_receipts');
+  }
+
+  if (input.remember) {
+    const { subjectKey, dataFingerprint } = input.remember;
+    await tx.booksCheckDismissal.upsert({
+      where: { organizationId_subjectKey: { organizationId, subjectKey } },
+      create: { organizationId, subjectKey, dataFingerprint, dismissedByUserId: input.userId, dismissedAt: at },
+      update: { dataFingerprint, dismissedByUserId: input.userId, dismissedAt: at },
+    });
+  }
+  if (input.forget) await tx.booksCheckDismissal.deleteMany({ where: { organizationId, subjectKey: input.forget } });
+
+  const { count } = await tx.booksCheckFinding.updateMany({
+    where: { id: input.finding.id, organizationId, status: input.finding.from },
+    data: input.finding.from === 'OPEN' ? { status: 'APPLIED', appliedAt: at, appliedByUserId: input.userId, inverse: [undo] as unknown as Prisma.InputJsonValue, fixAllId: null } : { status: 'UNDONE' },
+  });
+  if (count !== 1) throw refuse('not_open');
+  return { kind: 'done', createdExpenseId: created?.id ?? null };
+}
+
+export function prismaBooksCheck(db: () => PrismaClient, writes: BooksCheckWrites): BooksCheckRepository {
   const newestDone = (tx: Prisma.TransactionClient | PrismaClient, organizationId: string) =>
     tx.booksCheckRun.findFirst({ where: { organizationId, status: 'DONE' }, orderBy: [{ startedAt: 'desc' }, { id: 'desc' }] });
 
@@ -360,6 +476,15 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
         return { kind: 'done' as const, version: expectedVersion + 1 };
       }),
 
+    commit: async (input) => {
+      try {
+        return await db().$transaction((tx) => commitTx(tx, writes, input), { maxWait: 10_000, timeout: 20_000 });
+      } catch (err) {
+        if (err instanceof Refused) return err.result;
+        throw writes.asLockConflict(err);
+      }
+    },
+
     receiptsDuePurge: async (now, limit) =>
       db().expenseReceipt.findMany({ where: { deletedAt: { not: null }, purgeAfter: { lte: now } }, select: { id: true, storageKey: true }, orderBy: { purgeAfter: 'asc' }, take: limit }),
 
@@ -380,13 +505,13 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
         expenseIds.length
           ? prisma.expense.findMany({
               where: { organizationId, id: { in: [...new Set(expenseIds)] }, deletedAt: null, ...(options?.expensesWithReceipt ? { receipts: { some: readyOnExpense.where } } : {}) },
-              select: { id: true, vendor: true, amountMinor: true, currency: true, occurredOn: true, occurredTime: true, categoryId: true, billId: true, billPaymentId: true, _count: { select: { receipts: readyOnExpense } } },
+              select: { id: true, vendor: true, amountMinor: true, currency: true, occurredOn: true, occurredTime: true, categoryId: true, billId: true, billPaymentId: true, notes: true, vatMinor: true, statementConfirmId: true, statementLinkConfirmId: true, receipts: { where: readyOnExpense.where, select: { id: true, mimeType: true, status: true, scanStatus: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
             })
           : [],
       ]);
       return {
         receipts: receipts.map((r) => ({ ...r, documentKind: r.documentKind as ReceiptDocumentKind | null, suggested: r.suggested as unknown as ReceiptSuggestion | null, approved: r.approved as unknown as ApprovedReceiptFields | null })),
-        expenses: expenses.map(({ _count, ...e }) => ({ ...e, readyReceipts: _count.receipts })),
+        expenses: expenses.map(({ receipts: filed, ...e }) => ({ ...e, readyReceipts: filed.length, pictures: filed })),
       };
     },
 

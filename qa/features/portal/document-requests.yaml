@@ -93,3 +93,13 @@ features:
       - Nothing is sent twice, and each document says where it stands
       - Back returns to the page under the request
       - A declined request says so
+  - id: waiting
+    title: Waiting for you across clients says what a request needs and opens it
+    tier: secondary
+    tickets: [MUT-2694]
+    steps:
+      - Open the accountant's Waiting for you with one request whose documents arrived
+      - Press the client's row
+    expect:
+      - The row names the client and how many documents were received, never a document's name
+      - The request opens on the client's page
