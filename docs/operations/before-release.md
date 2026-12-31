@@ -132,10 +132,10 @@ Back: set `core_invoicing = false` and apply. Businesses that confirmed another 
 
 It is turned on only when all five are true, in this order (Basel, 2026-12-30). If one fails, it stays off:
 
-1. [ ] The web release is out with the setting off, and checked.
+1. [x] The web release is out with the setting off, and checked. 31 December 2026, 05:08: api 0.45.0.
 2. [ ] The way back from a second, empty account is tested, the operator script included ("When somebody made a second, empty account" below).
 3. [ ] The operator is linked. That write needs Basel's own yes.
-4. [ ] The sign-in proof passes on the released commit.
+4. [x] The sign-in proof passes on the released commit. 31 December: 1ed81e77c, payments open and closed.
 5. [ ] mac-2 has answered about Barmajiyat's mailed codes and their limits.
 
 Before the release:
@@ -152,8 +152,8 @@ The release:
 
 Right after, the same day:
 
-- [ ] Count the operators still missing once more with the query above: it must return none.
-- [ ] Set `barmajiyat_required = true` in `production.tfvars` and apply. Leave both `_from_build` settings out. Time it, and write it under "Back".
+- [x] Count the operators still missing once more with the query above: it must return none. 31 December: none.
+- [x] (31 December 2026, 05:19) Set `barmajiyat_required = true` in `production.tfvars` and apply. Leave both `_from_build` settings out. Time it, and write it under "Back".
 - [ ] Check with a test account that has no link: the portal shows only the Barmajiyat step, also in a tab that was open. Link it: its businesses are there. "Forgot your password?" on the password step mails a link, and the new password links it.
 - [ ] Check with a linked account: nothing changed.
 - [ ] Check that a shared link opens without signing in, and that the phones that are out sign in and load their records.
@@ -176,7 +176,7 @@ Later, the phones:
 - [ ] Release the phone build with the screen. Once it is in the store, set `barmajiyat_required_ios_from_build` and `barmajiyat_required_android_from_build` to that build and apply, both at once: the plan refuses one alone. Older builds go on working.
 - [ ] When Basel raises the minimum version: the way round for a phone that leaves out its build number closes by itself once **both** `ios_min_build` and `android_min_build` are at or above those two builds. Every build since `android/v0.1.11+9` sends the number.
 
-Back, also when Barmajiyat is down for long: set `barmajiyat_required = false` (and remove both `_from_build` lines, which need it) and apply, from a checkout of the version that serves (server/DEPLOYMENT.md, "Undo a bad floor"). It is one Terraform apply that starts a new revision. How long that takes hasn't been measured: time the switch-on and write it here. Links that were made stay.
+Back, also when Barmajiyat is down for long: set `barmajiyat_required = false` (and remove both `_from_build` lines, which need it) and apply, from a checkout of the version that serves (server/DEPLOYMENT.md, "Undo a bad floor"). It is one Terraform apply that starts a new revision. Switching it on took 66 seconds on 31 December 2026. Links that were made stay.
 
 ### Payments are closed (ADR-811; Basel opens them)
 
