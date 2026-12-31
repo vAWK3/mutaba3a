@@ -73,14 +73,6 @@ describe('parseRecordReceipt', () => {
     expect(parseRecordReceipt({ categoryId: '00000000-0000-4000-8000-000000000000', confidence: sure }, ctx)?.categoryId).toBeUndefined();
   });
 
-  it('reads the order and payment numbers of a hand-made answer, each dropped on its own when unsure or malformed (MUT-2764)', () => {
-    const read = parseRecordReceipt({ orderNumber: 'A-99120', paymentNumber: '552310', confidence: { orderNumber: 0.9, paymentNumber: 0.9 } }, ctx);
-    expect(read?.suggestion).toMatchObject({ orderNumber: ai('A-99120', 0.9), paymentNumber: ai('552310', 0.9) });
-    const unsure = parseRecordReceipt({ orderNumber: 'A-99120', paymentNumber: 'no number', confidence: { orderNumber: 0.3, paymentNumber: 0.9 } }, ctx);
-    expect(unsure?.suggestion.orderNumber).toBeUndefined();
-    expect(unsure?.suggestion.paymentNumber).toBeUndefined();
-  });
-
   it('anything but an object is no answer (the caller\'s `invalid`)', () => {
     for (const raw of [null, 'text', 42, ['a']]) expect(parseRecordReceipt(raw, ctx)).toBeNull();
   });

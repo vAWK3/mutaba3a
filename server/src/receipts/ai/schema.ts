@@ -14,7 +14,7 @@ import { dateWindow } from '../extract/dates.js';
 
 export const RECORD_RECEIPT_TOOL = 'record_receipt';
 
-const CONFIDENCE_KEYS = ['date', 'total', 'currency', 'vat', 'vatRateBasisPoints', 'vendorName', 'categoryId', 'time', 'documentNumber', 'orderNumber', 'paymentNumber', 'documentKind'] as const;
+const CONFIDENCE_KEYS = ['date', 'total', 'currency', 'vat', 'vatRateBasisPoints', 'vendorName', 'categoryId', 'time', 'documentNumber', 'documentKind'] as const;
 
 /** The tool's JSON Schema, as the model sees it. Every field optional: an empty one is better than a guess. */
 export const RECORD_RECEIPT_INPUT_SCHEMA = {
@@ -29,8 +29,6 @@ export const RECORD_RECEIPT_INPUT_SCHEMA = {
     vendorName: { type: 'string', description: 'The business that issued the receipt, as its name is printed (not the buyer, not an item). Omit if unclear.' },
     time: { type: 'string', description: 'The time printed beside the purchase date, 24-hour HH:MM (convert am/pm). Omit if no time is printed next to the date, and never take opening hours, durations or phone numbers for it.' },
     documentNumber: { type: 'string', description: "The receipt's or invoice's own number as printed beside its label (מס' קבלה, מספר חשבונית, رقم الفاتورة, Receipt No., Invoice #), letters and digits only. Not the allocation number, the business registration number, a customer number or a phone. Omit if unclear." },
-    orderNumber: { type: 'string', description: "The order or booking number as printed beside its label (מספר הזמנה, رقم الطلب, Order No., Booking reference), letters and digits only. Not the document's own number, a customer or account number or a phone. Omit if none is printed or unclear." },
-    paymentNumber: { type: 'string', description: "The number of this payment as printed beside its label (מספר אישור, אסמכתא, رقم التأكيد, رقم العملية, Confirmation No., Transaction ID, voucher number), letters and digits only. Not a card, terminal, account, meter or customer number, and not the document's own number. Omit if none is printed or unclear." },
     documentKind: { type: 'string', enum: ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE'], description: "What kind of document it is, from its printed title: RECEIPT (קבלה, إيصال), BILL (חשבונית עסקה, proforma: a request to pay, not proof of payment), TAX_INVOICE (חשבונית מס), TAX_INVOICE_RECEIPT (חשבונית מס קבלה), CARD_SLIP (a card terminal's slip), CREDIT_NOTE (חשבונית זיכוי, إشعار دائن, credit note: a supplier's credit, never a purchase). Omit if the title does not say." },
     categoryId: { type: 'string', description: 'The id of the best matching category from the list given, if one clearly fits. Omit otherwise.' },
     confidence: {
@@ -115,9 +113,6 @@ export function parseRecordReceipt(raw: unknown, ctx: AiParseContext): AiRead | 
   // MUT-1059: a time only beside a date that was read, and the document's own number.
   fields.time = fields.date ? sure('time', pick(TIME, input.time)) : undefined;
   fields.documentNumber = sure('documentNumber', pick(DOCUMENT_NUMBER, input.documentNumber));
-  // MUT-2764: the numbers that tell one payment from another.
-  fields.orderNumber = sure('orderNumber', pick(DOCUMENT_NUMBER, input.orderNumber));
-  fields.paymentNumber = sure('paymentNumber', pick(DOCUMENT_NUMBER, input.paymentNumber));
   // MUT-1421: the same closed set as the OCR reader's title reading.
   fields.documentKind = sure('documentKind', pick(KIND, input.documentKind));
 
