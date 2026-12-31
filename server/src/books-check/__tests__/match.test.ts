@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dataFingerprint } from '../fingerprint.js';
-import { isTypingSlip, normalizeDocumentNumber, notesAmounts, transpositions } from '../match.js';
+import { normalizeDocumentNumber } from '../../expenses/identifiers.js';
+import { isTypingSlip, notesAmounts, transpositions } from '../match.js';
 
 describe('MUT-1060 matching helpers', () => {
   it('reads original amounts written in notes, either order, symbols or codes', () => {

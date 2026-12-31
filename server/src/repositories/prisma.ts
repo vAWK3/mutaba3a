@@ -15,6 +15,8 @@ import { prismaBusinessTeams } from './prisma-business-teams.js';
 import { confirmedAtCreation } from '../billing-details/records.js';
 import { lockBillingCountryTx, prismaBillingDetails } from './prisma-billing-details.js';
 import { prismaBusinessSetup } from './prisma-business-setup.js';
+import { carriesNumber } from '../expenses/identifiers.js';
+import type { ExpensePaperRead } from './ports.js';
 import type { BarmajiyatIdentityRecord, BarmajiyatIdentityRepository, IdentityProof, PendingIdentityLink } from './ports.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, periodLockApplies, watermarkAfterReopen } from '../close/period.js';
 import type { StatementScheduleReadRecord, ContactImportRepository } from './ports.js';
@@ -108,6 +110,7 @@ import { CLAIM_CODE_MAX_ATTEMPTS } from '../auth/claim-code.js';
 import { prismaRecordsExport } from './prisma-records-export.js';
 import { prismaScans, RESCAN_AFTER_COPY } from './prisma-scans.js';
 import { prismaBusinessPapers } from './prisma-business-papers.js';
+import { oweErasures, prismaPaperCopies } from './prisma-paper-copies.js';
 import { prismaDocumentRequests } from './prisma-document-requests.js';
 import { prismaDocumentRequestBatches } from './prisma-document-request-batches.js';
 import { prismaRepeatSchedules, recordRepeatIssueTx } from './prisma-repeat.js';
@@ -418,6 +421,8 @@ import type {
   ReceiptThumbnailStatus,
   ReceiptSuggestion,
   ExpenseRecord,
+  VendorAliasRecord,
+  VendorAliasRepository,
   VendorFiling,
   ExpenseRepository,
   NeedsReceiptFilter,
@@ -6778,6 +6783,32 @@ export class PrismaLedgerStore implements LedgerStore {
       for (const r of rows) for (const n of r.vendorRef?.names ?? []) pairs.set(`${r.organizationId}:${n.nameKey}`, { profileId: r.organizationId, vendorKey: n.nameKey });
       return [...pairs.values()];
     },
+    vendorChargesBy: async ({ userId, profileIds, since, limit }) => {
+      if (profileIds.length === 0) return [];
+      const rows = await this.prisma.expense.findMany({
+        where: { organizationId: { in: [...profileIds] }, createdByUserId: userId, deletedAt: null, occurredOn: { gte: since } },
+        orderBy: [{ occurredOn: 'desc' }, { id: 'asc' }],
+        take: limit,
+        select: { organizationId: true, vendor: true, occurredOn: true, amountMinor: true, currency: true, categoryId: true, vendorRef: { select: { canonicalName: true } }, paymentAccount: { select: { kind: true, tail: true } } },
+      });
+      return rows.map((r) => ({
+        profileId: r.organizationId, vendor: r.vendor, canonicalName: r.vendorRef?.canonicalName ?? null, occurredOn: r.occurredOn as IsoDate, amountMinor: r.amountMinor,
+        currency: r.currency, categoryId: r.categoryId, cardTail: r.paymentAccount?.kind === 'CARD' ? r.paymentAccount.tail : null,
+      }));
+    },
+  };
+
+  // MUT-2768: raw SQL, keyed by the person.
+  readonly vendorAliases: VendorAliasRepository = {
+    listOf: async (userId) =>
+      this.prisma.$queryRaw<VendorAliasRecord[]>`SELECT "aliasKey", "vendorKey", "vendorName" FROM "person_vendor_aliases" WHERE "userId" = ${userId}::uuid ORDER BY "aliasKey"`,
+    learn: async (userId, { aliasKey, vendorKey, vendorName }, at) => {
+      await this.prisma.$transaction([
+        this.prisma.$executeRaw`UPDATE "person_vendor_aliases" SET "vendorKey" = ${vendorKey}, "vendorName" = ${vendorName}, "updatedAt" = ${at} WHERE "userId" = ${userId}::uuid AND "vendorKey" = ${aliasKey}`,
+        this.prisma.$executeRaw`INSERT INTO "person_vendor_aliases" ("userId", "aliasKey", "vendorKey", "vendorName", "updatedAt") VALUES (${userId}::uuid, ${aliasKey}, ${vendorKey}, ${vendorName}, ${at})
+          ON CONFLICT ("userId", "aliasKey") DO UPDATE SET "vendorKey" = EXCLUDED."vendorKey", "vendorName" = EXCLUDED."vendorName", "updatedAt" = EXCLUDED."updatedAt"`,
+      ]);
+    },
   };
 
   // ---- MUT-308 (ADR-360): vendor bills, bill payments and allocations -------------------------------------------
@@ -8085,6 +8116,32 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       return pickFirstReceipts(rows.flatMap((r) => (r.expenseId ? [{ id: r.id, expenseId: r.expenseId, documentKind: r.documentKind as ReceiptDocumentKind | null }] : [])));
     },
+    papersOnExpenses: async (organizationIds, expenseIds) => {
+      if (organizationIds.length === 0 || expenseIds.length === 0) return [];
+      const rows = await this.prisma.expenseReceipt.findMany({
+        where: { organizationId: { in: [...organizationIds] }, expenseId: { in: [...expenseIds] }, status: 'READY', deletedAt: null, expense: { is: { deletedAt: null } } },
+        select: { organizationId: true, expenseId: true, documentKind: true, suggested: true, readIdentifiers: true },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      });
+      return rows.map(toExpensePaperRead);
+    },
+    papersCarrying: async (organizationIds, keys) => {
+      // The database narrows by the digits (Arabic and full-width ones read as 0-9); `carriesNumber` decides. No index
+      // of its own: it reads the receipts of these profiles, by (organizationId, …).
+      const patterns = keys.map((k) => k.replace(/\D/g, '')).filter(Boolean).map((digits) => `%${digits}`);
+      if (organizationIds.length === 0 || patterns.length === 0) return [];
+      const rows = await this.prisma.$queryRaw<PaperRow[]>`
+        SELECT r."organizationId", r."expenseId", r."documentKind", r."suggested", r."readIdentifiers"
+        FROM "expense_receipts" r JOIN "expenses" e ON e."id" = r."expenseId" AND e."deletedAt" IS NULL
+        WHERE r."organizationId" = ANY(${[...organizationIds]}::uuid[]) AND r."status" = 'READY' AND r."deletedAt" IS NULL
+          AND EXISTS (
+            SELECT 1 FROM unnest(ARRAY[r."suggested"->'documentNumber'->>'value', r."suggested"->'referencedNumber'->>'value', r."suggested"->'orderNumber'->>'value', r."suggested"->'paymentNumber'->>'value']) AS n(value)
+            WHERE regexp_replace(translate(n.value, '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹０１２３４５６７８９', '012345678901234567890123456789'), '[^0-9]', '', 'g') LIKE ANY(${patterns}::text[])
+          )
+        ORDER BY r."createdAt" DESC, r."id"`;
+      const wanted = new Set(keys);
+      return rows.map(toExpensePaperRead).filter((p) => carriesNumber(p.suggested, wanted));
+    },
     countReadyByExpenseIds: async (organizationIds, expenseIds) => {
       if (expenseIds.length === 0) return new Map();
       const groups = await this.prisma.expenseReceipt.groupBy({
@@ -8378,6 +8435,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly payrollHours = prismaPayrollHours(() => this.prisma);
   /** MUT-2012: business papers and their links. */
   readonly businessPapers = prismaBusinessPapers(() => this.prisma);
+  readonly paperCopies = prismaPaperCopies(() => this.prisma, auditRows);
   /** MUT-2398: document requests through Makhzan. */
   readonly documentRequests = prismaDocumentRequests(() => this.prisma);
   readonly documentRequestBatches = prismaDocumentRequestBatches(() => this.prisma);
@@ -9332,6 +9390,7 @@ export class PrismaLedgerStore implements LedgerStore {
         await tx.auditEvent.deleteMany({ where: { action: 'user.terms_accepted', actorId: userId } });
         const deleted = decision.deleteProfileIds;
         if (deleted.length > 0) {
+          await oweErasures(tx, deleted, at);
           // MUT-1738: the used step-up token ids of the profiles' integrations have no foreign key, so they go by their integration, before it.
           await tx.$executeRaw`DELETE FROM "step_up_jtis" WHERE "integrationId" IN (SELECT id FROM "integrations" WHERE "organizationId" = ANY(${deleted}::uuid[]))`;
           for (const table of PURGE_PROFILE_TABLES) await tx.$executeRawUnsafe(`DELETE FROM "${table}" WHERE "organizationId" = ANY($1::uuid[])`, deleted);
@@ -10452,6 +10511,12 @@ export function toExpenseReceipt(row: Prisma.ExpenseReceiptGetPayload<object>): 
     readIdentifiers: row.readIdentifiers as unknown as ReadIdentifiers | null,
     aiRecheck: row.aiRecheck as unknown as AiRecheck | null,
   };
+}
+
+type PaperRow = { organizationId: string; expenseId: string | null; documentKind: string | null; suggested: unknown; readIdentifiers: unknown };
+
+function toExpensePaperRead(row: PaperRow): ExpensePaperRead {
+  return { organizationId: row.organizationId, expenseId: row.expenseId!, documentKind: row.documentKind as ReceiptDocumentKind | null, suggested: (row.suggested ?? null) as ReceiptSuggestion | null, buyer: (row.readIdentifiers as ReadIdentifiers | null)?.buyer ?? [] };
 }
 
 function toExpenseReceiptOrNull(row: Prisma.ExpenseReceiptGetPayload<object> | null): ExpenseReceiptRecord | null {

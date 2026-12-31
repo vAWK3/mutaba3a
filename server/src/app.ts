@@ -331,9 +331,11 @@ import { businessSummaryRoutes } from './routes/business-summary.js';
 import { makhzanDocumentTypes, type DocumentTypeLibrary } from './business-papers/type-library.js';
 import { DocumentRequests } from './document-requests/service.js';
 import type { MakhzanClient } from './makhzan/client.js';
+import type { PaperCopies } from './makhzan/paper-copies.js';
 import { DOCUMENT_REQUEST_ENDPOINTS, documentRequestRoutes } from './routes/document-requests.js';
 import { DOCUMENT_REQUEST_BATCH_ENDPOINTS, documentRequestBatchRoutes } from './routes/document-request-batches.js';
 import { BATCH_JOB, batchHandler } from './document-requests/batch-job.js';
+import { makhzanPaperRoutes } from './routes/makhzan-papers.js';
 import { MAKHZAN_WEBHOOK_POLICY, makhzanWebhookRoutes } from './routes/makhzan-webhook.js';
 import { businessPaperLinkRoutes } from './routes/business-paper-links.js';
 import { loggedBusinessPaperEvents, PAPER_LINK_VIEWS_PER_MINUTE } from './business-papers/papers.js';
@@ -890,8 +892,8 @@ export interface AppDependencies {
   businessPapers?: boolean;
   /** MUT-2400: Makhzan's list of custom document types. Absent = no custom types are offered. */
   documentTypes?: DocumentTypeLibrary;
-  /** MUT-2398 (ADR-774): Makhzan's API and the secret its webhooks are signed with (MAKHZAN_URL, MAKHZAN_SERVICE_KEY, MAKHZAN_WEBHOOK_SECRET). Absent: the document request routes answer 404 and the webhook 503. */
-  makhzan?: { client: MakhzanClient; webhookSecret: string } | null;
+  /** MUT-2398 (ADR-774): Makhzan's API and the secret its webhooks are signed with (MAKHZAN_URL, MAKHZAN_SERVICE_KEY, MAKHZAN_WEBHOOK_SECRET). Absent: the document request routes answer 404 and the webhook 503. `papers`: MUT-2496's copies of business papers; absent, their job answers 404. */
+  makhzan?: { client: MakhzanClient; webhookSecret: string; papers?: PaperCopies } | null;
   /** Per-IP budget for failed Makhzan webhook signatures. Defaults to MAKHZAN_WEBHOOK_POLICY. */
   makhzanWebhookIpLimiter?: RateLimiter;
   /** MUT-2010 (QUOTE_ACCEPT): a customer accepts a quote on its public link (the quote link routes, `acceptance` on quotes); needs QUOTES on. Absent = off. */
@@ -1173,7 +1175,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.683.0-mut2813';
+export const API_VERSION = '1.687.0-mut2768';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -2623,6 +2625,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
       logger: deps.logger,
     }),
   );
+  app.route('/', makhzanPaperRoutes(deps.makhzan?.papers && deps.attachments ? { store: deps.store, papers: deps.makhzan.papers, requests: deps.makhzan.client, storage: deps.attachments, logger: deps.logger, now } : null));
   // MUT-1436: the SMS provider's delivery receipts, on the unguarded store like the mail webhook.
   app.route('/', smsDlrRoutes({ dlr: deps.smsDlr ?? null, store: deps.store, logger: deps.logger }));
   if (deps.devOutbox) app.route('/', devOutboxRoutes(deps.devOutbox));

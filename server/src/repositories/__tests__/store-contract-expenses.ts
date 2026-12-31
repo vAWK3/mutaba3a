@@ -329,6 +329,31 @@ export function describeLedgerStoreExpensesContract(name: string, makeStore: () 
       expect(removed!.removedReceipts.map((r) => r.id).sort()).toEqual([kept.id, half.id].sort());
       expect(await store.expenseReceipts.getById(w.a.id, kept.id)).toBeNull();
     });
+    it('MUT-2764: reads the numbers on expenses’ papers, by number or by expense, only in the profiles asked', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const mine = await store.expenses.create(w.expense(), at(0));
+      const theirs = await store.expenses.create({ ...w.expense(), organizationId: w.b.id }, at(0));
+      const paper = async (organizationId: string, expenseId: string, suggested: Record<string, unknown>, minute: number) => {
+        const r = await store.expenseReceipts.create({ organizationId, expenseId, filename: 'r.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2026-10-11', uploadedByUserId: w.user.id, requestId: 'req', suggested: { readerVersion: 't', ...suggested } }, at(minute));
+        await store.expenseReceipts.complete(organizationId, r.id, at(minute));
+        return r;
+      };
+      const field = (value: string) => ({ value, source: 'ocr', confidence: 0.9 });
+      await paper(w.a.id, mine.id, { documentNumber: field('INV-2026/0042'), paymentNumber: field('٨٨٠٠١٤') }, 1);
+      await paper(w.b.id, theirs.id, { orderNumber: field('2026-0042') }, 2);
+      const gone = await paper(w.a.id, mine.id, { documentNumber: field('99999') }, 3);
+      await store.expenseReceipts.softDelete(w.a.id, gone.id, at(4));
+
+      const ids = async (orgs: string[], keys: string[]) => (await store.expenseReceipts.papersCarrying(orgs, keys)).map((p) => p.expenseId);
+      expect(await ids([w.a.id], ['20260042'])).toEqual([mine.id]);
+      expect(await ids([w.a.id, w.b.id], ['20260042'])).toEqual([theirs.id, mine.id]);
+      expect(await ids([w.a.id], ['880014'])).toEqual([mine.id]);
+      expect(await ids([w.a.id], ['99999'])).toEqual([]);
+      expect(await ids([w.a.id], ['0042'])).toEqual([]);
+      expect(await ids([], ['20260042'])).toEqual([]);
+      expect((await store.expenseReceipts.papersOnExpenses([w.a.id], [mine.id, theirs.id])).map((p) => [p.expenseId, p.suggested?.documentNumber?.value])).toEqual([[mine.id, 'INV-2026/0042']]);
+    });
     it('MUT-437: filters by exact amount, so a look-alike read returns same-currency, same-amount rows only', async () => {
       const store = await makeStore();
       const w = await world(store);
@@ -429,6 +454,28 @@ export function describeLedgerStoreExpensesContract(name: string, makeStore: () 
       const found = await store.expenses.vendorFilingsBy({ userId: w.user.id, profileIds: [w.a.id, w.b.id], vendorKeys: [key, 'old vendor'], since: '2025-01-01' });
       expect(found).toEqual([{ profileId: w.a.id, vendorKey: key }]);
       expect(await store.expenses.vendorFilingsBy({ userId: w.user.id, profileIds: [], vendorKeys: [key], since: '2025-01-01' })).toEqual([]);
+    });
+
+    it('MUT-2768: reads back a person’s own charges only, and keeps each person’s vendor names apart', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const { user: other } = await store.users.create({ email: `c-${unique()}@firm.ps`, displayName: 'Co', passwordHash: 'x', locale: 'en', organizationId: w.a.id, personal: { name: 'Personal', slug: `personal-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(0) });
+      await store.expenses.create(w.expense({ organizationId: w.a.id, vendor: 'ACME 1', occurredOn: '2026-05-01' }), at(1));
+      await store.expenses.create(w.expense({ organizationId: w.b.id, vendor: 'ACME 2', occurredOn: '2026-06-01' }), at(2));
+      await store.expenses.create(w.expense({ organizationId: w.a.id, vendor: 'Theirs', createdByUserId: other.id, occurredOn: '2026-06-01' }), at(3));
+      const read = (limit: number, profileIds = [w.a.id, w.b.id]) => store.expenses.vendorChargesBy({ userId: w.user.id, profileIds, since: '2025-01-01', limit });
+      expect((await read(10)).map((c) => [c.profileId, c.vendor])).toEqual([[w.b.id, 'ACME 2'], [w.a.id, 'ACME 1']]);
+      expect(await read(1)).toHaveLength(1);
+      expect(await read(10, [w.a.id])).toHaveLength(1);
+      expect(await read(10, [])).toEqual([]);
+
+      await store.vendorAliases.learn(w.user.id, { aliasKey: 'msoft', vendorKey: 'my cloud', vendorName: 'My Cloud' }, at(4));
+      await store.vendorAliases.learn(other.id, { aliasKey: 'msoft', vendorKey: 'their cloud', vendorName: 'Their Cloud' }, at(5));
+      expect(await store.vendorAliases.listOf(w.user.id)).toEqual([{ aliasKey: 'msoft', vendorKey: 'my cloud', vendorName: 'My Cloud' }]);
+      // A rename of the vendor moves what pointed at it.
+      await store.vendorAliases.learn(w.user.id, { aliasKey: 'my cloud', vendorKey: 'cloudly', vendorName: 'Cloudly' }, at(6));
+      expect((await store.vendorAliases.listOf(w.user.id)).map((a) => a.vendorName)).toEqual(['Cloudly', 'Cloudly']);
+      expect((await store.vendorAliases.listOf(other.id)).map((a) => a.vendorName)).toEqual(['Their Cloud']);
     });
   });
 }

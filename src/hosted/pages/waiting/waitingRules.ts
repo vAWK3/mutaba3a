@@ -37,7 +37,8 @@ export type Door = { at: 'here' } | { at: 'overlay'; search: Record<string, stri
 /** Drawn as its own part of the page (To review's rows, the approval queue, the period card), so its row under All opens the filter on it. */
 export const OWN_PART: ReadonlySet<WaitingSource> = new Set(['review', 'invoice_copy', 'expense_approval', 'vat_period', 'period_request']);
 
-export function doorOf(source: WaitingSource, item: WaitingItem, profileId: string): Door {
+/** `books` (MUT-2817): the profile has the months, so a month still open is opened on its own page. */
+export function doorOf(source: WaitingSource, item: WaitingItem, profileId: string, books = false): Door {
   const base = `/p/${profileId}`;
   const params = item.opens.params ?? {};
   switch (source) {
@@ -60,7 +61,9 @@ export function doorOf(source: WaitingSource, item: WaitingItem, profileId: stri
       // An expense takes its receipt in its own drawer; money in takes its invoice on Needs receipt
       return item.opens.kind === 'EXPENSE' ? { at: 'here' } : { at: 'page', to: `${base}/expenses/needs-receipt` };
     case 'month_not_closed':
-      return { at: 'page', to: `${base}/firm/close` };
+      return { at: 'page', to: books ? `${base}/books/${item.opens.id}` : `${base}/firm/close` };
+    case 'statements':
+      return { at: 'page', to: `${base}/expenses/statements/${item.opens.id.replace(/^statement:/, '')}` };
     case 'conversation':
       return { at: 'overlay', search: { thread: item.opens.id } };
     case 'inquiry':

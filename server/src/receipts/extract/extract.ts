@@ -5,7 +5,7 @@ import { exponentOf, inferFromDecimals, readCurrency, readUnsupportedCurrency } 
 import { dateWindow, readDate } from './dates.js';
 import { classifyDocumentKind } from './document-kind.js';
 import { readReferencedNumber } from './referenced-number.js';
-import { readDocumentNumber } from './docno.js';
+import { readDocumentNumber, readOrderNumber, readPaymentNumber } from './docno.js';
 import { readPayment } from './payment.js';
 import { readAllocationNumber, readEmail, readPhone, readRegistration, readVendor } from './fields.js';
 import { MONEY_GROUP } from './merge.js';
@@ -82,6 +82,9 @@ export function readReceipt(input: ExtractInput, options: ExtractOptions): Recei
   // MUT-1059: the time only beside a date that was read (a receipt printing only a date stays date-only), and the document's own number.
   const time = date ? readTime(rows, date.iso) : null;
   const documentNumber = readDocumentNumber(rows);
+  // MUT-2764: the order's and the payment's numbers, never the document's own.
+  const orderNumber = readOrderNumber(rows);
+  const paymentNumber = readPaymentNumber(rows);
   // MUT-1421: what kind of document it is, from its title.
   const documentKind = classifyDocumentKind(rows);
   // MUT-1799: a credit note also says which invoice it corrects (a match aid only).
@@ -106,6 +109,8 @@ export function readReceipt(input: ExtractInput, options: ExtractOptions): Recei
     time: time ? field(time.value, time.rule, time.conf) : undefined,
     documentNumber: documentNumber ? field(documentNumber.value, documentNumber.rule, documentNumber.conf) : undefined,
     referencedNumber: referenced ? field(referenced.value, referenced.rule, referenced.conf) : undefined,
+    orderNumber: orderNumber ? field(orderNumber.value, orderNumber.rule, orderNumber.conf) : undefined,
+    paymentNumber: paymentNumber ? field(paymentNumber.value, paymentNumber.rule, paymentNumber.conf) : undefined,
     paidWith: payment.method ? field(payment.method.value, payment.method.rule, payment.method.conf) : undefined,
     cardTail: payment.cardTail ? field(payment.cardTail.value, payment.cardTail.rule, payment.cardTail.conf) : undefined,
     paymentDate: payment.date ? field(payment.date.value, payment.date.rule, payment.date.conf) : undefined,

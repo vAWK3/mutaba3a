@@ -23,10 +23,12 @@ import { BillsDueGroup } from './BillsDueGroup';
 import { ReviewGroup } from './ReviewGroup';
 import { ToApproveGroup } from './ToApproveGroup';
 import { BooksCheckGroup } from './BooksCheckGroup';
+import { BooksMonthGroup } from './BooksMonthGroup';
 import { NotClosedGroup } from './NotClosedGroup';
 import { NoTaxIdGroup } from './NoTaxIdGroup';
 import { useFilingLate, useWaiting } from './useWaiting';
 import { OVERDUE_SHOWN, overdueClients } from '../../data/homeTodo';
+import { YourAccountant } from './YourAccountant';
 
 /**
  * Home's Receipts & to-dos (MUT-657, "Two lanes"): an Add lane beside a Waiting lane, Add first in reading order and
@@ -42,6 +44,7 @@ export function HomeTodo({ profile, onAddIncome, heading }: { profile: HostedPro
         <AddLane profile={profile} availability={availability} onAddIncome={onAddIncome} statements={statements} />
         <WaitingLane profile={profile} availability={availability} toReview={toReview ?? 0} />
       </div>
+      <YourAccountant profile={profile} />
     </>
   );
 }
@@ -93,6 +96,7 @@ function WaitingLane({ profile, availability, toReview }: { profile: HostedProfi
       <>
         {filingLate && filing}
         {w.toApprove > 0 && <ToApproveGroup profileId={profile.id} count={w.toApprove} />}
+        {w.booksMonth && <BooksMonthGroup profileId={profile.id} {...w.booksMonth} />}
         {w.notClosed && <NotClosedGroup profileId={profile.id} month={w.notClosed} />}
         {w.reviewCounts && w.reviewCount > 0 && <ReviewGroup profileId={profile.id} counts={w.reviewCounts} />}
         {w.reviewing > 0 && <ToReviewGroup profileId={profile.id} count={w.reviewing} />}

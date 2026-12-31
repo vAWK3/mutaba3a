@@ -19,6 +19,11 @@ export class MemoryDocumentRequests implements DocumentRequestRepository {
     private readonly papers: MemoryBusinessPapers,
   ) {}
 
+  /** MUT-2496: what these businesses asked for at Makhzan, read before the account purge drops them. */
+  atMakhzanOf(ids: ReadonlySet<string>): Array<{ askingOrganizationId: string; makhzanId: string }> {
+    return [...this.#requests.values()].flatMap((r) => (r.makhzanId !== null && ids.has(r.askingOrganizationId) ? [{ askingOrganizationId: r.askingOrganizationId, makhzanId: r.makhzanId }] : []));
+  }
+
   /** The profile and account purges. */
   dropOrganizations(ids: ReadonlySet<string>): void {
     for (const [id, r] of this.#requests) if (ids.has(r.organizationId)) this.#drop(id);

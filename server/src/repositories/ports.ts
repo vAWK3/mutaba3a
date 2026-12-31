@@ -1,6 +1,7 @@
 import type { CopyKind } from '../issuing/copies.js';
 import type { ClearanceToWrite } from '../issuing/clearance.js';
 import type { Contacts, ContactsPatch } from '../issuing/held-contacts.js';
+import type { PaperCopyRepository } from '../business-papers/copies.js';
 import type { DocumentRequestRepository } from '../document-requests/records.js';
 import type { OrganizationRulesFacts } from '../jurisdictions/organization.js';
 import type { DocumentRequestBatchRepository } from '../document-requests/batches.js';
@@ -4601,6 +4602,8 @@ export interface LedgerStore {
   search: SearchRepository;
   /** MUT-2012: standard business papers, their versions and share links. Owner routes from a session, accountants read; the public page and the sweep on the base store. */
   businessPapers: BusinessPaperRepository;
+  /** MUT-2496 (ADR-822): what is owed to Makhzan of the business papers. Only beneath the guard: the papers write it themselves; the job, the operator and the script read it. */
+  paperCopies: PaperCopyRepository;
   /** MUT-2398: documents an office asked its client for through Makhzan, their files and Makhzan's webhooks. Only beneath the guard: the routes check the grant. */
   documentRequests: DocumentRequestRepository;
   /** MUT-2689: an office's saved document lists, and one ask sent to many clients. */
@@ -4665,6 +4668,8 @@ export interface LedgerStore {
   /** MUT-1800 (ADR-529): supplier credits and their applications to bills and expenses. */
   supplierCredits: SupplierCreditRepository;
   /** MUT-791: bank and card statements read into transactions; the person's own (sessionOnly), the read job unguarded. */
+  /** MUT-2768: a person's own names for vendors. */
+  readonly vendorAliases: VendorAliasRepository;
   bankStatementReads: BankStatementReadRepository;
   /** MUT-2009: uploads of customers or suppliers from a CSV or Excel file (contact-import/). */
   contactImports: ContactImportRepository;
@@ -7403,6 +7408,35 @@ export interface VendorFiling {
   vendorKey: string;
 }
 
+/** MUT-2768: one expense this person added, as the profile rules read it. */
+export interface VendorChargeRecord {
+  profileId: string;
+  /** The expense's vendor text. */
+  vendor: string | null;
+  /** The linked vendor's name. */
+  canonicalName: string | null;
+  occurredOn: IsoDate;
+  amountMinor: bigint;
+  currency: string;
+  categoryId: string | null;
+  /** The last four digits of the card that paid it. */
+  cardTail: string | null;
+}
+
+/** MUT-2768: what one person calls the vendor a bank's text names. */
+export interface VendorAliasRecord {
+  aliasKey: string;
+  vendorKey: string;
+  vendorName: string;
+}
+
+export interface VendorAliasRepository {
+  /** This person's alone. */
+  listOf(userId: string): Promise<VendorAliasRecord[]>;
+  /** Replaces what the same key held, and moves the keys that pointed at it to the new vendor. */
+  learn(userId: string, alias: VendorAliasRecord, at: Date): Promise<void>;
+}
+
 export type WaiveReceiptsResult = { kind: 'done'; ids: string[] } | { kind: 'not_found'; id: string } | { kind: 'not_listed'; id: string };
 
 export interface ExpenseRepository {
@@ -7445,6 +7479,8 @@ export interface ExpenseRepository {
    * Only that person's own filings: another co-owner's expenses never count. No rows, no amounts.
    */
   vendorFilingsBy(params: { userId: string; profileIds: readonly string[]; vendorKeys: readonly string[]; since: IsoDate }): Promise<VendorFiling[]>;
+  /** MUT-2768: the expenses this person added in `profileIds` since `since`, newest first, at most `limit`. */
+  vendorChargesBy(params: { userId: string; profileIds: readonly string[]; since: IsoDate; limit: number }): Promise<VendorChargeRecord[]>;
   /**
    * MUT-589 (ADR-255): re-home a live expense and every receipt on it to `targetOrganizationId`, in one transaction.
    * Locks the expense, then its receipts (the order a delete and a completion take). Refuses, writing nothing, when the
@@ -8191,6 +8227,10 @@ export interface ReceiptSuggestion {
   time?: SuggestedField<string> | undefined;
   /** MUT-1059: the receipt's or invoice's own number as printed. */
   documentNumber?: SuggestedField<string> | undefined;
+  /** MUT-2764: the order's number where the document prints one, apart from its own. */
+  orderNumber?: SuggestedField<string> | undefined;
+  /** MUT-2764: the payment's confirmation, reference or transaction number. */
+  paymentNumber?: SuggestedField<string> | undefined;
   /** MUT-1421: what kind of document it is (a `ReceiptDocumentKind`); only a confident reading is kept, never OTHER. */
   documentKind?: SuggestedField<Exclude<ReceiptDocumentKind, 'OTHER'>> | undefined;
   /** MUT-1799: on a credit note, the number of the invoice it corrects as printed («בגין חשבונית מס' 12345»); used only to suggest a match. */
@@ -8598,7 +8638,21 @@ export interface BellReceipt {
   unknownAt: Date | null;
 }
 
+/** MUT-2764: the reading of one live READY receipt that sits on a live expense. */
+export interface ExpensePaperRead {
+  organizationId: string;
+  expenseId: string;
+  documentKind: ReceiptDocumentKind | null;
+  suggested: ReceiptSuggestion | null;
+  /** MUT-2768: the buyer's numbers read on it (`ReadIdentifiers.buyer`). Server-only. */
+  buyer: readonly string[];
+}
+
 export interface ExpenseReceiptRepository {
+  /** MUT-2764: what was read on the papers of these expenses, in these profiles only. */
+  papersOnExpenses(organizationIds: readonly string[], expenseIds: readonly string[]): Promise<ExpensePaperRead[]>;
+  /** MUT-2764: the papers on expenses that carry one of `keys` (`numberKeys`), in these profiles only, newest first. */
+  papersCarrying(organizationIds: readonly string[], keys: readonly string[]): Promise<ExpensePaperRead[]>;
   /** Created with a placeholder key; the caller derives the real key from the id and `setKey`s it (as M6). */
   create(input: CreateExpenseReceiptInput, at: Date): Promise<ExpenseReceiptRecord>;
   setKey(organizationId: string, id: string, storageKey: string): Promise<ExpenseReceiptRecord | null>;
@@ -12019,6 +12073,8 @@ export interface BooksCheckSiblingFilter {
   hashes: readonly string[];
   /** Minor units; the engine narrows to (currency, amount) itself. */
   amounts: readonly bigint[];
+  /** MUT-2764: expenses to read whatever their amount (their papers carry one of the profile's numbers), same window. */
+  expenseIds?: readonly string[];
   bounds: Pick<BooksCheckSnapshotBounds, 'expensesFrom' | 'receiptsCreatedSince'>;
 }
 

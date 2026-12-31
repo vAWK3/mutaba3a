@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Prisma, type Attachment, type DocumentRequest, type DocumentRequestFile, type MakhzanEvent, type PrismaClient } from '@prisma/client';
 import { EMPTY_SNAPSHOT, isHeld, isOpen, mayRemindInApp, remindedInApp, snapshotAfter, type DocumentRequestRecord, type DocumentRequestRepository, type MakhzanEventRecord, type RequestCounts, type RequestFileRecord, type RequestFileState, type RequestSnapshot, type RequestStatus } from '../document-requests/records.js';
 import { toPaper } from './prisma-business-papers.js';
+import { papersChanged } from './prisma-paper-copies.js';
 import type { AttachmentRecord } from './ports.js';
 
 const FILE_KIND = 'REQUESTED_DOCUMENT' as const;
@@ -163,6 +164,7 @@ export function prismaDocumentRequests(db: () => PrismaClient): DocumentRequestR
           const { generation, ...file } = input.file;
           await tx.attachment.create({ data: { ...file, organizationId, kind: 'BUSINESS_PAPER', status: 'READY', objectGeneration: generation, requestId: input.requestId, createdAt: at, completedAt: at } });
           const row = await tx.businessPaper.create({ data: { id: input.paperId, organizationId, kind, attachmentId: file.id, issuedOn: null, expiresOn: null, createdByUserId: input.userId, createdAt: at, updatedAt: at } });
+          await papersChanged(tx, [...(expectedPaperId === null ? [] : [expectedPaperId]), row.id], at);
           return { kind: 'added' as const, paper: toPaper(row), replaced: expectedPaperId !== null };
         });
       } catch (err) {

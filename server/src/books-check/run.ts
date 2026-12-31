@@ -30,7 +30,7 @@ export function newestRunView(run: BooksCheckRunRecord, now: Date): NewestRunVie
 
 export interface BooksCheckRunDeps {
   /** MUT-1364: `organizations` finds the person's other profiles for R8 (siblings.ts). */
-  store: Pick<LedgerStore, 'booksCheck' | 'expenses' | 'organizations' | 'expenseCategories'>;
+  store: Pick<LedgerStore, 'booksCheck' | 'expenseReceipts' | 'expenses' | 'organizations' | 'expenseCategories'>;
   /** MUT-1409: the tax identity states, when CLIENT_IDENTITY is on (R9 reads them); null = the rule is skipped. */
   taxIdentities?: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null;
   /** MUT-1422 (BOOKS_CHECK_PAID_WITH_SINCE): R10 looks at expenses entered on or after this day; absent or null = R10 is off. */

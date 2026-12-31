@@ -1,0 +1,300 @@
+[
+ {
+  "lang": "he",
+  "lines": [
+   "חנות הדוגמה בע\"מ",
+   "עוסק מורשה 514000001",
+   "חשבונית מס/קבלה 20458",
+   "סה\"כ לתשלום 118.00 ₪"
+  ],
+  "documentNumber": "20458"
+ },
+ {
+  "lang": "he",
+  "lines": [
+   "משרד ההדפסה",
+   "מס' קבלה: 4411",
+   "מס' אסמכתא: 0087231",
+   "סה\"כ 12.00 ₪"
+  ],
+  "documentNumber": "4411",
+  "paymentNumber": "0087231"
+ },
+ {
+  "lang": "he",
+  "lines": [
+   "אתר ההזמנות",
+   "מספר הזמנה: 77-31902",
+   "מספר חשבונית: 90112",
+   "סה\"כ 240.00"
+  ],
+  "documentNumber": "90112",
+  "orderNumber": "77-31902"
+ },
+ {
+  "lang": "he",
+  "lines": [
+   "אגף הגבייה",
+   "אישור תשלום",
+   "מספר אישור: 5523019",
+   "לקוח מס' 88120",
+   "12.00 ₪"
+  ],
+  "paymentNumber": "5523019"
+ },
+ {
+  "lang": "he",
+  "lines": [
+   "קופה 3",
+   "מסוף 0883412",
+   "4580 **** **** 1234",
+   "מספר עסקה 661204",
+   "45.90 ₪"
+  ],
+  "paymentNumber": "661204"
+ },
+ {
+  "lang": "he",
+  "lines": [
+   "חברת החשמל לדוגמה",
+   "מספר לקוח: 3301288",
+   "מספר מונה 5521004",
+   "לתשלום 310.00 ₪"
+  ]
+ },
+ {
+  "lang": "he",
+  "lines": [
+   "חשבונית מס",
+   "מספר",
+   "30117",
+   "תאריך 01/10/2026",
+   "סה\"כ 590.00"
+  ],
+  "documentNumber": "30117"
+ },
+ {
+  "lang": "he",
+  "lines": [
+   "קבלה",
+   "טלפון 04-6001234",
+   "תאריך 12/11/2026",
+   "סה\"כ 60 ₪"
+  ]
+ },
+ {
+  "lang": "he",
+  "lines": [
+   "חשבונית מס זיכוי 552",
+   "בגין חשבונית 4471",
+   "סה\"כ 118.00-"
+  ],
+  "documentNumber": "552"
+ },
+ {
+  "lang": "he",
+  "lines": [
+   "חשבונית מס קבלה מספר: INV-2026-0042",
+   "מספר הקצאה 123456789",
+   "1,170.00 ₪"
+  ],
+  "documentNumber": "INV-2026-0042"
+ },
+ {
+  "lang": "ar",
+  "lines": [
+   "محل المثال",
+   "فاتورة ضريبية رقم: 3017",
+   "المجموع 118.00 ₪"
+  ],
+  "documentNumber": "3017"
+ },
+ {
+  "lang": "ar",
+  "lines": [
+   "مكتبة النور",
+   "رقم الفاتورة: 5512",
+   "رقم العملية: 900812",
+   "المجموع 40.00"
+  ],
+  "documentNumber": "5512",
+  "paymentNumber": "900812"
+ },
+ {
+  "lang": "ar",
+  "lines": [
+   "متجر الكتروني",
+   "رقم الطلب: 88-12044",
+   "إيصال رقم 7719",
+   "99.00"
+  ],
+  "documentNumber": "7719",
+  "orderNumber": "88-12044"
+ },
+ {
+  "lang": "ar",
+  "lines": [
+   "وزارة المثال",
+   "إيصال دفع",
+   "رقم التأكيد: 4412009",
+   "رقم الهوية 000000018",
+   "12.00"
+  ],
+  "paymentNumber": "4412009"
+ },
+ {
+  "lang": "ar",
+  "lines": [
+   "شركة المياه",
+   "رقم الزبون: 77120",
+   "رقم العداد 33019",
+   "المبلغ 85.00"
+  ]
+ },
+ {
+  "lang": "ar",
+  "lines": [
+   "إيصال",
+   "رقم الإيصال: ٦٦١٢",
+   "المجموع ٤٥٫٠٠"
+  ],
+  "documentNumber": "6612"
+ },
+ {
+  "lang": "ar",
+  "lines": [
+   "تحويل بنكي",
+   "رقم الحوالة: 120993",
+   "المبلغ 500.00"
+  ],
+  "paymentNumber": "120993"
+ },
+ {
+  "lang": "ar",
+  "lines": [
+   "فاتورة",
+   "هاتف 04-6001234",
+   "التاريخ 12/11/2026",
+   "60.00"
+  ]
+ },
+ {
+  "lang": "ar",
+  "lines": [
+   "إشعار دائن رقم 91",
+   "عن فاتورة 3017",
+   "118.00"
+  ],
+  "documentNumber": "91"
+ },
+ {
+  "lang": "ar",
+  "lines": [
+   "مخبز المثال",
+   "الفاتورة",
+   "رقم",
+   "20881",
+   "35.00"
+  ],
+  "documentNumber": "20881"
+ },
+ {
+  "lang": "en",
+  "lines": [
+   "Static Sites Inc.",
+   "Invoice number INV-47820",
+   "Amount due $20.00"
+  ],
+  "documentNumber": "INV-47820"
+ },
+ {
+  "lang": "en",
+  "lines": [
+   "Receipt",
+   "Receipt No. UESWCH-00020",
+   "Invoice number 47820",
+   "Paid $20.00"
+  ],
+  "documentNumber": "UESWCH-00020"
+ },
+ {
+  "lang": "en",
+  "lines": [
+   "Example Market",
+   "Order #112-99887",
+   "Invoice #9001",
+   "Total 54.00"
+  ],
+  "documentNumber": "9001",
+  "orderNumber": "112-99887"
+ },
+ {
+  "lang": "en",
+  "lines": [
+   "Example Hosting",
+   "Invoice 33012",
+   "Transaction ID: 8AB92231XY",
+   "Total 12.00 USD"
+  ],
+  "documentNumber": "33012",
+  "paymentNumber": "8AB92231XY"
+ },
+ {
+  "lang": "en",
+  "lines": [
+   "City Parking",
+   "Confirmation number",
+   "664120",
+   "Card **** 4242",
+   "8.00"
+  ],
+  "paymentNumber": "664120"
+ },
+ {
+  "lang": "en",
+  "lines": [
+   "Power Co",
+   "Account number 55-120394",
+   "Meter 882210",
+   "Amount 210.00"
+  ]
+ },
+ {
+  "lang": "en",
+  "lines": [
+   "Cafe",
+   "Receipt",
+   "Table 12",
+   "VAT reg no 514000001",
+   "Total 38.00"
+  ]
+ },
+ {
+  "lang": "en",
+  "lines": [
+   "Credit note CN-204",
+   "Refers to invoice 47820",
+   "-20.00"
+  ],
+  "documentNumber": "CN-204"
+ },
+ {
+  "lang": "en",
+  "lines": [
+   "Booking confirmation",
+   "Booking reference: QX7K21",
+   "Total 420.00 EUR"
+  ],
+  "orderNumber": "QX7K21"
+ },
+ {
+  "lang": "en",
+  "lines": [
+   "Tax Invoice",
+   "No. 2026/118",
+   "Date 2026-10-02",
+   "Total 1,200.00"
+  ],
+  "documentNumber": "2026/118"
+ }
+]

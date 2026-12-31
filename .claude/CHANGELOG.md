@@ -7,6 +7,31 @@
 - Rollback: an older revision doesn't find keys stored by this one, so move all traffic at once.
 - No migration, no switch. Files: server/src/{idempotency,auth/{middleware,store-guard},books-check/{apply,payment-pairs},payments/{correct,document-guard},repositories/{ports,prisma,memory},routes/{payments,income,cheques,bills,receivables,documents-due,customers,projects,import},malafat/two-way}.ts; tests beside each.
 
+## 2026-12-31 - A document's own numbers in Books check, first part (MUT-2764, ADR-824, contract 1.685.0-mut2764)
+
+- Order and payment confirmation numbers are read from printed text (he/ar/en) into the receipt's reading (`orderNumber`, `paymentNumber`); no migration.
+- Books check: two expenses whose documents carry one number are raised whatever the amount, currency or date (`sameNumber`, `sameNumberKind`); numbers of one kind that differ are neither raised (R6) nor grouped (R2).
+- The Claude connector's look-alike search takes the numbers a document prints, looks them up whatever the amount or date in every profile the person can open (naming it), and says `relation: invoice_receipt` or `credit_note`. No migration.
+- A statement line that came with its receipt is matched by that receipt's numbers; a bank row's own reference is never one. Books check across profiles (R8) raises one number whatever the amount and date, and not two that differ.
+- Held back: the AI reader returning `orderNumber` and `paymentNumber`, until a measured run.
+- Bench: `server/scripts/bench-document-numbers.ts`, 30 invented he, ar and en samples: everything read was right; document numbers found 67% (he, en) and 80% (ar), order numbers in en 50%, the rest 100%.
+- A receipt that arrives (uploaded, shared or by email) and carries the number of a paper already on an expense is offered onto that expense, whatever the amount, currency or date (R2; suggested, never in Fix all, when the totals differ). A number the vendor prints on bills of different totals in one currency decides nothing. A credit note is never offered as another paper of a purchase. R2 and R6 say `relation: invoice_receipt` for an invoice and its receipt. Books check engine version 12.
+## 2027-01-01 - The vendor behind a card name, server and website (MUT-2768, ADR-825, contract 1.687.0-mut2768)
+- A statement row suggests the profile, with why, from the person's own history, the number in the bank's text, or the purchase already being in another profile (linked there by default, changeable before Confirm).
+- Category from the vendor's last charges in that profile; known billing names are saved as the vendor; typed names, links and renames are learned per person.
+- `suggest_profiles` uses the same rule (`reason`: also `monthly`, `card`, `same_number`).
+- Order: apply migration `20270101100000_mut2768_person_vendor_aliases` (additive), `prisma generate` for the schema, then the API, then the portal. Phone: not built here.
+- Bench: `npm run bank-text:bench` in server/, 300 invented rows.
+
+## 2026-12-31 - The client answers an accountant's document request on the website (MUT-2690; ADR-826, API 1.686.0)
+- Why: a request could be answered on the accountant's link or the phone only.
+- Website: the request over any page (`?asked=`), the emailed code before an office's first answer, decline, read-only, and Home › Your accountant.
+- Changed (API, behaviour): the portal gets the bell and Waiting for you rows of document requests.
+- Off until CLIENT_ANSWERS is on. Signing is built and stays off. No migration.
+## 2026-12-31 - Books: each month's five steps and closing the month, website (MUT-2817, ADR-819)
+- Changed: with `portal_nav` on and a server that answers `GET /v1/books/months`, a Books place lists the months, oldest open first, with what is left in each. A month shows To review, Statements, Needs receipt, Books check and Month close in order; the filing day, hand to the accountant and Download stand under them. Closing names what is left and, on the first close, that earlier months close too; reopening is here. Waiting for you puts the book sections together under "Books" (`?books=1`), Home names the oldest month to finish, and the check starts by itself when something changed. In the books, Books check leaves out what another step counts (R3/R5, R4/R17) and reads 12 months with no period control. An older server keeps the pages as they were.
+- Files: src/hosted/{pages/books,data/booksMonths.ts,pages/members/ReopenMonthForm.tsx,pages/home/BooksMonthGroup.tsx}, shell, router, pages/{waiting,review,statements,check,home}, api/client.ts, i18n; qa portal/books.
+
 ## 2026-12-31 - Allocation numbers added after issuing; Original, Copy or Certified copy on a download (MUT-2799, MUT-2800, ADR-823)
 - Why: a number requested by hand had nowhere to be kept, nothing said which documents lacked one, and the zip handed the same kept original to every download without recording it.
 - Changed: `GET /v1/issued-documents/without-allocation`, `POST /v1/issued-documents/download-check`, `POST /v1/issued-documents/{id}/allocation-number`; `mark` on the copy and zip requests; every zip file is a recorded copy and there is never a second original; a zip that breaks off owes its originals again. Portal: Income filter and list, Add number, the notice before Download and Send, the choice on Download. Rules in `server/src/jurisdictions/il/after-issue.ts`. Contract 1.674.0-mut2799.
@@ -15,6 +40,12 @@
 - Changed: an expense and its receipt, two expenses that look the same, and two documents of one payment open side by side: the pictures, one choice for each detail that differs, the expense's note, and "After saving". One save, one Undo. Three documents or more, and an older server, keep the pane as it was.
 - An amount from a statement, a closed month and an expense a bill payment posted are shown and locked.
 - Files: src/hosted/data/{comparisonRules,booksCheckQueries}.ts, src/hosted/pages/check/{ComparePane,ComparePictures,BooksCheck}.tsx, booksCheck.css, src/hosted/api/{client,schema.d}.ts, i18n, qa portal/books-check (`compare`).
+## 2026-12-31 - Business papers are also kept in Makhzan, server (MUT-2496, ADR-822)
+- Why: a business's papers belong in its Makhzan too, without MTB3A depending on it.
+- Changed: every change of a paper marks it as owed, in the same transaction; the job `POST /jobs/v1/makhzan/papers` (every 5 minutes) sends it: only files that passed our malware scan, a revision that only goes up, the bytes only when Makhzan lacks them. What fails is tried again with longer gaps, never given up, and never touches the paper here. A paper deleted for good, and a deleted business's papers and document requests, are erased there too.
+- Off for everyone: `makhzan_paper_copies` is the operator's switch, one business at a time (`POST /v1/operator/organizations/{id}/paper-copies`; `GET /v1/operator/paper-copies` counts what is behind). No screen. API 1.684.0-mut2496.
+- Order: migration `20261231220000_mut2496_paper_copies`, then the API, then Terraform's job.
+- Files: server/prisma; server/src/{business-papers/{copies,copy-job}.ts,makhzan/{transport,client,paper-copies}.ts,repositories/*paper-copies.ts,routes/{makhzan-papers,operator}.ts,operator/actions/paperCopies.ts}; server/infrastructure/terraform/makhzan.tf; tests.
 
 ## 2026-12-31 - The accountant who asked hears once that a request is answered, server and portal (MUT-2696, ADR-817)
 - Why: nobody heard that a client had sent everything, or had declined.

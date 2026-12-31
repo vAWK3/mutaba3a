@@ -14,8 +14,8 @@ const FILE = sha('shufersal-2026-11-20.jpg');
 const sibling = (profileId: string, parts: Partial<Omit<SnapSibling, 'profileId'>> = {}): SnapSibling => ({ profileId, receipts: parts.receipts ?? [], expenses: parts.expenses ?? [] });
 
 describe('MUT-1364 R8: the rule is registered', () => {
-  it('ENGINE_VERSION 11 (MUT-2560: R27; MUT-2819: R6 with pictures, R7 and the note), R8 between R7 and R9, never in Fix all', () => {
-    expect(ENGINE_VERSION).toBe(11);
+  it('ENGINE_VERSION 12 (MUT-2764: documents’ own numbers in R2, R6 and R8), R8 between R7 and R9, never in Fix all', () => {
+    expect(ENGINE_VERSION).toBe(12);
     expect(RULES.indexOf('R8')).toBe(RULES.indexOf('R7') + 1);
     expect(FIX_ALL_RULES.has('R8')).toBe(false);
     expect(countsOf([]).byRule.R8).toBe(0);

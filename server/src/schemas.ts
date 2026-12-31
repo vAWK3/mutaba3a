@@ -6711,6 +6711,8 @@ export const ReceiptSuggestionSchema = z
     /** MUT-1059: the receipt's or invoice's own number as printed (not the allocation or registration number). Since 1.247.0-mut1059. */
     documentNumber: suggestedField(z.string().min(1).max(40)).optional(),
     referencedNumber: suggestedField(z.string().min(1).max(40)).optional().openapi({ description: 'MUT-1799: on a credit note, the number of the invoice it corrects, as printed. Used only to suggest a match.' }),
+    orderNumber: suggestedField(z.string().min(1).max(40)).optional().openapi({ description: "MUT-2764: the order's number as printed, apart from the document's own. Since 1.685.0-mut2764." }),
+    paymentNumber: suggestedField(z.string().min(1).max(40)).optional().openapi({ description: "MUT-2764: the payment's confirmation, reference or transaction number as printed. Since 1.685.0-mut2764." }),
     documentKind: suggestedField(z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'DELIVERY_NOTE', 'ORDER'])).optional().openapi({ description: 'MUT-1421: what kind of document the reader says it is, from its title. Never OTHER: an unsure reading says nothing.' }),
     paidWith: suggestedField(PaidWithSchema).optional().openapi({ description: 'MUT-1792: how the document says it was paid (CARD, CASH, BANK, CHEQUE), from its payments table or a card slip row. Since 1.406.0-mut1792.' }),
     cardTail: suggestedField(z.string().regex(/^\d{4}$/)).optional().openapi({ description: "MUT-1792: the card's last four digits as the payments table prints them. Never a longer number. Since 1.406.0-mut1792." }),
@@ -8398,6 +8400,28 @@ export const OperatorMoneyOwnerSchema = z
     moneyOwnerMtb3aAt: z.string().datetime().nullable().openapi({ description: 'Null = off: Malafat’s ledger rules apply; set = MTB3A owns this profile’s money since then' }),
   })
   .openapi('OperatorMoneyOwner');
+
+/** MUT-2496 (ADR-822, since 1.684.0-mut2496): the operator's switch and view of the paper copies in Makhzan. */
+export const OperatorPaperCopiesRequestSchema = z.object({ enabled: z.boolean() }).openapi('OperatorPaperCopiesRequest');
+export const OperatorPaperCopiesSchema = z.object({ organizationId: z.string().uuid(), onSince: z.string().datetime().nullable().openapi({ description: 'Null = off' }) }).openapi('OperatorPaperCopies');
+const CopyCodesSchema = z.record(z.string(), z.number().int()).openapi({ description: 'How many wait or failed for each reason, by code' });
+export const OperatorPaperCopiesOverviewSchema = z
+  .object({
+    businesses: z.array(
+      z.object({
+        organizationId: z.string().uuid(),
+        on: z.boolean(),
+        wanted: z.number().int().openapi({ description: 'arrived + waiting + failed' }),
+        arrived: z.number().int(),
+        waiting: z.number().int().openapi({ description: 'Not sent or not checked yet; goes by itself' }),
+        failed: z.number().int().openapi({ description: 'Infected, or refused by Makhzan' }),
+        erasing: z.number().int().openapi({ description: 'Deleted here, not yet confirmed there' }),
+        codes: CopyCodesSchema,
+      }),
+    ),
+    erasures: z.object({ waiting: z.number().int(), codes: CopyCodesSchema }).openapi({ description: 'Deleted businesses’ files and requests not yet confirmed erased' }),
+  })
+  .openapi('OperatorPaperCopiesOverview');
 
 export const OperatorMalafatDelegationSchema = z
   .object({

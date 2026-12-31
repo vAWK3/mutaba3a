@@ -374,6 +374,16 @@ describe('a profile per row (MUT-1359)', () => {
     expect(counts.map((c) => c.textContent)).toEqual(['Studio A 0 expenses · 0 income · 1 linked · 2 skipped', ' · Studio B 1 expenses · 0 income · 0 linked · 0 skipped']);
   });
 
+  it('MUT-2768: says why a profile was suggested, and names the one a found row is already in', async () => {
+    const found = split({ suggestedFor: 'k1' });
+    const [first, second] = found.reading!.transactions;
+    first!.suggestedProfile = { id: B, reason: 'last', count: 3, number: null, sure: true };
+    Object.assign(second!, { profileId: B, suggestedProfileId: B, suggestedProfile: { id: B, reason: 'alreadyIn', count: null, number: null, sure: true } });
+    portal(`${BASE}/statements/${READ}`, { read: found });
+    await screen.findByTestId('statement-suggested-profile');
+    expect(screen.getAllByTestId('statement-profile-why').map((e) => e.textContent).sort()).toEqual(['Already in Studio B', 'Same as last 3 charges']);
+  });
+
   it('moves every selected row with the bulk bar', async () => {
     let saved: { choices: unknown[] } | null = null;
     const { user } = portal(`${BASE}/statements/${READ}`, {

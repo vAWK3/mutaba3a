@@ -214,6 +214,9 @@ write('businessPapers.patch', ({ s, org }) => s.businessPapers.patch({ organizat
 write('businessPapers.createLink', ({ s, org, user, w }) => s.businessPapers.createLink({ id: randomUUID(), organizationId: org, paperId: w.papers.paper.id, kind: 'BOOKS_CERTIFICATE', tokenDigest: digest(), expiresAt: at(9_999), createdByUserId: user, at: at(20) }, 10), 'to A’s paper');
 read('businessPapers.liveLinks', ({ s, org }) => s.businessPapers.liveLinks(org, at(20)));
 write('businessPapers.revokeLink', ({ s, org, w }) => s.businessPapers.revokeLink({ organizationId: org, id: w.papers.paperLink.id, at: at(20) }));
+read('paperCopies.papersOf', ({ s, org }) => s.paperCopies.papersOf(org));
+write('paperCopies.queue', ({ s, org }) => s.paperCopies.queue(org, at(20)));
+write('paperCopies.again', async ({ s, org, w }) => (await s.paperCopies.queue(org, at(20)), s.paperCopies.again(org, [w.papers.paper.id], at(21))));
 write('businessPapers.remove', ({ s, org }) => s.businessPapers.remove({ organizationId: org, kind: 'BOOKS_CERTIFICATE', at: at(21) }));
 
 // Contact imports, incoming invoices, fee proposals

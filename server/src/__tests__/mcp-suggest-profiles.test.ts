@@ -35,7 +35,7 @@ describe('suggest_profiles', () => {
     const t = (result.tools as Array<{ name: string; description: string }>).find((x) => x.name === 'suggest_profiles');
     expect(t?.description).toContain('ask once for the whole set');
     expect(t?.description).toContain('add_expense still requires one');
-    expect(AGENT_STORE_METHODS.has('expenses.vendorFilingsBy')).toBe(true);
+    expect(AGENT_STORE_METHODS.has('expenses.vendorChargesBy')).toBe(true);
   });
 
   it('suggests the profile a vendor was filed in only, and nothing for an unknown vendor', async () => {

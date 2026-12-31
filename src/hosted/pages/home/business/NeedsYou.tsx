@@ -9,6 +9,7 @@ import { usePortalNav } from '../../../session/features';
 import { useMe } from '../../../session/me';
 import { Skeleton, Unreachable } from '../../../components/QueryView';
 import { useNeedsCountLabels } from '../../../data/needsReceiptCounts';
+import { formatMonthName } from '../../../format/dates';
 import { formatMonth } from '../../../format/ledger';
 import { CalmLine } from '../HomeTodo';
 import { PeriodCard } from '../PeriodCard';
@@ -83,6 +84,9 @@ function OtherLines({ profile, w, filing }: { profile: HostedProfile; w: Waiting
   return (
     <div className="hp-home-box">
       {w.toApprove > 0 && <NeedsLine to={`/p/${id}/expenses/approve`} title={t('hosted.approval.home.title')} count={w.toApprove} label={tp('hosted.approval.home.count', w.toApprove)} />}
+      {w.booksMonth && (
+        <NeedsLine to={`/p/${id}/books/${w.booksMonth.month}`} title={t('hosted.books.toFinish', { month: formatMonthName(w.booksMonth.month, language), count: w.booksMonth.left })} />
+      )}
       {w.notClosed && (
         <NeedsLine
           to={`/p/${id}/firm/close`}

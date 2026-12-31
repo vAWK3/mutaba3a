@@ -117,8 +117,6 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
     const business = isBusinessProfile(organization);
     return {
       ...home,
-      // MUT-1851: the portal has no page to open them on before MUT-2690.
-      clientRequests: c.req.header('x-app-platform') ? (home.clientRequests ?? null) : null,
       userId: user.id,
       business,
       books,
