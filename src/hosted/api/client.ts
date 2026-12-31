@@ -469,6 +469,9 @@ export type BooksCheckLatest = Schemas['BooksCheckLatest'];
 export type BooksCheckWindow = Schemas['BooksCheckWindow'];
 export type BooksCheckRun = Schemas['BooksCheckRun'];
 export type BooksCheckFinding = Schemas['BooksCheckFinding'];
+/** MUT-2819: what the side-by-side comparison of a finding draws, and the choices it saves. */
+export type BooksCheckComparison = Schemas['BooksCheckComparison'];
+export type ResolveBooksCheckFindingRequest = Schemas['ResolveBooksCheckFindingRequest'];
 export type BooksCheckRule = Schemas['BooksCheckRule'];
 export type ReceiptCheck = Schemas['ReceiptCheck'];
 export type BooksCheckSubjects = Schemas['BooksCheckSubjects'];
@@ -1504,6 +1507,11 @@ export const api = {
     request<Schemas['SendBatchResult'] | Schemas['SendBatchDryRun']>('POST', '/v1/issued-documents/send-batch', { profileId, body, ...(idempotencyKey ? { idempotencyKey } : {}), signal }),
   /** MUT-1636: a ticket for a zip of up to 200 documents. */
   mintIssuedZip: (profileId: string, body: Schemas['IssuedZipTicketRequest']) => request<Schemas['IssuedZipTicket']>('POST', '/v1/issued-documents/zip-ticket', { profileId, body }),
+  /** MUT-2799, MUT-2800: what to show before these documents are downloaded or sent. Reads only. */
+  downloadCheck: (profileId: string, body: Schemas['DownloadCheckRequest'], signal?: AbortSignal) => request<Schemas['DownloadCheck']>('POST', '/v1/issued-documents/download-check', { profileId, body, signal }),
+  missingAllocations: (profileId: string, signal?: AbortSignal) => request<Schemas['MissingAllocations']>('GET', '/v1/issued-documents/without-allocation', { profileId, signal }),
+  recordAllocation: (profileId: string, documentId: string, body: Schemas['LateAllocationRequest']) =>
+    request<Schemas['LateAllocation']>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/allocation-number`, { profileId, body }),
   issuedDocument: (profileId: string, documentId: string, signal?: AbortSignal) =>
     request<IssuedDocument>('GET', `/v1/issued-documents/${encodeURIComponent(documentId)}`, { profileId, signal }),
   /** MUT-1909 (server MUT-1598): the document's log, oldest first. */
@@ -1636,8 +1644,11 @@ export const api = {
   viewPdf: async (profileId: string, documentId: string) =>
     (await send('GET', `/v1/issued-documents/${encodeURIComponent(documentId)}/pdf`, { profileId, accept: 'application/pdf' })).blob(),
   /** A produced copy, counted: the first is the original. The key makes a retry return the same copy. */
-  producePdf: async (profileId: string, documentId: string, idempotencyKey: string) =>
-    (await send('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/pdf`, { profileId, body: { channel: 'DOWNLOAD' }, idempotencyKey, accept: 'application/pdf' })).blob(),
+  producePdf: async (profileId: string, documentId: string, idempotencyKey: string, mark?: 'COPY' | 'CERTIFIED_COPY') => {
+    const response = await send('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/pdf`, { profileId, body: { channel: 'DOWNLOAD', ...(mark ? { mark } : {}) }, idempotencyKey, accept: 'application/pdf' });
+    // MUT-2800: what the server made of it: the original comes first, whatever was asked.
+    return Object.assign(await response.blob(), { mark: response.headers.get('x-document-mark') as 'ORIGINAL' | 'COPY' | 'CERTIFIED_COPY' | null });
+  },
   /** MUT-1605: a printed copy, counted like a download (the browser's print dialog opens on it). */
   printPdf: async (profileId: string, documentId: string, idempotencyKey: string) =>
     (await send('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/pdf`, { profileId, body: { channel: 'PRINT' }, idempotencyKey, accept: 'application/pdf' })).blob(),
@@ -1919,6 +1930,9 @@ export const api = {
     request<BooksCheckBatch>('GET', `/v1/books-check/batches/${encodeURIComponent(batchId)}`, { profileId, signal }),
   booksCheckApply: (profileId: string, findingId: string, idempotencyKey: string, body?: { expenseId: string } | { keepIn: 'here' | 'other' } | { excludeReceiptIds: string[] }) =>
     request<BooksCheckApplied>('POST', `/v1/books-check/findings/${encodeURIComponent(findingId)}/apply`, { profileId, idempotencyKey, ...(body ? { body } : {}) }),
+  /** MUT-2819: every choice of one comparison, saved together or not at all. */
+  booksCheckResolve: (profileId: string, findingId: string, body: ResolveBooksCheckFindingRequest, idempotencyKey: string) =>
+    request<Schemas['BooksCheckResolved']>('POST', `/v1/books-check/findings/${encodeURIComponent(findingId)}/resolve`, { profileId, body, idempotencyKey }),
   booksCheckDismiss: (profileId: string, findingId: string, idempotencyKey: string) =>
     request<{ finding: BooksCheckFinding }>('POST', `/v1/books-check/findings/${encodeURIComponent(findingId)}/dismiss`, { profileId, idempotencyKey }),
   booksCheckRestore: (profileId: string, findingId: string, idempotencyKey: string) =>

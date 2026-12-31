@@ -31582,6 +31582,268 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/issued-documents/without-allocation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The issued documents still without an allocation number
+         * @description MUT-2799. Tax invoices and invoice-receipts that need a number (type, date, threshold, client) and have none, newest first. `available` false where the country has no allocation numbers. Since 1.674.0-mut2799.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The documents */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MissingAllocations"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issued-documents/download-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What to show before downloading, sending or sharing these documents
+         * @description MUT-2799, MUT-2800. Reads only. `copies`: how many go out as the original and how many already had it, and the choices to offer (none: ask nothing); null for someone who may not issue, whose downloads are copies. `allocation`: those of them without an allocation number. Over 1000 by filter is 422 TOO_MANY. Since 1.674.0-mut2799.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DownloadCheckRequest"];
+                };
+            };
+            responses: {
+                /** @description The check */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DownloadCheck"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issued-documents/{documentId}/allocation-number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the allocation number of an already issued document
+         * @description MUT-2799. The number requested by hand after issuing. Kept on the document’s record; the issued PDF is not changed or signed again. Once recorded it stays: the same number again answers 200, another 409 ALLOCATION_NUMBER_RECORDED. 422 ALLOCATION_NUMBER_INVALID, ALLOCATION_NOT_NEEDED or VAT_ID_INVALID. Since 1.674.0-mut2799.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LateAllocationRequest"];
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LateAllocation"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/issued-documents/{documentId}": {
         parameters: {
             query?: never;
@@ -103079,6 +103341,15 @@ export interface components {
              * @enum {string|null}
              */
             allocationSource: "API" | "MANUAL" | null;
+            /** @description MUT-2799: on one document’s own read, present only when true: it needs an allocation number and has none. Since 1.674.0-mut2799. */
+            allocationNumberMissing?: boolean;
+            /** @description MUT-2799: on one document’s own read, present only when there is one: the number added after it was issued, kept on its record and not printed. Since 1.674.0-mut2799. */
+            addedAllocationNumber?: string;
+            /**
+             * Format: date-time
+             * @description MUT-2800: on one document’s own read, absent while its original has not gone out: when it did. Since 1.674.0-mut2799.
+             */
+            originalGivenAt?: string;
             /** Format: uuid */
             receivableId: string | null;
             /** Format: uuid */
@@ -105395,6 +105666,10 @@ export interface components {
                 source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
                 confidence: number;
             };
+            /** @description MUT-1576: read as a bank transfer confirmation: `vendorName` is the payee. Since 1.682.0-mut1576. */
+            transfer?: boolean;
+            /** @description MUT-1576: a transfer that is no spending (rejected, cancelled, future-dated or money received). Since 1.682.0-mut1576. */
+            transferNotSpent?: boolean;
         } | null;
         /** @description What approval wrote into the expense, in minor units like the suggestion */
         ApprovedReceiptFields: {
@@ -107611,6 +107886,86 @@ export interface components {
             /** @description MUT-2056: the quote's customer order number (the drawer may change it); null when none. Since 1.477.0-mut2005. */
             customerOrderRef: string | null;
         };
+        MissingAllocations: {
+            /** @description False where the business’s country has no allocation numbers: show no filter, list or notice. */
+            available: boolean;
+            /** @description Newest first. */
+            items: components["schemas"]["MissingAllocationItem"][];
+            total: number;
+            /** @description The Tax Authority’s page for requesting a number by hand. */
+            requestUrl: string | null;
+        };
+        MissingAllocationItem: {
+            /** Format: uuid */
+            id: string;
+            docType: components["schemas"]["IssuedDocType"];
+            number: number;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            documentDate: string;
+            customerName: string;
+            /** @description Null: ask for the client’s number with the allocation number. */
+            customerTaxId: string | null;
+            currency: components["schemas"]["Currency"] & unknown;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            net: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            vat: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            gross: string;
+        };
+        DownloadCheck: {
+            count: number;
+            copies: components["schemas"]["DownloadCheckCopies"];
+            /** @description Of the asked documents, those without an allocation number: show them before download, send or share. Null where the country has none. */
+            allocation: {
+                items: components["schemas"]["MissingAllocationItem"][];
+                /** @description Every document of the business without a number. */
+                total: number;
+                requestUrl: string | null;
+            } | null;
+        };
+        /** @description Null for someone who may not issue (an accountant): their downloads are copies, ask nothing. */
+        DownloadCheckCopies: {
+            /** @description Documents that go out as the original: it never went out. */
+            original: number;
+            /** @description Documents whose original already went out: these go out as the chosen copy. */
+            given: number;
+            /**
+             * Format: date-time
+             * @description When the original went out, for a single document.
+             */
+            givenAt: string | null;
+            /** @description What to ask before downloading; empty: ask nothing and download. */
+            choices: ("COPY" | "CERTIFIED_COPY")[];
+        } | null;
+        DownloadCheckRequest: {
+            ids?: string[];
+            filter?: components["schemas"]["IssuedSelectionFilter"];
+        };
+        IssuedSelectionFilter: {
+            /** @enum {string} */
+            state?: "unpaid" | "overdue" | "paid" | "cancelled";
+            notSent?: boolean;
+            q?: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            from?: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            to?: string;
+            docType?: components["schemas"]["IssuedDocType"];
+            /** Format: uuid */
+            customerId?: string;
+            currency?: components["schemas"]["Currency"];
+        };
+        LateAllocation: {
+            allocationNumber: string;
+            /** @description Documents of the business still without a number. */
+            remaining: number;
+        };
+        LateAllocationRequest: {
+            allocationNumber: string;
+            /** @description The client’s number, when none is on record: kept on the client. */
+            customerTaxId?: string;
+        };
         /** @description MUT-1641: a document's log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, write-offs and their undo, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641. */
         IssuedDocumentEvents: {
             items: components["schemas"]["IssuedDocumentEvent"][];
@@ -107644,6 +107999,8 @@ export interface components {
              * @enum {string|null}
              */
             copyMark: "ORIGINAL" | "COPY" | null;
+            /** @description MUT-2800: that copy (`copyMark` COPY) was a certified one. Since 1.674.0-mut2799. */
+            certifiedCopy: boolean;
             /**
              * @description MUT-1598: WRITE_OFF_UNDONE only: undone by the person, or reopened by a payment. Since 1.423.0-mut1598.
              * @enum {string|null}
@@ -107734,6 +108091,11 @@ export interface components {
         IssuedCopyRequest: {
             /** @enum {string} */
             channel: "DOWNLOAD" | "EMAIL" | "SHARE" | "PRINT";
+            /**
+             * @description MUT-2800: what to make once the original has gone out (COPY when absent). While it has not, the original is given whatever this says. CERTIFIED_COPY where the country has one, else 422 CERTIFIED_COPY_UNAVAILABLE. The response’s X-Document-Mark says what was made. Since 1.674.0-mut2799.
+             * @enum {string}
+             */
+            mark?: "COPY" | "CERTIFIED_COPY";
         } | {
             /** @enum {string} */
             channel: "SEND";
@@ -107842,20 +108204,6 @@ export interface components {
             filter?: components["schemas"]["IssuedSelectionFilter"];
             /** @description Sends and writes nothing; answers what a send would do. */
             dryRun?: boolean;
-        };
-        IssuedSelectionFilter: {
-            /** @enum {string} */
-            state?: "unpaid" | "overdue" | "paid" | "cancelled";
-            notSent?: boolean;
-            q?: string;
-            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-            from?: string;
-            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-            to?: string;
-            docType?: components["schemas"]["IssuedDocType"];
-            /** Format: uuid */
-            customerId?: string;
-            currency?: components["schemas"]["Currency"];
         };
         ExternalInvoiceReading: {
             /** @description false when no reader is configured or it could not read the file: the person types the fields */
@@ -109932,6 +110280,11 @@ export interface components {
              * @enum {string}
              */
             locale?: "ar" | "he" | "en";
+            /**
+             * @description MUT-2800: one choice for every document whose original already went out (COPY when absent). Since 1.674.0-mut2799.
+             * @enum {string}
+             */
+            mark?: "COPY" | "CERTIFIED_COPY";
         };
         PeriodDownloadStreamRequest: {
             ticket: string;

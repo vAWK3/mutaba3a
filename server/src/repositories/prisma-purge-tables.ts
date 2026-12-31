@@ -273,6 +273,7 @@ export const PURGE_PROFILE_TABLES_EXEMPT: Readonly<Record<string, string>> = {
   issuer_logos: 'kept 7 years, until its last document goes: the logo each retained document prints (MUT-646, MUT-644)',
   issuer_sign_images: 'kept 7 years, until its last document goes: the signature and stamp each retained document prints (MUT-1633, MUT-644)',
   issued_document_originals: 'kept 7 years from each document\'s date: each retained document\'s signed original, INSERT-only (MUT-641, MUT-644)',
+  issued_document_original_undelivered: 'kept 7 years from each document\'s date, with its original: a download of it that broke off, until the next takes it (MUT-2800)',
 
   digital_document_consents: 'kept 7 years, until its last document goes: customers\' consent to digital documents, INSERT-only (MUT-1184, MUT-644)',
 
@@ -291,6 +292,7 @@ export const RETAINED_ISSUING_DOCUMENT_TABLES = [
   ['issued_document_copies', 'documentId'],
   ['issued_document_deliveries', 'documentId'],
   ['issued_document_originals', 'documentId'],
+  ['issued_document_original_undelivered', 'documentId'],
   ['issued_document_cancellations', 'documentId'],
   ['quote_conversions', 'documentId'],
   ['issued_document_notes', 'documentId'],

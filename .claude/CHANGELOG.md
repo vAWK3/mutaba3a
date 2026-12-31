@@ -1,8 +1,17 @@
-## 2026-12-31 - The client answers an accountant's document request on the website (MUT-2690; ADR-826, API 1.681.0)
+## 2026-12-31 - The client answers an accountant's document request on the website (MUT-2690; ADR-826, API 1.686.0)
 - Why: a request could be answered on the accountant's link or the phone only.
 - Website: the request over any page (`?asked=`), the emailed code before an office's first answer, decline, read-only, and Home › Your accountant.
 - Changed (API, behaviour): the portal gets the bell and Waiting for you rows of document requests.
 - Off until CLIENT_ANSWERS is on. Signing is built and stays off. No migration.
+
+## 2026-12-31 - Allocation numbers added after issuing; Original, Copy or Certified copy on a download (MUT-2799, MUT-2800, ADR-823)
+- Why: a number requested by hand had nowhere to be kept, nothing said which documents lacked one, and the zip handed the same kept original to every download without recording it.
+- Changed: `GET /v1/issued-documents/without-allocation`, `POST /v1/issued-documents/download-check`, `POST /v1/issued-documents/{id}/allocation-number`; `mark` on the copy and zip requests; every zip file is a recorded copy and there is never a second original; a zip that breaks off owes its originals again. Portal: Income filter and list, Add number, the notice before Download and Send, the choice on Download. Rules in `server/src/jurisdictions/il/after-issue.ts`. Contract 1.674.0-mut2799.
+- Order: apply migration `20261231200000_mut2800_certified_copies` (additive) and deploy the API before the portal. Phone: MUT-2801.
+## 2026-12-31 - Books check: choose what to keep, side by side, website (MUT-2819, ADR-818)
+- Changed: an expense and its receipt, two expenses that look the same, and two documents of one payment open side by side: the pictures, one choice for each detail that differs, the expense's note, and "After saving". One save, one Undo. Three documents or more, and an older server, keep the pane as it was.
+- An amount from a statement, a closed month and an expense a bill payment posted are shown and locked.
+- Files: src/hosted/data/{comparisonRules,booksCheckQueries}.ts, src/hosted/pages/check/{ComparePane,ComparePictures,BooksCheck}.tsx, booksCheck.css, src/hosted/api/{client,schema.d}.ts, i18n, qa portal/books-check (`compare`).
 
 ## 2026-12-31 - The accountant who asked hears once that a request is answered, server and portal (MUT-2696, ADR-817)
 - Why: nobody heard that a client had sent everything, or had declined.
@@ -30,6 +39,10 @@
 - Added (server, 1.675.0-mut2793, additive): POST /v1/income-invoices/daily-totals/{receivableId}/undo (all or nothing; a repeat writes nothing; ENTRY_CHANGED, INVOICED, PERIOD_CLOSED); To review's invoice copies carry `paper` (type, number) and walk-in receipts `dayTotal` (day, VAT rate, total, ids); the Income list's `external.papers` when more than one. Counts still count papers.
 - Added (portal): one row per day (per VAT rate) with one Confirm, Leave out, Undo; papers named by type and number; Income says "Daily total · n".
 - Phone: later, separately.
+## 2026-12-31 - A bank transfer confirmation is read as who was paid, how much and when (MUT-1576)
+- Added (server, 1.682.0-mut1576, additive): `receipts/extract/transfer.ts` (he/ar/en); `suggested.transfer`; a transfer keeps no account, ID or document number and takes no layout fingerprint; rejected, cancelled, future-dated and money received fill no payee or amount, and the AI fills no payee, amount or date on them (`suggested.transferNotSpent`, no paid call). Books check R5 offers the one Salaries expense of that amount from that month or the one before.
+- Portal: the review says Payee instead of Supplier.
+- Not done: the phone's label; the reference number (waits for MUT-2764); no receipt bench run.
 
 ## 2026-12-31 - Tax withheld at source on a payment already recorded: server (MUT-2763, API 1.669.0)
 - Why: a payment recorded at what reached the bank could not be told afterwards that part of it was withheld.

@@ -20,7 +20,7 @@ import { ADMIN, issuingHarness, businessOf, expenseOn, idem, receiptedExpenseOn,
  * looked at and added, so nothing becomes readable to an accountant by accident.
  */
 /** MUT-665: a read that is a POST only for its body; routes-statements.test.ts prints it as an accountant. */
-const ALLOWED_READ_POSTS = ['POST /v1/customers/{customerId}/statement/pdf', 'POST /v1/receipts/zip-ticket', 'POST /v1/issued-documents/zip-ticket', 'POST /v1/period-downloads/documents-job', 'POST /v1/search'];
+const ALLOWED_READ_POSTS = ['POST /v1/customers/{customerId}/statement/pdf', 'POST /v1/receipts/zip-ticket', 'POST /v1/issued-documents/zip-ticket', 'POST /v1/issued-documents/download-check', 'POST /v1/period-downloads/documents-job', 'POST /v1/search'];
 /** MUT-1599 (Basel 2026-12-13, A): the writes every accountant with a grant makes: their own internal notes (routes-issued-document-notes.test.ts runs them). */
 const ALLOWED_NOTE_WRITES = ['POST /v1/issued-documents/{documentId}/notes', 'PATCH /v1/issued-documents/{documentId}/notes/{noteId}', 'DELETE /v1/issued-documents/{documentId}/notes/{noteId}', 'POST /v1/issued-documents/{documentId}/notes/{noteId}/restore'];
 
@@ -87,7 +87,7 @@ const ALLOWED_GETS = [
   'GET /v1/issued-documents',
   'GET /v1/issued-documents/{documentId}',
   // MUT-1641 (ADR-496, M6): the chip counts and a document's log; recipients come back null for an accountant.
-  'GET /v1/issued-documents/counts',
+  'GET /v1/issued-documents/counts', 'GET /v1/issued-documents/without-allocation',
   'GET /v1/issued-documents/{documentId}/events',
   'GET /v1/issued-documents/{documentId}/link-matches',
   // MUT-1599: a document's internal notes; the accountant adds and changes their own (ALLOWED_NOTE_WRITES).

@@ -12,6 +12,7 @@ import { MONEY_GROUP } from './merge.js';
 import { readQrFields, type QrParser } from './qr.js';
 import { orderedRows, pdfRows } from './rows.js';
 import { readTime } from './time.js';
+import { readTransfer, TRANSFER_RULE } from './transfer.js';
 import { knownVatRates, readMoney } from './total.js';
 import type { ExtractInput } from './types.js';
 
@@ -27,6 +28,8 @@ export interface ExtractOptions {
   loneCardSlip?: boolean | undefined;
   /** MUT-557 (D6): the QR parsers to try; the registry's unless given (tests). */
   qrParsers?: readonly QrParser[] | undefined;
+  /** MUT-1576: the profile's own names: a transfer to one of them is money received. */
+  ownNames?: readonly string[] | undefined;
 }
 
 /**
@@ -108,6 +111,24 @@ export function readReceipt(input: ExtractInput, options: ExtractOptions): Recei
     paymentDate: payment.date ? field(payment.date.value, payment.date.rule, payment.date.conf) : undefined,
     documentKind: documentKind ? field<Exclude<typeof documentKind.value, 'OTHER'>>(documentKind.value as Exclude<typeof documentKind.value, 'OTHER'>, documentKind.rule, documentKind.conf) : undefined,
   };
+  // MUT-1576: a bank transfer confirmation is read by its own labels; the bank is never the supplier.
+  const transfer = readTransfer(rows, { window: dateWindow(options.receivedOn), ownNames: options.ownNames });
+  if (transfer) {
+    const { payee, amount, currency: money, date: on, blank } = transfer;
+    const taken = !blank;
+    const asRead: ReceiptSuggestion = {
+      readerVersion: options.readerVersion,
+      transfer: true,
+      ...(blank ? { transferNotSpent: true } : {}),
+      date: on ? field(on.iso, TRANSFER_RULE, on.conf) : undefined,
+      vendorName: taken && payee ? field(payee.value, TRANSFER_RULE, payee.conf) : undefined,
+      totalMinor: taken && amount ? field(amount.minor.toString(), TRANSFER_RULE, amount.conf) : undefined,
+      currency: taken && money ? field(money.code, TRANSFER_RULE, money.conf) : undefined,
+      paidWith: taken ? field('BANK' as const, TRANSFER_RULE, 1) : undefined,
+    };
+    // Both sides print account and ID numbers: none is kept.
+    return { suggestion: Object.fromEntries(Object.entries(asRead).filter(([, v]) => v !== undefined)) as unknown as ReceiptSuggestion, buyerIdentifiers: [], vendorIdentifiers: [] };
+  }
   const read = Object.fromEntries(Object.entries(suggestion).filter(([, v]) => v !== undefined));
   // MUT-490: a QR's exact fields win over the printed text's reading of the same field. A QR money reading replaces the
   // printed money group whole, so no currency or VAT rate from the text stays beside a total it doesn't describe.

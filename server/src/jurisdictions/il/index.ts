@@ -1,4 +1,5 @@
 import type { JurisdictionPack } from '../pack.js';
+import { IL_AFTER_ISSUE } from './after-issue.js';
 import { IL_COLLECTIONS } from './collections.js';
 import { IL_CHEQUE_RETURN_REASONS } from './cheque-return-reasons.js';
 import { IL_DEALER } from './dealers.js';
@@ -73,6 +74,7 @@ export const IL_PACK: JurisdictionPack = {
   ],
   expense: { allocationNumberRequired, aboveAllocationThreshold, normalizeAllocationNumber },
   cashLimits: IL_CASH_LIMITS,
+  afterIssue: IL_AFTER_ISSUE,
   chequeReturnReasons: IL_CHEQUE_RETURN_REASONS,
   clearance: { kind: 'IL_ALLOCATION', needsAllocation, allocationAmountsQualify, allocationInvoiceId, approvalRequest, allocator, manualAllocator, DEFAULT_MANUAL_ALLOCATION_URL, statusOf },
   statutoryFile: IL_STATUTORY_FILE,

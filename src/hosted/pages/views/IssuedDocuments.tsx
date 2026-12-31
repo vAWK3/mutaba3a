@@ -35,6 +35,12 @@ import { GuideButton } from '../../components/GuideButton';
 import { PdfPages } from '../../components/PdfPages';
 import { IssuedStatusLine } from '../../components/IssuedStatusLine';
 import { IssuedActionBar } from '../../components/IssuedActionBar';
+import { AllocationDrawer } from '../../components/allocation/AllocationDrawer';
+import { AllocationNoticeDrawer } from '../../components/allocation/AllocationNoticeDrawer';
+import { CopyChoiceMenu } from '../../components/CopyChoiceMenu';
+import { useMissingAllocations, type CopyChoice } from '../../data/afterIssue';
+import { ChevronIcon } from '../../../components/icons/generated/ChevronIcon';
+import { useDownloadFlow } from '../../data/useDownloadFlow';
 import { SendDocumentDrawer } from '../../components/SendDocumentDrawer';
 import { trackSendAfterIssueClosed, trackSendAfterIssueOpened } from '../../analytics/documentSent';
 import { trackIssuedDocumentAction } from '../../analytics/issuedDocumentAction';
@@ -234,6 +240,11 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
   const { t, language } = useLanguage();
   const navigate = useNavigate();
   const doc = useIssuedDocument(profile.id, documentId);
+  // MUT-2799, MUT-2800: the choice of copy and a missing allocation number, before this document leaves.
+  const leave = useRef<{ download: (mark?: CopyChoice) => void; send: () => void }>({ download: () => undefined, send: () => undefined });
+  const flow = useDownloadFlow({ profileId: profile.id, request: { ids: [documentId] }, download: (mark) => leave.current.download(mark), send: () => leave.current.send() });
+  const missing = useMissingAllocations(profile.id, doc.data?.allocationNumberMissing === true);
+  const [addingNumber, setAddingNumber] = useState(false);
   const receivableId = doc.data?.receivableId ?? null;
   const owed = useQuery({
     queryKey: profileKey(profile.id, 'receivable', receivableId ?? ''),
@@ -346,12 +357,16 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
   const creditLines = partly
     ? [{ description: t('hosted.issue.creditLine', { document: docTitle(t, d) }), kind: 'SERVICE' as const, quantity: '1', unitPrice: creditable, discount: '', pricesIncludeVat: true, ...(d.lines.every((l) => l.vatRateBasisPoints === 0) ? { vatExempt: true } : {}), ...creditRateOf(d.lines) }]
     : lines;
-  const pdf = async (produce: boolean) => {
+  const pdf = async (produce: boolean, mark?: CopyChoice) => {
     setBusy(true);
     try {
       if (produce) {
-        openPdf(await api.producePdf(profile.id, d.id, attempt.keyFor({ document: d.id })), `${docTitle(t, d)}.pdf`);
+        const file = await api.producePdf(profile.id, d.id, attempt.keyFor({ document: d.id, ...(mark ? { mark } : {}) }), mark);
+        // Where there is a choice of copy, the file's name says which this is.
+        const word = flow.check?.allocation && file.mark ? t(file.mark === 'CERTIFIED_COPY' ? 'hosted.copies.certified' : file.mark === 'ORIGINAL' ? 'hosted.issue.history.mark.original' : 'hosted.issue.history.mark.copy') : null;
+        openPdf(file, `${docTitle(t, d)}${word ? ` - ${word}` : ''}.pdf`);
         attempt.succeeded();
+        void queryClient.invalidateQueries({ queryKey: issuedKey(profile.id) });
       } else {
         await viewPdfInTab(() => api.viewPdf(profile.id, d.id), { title: docTitle(t, d), loadingLabel: t('common.loading'), dir: getDirection(language) });
       }
@@ -361,6 +376,38 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
       setBusy(false);
     }
   };
+
+  leave.current = { download: (mark) => void pdf(true, mark), send: () => setSending(true) };
+  // MUT-2800: until the original goes out, the button says it is the original that will (where the country asks).
+  const originalOwed = !!flow.check?.allocation && (flow.check.copies?.original ?? 0) > 0;
+  const choiceMenu = flow.asking && flow.check?.copies ? <CopyChoiceMenu copies={flow.check.copies} timeZone={profile.timezone} onPick={flow.pick} onClose={flow.closeAsk} /> : null;
+  const addingItem = addingNumber ? missing.data?.items.find((item) => item.id === d.id) : undefined;
+  const allocationLine = (d.allocationNumberMissing || d.addedAllocationNumber) && (
+    <div className="hp-alloc-state" data-testid="issued-allocation">
+      {d.allocationNumberMissing ? (
+        <>
+          <Badge variant="warning" size="sm">
+            {t('hosted.expenses.allocation.badge')}
+          </Badge>
+          {writable && (
+            <Button type="button" variant="secondary" size="sm" onClick={() => setAddingNumber(true)} data-testid="issued-add-number">
+              {t('hosted.copies.addNumber')}
+            </Button>
+          )}
+        </>
+      ) : (
+        <Badge variant="neutral" size="sm">
+          {t('hosted.issue.allocationNumber')} <bdi dir="ltr">{d.addedAllocationNumber}</bdi>
+        </Badge>
+      )}
+    </div>
+  );
+  const allocationDrawers = (
+    <>
+      <AllocationNoticeDrawer profileId={profile.id} flow={flow} count={1} />
+      {addingItem && <AllocationDrawer profileId={profile.id} item={addingItem} requestUrl={missing.data?.requestUrl ?? null} onClose={() => setAddingNumber(false)} />}
+    </>
+  );
 
   if (documentActions) {
     const cur = d.currency as Currency;
@@ -445,7 +492,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
       trackIssuedDocumentAction(id, d, status.chip.key, isMain);
       switch (id) {
         case 'download':
-          return void pdf(true);
+          return void flow.pressDownload();
         case 'view_pdf':
           return void pdf(false);
         case 'print':
@@ -475,7 +522,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
         default:
         case 'send':
         case 'send_again':
-          return setSending(true); // MUT-1411: the Send drawer
+          return flow.pressSend(); // MUT-1411: the Send drawer, after the MUT-2799 notice
       }
     };
     const actionLabel: Record<ActionId, string> = {
@@ -483,7 +530,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
       send_again: t('hosted.issue.action.sendAgain'),
       record_payment: t('hosted.issue.action.recordPayment'),
       view_pdf: t('hosted.issue.viewPdf'),
-      download: t('hosted.issue.action.download'),
+      download: t(originalOwed ? 'hosted.issue.downloadPdf' : 'hosted.issue.action.download'),
       print: t('hosted.issue.action.print'),
       similar: t('hosted.issue.similar'),
       credit_note: t('hosted.issue.creditNote'),
@@ -560,6 +607,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
                 <DocTypeIcon type={d.docType} /> {docTitle(t, d)}
               </h1>
               {d.docType === 'DELIVERY_NOTE' ? <DeliveryNoteStatusLine doc={d} /> : <IssuedStatusLine ref={statusRef} key={stateKey} status={status} currency={cur} changed={stateChanged} />}
+              {allocationLine}
               {d.quoteRound?.replacedById && <ReplacedRound latestId={d.quoteRound.latestId} onOpen={openDocument} />}
               {d.docType === 'QUOTE' && d.quote && acceptOn && <QuoteAcceptBlock profileId={profile.id} doc={d} canIssue={writable} number={docTitle(t, d)} />}
               {repeatFeature && <RepeatBlock profile={profile} doc={d} canIssue={writable} justIssued={justIssued} />}
@@ -688,7 +736,8 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
           }
         />
         <IssuedActionBar
-          main={mainStep ? { label: stepLabelOf(mainStep).label, onSelect: () => takeStep(mainStep, true, 'bar'), busy, disabled: !ctx.online } : { label: actionLabel[mainId], onSelect: () => onAction(mainId, true), busy, disabled: !ctx.online && NEEDS_SERVER.includes(mainId) }}
+          main={mainStep ? { label: stepLabelOf(mainStep).label, onSelect: () => takeStep(mainStep, true, 'bar'), busy, disabled: !ctx.online } : { label: actionLabel[mainId], onSelect: () => onAction(mainId, true), busy, disabled: !ctx.online && NEEDS_SERVER.includes(mainId), asks: mainId === 'download' && flow.asks }}
+          choice={choiceMenu}
           actions={[
             ...menuSteps.map((step, i) => ({ label: stepLabelOf(step).label, ...(stepLabelOf(step).meta ? { detail: stepLabelOf(step).meta! } : {}), onSelect: () => takeStep(step, false, 'menu'), disabled: !ctx.online, ...(i === menuSteps.length - 1 && menuOf(d, ctx).length > 0 ? { dividerAfter: true } : {}) })),
             ...menuOf(d, ctx).map((id) => ({ label: actionLabel[id], onSelect: () => onAction(id, false), ...(id === 'cancel_request' || id === 'cancel_quote' || id === 'cancel_note' ? { tone: 'danger' as const } : {}), disabled: !ctx.online && NEEDS_SERVER.includes(id) })),
@@ -697,6 +746,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
           chip={{ label: chipLabel, tone: status.chip.tone }}
           owed={status.owed ? formatDecimal(status.owed.amount, cur, language) : null}
         />
+      {allocationDrawers}
       {sending && (
         <SendDocumentDrawer
           profile={profile}
@@ -836,9 +886,15 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
         </section>
       )}
       <div className="hp-issued-actions">
-        <Button onClick={() => void pdf(true)} disabled={busy} data-testid="issued-download">
-          {t('hosted.issue.downloadPdf')}
-        </Button>
+        <span className="hp-menu-anchor">
+          {choiceMenu}
+          <Button onClick={() => void flow.pressDownload()} disabled={busy} data-testid="issued-download">
+            {t(!flow.check || originalOwed ? 'hosted.issue.downloadPdf' : 'hosted.issue.action.download')}
+            {flow.asks && <ChevronIcon className="hp-chevron-down" />}
+          </Button>
+        </span>
+        {allocationLine}
+        {allocationDrawers}
         <Button variant="secondary" onClick={() => void pdf(false)} disabled={busy}>
           {t('hosted.issue.viewPdf')}
         </Button>

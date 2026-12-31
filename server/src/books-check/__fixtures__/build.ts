@@ -59,7 +59,7 @@ export function bill(over: Partial<SnapBill> & { id?: string }): SnapBill {
   return { id: over.id ?? uuidish('b'), vendor: 'Ramallah Print House', currency: 'ILS', grossMinor: 58500n, dueOn: '2026-11-20', status: 'OPEN', paidOn: null, hasProof: false, ...over };
 }
 
-export function snapshot(parts: { writtenOff?: SnapWrittenOff[]; bills?: SnapBill[]; paidWithSince?: string | null; receipts?: SnapReceipt[]; expenses?: SnapExpense[]; conversions?: SnapConversion[]; vendors?: SnapVendor[]; fxRates?: Map<string, number>; dismissals?: Map<string, string>; business?: boolean; taxIdentityOpen?: boolean; today?: string; needsReceiptIds?: Set<string>; siblings?: SnapSibling[] }): Snapshot {
+export function snapshot(parts: { writtenOff?: SnapWrittenOff[]; bills?: SnapBill[]; paidWithSince?: string | null; receipts?: SnapReceipt[]; expenses?: SnapExpense[]; conversions?: SnapConversion[]; vendors?: SnapVendor[]; fxRates?: Map<string, number>; dismissals?: Map<string, string>; business?: boolean; taxIdentityOpen?: boolean; today?: string; needsReceiptIds?: Set<string>; siblings?: SnapSibling[]; salaryExpenseIds?: Set<string> }): Snapshot {
   const today = parts.today ?? '2026-12-03';
   const expenses = parts.expenses ?? [];
   // What the store's Needs receipt query answers for the R4 window: no receipt on it, not marked, dated in the window.
@@ -81,6 +81,7 @@ export function snapshot(parts: { writtenOff?: SnapWrittenOff[]; bills?: SnapBil
     fxRates: parts.fxRates ?? new Map(),
     dismissals: parts.dismissals ?? new Map(),
     siblings: parts.siblings ?? [],
+    ...(parts.salaryExpenseIds ? { salaryExpenseIds: parts.salaryExpenseIds } : {}),
   };
 }
 

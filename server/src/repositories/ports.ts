@@ -1,3 +1,5 @@
+import type { CopyKind } from '../issuing/copies.js';
+import type { ClearanceToWrite } from '../issuing/clearance.js';
 import type { Contacts, ContactsPatch } from '../issuing/held-contacts.js';
 import type { DocumentRequestRepository } from '../document-requests/records.js';
 import type { OrganizationRulesFacts } from '../jurisdictions/organization.js';
@@ -8187,6 +8189,10 @@ export interface ReceiptSuggestion {
   cardTail?: SuggestedField<string> | undefined;
   /** MUT-1792: the charge date from the payments table, `YYYY-MM-DD`; read and shown, not stored apart from the document's date (product decision pending, MUT-1335). */
   paymentDate?: SuggestedField<string> | undefined;
+  /** MUT-1576: read as a bank transfer confirmation: its name is the payee. */
+  transfer?: boolean | undefined;
+  /** MUT-1576: rejected, cancelled, future-dated or money received: the AI fills no payee, amount or date. */
+  transferNotSpent?: boolean | undefined;
 }
 
 /** MUT-255: what approval wrote into the expense, kept on the receipt for the edit-rate figure. Money as minor units in a decimal string. */
@@ -10290,8 +10296,24 @@ export interface IssuingRepository {
   inRangePage(organizationId: string, query: IssuedRangePageQuery): Promise<IssuedDocumentRecord[]>;
   /** MUT-1170: how many documents are dated `from`…`to` (both inclusive) and were issued at or before `issuedBy` (a period download's estimate). MUT-1975: never a quote (the period pack holds none). */
   countInRange(organizationId: string, from: IsoDate, to: IsoDate, issuedBy: Date): Promise<number>;
-  /** Records one produced copy and returns its index (0 = original); null for an unknown document. */
-  recordCopy(organizationId: string, documentId: string, copy: { producedByUserId: string; channel: string; requestKey?: string | null }, at: Date): Promise<{ copyIndex: number } | null>;
+  /**
+   * Records one produced copy and returns its index; null for an unknown document. MUT-2800: when the kept original never
+   * arrived, this new copy takes it (marked ORIGINAL, whatever `mark` asked), in the same write, so one caller gets it.
+   * The same for `recordSend`. `keepOwed` (a reader who only gets copies, the accountant) leaves it for someone else.
+   */
+  recordCopy(organizationId: string, documentId: string, copy: { producedByUserId: string; channel: string; requestKey?: string | null; mark?: CopyKind | null; keepOwed?: boolean }, at: Date): Promise<{ copyIndex: number } | null>;
+  /** MUT-2800: of these documents, the ones whose signed original was kept (no bytes), and whether it never arrived. */
+  originalsOf(organizationId: string, documentIds: readonly string[]): Promise<Map<string, { copyIndex: number; createdAt: Date; undelivered: boolean }>>;
+  /** MUT-2800: these originals' download broke off: the next download hands each out again. Only kept originals of this profile are marked. */
+  markOriginalsUndelivered(organizationId: string, documentIds: readonly string[], at: Date): Promise<void>;
+  /** MUT-2800: how one produced copy was marked when recorded; null for a plain one (or none). */
+  copyMarkOf(organizationId: string, documentId: string, copyIndex: number): Promise<CopyKind | null>;
+  /** MUT-2799: documents of these types with VAT, at least `minNetMinor` (the shekel figures of a foreign one), with no number on the document and no clearance after it. Newest first. */
+  allocationCandidates(organizationId: string, query: { docTypes: readonly IssuedDocType[]; minNetMinor: bigint; ids?: readonly string[] | undefined }): Promise<IssuedDocumentRecord[]>;
+  /** MUT-2799: the clearance a document got after it was issued, INSERT-only; the first one stays. Null for an unknown document. */
+  recordClearance(organizationId: string, documentId: string, clearance: ClearanceToWrite, at: Date): Promise<{ reference: string; created: boolean } | null>;
+  /** MUT-2799: each document's reference of this clearance kind, where it has one. */
+  clearanceReferences(organizationId: string, documentIds: readonly string[], kind: string): Promise<Map<string, string>>;
   /**
    * MUT-1184 (§18ב): a SEND copy to `recipient`, covered by a GIVEN consent for that contact (the contact's latest row) or by
    * `consent` written in the same transaction. Same request key, person and day: the same copy back (no second consent).

@@ -19,6 +19,9 @@ paths:
   - src/hosted/data/booksCheckRules.ts
   - src/hosted/pages/check/ReviewMatch.tsx
   - src/hosted/pages/check/PairCard.tsx
+  - src/hosted/pages/check/ComparePane.tsx
+  - src/hosted/pages/check/ComparePictures.tsx
+  - src/hosted/data/comparisonRules.ts
   - src/hosted/pages/check/reviewMatch.css
   - src/hosted/lib/booksCheckView.ts
 features:
@@ -94,6 +97,21 @@ features:
       - Open a receipt from a same-number group and press Delete, then Delete in the confirm
     expect:
       - The toasts say "Expense deleted" and "Receipt deleted"; each row re-checks and leaves when nothing is left to fix
+  - id: compare
+    title: Two records side by side; the person chooses what to keep of each, sees the result, and one Undo takes it back
+    tier: secondary
+    tickets: [MUT-2819]
+    steps:
+      - Open Books check on an expense of 200 whose receipt says 798
+      - Take the receipt's date, keep the amount and Save, then Undo
+      - Open two expenses that look the same, take the second's supplier and untick its picture
+      - Open a picture large and close it
+      - Record as one expense
+    expect:
+      - Both records are side by side with the picture and the expense's note; a detail that is equal asks nothing
+      - After saving shows the result before Save; one call carries every choice, and Undo brings the item back
+      - The unticked picture says Will be deleted; closing the large picture keeps the choices
+      - The two expenses are recorded as one, with one call
   - id: remove-from-group
     title: Remove takes a receipt out of a same-number group before filing it
     tier: secondary

@@ -251,7 +251,7 @@ export function officeMayWrite(domain: Domain, profileWriter: ProfileWriter): bo
  * MUT-2546: the search is one (what is typed rides in the body, so no request log keeps it).
  * They pass the accountant's method gate, then the same scope check a GET gets, and the store guard still refuses any write.
  */
-export const ACCOUNTANT_READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/customers/:customerId/statement/pdf', 'POST /v1/receipts/zip-ticket', 'POST /v1/issued-documents/zip-ticket', 'POST /v1/period-downloads/documents-job', 'POST /v1/search']);
+export const ACCOUNTANT_READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/customers/:customerId/statement/pdf', 'POST /v1/receipts/zip-ticket', 'POST /v1/issued-documents/zip-ticket', 'POST /v1/issued-documents/download-check', 'POST /v1/period-downloads/documents-job', 'POST /v1/search']);
 
 /**
  * MUT-507 (ADR-448 decision 2): the invoice inbox is not offered to accountants in v1; tagged payments:read, its reads
