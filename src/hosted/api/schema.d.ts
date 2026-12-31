@@ -22488,6 +22488,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/payments/{paymentId}/withholding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set, change or remove the tax withheld at source on a payment recorded in MTB3A
+         * @description For a person correcting a payment they may reverse: on a profile they own, one recorded here that pays only entries recorded here; on a firm whose money MTB3A owns, by role. In one transaction the original is REVERSED and the same payment is recorded again (replacesPaymentId, a new number) with the whole `amount` and its withheld part. It pays the same entries: more money tops them up to what they owe, less leaves the last one short. Everything else stays, its bank statement row included. 409 HAS_DOCUMENT when an issued receipt or invoice-receipt stands on it, or an invoice was issued for what it paid; 422 PAYMENT_NOT_CORRECTABLE for one by cheque, marked not for invoice, or with no client; 422 NOTHING_TO_CORRECT when nothing changes. Malafat corrects its own through POST /v1/payments/{paymentId}/correct. Since 1.669.0-mut2763.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    paymentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetPaymentWithholdingRequest"];
+                };
+            };
+            responses: {
+                /** @description Both payments */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CorrectPaymentResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/summaries/organization": {
         parameters: {
             query?: never;
@@ -64621,7 +64725,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion) */
+                /** @description CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion) or COUNTRY_LOCKED (the first document is issued) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -64630,7 +64734,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description VALIDATION_FAILED: If-Match, or Business details’ refusals (TAX_ID_INVALID, ID_NUMBER_INVALID, WITHHOLDING_FILE_INVALID, FIELD_NOT_FOR_TYPE, ISSUER_FIELD_REQUIRED), details.field */
+                /** @description VALIDATION_FAILED: If-Match, the country’s (COUNTRY_INVALID, JURISDICTION_NOT_LIVE, ADDRESS_REQUIRED, COUNTRY_ALONE), or Business details’ refusals (TAX_ID_INVALID, ID_NUMBER_INVALID, WITHHOLDING_FILE_INVALID, FIELD_NOT_FOR_TYPE, ISSUER_FIELD_REQUIRED), details.field */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -97182,6 +97286,8 @@ export interface components {
                 ownPassword: boolean;
                 trialPrompt: components["schemas"]["TrialPrompt"];
                 passkeyPrompt: components["schemas"]["PasskeyPrompt"];
+                /** @description MAL-1837: the person’s Barmajiyat account. Only under a delegated token, and only when they have one. Since 1.668.0-mut2438. */
+                barmajiyatId?: string;
                 identity?: {
                     passkeys: number | null;
                     passkeyDoor: boolean;
@@ -100491,6 +100597,8 @@ export interface components {
                 paymentTerms: components["schemas"]["PaymentTerms"] & unknown;
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 dueDate: string;
+                /** @description A due date agreed on its own, not from the payment terms; null = the terms decide. A corrected line keeps it only when it is sent back as `dueDate`. Since 1.668.0-mut2438 (MAL-1439). */
+                dueDateOverride: string | null;
                 status: components["schemas"]["ItemStatus"];
                 isCommission: boolean;
             }[];
@@ -100625,6 +100733,8 @@ export interface components {
             paymentTerms: components["schemas"]["PaymentTerms"] & unknown;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             dueDate: string;
+            /** @description A due date agreed on its own, not from the payment terms; null = the terms decide. A corrected line keeps it only when it is sent back as `dueDate`. Since 1.668.0-mut2438 (MAL-1439). */
+            dueDateOverride: string | null;
             status: components["schemas"]["ItemStatus"];
             /** Format: date-time */
             postedAt: string | null;
@@ -103972,6 +104082,14 @@ export interface components {
              */
             paymentAccountId?: string | null;
             cheque?: components["schemas"]["ChequeInput"];
+            /** @description MUT-2763: tax withheld at source, of `amount` (the whole payment, which is what the allocations settle). With replacesPaymentId, left out keeps what the replaced payment withheld and null removes it. Not in the preview. Since 1.669.0-mut2763. */
+            withholding?: {
+                /** @description Above 0 and below 100, at most two decimals ("5", "10", "7.5"); of the payment's amount, half up to the minor unit. */
+                percent: string;
+            } | {
+                /** @description The amount withheld, above 0 and below the payment's amount. */
+                amount: string;
+            } | unknown;
         };
         PaymentPage: {
             items: components["schemas"]["Payment"][];
@@ -103988,6 +104106,8 @@ export interface components {
             amount: string;
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             withheld: string;
+            /** @description What it has not paid anything with yet. */
+            unallocated: string;
             currency: components["schemas"]["Currency"];
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             receivedOn: string;
@@ -104067,6 +104187,14 @@ export interface components {
             receiptNumber?: string | null;
             allocations?: components["schemas"]["AllocationRequest"][];
             strategy?: components["schemas"]["AllocationStrategy"];
+            /** @description MUT-2763: tax withheld at source, of the corrected amount. Left out, the corrected payment keeps what the original withheld (422 WITHHOLDING_INVALID when that no longer fits in the new amount); null removes it. Since 1.669.0-mut2763. */
+            withholding?: {
+                /** @description Above 0 and below 100, at most two decimals ("5", "10", "7.5"); of the payment's amount, half up to the minor unit. */
+                percent: string;
+            } | {
+                /** @description The amount withheld, above 0 and below the payment's amount. */
+                amount: string;
+            } | unknown;
             reasonCode?: components["schemas"]["CreditReasonCode"];
             note?: string;
         };
@@ -104088,9 +104216,22 @@ export interface components {
             receiptNumber?: string | null;
             allocations?: components["schemas"]["AllocationRequest"][];
             strategy?: components["schemas"]["AllocationStrategy"];
+            /** @description MUT-2763: tax withheld at source, of the corrected amount. Left out, the corrected payment keeps what the original withheld (422 WITHHOLDING_INVALID when that no longer fits in the new amount); null removes it. Since 1.669.0-mut2763. */
+            withholding?: {
+                /** @description Above 0 and below 100, at most two decimals ("5", "10", "7.5"); of the payment's amount, half up to the minor unit. */
+                percent: string;
+            } | {
+                /** @description The amount withheld, above 0 and below the payment's amount. */
+                amount: string;
+            } | unknown;
             reasonCode?: components["schemas"]["CreditReasonCode"];
             note?: string;
             previewToken: string;
+        };
+        SetPaymentWithholdingRequest: {
+            /** @description The whole payment, before tax withheld. Left out, it stays. */
+            amount?: string;
+            withholding: components["schemas"]["WithholdingInput"] & unknown;
         };
         OrganizationSummary: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
@@ -114312,6 +114453,10 @@ export interface components {
             owner: "SET" | "KEPT" | "NONE";
             /** @description Only with owner SET: whether the Team service has the business with this owner now. False = MTB3A’s reconciler does it within minutes. Since 1.638.0-mut2554. */
             teamRegistered?: boolean;
+            /** @description As the business identity’s `country`. Since 1.668.0-mut2438. */
+            country: string | null;
+            /** @description As the business identity’s `countryConfirmed`. Since 1.668.0-mut2438. */
+            countryConfirmed: boolean;
             /** @description Whether the sent `businessIdentity` became the new profile’s; false for a profile that existed (its details are kept). Present only when it was sent. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970. */
             businessIdentityApplied?: boolean;
         };
@@ -114356,6 +114501,8 @@ export interface components {
             withholdingFileNumber?: string | null;
             /** @description The VAT file number, when it differs from the company or ID number: 9 digits with the check digit. */
             vatFileNumber?: string | null;
+            /** @description The business’s country (ISO 3166-1 alpha-2), confirmed by its owner. Needs an address: the one sent, or the one the business has (422 ADDRESS_REQUIRED). It does not change after the first issued document (409 COUNTRY_LOCKED). On PATCH, send it alone or with `address`. Since 1.668.0-mut2438. */
+            country?: string;
             address?: components["schemas"]["OrganizationAddress"] & unknown;
         };
         PartnerPersonBusinesses: {
@@ -114524,6 +114671,10 @@ export interface components {
             profileId: string;
             /** @description Send it back as If-Match on PATCH. 0 until the first change. Moves on every change, from any app. */
             version: number;
+            /** @description The business’s country (ISO 3166-1 alpha-2), the one MTB3A’s own rules use. Null = not known: never read it as a default country. It can differ from `address.country`. Since 1.668.0-mut2438. */
+            country: string | null;
+            /** @description True once the owner confirmed `country`; false while it is only assumed from the invoicing details, or not known. Since 1.668.0-mut2438. */
+            countryConfirmed: boolean;
             tradeName: string | null;
             incomeTaxTrack: components["schemas"]["IncomeTaxTrack"] & unknown;
             companyNumber: string | null;
