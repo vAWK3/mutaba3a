@@ -43,7 +43,7 @@ export const IL_PACK: JurisdictionPack = {
   dealer: IL_DEALER,
   // MUT-1853 (ADR-541, Basel Q2): a business customer's number is required on the tax documents only; receipts and
   // payment requests print it when saved and never ask.
-  issuing: { customerTaxIdRequiredFor: ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE'] },
+  issuing: { customerTaxIdRequiredFor: ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE'], notForInvoiceAllowed: true },
   // MUT-1853 (ADR-541, Basel Q3): the type, the legal name and the type's number; never the income-tax track.
   taxIdentity: {
     registrationNumbers: true,

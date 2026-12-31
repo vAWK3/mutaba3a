@@ -93,7 +93,7 @@ export function coreRulesFor(country: string): CountryRules {
       refusal: (_dealer, docType) => (ISSUES.includes(docType) ? null : { reason: 'DOCUMENT_TYPE_NOT_AVAILABLE', message: 'This business issues quotes, invoices, receipts and credit notes' }),
       vatTypeOf: () => 'COMPANY',
     },
-    issuing: { customerTaxIdRequiredFor: [] },
+    issuing: { customerTaxIdRequiredFor: [], notForInvoiceAllowed: true },
     taxIdentity: {
       registrationNumbers: false,
       requiredForIssuing: { fields: ['legalName'], numberByType: { COMPANY: null, NONPROFIT: null, PARTNERSHIP: null, LICENSED: null, EXEMPT: null } },
