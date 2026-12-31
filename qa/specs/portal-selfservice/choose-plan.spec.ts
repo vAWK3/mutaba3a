@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { attachScreenshot } from '../../support/brand';
-import { address, chooseLanguage, declineMarketingAsk, mailTo, operatorAccount, passSetupAiStep, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
+import { address, chooseLanguage, declineMarketingAsk, fillBusinessAddress, mailTo, operatorAccount, passSetupAiStep, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
 import { plansBody } from '../../support/signupDoor';
 import { stubTurnstile } from '../../support/turnstile';
 
@@ -89,9 +89,7 @@ test('Choosing Pro, Yearly signed out opens /signup with them picked and ends se
   });
   await step('Fill the business screen and press Continue: Billing › Subscribe is open on Pro, yearly', async () => {
     await page.getByLabel('Business name').fill('QA business');
-    await page.getByLabel('Address').fill('1 Test Street');
-    await page.getByLabel('City').fill('Ramallah');
-    await page.getByLabel('Country').selectOption('PS');
+    await fillBusinessAddress(page, 'en', { line1: 'Address', city: 'City', country: 'Country' });
     await page.getByRole('button', { name: 'Continue' }).click();
     // MUT-1578: the transfer question follows Your business (BUSINESS_DETAILS on, as production).
     await page.getByRole('button', { name: 'Later' }).click();

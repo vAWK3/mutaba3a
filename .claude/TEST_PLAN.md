@@ -7475,3 +7475,7 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - `server/src/__tests__/israel-only.test.ts`: one table over Palestine, Jordan, the United Kingdom, Israel confirmed and unconfirmed, for every Tax Authority route, withholding, the papers, the get-started step and the reminder; one person with businesses in two countries.
 - Portal: `data/__tests__/countryGates.test.ts` (the same countries, and a server that says nothing), `StarterPlan.test.tsx`. Phone: `test/israel_only_test.dart`, the same table.
 - Not covered: a recorded flow (`outside-israel` runs with QA_CORE_INVOICING=true).
+
+## MUT-2754 (2026-12-31): the client tax number suggestion, and QA with CORE_INVOICING on
+- `israel-only.test.ts` (Home's `clients_no_tax_id` card by country), `data/__tests__/noTaxId.test.ts` (the portal's rule).
+- QA: `outside-israel.confirm-prompt` (Israel) and `.confirm-prompt-abroad` (Palestine) confirm from Home and read the suggestion; signup flows fill whichever business screen the server asks for (`fillBusinessAddress`, Israel with the switch on); `budget` and `get-started` make their businesses with confirmed billing details.

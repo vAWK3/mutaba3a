@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { api, daytimeZone, makePerson } from '../../support/accountantMessagesApi';
-import { SIGNUP_PASSWORD, chooseLanguage, grantCoverage, liveState, signInThroughForm } from '../../support/selfService';
+import { SIGNUP_PASSWORD, chooseLanguage, grantCoverage, liveState, qaBillingDetails, signInThroughForm } from '../../support/selfService';
 
 /** MUT-2762 on the live dev API: the categories step is done once one of the person's businesses is reviewed. */
 
@@ -8,7 +8,7 @@ test('With two businesses, reviewing the categories of one ticks Review categori
   const zone = daytimeZone();
   const owner = await makePerson('two-books', 'Nour Haddad', 'en', zone);
   await grantCoverage(owner.id);
-  const business = async (name: string) => (await api<{ id: string }>(owner, 'POST', '/v1/profiles', { name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: zone })).id;
+  const business = async (name: string) => (await api<{ id: string }>(owner, 'POST', '/v1/profiles', { name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: zone, billingDetails: qaBillingDetails(name) })).id;
   const first = await business('Haddad Studio');
   const second = await business('Haddad Farm');
   const card = page.getByRole('region', { name: 'Get started' });

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
-import { reachHome, address, liveSession, liveState, mailTo, passSetupAiStep, requestSignupLink, setupLinkIn, skipSetupPasskey, SETUP_AI_STEP, SETUP_CATEGORIES_STEP } from '../../support/selfService';
+import { reachHome, address, asksBillingAddress, fillBusinessAddress, liveSession, liveState, mailTo, passSetupAiStep, requestSignupLink, setupLinkIn, skipSetupPasskey, SETUP_AI_STEP, SETUP_CATEGORIES_STEP } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 
 /**
@@ -37,10 +37,7 @@ async function fillBusiness(page: Page, language: Language, postal?: string, tra
   const c = COPY[language];
   await expect(page.getByRole('heading', { level: 1, name: c.yours })).toBeVisible();
   await page.getByLabel(c.name).fill('QA business');
-  await page.getByLabel(c.line1).fill('1 Test Street');
-  await page.getByLabel(c.city).fill('Ramallah');
-  if (postal) await page.getByLabel(c.postal).fill(postal);
-  await page.getByLabel(c.country, { exact: true }).selectOption('PS');
+  await fillBusinessAddress(page, language, c, postal);
   await page.getByRole('button', { name: c.next }).click();
   // MUT-1578 (BUSINESS_DETAILS on): the transfer question follows Your business; Later puts it off unless the flow answers it.
   if (transfer === 'later') await page.getByRole('button', { name: c.later }).click();
@@ -88,9 +85,7 @@ test('On the business screen a person turns on «I issue my invoices in another 
   await step('Fill the business screen, turn on «I issue my invoices in another program» and press Continue', async () => {
     await expect(page.getByRole('heading', { level: 1, name: c.yours })).toBeVisible();
     await page.getByLabel(c.name).fill('QA business');
-    await page.getByLabel(c.line1).fill('1 Test Street');
-    await page.getByLabel(c.city).fill('Ramallah');
-    await page.getByLabel(c.country, { exact: true }).selectOption('PS');
+    await fillBusinessAddress(page, 'en', c);
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
@@ -113,9 +108,7 @@ async function toTransferStep(page: Page, email: string, elsewhere = false) {
   await signUp(page, email, 'en', 'business');
   await expect(page.getByRole('heading', { level: 1, name: c.yours })).toBeVisible();
   await page.getByLabel(c.name).fill('QA business');
-  await page.getByLabel(c.line1).fill('1 Test Street');
-  await page.getByLabel(c.city).fill('Ramallah');
-  await page.getByLabel(c.country, { exact: true }).selectOption('PS');
+  await fillBusinessAddress(page, 'en', c);
   if (elsewhere) await page.getByRole('switch', { name: 'I issue my invoices in another program' }).click();
   await page.getByRole('button', { name: c.next }).click();
 }
@@ -287,9 +280,11 @@ test('The business screen asks for the name, address, city and country, and the 
     await expect(page.getByRole('heading', { level: 1, name: c.yours })).toBeVisible();
     await expect(page.getByLabel('Main currency')).toHaveValue('ILS');
   });
-  await step('Press Continue empty: all four errors show, and no profile is created', async () => {
+  await step('Press Continue empty: every required error shows, and no profile is created', async () => {
     await page.getByRole('button', { name: c.next }).click();
-    for (const message of c.errors) await expect(page.getByText(message)).toBeVisible();
+    // MUT-2420: with CORE_INVOICING on the billing address asks for a legal name too.
+    const errors = [...c.errors, ...((await asksBillingAddress(page)) ? ['Enter the legal name.'] : [])];
+    for (const message of errors) await expect(page.getByText(message)).toBeVisible();
     expect(created).toHaveLength(0);
   });
   await step('Filling a field takes its own error away, and nothing else', async () => {
@@ -298,9 +293,7 @@ test('The business screen asks for the name, address, city and country, and the 
     await expect(page.getByText(c.errors[1])).toBeVisible();
   });
   await step('Fill the rest and leave the postal code empty: the business is created and Home opens', async () => {
-    await page.getByLabel(c.line1).fill('1 Test Street');
-    await page.getByLabel(c.city).fill('Ramallah');
-    await page.getByLabel(c.country, { exact: true }).selectOption('PS');
+    await fillBusinessAddress(page, 'en', c);
     await page.getByRole('button', { name: c.next }).click();
     // MUT-1578: the transfer question follows Your business; Later puts it off
     await page.getByRole('button', { name: c.later }).click();

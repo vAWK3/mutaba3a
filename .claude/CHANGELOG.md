@@ -1,3 +1,9 @@
+## 2026-12-31 - Ready for CORE_INVOICING: no tax number suggestion outside Israel, and QA with the switch on (MUT-2754, MUT-2743)
+- Why: Basel turns CORE_INVOICING on in production on 1 January 2027; "Clients without a tax number" belongs to Israel's layer, and the QA flows must not fail on the new billing address.
+- Changed: Home's suggestion, in the portal and in `GET /v1/profiles/{id}/home` (so the phone too), shows only where the country has registration numbers (`REGISTRATION_NUMBERS`): Israel and an unconfirmed business. The switch is not turned on here.
+- QA: `qaBillingDetails` and `fillBusinessAddress` (qa/support/selfService.ts) for the flows that add a business; new flow `outside-israel.confirm-prompt-abroad`.
+- Files: src/hosted/data/noTaxId.ts, pages/home/useWaiting.ts; server/src/home/sources/customers.ts, jurisdictions/offered.ts; their tests; qa/specs/portal-selfservice/{budget,choose-plan,get-started,outside-israel,signup,signup-path}.spec.ts, qa/features/portal-selfservice/outside-israel.yaml.
+
 ## 2026-12-30 - The new Expenses list shows the two allocation number warnings again (MUT-2595, MUT-557, MUT-574)
 - Why: the list of the new navigation (MUT-2539) and layout C (MUT-2070) left out "No allocation number" and "Doesn't match: <field>", which the old list has.
 - Changed: both show beside the state, never instead of it (Basel's layout A), with the old words and test ids. A business whose country gives no allocation numbers never sees them.

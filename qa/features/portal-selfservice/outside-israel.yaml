@@ -15,6 +15,8 @@ paths:
   - server/src/jurisdictions/{core,capabilities,offered}.ts
   - server/src/billing-details/**
   - server/src/routes/billing-details.ts
+  - src/hosted/data/noTaxId.ts
+  - server/src/home/sources/customers.ts
 features:
   # For the CORE_INVOICING switch, not for this release (production has it off).
   - id: uk-invoice
@@ -78,3 +80,14 @@ features:
     expect:
       - Home asks to confirm by 1 March 2027 and no country is chosen beforehand
       - The prompt is gone after confirming
+      - The client without a tax number is suggested on Home before and after confirming Israel
+  - id: confirm-prompt-abroad
+    title: A business outside Israel confirms its billing address from Home and is no longer asked for tax numbers
+    tier: core
+    steps:
+      - Open Home of a business with no billing address and a client without a tax number
+      - Choose Confirm, then Palestine and the address
+      - Open Home again
+    expect:
+      - Home asks to confirm the billing details and suggests the missing tax number
+      - After confirming, neither the prompt nor the tax number suggestion shows

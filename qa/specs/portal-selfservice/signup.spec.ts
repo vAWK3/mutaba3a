@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { attachScreenshot, expectNoHorizontalOverflow } from '../../support/brand';
 import { plansBody } from '../../support/signupDoor';
-import { reachHome, address, chooseLanguage, siteLeads, expireSignupLinks, mailTo, operatorAccount, outbox, setupLinkIn, signInThroughForm, skipSetupPasskey, submitSignup, declineMarketingAsk } from '../../support/selfService';
+import { reachHome, address, fillBusinessAddress, chooseLanguage, siteLeads, expireSignupLinks, mailTo, operatorAccount, outbox, setupLinkIn, signInThroughForm, skipSetupPasskey, submitSignup, declineMarketingAsk } from '../../support/selfService';
 import { openYou, youRow } from '../../support/you';
 import { stubTurnstile } from '../../support/turnstile';
 
@@ -75,9 +75,7 @@ async function expectHomeAfterSetup(page: Page, language: Language) {
   const c = CHOICE[language];
   await expect(page.getByRole('heading', { level: 1, name: c.yours })).toBeVisible();
   await page.getByLabel(c.name).fill('QA business');
-  await page.getByLabel(c.line1).fill('1 Test Street');
-  await page.getByLabel(c.city).fill('Ramallah');
-  await page.getByLabel(c.country).selectOption('PS');
+  await fillBusinessAddress(page, language, c);
   await page.getByRole('button', { name: c.next }).click();
   // MUT-1578: the transfer question follows Your business; Later puts it off.
   await page.getByRole('button', { name: LATER[language] }).click();

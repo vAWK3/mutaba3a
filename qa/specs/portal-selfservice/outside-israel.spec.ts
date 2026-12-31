@@ -11,6 +11,8 @@ import { stubTurnstile } from '../../support/turnstile';
  */
 const PASSWORD = 'Qa-outside-israel-2026!';
 const ISRAELI_WORDING = /tax invoice|allocation number|dealer|shekel|₪/i;
+/** Home's suggestion of the Israeli layer: clients without a tax number. */
+const NO_TAX_NUMBER = 'Clients without a tax number';
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
 
 interface Owner {
@@ -277,8 +279,10 @@ test('An Israeli business that never confirmed its billing details still issues 
 test('A business that never confirmed its billing address is asked on Home until its owner does', { tag: '@portal-selfservice.outside-israel.confirm-prompt' }, async ({ page, step }) => {
   const o = await signedIn(page, 'confirm');
   const id = await business(o, 'Nour Studio');
+  await post(o, '/v1/customers', { name: 'Harbour Books' }, id);
   await step('Open Home: billing details to confirm by 1 March 2027, everything else as before', async () => {
     await home(page, id);
+    await expect(page.getByRole('main')).toContainText(NO_TAX_NUMBER);
     await expect(page.getByTestId('billing-address-notice')).toContainText('Confirm billing details by');
     await expect(page.getByTestId('billing-address-notice')).toContainText('2027');
     await attachScreenshot(page, 'outside-israel-confirm-prompt');
@@ -294,9 +298,40 @@ test('A business that never confirmed its billing address is asked on Home until
     await drawer.getByRole('button', { name: 'Confirm' }).click();
     await expect(drawer).toHaveCount(0);
   });
-  await step('The prompt is gone, also after opening Home again', async () => {
+  await step('The prompt is gone, also after opening Home again; the client without a tax number still waits', async () => {
+    await expect(page.getByTestId('billing-address-notice')).toHaveCount(0);
+    await home(page, id);
+    await expect(page.getByRole('main')).toContainText(NO_TAX_NUMBER);
+    await expect(page.getByTestId('billing-address-notice')).toHaveCount(0);
+  });
+});
+
+test('A business outside Israel confirms its billing address from Home and is no longer asked for tax numbers', { tag: '@portal-selfservice.outside-israel.confirm-prompt-abroad' }, async ({ page, step }) => {
+  const o = await signedIn(page, 'confirm-abroad');
+  const id = await business(o, 'Nour Studio');
+  await post(o, '/v1/customers', { name: 'Harbour Books' }, id);
+  await step('Open Home: billing details to confirm, and a client without a tax number waits', async () => {
+    await home(page, id);
+    await expect(page.getByTestId('billing-address-notice')).toContainText('Confirm billing details');
+    await expect(page.getByRole('main')).toContainText(NO_TAX_NUMBER);
+  });
+  await step('Confirm the billing address in Palestine', async () => {
+    await page.getByTestId('billing-address-notice').getByRole('button', { name: 'Confirm' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Confirm billing details' });
+    await drawer.getByRole('combobox', { name: /Country/ }).selectOption('PS');
+    await drawer.getByLabel(/Legal name/).fill('Nour Studio Ltd.');
+    await drawer.getByLabel(/^Address/).fill('Main St 1');
+    await drawer.getByLabel(/City/).fill('Ramallah');
+    await drawer.getByRole('button', { name: 'Confirm' }).click();
+    await expect(drawer).toHaveCount(0);
+  });
+  await step('Home again: no prompt, and nothing about tax numbers', async () => {
     await expect(page.getByTestId('billing-address-notice')).toHaveCount(0);
     await home(page, id);
     await expect(page.getByTestId('billing-address-notice')).toHaveCount(0);
+    // The client is on Home before the absence is read, so the count had its chance to show.
+    await expect(page.getByRole('main')).toContainText('Harbour Books');
+    await expect(page.getByRole('main')).not.toContainText(NO_TAX_NUMBER);
+    await attachScreenshot(page, 'outside-israel-confirmed-abroad-home');
   });
 });

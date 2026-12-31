@@ -815,3 +815,42 @@ export async function reachHome(page: Page, timeout = 15_000): Promise<void> {
   if (new URL(page.url()).pathname.startsWith('/setup')) await passSetupAiStep(page);
   await expect(page).toHaveURL(/\/p\/[0-9a-f-]{36}$/, { timeout });
 }
+
+/**
+ * MUT-2420 (ADR-785, CORE_INVOICING): confirmed billing details for a QA business, so a flow about something else meets no
+ * "Confirm billing details" prompt on Home and no read-only day after BILLING_DETAILS_DUE. Israel's, which an unconfirmed
+ * business already works as, so nothing else changes; the server takes them with the switch off too. The prompt's own
+ * flows (outside-israel.spec.ts) make their businesses without them.
+ */
+export const qaBillingDetails = (legalName: string) => ({ legalName, line1: '1 Test Street', city: 'Ramallah', country: 'IL' });
+
+const BILLING_COPY = {
+  en: { country: 'Country', legalName: /^Legal name/, line1: /^Address/, city: /^City/, postal: /^Postal code/ },
+  ar: { country: 'البلد', legalName: /^الاسم القانوني/, line1: /^العنوان/, city: /^المدينة/, postal: /^الرمز البريدي/ },
+} as const;
+
+/** Whether this server asks a new business for its billing address (`core_invoicing` on /v1/me). */
+export async function asksBillingAddress(page: Page): Promise<boolean> {
+  const me = (await (await page.request.get('/v1/me')).json()) as { user: { features: string[] } };
+  return me.user.features.includes('core_invoicing');
+}
+
+/**
+ * Signup's "Your business", below the business name: the address and the country. With the switch on it is the billing
+ * address (country first, a legal name), filled for Israel so the flow goes on as it does with the switch off.
+ */
+export async function fillBusinessAddress(page: Page, language: 'en' | 'ar', labels: { line1: string; city: string; country: string; postal?: string }, postal?: string): Promise<void> {
+  if (await asksBillingAddress(page)) {
+    const c = BILLING_COPY[language];
+    await page.getByRole('combobox', { name: c.country }).selectOption('IL');
+    await page.getByLabel(c.legalName).fill('QA business');
+    await page.getByLabel(c.line1).fill('1 Test Street');
+    await page.getByLabel(c.city).fill('Ramallah');
+    if (postal) await page.getByLabel(c.postal).fill(postal);
+    return;
+  }
+  await page.getByLabel(labels.line1).fill('1 Test Street');
+  await page.getByLabel(labels.city).fill('Ramallah');
+  if (postal) await page.getByLabel(labels.postal!).fill(postal);
+  await page.getByLabel(labels.country, { exact: true }).selectOption('PS');
+}

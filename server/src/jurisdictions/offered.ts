@@ -18,6 +18,9 @@ export async function assertClearance(store: RulesStore, organizationId: string)
   if (!(await hasClearance(store, organizationId))) throw taxAuthorityOff();
 }
 
+/** The business's country has registration numbers, so a client without one is worth pointing out (Home's suggestion). */
+export const hasRegistrationNumbers = async (store: RulesStore, organizationId: string): Promise<boolean> => (await rulesOf(store, organizationId)).taxIdentity.registrationNumbers;
+
 export const offersWithholding = async (store: RulesStore, organizationId: string): Promise<boolean> => (await rulesOf(store, organizationId)).offers.withholding;
 
 /** `withholding` on a recorded payment: refused while the switch is off, and where the country has none. */
