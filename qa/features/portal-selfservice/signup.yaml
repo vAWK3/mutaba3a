@@ -32,7 +32,7 @@ features:
       - Open the link in the mail
       - Open the link: the choice comes first; press For a business (MUT-788)
       - Type a password and press Create account; on the passkey step (MUT-619) press Not now, on the marketing ask (MUT-2378) press No thanks
-      - Fill the business screen (name, address, city, country) and press Continue
+      - Fill the business screen (name, country, legal name, address, city) and press Continue
       - Again in English
     expect:
       - The page is Arabic, right to left, with the terms box beside the address

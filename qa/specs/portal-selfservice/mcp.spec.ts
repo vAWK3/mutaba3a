@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '../../support/qa';
 import { connect, mcpCall, person } from '../../support/agent';
-import { chooseLanguage, grantCoverage, liveState } from '../../support/selfService';
+import { chooseLanguage, grantCoverage, liveState, qaBillingDetails } from '../../support/selfService';
 
 /**
  * MUT-435: a connected agent's read tools, against the live dev API (support/selfservice-live.mjs). The person records
@@ -55,7 +55,7 @@ test('Claude suggests the profile for each line from where I filed that vendor b
   await step('Record an expense for a vendor in the business profile "Rana Studio"', async () => {
     const created = await page.request.post(`${origin}/v1/profiles`, {
       headers: { origin, 'idempotency-key': `qa-mcp-${randomUUID()}` },
-      data: { name: 'Rana Studio', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' },
+      data: { name: 'Rana Studio', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', billingDetails: qaBillingDetails('Rana Studio') },
     });
     expect(created.status(), await created.text()).toBe(201);
     rana = ((await created.json()) as { id: string }).id;
@@ -334,7 +334,7 @@ test('Claude sends a whole card statement; I confirm it once and each line lands
   };
   const recorded = async (profileId: string) => ((await (await page.request.get(`${origin}/v1/expenses`, { headers: { origin, 'x-mutaba3a-profile': profileId } })).json()) as { items: Array<{ captureSource: string | null }> }).items.filter((e) => e.captureSource === 'mcp').length;
   await step('I have filed Carmel Print in Rana Studio and Aroma in Personal, and Bezeq is already recorded', async () => {
-    const created = await page.request.post(`${origin}/v1/profiles`, { headers: { origin, 'idempotency-key': `qa-mcp-${randomUUID()}` }, data: { name: 'Rana Studio', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' } });
+    const created = await page.request.post(`${origin}/v1/profiles`, { headers: { origin, 'idempotency-key': `qa-mcp-${randomUUID()}` }, data: { name: 'Rana Studio', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', billingDetails: qaBillingDetails('Rana Studio') } });
     expect(created.status(), await created.text()).toBe(201);
     rana = ((await created.json()) as { id: string }).id;
     await record(rana, 'Carmel Print', '30.00', '2026-09-20');

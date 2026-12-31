@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { test, expect } from '../../support/qa';
-import { address, chooseLanguage, grantCoverage, liveSession, liveState, operatorAccount, signInThroughForm } from '../../support/selfService';
+import { address, chooseLanguage, grantCoverage, liveSession, liveState, qaBillingDetails, operatorAccount, signInThroughForm } from '../../support/selfService';
 
 /**
  * MUT-9 (ADR-355) on a live API: the client statement CSV is built on the device from the real server's statement pages
@@ -40,7 +40,8 @@ test('On a live API a client’s statement for Last 3 months opens at the earlie
   const last = daysAgo(5);
 
   await step('A business owner has a client with an old 800.00 charge, then 1,200.00 and 300.00 owed and 500.00 received in the last month', async () => {
-    profileId = (await write('/v1/profiles', { name: `QA Statement ${Date.now().toString(36)}`, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' })).id;
+    const business = `QA Statement ${Date.now().toString(36)}`;
+    profileId = (await write('/v1/profiles', { name: business, type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', billingDetails: qaBillingDetails(business) })).id;
     customerId = (await write('/v1/customers', { name: 'Ramallah Bakery' }, profileId)).id;
     await write('/v1/income', { kind: 'owed', amount: '800.00', currency: 'ILS', occurredOn: old, customerId, title: 'Old order' }, profileId);
     await write('/v1/income', { kind: 'owed', amount: '1200.00', currency: 'ILS', occurredOn: first, customerId, title: 'Menu design' }, profileId);

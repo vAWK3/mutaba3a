@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '../../support/qa';
 import { api, daytimeZone, makePerson } from '../../support/accountantMessagesApi';
-import { SIGNUP_PASSWORD, chooseLanguage, grantCoverage, liveState, signInThroughForm } from '../../support/selfService';
+import { SIGNUP_PASSWORD, chooseLanguage, grantCoverage, liveState, qaBillingDetails, signInThroughForm } from '../../support/selfService';
 
 /** MUT-1799 on the live dev API: a supplier's credit note filed on an expense is not proof of payment. */
 const FIXTURE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'server', 'ocr', 'tests', 'fixtures', 'syn-025-en-photo.jpg');
@@ -12,7 +12,7 @@ test('A credit note attached to an expense never clears its Needs receipt', { ta
   const zone = daytimeZone();
   const owner = await makePerson('credit', 'Nour Haddad', 'en', zone);
   await grantCoverage(owner.id);
-  const book = (await api<{ id: string }>(owner, 'POST', '/v1/profiles', { name: 'Haddad Studio', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: zone })).id;
+  const book = (await api<{ id: string }>(owner, 'POST', '/v1/profiles', { name: 'Haddad Studio', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: zone, billingDetails: qaBillingDetails('Haddad Studio') })).id;
   /** A call in the business profile, as the portal makes it. */
   const call = async (method: string, url: string, body?: unknown, extra: Record<string, string> = {}) => {
     const res = await fetch(`${liveState().origin}${url}`, {
