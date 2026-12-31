@@ -11,10 +11,12 @@ import type { LedgerStore, Organization } from '../repositories/ports.js';
  *
  *   DATABASE_URL=… npm run billing:malafat-grants                                          # dry run: counts, writes nothing
  *   DATABASE_URL=… npm run billing:malafat-grants -- --apply --connected-before 2027-01-20T09:00:00Z
- *   DATABASE_URL=… npm run billing:malafat-grants -- --check                               # after the switch: the grants as they are
+ *   DATABASE_URL=… npm run billing:malafat-grants -- --check                               # before the switch: the grants as they are
+ *   DATABASE_URL=… npm run billing:malafat-grants -- --check --connected-before <the switch's moment>   # after it
  *
  * Every run ends with how many connected businesses have no grant running now, by kind: MALAFAT_PAYS may go on only at 0.
- * `--check` exits 3 when a connected business has no grant or would have less. `--connected-before` is the moment MALAFAT_PAYS goes on: a business connected later gets nothing. Re-running is safe: a
+ * With `--connected-before`, one that connected later is not in that count: it never had MTB3A free.
+ * `--check` exits 3 when a connected business has no grant or would have less, and when none is connected (the wrong database). `--connected-before` is the moment MALAFAT_PAYS goes on: a business connected later gets nothing. Re-running is safe: a
  * business that has, or ever had, this grant is left alone, so an ended one never comes back. Output is counts only.
  */
 export interface ConnectedBusiness { organizationId: string; connectedAt: Date }
@@ -27,7 +29,7 @@ export interface MalafatGrantsDeps {
   out: (line: string) => void;
 }
 
-/** `noOwner`: nobody in MTB3A owns it. `starter`: its owner has no plan or trial, so it would be on the free Starter. `own`: a plan or trial of its own. */
+/** `noOwner`: nobody in MTB3A owns it. `starter`: its owner has no plan or trial running, so it would be on the free Starter, or read-only after a plan that ended. `own`: a plan or trial of its own. */
 export type BusinessKind = 'noOwner' | 'starter' | 'own';
 export type KindCount = { connected: number; withoutGrant: number };
 
@@ -82,7 +84,7 @@ export async function runMalafatGrants(deps: MalafatGrantsDeps, options: { apply
       const kind = result.kinds[profile.ownerUserId === null ? 'noOwner' : alone.source !== 'STARTER' && (alone.state === 'ACTIVE' || alone.state === 'GRACE') ? 'own' : 'starter'];
       kind.connected += 1;
       // The grants in the database, never the ones a dry run would make.
-      if (malafatGrantOf(o.id, facts.grants, now)) continue;
+      if (malafatGrantOf(o.id, facts.grants, now) || (options.connectedBefore && at.get(o.id)! >= options.connectedBefore)) continue;
       kind.withoutGrant += 1;
       result.withoutGrant += 1;
     }
@@ -94,10 +96,15 @@ export async function runMalafatGrants(deps: MalafatGrantsDeps, options: { apply
   if (!options.apply) out(`${TAG} dry run: nothing written.`);
   const line = (label: string, { connected, withoutGrant }: KindCount) => out(`${TAG} ${label}: ${connected}; without a grant: ${withoutGrant}`);
   line('no owner in MTB3A', result.kinds.noOwner);
-  line('owner on the free Starter plan', result.kinds.starter);
+  line('owner with no plan or trial (free Starter)', result.kinds.starter);
   line('owner with a plan or trial', result.kinds.own);
   out(`${TAG} firms without a grant: ${result.withoutGrant}`);
   return result;
+}
+
+/** 3 stops the release: a business that wasn't connected too late would lose something, or there is nothing to check. */
+export function exitCodeOf(result: MalafatGrantsResult, check: boolean): 0 | 3 {
+  return result.different > result.later || (check && (result.withoutGrant > 0 || result.connected === 0)) ? 3 : 0;
 }
 
 const sameAccess = (a: Entitlement, b: Entitlement) => a.state === b.state && a.source === b.source && a.tier === b.tier;
@@ -116,19 +123,19 @@ async function main(argv: string[]): Promise<number> {
     return 2;
   }
   const [{ PrismaClient }, { PrismaLedgerStore }] = await Promise.all([import('@prisma/client'), import('../repositories/prisma.js')]);
-  const prisma = new PrismaClient({ datasources: { db: { url } } });
+  const prisma = new PrismaClient({ datasources: { db: { url } }, errorFormat: 'minimal' });
   try {
     const result = await runMalafatGrants(
       {
-        store: new PrismaLedgerStore(prisma),
+        // Reads plans on the shared bill and pilots too, so a business is counted under the right kind.
+        store: new PrismaLedgerStore(prisma, { billingEngine: true, pilotEnd: true }),
         connected: () => prisma.integration.findMany({ where: { provider: 'MALAFAT', status: 'CONNECTED' }, select: { organizationId: true, connectedAt: true }, orderBy: [{ connectedAt: 'asc' }, { id: 'asc' }] }),
         now: new Date(),
         out: (line) => console.log(line),
       },
       { apply: values.apply ?? false, connectedBefore, check: values.check ?? false },
     );
-    // A business that would lose something and wasn't connected too late: stop before the switch.
-    return result.different > result.later || (values.check && result.withoutGrant > 0) ? 3 : 0;
+    return exitCodeOf(result, values.check ?? false);
   } finally {
     await prisma.$disconnect();
   }

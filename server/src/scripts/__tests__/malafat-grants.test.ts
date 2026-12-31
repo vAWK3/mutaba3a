@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MALAFAT_GRANTED_BY } from '../../billing/entitlement.js';
 import { MemoryLedgerStore } from '../../repositories/memory.js';
-import { runMalafatGrants } from '../malafat-grants.js';
+import { exitCodeOf, runMalafatGrants } from '../malafat-grants.js';
 
 /** MUT-2812: every business connected to Malafat keeps what it has when MALAFAT_PAYS goes on. */
 const NOW = new Date('2027-01-20T09:00:00Z');
@@ -76,6 +76,20 @@ describe('billing:malafat-grants', () => {
     await store.billing.createGrant({ id: crypto.randomUUID(), userId: null, organizationId: owned, tier: 'SOLO', reason: 'x', expiresAt: null, grantedBy: 'admin', at: NOW, audit: [] });
     expect((await run(false)).kinds).toMatchObject({ starter: none, own: { connected: 1, withoutGrant: 0 } });
     expect(out.join('\n')).not.toMatch(/no-owner|t-owned|example\.test/);
+  });
+
+  it('--check stops the release until every business has its grant, never for one connected after the switch, and on an empty database', async () => {
+    const check = (connectedBefore: Date | null) => runMalafatGrants({ store, connected: async () => connected, now: NOW, out: (l) => void out.push(l) }, { apply: false, connectedBefore, check: true });
+    expect(exitCodeOf(await check(null), true)).toBe(3);
+    await firm('a');
+    expect(exitCodeOf(await check(null), true)).toBe(3);
+    expect(exitCodeOf(await check(NOW), true)).toBe(3);
+    await run(true);
+    expect(exitCodeOf(await check(null), true)).toBe(0);
+    await firm('late', NOW);
+    expect(await check(NOW)).toMatchObject({ later: 1, withoutGrant: 0 });
+    expect(exitCodeOf(await check(NOW), true)).toBe(0);
+    expect(exitCodeOf(await check(null), true)).toBe(3);
   });
 
   it('a grant that was ended never comes back', async () => {

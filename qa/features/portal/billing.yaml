@@ -129,7 +129,7 @@ features:
       - The bookkeeper reads "This profile is read-only" with Download my records, and nothing about paying
       - Neither has Record expense
   - id: malafat-pays
-    title: With MALAFAT_PAYS on, a connected firm keeps MTB3A through its grant, and one without a grant, plan or trial is read-only
+    title: With MALAFAT_PAYS on, a connected firm keeps MTB3A through its grant, and one with no owner and no grant is read-only
     tier: core
     manual: true
     tickets: [MUT-2812]
@@ -137,8 +137,8 @@ features:
       - server/src/billing/entitlement.ts
       - server/src/scripts/malafat-grants.ts
     steps:
-      - Run the server with MALAFAT_PAYS=true and connect two Malafat firms that have no owner in MTB3A
-      - Run npm run billing:malafat-grants with --apply for the first firm's connection date, before the second connects
+      - Connect a Malafat firm that has no owner in MTB3A, then run npm run billing:malafat-grants -- --apply --connected-before <now>
+      - Connect a second firm like it, then restart the server with MALAFAT_PAYS=true
       - Open both firms in MTB3A, and change a client in Malafat in each
     expect:
       - The first firm works as before
