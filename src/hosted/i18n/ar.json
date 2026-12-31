@@ -3361,6 +3361,7 @@
       "deleted": "محذوف",
       "deleteReceipt": "حذف هذا الإيصال؟",
       "openRecord": "فتح {kind}: {vendor}، {amount}، {date}",
+      "compare": { "after": "بعد الحفظ", "deleted": "تُحذف", "keepPicture": "إبقاء الصورة", "inclVat": "شامل ضريبة {amount}", "closeReceipt": "إغلاق الإيصال" },
       "ask": { "copy": "إبقاء واحدة", "match": "إرفاق كل إيصال بمصروفه", "unfiled": "تسجيل أو إرفاق", "noreceipt": "إضافة الناقص", "profiles": "إبقاؤه في ملف واحد", "paywith": "تحديد طريقة الدفع", "detail": "تصحيح البيانات" }
     },
     "linkedDocs": {

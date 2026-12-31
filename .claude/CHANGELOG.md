@@ -1,3 +1,8 @@
+## 2026-12-31 - Books check: choose what to keep, side by side, website (MUT-2819, ADR-818)
+- Changed: an expense and its receipt, two expenses that look the same, and two documents of one payment open side by side: the pictures, one choice for each detail that differs, the expense's note, and "After saving". One save, one Undo. Three documents or more, and an older server, keep the pane as it was.
+- An amount from a statement, a closed month and an expense a bill payment posted are shown and locked.
+- Files: src/hosted/data/{comparisonRules,booksCheckQueries}.ts, src/hosted/pages/check/{ComparePane,ComparePictures,BooksCheck}.tsx, booksCheck.css, src/hosted/api/{client,schema.d}.ts, i18n, qa portal/books-check (`compare`).
+
 ## 2026-12-31 - Books check: choose what to keep, side by side, server (MUT-2819, ADR-818, contract 1.671.0-mut2819)
 - Changed: findings carry `subjectKey` and, for R7 amount, R6 and R2, `compare`; `POST /v1/books-check/findings/{id}/resolve` saves every choice in one transaction (`booksCheck.commit`), one Undo takes it back. R6 now raises two expenses that both have a picture; R7 is silent when the note names the receipt's total (ENGINE_VERSION 11). The one-button amount fix re-splits VAT and refuses a statement-matched expense.
 - No migration. Screens follow (web, phone).

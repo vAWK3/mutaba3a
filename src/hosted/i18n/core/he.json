@@ -62,6 +62,9 @@
       "owedVatIncluded": "כולל מס"
     },
     "booksCheck": {
+      "compare": {
+        "inclVat": "כולל מס {amount}"
+      },
       "g": {
         "writtenoff": "נמחק ויש חשבונית"
       },

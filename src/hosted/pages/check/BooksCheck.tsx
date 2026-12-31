@@ -6,7 +6,7 @@ import { useAccountDrawers } from '../../shell/AccountDrawers';
 import { useLanguage } from '../../../lib/i18n/core';
 import { Button } from '../../../components/ui/Button';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
-import { ApiError, type BooksCheckLatest, type BooksCheckWindow, type Expense } from '../../api/client';
+import { ApiError, apiErrorReason, type BooksCheckLatest, type BooksCheckWindow, type Expense, type ResolveBooksCheckFindingRequest } from '../../api/client';
 import { trackBooksCheck, trackPortal } from '../../analytics/portalAnalytics';
 import { profilePagePath } from '../../shell/youRoutes';
 import { Skeleton } from '../../components/QueryView';
@@ -21,6 +21,7 @@ import {
   useBooksCheckLatest,
   useBooksCheckWindow,
   useDismissFinding,
+  useResolveFinding,
   useFixAll,
   useRestoreFinding,
   useRunBooksCheck,
@@ -46,6 +47,8 @@ import { ReceiptReviewDrawer } from '../views/ReceiptReview';
 import { changedFieldsEvent, removedRow, removedLeftBucket } from './recordChanges';
 import { PairCard, type PairState } from './PairCard';
 import { SamePaymentCard } from './SamePaymentCard';
+import { ComparePane } from './ComparePane';
+import { comparisonOf, type Comparison } from '../../data/comparisonRules';
 import { useMe, useOptionalProfile } from '../../session/me';
 import { usePortalNav } from '../../session/features';
 import { BusinessDetailsDrawer } from '../../components/BusinessDetailsDrawer';
@@ -123,6 +126,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   const cause = useCauseText();
   const run = useRunBooksCheck(profileId);
   const apply = useApplyFinding(profileId);
+  const resolve = useResolveFinding(profileId);
   const dismiss = useDismissFinding(profileId);
   const restore = useRestoreFinding(profileId);
   const undo = useUndoFinding(profileId);
@@ -258,12 +262,30 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
     else showToast(t('hosted.booksCheck.failed'));
   };
 
-  const onDismiss = (row: Row) =>
+  /** MUT-2819: every choice of the comparison in one save, with one Undo. */
+  const onResolve = (row: Row, comparison: Comparison, body: ResolveBooksCheckFindingRequest) =>
+    resolve.mutate(
+      { finding: row.finding, body },
+      {
+        onSuccess: () => {
+          trackBooksCheck('books_check_finding_applied', { rule: ruleEvent(row.finding.rule), confidence: row.exact ? 'exact' : 'suggested' });
+          setPickedId(null);
+          undoToast(t(comparison.kind === 'expense-receipt' ? 'hosted.booksCheck.toast.saved' : 'hosted.booksCheck.toast.R2'), () => onUndoOne(row.finding.id));
+        },
+        onError: (error) => {
+          if (staleReasonOf(error) !== null) return onRefused(row, error);
+          // A lock that came since the check (the pane says «Couldn't save»): the refetched report draws it.
+          if (error instanceof ApiError && apiErrorReason(error) !== null) void queryClient.invalidateQueries({ queryKey: booksCheckKey(profileId, 'latest') });
+        },
+      },
+    );
+
+  const onDismiss = (row: Row, said = 'hosted.booksCheck.toast.dismissed') =>
     dismiss.mutate(row.finding, {
       onSuccess: () => {
         trackBooksCheck('books_check_finding_dismissed', { rule: ruleEvent(row.finding.rule) });
         setPickedId(null);
-        undoToast(t('hosted.booksCheck.toast.dismissed'), () => restore.mutate(row.finding));
+        undoToast(t(said), () => restore.mutate(row.finding));
       },
       onError: (error) => onRefused(row, error),
     });
@@ -695,6 +717,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
             key={selected.id}
             profileId={profileId}
             row={selected}
+            comparison={comparisonOf(selected, data.subjects?.expenses)}
             changed={shownChanged.has(selected.id)}
             checking={checkingIds.has(selected.id)}
             openedId={record?.id ?? null}
@@ -705,7 +728,10 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
             readOnly={readOnly}
             accountant={accountant}
             canAct={canAct}
-            busy={(apply.isPending && apply.variables?.finding.id === selected.id) || (attach.isPending && selected.action.type === 'addReceipt' && attach.variables?.expenseId === selected.action.expenseId)}
+            busy={(resolve.isPending && resolve.variables?.finding.id === selected.id) || (apply.isPending && apply.variables?.finding.id === selected.id) || (attach.isPending && selected.action.type === 'addReceipt' && attach.variables?.expenseId === selected.action.expenseId)}
+            failed={resolve.isError && staleReasonOf(resolve.error) === null && resolve.variables?.finding.id === selected.id}
+            onResolve={(comparison, body) => onResolve(selected, comparison, body)}
+            onKeep={() => onDismiss(selected, 'hosted.booksCheck.toast.saved')}
             onApply={() => onApply(selected)}
             onOpen={() => onOpen(selected)}
             onDismiss={() => onDismiss(selected)}
@@ -818,6 +844,7 @@ function BusinessFix({ profileId, onClose, onSaved }: { profileId: string; onClo
 function Pane({
   profileId,
   row,
+  comparison,
   changed,
   checking,
   openedId,
@@ -829,6 +856,9 @@ function Pane({
   accountant,
   canAct,
   busy,
+  failed,
+  onResolve,
+  onKeep,
   onApply,
   onOpen,
   onDismiss,
@@ -836,6 +866,8 @@ function Pane({
 }: {
   profileId: string;
   row: Row;
+  /** MUT-2819: drawn side by side instead of the record lines and the one-tap fix. */
+  comparison: Comparison | null;
   changed: boolean;
   checking: boolean;
   openedId: string | null;
@@ -847,6 +879,9 @@ function Pane({
   accountant: boolean;
   canAct: boolean;
   busy: boolean;
+  failed: boolean;
+  onResolve: (comparison: Comparison, body: ResolveBooksCheckFindingRequest) => void;
+  onKeep: () => void;
   onApply: () => void;
   onOpen: () => void;
   onDismiss: () => void;
@@ -866,6 +901,15 @@ function Pane({
   const receipts = sides.filter((side) => side.of === 'receipt').length;
   const removable = (side: Side) => row.finding.rule === 'R2' && side.of === 'receipt' && canAct && !changed && receipts >= 2 && (action.type === 'apply' || receipts === 2);
   const question = accountant ? questionOfFinding(row.finding, sides) : null;
+  // A row whose records changed or are being checked again keeps the plain pane: its button is Check again.
+  if (comparison && !changed && !checking) {
+    return (
+      <aside className="hp-bc-pane" aria-label={t('hosted.booksCheck.title')} data-rule={row.finding.rule} data-compare={comparison.kind}>
+        <ComparePane profileId={profileId} row={row} comparison={comparison} readOnly={readOnly} canAct={canAct} busy={busy} failed={failed} openedId={openedId} onOpenRecord={onOpenRecord} onSave={(body) => onResolve(comparison, body)} onKeep={onKeep} onDismiss={onDismiss} />
+        {question && <RecordQuestionSection key={question.subject.id} side="accountant" profileId={profileId} subject={question.subject} facts={{ expense: true, hasFile: row.finding.rule !== 'R4' }} place="books_check" startWith={question.reason} />}
+      </aside>
+    );
+  }
   return (
     <aside className="hp-bc-pane" aria-label={t('hosted.booksCheck.title')} data-rule={row.finding.rule}>
       <div className="hp-bc-sides">

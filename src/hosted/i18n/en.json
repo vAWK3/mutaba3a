@@ -3149,6 +3149,7 @@
       "deleted": "Deleted",
       "deleteReceipt": "Delete this receipt?",
       "openRecord": "Open {kind}: {vendor}, {amount}, {date}",
+      "compare": { "after": "After saving", "deleted": "Will be deleted", "keepPicture": "Keep the picture", "inclVat": "Incl. VAT {amount}", "closeReceipt": "Close the receipt" },
       "ask": { "copy": "Keep one", "match": "File each receipt onto its expense", "unfiled": "Record or attach", "noreceipt": "Add what's missing", "profiles": "Keep it in one profile", "paywith": "Say how it was paid", "detail": "Fix the details" }
     },
     "linkedDocs": {
