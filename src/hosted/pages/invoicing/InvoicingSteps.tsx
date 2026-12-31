@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { BankDetailsSwitch } from './BankDetailsSwitch';
 import type { DocumentsPreference } from '../../api/client';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '../../../components/ui/Button';
@@ -6,7 +7,7 @@ import { Input, Select, Textarea } from '../../../components/ui/Input';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { formatInstant } from '../../format/dates';
-import { ApiError, api, apiErrorReason, type IssuerDetails, type IssuingSettings, type IssuingSetup } from '../../api/client';
+import { ApiError, api, apiErrorReason, type IssuerDetails, type IssuingSettings, type IssuingSetup, type HostedProfile } from '../../api/client';
 import { countryName, countryOptions } from '../../data/countries';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { profileKey, useMeOrNull } from '../../session/me';
@@ -436,12 +437,13 @@ export function LogoPicker({ save, hasLogo, onSaved }: { save: ReturnType<typeof
 }
 
 /** Step 3: what new documents start with. Needs the details first: they share one record and its version. */
-export function DefaultsStep({ profileId, issuer, jurisdiction, hasSignature = false, hasStamp = false, imagesKey = '', onImagesChanged, onPreview, onDone }: StepProps & { issuer: IssuerDetails | null; jurisdiction?: Jurisdiction; hasSignature?: boolean; hasStamp?: boolean; imagesKey?: string; onImagesChanged?: () => void }) {
+export function DefaultsStep({ profile, profileId, issuer, jurisdiction, hasSignature = false, hasStamp = false, imagesKey = '', onImagesChanged, onPreview, onDone }: StepProps & { profile?: HostedProfile; issuer: IssuerDetails | null; jurisdiction?: Jurisdiction; hasSignature?: boolean; hasStamp?: boolean; imagesKey?: string; onImagesChanged?: () => void }) {
   const t = useT();
   const save = useSaveIssuerDefaults(profileId);
   const styles = useIssuingStyles(profileId);
-  // MUT-1580: with the business's details on, payment terms and the bank box are not asked here (the due date is per
-  // document, the transfer details are the business's own); the stored values go back unchanged, as the server clears an omitted one.
+  // MUT-1580: with the business's details on, payment terms are not asked here (the due date is per document); the stored
+  // value goes back unchanged, as the server clears an omitted one. MUT-2809: the free text for bank details, which no
+  // document has printed since MUT-1607, is never edited; its stored value goes back too.
   const detailsOn = businessDetailsOn(useMeOrNull());
   // MUT-1582: "Offer to email after issuing" only while sending is on (DOCUMENT_SEND).
   const sendOn = useMeOrNull()?.user.features.includes('document_send') === true;
@@ -456,7 +458,6 @@ export function DefaultsStep({ profileId, issuer, jurisdiction, hasSignature = f
     defaultLanguage: (issuer?.defaultLanguage ?? 'he') as PaperModel['language'],
     pricesIncludeVat: issuer?.pricesIncludeVat ?? false,
     paymentTermsDays: issuer?.paymentTermsDays == null ? '' : String(issuer.paymentTermsDays),
-    bankDetails: issuer?.bankDetails ?? '',
     footerNote: issuer?.footerNote ?? '',
     offerAfterSave: issuer?.offerAfterSave ?? true,
     offerSendAfterIssue: issuer?.offerSendAfterIssue ?? false,
@@ -474,7 +475,7 @@ export function DefaultsStep({ profileId, issuer, jurisdiction, hasSignature = f
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (daysInvalid && !detailsOn) return;
-    const terms = detailsOn ? { paymentTermsDays: issuer.paymentTermsDays ?? null, bankDetails: issuer.bankDetails ?? null } : { paymentTermsDays: days, bankDetails: form.bankDetails.trim() || null };
+    const terms = { paymentTermsDays: detailsOn ? (issuer.paymentTermsDays ?? null) : days, bankDetails: issuer.bankDetails ?? null };
     const look = lookOn ? { accent: form.accent, signLine: form.signLine, signerName: form.signerName.trim() || null } : {};
     const body = { ...look, documentStyle: form.documentStyle, ink: form.ink, defaultLanguage: form.defaultLanguage, pricesIncludeVat: form.pricesIncludeVat, ...terms, footerNote: form.footerNote.trim() || null, offerAfterSave: form.offerAfterSave, ...(sendOn ? { offerSendAfterIssue: form.offerSendAfterIssue } : {}), defaultDocumentsPreference: form.defaultDocumentsPreference };
     save.mutate({ version: issuer.version, body }, { onSuccess: onDone });
@@ -521,6 +522,7 @@ export function DefaultsStep({ profileId, issuer, jurisdiction, hasSignature = f
         options={LANGUAGES.map((value) => ({ value, label: t(`hosted.invoicing.defaults.languages.${value}`) }))}
         onChange={(value) => change('defaultLanguage', value, { language: value })}
       />
+      {detailsOn && profile?.type === 'BUSINESS' && <BankDetailsSwitch profile={profile} />}
       {/* MUT-2420: a business that sets its own tax says it beside the tax, in step 1. */}
       {offers({ jurisdiction }, 'STATUTORY_VAT') && (
         <>
@@ -548,7 +550,6 @@ export function DefaultsStep({ profileId, issuer, jurisdiction, hasSignature = f
         onChange={(e) => change('paymentTermsDays', e.target.value)}
         error={daysInvalid ? t('hosted.invoicing.defaults.paymentTermsInvalid') : undefined}
       />
-      <Textarea id="issuer-bank" label={t('hosted.invoicing.defaults.bankDetails')} value={form.bankDetails} dir="auto" maxLength={300} rows={2} onChange={(e) => change('bankDetails', e.target.value, { bankDetails: e.target.value })} />
         </>
       )}
       <Textarea id="issuer-footer" label={t('hosted.invoicing.defaults.footerNote')} value={form.footerNote} dir="auto" maxLength={300} rows={2} onChange={(e) => change('footerNote', e.target.value, { footerNote: e.target.value })} />

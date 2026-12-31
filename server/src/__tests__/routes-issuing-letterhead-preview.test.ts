@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inspectPdf, pageText } from '../issuing/pdf/__tests__/pdf-inspection.js';
-import { ADMIN, issuingHarness, businessOf, json, person, read } from './helpers/accountants.js';
+import { ADMIN, issuingHarness, businessOf, idem, json, person, read } from './helpers/accountants.js';
 
 /** MUT-1615: the letterhead picker's preview PDF: the real renderer over a fixed sample, a draft, nothing stored. */
 const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
@@ -69,5 +69,19 @@ describe('letterhead preview PDF (MUT-1615)', () => {
     expect(res.status).toBe(200);
     expect(await text(res)).toContain('SampleStudio');
     expect((await h.app.request(PATH, json({ style: 'NOPE', language: 'he' }, on))).status).toBe(422);
+  }, 30_000);
+
+  it('MUT-2809: carries the printed account while the switch is on, and nothing while it is off', async () => {
+    const h = issuingHarness({ documentLookV2: true, businessDetails: true });
+    const owner = await person(h);
+    await h.app.request(`/admin/v1/users/${owner.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN });
+    const created = await h.app.request('/v1/profiles', json({ name: 'Barmajiyat', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', customersPayByTransfer: true, transferAccount: { bankCode: '12', branchCode: '532', accountNumber: '284417', holderName: 'Rana Saleh' } }, { ...owner.auth, ...idem() }));
+    const profileId = (await read(created)).id as string;
+    const on = owner.on(profileId);
+    const sample = async () => text(await h.app.request(PATH, json(body({ language: 'en' }), on)));
+    expect(await sample()).toContain('284417');
+    const profile = (await read(await h.app.request('/v1/me', { headers: owner.auth }))).profiles.find((p: { id: string }) => p.id === profileId);
+    await h.app.request(`/v1/profiles/${profileId}`, json({ customersPayByTransfer: false }, { ...owner.auth, 'if-match': String(profile.version) }, 'PATCH'));
+    expect(await sample()).not.toContain('284417');
   }, 30_000);
 });

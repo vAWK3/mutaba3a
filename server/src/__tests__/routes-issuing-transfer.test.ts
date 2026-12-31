@@ -1,7 +1,7 @@
 import pino from 'pino';
 import { describe, expect, it } from 'vitest';
 import { inspectPdf, pageText } from '../issuing/pdf/__tests__/pdf-inspection.js';
-import { ADMIN, issuingHarness, idem, json, person, read, type AccountantHarness } from './helpers/accountants.js';
+import { ADMIN, businessOf, issuingHarness, idem, json, person, read, type AccountantHarness } from './helpers/accountants.js';
 
 /**
  * MUT-1607 (ADR-488, plan mut-1580-1578): a tax invoice or payment request is issued with the transfer details chosen
@@ -47,7 +47,7 @@ async function world(businessDetails = true, payByTransfer = true) {
   };
   const reason = async (res: Response) => ({ status: res.status, reason: (await read(res)).error?.details?.reason as string | undefined });
   const pdfText = async (res: Response) => pageText((await inspectPdf(new Uint8Array(await res.arrayBuffer()))).pages[0]!).replace(/\s+/g, '');
-  return { h: h as AccountantHarness, logs, on, acme, customer, invoice, issue, issued, reason, pdfText, accounts, addAccount };
+  return { h: h as AccountantHarness, logs, profileId, owner, on, acme, customer, invoice, issue, issued, reason, pdfText, accounts, addAccount };
 }
 type World = Awaited<ReturnType<typeof world>>;
 
@@ -229,5 +229,55 @@ describe('the due suggestion (MUT-1607, Q4)', () => {
     const w = await world();
     await w.issued(w.invoice());
     expect(await ask(w, w.acme)).toEqual({ days: null, source: 'NONE' });
+  });
+});
+
+/** MUT-2809: "Show my bank details on the invoice" is the profile's `customersPayByTransfer`, kept beside the print mark. */
+describe('the invoicing setup switch (MUT-2809)', () => {
+  const answer = async (w: World) => (await read(await w.h.app.request('/v1/me', { headers: w.owner.auth }))).profiles.find((p: Loose) => p.id === w.profileId).customersPayByTransfer as boolean | null;
+
+  it.each(['DELETE', 'PATCH'] as const)('archiving the printed account turns the switch off (%s); no number is logged', async (method) => {
+    const w = await world();
+    const printed = await printedOf(w);
+    const res = method === 'DELETE'
+      ? await w.h.app.request(`/v1/payment-accounts/${printed.id}`, { method, headers: w.on })
+      : await w.h.app.request(`/v1/payment-accounts/${printed.id}`, json({ archived: true }, { ...w.on, 'if-match': String(printed.version) }, method));
+    expect(res.status).toBeLessThan(300);
+    expect(await answer(w)).toBe(false);
+    expect(w.logs.join('')).not.toContain('284417');
+    // Undo on the website: restore, mark and switch again, sending the details it was showing.
+    const archived = (await read(await w.h.app.request('/v1/payment-accounts?includeArchived=true', { headers: w.on }))).items.find((a: Loose) => a.id === printed.id);
+    const restored = await w.h.app.request(`/v1/payment-accounts/${printed.id}`, json({ archived: false, onDocuments: true, branchCode: '532', accountNumber: '284417', holderName: 'Rana Saleh' }, { ...w.on, 'if-match': String(archived.version) }, 'PATCH'));
+    expect(restored.status, await restored.clone().text()).toBe(200);
+  });
+
+  it('archiving another account leaves the switch on', async () => {
+    const w = await world();
+    const other = await w.addAccount({ kind: 'BANK', bankCode: '10', tail: OTHER_TAIL });
+    expect((await w.h.app.request(`/v1/payment-accounts/${other.id}`, { method: 'DELETE', headers: w.on })).status).toBe(204);
+    expect(await answer(w)).toBe(true);
+  });
+
+  it('switching off keeps the print mark and its details: an older phone prints nothing, and the same account once on again', async () => {
+    const w = await world();
+    const set = async (customersPayByTransfer: boolean) => {
+      const profile = (await read(await w.h.app.request('/v1/me', { headers: w.owner.auth }))).profiles.find((p: Loose) => p.id === w.profileId);
+      expect((await w.h.app.request(`/v1/profiles/${w.profileId}`, json({ customersPayByTransfer }, { ...w.owner.auth, 'if-match': String(profile.version) }, 'PATCH'))).status).toBe(200);
+    };
+    await set(false);
+    expect(await printedOf(w)).toMatchObject({ accountNumber: '284417', onDocuments: true });
+    expect((await w.issued(w.invoice())).issuer.transfer).toBeUndefined();
+    await set(true);
+    expect((await w.issued(w.invoice({ documentDate: '2026-11-06' }))).issuer.transfer).toMatchObject({ accountNumber: '284417' });
+  });
+
+  it('another business reaches none of this one’s accounts', async () => {
+    const w = await world();
+    const printed = await printedOf(w);
+    const stranger = await person(w.h);
+    const theirs = stranger.on(await businessOf(w.h, stranger, 'Other'));
+    expect((await w.h.app.request(`/v1/payment-accounts/${printed.id}`, { method: 'DELETE', headers: theirs })).status).toBe(404);
+    expect((await w.h.app.request(`/v1/payment-accounts/${printed.id}`, json({ archived: true }, { ...theirs, 'if-match': String(printed.version) }, 'PATCH'))).status).toBe(404);
+    expect(await answer(w)).toBe(true);
   });
 });

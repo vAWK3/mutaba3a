@@ -3282,3 +3282,8 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 |---|---|
 | `server/src/issuing/held-contacts.ts` | The contacts before the invoicing details exist: `patchContacts`, `firstContacts` (both stores) |
 | `src/hosted/pages/invoicing/useHeldContacts.ts` | An invoicing details form starts from the held contacts, once, on the form and the letterhead |
+
+## MUT-2809: bank details in the invoicing setup
+- `pages/invoicing/BankDetailsSwitch`: the switch and the bank accounts under it.
+- `components/TransferAccountForm` (`AccountForm`, `prefillOf`): add, mark as printed or edit the printed account. Replaces `TransferGroup`.
+

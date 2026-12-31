@@ -16,7 +16,6 @@ import { Drawer } from './Drawer';
 import { RowGroup } from './YouRows';
 import { QueryView } from './QueryView';
 import { TaxIdentityForm } from './TaxIdentityForm';
-import { TransferGroup } from './TransferGroup';
 import { businessDetailsOn } from '../data/transferRules';
 import { ME_KEY, useMe } from '../session/me';
 import { setupKey, useInvoicingWorthAsking, useIssuingSetup } from '../data/issuingQueries';
@@ -98,7 +97,6 @@ export function BusinessDetailsPane(props: { profileId: string; otherUnsaved?: b
           <BillingAddressRow profile={profile} label={t('hosted.billingAddress.title')} />
         </RowGroup>
       )}
-      {businessDetailsOn(me) && <TransferGroup profile={profile} />}
     </>
   );
 }
@@ -233,7 +231,6 @@ function Loaded({ profileId, identity, state }: { profileId: string; identity: T
         address={address}
         prefillName={withAddress ? profile?.name : undefined}
       />
-      {profile?.type === 'BUSINESS' && businessDetailsOn(me) && <TransferGroup profile={profile} />}
     </>
   );
 }

@@ -100,6 +100,9 @@ export function bankLabel(account: Pick<PaymentAccount, 'bankCode' | 'bankName'>
 
 export const isPrinted = (account: PaymentAccount): boolean => account.onDocuments === true;
 
+/** MUT-2809: whether the invoicing setup's switch is on: the saved answer; unanswered, whether an account is printed. */
+export const showsBankDetails = (answer: boolean | null, printed: boolean): boolean => answer ?? printed;
+
 /** The live bank accounts: the printed one first (the rest keep their order). */
 export function transferAccountsOf(accounts: readonly PaymentAccount[] | undefined): PaymentAccount[] {
   const banks = (accounts ?? []).filter((a) => a.kind === 'BANK' && !a.archived);

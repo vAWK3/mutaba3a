@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, me, ok, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { useSavedFlashStore } from '../../../lib/savedFlashStore';
@@ -121,5 +121,37 @@ describe('Vendor page (MUT-2251)', () => {
       { currency: 'ILS', total: '1.00' },
       { currency: 'USD', total: '2.00' },
     ]);
+  });
+});
+
+describe('the printed bank account on its page (MUT-2809)', () => {
+  const PRINTED = account({ kind: 'BANK', label: 'Main', tail: '4417', bankCode: '12', isDefault: false, onDocuments: true, branchCode: '532', accountNumber: '284417', holderName: 'Safa Garage' } as Partial<PaymentAccount>);
+
+  it('shows its number and mark, and Undo after Archive brings the account, the mark and the switch back', async () => {
+    const shop = { ...firmProfile(), owned: true, type: 'BUSINESS' as const, customersPayByTransfer: true };
+    const sent: Array<{ path: string; body: unknown }> = [];
+    let current: PaymentAccount = PRINTED;
+    const { user } = portal(`/p/${ORG_A}/profiles/${ORG_A}/accounts?account=${VISA}`, {
+      'GET /v1/me': () => ok(me([shop])),
+      'GET /v1/payment-accounts': () => ok({ items: [current] }),
+      'GET /v1/expenses': () => ok(page([])),
+      [`PATCH /v1/payment-accounts/${VISA}`]: (request) => {
+        sent.push({ path: 'account', body: request.body });
+        current = { ...current, ...(request.body as object), version: current.version + 1 } as PaymentAccount;
+        return ok(current);
+      },
+      [`PATCH /v1/profiles/${ORG_A}`]: (request) => {
+        sent.push({ path: 'profile', body: request.body });
+        return ok({ profile: shop });
+      },
+    });
+    expect(await screen.findByText('532 · 284417')).toBeInTheDocument();
+    expect(screen.getByText('Prints on invoices')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Archive' }));
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(sent).toHaveLength(3));
+    expect(sent[1]).toEqual({ path: 'account', body: { archived: false, onDocuments: true, bankName: null, branchCode: '532', accountNumber: '284417', holderName: 'Safa Garage', iban: null } });
+    expect(sent[2]).toEqual({ path: 'profile', body: { customersPayByTransfer: true } });
   });
 });

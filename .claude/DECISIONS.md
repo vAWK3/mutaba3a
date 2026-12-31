@@ -595,6 +595,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-813 | Contacts are held on the profile until the invoicing details exist (MUT-2791; narrows ADR-542 d2 and ADR-554 d1), 2026-12-31 | Built, not released. | 2026-12-31 |
 | ADR-815 | On a connected firm the connection and the person's role decide, not who owns the money (MUT-1894; amends ADR-662 d7, ADR-367, ADR-369), 2026-12-31 | Accepted (Basel, 2026-12-31). Built, behind the per-firm switch (`moneyOwnerMtb3aAt`), which stays off. Number re-checked at merge. | 2026-12-31 |
 | ADR-816 | GBP, EGP, LBP and KWD; three of them have no exchange rate (MUT-2421; narrows ADR-166), 2026-12-31 | Accepted (Basel approved MUT-2421, 2026-12-31). The handling of a missing rate is the builder's and waits for Basel. | 2026-12-31 |
+| ADR-821 | The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31 | Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31). | 2026-12-31 |
 <!-- index:end -->
 
 ---
@@ -14252,3 +14253,18 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Installed phones** have none of the four codes. Their lists that parse tolerantly (MUT-279: the feed, expenses, inbox, approvals, income amounts) leave such a record out; the currency pickers drop the codes; some reads do not tolerate them (the Owed list, the Expenses and Income filter sheet of a profile whose default is one of the four). So the phone release that knows the codes (MUT-2820) goes first, then the switch.
 
 **Alternatives rejected:** a second rate provider (Frankfurter v2 blends or filters central banks and has all three; a new source of truth is Basel's call); fixing LBP or KWD as a peg (neither has a published fixed dollar rate this server can rely on).
+
+---
+
+## ADR-821: The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31
+
+**Status:** Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31).
+
+**Decision.**
+1. "Show my bank details on the invoice" in Style and defaults reads and saves the profile's `customersPayByTransfer`, on its own, at once. Bank accounts only.
+2. Off never removes an account's print mark: unmarking erases the full number (ADR-488 d2).
+3. Archiving the printed account turns the answer from true to false in the same write; the profile's version does not move. The full details are cleared as before, so the website's Undo sends them again from what it was showing.
+4. An unanswered profile with a printed account reads as on. The sample in the setup's preview prints the printed account unless the answer is false.
+5. The free text for bank details is gone from the website. No document has printed it since MUT-1607; its stored value is kept, and it prefills the add form of a business with no printed account.
+6. The "Bank transfer" group left Business details; "Payment accounts" is "Accounts and cards".
+

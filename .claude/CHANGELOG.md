@@ -6,6 +6,12 @@
 - Nothing was being lost live: the live correct route takes only payments a connected app sent, and those carry no withholding.
 - Not built: the portal screens (Basel's pick: inbox mut-2763-1231194709). No migration. Files: server/src/{payments/correct,routes/payments,schemas,repositories/memory,repositories/prisma}.ts, __tests__/routes-withholding.test.ts.
 
+## 2026-12-31 - Bank details on invoices: one switch in the invoicing setup (MUT-2809; ADR-821, API 1.676.0)
+- Why: the account invoices print was chosen in Business details, which a business looking for it in the invoicing setup did not find.
+- Changed (API, additive behaviour): archiving the printed account also turns `customersPayByTransfer` off; the letterhead preview's tax invoice and payment request samples print the printed account.
+- Website: the switch and the accounts in Style and defaults; "Bank transfer" left Business details; the free text bank box is gone; "Payment accounts" is "Accounts and cards", with the print mark and Undo after Archive.
+- No migration, no new switch. Issued documents do not change.
+
 ## 2026-12-31 - One country for a business in every app, and corrections to the connected firm (MUT-2438, MUT-2684, MUT-2560, MAL-1439, MAL-1837, MAL-1840; ADR-815 d4, d10, d11, API 1.668.0)
 - Why: each partner app guessed the business's country; Malafat could not tell a line's own due date from its terms, who the person behind a token is, or whether the bank account is printed.
 - Changed (API, additive): `country` and `countryConfirmed` on a partner's business identity and on provisioning, and `country` accepted by both (409 COUNTRY_LOCKED after the first document). A move of the country is on each connected app's feed. An installment carries `dueDateOverride`, and a billed line shows its charge's own due date. `/v1/me` under a delegated token names the person's Barmajiyat account. The shared Money page shows the bank account as printed only when documents print it.

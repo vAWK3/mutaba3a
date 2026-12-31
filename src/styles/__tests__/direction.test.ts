@@ -224,7 +224,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/TimezoneChoice.tsx': { ltr: 2 }, // timezone select and readout (MUT-368: shared by New profile and signup)
   'src/hosted/components/TransferDetailsFields.tsx': { ltr: 3, auto: 3 }, // MUT-2420: + the typed bank name outside Israel (D); MUT-1578: branch, account number and IBAN run left to right; the other bank's name and the holder follow the text
   'src/hosted/components/TransferLine.tsx': { ltr: 3 }, // MUT-1580: the printed account's digits and last 4 run left to right
-  'src/hosted/components/TransferGroup.tsx': { ltr: 2, auto: 1 }, // MUT-1578: the printed account's digits and the last-4 field run left to right; an other bank's name follows the text
+  'src/hosted/components/TransferAccountForm.tsx': { ltr: 1, auto: 1 }, // MUT-2809: the last-4 field runs left to right; an other bank's name follows the text
+  'src/hosted/pages/invoicing/BankDetailsSwitch.tsx': { ltr: 1 }, // MUT-2809: the account's digits run left to right
   'src/hosted/pages/views/DocumentsList.tsx': { ltr: 1 }, // invoice number
   'src/hosted/pages/views/DocumentsDuePage.tsx': { auto: 1, ltr: 1 }, // MUT-660: the client's name heading a group (D); the client's tax number input (B)
   // MUT-1650: document-first rows: the client's and supplier's names and what was bought, in any script (D)
@@ -378,7 +379,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/issuing/LineDescription.tsx': { auto: 2 }, // MUT-2217: a line's description input and the price-list option names (D)
   'src/hosted/components/issuing/SaveForNextSheet.tsx': { auto: 1 }, // MUT-2217: a line's description (D)
   'src/hosted/components/papers/PaperEditDrawer.tsx': { auto: 1 }, // MUT-2224: the file name (D)
-  'src/hosted/components/paymentAccounts/PaymentAccountsSection.tsx': { auto: 1 }, // MUT-2252: an entry's vendor or title (D)
+  'src/hosted/components/paymentAccounts/PaymentAccountsSection.tsx': { auto: 1, ltr: 1 }, // MUT-2252: an entry's vendor or title (D); MUT-2809: the printed account's digits (B)
   'src/hosted/components/reminders/RemindDrawer.tsx': { auto: 2, ltr: 2 }, // MUT-2005: the document number and the message text (D); the payment link and the phone or email being added (B)
   'src/hosted/components/repeat/RepeatFields.tsx': { ltr: 1 }, // MUT-2219: the repeat count (B)
   'src/hosted/components/transfer/ContactImportSection.tsx': { auto: 3 }, // MUT-2005: a file's column header and a contact's name, text from the person's own file (D)

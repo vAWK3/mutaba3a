@@ -137,7 +137,7 @@ import { actorNamesOf } from '../issuing/actor-names.js';
 import { withAcceptedEvent } from '../issuing/quote-accept.js';
 import { afterRepeatIssue, assertRepeatIssue, registerRepeatRoutes } from './repeat-schedules.js';
 import { registerDayCloseRoutes, type DayCloseRouteDeps } from './day-closes.js';
-import { percentOfBasisPoints, serializeComposedTotals, serializeDocumentEvent, serializeFx, serializeIssuer } from '../serializers.js';
+import { percentOfBasisPoints, serializeComposedTotals, serializeDocumentEvent, serializeFx, serializeIssuer, customersPayByTransferOf } from '../serializers.js';
 import { z } from '@hono/zod-openapi';
 import { amountRangeOf, cappedCount } from '../search/list-search.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse, versionMismatch } from './shared.js';
@@ -2725,7 +2725,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         path: '/v1/issuing/letterhead/preview/pdf',
         tags: ['Issuing'],
         summary: 'The PDF a sample document prints like with these unsaved letterhead choices',
-        description: 'MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile\'s saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615. MUT-2106: in the posted `pageLayout` (unsaved; null = the style’s own; absent = the saved one); `X-Page-Count` is its page count.',
+        description: 'MUT-1615 (DOCUMENT_LOOK_V2; 404 while it is off). A fixed sample, marked as a draft: the profile\'s saved business details (or a neutral sample), the posted style, accent, language, signer name and sign-by-hand line, and its saved logo, signature and stamp unless `none`. It takes no number, counts no copy and is never signed. Since 1.374.0-mut1615. MUT-2106: in the posted `pageLayout` (unsaved; null = the style’s own; absent = the saved one); `X-Page-Count` is its page count. MUT-2809: a tax invoice or payment request sample prints the printed bank account unless `customersPayByTransfer` is false (since 1.676.0-mut2809).',
         security: PERSON_OR_MALAFAT,
         middleware: [requireScope('issuing:read')] as const,
         request: { body: jsonBody(LetterheadPreviewRequestSchema) },
@@ -2739,8 +2739,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         // MUT-2106: the unsaved layout (null: the style's own), else the saved one.
         const layout = body.pageLayout === undefined ? await pageLayoutSnapshot(store, organization.id, c.get('pageLayout')) : body.pageLayout && { ...body.pageLayout, bodyFamily: familyOf(body.pageLayout.bodyFont), headingFamily: familyOf(body.pageLayout.headingFont) };
         const setup = await store.issuing.getSetup(organization.id);
+        const docType = body.sample ?? 'TAX_INVOICE';
+        // MUT-2809: the account invoices print, unless the switch is off (an unanswered business with a printed account shows it).
+        const transfer = await resolveTransfer(store, { organization: { ...organization, customersPayByTransfer: customersPayByTransferOf(organization) ?? true }, docType, language: body.language, transfer: undefined, businessDetails: c.get('businessDetails') });
         const sample = sampleDocument({
-          docType: body.sample ?? 'TAX_INVOICE',
+          docType,
+          transfer,
           language: body.language,
           style: body.style,
           accent: body.accent ?? null,
