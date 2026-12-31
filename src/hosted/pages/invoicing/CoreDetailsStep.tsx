@@ -10,6 +10,7 @@ import { useSaveIssuer } from '../../data/issuingQueries';
 import { ownTaxDraftOf, ownTaxOf, ownTaxProblems, type OwnTaxDraft, type OwnTaxField } from '../../data/ownTax';
 import { EMAIL_SHAPE, SaveError, StepActions, type StepProps } from './stepParts';
 import type { PaperModel } from './setupSteps';
+import { emptyOnly, useHeldContacts } from './useHeldContacts';
 
 /**
  * MUT-2420 (ADR-785, wireframe 2): step 1 for a business whose country has no rules of its own: what its documents print,
@@ -44,6 +45,7 @@ function Form({ profileId, issuer, setup, billing, onPreview, onDone }: Props & 
   const [tax, setTax] = useState<OwnTaxDraft>(() => ownTaxDraftOf(issuer));
   const [included, setIncluded] = useState(issuer?.pricesIncludeVat ?? false);
   const [tried, setTried] = useState(issuer !== null && (setup.fields?.length ?? 0) > 0);
+  useHeldContacts(profileId, issuer, onPreview, (held) => setForm((typed) => ({ ...typed, ...emptyOnly(typed, held) })));
 
   const set = (key: keyof typeof form) => (event: ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;

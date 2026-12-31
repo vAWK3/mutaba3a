@@ -445,6 +445,7 @@ Wording draft in `landing.privacyPolicy.support` (en, ar; the website policy has
 
 ## server
 
+- [ ] **2026-12-31, MUT-2791 (API 1.666.0-mut2791, ADR-813): contacts save before the business has its number.** ⚠️ MIGRATION `20261231150000_mut2791_held_contacts` (additive: three nullable columns on `organizations`; the running server ignores them). Order: migration (the release's migrate step), then the API, then the portal: the new portal calls `PUT /v1/business-brand/contacts`, and on an older API the first save of the contacts or of the invoicing details fails. No env var, flag or phone release. Rollback: the older API is fine with the columns there; what was held stays unread until the newer one is back.
 - [ ] **2026-12-31, MUT-2767 (API 1.665.0-mut2767, ADR-812): Waiting for you as sections, and rows marked together. ⚠️ ORDER: `make release server` first, then `make release web`.** No migration, no flag.
   - Why the server first: the new page reads `GET /v1/waiting/{source}` and marks with `POST /v1/expenses/needs-receipt/waive`. On an older server To issue, To attach and Needs receipt say "Can't reach MTB3A right now" and can't be worked from Waiting for you; the other sections, and the lists under Income and Expenses, work.
   - Back: roll the web back before the server, for the same reason.

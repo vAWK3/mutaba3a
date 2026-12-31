@@ -882,6 +882,9 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1963 (ADR-554 d7): the one-off reconcile job's write, beneath the guard.
     reconcileIdentity: 'operator',
     getIssuer: { read: 'issuing' },
+    // MUT-2791: the contacts held until the details exist, read and written as those are.
+    getHeldContacts: { read: 'issuing' },
+    holdContacts: { write: 'issuing' },
     // MUT-2639: a country code, a time zone and a currency, asked wherever a rule is (a submitter's expense too).
     rulesFactsOf: 'read',
     putIssuer: { write: 'issuing' },

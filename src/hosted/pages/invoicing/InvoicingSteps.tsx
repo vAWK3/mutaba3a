@@ -36,6 +36,7 @@ import { documentLookOn, isAccentKey, type AccentKey } from './letterheadAccents
 import { CoreDetailsStep } from './CoreDetailsStep';
 import { EMAIL_SHAPE, SaveError, StepActions, type StepProps } from './stepParts';
 import { offers, type Jurisdiction } from '../../data/jurisdiction';
+import { emptyOnly, useHeldContacts } from './useHeldContacts';
 
 /** MUT-660: the documents preference choices, in the order the client page offers them. */
 const DOCUMENTS_PREFERENCES: readonly DocumentsPreference[] = ['TAX_INVOICE_FIRST', 'PAYMENT_REQUEST_FIRST', 'ON_PAYMENT', 'NO_DOCUMENT'];
@@ -114,6 +115,7 @@ function LegacyDetailsStep({ profileId, issuer, setup, jurisdiction, onPreview, 
     setForm({ ...form, ...patch });
     setFilledPatch(patch);
   }
+  useHeldContacts(profileId, issuer, onPreview, (held) => setForm((typed) => ({ ...typed, ...emptyOnly(typed, held) })));
   // The letterhead is the page's state: told after this render, never during it (review fix).
   // Once per fill, whatever the caller passes as onPreview (a new function each render must not re-fire it).
   const previewRef = useRef(onPreview);
@@ -248,6 +250,7 @@ function ContactsStep({ profileId, issuer, setup, identity, jurisdiction, onPrev
   const countryLive = country !== '' && setup.liveJurisdictions.includes(country);
   const [form, setForm] = useState({ phone: issuer?.phone ?? '', email: issuer?.email ?? '', website: issuer?.website ?? '' });
   const [tried, setTried] = useState(false);
+  useHeldContacts(profileId, issuer, onPreview, (held) => setForm((typed) => ({ ...typed, ...emptyOnly(typed, held) })));
 
   // Counted once per opening of the step, with what it showed first.
   const told = useRef(false);

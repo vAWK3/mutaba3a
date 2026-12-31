@@ -21,6 +21,8 @@ export interface Probe {
   writes: boolean;
   /** A's ids the call itself carries and a refusal names back ("no such bill X"): the only ones B may see. */
   echoes?: (w: World) => string[];
+  /** The call writes only in a state A is past: B's own call, the attack, is then the proof that it works. */
+  provedByOwn?: boolean;
   call: (c: Call) => Promise<unknown>;
 }
 
@@ -29,5 +31,6 @@ export function collector() {
   const probes: Probe[] = [];
   const read = (method: string, call: Probe['call'], echoes?: Probe['echoes']) => probes.push({ method, writes: false, call, ...(echoes ? { echoes } : {}) });
   const write = (method: string, call: Probe['call'], what?: string, echoes?: Probe['echoes']) => probes.push({ method, writes: true, call, ...(what ? { what } : {}), ...(echoes ? { echoes } : {}) });
-  return { probes, read, write };
+  const writeOwn = (method: string, call: Probe['call']) => probes.push({ method, writes: true, call, provedByOwn: true });
+  return { probes, read, write, writeOwn };
 }

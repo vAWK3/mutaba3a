@@ -24,15 +24,16 @@ export async function brandImageOf(store: ImageStore, organizationId: string, sl
  * type and the route that serves it (`imageUrl`), so an app re-fetches only what changed.
  */
 export async function partnerBrandOf(store: Pick<LedgerStore, 'issuing' | 'taxIdentities' | 'businessBrand' | 'brandPacks'>, organization: Organization, oneIdentity: boolean, imageUrl: (slot: BrandImageSlot) => string) {
-  const [issuer, setup, identity, brand, pack, rules] = await Promise.all([
+  const [issuer, held, setup, identity, brand, pack, rules] = await Promise.all([
     store.issuing.getIssuer(organization.id),
+    store.issuing.getHeldContacts(organization.id),
     store.issuing.getSetup(organization.id),
     store.taxIdentities.get(organization.id),
     store.businessBrand.get(organization.id),
     store.brandPacks.get(organization.id),
     rulesOf(store, organization.id),
   ]);
-  const view = businessBrandView({ rules, organization, issuer, setup, identity, brand, pack, oneIdentity });
+  const view = businessBrandView({ rules, organization, issuer, held, setup, identity, brand, pack, oneIdentity });
   const images = await Promise.all(
     BRAND_IMAGE_SLOTS.map(async (slot) => {
       const image = await brandImageOf(store, organization.id, slot);

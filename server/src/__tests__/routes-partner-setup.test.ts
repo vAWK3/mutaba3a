@@ -278,12 +278,13 @@ describe('business details (MUT-2506)', () => {
     expect(JSON.stringify([await get(), await h.store.audit.listByOrganization(id, 50)])).not.toContain('123456782');
   });
 
-  it('writes the address, and wants invoicing details before a contact', async () => {
+  it('writes the address, and holds a contact until there are invoicing details (MUT-2791)', async () => {
     const { get, patch } = await owned();
     const before = await get();
     expect((await patch('/address', { line1: 'Main 1', city: 'Haifa' }, before.versions.address)).status).toBe(200);
     expect((await get()).address).toMatchObject({ line1: 'Main 1', city: 'Haifa' });
-    expect(await code(await patch('/contact', { phone: '04-1234567' }, before.versions.contact))).toEqual([409, 'CONFLICT', 'ISSUER_DETAILS_REQUIRED']);
+    expect((await patch('/contact', { phone: '04-1234567' }, before.versions.contact)).status).toBe(200);
+    expect(await get()).toMatchObject({ phone: '04-1234567' });
   });
 
   it('refuses an app without the right, and anyone who is not an owner', async () => {

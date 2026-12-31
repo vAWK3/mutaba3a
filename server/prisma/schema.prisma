@@ -251,6 +251,11 @@ model Organization {
   postalCode              String?
   /// ISO 3166-1 alpha-2.
   addressCountry          String?      @db.VarChar(2)
+  /// MUT-2791: the contacts of a business that has no invoicing details yet. `issuer_details` takes them when it is
+  /// created and they are cleared then; once it exists they are never read.
+  heldPhone               String?      @db.VarChar(40)
+  heldEmail               String?      @db.VarChar(200)
+  heldWebsite             String?      @db.VarChar(200)
   /// MUT-2773: the currencies the business works with (its default included); empty = never asked, so all are offered.
   currencies              String[]     @default([]) @db.VarChar(3)
   /// MUT-1296 (ADR-457): the business issues its invoices in another system (POS/ERP): no Issue offers, no To issue,

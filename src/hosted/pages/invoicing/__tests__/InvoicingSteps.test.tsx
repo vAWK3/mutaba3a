@@ -14,7 +14,7 @@ import he from '../../../i18n/he.json';
 import { Letterhead } from '../Letterhead';
 import { afterTaxAuthority, endsSoon, wholeNumber, type PaperModel } from '../setupSteps';
 
-const api = vi.hoisted(() => ({ identity: vi.fn(), lookup: vi.fn(), saveIssuer: vi.fn(), saveDefaults: vi.fn(), numbering: vi.fn(), saveLogo: vi.fn(), removeLogo: vi.fn(), letterheadPdf: vi.fn(), taxStatus: vi.fn(), taxConnect: vi.fn(), taxDisconnect: vi.fn() }));
+const api = vi.hoisted(() => ({ identity: vi.fn(), lookup: vi.fn(), saveIssuer: vi.fn(), saveDefaults: vi.fn(), numbering: vi.fn(), saveLogo: vi.fn(), removeLogo: vi.fn(), letterheadPdf: vi.fn(), taxStatus: vi.fn(), taxConnect: vi.fn(), taxDisconnect: vi.fn(), brand: vi.fn(), hold: vi.fn() }));
 const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
 vi.mock('../../../analytics/portalAnalytics', async (original) => ({ ...(await original<typeof import('../../../analytics/portalAnalytics')>()), trackPortal }));
 const drawers = vi.hoisted(() => ({ openBilling: vi.fn(), openTwoFactor: vi.fn(), openGuide: vi.fn() }));
@@ -23,7 +23,7 @@ vi.mock('../../../api/client', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../api/client')>();
   return {
     ...real,
-    api: { ...real.api, taxIdentity: api.identity, businessLookup: api.lookup, saveIssuer: api.saveIssuer, saveIssuerDefaults: api.saveDefaults, answerNumbering: api.numbering, saveIssuerLogo: api.saveLogo, removeIssuerLogo: api.removeLogo, letterheadPreviewPdf: api.letterheadPdf, taxAuthorityStatus: api.taxStatus, taxAuthorityConnect: api.taxConnect, taxAuthorityDisconnect: api.taxDisconnect, issuingStyles: async () => ({ styles: [{ key: 'PROFESSIONAL' }, { key: 'MODERN' }, { key: 'MINIMAL' }] }) },
+    api: { ...real.api, businessBrand: api.brand, holdBusinessContacts: api.hold, taxIdentity: api.identity, businessLookup: api.lookup, saveIssuer: api.saveIssuer, saveIssuerDefaults: api.saveDefaults, answerNumbering: api.numbering, saveIssuerLogo: api.saveLogo, removeIssuerLogo: api.removeLogo, letterheadPreviewPdf: api.letterheadPdf, taxAuthorityStatus: api.taxStatus, taxAuthorityConnect: api.taxConnect, taxAuthorityDisconnect: api.taxDisconnect, issuingStyles: async () => ({ styles: [{ key: 'PROFESSIONAL' }, { key: 'MODERN' }, { key: 'MINIMAL' }] }) },
   };
 });
 
@@ -61,6 +61,15 @@ beforeEach(() => {
 });
 
 describe('invoicing setup steps (MUT-646)', () => {
+  it('details (MUT-2791): the contacts held on a business with no details fill the form and the paper', async () => {
+    api.brand.mockResolvedValue({ contacts: { phone: '04-6000000', email: 'office@safa.co.il', website: 'safa.co.il' } });
+    wrap(<WithPaper step={(preview) => <DetailsStep profileId="p1" issuer={null} setup={SETUP} onPreview={preview} onDone={() => undefined} />} />);
+    await waitFor(() => expect(screen.getByLabelText('Phone')).toHaveValue('04-6000000'));
+    expect(screen.getByLabelText('Email')).toHaveValue('office@safa.co.il');
+    expect(screen.getByLabelText('Website')).toHaveValue('safa.co.il');
+    expect(screen.getByTestId('letterhead')).toHaveTextContent('04-6000000');
+  });
+
   it('reads whole numbers only', () => {
     expect(wholeNumber(' 1043 ')).toBe(1043);
     expect(wholeNumber('10.5')).toBeNull();

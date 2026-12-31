@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { useT } from '../../../lib/i18n/core';
@@ -28,6 +29,8 @@ export function BrandSection({ work, profile, tab, back, step, invoicingOwnSecti
   const setup = useIssuingSetup(profile.id);
   const issuer = useIssuer(profile.id);
   const path = profilePagePath(work.id, profile.id, 'brand');
+  // MUT-2791: the Identity form's key while its save is under way or partly refused, so what was typed stays.
+  const [heldRound, setHeldRound] = useState<string | null>(null);
   const kept: Record<string, string> = back ? { back } : {};
 
   if (brand.error || issuer.error) {
@@ -90,7 +93,7 @@ export function BrandSection({ work, profile, tab, back, step, invoicingOwnSecti
       </div>
       <div className="hp-brand-panel" data-testid={`brand-panel-${tab}`}>
         {tab === 'identity' ? (
-          <IdentityPanel key={saveRound} {...panel} businessPath={profilePagePath(work.id, profile.id, 'details')} />
+          <IdentityPanel key={heldRound ?? saveRound} {...panel} onHoldForm={(hold) => setHeldRound((current) => (hold ? (current ?? saveRound) : null))} businessPath={profilePagePath(work.id, profile.id, 'details')} />
         ) : tab === 'documents' ? (
           <DocumentsPanel key={saveRound} {...panel} />
         ) : tab === 'mail' ? (

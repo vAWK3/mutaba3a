@@ -55,8 +55,9 @@ type Contacts = { phone: string; email: string; website: string };
 type LocaleForm = { firmName: string; address: string; tagline: string };
 
 /**
- * One tab's Save: the writes run in order, then the record is read again, the save counted (`brand_saved`, how many
- * fields) and confirmed. A refusal stays on the form, named (the import, a stale version, not a partner).
+ * One tab's Save: every write runs, in order, a refused one not stopping the rest (MUT-2791), and the record is read
+ * again. All through: the save is counted (`brand_saved`, how many fields), confirmed, and true. A refusal stays on the
+ * form, named (the import, a stale version, not a partner); `incomplete` is a save with a field held back by the form.
  */
 function useTabSave(profileId: string, tab: BrandTabSaved) {
   const t = useT();
@@ -64,20 +65,29 @@ function useTabSave(profileId: string, tab: BrandTabSaved) {
   const refresh = useBrandRefresh(profileId);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const run = async (fields: number, writes: Array<() => Promise<unknown>>) => {
-    if (fields === 0 || writes.length === 0) return;
+  const run = async (fields: number, writes: Array<() => Promise<unknown>>, incomplete = false): Promise<boolean> => {
+    if (fields === 0 || writes.length === 0) return false;
     setPending(true);
     setError(null);
-    try {
-      for (const write of writes) await write();
+    const refusals: unknown[] = [];
+    let saved = 0;
+    for (const write of writes) {
+      try {
+        await write();
+        saved += 1;
+      } catch (refusal) {
+        refusals.push(refusal);
+      }
+    }
+    const done = refusals.length === 0 && !incomplete;
+    if (done) {
       trackBrandSaved(tab, fields);
       showToast(t('hosted.branding.saved'), { tone: 'info' });
-      refresh();
-    } catch (refusal) {
-      setError(refusal);
-    } finally {
-      setPending(false);
     }
+    setError(refusals[0] ?? null);
+    if (saved > 0) refresh();
+    setPending(false);
+    return done;
   };
   return { pending, error, run };
 }
@@ -148,7 +158,7 @@ function ColourPicker({ value, onChange, labelledBy }: { value: string | null; o
 }
 
 /** Identity: Business details' row, the contacts (a phone or an email), the logo, the brand colour, the document languages. */
-export function IdentityPanel({ profile, brand, issuer, locked, businessPath }: BrandPanelProps & { businessPath: string }) {
+export function IdentityPanel({ profile, brand, issuer, locked, businessPath, onHoldForm }: BrandPanelProps & { businessPath: string; /** Keep what is typed while a save is under way or partly refused (else a new version starts the form again). */ onHoldForm: (hold: boolean) => void }) {
   const t = useT();
   const me = useMeOrNull();
   const saveIssuer = useSaveIssuer(profile.id);
@@ -197,12 +207,18 @@ export function IdentityPanel({ profile, brand, issuer, locked, businessPath }: 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if ((contactsChanged.length > 0 && noContact) || (contacts.email.trim() && !EMAIL_SHAPE.test(contacts.email.trim()))) return;
+    // MUT-2791: contacts the form can't send hold back nothing else.
+    const unsendable = contactsChanged.length > 0 && (noContact || (!!contacts.email.trim() && !EMAIL_SHAPE.test(contacts.email.trim())));
+    const sending = unsendable ? 0 : contactsChanged.length;
     const { body, fields } = brandBody();
     const writes: Array<() => Promise<unknown>> = [];
-    if (contactsChanged.length > 0) writes.push(() => saveIssuer.mutateAsync({ version: issuer?.version ?? null, body: contactsBody(contacts, issuer, me !== null && oneBusinessIdentityOn(me)) }));
+    if (sending > 0) writes.push(() => saveIssuer.mutateAsync({ version: issuer?.version ?? null, body: contactsBody(contacts, issuer, me !== null && oneBusinessIdentityOn(me)), contactsSuffice: true }));
     if (fields > 0) writes.push(() => saveBrand.mutateAsync({ version: brand.version, body }));
-    void save.run(contactsChanged.length + fields, writes);
+    if (writes.length === 0) return;
+    onHoldForm(true);
+    void save.run(sending + fields, writes, unsendable).then((done) => {
+      if (done) onHoldForm(false);
+    });
   };
 
   const setContact = (key: keyof Contacts) => (event: ChangeEvent<HTMLInputElement>) => setContacts({ ...contacts, [key]: event.target.value });
