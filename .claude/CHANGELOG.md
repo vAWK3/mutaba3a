@@ -1,3 +1,15 @@
+## 2026-12-31 - A connected firm works its money in MTB3A once the switch is on: server (MUT-1894, MUT-2672, MUT-2684, MUT-2685, MUT-2785, MUT-2786, MUT-2787, MUT-2788, MUT-2560; ADR-815, API 1.667.0)
+- Why: with "MTB3A owns the money" on, Malafat lost expense reads, agreements and retainers; people lost reversing, re-dating and crediting what the other app recorded; and nobody could pay a charge Malafat posted from MTB3A.
+- Changed for every connected firm: Malafat acting as the person may look up a save (`GET /v1/operations/{key}`), on its own firm only. Another partner app acting as the person never writes agreements.
+- Changed only with the switch on: expense reads by Malafat's key and the law-office categories stay; a Partner through Malafat keeps agreements and retainers; the role decides reversals, dates, credits and write-offs, whichever app made the record; Partners and Bookkeepers pay, apply and undo payments on installments and retainer charges; money recorded in MTB3A can be corrected through Malafat.
+- New: `GET /v1/payments/lookalikes`, a question only: payments already recorded that may be the same money.
+- Books check: R27, two entries that may be one payment (`JOIN_PAYMENTS`, engine 11). A person makes them one and can undo it; never in Fix all. New store methods `payments.joinSame` and `splitSame`.
+- Portal, switch on only: Partners and Bookkeepers pay, credit and correct what their role covers, whichever app recorded it; Received in Add income asks for the client (or private sale) and what the money pays, and asks about a payment already recorded before saving; the Same payment? cards on the Books check.
+- `POST /v1/projects` takes `general` (MUT-2788): income saved for a client added in MTB3A before its General matter arrived goes on that matter. Malafat must send it (MAL-1935).
+- No migration. Texts approved by Basel, 2026-12-31. The switch stays off.
+- Files: server/src/auth/{writability,middleware,delegation,agent-auth}.ts, income/compose.ts, payments/{correct,lookalike}.ts, expenses/{seed,presets}.ts, routes/{payments,receivables,income,cheques,documents-due,expenses,operations,profiles}.ts; tests: malafat-firm-{matrix,connected,charges}.test.ts, payments/__tests__/lookalike.test.ts.
+- Files (Books check, portal): server/src/payments/join.ts, books-check/{payment-pairs,apply,engine,run,snapshot,types}.ts, books-check/rules/r27-same-payment.ts, repositories/{ports,memory,prisma}.ts; src/hosted/components/{IncomeCaptureDrawer,IncomePays,LookalikeQuestion,SettleEntryRow,SettleClientDrawer}.tsx, data/{profileRules,incomeAffordances,booksCheckRules}.ts, pages/check/{BooksCheck,SamePaymentCard}.tsx.
+
 ## 2026-12-31 - Web Money in is newest first across pages (MUT-2782)
 - Why: the page read `/v1/payments`, which pages the oldest logged first, so past 50 payments it started from the oldest.
 - Changed: it reads `/v1/profile-entries?kinds=received` (newest money date first) and hides reversed entries itself. The feed now says `onStatement` for statement money with no kind too, to the You's owner only; the field already existed, so no contract change.

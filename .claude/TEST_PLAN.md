@@ -7483,3 +7483,11 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 ## MUT-2754 (2026-12-31): the client tax number suggestion, and QA with CORE_INVOICING on
 - `israel-only.test.ts` (Home's `clients_no_tax_id` card by country), `data/__tests__/noTaxId.test.ts` (the portal's rule).
 - QA: `outside-israel.confirm-prompt` (Israel) and `.confirm-prompt-abroad` (Palestine) confirm from Home and read the suggestion; signup flows fill whichever business screen the server asks for (`fillBusinessAddress`, Israel with the switch on); `budget` and `get-started` make their businesses with confirmed billing details.
+
+## MUT-1894 (2026-12-31): a firm connected to Malafat, its money owned by MTB3A
+- `malafat-firm-matrix.test.ts`: Partner, Bookkeeper and Submitter, in the portal and through Malafat, and Malafat's key; every money operation, switch off and on. The phone is the portal's column: `route-security.test.ts` holds that a device session is declared beside `session`.
+- `malafat-firm-connected.test.ts` (what the connection keeps), `malafat-firm-charges.test.ts` (part payment, too much, undo, several at once, corrections, looking up a save, lookalikes), `payments/__tests__/lookalike.test.ts`.
+- `malafat-firm-general-matter.test.ts`: income saved before the General matter (first and General only, never a client Malafat sent, sent twice).
+- `malafat-firm-pairs.test.ts` (R27 found, joined, undone, ignored, stale, off) and `store-contract-join-payments.ts` in both stores.
+- Portal: `IncomeCaptureDrawer.malafatFirm.test.tsx`, `BooksCheckSamePayment.test.tsx`, `profileRules.test.ts`, `incomeAffordances.test.ts`.
+- Not covered: two people paying one charge at the same moment on Postgres; a recorded flow (epic step 13).

@@ -591,6 +591,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-809 | The tax on our own price is a layer per country, off until a setting switches it on (MUT-2740; amends ADR-286 d2, ADR-288 d4, ADR-290 d1, d3 and d4, ADR-160 point 1, ADR-786 d4), 2026-12-29 | Accepted (Basel, 2026-12-29). Built, off. Number re-checked at merge. | 2026-12-29 |
 | ADR-810 | No MTB3A without a Barmajiyat account: one compulsory step at the door, behind a switch, phones from a build (amends ADR-720, ADR-782, ADR-800), 2026-12-30 | Accepted (Basel, 2026-12-30: "nobody should have access to any malafat/mtb3a/mthool/makhzan service unless they are prompted to create a barmajiyat identity fi… | 2026-12-30 |
 | ADR-811 | Payments are closed by one switch, in front of every other one (amends ADR-288), 2026-12-30 | Accepted (Basel, 2026-12-30: "no cards and no payment until we have a stable release for good"). Built, closed. Number re-checked at merge. | 2026-12-30 |
+| ADR-815 | On a connected firm the connection and the person's role decide, not who owns the money (MUT-1894; amends ADR-662 d7, ADR-367, ADR-369), 2026-12-31 | Accepted (Basel, 2026-12-31). Built, behind the per-firm switch (`moneyOwnerMtb3aAt`), which stays off. Number re-checked at merge. | 2026-12-31 |
 <!-- index:end -->
 
 ---
@@ -14095,6 +14096,20 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 10. **The logo is set here too** (MUT-2731, Basel, 2026-12-29): the raw file, through the one logo upload, with no confirmation, as MTB3A's own screen asks none. Its version is the stored upload's id. The signature and the stamp stay view only.
 
 **Consequences.** Mthool has to send its HR managers before they can use the page. The flag stays off until Barmajiyat's side of the page is live. A member of an operator-made firm who does not own it reads it as a bookkeeper does.
+
+## ADR-815: On a connected firm the connection and the person's role decide, not who owns the money (MUT-1894; amends ADR-662 d7, ADR-367, ADR-369), 2026-12-31
+
+**Status:** Accepted (Basel, 2026-12-31). Built, behind the per-firm switch (`moneyOwnerMtb3aAt`), which stays off. Number re-checked at merge.
+- **d1. Two questions, not one.** `malafatLinkOf` answers `connected` and `writer` apart. The switch only turns `writer` to null. What belongs to the connection (Malafat's key reading expenses, the law-office categories, agreements and retainers through Malafat) asks `connected`.
+- **d2. The role decides money corrections** on a connected firm, whichever app made the record and whoever owns the money (`roleDecidesMoney`): Partners and Bookkeepers reverse, re-date and correct payments; crediting and writing off stay a Partner's.
+- **d3. Partners and Bookkeepers record what a client owes** and Bookkeepers add and edit clients, only with the switch on. With it off the two-way link doesn't run, so a client edited here would not reach Malafat.
+- **d4. Malafat's installments and retainer charges are paid, credited and written off in MTB3A** with the switch on (`isWorkableCharge`). The agreement behind them is never changed by it. On a disconnected firm they stay out of reach, as before.
+- **d5. Correcting money recorded in MTB3A** keeps it MTB3A's, with its matter and bank account. One with a cheque, tax withheld or "not for invoice" is reversed and recorded again, since a correction would lose that.
+- **d6. A lookalike is a question** (MUT-2560): same currency and amount (before or after tax withheld), within 7 days. Another client, another cheque or two statement rows rule it out; a missing client doesn't. Nothing is joined or refused by itself.
+- **d7. Only Malafat counts as Malafat**: another partner app acting as the person never gets its agreement rights (`actsThroughMalafat`).
+- **d8. Two entries of one payment become one only when a person says so** (R27 on the Books check). The one with an issued document stays, otherwise the one recorded in MTB3A, otherwise the earlier. It takes only what it lacks (client, matter, bank account, receipt number, statement row, invoice copies, and what the other paid up to its own free amount); the other is reversed with reason `same_payment`. Not joinable: both have a document, a cheque on the one that would go, or different amounts before tax withheld. Undo works while neither moved since.
+- **d9. The General matter takes what was saved before it** (MUT-2788). MTB3A never makes that matter. When Malafat sends it (`general: true` on `POST /v1/projects`) and it is the client's first, the client's income on no matter goes on it, each with its history. Only for a client added in MTB3A since it owns the firm's money, and never in a closed month; everything older waits for a person.
+- The matrix test (`malafat-firm-matrix.test.ts`) holds every role, door and operation, off and on. Changing a cell is changing a rule here.
 
 ## ADR-807: One paid plan, sold per business; closed plans stay readable (MUT-2630), 2026-12-29
 
