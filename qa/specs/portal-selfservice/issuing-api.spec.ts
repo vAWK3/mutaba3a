@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '../../support/qa';
-import { address, appCode, enableTwoFactor, grantFeature, grantPlan, liveState, operatorAccount } from '../../support/selfService';
+import { address, appCode, enableTwoFactor, grantFeature, grantPlan, liveState, qaBillingDetails, operatorAccount } from '../../support/selfService';
 
 /**
  * MUT-1481 (ADR-534): an tax invoice/receipt paid in two lines, read the way the phone and the portal's drawers will send it
@@ -23,7 +23,7 @@ async function owner(): Promise<{ origin: string; cookie: string; profileId: str
   const second = await fetch(`${origin}/v1/sessions/two-factor`, { method: 'POST', headers, body: JSON.stringify({ challengeToken: error.details.challengeToken, code: appCode(secret!, 1) }) });
   expect(second.status, await second.clone().text()).toBe(201);
   const cookie = /mut_session=[^;]+/.exec(second.headers.get('set-cookie') ?? '')![0];
-  const profile = await fetch(`${origin}/v1/profiles`, { method: 'POST', headers: { ...headers, cookie, 'idempotency-key': randomUUID() }, body: JSON.stringify({ name: 'Nour Studio', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }) });
+  const profile = await fetch(`${origin}/v1/profiles`, { method: 'POST', headers: { ...headers, cookie, 'idempotency-key': randomUUID() }, body: JSON.stringify({ name: 'Nour Studio', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', billingDetails: qaBillingDetails('Nour Studio') }) });
   expect(profile.status, await profile.clone().text()).toBe(201);
   return { origin, cookie, profileId: ((await profile.json()) as { id: string }).id };
 }

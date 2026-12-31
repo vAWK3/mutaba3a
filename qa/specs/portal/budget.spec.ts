@@ -223,14 +223,15 @@ test('Starter has 25 lines, then the way to more', { tag: '@portal.budget.starte
   const customers = [];
   for (let i = 1; i <= 25; i += 1) customers.push((await call(w, 'POST', '/v1/customers', { name: `Customer ${i}` })).id);
   await call(w, 'POST', '/v1/budgets', { fiscalYear: 2027, lines: customers.map((customerId) => ({ direction: 'IN', customerId, currency: 'ILS', amounts: every('100.00') })) });
-  await step('Add a 26th line: refused in the drawer, with the upgrade', async () => {
+  await step('Add a 26th line: refused in the drawer', async () => {
     await openAs(page, w, `/p/${w.studio}/budget`);
     await page.getByTestId('budget-add-line').click();
     const drawer = page.getByRole('dialog', { name: 'New line' });
     await drawer.getByLabel('Amount').fill('50');
     await drawer.getByTestId('budget-line-save').click();
     await expect(drawer.getByTestId('budget-limit')).toContainText('Your plan includes 25 lines');
-    await expect(drawer.getByRole('button', { name: 'Upgrade to Pro' })).toBeVisible();
+    // ADR-811: the in-process server has payments closed, as live, so no upgrade is offered.
+    await expect(drawer.getByRole('button', { name: 'Upgrade to Pro' })).toHaveCount(0);
     await expect(drawer.getByLabel('Amount')).toHaveValue('50');
     await page.keyboard.press('Escape');
   });

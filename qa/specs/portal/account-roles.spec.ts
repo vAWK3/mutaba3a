@@ -43,7 +43,8 @@ test('A client-book grant without the accountant role sees no Client books corne
 });
 
 test('An operator-approved accountant sees the Client books corner and the Accountant plan offer', { tag: '@portal.account-roles.accountant-sees-both' }, async ({ page, step }) => {
-  const api = new ClientBooksApi({ roles: { business: false, accountant: true }, freeBooksUsed: true, clients: [RANA, LINA] });
+  // ADR-811: this flow exists only with payments open; it is not part of a release that keeps them closed.
+  const api = new ClientBooksApi({ paymentsClosed: false, roles: { business: false, accountant: true }, freeBooksUsed: true, clients: [RANA, LINA] });
 
   await step('Open Home: the switcher has Client books, and it opens the desk', async () => {
     await api.open(page, HOME);
@@ -54,7 +55,7 @@ test('An operator-approved accountant sees the Client books corner and the Accou
   });
 
   await step('Open an accountant invite with the free client books used: the plan, its price and Subscribe are offered', async () => {
-    await openInvite(page, new ClientBooksApi({ roles: { business: false, accountant: true }, freeBooksUsed: true, clients: [] }));
+    await openInvite(page, new ClientBooksApi({ paymentsClosed: false, roles: { business: false, accountant: true }, freeBooksUsed: true, clients: [] }));
     await offer(page, true);
     await expect(page.getByLabel('Country')).toBeVisible();
   });

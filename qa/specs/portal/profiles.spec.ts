@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/qa';
-import { FIRM, OFFICE_A, OFFICE_B, QA_TERMS_VERSION, QA_USER_ID, customer, malafatFirm, office, type StubOwner, type StubProfile } from '../../support/portal';
+import { passBillingAddress, FIRM, OFFICE_A, OFFICE_B, QA_TERMS_VERSION, QA_USER_ID, customer, malafatFirm, office, type StubOwner, type StubProfile } from '../../support/portal';
 import { FakeApi, apiError, category, receivable, todayInJerusalem, uid, dmy } from '../../support/portalApi';
 import { youRow, openProfileSheet } from '../../support/you';
 import { pickCategory } from '../../support/categoryPicker';
@@ -688,12 +688,13 @@ const SAFA = '66666666-6666-4666-8666-666666666666';
 const identityApi = (identity: ConstructorParameters<typeof FakeApi>[0]['identity'] = {}, profiles = [office(OFFICE_A, 'Nour Studio')], moments = false, more: Partial<ConstructorParameters<typeof FakeApi>[0]> = {}) => new FakeApi({ profiles, identity, moments, ...more });
 
 async function startNewBusiness(page: import('@playwright/test').Page, api: FakeApi, work = OFFICE_A) {
-  const drawer = page.getByRole('dialog', { name: 'New profile' });
+  const drawer = page.getByRole('dialog', { name: /New profile|Add a business/ });
   await api.open(page, `/p/${work}`);
   await openProfileSheet(page);
   await youRow(page, 'Add a business').click();
   await drawer.getByLabel('Name').fill('Safa Garage');
   await drawer.getByRole('radio', { name: /Business/ }).check();
+  await passBillingAddress(page);
   return drawer;
 }
 
@@ -709,13 +710,13 @@ test('A new business profile asks its business type; Create waits for a choice; 
   });
   await step('Press Create with no business type', async () => {
     // Create is aria-disabled until the type is chosen (it still takes the press and refuses it), so Playwright's enabled check is skipped.
-    await drawer.getByRole('button', { name: 'Create profile' }).click({ force: true });
+    await drawer.getByRole('button', { name: 'Add the business' }).click({ force: true });
     expect(api.calls('POST', /^\/v1\/profiles$/)).toHaveLength(0);
   });
   await step('Choose Company and press Create', async () => {
     await drawer.getByRole('radio', { name: 'Company' }).check();
     await expect(drawer.getByText('Income tax track')).toHaveCount(0);
-    await drawer.getByRole('button', { name: 'Create profile' }).click();
+    await drawer.getByRole('button', { name: 'Add the business' }).click();
     await expect(drawer).toHaveCount(0);
     expect(api.last('POST', /^\/v1\/profiles$/)?.body).toMatchObject({ name: 'Safa Garage', type: 'BUSINESS', taxIdentity: { businessType: 'COMPANY' } });
   });
@@ -738,12 +739,12 @@ test('A licensed dealer must also choose the income tax track at setup', { tag: 
     await expect(drawer.getByRole('radio', { name: /Small business/ })).not.toBeChecked();
   });
   await step('Press Create before the income tax track is chosen', async () => {
-    await drawer.getByRole('button', { name: 'Create profile' }).click({ force: true });
+    await drawer.getByRole('button', { name: 'Add the business' }).click({ force: true });
     expect(api.calls('POST', /^\/v1\/profiles$/)).toHaveLength(0);
   });
   await step('Choose Small business and press Create', async () => {
     await drawer.getByRole('radio', { name: /Small business/ }).check();
-    await drawer.getByRole('button', { name: 'Create profile' }).click();
+    await drawer.getByRole('button', { name: 'Add the business' }).click();
     await expect(drawer).toHaveCount(0);
     expect(api.last('POST', /^\/v1\/profiles$/)?.body).toMatchObject({ taxIdentity: { businessType: 'LICENSED', incomeTaxTrack: 'SMALL_BUSINESS' } });
   });
@@ -952,13 +953,13 @@ test('A new business profile asks «Do customers pay you by transfer?» and send
     drawer = await startNewBusiness(page, api, SAFA);
     await expect(drawer.getByText('Do customers pay you by transfer?')).toBeVisible();
   });
-  await step('Answer Yes, pick Hapoalim 12, branch 532, account 284417 and press Create profile', async () => {
+  await step('Answer Yes, pick Hapoalim 12, branch 532, account 284417 and press Add the business', async () => {
     await drawer.getByRole('radio', { name: 'Company' }).check();
     await drawer.getByRole('radio', { name: 'Yes' }).check();
     await drawer.getByLabel('Bank', { exact: true }).selectOption('12');
     await drawer.getByLabel('Branch').fill('532');
     await drawer.getByLabel('Account number').fill('284417');
-    await drawer.getByRole('button', { name: 'Create profile' }).click();
+    await drawer.getByRole('button', { name: 'Add the business' }).click();
     await expect(drawer).toHaveCount(0);
     expect(api.last('POST', /^\/v1\/profiles$/)?.body).toMatchObject({ type: 'BUSINESS', customersPayByTransfer: true, transferAccount: { bankCode: '12', branchCode: '532', accountNumber: '284417' } });
   });

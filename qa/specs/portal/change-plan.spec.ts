@@ -18,7 +18,8 @@ async function openBilling(page: import('@playwright/test').Page) {
 }
 
 test('On Business with two businesses, Change plan › Pro asks which business stays active; Confirm schedules it with a toast and Undo takes it back', { tag: '@portal.change-plan.downgrade-scheduled' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(PRINT, 'Nour Print'), personal], paid: { plan: 'business' } });
+  // ADR-811: this flow exists only with payments open; it is not part of a release that keeps them closed.
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(PRINT, 'Nour Print'), personal], paid: { paymentsClosed: false, plan: 'business' } });
   const pane = page.getByRole('dialog', { name: 'Change plan' });
 
   await step('As a Business subscriber with two businesses, open Change plan and choose Pro', async () => {
@@ -64,7 +65,8 @@ test('On Business with two businesses, Change plan › Pro asks which business s
 });
 
 test("Cancel plan's confirm offers Move to Starter, which opens Change plan on Starter and schedules it", { tag: '@portal.change-plan.cancel-to-starter' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], paid: { plan: 'solo' } });
+  // ADR-811: this flow exists only with payments open; it is not part of a release that keeps them closed.
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], paid: { paymentsClosed: false, plan: 'solo' } });
 
   await step('As a Pro subscriber, open Billing, choose Cancel plan, give a reason and Continue', async () => {
     await api.open(page, `/p/${OFFICE_A}`);

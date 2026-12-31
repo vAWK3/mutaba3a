@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { expect } from '@playwright/test';
 import { CURRENT_TERMS } from '../../server/src/legal';
-import { liveState, mailTo, QA_JOB_TOKEN, SIGNUP_PASSWORD } from './selfService';
+import { liveState, mailTo, qaBillingDetails, QA_JOB_TOKEN, SIGNUP_PASSWORD } from './selfService';
 
 /**
  * MUT-1815: an accountant, a client and the conversation between them on the live dev API (support/selfservice-live.mjs:
@@ -70,7 +70,7 @@ export async function api<T = Record<string, any>>(who: LivePerson, method: stri
 
 /** The owner's Business profile, shared with the accountant (invite mailed, accepted by the accountant's own account). */
 export async function businessSharedWith(owner: LivePerson, accountant: LivePerson, name: string, timezone: string): Promise<string> {
-  const book = await api<{ id: string }>(owner, 'POST', '/v1/profiles', { name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone });
+  const book = await api<{ id: string }>(owner, 'POST', '/v1/profiles', { name, type: 'BUSINESS', defaultCurrency: 'ILS', timezone, billingDetails: qaBillingDetails(name) });
   await api(owner, 'POST', `/v1/profiles/${book.id}/accountants`, { email: accountant.email }, [201]);
   const invite = await mailTo(accountant.email, 'accountant-invite');
   const token = /\/accountant-invite#([A-Za-z0-9_-]{43})/.exec(invite.text)?.[1];

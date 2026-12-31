@@ -26,7 +26,8 @@ async function fillAddress(step: import('@playwright/test').Locator, country: st
 }
 
 test('On Starter, See plans lists Pro; an Israeli address prices it in shekels + VAT and Continue opens Stripe with the plan and the address', { tag: '@portal.plans.subscribe-plan' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { plans: {} } });
+  // ADR-811: this flow exists only with payments open; it is not part of a release that keeps them closed.
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { paymentsClosed: false, plans: {} } });
   let plans!: import('@playwright/test').Locator;
 
   await step('As a Starter person, open Billing and choose See plans', async () => {
@@ -54,7 +55,8 @@ test('On Starter, See plans lists Pro; an Israeli address prices it in shekels +
 });
 
 test('The billing country is typed and must match a country; a misspelling says No match, Arabic names match', { tag: '@portal.plans.typed-country' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { plans: {} } });
+  // ADR-811: this flow exists only with payments open; it is not part of a release that keeps them closed.
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { paymentsClosed: false, plans: {} } });
 
   await step('As a Starter person on See plans, type "Isreal" as the country and fill in the rest', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
@@ -83,7 +85,8 @@ test('The billing country is typed and must match a country; a misspelling says 
 });
 
 test("A returning payer's billing address is filled in from the last one", { tag: '@portal.plans.address-prefilled' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { plans: { billingAddress: { country: 'JO', line1: 'Rainbow St. 12', city: 'Amman', postalCode: '11181' } } } });
+  // ADR-811: this flow exists only with payments open; it is not part of a release that keeps them closed.
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { paymentsClosed: false, plans: { billingAddress: { country: 'JO', line1: 'Rainbow St. 12', city: 'Amman', postalCode: '11181' } } } });
 
   await step('As a Starter person who paid before from Amman, open See plans', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
@@ -196,7 +199,8 @@ test("On Pro, a second business is refused with no plan to move to; Home's line 
 /* MUT-750 slice A (wireframe mut-750a A): the price, VAT and total before Checkout. */
 
 test('With an Israeli address the Subscribe step shows the price, VAT 18% and the total before Continue', { tag: '@portal.plans.vat-lines-israel' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { plans: {} } });
+  // ADR-811: this flow exists only with payments open; it is not part of a release that keeps them closed.
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { paymentsClosed: false, plans: {} } });
   let plans!: import('@playwright/test').Locator;
 
   await step('As a Starter person on See plans, type Israel as the country', async () => {
@@ -229,7 +233,8 @@ test('With an Israeli address the Subscribe step shows the price, VAT 18% and th
 });
 
 test('With no country’s VAT on, an Israeli address shows the shekel price alone', { tag: '@portal.plans.no-vat-while-off' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { plans: { taxOff: true } } });
+  // ADR-811: this flow exists only with payments open; it is not part of a release that keeps them closed.
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { paymentsClosed: false, plans: { taxOff: true } } });
 
   await step('As a Starter person on See plans, type Israel as the country', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
@@ -243,7 +248,8 @@ test('With no country’s VAT on, an Israeli address shows the shekel price alon
 });
 
 test('With a Jordanian address the Subscribe step shows the price alone', { tag: '@portal.plans.no-vat-abroad' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { plans: {} } });
+  // ADR-811: this flow exists only with payments open; it is not part of a release that keeps them closed.
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { paymentsClosed: false, plans: {} } });
 
   await step('As a Starter person on See plans, type Jordan as the country', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
@@ -256,7 +262,8 @@ test('With a Jordanian address the Subscribe step shows the price alone', { tag:
 });
 
 test('With the launch open, Yearly opens with the first year under each plan, Monthly drops it, and Continue sends the offer', { tag: '@portal.plans.plan-launch-yearly' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { plans: { launch: true } } });
+  // ADR-811: this flow exists only with payments open; it is not part of a release that keeps them closed.
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), personal], starter: { paymentsClosed: false, plans: { launch: true } } });
   let plans!: import('@playwright/test').Locator;
 
   await step('As a Starter person with the launch open, open Billing and choose See plans', async () => {
