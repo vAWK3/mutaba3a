@@ -1,4 +1,5 @@
 import { billOutstanding } from '../bills/state.js';
+import type { Finding } from '../books-check/types.js';
 import { DEFAULT_BOOKS_CHECK_WINDOW, filterByWindow } from '../books-check/window.js';
 import { ownerInviteStateOf } from '../co-owner-invites.js';
 import { addDays } from '../dates.js';
@@ -6,9 +7,11 @@ import { isClientsToDo, lastNewsAt, toSign } from '../document-requests/client-s
 import { mayApprove } from '../expenses/approval.js';
 import { DUE_SOON_DAYS, monthNotClosed, pickHomePeriod } from '../home/rules.js';
 import { customerNames } from '../home/sources/issuing.js';
+import { monthsBefore, type DueItem } from '../issuing/documents-due.js';
 import { documentNumberLabel } from '../issuing/labels.js';
+import { rulesOf } from '../jurisdictions/index.js';
 import type { PeriodView } from '../reminders/period-view.js';
-import type { ExpenseRecord } from '../repositories/ports.js';
+import type { ExpenseRecord, LedgerStore, NeedsReceiptItem, PaymentRecord } from '../repositories/ports.js';
 import { countReview, listReview } from '../review/merge.js';
 import { REVIEW_SOURCES_REGISTRY } from '../review/sources/index.js';
 import { invoiceSource } from '../review/sources/income-invoices.js';
@@ -16,7 +19,7 @@ import type { ReviewSource } from '../review/types.js';
 import { IN_SIDE, LIST_LIMIT as INTAKE_LIMIT } from '../routes/cheque-intake.js';
 import { APPROVAL_QUEUE_LIMIT } from '../home/sources/firm.js';
 import { form101Items } from './form-101.js';
-import { EMPTY, found, item, WAITING_ITEMS, WAITING_READ, type ProfileWaitingContext as Ctx, type WaitingItem, type WaitingPeriod, type WaitingSource } from './types.js';
+import { EMPTY, found, item, OLDER_MONTHS, SECTION_ITEMS, WAITING_ITEMS, WAITING_READ, type ProfileWaitingContext as Ctx, type WaitingItem, type WaitingPeriod, type WaitingSource } from './types.js';
 
 /**
  * MUT-2542: what waits on a person on one profile. Each source keeps the rule of the list it stands for (the count Home, a
@@ -84,6 +87,25 @@ const form101: WaitingSource<Ctx> = {
   },
 };
 
+/** MUT-2767: how many paid bills the count opens to find their expense; past it a bill counts on its own. */
+const BILLS_READ = 50;
+
+/**
+ * MUT-2767: the findings that say again what another list on the page counts: a receipt to review (R3), an expense with no
+ * receipt (R4), the two that may belong together (R5), a bill past its day (R11), and a paid bill whose expense is in Needs
+ * receipt (R12). Every other finding is a thing of its own.
+ */
+async function countedElsewhere(ctx: Ctx, findings: readonly Finding[]): Promise<number> {
+  const again = new Set<Finding['rule']>([...(ctx.review ? (['R3'] as const) : []), ...(works(ctx) ? (['R4', 'R5', 'R11'] as const) : [])]);
+  const paidBills = works(ctx) ? findings.filter((f) => f.rule === 'R12').slice(0, BILLS_READ) : [];
+  if (paidBills.length === 0) return findings.filter((f) => again.has(f.rule)).length;
+  const waiting = new Set(await ctx.reads.needsReceiptIds());
+  const listed = await Promise.all(
+    paidBills.map(async (f) => (await ctx.store.bills.allocationsOfBill(ctx.organization.id, String(f.actionArgs['billId']))).some(({ allocation }) => allocation.expenseId !== null && waiting.has(allocation.expenseId))),
+  );
+  return findings.filter((f) => again.has(f.rule)).length + listed.filter(Boolean).length;
+}
+
 const booksCheck: WaitingSource<Ctx> = {
   id: 'books_check',
   filter: 'CHECK',
@@ -91,8 +113,9 @@ const booksCheck: WaitingSource<Ctx> = {
   open: (ctx) => ctx.role !== 'SUBMITTER' && ctx.flags.booksCheck,
   async find(ctx) {
     const latest = await ctx.store.booksCheck.latest(ctx.organization.id);
-    const count = latest ? filterByWindow(latest.findings, ctx.today, DEFAULT_BOOKS_CHECK_WINDOW).length : 0;
-    return count === 0 ? EMPTY : { count, items: [item({ id: 'books_check:latest', action: 'OPEN', opens: { kind: 'BOOKS_CHECK', id: 'latest' }, count })] };
+    const findings = latest ? filterByWindow(latest.findings, ctx.today, DEFAULT_BOOKS_CHECK_WINDOW) : [];
+    const count = findings.length;
+    return count === 0 ? EMPTY : { count, elsewhere: await countedElsewhere(ctx, findings), items: [item({ id: 'books_check:latest', action: 'OPEN', opens: { kind: 'BOOKS_CHECK', id: 'latest' }, count })] };
   },
 };
 
@@ -101,8 +124,7 @@ const expenseApproval: WaitingSource<Ctx> = {
   filter: 'APPROVE',
   open: (ctx) => ctx.business && mayApprove(ctx.role),
   async find(ctx) {
-    const { items } = await ctx.store.expenses.list(ctx.organization.id, { approval: 'PENDING' }, { limit: APPROVAL_QUEUE_LIMIT, cursor: null });
-    return found(items.map((e) => item({ id: `expense_approval:${e.id}`, action: 'APPROVE', opens: { kind: 'EXPENSE', id: e.id }, ...expenseFacts(e) })));
+    return found((await ctx.reads.pendingExpenses()).map((e) => item({ id: `expense_approval:${e.id}`, action: 'APPROVE', opens: { kind: 'EXPENSE', id: e.id }, ...expenseFacts(e) })));
   },
 };
 
@@ -178,31 +200,39 @@ const periodRequest: WaitingSource<Ctx> = {
   },
 };
 
+type DueSource = 'to_issue' | 'to_attach';
+const oldestFirst = (a: DueItem, b: DueItem) => a.date.localeCompare(b.date) || a.entry.id.localeCompare(b.entry.id);
+
+async function dueRows(ctx: Ctx, id: DueSource, items: readonly DueItem[], repeats: ReadonlyArray<{ customerId: string; date: string; scheduleId: string }>): Promise<WaitingItem[]> {
+  const names = await ctx.store.customers.namesOf(ctx.organization.id, [...new Set([...items.flatMap((i) => (i.customerId ? [i.customerId] : [])), ...repeats.map((r) => r.customerId)])]);
+  return [
+    ...items.map((i) =>
+      item({
+        id: `${id}:${i.entry.id}${i.shareOf ? `:${i.shareOf}` : ''}`,
+        action: id === 'to_issue' ? 'INVOICE' : 'ATTACH',
+        opens: { kind: 'DUE_ENTRY', id: i.entry.id, params: { entry: i.entry.kind === 'receivable' ? 'owed' : 'received', docType: i.kind, ...(i.shareOf ? { shareOf: i.shareOf } : {}) } },
+        party: (i.customerId ? names.get(i.customerId) : undefined) ?? null,
+        number: i.entry.number,
+        amountMinor: i.amountMinor.toString(),
+        currency: i.currency,
+        at: `${i.date}T00:00:00.000Z`,
+      }),
+    ),
+    ...repeats.map((r) => item({ id: `${id}:${r.scheduleId}:${r.date}`, action: 'INVOICE', opens: { kind: 'DUE_ENTRY', id: r.scheduleId, params: { entry: 'repeat', date: r.date } }, party: names.get(r.customerId) ?? null, dueOn: r.date })),
+  ];
+}
+
+const openDue = (ctx: Ctx, id: DueSource) => ctx.business && ctx.canIssue && (ctx.organization.issuesInvoicesElsewhere === true) === (id === 'to_attach');
+const readDue = (ctx: Ctx, id: DueSource) => Promise.all([ctx.shared.toIssue(), id === 'to_issue' ? ctx.shared.repeatDue() : Promise.resolve([])]);
+
 /** To issue and To attach are one list with two names: which one it is follows where the business issues. */
-const dueEntries = (id: 'to_issue' | 'to_attach', wanted: 'ISSUE' | 'ATTACH'): WaitingSource<Ctx> => ({
+const dueEntries = (id: DueSource): WaitingSource<Ctx> => ({
   id,
   filter: 'DOCUMENTS',
-  open: (ctx) => ctx.business && ctx.canIssue && (ctx.organization.issuesInvoicesElsewhere === true) === (wanted === 'ATTACH'),
+  open: (ctx) => openDue(ctx, id),
   async find(ctx) {
-    const [{ items }, repeats] = await Promise.all([ctx.shared.toIssue(), wanted === 'ISSUE' ? ctx.shared.repeatDue() : Promise.resolve([])]);
-    const oldest = [...items].sort((a, b) => a.date.localeCompare(b.date) || a.entry.id.localeCompare(b.entry.id));
-    const shown = oldest.slice(0, WAITING_ITEMS);
-    const names = await customerNames(ctx, [...new Set([...shown.flatMap((i) => (i.customerId ? [i.customerId] : [])), ...repeats.map((r) => r.customerId)])]);
-    const rows = [
-      ...shown.map((i) =>
-        item({
-          id: `${id}:${i.entry.id}${i.shareOf ? `:${i.shareOf}` : ''}`,
-          action: wanted === 'ISSUE' ? 'INVOICE' : 'ATTACH',
-          opens: { kind: 'DUE_ENTRY', id: i.entry.id, params: { entry: i.entry.kind === 'receivable' ? 'owed' : 'received', docType: i.kind, ...(i.shareOf ? { shareOf: i.shareOf } : {}) } },
-          party: (i.customerId ? names.get(i.customerId) : undefined) ?? null,
-          number: i.entry.number,
-          amountMinor: i.amountMinor.toString(),
-          currency: i.currency,
-          at: `${i.date}T00:00:00.000Z`,
-        }),
-      ),
-      ...repeats.map((r) => item({ id: `${id}:${r.scheduleId}:${r.date}`, action: 'INVOICE', opens: { kind: 'DUE_ENTRY', id: r.scheduleId, params: { entry: 'repeat', date: r.date } }, party: names.get(r.customerId) ?? null, dueOn: r.date })),
-    ];
+    const [{ items }, repeats] = await readDue(ctx, id);
+    const rows = await dueRows(ctx, id, [...items].sort(oldestFirst).slice(0, WAITING_ITEMS), repeats);
     return { count: items.length + repeats.length, items: rows.slice(0, WAITING_ITEMS) };
   },
 });
@@ -237,25 +267,102 @@ const quoteAccepted: WaitingSource<Ctx> = {
   },
 };
 
+const receiptRow = ({ expense: e }: NeedsReceiptItem) => item({ id: `needs_receipt:${e.id}`, action: 'ATTACH', opens: { kind: 'EXPENSE', id: e.id }, ...expenseFacts(e), at: `${e.occurredOn}T00:00:00.000Z` });
+const incomeRow = ({ payment: p }: { payment: PaymentRecord }) => item({ id: `needs_receipt:${p.id}`, action: 'ATTACH', opens: { kind: 'INCOME', id: p.id }, amountMinor: p.amountMinor.toString(), currency: p.currency, at: `${p.receivedOn}T00:00:00.000Z` });
+/** Statement income past these isn't matched to To attach. */
+const INCOME_READ = 1000;
+const statementIncome = (ctx: Ctx, limit: number) => (ctx.on.needsInvoices ? ctx.store.payments.statementIncomeWithoutInvoice(ctx.organization.id, limit) : Promise.resolve([]));
+
 const needsReceipt: WaitingSource<Ctx> = {
   id: 'needs_receipt',
   filter: 'DOCUMENTS',
   open: works,
   async find(ctx) {
     const { store, organization } = ctx;
-    const [receipts, invoices, page, income] = await Promise.all([
-      store.expenses.needsReceiptCounts(organization.id),
+    const [ids, pending, invoices, page, income] = await Promise.all([
+      ctx.reads.needsReceiptIds(),
+      mayApprove(ctx.role) ? ctx.reads.pendingExpenses() : [],
       ctx.on.needsInvoices ? store.payments.statementIncomeWithoutInvoiceCounts(organization.id) : [],
       store.expenses.needsReceipt(organization.id, { limit: WAITING_ITEMS, cursor: null }),
-      ctx.on.needsInvoices ? store.payments.statementIncomeWithoutInvoice(organization.id, WAITING_ITEMS) : [],
+      statementIncome(ctx, openDue(ctx, 'to_attach') ? INCOME_READ : WAITING_ITEMS),
     ]);
-    const rows = [
-      ...page.items.map(({ expense: e }) => item({ id: `needs_receipt:${e.id}`, action: 'ATTACH', opens: { kind: 'EXPENSE', id: e.id }, ...expenseFacts(e), at: `${e.occurredOn}T00:00:00.000Z` })),
-      ...income.map(({ payment: p }) => item({ id: `needs_receipt:${p.id}`, action: 'ATTACH', opens: { kind: 'INCOME', id: p.id }, amountMinor: p.amountMinor.toString(), currency: p.currency, at: `${p.receivedOn}T00:00:00.000Z` })),
-    ];
-    return { count: [...receipts, ...invoices].reduce((sum, c) => sum + c.count, 0), items: rows.slice(0, WAITING_ITEMS) };
+    // MUT-2767: an expense also in Expenses to approve, and an income also in To attach, are counted there.
+    const toApprove = new Set(pending.map((e) => e.id));
+    const toAttach = openDue(ctx, 'to_attach') && income.length > 0 ? new Set((await ctx.shared.toIssue()).items.map((i) => i.entry.id)) : new Set<string>();
+    const elsewhere = ids.filter((id) => toApprove.has(id)).length + income.filter(({ payment }) => toAttach.has(payment.id)).length;
+    const rows = [...page.items.map(receiptRow), ...income.slice(0, WAITING_ITEMS).map(incomeRow)];
+    return { count: ids.length + invoices.reduce((sum, c) => sum + c.count, 0), elsewhere, items: rows.slice(0, WAITING_ITEMS) };
   },
 };
+
+/** MUT-2767: the sections whose rows are ticked and marked together: read whole, with the ones older than a year apart. */
+export const WAITING_SECTIONS = ['to_issue', 'to_attach', 'needs_receipt'] as const;
+export type WaitingSectionId = (typeof WAITING_SECTIONS)[number];
+
+export interface WaitingSection {
+  /** Every row of the section, as its group in the whole list counts it. */
+  count: number;
+  /** Dated within the last year, at most SECTION_ITEMS. */
+  items: WaitingItem[];
+  /** Dated before `before`: their own closed group. */
+  older: { before: string; count: number; items: WaitingItem[] };
+  /** The country's rules let income be marked Not for invoice; null where the section has no such mark. */
+  notForInvoiceAllowed: boolean | null;
+}
+
+const split = <T>(rows: readonly T[], day: (row: T) => string, before: string): [recent: T[], older: T[]] => [rows.filter((r) => day(r) >= before), rows.filter((r) => day(r) < before)];
+
+async function dueSection(ctx: Ctx, id: DueSource, before: string): Promise<WaitingSection> {
+  const [[{ items }, repeats], pack] = await Promise.all([readDue(ctx, id), rulesOf(ctx.store, ctx.organization.id)]);
+  const [recent, older] = split([...items].sort(oldestFirst), (i) => i.date, before);
+  const [recentRepeats, olderRepeats] = split(repeats, (r) => r.date, before);
+  const [rows, olderRows] = await Promise.all([dueRows(ctx, id, recent.slice(0, SECTION_ITEMS), recentRepeats), dueRows(ctx, id, older.slice(0, SECTION_ITEMS), olderRepeats)]);
+  return {
+    count: items.length + repeats.length,
+    items: rows.slice(0, SECTION_ITEMS),
+    older: { before, count: older.length + olderRepeats.length, items: olderRows.slice(0, SECTION_ITEMS) },
+    notForInvoiceAllowed: pack.issuing.notForInvoiceAllowed,
+  };
+}
+
+async function receiptSection(ctx: Ctx, before: string): Promise<WaitingSection> {
+  const { expenses, payments } = ctx.store;
+  const org = ctx.organization.id;
+  const recentDays = { from: before };
+  const olderDays = { to: addDays(before, -1) };
+  const [ids, olderIds, recent, older, income, invoices] = await Promise.all([
+    ctx.reads.needsReceiptIds(),
+    expenses.needsReceiptIds(org, olderDays),
+    expenses.needsReceipt(org, { limit: SECTION_ITEMS, cursor: null }, recentDays),
+    expenses.needsReceipt(org, { limit: SECTION_ITEMS, cursor: null }, olderDays),
+    statementIncome(ctx, INCOME_READ),
+    ctx.on.needsInvoices ? payments.statementIncomeWithoutInvoiceCounts(org) : [],
+  ]);
+  const [recentIncome, olderIncome] = split(income, (i) => i.payment.receivedOn, before);
+  return {
+    count: ids.length + invoices.reduce((sum, c) => sum + c.count, 0),
+    items: [...recent.items.map(receiptRow), ...recentIncome.map(incomeRow)].slice(0, SECTION_ITEMS),
+    older: { before, count: olderIds.length + olderIncome.length, items: [...older.items.map(receiptRow), ...olderIncome.map(incomeRow)].slice(0, SECTION_ITEMS) },
+    notForInvoiceAllowed: null,
+  };
+}
+
+/** One section whole, for the people its group is open to; null for anyone else. */
+export async function waitingSectionOf(ctx: Ctx, id: WaitingSectionId): Promise<WaitingSection | null> {
+  const before = monthsBefore(ctx.today, OLDER_MONTHS);
+  if (id === 'needs_receipt') return works(ctx) ? receiptSection(ctx, before) : null;
+  return openDue(ctx, id) ? dueSection(ctx, id, before) : null;
+}
+
+/** Each read once per request, and only when a source asks. */
+export function profileWaitingReads(store: LedgerStore, organizationId: string): Ctx['reads'] {
+  let ids: Promise<string[]> | null = null;
+  let pending: Promise<ExpenseRecord[]> | null = null;
+  return {
+    needsReceiptIds: () => (ids ??= store.expenses.needsReceiptIds(organizationId)),
+    pendingExpenses: () => (pending ??= store.expenses.list(organizationId, { approval: 'PENDING' }, { limit: APPROVAL_QUEUE_LIMIT, cursor: null }).then((p) => p.items)),
+  };
+}
 
 const monthOpen: WaitingSource<Ctx> = {
   id: 'month_not_closed',
@@ -302,7 +409,7 @@ const threads = (id: 'conversation' | 'inquiry', kind: 'accountant' | 'document_
 export const PROFILE_WAITING_SOURCES: readonly WaitingSource<Ctx>[] = [
   review, invoiceCopies, sentBack, chequeIntake, form101, booksCheck,
   expenseApproval, handover, accountantRequest, budget,
-  documentRequest, vatPeriod, periodRequest, dueEntries('to_issue', 'ISSUE'), dueEntries('to_attach', 'ATTACH'), quoteChangesAsked, quoteAccepted, needsReceipt, monthOpen,
+  documentRequest, vatPeriod, periodRequest, dueEntries('to_issue'), dueEntries('to_attach'), quoteChangesAsked, quoteAccepted, needsReceipt, monthOpen,
   bill, cheques('cheque_out', 'ISSUED'), cheques('cheque_in', 'RECEIVED'),
   threads('conversation', 'accountant'), threads('inquiry', 'document_inquiry'),
 ];
