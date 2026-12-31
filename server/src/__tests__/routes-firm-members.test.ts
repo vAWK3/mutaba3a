@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FIRM_INVITATION_TTL_MS } from '../firm.js';
 import { CURRENT_TERMS } from '../legal.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
+import { MemoryLedgerStore } from '../repositories/memory.js';
 import { ADMIN, DAY, T0, accountantHarness, businessOf, idem, json, person, read, signedIn, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
 
 /**

@@ -148,12 +148,12 @@ describe('MTB3A’s own gates and an organization’s line', () => {
   it('another organization’s line gives nothing here', () => {
     expect(resolveEntitlement({ ...profile, organizationId: 'o2' }, line('FIRM'), NOW).state).toBe('READ_ONLY');
   });
-  it('reads a line that is on, and none that ended, was paused or is off for not paying', async () => {
+  it('reads a line that is on or whose bill is not paid (MUT-2813), and none that ended or was paused', async () => {
     const on: OrgState = { ...emptyOrg('2027-01-01'), lines: [{ line: 'mtb3a.business', plan: 'business', kind: 'flat', interval: 'month', since: '2027-01-01' }] };
     const of = (o: Partial<OrgState>) => organizationLines({ orgs: async () => new Map([['o1', { ...on, ...o }]]) }, () => NOW)(['o1']);
     expect(await of({})).toEqual([{ organizationId: 'o1', tier: 'BUSINESS', until: null }]);
     expect(await of({ paused: true })).toEqual([]);
-    expect(await of({ pastDue: { since: '2026-12-04', readOnlyFrom: '2027-01-01' } })).toEqual([]);
+    expect(await of({ pastDue: { since: '2026-12-04', readOnlyFrom: '2027-01-01' } })).toEqual([{ organizationId: 'o1', tier: 'BUSINESS', until: null, unpaid: true }]);
     expect(await of({ lines: [{ ...on.lines[0]!, endsAt: '2027-01-05' }] })).toEqual([]);
     // Midnight in Jerusalem after its last day.
     expect(await of({ lines: [], planGrants: [{ app: 'mtb3a', plan: 'solo', until: '2027-01-05', grantRef: 'g1', charged: 0 }] })).toEqual([{ organizationId: 'o1', tier: 'SOLO', until: new Date('2027-01-05T22:00:00Z'), movedFrom: 'g1' }]);

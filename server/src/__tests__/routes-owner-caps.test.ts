@@ -17,11 +17,11 @@ function harness(options: { paidBusinessCaps?: boolean } = {}) {
 }
 
 let seq = 0;
-async function subscribe(h: AccountantHarness, userId: string, tier: BillingTierRecord, status = 'active'): Promise<void> {
+async function subscribe(h: AccountantHarness, userId: string, tier: BillingTierRecord): Promise<void> {
   const customer = `cus_cap_${userId}`;
   await h.store.billing.saveAccount({ stripeCustomerId: customer, userId, country: 'IL', currency: 'ILS', at: T0, linkAudit: [] });
   await h.store.billing.saveSubscription({
-    stripeCustomerId: customer, stripeSubscriptionId: `sub_cap_${userId}`, tier, organizationId: null, status, currentPeriodEnd: new Date(T0.getTime() + 20 * 86_400_000), cancelAtPeriodEnd: false,
+    stripeCustomerId: customer, stripeSubscriptionId: `sub_cap_${userId}`, tier, organizationId: null, status: 'active', currentPeriodEnd: new Date(T0.getTime() + 20 * 86_400_000), cancelAtPeriodEnd: false,
     priceLookupKey: `${tier.toLowerCase()}_list_monthly_ils`, founderUntil: null, offerId: null, stripeUpdatedAt: new Date(T0.getTime() + ++seq * 1000), at: T0, audit: { profileIds: [], source: 'webhook', eventId: null, requestId: null },
   });
 }
@@ -101,9 +101,11 @@ describe('the cap by plan', () => {
 describe('owners already there stay', () => {
   it('back on Starter, a business keeps its owners and a pending invite still accepts; only a new invite is refused', async () => {
     const h = harness();
-    const { o, profileId } = await owner(h, 'SOLO');
+    const { o, profileId } = await owner(h, null);
+    const hour = (n: number) => new Date(T0.getTime() + n * 3_600_000);
+    await h.store.billing.createGrant({ id: crypto.randomUUID(), userId: o.userId, organizationId: null, tier: 'SOLO', reason: 'test', expiresAt: hour(1), grantedBy: 'admin', at: T0, audit: [] });
     const pending = await invited(h, o, profileId);
-    await subscribe(h, o.userId, 'SOLO', 'canceled');
+    h.setNow(hour(2));
     expect((await profileIn(h, o, profileId)).ownerLimit).toBe(1);
     expect((await invite(h, o, profileId, 'late@studio.ps')).status).toBe(409);
     const res = await accept(h, pending);

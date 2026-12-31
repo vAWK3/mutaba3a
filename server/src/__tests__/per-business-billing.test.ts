@@ -38,6 +38,8 @@ function setup(options: { engine?: boolean; gate?: boolean } = {}) {
     planSales: true,
     paymentsOpen: true,
     billingGate: options.gate ?? false,
+    // What a switched-off feature answers (404) says nothing about the gate.
+    ...(options.gate ? { cheques: true, supplierCredits: true, ownWithdrawals: true, booksCheck: { fx: null } } : {}),
     stripe: { webhookGateway: stripe, reconcileGateway: stripe, checkoutGateway },
     registerBusinessTeam: async ({ organizationId, uid }) => {
       registered.push({ organizationId, uid });
@@ -285,11 +287,11 @@ describe('a bill that is not paid (MUT-2813)', () => {
       const res = await h.app.request(path.replace(/:[A-Za-z]+/g, '00000000-0000-4000-8000-000000000000'), {
         method, headers: { ...p.on(id), ...idem(), 'content-type': 'application/json', 'if-match': '1' }, ...(method === 'GET' || method === 'DELETE' ? {} : { body: '{}' }),
       });
-      answers.set(key, res.status === 402 ? (await read(res)).error.code : 'let through');
+      answers.set(key, res.status === 402 ? (await read(res)).error.code : `let through (${res.status})`);
     }
     const reads = (key: string) => key.startsWith('GET ') || READ_POSTS.has(key) || LOCKED_OPEN_ENDPOINTS.has(key);
     expect([...answers].filter(([key, a]) => !reads(key) && a !== 'SUBSCRIPTION_LAPSED')).toEqual([]);
-    expect([...answers].filter(([key, a]) => reads(key) && a !== 'let through')).toEqual([]);
+    expect([...answers].filter(([key, a]) => reads(key) && !a.startsWith('let through'))).toEqual([]);
     expect([...answers.keys()].filter((key) => !reads(key)).length).toBeGreaterThan(150);
   });
 
