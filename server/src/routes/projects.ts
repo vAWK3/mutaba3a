@@ -68,12 +68,12 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     const link = (await store.externalReferences.findByEntities(organization.id, 'CUSTOMER', [project.customerId])).find((r) => r.provider === 'MALAFAT');
     // A client Malafat sent is linked as it is made; one added here is linked later.
     if (!customer || !link || customer.createdAt < since || link.createdAt <= customer.createdAt) return;
-    const { paymentIds, receivableIds } = await store.projects.takeEarlierIncome(organization.id, project.id, organization.closedThroughMonth ?? null, c.get('now')());
     const actor = actorOf(c);
-    const entries = [...paymentIds.map((id) => ['payment', id] as const), ...receivableIds.map((id) => ['receivable', id] as const)];
-    for (const [entityType, entityId] of entries) {
-      await store.audit.append({ organizationId: organization.id, actorType: actor.actorType, actorId: actor.actorId, action: `${entityType}.matter_set`, entityType, entityId, metadata: { projectId: project.id }, requestId: c.get('requestId') });
-    }
+    await store.projects.takeEarlierIncome(organization.id, project.id, c.get('now')(), ({ paymentIds, receivableIds }) =>
+      [...paymentIds.map((id) => ['payment', id] as const), ...receivableIds.map((id) => ['receivable', id] as const)].map(([entityType, entityId]) => ({
+        organizationId: organization.id, actorType: actor.actorType, actorId: actor.actorId, action: `${entityType}.matter_set`, entityType, entityId, metadata: { projectId: project.id }, requestId: c.get('requestId'),
+      })),
+    );
   }
 
   app.openapi(

@@ -31,6 +31,16 @@ export function takenFrom(keep: Kept, drop: Kept): PaymentJoin['before'] {
   };
 }
 
+/** One statement row is one entry: two on a statement are two payments. */
+export const bothOnStatement = (a: Kept, b: Kept): boolean => [a, b].every((p) => Boolean(p.statementConfirmId ?? p.statementLinkConfirmId));
+
+/** What the one that stayed goes back to: a statement row linked to it since the join stays linked. */
+export function givenBack(keep: Kept, drop: Kept, before: PaymentJoin['before']): PaymentJoin['before'] {
+  const taken = takenFrom({ ...keep, ...before }, drop).statementLinkConfirmId;
+  const now = keep.statementLinkConfirmId ?? null;
+  return now === taken ? before : { ...before, statementLinkConfirmId: now };
+}
+
 /** What the other one paid, in its order, as far as the free amount of the one that stays reaches. */
 export function withinFree(keep: Pick<PaymentRecord, 'amountMinor' | 'allocatedMinor'>, paid: ReadonlyArray<Pick<AllocationInput, 'receivableId' | 'amountMinor'>>): AllocationInput[] {
   let free = keep.amountMinor - keep.allocatedMinor;

@@ -9,7 +9,7 @@ export function r27Findings(pairs: readonly SnapPaymentPair[]): DraftFinding[] {
   return pairs.map(({ keep, drop, currency, blocked }) => ({
     rule: 'R27',
     confidence: 'SUGGESTED',
-    subjectKey: `R27:p:${[keep.id, drop.id].sort().join(':')}`,
+    subjectKey: pairKey(keep.id, drop.id),
     subjectOn: keep.receivedOn > drop.receivedOn ? keep.receivedOn : drop.receivedOn,
     refs: { receiptIds: [], expenseIds: [], candidates: [] },
     action: 'JOIN_PAYMENTS',
@@ -17,6 +17,8 @@ export function r27Findings(pairs: readonly SnapPaymentPair[]): DraftFinding[] {
     fingerprintParts: paymentParts([keep, drop]),
   }));
 }
+
+export const pairKey = (a: string, b: string): string => `R27:p:${[a, b].sort().join(':')}`;
 
 export const paymentParts = (sides: ReadonlyArray<{ id: string; version: number }>): string[] => sides.map((s) => `${s.id}:${s.version}`);
 

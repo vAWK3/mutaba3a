@@ -47,6 +47,18 @@ describe('the General matter reaches income saved before it (MUT-2788)', () => {
     expect(await matterOf(w, saved.id)).toBeNull();
   });
 
+  it('a project of their own is not a matter, so the General one is still the first', async () => {
+    const w = await world();
+    const { client, income } = await clientHere(w);
+    await w.h.store.projects.create({ organizationId: w.firm.organizationId, customerId: client.id, name: 'Office move', currency: null, isMatter: false } as Parameters<typeof w.h.store.projects.create>[0], w.h.now());
+    const saved = await w.must(await income(), 201);
+    later(w);
+    await w.must(await link(w, client.id), 200);
+    later(w);
+    const matter = await w.must(await general(w, client.id), 201);
+    expect(await matterOf(w, saved.id)).toBe(matter.id);
+  });
+
   it('leaves a client Malafat sent as it is', async () => {
     const w = await world();
     const theirs = await w.must(await w.send('/v1/customers', { name: 'Theirs', externalReference: ref('m-theirs') }, w.key), 201);

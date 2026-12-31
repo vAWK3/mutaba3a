@@ -59,6 +59,16 @@ describe('paying a charge Malafat posted, from MTB3A (MUT-2786)', () => {
     expect((await w.send(`/v1/payments/${theirs.id}/apply`, { allocations: [{ receivableId: due.id, amount: '50.00' }] })).status).toBe(404);
   });
 
+  it('names the bank account in the same step on a payment someone else recorded', async () => {
+    const w = await world('Bookkeeper');
+    const account = await w.must(await w.send('/v1/payment-accounts', { kind: 'BANK', tail: '1234', bankCode: '12', label: 'Main' }, w.partnerHeaders), 201);
+    const theirs = await w.capture();
+    const due = await w.installment();
+    const res = await w.send(`/v1/payments/${theirs.id}/apply`, { allocations: [{ receivableId: due.id, amount: '300.00' }], paymentAccountId: account.id });
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect((await w.h.store.payments.getById(w.firm.organizationId, theirs.id))?.paymentAccountId).toBe(account.id);
+  });
+
   it('a disconnected firm’s charges stay out of reach', async () => {
     const w = await world('Partner');
     const due = await w.installment();

@@ -56,6 +56,38 @@ describe('the same payment twice (MUT-2560)', () => {
     expect(await check(other)).toEqual([]);
   });
 
+  it('an ignored pair does not hide a third entry of the same money', async () => {
+    const w = await world();
+    const { mine, theirs } = await twice(w);
+    const [first] = await check(w);
+    await w.must(await act(w, first!, 'dismiss'), 200);
+    const third = await w.must(await w.send('/v1/income', { kind: 'received', amount: '400.00', currency: 'ILS', occurredOn: w.today }, w.partnerHeaders), 201);
+    const found = await check(w);
+    expect(found).toHaveLength(1);
+    const pair = [found[0]!.actionArgs.keepPaymentId, found[0]!.actionArgs.dropPaymentId];
+    expect(pair).toContain(third.id);
+    expect(pair.some((id) => id === mine.id || id === theirs.id)).toBe(true);
+  });
+
+  it('two that a bank statement shows apart since the check are not joined', async () => {
+    const w = await world();
+    const { mine, theirs } = await twice(w);
+    const [f] = await check(w);
+    for (const [i, id] of [mine.id, theirs.id].entries()) ((w.h.store as unknown as { pays: Map<string, { statementLinkConfirmId: string | null }> }).pays.get(id))!.statementLinkConfirmId = `row-${i}`;
+    expect((await act(w, f!, 'apply')).status).toBe(409);
+    expect(await payment(w, theirs.id)).toMatchObject({ status: 'POSTED' });
+  });
+
+  it('taking it back is in the restored payment’s own history', async () => {
+    const w = await world();
+    const { theirs } = await twice(w);
+    const [f] = await check(w);
+    await w.must(await act(w, f!, 'apply'), 200);
+    await w.must(await act(w, f!, 'undo'), 200);
+    const history = await w.h.store.audit.list(w.firm.organizationId, { entityType: 'payment', entityId: theirs.id, action: 'payment.restored' }, { limit: 5, cursor: null });
+    expect(history.items).toHaveLength(1);
+  });
+
   it('an undone capture is no pair, and nothing is looked for while the switch is off', async () => {
     const w = await world();
     const { mine } = await twice(w);

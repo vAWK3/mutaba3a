@@ -13,7 +13,7 @@ import { isPayrollFinding } from './payroll-findings.js';
 import { joinBlock, sideOf, stays, type PaymentPairStore } from './payment-pairs.js';
 import { paymentParts } from './rules/r27-same-payment.js';
 import { siblingProfiles } from './siblings.js';
-import { moneyOf } from '../payments/lookalike.js';
+import { isLookalike, moneyOf } from '../payments/lookalike.js';
 import { assertAccountFits } from '../payment-accounts/rules.js';
 
 /**
@@ -104,6 +104,8 @@ async function joinPayments(ctx: ApplyContext, finding: BooksCheckFindingRecord)
   }
   const cheques = await joins.cheques.forPayments(ctx.organizationId, ids);
   const sides = await Promise.all([first, second].map((p) => sideOf(joins, { payment: p, money: moneyOf(p, cheques.get(p.id)?.number ?? null) })));
+  // A statement confirmed since the check links a payment without moving its version, and may show they are two.
+  if (!isLookalike(sides[0]!.money, sides[1]!.money)) throw stale();
   // Read again: a document issued since the check moves no payment's version, and it decides which one stays.
   const [keep, drop] = stays(sides[0]!, sides[1]!);
   const blocked = joinBlock(keep, drop);
@@ -514,6 +516,7 @@ async function undoStep(ctx: ApplyContext, step: BooksCheckUndoStep): Promise<'d
     case 'splitPayments': {
       if (!ctx.joins) throw new ApiError('READ_ONLY_PROFILE', 'Your role can’t correct payments here', { reason: 'NOT_OWNER' });
       kind = await ctx.joins.payments.splitSame(organizationId, step, now);
+      if (kind === 'done') await store.audit.append({ organizationId, actorType: 'USER', actorId: ctx.userId, action: 'payment.restored', entityType: 'payment', entityId: step.dropId, metadata: { splitFrom: step.keepId }, requestId: ctx.requestId });
       break;
     }
     case 'patch': {

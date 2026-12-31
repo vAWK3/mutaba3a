@@ -461,7 +461,7 @@ import type {
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
 import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
-import { keptValuesOf, takenFrom, withinFree } from '../payments/join.js';
+import { bothOnStatement, givenBack, keptValuesOf, takenFrom, withinFree } from '../payments/join.js';
 import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, SAME_PAYMENT_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, tallyMonths, STATEMENT_CAPTURE_SOURCE, MCP_CAPTURE_SOURCE, AGENT_REVIEW_MIME, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES, SENT_REMINDER_CHANNELS } from './ports.js';
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { featureOfOffKey, isFeature, isGrantName, LISTED_FEATURES, SELF_GRANTED_BY } from '../features.js';
@@ -2717,10 +2717,12 @@ export class MemoryLedgerStore implements LedgerStore {
   }
 
   /** MUT-1406 (ADR-474 d2): issuer details were saved; a business profile's tax identity takes their name and type. */
-  private syncTaxIdentity(organizationId: string, issuer: IssuerDetailsRecord, at: Date): void {
+  private syncTaxIdentity(organizationId: string, issuer: IssuerDetailsRecord, countryBefore: string | null, at: Date): void {
     const org = this.orgs.get(organizationId);
     if (!org || org.personalOwnerUserId !== null || org.profileType === 'PERSONAL') return;
-    this.taxIdentities.syncFromIssuer(organizationId, issuer, at);
+    const told = this.taxIdentities.syncFromIssuer(organizationId, issuer, at);
+    // MUT-2438: while no country is confirmed, partner apps read the issuer details'.
+    if (!told && this.rulesCountryOf(organizationId) !== countryBefore) this.partnerEventRows.changed(organizationId, at);
   }
 
   readonly issuing: IssuingRepository = {
@@ -2766,14 +2768,16 @@ export class MemoryLedgerStore implements LedgerStore {
         if (existing) return { kind: 'stale', record: { ...existing } };
         const record: IssuerDetailsRecord = { organizationId, ...input, ...firstContacts(input, this.heldContactsMap.get(organizationId) ?? NO_CONTACTS), version: 1, createdAt: at, updatedAt: at };
         this.heldContactsMap.delete(organizationId);
+        const countryBefore = this.rulesCountryOf(organizationId);
         this.issuerMap.set(organizationId, record);
-        this.syncTaxIdentity(organizationId, record, at);
+        this.syncTaxIdentity(organizationId, record, countryBefore, at);
         return { kind: 'created', record: { ...record } };
       }
       if (!existing) return { kind: 'not_found' };
       if (existing.version !== expectedVersion) return { kind: 'stale', record: { ...existing } };
+      const countryBefore = this.rulesCountryOf(organizationId);
       Object.assign(existing, input, { version: existing.version + 1, updatedAt: at });
-      this.syncTaxIdentity(organizationId, existing, at);
+      this.syncTaxIdentity(organizationId, existing, countryBefore, at);
       return { kind: 'updated', record: { ...existing } };
     },
     getHeldContacts: async (organizationId) => ({ ...(this.heldContactsMap.get(organizationId) ?? NO_CONTACTS) }),
@@ -5581,6 +5585,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const o = this.orgs.get(organizationId);
       return o != null && o.ownerUserId !== null && isBusinessProfile(o) && o.memberSyncAt === null;
     },
+    (organizationId, at) => void this.partnerEventRows.changed(organizationId, at),
   );
   private readonly identityLinks = new Map<string, BarmajiyatIdentityRecord>();
   readonly barmajiyatIdentities: BarmajiyatIdentityRepository = {
@@ -6386,17 +6391,20 @@ export class MemoryLedgerStore implements LedgerStore {
       this.projs.set(record.id, record);
       return { ...record };
     },
-    takeEarlierIncome: async (organizationId, projectId, closedThroughMonth, at) => {
+    takeEarlierIncome: async (organizationId, projectId, at, auditFor) => {
       const project = this.projs.get(projectId);
       if (!project || project.organizationId !== organizationId || project.customerId === null) return { paymentIds: [], receivableIds: [] };
-      if ([...this.projs.values()].some((p) => p.customerId === project.customerId && p.id !== project.id && p.createdAt <= project.createdAt)) return { paymentIds: [], receivableIds: [] };
+      if ([...this.projs.values()].some((p) => p.isMatter && p.customerId === project.customerId && p.id !== project.id && p.createdAt <= project.createdAt)) return { paymentIds: [], receivableIds: [] };
+      const closedThroughMonth = this.orgs.get(organizationId)?.closedThroughMonth ?? null;
       const loose = (e: { organizationId: string; customerId: string | null; projectId: string | null; currency: string; createdAt: Date }, on: string) =>
         e.organizationId === organizationId && e.customerId === project.customerId && e.projectId === null && e.createdAt <= project.createdAt && (project.currency === null || e.currency === project.currency) && (closedThroughMonth === null || on.slice(0, 7) > closedThroughMonth);
       const payments = [...this.pays.values()].filter((p) => p.status === 'POSTED' && loose(p, p.receivedOn));
       const receivables = [...this.recs.values()].filter((r) => !r.deletedAt && r.agreementId === null && loose(r, r.postingDate));
       for (const p of payments) Object.assign(p, { projectId, version: p.version + 1, updatedAt: at });
       for (const r of receivables) Object.assign(r, { projectId, version: r.version + 1 });
-      return { paymentIds: payments.map((p) => p.id), receivableIds: receivables.map((r) => r.id) };
+      const taken = { paymentIds: payments.map((p) => p.id), receivableIds: receivables.map((r) => r.id) };
+      this.pushEvents(auditFor(taken), at);
+      return taken;
     },
     getById: async (organizationId, id) => {
       const p = this.projs.get(id);
@@ -7292,6 +7300,8 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-2558: the statement row stays this money's, so no other row can be linked to the replacement.
       const onStatement = payment.statementLinkConfirmId ?? payment.statementConfirmId;
       if (onStatement) for (const p of [this.pays.get(created.payment.id)!, created.payment]) p.statementLinkConfirmId = onStatement;
+      // MUT-2787: an invoice from another program is this money's too, so no second document comes due for it.
+      for (const x of this.externalInvoiceMap.values()) if (x.organizationId === organizationId && x.entryKind === 'RECEIVED' && x.entryId === paymentId) x.entryId = created.payment.id;
       return { reversed: { ...payment }, ...created };
     },
     findByClientRequestKey: async (organizationId, clientRequestKey) => clone([...this.pays.values()].find((p) => p.organizationId === organizationId && p.clientRequestKey === clientRequestKey)),
@@ -7393,7 +7403,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const keep = this.pays.get(keepId);
       const drop = this.pays.get(dropId);
       if (!keep || !drop || keep.organizationId !== organizationId || drop.organizationId !== organizationId) return null;
-      if (keep.status !== 'POSTED' || drop.status !== 'POSTED' || keep.version !== keepVersion || drop.version !== dropVersion) return null;
+      if (keep.status !== 'POSTED' || drop.status !== 'POSTED' || keep.version !== keepVersion || drop.version !== dropVersion || bothOnStatement(keep, drop)) return null;
       this.assertOpenMonths(organizationId, [keep.receivedOn, drop.receivedOn]);
       if (this.hasRefundSource(dropId)) throw new StateConflict('payment', 'PAYMENT_HAS_REFUND');
       const paid = [...this.allocs.values()].filter((a) => a.paymentId === dropId && !a.releasedAt);
@@ -7419,7 +7429,7 @@ export class MemoryLedgerStore implements LedgerStore {
       // Something else paid the entry since: the other payment can't pay it again.
       for (const a of theirs) {
         const r = this.recs.get(a.receivableId);
-        if (!r || a.amountMinor > r.grossMinor - r.paidMinor - r.creditedMinor + (freed.get(a.receivableId) ?? 0n)) return 'stale';
+        if (!r || a.amountMinor > r.grossMinor - r.paidMinor - r.creditedMinor - r.writtenOffMinor + (freed.get(a.receivableId) ?? 0n)) return 'stale';
       }
       for (const a of moved) {
         const r = this.recs.get(a.receivableId)!;
@@ -7433,7 +7443,7 @@ export class MemoryLedgerStore implements LedgerStore {
         r.paidMinor += a.amountMinor;
         settle(r);
       }
-      Object.assign(keep, join.before, { version: keep.version + 1, updatedAt: at });
+      Object.assign(keep, givenBack(keep, drop, join.before), { version: keep.version + 1, updatedAt: at });
       Object.assign(drop, { status: 'POSTED', reversedAt: null, reversalReason: null, reversalReasonCode: null, allocatedMinor: theirs.reduce((sum, a) => sum + a.amountMinor, 0n), version: drop.version + 1, updatedAt: at });
       for (const id of join.invoiceIds) {
         const x = this.externalInvoiceMap.get(id);

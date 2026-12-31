@@ -1,3 +1,4 @@
+import { actsThroughMalafat } from '../auth/delegation.js';
 import { assertIsoDate, assertNotAbsurdDate, assertNotTooOld, todayFor, validationError, type DateBound } from '../agreements/compose.js';
 import type { SessionAuth } from '../auth/middleware.js';
 import type { ProfileWriter } from '../auth/writability.js';
@@ -265,6 +266,11 @@ export function mtb3aOwnsFirmMoney(auth: FirmMoney): boolean {
  */
 export function isWorkableCharge(auth: FirmMoney, charge: Pick<ReceivableRecord, 'origin'>): boolean {
   return charge.origin === 'ADJUSTMENT' || (mtb3aOwnsFirmMoney(auth) && (charge.origin === 'INSTALLMENT' || charge.origin === 'RETAINER_CHARGE'));
+}
+
+/** MUT-2684: while Malafat owns the firm's money, a Partner working in Malafat credits the charges Malafat posted, as its key did. */
+export function isMalafatsOwnCredit(auth: Pick<SessionAuth, 'writerOfRecord' | 'via'>, charge: Pick<ReceivableRecord, 'origin'>): boolean {
+  return auth.writerOfRecord === 'MALAFAT' && actsThroughMalafat(auth.via, true) && (charge.origin === 'INSTALLMENT' || charge.origin === 'RETAINER_CHARGE');
 }
 
 /** MUT-2786: whether the person applies money received to charges here: by role once MTB3A owns the firm's money, never while Malafat does, else the profile's owner. */

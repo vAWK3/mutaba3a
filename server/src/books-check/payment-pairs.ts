@@ -2,6 +2,8 @@ import { addDays, type IsoDate } from '../dates.js';
 import { moneyInMtb3a } from '../malafat/two-way.js';
 import { isLookalike, LOOKALIKE_DAYS, recordedBetween, recordedIn, type Recorded } from '../payments/lookalike.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
+import { dataFingerprint } from './fingerprint.js';
+import { pairKey, paymentParts } from './rules/r27-same-payment.js';
 import type { JoinBlock, SnapPairSide, SnapPaymentPair } from './types.js';
 
 /** MUT-2560 (R27): where the pairs of payments are read. */
@@ -28,12 +30,12 @@ export function joinBlock(keep: Side, drop: Side): JoinBlock | null {
   return null;
 }
 
-/** The pairs of a firm's payments since a day. Each payment is in one pair at most: three alike come one after the other. */
-export async function loadPaymentPairs(store: PaymentPairStore | null, organization: Organization, from: IsoDate, today: IsoDate): Promise<SnapPaymentPair[]> {
+/** The pairs of a firm's payments since a day, without the ones a person ignored. Each payment is in one pair at most: three alike come one after the other. */
+export async function loadPaymentPairs(store: PaymentPairStore | null, organization: Organization, from: IsoDate, today: IsoDate, dismissals: ReadonlyMap<string, string> = new Map()): Promise<SnapPaymentPair[]> {
   if (!store || !moneyInMtb3a(organization)) return [];
   const recorded = await recordedBetween(store, organization.id, { from: addDays(from, -LOOKALIKE_DAYS), to: today });
   const pairs: SnapPaymentPair[] = [];
-  for (const [a, b] of pairUp(recorded)) {
+  for (const [a, b] of pairUp(recorded, (a, b) => isIgnored(dismissals, a.payment, b.payment))) {
     const [keep, drop] = stays(await sideOf(store, a), await sideOf(store, b));
     pairs.push({ keep: await drawn(store, keep), drop: await drawn(store, drop), currency: keep.payment.currency, blocked: joinBlock(keep, drop) });
   }
@@ -44,14 +46,17 @@ export async function sideOf(store: PaymentPairStore, recorded: Recorded): Promi
   return { ...recorded, documented: (await store.issuing.moneyDocumentOn(recorded.payment.organizationId, recorded.payment.id)) !== null };
 }
 
-/** Oldest first; each takes the nearest later one that may be the same. */
-export function pairUp(recorded: readonly Recorded[]): Array<[Recorded, Recorded]> {
+const isIgnored = (dismissals: ReadonlyMap<string, string>, a: Recorded['payment'], b: Recorded['payment']) =>
+  dismissals.get(pairKey(a.id, b.id)) === dataFingerprint(paymentParts([a, b]).map((id) => ({ id, version: 0 })));
+
+/** Oldest first; each takes the nearest later one that may be the same and was not ignored, so an ignored pair hides no third entry. */
+export function pairUp(recorded: readonly Recorded[], ignored: (a: Recorded, b: Recorded) => boolean = () => false): Array<[Recorded, Recorded]> {
   const rows = [...recorded].sort((a, b) => a.money.receivedOn.localeCompare(b.money.receivedOn) || a.payment.id.localeCompare(b.payment.id));
   const taken = new Set<string>();
   const pairs: Array<[Recorded, Recorded]> = [];
   rows.forEach((a, i) => {
     if (taken.has(a.payment.id)) return;
-    const b = rows.slice(i + 1).find((r) => !taken.has(r.payment.id) && isLookalike(a.money, r.money));
+    const b = rows.slice(i + 1).find((r) => !taken.has(r.payment.id) && isLookalike(a.money, r.money) && !ignored(a, r));
     if (!b) return;
     taken.add(a.payment.id).add(b.payment.id);
     pairs.push([a, b]);

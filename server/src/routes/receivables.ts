@@ -14,7 +14,7 @@ import { accountSummaries, resolvePaymentAccount } from '../payment-accounts/com
 import { applyRequestKey, idempotent, paymentRequestKey } from '../idempotency.js';
 import { writeRefusal } from '../auth/writability.js';
 import { assertNoInvoiceDocument } from '../payments/document-guard.js';
-import { isOwnCapture, isOwnProfile, mayCorrectMoney, isWorkableCharge, mayRecordReceived, pastMoneyDate, roleDecidesMoney, type FirmMoney } from '../income/compose.js';
+import { isMalafatsOwnCredit, isOwnCapture, isOwnProfile, mayCorrectMoney, isWorkableCharge, mayRecordReceived, pastMoneyDate, roleDecidesMoney, type FirmMoney } from '../income/compose.js';
 import { notOwner } from '../personal-profile.js';
 import { formatMoney, type Currency } from '../money.js';
 import { checkCredit, splitCredit } from '../payments/credit.js';
@@ -346,7 +346,7 @@ export async function applyReceived(
   }
   if (!applied) throw notFound();
   if (namedAccount !== undefined && namedAccount !== (applied.payment.paymentAccountId ?? null)) {
-    const set = await store.payments.setPaymentAccount(organization.id, payment.id, user.id, applied.payment.version, namedAccount, now, false);
+    const set = await store.payments.setPaymentAccount(organization.id, payment.id, user.id, applied.payment.version, namedAccount, now, roleDecidesMoney(sessionAuth(c)));
     if (set.kind === 'not_found') throw notFound();
     if (set.kind === 'stale') throw new ApiError('CONFLICT', 'The payment changed while applying; re-read and retry', { reason: 'VERSION_MISMATCH' });
     applied = { ...applied, payment: set.record };
@@ -584,8 +584,9 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const today = todayFor(organization, now);
       const receivable = await store.receivables.getById(organization.id, c.req.valid('param').receivableId);
       // MUT-453 (review D5): a person credits only what a person recorded; a disconnected Malafat firm's installments and
-      // retainer charges stay Malafat's (the same rule settle keeps below). MUT-2684: a Partner credits them once MTB3A owns the money.
-      if (!receivable || (actor.actorType === 'USER' && !isWorkableCharge(sessionAuth(c), receivable))) throw new ApiError('NOT_FOUND', 'No such receivable');
+      // retainer charges stay Malafat's (the same rule settle keeps below). MUT-2684: a Partner credits them once MTB3A owns the
+      // money, and before that from Malafat, which wrote them.
+      if (!receivable || (actor.actorType === 'USER' && !isWorkableCharge(sessionAuth(c), receivable) && !isMalafatsOwnCredit(sessionAuth(c), receivable))) throw new ApiError('NOT_FOUND', 'No such receivable');
       // MUT-712: a person's credit never touches an Owed an invoice stands on; the partner's credit note is the way.
       if (actor.actorType === 'USER') await assertNoInvoiceDocument(store, organization.id, receivable.id);
       const currency = receivable.currency as Currency;

@@ -2303,6 +2303,7 @@ export const MeSchema = z
       /** MUT-370: whether to suggest adding a passkey; null on a server that offers no passkeys. Additive since 1.70.0-mut370. */
       passkeyPrompt: PasskeyPromptSchema.nullable(),
       /** BAR-77: present only for a person with a Barmajiyat link on a server with the passkey service. `passkeys` null = unknown (the offer is hidden); `passkeyDoor` false = the service's kill switch is on. */
+      barmajiyatId: z.string().optional().openapi({ description: 'MAL-1837: the person’s Barmajiyat account. Only under a delegated token, and only when they have one. Since 1.668.0-mut2438.' }),
       identity: z.object({ passkeys: z.number().int().min(0).nullable(), passkeyDoor: z.boolean() }).strict().optional(),
       /**
        * MUT-367 (D16): the account's status, for billing to read. Behind a session it is always ACTIVE: a
@@ -4762,6 +4763,7 @@ export const InstallmentSchema = z
     paymentTerms: PaymentTermsSchema.nullable(),
     /** Due date once posted; before posting, the date it would get if posted today. */
     dueDate: IsoDateSchema,
+    dueDateOverride: IsoDateSchema.nullable().openapi({ description: 'A due date agreed on its own, not from the payment terms; null = the terms decide. A corrected line keeps it only when it is sent back as `dueDate`. Since 1.668.0-mut2438 (MAL-1439).' }),
     status: ItemStatusSchema,
     postedAt: z.string().datetime().nullable(),
     receivableId: uuid.nullable(),

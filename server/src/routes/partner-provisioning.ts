@@ -1,3 +1,7 @@
+import type { BillingDetailsInput } from '../billing-details/records.js';
+import { billingWithCountry } from '../business-identity/country.js';
+import { countryViewOf } from '../business-identity/read.js';
+import { assertCountryUsable } from './billing-details.js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context, MiddlewareHandler } from 'hono';
@@ -95,23 +99,26 @@ export function partnerTenant(store: LedgerStore): MiddlewareHandler<AppEnv> {
  * MUT-1970 (ADR-557): the business identity a new profile starts with, checked by Business details' own rules before
  * anything is made (a refusal creates nothing). Null when none was sent.
  */
-function planDetails(details: BusinessIdentityPatch | undefined, vault: SealedIdVault | null, on: boolean): { plan: PlannedTaxIdentityWrite | null; address: BusinessIdentityPatch['address'] } | null {
+function planDetails(details: BusinessIdentityPatch | undefined, vault: SealedIdVault | null, on: boolean, name: string, live: readonly string[]): { plan: PlannedTaxIdentityWrite | null; address: BusinessIdentityPatch['address']; billing: BillingDetailsInput | null } | null {
   if (!details) return null;
   if (!on || !vault) throw new ApiError('VALIDATION_FAILED', 'Business details are not taken here yet', { reason: 'FEATURE_OFF', field: 'businessIdentity' });
-  const { address, ...identity } = details;
+  const { address, country, ...identity } = details;
+  if (country !== undefined) assertCountryUsable(country, live);
+  const billing = country === undefined ? null : billingWithCountry(country, { current: null, legalName: identity.legalName ?? name, address, organization: null });
   const plan = Object.keys(identity).length > 0 ? planTaxIdentityWrite(EMPTY_TAX_IDENTITY, identity, { digest: (id) => vault.digest(id), issuerExists: false, registrationNumbers: countryRules(null).taxIdentity.registrationNumbers }) : null;
-  return { plan, address };
+  return { plan, address, billing };
 }
 
 /** Writes the planned details onto the profile just made: Business details (marked as the owner's), then its address. */
-async function applyDetails(store: LedgerStore, vault: SealedIdVault, organizationId: string, planned: NonNullable<ReturnType<typeof planDetails>>, now: Date): Promise<void> {
-  const { plan, address } = planned;
+async function applyDetails(store: LedgerStore, vault: SealedIdVault, organizationId: string, planned: NonNullable<ReturnType<typeof planDetails>>, ownerUserId: string, now: Date): Promise<void> {
+  const { plan, address, billing } = planned;
   if (plan) {
     const fieldChanges: FieldChanges = {};
     for (const field of plan.changed) fieldChanges[field] = { at: now.toISOString(), by: 'OWNER' };
     await store.taxIdentities.put(organizationId, { ...plan.values, ...(plan.idNumber ? { sealed: vault.columns(plan.idNumber) } : {}), fieldChanges, answered: null }, null, now, {});
   }
   if (address) await store.issuing.reconcileIdentity(organizationId, { identity: null, address: addressColumnsFor({ ...address, postalCode: address.postalCode ?? null }), copy: {} }, now);
+  if (billing) await store.billingDetails.save({ organizationId, details: billing, expectedVersion: 0, userId: ownerUserId, at: now });
 }
 
 /** MUT-2554 (ADR-799): the person whose Barmajiyat token the app sent. */
@@ -177,6 +184,8 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
     }
   }
 
+  const countryOf = async (organizationId: string) => countryViewOf((await store.issuing.rulesFactsOf([organizationId])).get(organizationId));
+
   /** What the answer says about the owner. A person sent on a business they created is registered in Team again: idempotent. A firm's named owner (ADR-792) is not: whether such a firm has a team from MTB3A is its own decision (ADR-795 d8). */
   async function ownerOf(integration: IntegrationRecord, claims: IdentityClaims | null): Promise<{ owner: 'SET' | 'KEPT' | 'NONE'; teamRegistered?: boolean }> {
     const organization = (await store.organizations.getById(integration.organizationId))!;
@@ -216,10 +225,10 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
       const requestId = c.get('requestId');
       const claims = await personOf(c, now);
       // MUT-1970: checked first, so a refused body never makes a profile; an existing profile keeps its details.
-      const details = planDetails(body.businessIdentity as BusinessIdentityPatch | undefined, vault, c.get('oneBusinessIdentity'));
+      const details = planDetails(body.businessIdentity as BusinessIdentityPatch | undefined, vault, c.get('oneBusinessIdentity'), body.displayName, c.get('invoicingJurisdictions'));
       const kept = details ? { businessIdentityApplied: false } : {};
       const stored = async (integration: IntegrationRecord) =>
-        c.json({ profileId: integration.organizationId, created: false, integration: serializeIntegration(integration), ...(await ownerOf(integration, claims)), ...kept }, 200);
+        c.json({ profileId: integration.organizationId, created: false, integration: serializeIntegration(integration), ...(await ownerOf(integration, claims)), ...(await countryOf(integration.organizationId)), ...kept }, 200);
 
       const found = await store.integrations.findByProviderAndTenant(provider, body.externalTenantId);
       if (found && found.status !== 'CONNECTED') throw new ApiError('ORGANIZATION_MISMATCH', 'This tenant’s profile was disconnected; an operator reconnects it', { reason: 'DISCONNECTED' });
@@ -272,11 +281,12 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
       if (made.kind === 'owner_unavailable') throw accountUnavailable();
       const { organization, integration } = made;
       if (details && vault) {
-        await applyDetails(store, vault, organization.id, details, now);
+        await applyDetails(store, vault, organization.id, details, owner.id, now);
         const fields = [...(details.plan ? [...details.plan.changed, ...(details.plan.tradeNameChanged ? ['tradeName'] : [])] : []), ...(details.address ? ['address'] : [])];
+        if (details.billing) await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: owner.id, action: 'billing_details.confirmed', entityType: 'billing_details', entityId: organization.id, metadata: { country: details.billing.country, via: provider }, requestId });
         await store.audit.append({ organizationId: organization.id, actorType: 'SYSTEM', actorId: null, action: 'tax_identity.updated', entityType: 'tax_identity', entityId: organization.id, metadata: { fields, as: 'owner', via: provider }, requestId });
       }
-      return c.json({ profileId: organization.id, created: true, integration: serializeIntegration(integration), ...(await ownerOf(integration, claims)), ...(details ? { businessIdentityApplied: true } : {}) }, 201);
+      return c.json({ profileId: organization.id, created: true, integration: serializeIntegration(integration), ...(await ownerOf(integration, claims)), ...(await countryOf(organization.id)), ...(details ? { businessIdentityApplied: true } : {}) }, 201);
     },
   );
 

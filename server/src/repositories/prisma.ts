@@ -454,7 +454,7 @@ import type {
   ScanRepository,
   FixLinkTemplates,
 } from './ports.js';
-import { keptValuesOf, takenFrom, withinFree } from '../payments/join.js';
+import { bothOnStatement, givenBack, keptValuesOf, takenFrom, withinFree } from '../payments/join.js';
 import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, SAME_PAYMENT_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, MCP_CAPTURE_SOURCE, AGENT_REVIEW_MIME, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, pickFirstReceipts, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES, SENT_REMINDER_CHANNELS } from './ports.js';
 import { featureOfOffKey, GRANT_NAMES, isFeature, LISTED_FEATURES, SELF_GRANTED_BY } from '../features.js';
 import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
@@ -2556,7 +2556,7 @@ export class PrismaLedgerStore implements LedgerStore {
               const contacts = firstContacts(input, await lockHeldContacts(tx, organizationId));
               const created = await tx.issuerDetails.create({ data: { organizationId, ...input, ...contacts, createdAt: at, updatedAt: at } });
               await tx.organization.updateMany({ where: { id: organizationId, OR: [{ heldPhone: { not: null } }, { heldEmail: { not: null } }, { heldWebsite: { not: null } }] }, data: { heldPhone: null, heldEmail: null, heldWebsite: null } });
-              await syncTaxIdentityFromIssuer(tx, organizationId, created, at);
+              await syncTaxIdentityFromIssuer(tx, organizationId, created, null, at);
               return created;
             }),
           );
@@ -2568,11 +2568,12 @@ export class PrismaLedgerStore implements LedgerStore {
         }
       }
       return this.prisma.$transaction(async (tx) => {
+        const before = await tx.issuerDetails.findUnique({ where: { organizationId }, select: { country: true } });
         const { count } = await tx.issuerDetails.updateMany({ where: { organizationId, version: expectedVersion }, data: { ...input, version: { increment: 1 }, updatedAt: at } });
         const record = await tx.issuerDetails.findUnique({ where: { organizationId } });
         if (!record) return { kind: 'not_found' as const };
         if (count !== 1) return { kind: 'stale' as const, record };
-        await syncTaxIdentityFromIssuer(tx, organizationId, record, at);
+        await syncTaxIdentityFromIssuer(tx, organizationId, record, before?.country ?? null, at);
         return { kind: 'updated' as const, record };
       });
     },
@@ -5321,19 +5322,24 @@ export class PrismaLedgerStore implements LedgerStore {
   };
 
   readonly projects: ProjectRepository = {
-    takeEarlierIncome: (organizationId, projectId, closedThroughMonth, at) =>
+    takeEarlierIncome: (organizationId, projectId, at, auditFor) =>
       this.prisma.$transaction(async (tx) => {
         const none = { paymentIds: [], receivableIds: [] };
         const project = await tx.project.findFirst({ where: { id: projectId, organizationId } });
         if (!project?.customerId) return none;
         const { customerId } = project;
-        if ((await tx.project.count({ where: { organizationId, customerId, id: { not: projectId }, createdAt: { lte: project.createdAt } } })) > 0) return none;
+        if ((await tx.project.count({ where: { organizationId, customerId, isMatter: true, id: { not: projectId }, createdAt: { lte: project.createdAt } } })) > 0) return none;
+        // Held until this commits, so a month can't close under it.
+        const [books] = await tx.$queryRaw<Array<{ closedThroughMonth: string | null }>>`SELECT "closedThroughMonth" FROM organizations WHERE id = ${organizationId}::uuid FOR SHARE`;
+        const closedThroughMonth = books?.closedThroughMonth ?? null;
         const loose = { organizationId, customerId, projectId: null, createdAt: { lte: project.createdAt }, ...(project.currency ? { currency: project.currency } : {}) };
         // Dates are ISO text: every day of the closed month sorts below `-99`.
         const open = closedThroughMonth === null ? {} : { gt: `${closedThroughMonth}-99` };
         const payments = await tx.payment.updateManyAndReturn({ where: { ...loose, status: 'POSTED', receivedOn: open }, data: { projectId, version: { increment: 1 }, updatedAt: at }, select: { id: true } });
         const receivables = await tx.receivable.updateManyAndReturn({ where: { ...loose, deletedAt: null, agreementId: null, postingDate: open }, data: { projectId, version: { increment: 1 } }, select: { id: true } });
-        return { paymentIds: payments.map((p) => p.id), receivableIds: receivables.map((r) => r.id) };
+        const taken = { paymentIds: payments.map((p) => p.id), receivableIds: receivables.map((r) => r.id) };
+        await writeAudit(tx, auditFor(taken), at);
+        return taken;
       }),
     create: (input, at, reference, capacity) =>
       translate(() =>
@@ -6139,6 +6145,8 @@ export class PrismaLedgerStore implements LedgerStore {
           // MUT-2558: the statement row stays this money's, so no other row can be linked to the replacement.
           const onStatement = reversed.statementLinkConfirmId ?? reversed.statementConfirmId;
           if (onStatement) created.payment = await tx.payment.update({ where: { id: created.payment.id }, data: { statementLinkConfirmId: onStatement } });
+          // MUT-2787: an invoice from another program is this money's too, so no second document comes due for it.
+          await tx.externalInvoice.updateMany({ where: { organizationId, entryKind: 'RECEIVED', entryId: paymentId }, data: { entryId: created.payment.id } });
           return { reversed, ...created };
         }, CORRECT_TX_OPTIONS),
       ).catch((err: unknown) => {
@@ -6266,7 +6274,7 @@ export class PrismaLedgerStore implements LedgerStore {
           const rows = await lockPaymentsInIdOrder(tx, organizationId, [keepId, dropId]);
           const keep = rows.get(keepId);
           const drop = rows.get(dropId);
-          if (!keep || !drop || keep.status !== 'POSTED' || drop.status !== 'POSTED' || keep.version !== keepVersion || drop.version !== dropVersion) return null;
+          if (!keep || !drop || keep.status !== 'POSTED' || drop.status !== 'POSTED' || keep.version !== keepVersion || drop.version !== dropVersion || bothOnStatement(keep, drop)) return null;
           await assertNoRefundTx(tx, dropId);
           const paid = await tx.paymentAllocation.findMany({ where: { paymentId: dropId, releasedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
           await lockReceivablesInIdOrder(tx, paid.map((a) => a.receivableId));
@@ -6300,13 +6308,13 @@ export class PrismaLedgerStore implements LedgerStore {
           for (const a of moved) freed.set(a.receivableId, (freed.get(a.receivableId) ?? 0n) + a.amountMinor);
           for (const a of theirs) {
             const r = await tx.receivable.findUniqueOrThrow({ where: { id: a.receivableId } });
-            if (a.amountMinor > r.grossMinor - r.paidMinor - r.creditedMinor + (freed.get(a.receivableId) ?? 0n)) return 'stale';
+            if (a.amountMinor > r.grossMinor - r.paidMinor - r.creditedMinor - r.writtenOffMinor + (freed.get(a.receivableId) ?? 0n)) return 'stale';
           }
           await tx.paymentAllocation.updateMany({ where: { id: { in: moved.map((a) => a.id) } }, data: { releasedAt: at } });
           await releaseAllocationsTx(tx, moved);
           for (const a of theirs) await settleReceivable(tx, a.receivableId, { paidMinor: { increment: a.amountMinor } });
           const sum = (list: ReadonlyArray<{ amountMinor: bigint }>) => list.reduce((total, a) => total + a.amountMinor, 0n);
-          await tx.payment.update({ where: { id: join.keepId }, data: { ...join.before, allocatedMinor: { decrement: sum(moved) }, version: { increment: 1 }, updatedAt: at } });
+          await tx.payment.update({ where: { id: join.keepId }, data: { ...givenBack(keep, drop, join.before), allocatedMinor: { decrement: sum(moved) }, version: { increment: 1 }, updatedAt: at } });
           await tx.payment.update({ where: { id: join.dropId }, data: { status: 'POSTED', reversedAt: null, reversalReason: null, reversalReasonCode: null, allocatedMinor: sum(theirs), version: { increment: 1 }, updatedAt: at } });
           if (join.invoiceIds.length > 0) await tx.externalInvoice.updateMany({ where: { id: { in: join.invoiceIds }, organizationId, entryId: join.keepId }, data: { entryId: join.dropId } });
           return 'done';

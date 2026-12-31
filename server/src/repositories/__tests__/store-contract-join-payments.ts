@@ -81,6 +81,29 @@ export function describeLedgerStoreJoinPaymentsContract(name: string, makeStore:
       expect(await w.again(drop.id)).toMatchObject({ status: 'POSTED', version: drop.version });
     });
 
+    it('a written-off entry is not paid again by taking the join back', async () => {
+      const w = await setup();
+      const fee = await w.charge(50_000n);
+      const keep = await w.pay({ customerId: w.customer.id, amountMinor: 50_000n, allocations: [{ receivableId: (await w.charge(50_000n)).id, amountMinor: 50_000n }] });
+      const drop = await w.pay({ customerId: w.customer.id, allocations: [{ receivableId: fee.id, amountMinor: 50_000n }] });
+      const joined = (await w.join(keep, drop))!;
+      expect(joined.allocationIds).toEqual([]);
+      await w.store.receivables.writeOff(w.org.id, fee.id, { date: '2026-12-03', reason: null }, at(15));
+      expect(await w.store.payments.splitSame(w.org.id, joined, at(20))).toBe('stale');
+      expect(await w.owes(fee.id)).toMatchObject({ paidMinor: 0n, writtenOffMinor: 50_000n });
+    });
+
+    it('a correction keeps an invoice from another program on the money', async () => {
+      const w = await setup();
+      const paid = await w.pay({ customerId: w.customer.id });
+      const attachmentId = crypto.randomUUID();
+      await w.store.issuing.attachExternal({ organizationId: w.org.id, entryKind: 'RECEIVED', entryId: paid.id, attachmentId, number: 'INV-1', documentDate: '2026-11-10', createdByUserId: w.user.id, createdAt: at(6) }, { filename: 'inv.pdf', mimeType: 'application/pdf', sizeBytes: 10, storageKey: `org/${w.org.id}/${attachmentId}`, customerId: null, paymentId: null, requestId: null });
+      const { id: _id, ...rest } = paid;
+      const done = await w.store.payments.correct(w.org.id, paid.id, { expectedVersion: paid.version, reason: 'entered_wrong', reasonCode: null, replacement: { organizationId: rest.organizationId, customerId: rest.customerId, projectId: null, currency: 'ILS', amountMinor: 40_000n, receivedOn: rest.receivedOn, method: 'BANK', reference: null, receiptNumber: null, notes: null, requestId: null, createdByUserId: w.user.id, origin: 'CAPTURE', captureSource: null, allocations: [] } as never }, at(12));
+      const moved = await w.store.issuing.liveExternal(w.org.id, 'RECEIVED', [paid.id, done!.payment.id]);
+      expect(moved.map((x) => x.entryId)).toEqual([done!.payment.id]);
+    });
+
     it('is not taken back once the one that stays changed', async () => {
       const w = await setup();
       const keep = await w.pay();

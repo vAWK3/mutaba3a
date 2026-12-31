@@ -33,7 +33,7 @@ write('projects.officeMatter', ({ s, org, w }) => s.projects.officeMatter({ orga
 read('projects.getById', ({ s, org, w }) => s.projects.getById(org, w.project.id));
 read('projects.list', ({ s, org, w }) => s.projects.list(org, { customerId: w.customer.id }, PAGE));
 write('projects.update', ({ s, org, w }) => s.projects.update(org, w.project.id, w.project.version, { name: 'Changed' }, at(20)));
-write('projects.takeEarlierIncome', ({ s, org, w }) => s.projects.takeEarlierIncome(org, w.firstMatter.id, null, at(20)));
+write('projects.takeEarlierIncome', ({ s, org, w }) => s.projects.takeEarlierIncome(org, w.firstMatter.id, at(20), () => []));
 write('projects.archive', ({ s, org, w }) => s.projects.archive(org, w.project.id, at(20)));
 read('projects.countActiveByCustomer', ({ s, org, w }) => s.projects.countActiveByCustomer(org, w.customer.id));
 read('projects.hasMatters', ({ s, org }) => s.projects.hasMatters(org));

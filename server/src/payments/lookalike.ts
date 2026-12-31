@@ -10,7 +10,6 @@ import type { LedgerStore, PageCursor, PaymentRecord } from '../repositories/por
 /** Same money is often dated by the transfer in one app and by its arrival in the other. */
 export const LOOKALIKE_DAYS = 7;
 const PAGE = 200;
-const MAX_READ = 1_000;
 
 export interface MoneyIn {
   currency: string;
@@ -66,7 +65,7 @@ export async function recordedBetween(store: LookalikeStore, organizationId: str
     const page: { items: PaymentRecord[]; nextCursor: PageCursor | null } = await store.payments.list(organizationId, filter, { limit: PAGE, cursor });
     payments.push(...page.items);
     cursor = page.nextCursor;
-  } while (cursor && payments.length < MAX_READ);
+  } while (cursor);
   const cheques = await store.cheques.forPayments(organizationId, payments.map((p) => p.id));
   return payments.map((payment) => ({ payment, money: moneyOf(payment, cheques.get(payment.id)?.number ?? null) }));
 }

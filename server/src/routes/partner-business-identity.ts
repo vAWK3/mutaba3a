@@ -20,6 +20,7 @@ import { connectedProfile } from '../platform/entitlements/read.js';
 import type { IntegrationProvider, LedgerStore, Organization } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, IntegrationProviderSchema } from '../schemas.js';
 import { isBusinessProfile, ownerTaxIdentityDoor } from '../tax-identity/service.js';
+import { assertCountryUsable } from './billing-details.js';
 import type { PartnerServiceTokens } from './partner-provisioning.js';
 
 /**
@@ -217,8 +218,8 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
         401: errorResponse('UNAUTHENTICATED, or a delegated token that does not verify (delegation_ended)'),
         403: errorResponse('PRINCIPAL_NOT_ACCEPTED (OWNER_TOKEN_REQUIRED); READ_ONLY_PROFILE (NOT_OWNER); INSUFFICIENT_SCOPE (business:write); TWO_STEP_REQUIRED'),
         404: errorResponse('Not connected to this app, not a business profile, or off on this server'),
-        409: errorResponse('CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion)'),
-        422: errorResponse('VALIDATION_FAILED: If-Match, or Business details’ refusals (TAX_ID_INVALID, ID_NUMBER_INVALID, WITHHOLDING_FILE_INVALID, FIELD_NOT_FOR_TYPE, ISSUER_FIELD_REQUIRED), details.field'),
+        409: errorResponse('CONFLICT, details.reason VERSION_MISMATCH (details.currentVersion) or COUNTRY_LOCKED (the first document is issued)'),
+        422: errorResponse('VALIDATION_FAILED: If-Match, the country’s (COUNTRY_INVALID, JURISDICTION_NOT_LIVE, ADDRESS_REQUIRED, COUNTRY_ALONE), or Business details’ refusals (TAX_ID_INVALID, ID_NUMBER_INVALID, WITHHOLDING_FILE_INVALID, FIELD_NOT_FOR_TYPE, ISSUER_FIELD_REQUIRED), details.field'),
       },
     }),
     async (c) => {
@@ -231,10 +232,16 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
       const raw = c.req.header('if-match') ?? '';
       const expectedVersion = Number(raw.trim().replace(/^"|"$/g, ''));
       if (raw.trim() === '' || !Number.isInteger(expectedVersion) || expectedVersion < 0) throw new ApiError('VALIDATION_FAILED', 'If-Match must be the version you read', { field: 'If-Match' });
+      const patch = c.req.valid('json') as BusinessIdentityPatch;
+      if (patch.country !== undefined) {
+        // One write each: a refused field must never leave the country saved without it.
+        if (Object.keys(patch).some((k) => k !== 'country' && k !== 'address')) throw new ApiError('VALIDATION_FAILED', 'Send the country alone or with the address', { field: 'country', reason: 'COUNTRY_ALONE' });
+        assertCountryUsable(patch.country, c.get('invoicingJurisdictions'));
+      }
       const written = await writeBusinessIdentity(store, vault, {
         organization,
         userId: caller.userId,
-        patch: c.req.valid('json') as BusinessIdentityPatch,
+        patch,
         expectedVersion,
         now: c.get('now')(),
         secondStep: () => assertPartnerStepUp(c, store, { provider, via: caller.via, userId: caller.userId }),

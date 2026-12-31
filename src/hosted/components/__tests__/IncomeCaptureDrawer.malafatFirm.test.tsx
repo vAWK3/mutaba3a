@@ -47,6 +47,7 @@ function stub({ lookalikes = [] as unknown[], owed = [] as unknown[], lookalikes
       if (url.pathname === '/v1/payments/lookalikes') return lookalikesDown ? json({ error: { code: 'INTERNAL', message: 'x', details: null, requestId: 'r' } }, 500) : json({ items: lookalikes });
       if (url.pathname === '/v1/receivables/settle') return json({ payment: { id: 'pay-2', amount: '60.00', currency: 'ILS' }, receivables: [installment], issues: [] }, 201);
       if (url.pathname === '/v1/income') return json({ id: 'pay-3', kind: 'received', amount: '100.00', currency: 'ILS', customerId: null, projectId: null }, 201);
+      if (url.pathname === '/v1/payments/pay-1/apply') return json({ payment: { id: 'pay-1' }, receivables: [installment], issues: [] });
       if (method === 'PUT' && url.pathname === '/v1/payments/pay-1/client') return json({ id: 'pay-1' });
       return json({ error: { code: 'NOT_FOUND', message: 'x', details: null, requestId: 'r' } }, 404);
     }),
@@ -135,6 +136,18 @@ describe('Add income on a Malafat firm whose money MTB3A owns', () => {
     const link = posts(sent, '/v1/payments/pay-1/client')[0]!;
     expect(link.body).toEqual({ customerId: C1 });
     expect(posts(sent, '/v1/income')).toHaveLength(0);
+  });
+
+  it('Same payment pays the entries ticked with the recorded one', async () => {
+    const sent = stub({ lookalikes: [LOOKALIKE], owed: [installment] });
+    const { user, onClose } = open({ customer: true });
+    await user.type(screen.getByLabelText('Amount'), '100');
+    expect(within(await screen.findByTestId('settle-client-row')).getByRole('checkbox')).toBeChecked();
+    await user.click(save());
+    await user.click(within(await screen.findByTestId('lookalike-question')).getByRole('button', { name: 'Same payment' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(posts(sent, '/v1/payments/pay-1/apply')[0]!.body).toEqual({ allocations: [{ receivableId: 'r1', amount: '100.00' }], issue: false });
+    expect(posts(sent, '/v1/receivables/settle')).toHaveLength(0);
   });
 
   it('Different payment saves it; a changed amount asks again', async () => {

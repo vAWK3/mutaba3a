@@ -311,12 +311,18 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
   /** MUT-2560: the same money: nothing is saved twice; the entry gains the client it was missing. */
   const keepRecorded = async (item: LookalikePayment) => {
     if (joining) return;
+    const applying = { allocations: covers.allocation.allocations.map((a) => ({ receivableId: a.receivableId, amount: minorToDecimal(a.amountMinor, currency) })), issue: false };
     setJoining(true);
     try {
       if (!item.customer && customerId) {
         await api.linkPaymentClient(profile.id, item.id, customerId, String(item.version));
-        invalidateIncome(queryClient, profile.id);
+        // Kept, so trying again after a failure below doesn't link it twice.
+        const customer = { id: customerId, name: customers.data?.get(customerId)?.name ?? '' };
+        setAsking((now) => now && { ...now, items: now.items.map((i) => (i.id === item.id ? { ...i, customer } : i)) });
       }
+      // The entries ticked here are what that money paid, so it is put on them instead of being saved again.
+      if (covers.selectedIds.size > 0) await api.applyPayment(profile.id, item.id, applying, attempt.keyFor({ ...applying, paymentId: item.id }));
+      invalidateIncome(queryClient, profile.id);
       showToast(t('hosted.lookalike.saved'), { tone: 'info' });
       onClose();
     } catch (error) {

@@ -28,7 +28,7 @@ const EXPECTED: Record<string, Row> = {
   'settle several installments': [['404 > 201', '404 > 201', 'READ_ONLY > ROLE'], ['DOOR', 'DOOR', 'DOOR'], 'DOOR'],
   'apply an own capture to an installment': [['404 > 200', '404 > 200', 'READ_ONLY > ROLE'], ['DOOR', 'DOOR', 'READ_ONLY > ROLE'], 'DOOR'],
   'credit an owed': [['201', 'READ_ONLY > NOT_OWNER', 'READ_ONLY > ROLE'], ['201', 'READ_ONLY > NOT_OWNER', 'READ_ONLY > ROLE'], '201'],
-  'credit an installment': [['404 > 201', 'READ_ONLY > NOT_OWNER', 'READ_ONLY > ROLE'], ['404 > 201', 'READ_ONLY > NOT_OWNER', 'READ_ONLY > ROLE'], '201'],
+  'credit an installment': [['404 > 201', 'READ_ONLY > NOT_OWNER', 'READ_ONLY > ROLE'], ['201', 'READ_ONLY > NOT_OWNER', 'READ_ONLY > ROLE'], '201'],
   'write off an owed': [['200', 'READ_ONLY > NOT_OWNER', 'READ_ONLY > ROLE'], ['200', 'READ_ONLY > NOT_OWNER', 'READ_ONLY > ROLE'], 'DOOR'],
   'write off an installment': [['404 > 200', 'READ_ONLY > NOT_OWNER', 'READ_ONLY > ROLE'], ['404 > 200', 'READ_ONLY > NOT_OWNER', 'READ_ONLY > ROLE'], 'DOOR'],
   'reverse a capture': [['200', '200', 'READ_ONLY > ROLE'], ['200', '200', 'READ_ONLY > ROLE'], '200'],
