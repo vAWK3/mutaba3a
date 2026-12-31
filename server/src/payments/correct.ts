@@ -50,9 +50,21 @@ export interface ComposedCorrection {
   token: string;
 }
 
-/** D4, D2 (R3): only a POSTED payment the key recorded can be corrected. */
-export async function assertCorrectable(store: LedgerStore, organizationId: string, payment: PaymentRecord): Promise<void> {
-  if (payment.origin !== 'INTEGRATION' || payment.customerId === null) throw validationError('PAYMENT_NOT_CORRECTABLE', 'Only a payment recorded through the API key can be corrected here', { paymentId: payment.id });
+/**
+ * MUT-2787: a payment recorded in MTB3A that its replacement can stand for in full. One with a cheque, tax withheld at
+ * source or a "not for invoice" mark carries more than a correction sends, so it is reversed and recorded again instead.
+ */
+async function captureCorrectable(store: LedgerStore, organizationId: string, payment: PaymentRecord): Promise<boolean> {
+  if (payment.origin !== 'CAPTURE' || payment.notForInvoice || (payment.withheldMinor ?? 0n) > 0n) return false;
+  return (await store.cheques.forPayments(organizationId, [payment.id])).size === 0;
+}
+
+/**
+ * D4, D2 (R3): only a POSTED payment the key recorded can be corrected; MUT-2787: and, with `captures` (a person on a
+ * firm whose money MTB3A owns), one recorded in MTB3A.
+ */
+export async function assertCorrectable(store: LedgerStore, organizationId: string, payment: PaymentRecord, { captures = false }: { captures?: boolean } = {}): Promise<void> {
+  if (payment.customerId === null || (payment.origin !== 'INTEGRATION' && !(captures && (await captureCorrectable(store, organizationId, payment))))) throw validationError('PAYMENT_NOT_CORRECTABLE', 'Only a payment recorded through the API key can be corrected here', { paymentId: payment.id });
   if (payment.status !== 'POSTED') throw await paymentNotPosted(store, organizationId, payment);
   // MUT-709: a correction reverses the original, so never one an issued receipt or invoice-receipt stands on.
   await assertNoMoneyDocument(store, organizationId, payment.id);

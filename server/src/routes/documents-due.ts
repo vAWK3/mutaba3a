@@ -17,7 +17,7 @@ import { formatMoney, type Currency } from '../money.js';
 import { parseAmount, todayFor, validationError } from '../agreements/compose.js';
 import type { IssuingAccess } from './issuing.js';
 import { receivableBackingState, type IncomeBackingState } from '../income/amount-backing.js';
-import { owedIssueLine, pastMoneyDate } from '../income/compose.js';
+import { isWorkableCharge, owedIssueLine, pastMoneyDate } from '../income/compose.js';
 import { outstandingMinor, serializeAllocation, serializeIssuedDocument, serializePayment, serializeReceivable } from '../serializers.js';
 import type { IssuedDocumentRecord, JsonObject, LedgerStore, NotForInvoiceItem, Organization, ReceivableRecord } from '../repositories/ports.js';
 import type { IssueDocumentRequestSchema ,
@@ -409,7 +409,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       const { issue, ...settleBody } = c.req.valid('json');
       const key = c.req.valid('header')['idempotency-key'];
       const receivable = await store.receivables.getById(organization.id, c.req.valid('param').receivableId);
-      if (!receivable || receivable.deletedAt || (receivable.origin !== 'ADJUSTMENT' && receivable.origin !== 'ISSUED_DOCUMENT')) throw new ApiError('NOT_FOUND', 'No such receivable');
+      if (!receivable || receivable.deletedAt || (!isWorkableCharge(sessionAuth(c), receivable) && receivable.origin !== 'ISSUED_DOCUMENT')) throw new ApiError('NOT_FOUND', 'No such receivable');
       if (receivable.origin === 'ISSUED_DOCUMENT') return payTaxInvoice(c, organization, receivable, settleBody, issue, key);
       const settled = await settleOwed(store, c, receivable, settleBody);
       const paymentId = settled.payment.id;

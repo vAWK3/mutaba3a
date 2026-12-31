@@ -4238,6 +4238,8 @@ export const CreateProjectRequestSchema = z
     externalReference: ExternalReferenceSchema.optional(),
     /** MUT-2612 (ADR-793): a person makes a matter for Malafat (needs a customer; a profile connected to Malafat whose money MTB3A owns, else 422 MATTERS_UNAVAILABLE). Malafat's key always makes matters. Since 1.628.0-mut2612. */
     isMatter: z.boolean().optional(),
+    /** MUT-2788: with `externalReference`: this is the General matter Malafat makes for every client. On a profile whose money MTB3A owns, income recorded for a client added in MTB3A before its first matter existed goes on it. Since 1.667.0-mut2560. */
+    general: z.boolean().optional(),
     /** MUT-1899 (ADR-662 d3): with `externalReference`, on a profile whose money MTB3A owns: adopt this existing entity instead of creating one (409 ALREADY_LINKED when it has a Malafat reference; 422 LINK_NOT_ALLOWED elsewhere). An API key only. Since 1.480.0-mut1899. */
     linkTo: z.string().uuid().optional(),
   })
@@ -5837,6 +5839,37 @@ export const ListPaymentsQuerySchema = z.object({
   }),
 });
 
+/** MUT-2560: money about to be recorded, asked against what is recorded already. */
+export const LookalikesQuerySchema = z.object({
+  amount: AmountSchema.openapi({ param: { description: 'The whole amount, before any tax withheld.' } }),
+  withheld: AmountSchema.optional().openapi({ param: { description: 'The part withheld at source.' } }),
+  currency: CurrencySchema,
+  receivedOn: IsoDateSchema,
+  customerId: uuid.optional(),
+  chequeNumber: z.string().trim().max(40).optional(),
+  onStatement: z.enum(['true', 'false']).optional().openapi({ param: { description: '`true`: the money is a row of a bank statement, so a payment another row already names is not it.' } }),
+});
+
+export const LookalikePaymentSchema = z
+  .object({
+    id: uuid,
+    number: z.string(),
+    amount: AmountSchema,
+    withheld: AmountSchema,
+    currency: CurrencySchema,
+    receivedOn: IsoDateSchema,
+    method: PaymentMethodSchema,
+    customer: z.object({ id: uuid, name: z.string() }).nullable(),
+    project: z.object({ id: uuid, name: z.string() }).nullable(),
+    recordedIn: z.enum(['MTB3A', 'MALAFAT']).openapi({ description: 'MALAFAT: through Malafat, by its key or by a person working there.' }),
+    onStatement: z.boolean(),
+    document: z.object({ number: z.number().int(), docType: z.string() }).nullable(),
+    version: z.number().int(),
+  })
+  .openapi('LookalikePayment');
+
+export const LookalikesResponseSchema = z.object({ items: z.array(LookalikePaymentSchema) }).openapi('LookalikePayments');
+
 export const PaymentIdParamSchema = z.object({ paymentId: uuid });
 
 /** MUT-481 (D5): set or clear a payment's receipt number after it was recorded. */
@@ -6148,6 +6181,7 @@ export const SettleBatchRequestSchema = z
     paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1476: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.338.0-mut1476.' }),
     issue: z.boolean().optional().openapi({ description: 'Issue each entry’s document in the same step (default true, where invoicing is on for the profile). false records the payment only; the documents wait in To issue.' }),
     cheque: chequeInput,
+    notes: incomeNotes.optional().openapi({ description: 'MUT-2786: what the person wrote on the payment. Since 1.667.0-mut2560.' }),
     offerAfterSaving: offerAfterSavingInput,
   })
   .strict()
@@ -6893,8 +6927,8 @@ export const VendorSuggestionListSchema = z
 /** MUT-303: one receipt as GET /v1/receipts/{id} returns it: the receipt and its vendor's defaults (D6). */
 // ---- MUT-1060 (epic MUT-1055, ADR-432): the books check ----
 
-export const BooksCheckRuleSchema = z.enum(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R19', 'R20', 'R21', 'R22', 'R23', 'R24', 'R25', 'R26']).openapi('BooksCheckRule', {
-  description: 'R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662) · R15 an employee with no accepted Form 101 for the tax year (MUT-1903, since 1.422.0-mut1903; only while FORM_101 is on) · R16 a Salaries expense no payslip proves (MUT-1575; only while PAYROLL is on) · R17 VAT at risk: expenses on Needs receipt in the VAT period whose return is next due (MUT-1795; only while VAT_AT_RISK_ENABLED is on) · R13 a cheque with no photo (since MUT-1804) · R18 a money-out statement row no expense or cheque stands for · R19 a card or bank expense not on its account\u2019s statement · R20 an expense whose method or account disagrees with its statement row · R21 a cleared cheque with no bank row (R18-R21: MUT-1804, only while BOOKS_RECONCILE_ENABLED is on) · R22 a control account differs from the open balances · R23 a record is not what the books hold · R24 a journal entry whose record is gone · R25 partner events held · R26 a record posted at an old exchange rate or left out for lack of one (R22-R26: MUT-1284, only while GENERAL_LEDGER is on and the books are open)',
+export const BooksCheckRuleSchema = z.enum(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R19', 'R20', 'R21', 'R22', 'R23', 'R24', 'R25', 'R26', 'R27']).openapi('BooksCheckRule', {
+  description: 'R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662) · R15 an employee with no accepted Form 101 for the tax year (MUT-1903, since 1.422.0-mut1903; only while FORM_101 is on) · R16 a Salaries expense no payslip proves (MUT-1575; only while PAYROLL is on) · R17 VAT at risk: expenses on Needs receipt in the VAT period whose return is next due (MUT-1795; only while VAT_AT_RISK_ENABLED is on) · R13 a cheque with no photo (since MUT-1804) · R18 a money-out statement row no expense or cheque stands for · R19 a card or bank expense not on its account\u2019s statement · R20 an expense whose method or account disagrees with its statement row · R21 a cleared cheque with no bank row (R18-R21: MUT-1804, only while BOOKS_RECONCILE_ENABLED is on) · R22 a control account differs from the open balances · R23 a record is not what the books hold · R24 a journal entry whose record is gone · R25 partner events held · R26 a record posted at an old exchange rate or left out for lack of one (R22-R26: MUT-1284, only while GENERAL_LEDGER is on and the books are open) · R27 two entries that may be one payment, on a firm connected to Malafat whose money MTB3A owns (MUT-2560, since 1.667.0-mut2560)',
 });
 export const BooksCheckActionSchema = z
   .enum(['DELETE_COPY', 'FILE_TOGETHER', 'REVIEW', 'ADD_RECEIPT', 'FILE_ONTO', 'DELETE_EXTRA', 'SET_FIELD', 'OPEN_EXPENSE', 'OPEN_BUSINESS_DETAILS', 'ANSWER_PAID_WITH', 'PAY_BILL', 'ADD_BILL_RECEIPT', 'ADD_CHEQUE_IMAGE', 'KEEP_ONE_OF_PAIR', 'OPEN_WRITTEN_OFF', 'OPEN_FORM_101', 'ADD_PAYSLIP', 'OPEN_NEEDS_RECEIPT', 'REVIEW_STATEMENT_ROW', 'REVIEW_EXPENSE_STATEMENT', 'REVIEW_CHEQUE', 'RESYNC_SOURCE', 'OPEN_LEDGER'])

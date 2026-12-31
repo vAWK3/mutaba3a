@@ -1,3 +1,4 @@
+import type { AppDependencies } from '../../app.js';
 import type { MalafatRole } from '../../repositories/ports.js';
 import { addExpense, connectDelegated, delegatedHarness, lawyer, malafatFirm, type DelegatedHarness } from './delegated.js';
 import { json, read } from './oauth-agent.js';
@@ -21,8 +22,8 @@ type Headers = Record<string, string>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- response bodies, as in the other route tests
 type Body = any;
 
-export async function matrixWorld({ door, role, on }: { door: Door; role: RoleName; on: boolean }) {
-  const h: DelegatedHarness = await delegatedHarness();
+export async function matrixWorld({ door, role, on, app }: { door: Door; role: RoleName; on: boolean; app?: Partial<AppDependencies> }) {
+  const h: DelegatedHarness = await delegatedHarness(app ? { app } : {});
   const firm = await malafatFirm(h);
   const key: Headers = { authorization: `Bearer ${firm.orgKey}` };
   const partner = await lawyer(h, firm, 'PARTNER');

@@ -14,7 +14,7 @@ import { isIsoDate, type IsoDate } from '../dates.js';
 import { ApiError } from '../errors.js';
 import { idempotent, paymentRequestKey } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
-import { pastMoneyDate } from '../income/compose.js';
+import { isWorkableCharge, pastMoneyDate, type FirmMoney } from '../income/compose.js';
 import type { Currency } from '../money.js';
 import { InsufficientCapacity, LockConflict, StateConflict } from '../repositories/memory.js';
 import { CHEQUE_RETURNED_REASON, type ChequeCursor, type ChequePatch, type ChequeRecord, type ChequeRow, type CreatePaymentInput, type LedgerStore, type PaymentRecord, type ReceivableRecord } from '../repositories/ports.js';
@@ -434,7 +434,7 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const customer = await store.customers.getById(organization.id, body.customerId);
       if (!customer) throw new ApiError('NOT_FOUND', 'No such client');
       const receivedOn = body.receivedOn ? pastMoneyDate(body.receivedOn, today, 'receivedOn') : today;
-      const owed = await oldestFirst(organization.id, body.customerId, currency, body.receivableIds ?? []);
+      const owed = await oldestFirst(sessionAuth(c), organization.id, body.customerId, currency, body.receivableIds ?? []);
       const bundleId = randomUUID();
       const inputs: CreatePaymentInput[] = [];
       const left = new Map(owed.map((r) => [r.id, outstandingMinor(r)]));
@@ -479,13 +479,13 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   );
 
   /** The client's recorded Owed entries named, oldest first by date (then number); 404 when one isn't such an entry. */
-  async function oldestFirst(organizationId: string, customerId: string, currency: Currency, ids: readonly string[]): Promise<ReceivableRecord[]> {
+  async function oldestFirst(auth: FirmMoney, organizationId: string, customerId: string, currency: Currency, ids: readonly string[]): Promise<ReceivableRecord[]> {
     if (ids.length === 0) return [];
     if (new Set(ids).size !== ids.length) throw validationError('ALLOCATION_DUPLICATE', 'An entry is named twice', { field: 'receivableIds' });
     const found = new Map((await store.receivables.getByIds(organizationId, ids)).map((r) => [r.id, r]));
     const owed = ids.map((id) => {
       const r = found.get(id);
-      if (!r || r.deletedAt || r.origin !== 'ADJUSTMENT' || r.customerId !== customerId) throw new ApiError('NOT_FOUND', 'No such receivable', { receivableId: id });
+      if (!r || r.deletedAt || !isWorkableCharge(auth, r) || r.customerId !== customerId) throw new ApiError('NOT_FOUND', 'No such receivable', { receivableId: id });
       if (r.currency !== currency) throw validationError('CURRENCY_MISMATCH', 'An entry is in another currency', { receivableId: id });
       return r;
     });

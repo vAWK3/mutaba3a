@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest';
+import { json, read } from './helpers/oauth-agent.js';
+import { matrixWorld, type MatrixWorld } from './helpers/malafat-matrix.js';
+
+/** MUT-2786, MUT-2787, MUT-2685: money recorded in MTB3A works Malafat's own charges once MTB3A owns the firm's money. */
+const world = (role: 'Partner' | 'Bookkeeper' = 'Bookkeeper', door: 'portal' | 'malafat' = 'portal') => matrixWorld({ door, role, on: true });
+const charge = async (w: MatrixWorld, id: string) => w.must(await w.get(`/v1/receivables/${id}`, w.key), 200);
+const agreement = async (w: MatrixWorld, id: string) => w.must(await w.get(`/v1/agreements/${id}`, w.key), 200);
+
+describe('paying a charge Malafat posted, from MTB3A (MUT-2786)', () => {
+  it('takes a part payment, keeps the matter on the payment, and leaves the agreement as it was', async () => {
+    const w = await world();
+    const due = await w.installment();
+    const before = await agreement(w, due.agreementId);
+    const { payment, receivable } = await w.must(await w.send(`/v1/receivables/${due.id}/settle`, { amount: '400.00' }), 201);
+    expect(receivable).toMatchObject({ outstanding: '600.00' });
+    expect(payment).toMatchObject({ amount: '400.00', customerId: w.customer.id, projectId: due.projectId });
+    const after = await agreement(w, due.agreementId);
+    expect(after.version).toBe(before.version);
+    expect(after.status).toBe(before.status);
+  });
+
+  it('refuses more than is left, and writes nothing', async () => {
+    const w = await world();
+    const due = await w.installment();
+    const res = await w.send(`/v1/receivables/${due.id}/settle`, { amount: '1000.01' });
+    expect(res.status).toBe(422);
+    expect((await read(res)).error.details.reason).toBe('ALLOCATION_EXCEEDS_OUTSTANDING');
+    expect(await charge(w, due.id)).toMatchObject({ outstanding: '1000.00' });
+  });
+
+  it('reversing the payment reopens the charge, not the agreement', async () => {
+    const w = await world();
+    const due = await w.installment();
+    const { payment } = await w.must(await w.send(`/v1/receivables/${due.id}/settle`, {}), 201);
+    const before = await agreement(w, due.agreementId);
+    await w.must(await w.send(`/v1/payments/${payment.id}/reverse`, { reason: 'Mistake' }), 200);
+    expect(await charge(w, due.id)).toMatchObject({ outstanding: '1000.00' });
+    expect((await agreement(w, due.agreementId)).version).toBe(before.version);
+  });
+
+  it('one payment pays an installment and an owed together', async () => {
+    const w = await world();
+    const [due, owed] = [await w.installment(), await w.owed()];
+    const { payment } = await w.must(await w.send('/v1/receivables/settle', { customerId: w.customer.id, currency: 'ILS', allocations: [{ receivableId: due.id, amount: '1000.00' }, { receivableId: owed.id, amount: '500.00' }] }), 201);
+    expect(payment).toMatchObject({ amount: '1500.00', unallocated: '0.00' });
+    expect(await charge(w, due.id)).toMatchObject({ outstanding: '0.00' });
+  });
+
+  it('applies a payment recorded in Malafat, and refuses another client’s charge', async () => {
+    const w = await world();
+    const due = await w.installment();
+    const made = await w.must(await w.pay(w.key, [], '400.00'), 201);
+    await w.must(await w.send(`/v1/payments/${made.id}/apply`, { allocations: [{ receivableId: due.id, amount: '400.00' }] }), 200);
+    expect(await charge(w, due.id)).toMatchObject({ outstanding: '600.00' });
+
+    const other = await w.must(await w.send('/v1/customers', { name: 'Other client' }), 201);
+    const theirs = await w.must(await w.send('/v1/income', { kind: 'received', amount: '50.00', currency: 'ILS', occurredOn: w.today, customerId: other.id }), 201);
+    expect((await w.send(`/v1/payments/${theirs.id}/apply`, { allocations: [{ receivableId: due.id, amount: '50.00' }] })).status).toBe(404);
+  });
+
+  it('a disconnected firm’s charges stay out of reach', async () => {
+    const w = await world('Partner');
+    const due = await w.installment();
+    const integration = await w.h.store.integrations.findByOrganizationAndProvider(w.firm.organizationId, 'MALAFAT');
+    await w.h.store.integrations.disconnect(integration!.id, w.h.now());
+    expect((await w.send(`/v1/receivables/${due.id}/settle`, {})).status).toBe(404);
+  });
+});
+
+describe('a charge a Partner writes off or credits (MUT-2787, MUT-2684)', () => {
+  it('appears in Written off, and its undo makes it owed again', async () => {
+    const w = await world('Partner');
+    const due = await w.installment();
+    await w.must(await w.send(`/v1/receivables/${due.id}/write-off`, {}), 200);
+    expect((await read(await w.get('/v1/receivables/written-off'))).items.map((r: { id: string }) => r.id)).toEqual([due.id]);
+    await w.must(await w.send(`/v1/receivables/${due.id}/undo-write-off`, {}), 200);
+    expect(await charge(w, due.id)).toMatchObject({ outstanding: '1000.00' });
+  });
+});
+
+describe('correcting money recorded in MTB3A, through Malafat (MUT-2787)', () => {
+  it('keeps where it was recorded and its matter, and gives the corrected amount', async () => {
+    const w = await world('Bookkeeper', 'malafat');
+    const due = await w.installment();
+    const { payment } = await w.must(await w.send(`/v1/receivables/${due.id}/settle`, { amount: '400.00' }), 201);
+    const { reversed, payment: replacement } = await w.must(await w.correct(w.as, payment.id), 200);
+    expect(reversed.status).toBe('REVERSED');
+    expect(replacement).toMatchObject({ amount: '250.00', replacesPaymentId: payment.id });
+    const [was, is] = await Promise.all([payment.id, replacement.id].map((id) => w.h.store.payments.getById(w.firm.organizationId, id)));
+    expect(is).toMatchObject({ origin: 'CAPTURE', projectId: due.projectId, captureSource: was!.captureSource });
+    expect(await charge(w, due.id)).toMatchObject({ outstanding: '1000.00' });
+  });
+
+  it('refuses one with a cheque, which a correction would lose', async () => {
+    const w = await matrixWorld({ door: 'malafat', role: 'Partner', on: true, app: { cheques: true } });
+    const made = await w.must(await w.send('/v1/income', { kind: 'received', amount: '300.00', currency: 'ILS', occurredOn: w.today, customerId: w.customer.id, method: 'CHEQUE', cheque: { number: '1001', bankCode: '12', branch: '345', account: '123456', maturityOn: w.today } }), 201);
+    const res = await w.correct(w.as, made.id);
+    expect(res.status).toBe(422);
+    expect((await read(res)).error.details.reason).toBe('PAYMENT_NOT_CORRECTABLE');
+  });
+});
+
+describe('looking up a save through Malafat (MUT-2685)', () => {
+  it('finds only what the person saved on this firm', async () => {
+    const w = await world('Partner', 'malafat');
+    const personal = (await read(await w.h.app.request('/v1/me', { headers: w.person.cookie }))).profiles.find((p: { id: string }) => p.id !== w.firm.organizationId);
+    const expense = { occurredOn: w.today, amount: '10.00', currency: 'ILS', vendor: 'Kiosk' };
+    await w.must(await w.h.app.request('/v1/expenses', json(expense, { ...w.person.cookie, 'x-mutaba3a-profile': personal.id, 'idempotency-key': 'mine-only-0001' })), 201);
+    expect((await w.get('/v1/operations/mine-only-0001')).status).toBe(404);
+    expect((await w.get('/v1/operations/mine-only-0001', { ...w.as, 'x-mutaba3a-profile': personal.id })).status).toBe(404);
+
+    await w.must(await w.h.app.request('/v1/expenses', json(expense, { ...w.partnerHeaders, 'idempotency-key': 'partners-own-01' })), 201);
+    const stranger = await matrixWorld({ door: 'malafat', role: 'Bookkeeper', on: true });
+    expect((await stranger.get('/v1/operations/partners-own-01')).status).toBe(404);
+  });
+
+  it('lets the lost save be found and never recorded twice', async () => {
+    const w = await world('Bookkeeper', 'malafat');
+    const body = { kind: 'received', amount: '90.00', currency: 'ILS', occurredOn: w.today, customerId: w.customer.id };
+    const made = await w.must(await w.h.app.request('/v1/income', json(body, { ...w.as, 'idempotency-key': 'lost-answer-001' })), 201);
+    const found = await w.must(await w.get('/v1/operations/lost-answer-001'), 200);
+    expect(JSON.stringify(found)).toContain(made.id);
+  });
+});
+
+describe('asking whether the money is recorded already (MUT-2560)', () => {
+  const ask = (w: MatrixWorld, over: Record<string, string> = {}) => w.get(`/v1/payments/lookalikes?${new URLSearchParams({ amount: '400.00', currency: 'ILS', receivedOn: w.today, ...over })}`);
+
+  it('finds a payment made in Malafat for income with no client, and names where it was recorded', async () => {
+    const w = await world();
+    const made = await w.must(await w.pay(w.key, [{ receivableId: (await w.installment()).id, amount: '400.00' }]), 201);
+    const { items } = await w.must(await ask(w), 200);
+    expect(items).toEqual([expect.objectContaining({ id: made.id, amount: '400.00', recordedIn: 'MALAFAT', customer: { id: w.customer.id, name: w.customer.name }, onStatement: false, document: null })]);
+  });
+
+  it('answers Malafat too, and leaves out reversed payments and other clients’', async () => {
+    const w = await world('Bookkeeper', 'malafat');
+    const mine = await w.must(await w.send('/v1/income', { kind: 'received', amount: '400.00', currency: 'ILS', occurredOn: w.today }, w.partnerHeaders), 201);
+    expect((await w.must(await ask(w, { customerId: w.customer.id }), 200)).items).toMatchObject([{ id: mine.id, recordedIn: 'MTB3A', customer: null }]);
+    await w.must(await w.send(`/v1/payments/${mine.id}/reverse`, { reason: 'Mistake' }), 200);
+    expect((await w.must(await ask(w), 200)).items).toEqual([]);
+  });
+
+  it('asks nothing while the switch is off', async () => {
+    const w = await matrixWorld({ door: 'portal', role: 'Partner', on: false });
+    await w.must(await w.pay(w.key, [], '400.00'), 201);
+    expect((await w.must(await ask(w), 200)).items).toEqual([]);
+  });
+});

@@ -14,7 +14,7 @@ import { accountSummaries, resolvePaymentAccount } from '../payment-accounts/com
 import { applyRequestKey, idempotent, paymentRequestKey } from '../idempotency.js';
 import { writeRefusal } from '../auth/writability.js';
 import { assertNoInvoiceDocument } from '../payments/document-guard.js';
-import { isOwnCapture, isOwnProfile, mayCorrectMoney, pastMoneyDate } from '../income/compose.js';
+import { isOwnCapture, isOwnProfile, mayCorrectMoney, isWorkableCharge, mayRecordReceived, pastMoneyDate, roleDecidesMoney, type FirmMoney } from '../income/compose.js';
 import { notOwner } from '../personal-profile.js';
 import { formatMoney, type Currency } from '../money.js';
 import { checkCredit, splitCredit } from '../payments/credit.js';
@@ -191,7 +191,7 @@ async function restoreWriteOffs(store: LedgerStore, c: Context<AppEnv>, reopened
 async function recordSettle(
   store: LedgerStore,
   c: Context<AppEnv>,
-  input: { customerId: string; projectId: string | null; currency: Currency; receivedOn: string; method: PaymentMethod; captureSource: string | null; allocations: Array<{ receivableId: string; amountMinor: bigint }>; clientRequestKey: string | null; paymentAccountId: string | null; cheque: NewCheque | null; withholding?: Withholding | null },
+  input: { customerId: string; projectId: string | null; currency: Currency; receivedOn: string; method: PaymentMethod; captureSource: string | null; allocations: Array<{ receivableId: string; amountMinor: bigint }>; clientRequestKey: string | null; paymentAccountId: string | null; cheque: NewCheque | null; withholding?: Withholding | null; notes?: string | undefined },
   auditMetadata: { receivableId: string } | { receivableIds: string[]; entries: number },
 ): Promise<{ payment: PaymentRecord; allocations: AllocationRecord[]; receivables: ReceivableRecord[] }> {
   const { organization, user } = sessionAuth(c);
@@ -211,7 +211,7 @@ async function recordSettle(
         method: input.method,
         reference: null,
         receiptNumber: null,
-        notes: null,
+        notes: input.notes?.trim() || null,
         replacesPaymentId: null,
         requestId,
         createdByUserId: user.id,
@@ -257,13 +257,13 @@ async function auditSettled(store: LedgerStore, c: Context<AppEnv>, paymentId: s
   }
 }
 
-/** The receivables named, in that order; 404 unless each is an Owed a person recorded (origin ADJUSTMENT) of this client. */
-async function recordedOwedOf(store: LedgerStore, organizationId: string, customerId: string, ids: readonly string[]): Promise<ReceivableRecord[]> {
+/** The receivables named, in that order; 404 unless each is a charge of this client a person may pay here (`isWorkableCharge`). */
+async function recordedOwedOf(store: LedgerStore, auth: FirmMoney, organizationId: string, customerId: string, ids: readonly string[]): Promise<ReceivableRecord[]> {
   const found = new Map((await store.receivables.getByIds(organizationId, ids)).map((r) => [r.id, r]));
   return ids.map((id) => {
     const r = found.get(id);
-    // A missing one, Malafat's, a tax invoice's (paid by its receipt, ADR-280.4) or another client's: 404, nothing written.
-    if (!r || r.deletedAt || r.origin !== 'ADJUSTMENT' || r.customerId !== customerId) throw new ApiError('NOT_FOUND', 'No such receivable', { receivableId: id });
+    // A missing one, one Malafat still works itself, a tax invoice's (paid by its receipt, ADR-280.4) or another client's: 404, nothing written.
+    if (!r || r.deletedAt || !isWorkableCharge(auth, r) || r.customerId !== customerId) throw new ApiError('NOT_FOUND', 'No such receivable', { receivableId: id });
     return r;
   });
 }
@@ -283,14 +283,16 @@ export async function applyReceived(
   paymentId: string,
   body: { allocations: Array<{ receivableId: string; amount: string }>; paymentAccountId?: string | null | undefined },
 ): Promise<{ payment: ReturnType<typeof serializePayment>; receivables: ReceivableRecord[]; documented: boolean; inShares: boolean; earlier: boolean }> {
-  const { organization, user, membershipRole, writerOfRecord } = sessionAuth(c);
+  const auth = sessionAuth(c);
+  const { organization, user } = auth;
   const now = c.get('now')();
   const today = todayFor(organization, now);
   const notFound = () => new ApiError('NOT_FOUND', 'No such payment');
-  // Malafat keeps its own preview and allocate flow for its firms' money.
-  if (writerOfRecord === 'MALAFAT' || !isOwnProfile(organization, user.id, membershipRole)) throw notFound();
+  // While Malafat owns its firm's money it keeps its own preview and allocate flow. MUT-2786: once MTB3A owns it, whoever
+  // records payments applies them, whichever app recorded the payment.
+  if (!mayRecordReceived(auth)) throw notFound();
   const payment = await store.payments.getById(organization.id, paymentId);
-  if (!payment || !isOwnCapture(payment, user.id)) throw notFound();
+  if (!payment || (roleDecidesMoney(auth) ? payment.status !== 'POSTED' : !isOwnCapture(payment, user.id))) throw notFound();
   const currency = payment.currency as Currency;
   // The payment as it reads now, and whether it is a lump sum (ADR-372: its documents are one per entry).
   const view = async (current: PaymentRecord, receivables: readonly ReceivableRecord[]) => {
@@ -312,7 +314,7 @@ export async function applyReceived(
 
   if (!payment.customerId) throw validationError('CUSTOMER_REQUIRED', 'Link this payment to a client first (PUT /v1/payments/{id}/client)', { paymentId: payment.id });
   const ids = body.allocations.map((a) => a.receivableId);
-  const found = await recordedOwedOf(store, organization.id, payment.customerId, ids);
+  const found = await recordedOwedOf(store, auth, organization.id, payment.customerId, ids);
   const allocations = body.allocations.map((a, i) => ({ receivableId: a.receivableId, amountMinor: parseAmount(a.amount, currency, `allocations[${i}].amount`) }));
   const unallocated = payment.amountMinor - payment.allocatedMinor;
   const requested = allocations.reduce((sum, a) => sum + a.amountMinor, 0n);
@@ -404,7 +406,7 @@ export async function settleOwedBatch(
     return { payment: await view(earlier, allocations, receivables), receivables: allocations.flatMap((a) => byId.get(a.receivableId) ?? []), earlier: true };
   }
 
-  const found = await recordedOwedOf(store, organization.id, body.customerId, ids);
+  const found = await recordedOwedOf(store, sessionAuth(c), organization.id, body.customerId, ids);
   const allocations = body.allocations.map((a, i) => ({ receivableId: a.receivableId, amountMinor: parseAmount(a.amount, currency, `allocations[${i}].amount`) }));
   const amountMinor = allocations.reduce((sum, a) => sum + a.amountMinor, 0n);
   // MUT-1662: an entry that is written off takes back what its allocation pays, before the allocations are checked.
@@ -423,7 +425,7 @@ export async function settleOwedBatch(
   const created = await recordSettle(
     store,
     c,
-    { customerId: body.customerId, projectId: matters.size === 1 ? (only ?? null) : null, currency, receivedOn: paidAt, method, captureSource: body.captureSource ?? null, allocations: checked.value.allocations, clientRequestKey, paymentAccountId, cheque },
+    { customerId: body.customerId, projectId: matters.size === 1 ? (only ?? null) : null, currency, receivedOn: paidAt, method, captureSource: body.captureSource ?? null, allocations: checked.value.allocations, clientRequestKey, paymentAccountId, cheque, notes: body.notes },
     { receivableIds: ids, entries: ids.length },
   );
   return { payment: await view(created.payment, created.allocations, created.receivables), receivables: created.receivables, earlier: false };
@@ -497,7 +499,7 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     async (c) => {
       const { organization } = sessionAuth(c);
       const q = c.req.valid('query');
-      const rows = (await store.receivables.listWrittenOff(organization.id)).filter((r) => r.origin === 'ADJUSTMENT' || r.origin === 'ISSUED_DOCUMENT');
+      const rows = await store.receivables.listWrittenOff(organization.id);
       const cursor = q.cursor ? decodeDateCursor(q.cursor) : null;
       const dateOf = (r: ReceivableRecord) => r.writtenOffOn ?? '';
       const after = cursor ? rows.filter((r) => dateOf(r) < cursor.occurredOn || (dateOf(r) === cursor.occurredOn && r.id < cursor.id)) : rows;
@@ -570,10 +572,11 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const actor = actorOf(c);
       // MUT-453 (D1, owner-only, qa-reconcile): as reverse; checked before any lookup.
       if (actor.actorType === 'USER') {
-        const { user, membershipRole, writerOfRecord } = sessionAuth(c);
+        const auth = sessionAuth(c);
+        const { user, membershipRole, writerOfRecord } = auth;
         // MUT-712: on a Malafat firm the role decides (Owed is a Partner's); elsewhere the owner rule.
-        if (writerOfRecord === 'MALAFAT') {
-          if (!mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'owed')) throw writeRefusal('payments', writerOfRecord, membershipRole);
+        if (roleDecidesMoney(auth)) {
+          if (!mayCorrectMoney(organization, user.id, membershipRole, auth, 'owed')) throw writerOfRecord === 'MALAFAT' ? writeRefusal('payments', writerOfRecord, membershipRole) : notOwner();
         } else if (!isOwnProfile(organization, user.id, membershipRole)) throw notOwner();
       }
       const body = c.req.valid('json');
@@ -581,8 +584,8 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const today = todayFor(organization, now);
       const receivable = await store.receivables.getById(organization.id, c.req.valid('param').receivableId);
       // MUT-453 (review D5): a person credits only what a person recorded; a disconnected Malafat firm's installments and
-      // retainer charges stay Malafat's (the same rule settle keeps below).
-      if (!receivable || (actor.actorType === 'USER' && receivable.origin !== 'ADJUSTMENT')) throw new ApiError('NOT_FOUND', 'No such receivable');
+      // retainer charges stay Malafat's (the same rule settle keeps below). MUT-2684: a Partner credits them once MTB3A owns the money.
+      if (!receivable || (actor.actorType === 'USER' && !isWorkableCharge(sessionAuth(c), receivable))) throw new ApiError('NOT_FOUND', 'No such receivable');
       // MUT-712: a person's credit never touches an Owed an invoice stands on; the partner's credit note is the way.
       if (actor.actorType === 'USER') await assertNoInvoiceDocument(store, organization.id, receivable.id);
       const currency = receivable.currency as Currency;
@@ -637,17 +640,18 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   // ---- MUT-1662: won't be paid ----
   /** The credit rule's gate (the owner's, or a Malafat firm's role), checked before any lookup. */
   function assertMayWriteOff(c: Context<AppEnv>): void {
-    const { organization, user, membershipRole, writerOfRecord } = sessionAuth(c);
-    if (writerOfRecord === 'MALAFAT') {
-      if (!mayCorrectMoney(organization, user.id, membershipRole, writerOfRecord, 'owed')) throw writeRefusal('payments', writerOfRecord, membershipRole);
+    const auth = sessionAuth(c);
+    const { organization, user, membershipRole, writerOfRecord } = auth;
+    if (roleDecidesMoney(auth)) {
+      if (!mayCorrectMoney(organization, user.id, membershipRole, auth, 'owed')) throw writerOfRecord === 'MALAFAT' ? writeRefusal('payments', writerOfRecord, membershipRole) : notOwner();
     } else if (!isOwnProfile(organization, user.id, membershipRole)) throw notOwner();
   }
 
-  /** A person writes off only an Owed a person recorded or an issued document made; an installment or retainer charge stays Malafat's. */
+  /** A person writes off only an Owed a person recorded or an issued document made; an installment or retainer charge only once MTB3A owns the firm's money (MUT-2787). */
   async function writableOwed(c: Context<AppEnv>, receivableId: string): Promise<ReceivableRecord> {
     const { organization } = sessionAuth(c);
     const receivable = await store.receivables.getById(organization.id, receivableId);
-    if (!receivable || (receivable.origin !== 'ADJUSTMENT' && receivable.origin !== 'ISSUED_DOCUMENT')) throw new ApiError('NOT_FOUND', 'No such receivable');
+    if (!receivable || (!isWorkableCharge(sessionAuth(c), receivable) && receivable.origin !== 'ISSUED_DOCUMENT')) throw new ApiError('NOT_FOUND', 'No such receivable');
     return receivable;
   }
 
@@ -658,7 +662,7 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Receivables'],
       summary: 'Write off the unpaid rest of an owed item: it will not be paid (MUT-1662)',
       description:
-        'The unpaid rest (gross − paid − credited) is written off on `date` (default today, never after it) with an optional reason. The item leaves Owed, overdue and the reminders, and joins the Written off view; it counts as no money received. Whatever was already paid stays paid. A tax invoice already issued for it is not touched: no credit note is made, and `taxInvoice` names it so the client can flag it for the accountant. 409 NOTHING_OUTSTANDING when nothing is left to write off. Session only, on a profile the person owns (or a Malafat firm by role). Since 1.413.0-mut1662.',
+        'The unpaid rest (gross − paid − credited) is written off on `date` (default today, never after it) with an optional reason. The item leaves Owed, overdue and the reminders, and joins the Written off view; it counts as no money received. Whatever was already paid stays paid. A tax invoice already issued for it is not touched: no credit note is made, and `taxInvoice` names it so the client can flag it for the accountant. Since 1.667.0-mut2560, on a firm connected to Malafat whose money MTB3A owns, this also covers what Malafat recorded, by the person’s role (ADR-815). 409 NOTHING_OUTSTANDING when nothing is left to write off. Session only, on a profile the person owns (or a Malafat firm by role). Since 1.413.0-mut1662.',
       security: [{ session: [] }, { deviceSession: [] }, { delegated: [] }],
       middleware: [requireScope('payments:write'), idempotent(store, 'receivables.write-off')] as const,
       request: { params: ReceivableIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(WriteOffRequestSchema) },
@@ -721,7 +725,7 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Receivables'],
       summary: 'Settle a receivable directly, with one payment and one allocation',
       description:
-        'For a session\'s own captures, not Malafat\'s multi-receivable allocation UI: amount defaults to the full outstanding amount; paidAt defaults to today and may not be later than today and not more than ten years before it (MUT-227), matching the rule ADR-038 ports to the server for this new surface — paidAt is never set directly, it comes from the payment this creates. Only an entry captured through POST /v1/income (origin ADJUSTMENT) can be settled here; any other receivable answers 404. An Owed an issued tax invoice owns is paid by issuing a receipt (POST /v1/receivables/{id}/settle-and-issue, MUT-661). An entry dated after today (MUT-392) may be settled: from that payment it counts in every figure (D2, counts once money moves). MUT-709: a retry with the same Idempotency-Key after a 5xx answers with the payment the earlier attempt recorded, never a second one.',
+        'For a session\'s own captures, not Malafat\'s multi-receivable allocation UI: amount defaults to the full outstanding amount; paidAt defaults to today and may not be later than today and not more than ten years before it (MUT-227), matching the rule ADR-038 ports to the server for this new surface — paidAt is never set directly, it comes from the payment this creates. Only an entry captured through POST /v1/income (origin ADJUSTMENT) can be settled here; any other receivable answers 404. An Owed an issued tax invoice owns is paid by issuing a receipt (POST /v1/receivables/{id}/settle-and-issue, MUT-661). An entry dated after today (MUT-392) may be settled: from that payment it counts in every figure (D2, counts once money moves). MUT-709: a retry with the same Idempotency-Key after a 5xx answers with the payment the earlier attempt recorded, never a second one. Since 1.667.0-mut2560, on a firm connected to Malafat whose money MTB3A owns, this also covers what Malafat recorded, by the person’s role (ADR-815).',
       security: [{ session: [] }, { deviceSession: [] }, { delegated: [] }],
       middleware: [requireScope('payments:write'), idempotent(store, 'receivables.settle')] as const,
       request: { params: ReceivableIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(SettleReceivableRequestSchema) },
@@ -734,8 +738,8 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // Only ever an app-captured "Owed" (origin ADJUSTMENT). An INSTALLMENT or RETAINER_CHARGE belongs to
       // Malafat's allocation engine, and a disconnected integration would otherwise hand this session
       // payments:write over that whole historical ledger. 404, not 403 — same non-leaking discipline as
-      // DELETE /v1/income/{id} (routes/income.ts).
-      if (!receivable || receivable.origin !== 'ADJUSTMENT') throw new ApiError('NOT_FOUND', 'No such receivable');
+      // DELETE /v1/income/{id} (routes/income.ts). MUT-2786: on a connected firm whose money MTB3A owns they are paid here too.
+      if (!receivable || !isWorkableCharge(sessionAuth(c), receivable)) throw new ApiError('NOT_FOUND', 'No such receivable');
       const { payment, receivable: settled } = await settleOwed(store, c, receivable, body);
       // MUT-1957: this route never issues, so the document is offered, or the place it waits is named.
       const next = await nextStepFor(store, c, { paymentId: payment.id, customerId: receivable.customerId, attempt: { status: 'none' }, ...(body.offerAfterSaving === false ? { offerAfterSaving: false } : {}) });

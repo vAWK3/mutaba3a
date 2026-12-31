@@ -1037,6 +1037,7 @@ const SESSION_OPERATIONS = [
   'PUT /v1/receipt-email/enabled',
   'GET /v1/payments',
   'GET /v1/payments/{paymentId}',
+  'GET /v1/payments/lookalikes',
   'GET /v1/projects',
   'GET /v1/projects/{projectId}',
   // MUT-2612: Malafat's matters with their money.
