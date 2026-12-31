@@ -1,3 +1,4 @@
+- 2026-12-31 · QA spec only: `portal.invoicing.setup-identity-from-profile` waits for the invoicing details to be saved (MUT-2791 saves contacts first). Lands after the release.
 ## 2026-12-31 - Outdated QA flows brought up to what is live; the sign-out count flow no longer races
 - QA only. 8 flows follow the named change: one Income and Expenses list (ADR-763), the Projects tab (ADR-475), You cannot be hidden (ADR-775). Four documents flows stay failing: sorting, previous/next, the empty drawing and "How to issue" are not on the new Income list, live too.
 - `qa/support/you.ts`: openYou no longer reloads a settings list still drawing, which sent the page's counts after the sign-out click.
