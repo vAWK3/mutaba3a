@@ -109,6 +109,7 @@ const requestShape = {
   sentAt: z.string().nullable(),
   remindedAt: z.string().nullable(),
   linkExpiresAt: z.string().nullable(),
+  linkExpired: z.boolean().openapi({ description: 'The request is open and its link has ended, so the client can’t open it. False again once a renewed link is read. Since 1.673.0-mut2694.' }),
   declineReason: z.string().nullable(),
   declineNote: z.string().nullable(),
 };
@@ -242,7 +243,7 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
   // ---- What a request looks like ----
 
   const latestOf = (a: string | null, b: string | null) => (a && b ? (Date.parse(a) > Date.parse(b) ? a : b) : (a ?? b));
-  const head = (row: DocumentRequestRecord, today: string) => ({
+  const head = (row: DocumentRequestRecord, today: string, at: Date) => ({
     id: row.id,
     status: row.status as Exclude<DocumentRequestRecord['status'], 'SENDING'>,
     overdue: isOpen(row.status) && row.dueOn !== null && row.dueOn < today,
@@ -254,6 +255,7 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
     sentAt: row.snapshot.sentAt,
     remindedAt: latestOf(row.snapshot.remindedAt, row.snapshot.appRemindedAt),
     linkExpiresAt: row.snapshot.linkExpiresAt,
+    linkExpired: isOpen(row.status) && row.snapshot.linkExpiresAt !== null && Date.parse(row.snapshot.linkExpiresAt) <= at.getTime(),
     declineReason: row.snapshot.declineReason,
     declineNote: row.snapshot.declineNote,
   });
@@ -288,10 +290,20 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
         paper: kind ? { kind, current: current ? { id: current.id, savedAt: current.createdAt.toISOString() } : null, added: current !== null && held?.file.paperId === current.id } : null,
       };
     });
-    return { ...head(row, todayFor(office, now())), documents, canWrite: actor.canWrite, fresh };
+    return { ...head(row, todayFor(office, now()), now()), documents, canWrite: actor.canWrite, fresh };
   }
 
   // ---- Reading ----
+
+  /** MUT-2694: what a look leaves behind. Never in the way of the answer: without the mark it only stays in Waiting for you. */
+  const mark = (documentRequestId: string, write: Promise<void>) =>
+    write.catch((err: unknown) => deps().logger.warn({ err, event: 'document_request_look_not_kept', documentRequestId }, 'document request: that it was opened was not kept'));
+  const fileOpened = async (file: Held['file']) => {
+    if (file.firstOpenedAt === null) await mark(file.requestId, deps().store.documentRequests.markFileOpened({ organizationId: file.organizationId, fileId: file.id, at: deps().now() }));
+  };
+  const declineSeen = async (row: DocumentRequestRecord) => {
+    if (row.status === 'DECLINED' && row.declineSeenAt === null) await mark(row.id, deps().store.documentRequests.markDeclineSeen({ organizationId: row.organizationId, askingOrganizationId: row.askingOrganizationId, id: row.id, at: deps().now() }));
+  };
 
   app.openapi(
     createRoute({
@@ -335,7 +347,7 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
       const office = (await store.organizations.getById(actor.officeId)) ?? actor.organization;
       const today = todayFor(office, now());
       const rows = await store.documentRequests.listFor(actor.organization.id, actor.officeId, LIST_LIMIT);
-      return c.json({ requests: rows.map((row) => ({ ...head(row, today), documents: row.snapshot.items.map((item) => ({ id: item.id, kind: item.kind, tooLate: isTooLate(item), documentType: item.documentType, name: item.name, status: item.status })) })) }, 200);
+      return c.json({ requests: rows.map((row) => ({ ...head(row, today, now()), documents: row.snapshot.items.map((item) => ({ id: item.id, kind: item.kind, tooLate: isTooLate(item), documentType: item.documentType, name: item.name, status: item.status })) })) }, 200);
     },
   );
 
@@ -413,7 +425,8 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
       const { profileId, requestId } = c.req.valid('param');
       const actor = await door(c, profileId, 'read');
       const { request, fresh } = await requests().opened(await rowOf(actor, requestId));
-      return c.json(await view(c, actor, request, fresh), 200);
+      const [seen] = await Promise.all([view(c, actor, request, fresh), declineSeen(request)]);
+      return c.json(seen, 200);
     },
   );
 
@@ -437,7 +450,7 @@ export function documentRequestRoutes(options: DocumentRequestRouteOptions): Ope
       if (!held || !storage) throw notFound();
       if (!held.attachment) throw new ApiError('CONFLICT', 'The file is not ready yet', { reason: 'FILE_NOT_READY' });
       const signed = await signedFile(storage, held.attachment, now());
-      await audit(c, actor, 'document_opened', row.id);
+      await Promise.all([audit(c, actor, 'document_opened', row.id), fileOpened(held.file)]);
       c.header('Cache-Control', 'no-store');
       return c.json(signed, 200);
     },

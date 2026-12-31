@@ -1,3 +1,15 @@
+## 2026-12-31 - The accountant who asked hears once that a request is answered, server and portal (MUT-2696, ADR-817)
+- Why: nobody heard that a client had sent everything, or had declined.
+- Changed: push and bell kind `document_request_answered`, once in a request's life, to the person who asked while they may open it: the client's name, and that the documents arrived or the request was declined. The bell row (`answer`, target `client_document_request`) goes to the portal, where it opens the request on the client's page, and to an app that sends `X-Mutaba3a-Notices: answered`. Moments catalog 1.25.0, analytics contract 2.310.0 (the phone's copies follow in its ticket). API 1.673.0-mut2694.
+- Order: migration `20261231211000_mut2696_notification_kind` (the bell's kind column takes 40 characters; the new kind has 25), then the API. No flag: it follows Makhzan, the push service and the moments' own switches.
+- Files: server/prisma; server/src/{document-requests/{office-news,records,service}.ts,notifications,push,moments,routes/{notifications,me}.ts,app.ts}; docs/analytics/events.json; tests.
+
+## 2026-12-31 - Waiting for you says a client's documents arrived, and a request says its link ended, server and portal (MUT-2694, ADR-817)
+- Why: an accountant had to open each client to learn whether what they asked for had come.
+- Changed: `GET /v1/clients/waiting` has `document_request` for apps: one row per request with documents nobody of the office opened, declined, or whose email did not arrive. `document_request_files.firstOpenedAt` and `document_requests.declineSeenAt` (migration `20261231210000_mut2694_request_waiting`, additive; what came before counts as seen). A request of the office carries `linkExpired` (API 1.673.0-mut2694).
+- Order: the migration, then the API. No flag: it follows Makhzan being connected. The portal's row opens the request on the client's page (`view=documents&docRequest=`).
+- Files: server/prisma; server/src/{document-requests/{records,office-side}.ts,repositories/*document-requests.ts,routes/{document-requests,waiting}.ts,waiting/desk-sources.ts,auth/store-guard.ts,app.ts}; tests.
+
 ## 2026-12-31 - Tax withheld at source on a payment already recorded: server (MUT-2763, API 1.669.0)
 - Why: a payment recorded at what reached the bank could not be told afterwards that part of it was withheld.
 - Changed (API, additive): `withholding` on correct and its preview; left out it stays, null removes it, and an amount it no longer fits in is refused. New `PUT /v1/payments/{paymentId}/withholding` for a person, on a payment they may reverse: the whole amount and the withheld part, on the same entries. A payment with an issued receipt is refused (HAS_DOCUMENT).

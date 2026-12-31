@@ -4,6 +4,7 @@ import { readableBooksOf } from '../accountant-messages/recipients.js';
 import { clientBooksOf } from '../accountants/grants.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { ACCOUNTANT_PLAN_OFF, clientCapOf, resolveAccountantPlan, type AccountantPlanConfig } from '../billing/accountant-plan.js';
+import type { OfficeRequestsReader } from '../document-requests/office-side.js';
 import { ApiError } from '../errors.js';
 import { featureOn } from '../feature-grants.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
@@ -93,6 +94,8 @@ export interface WaitingRouteOptions {
   vatPeriods: boolean;
   /** A Tax Authority connection is configured. */
   taxAuthority: boolean;
+  /** MUT-2694: the office's document requests, beneath the guard; null without Makhzan. */
+  officeRequests?: OfficeRequestsReader | null;
 }
 
 export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv> {
@@ -176,7 +179,7 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
       path: '/v1/clients/waiting',
       tags: ['Waiting for you'],
       summary: 'Everything waiting for you across your client books (MUT-2542)',
-      description: `For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its \`client\`. Empty for a person with neither. MUT-2575 (since 1.644.0-mut2576): \`payroll_hours\`, one row per client and month of hours an HR app filed, while an employee in it has no payslip or one older than the hours; \`opens\` is \`PAYROLL_MONTH\` with the month (YYYY-MM) as \`id\`, \`count\` the employees. Left out for anyone who may not read those hours. 404 while accountant access is off. \`Cache-Control: private, no-store\`. ${SINCE}`,
+      description: `For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its \`client\`. Empty for a person with neither. MUT-2575 (since 1.644.0-mut2576): \`payroll_hours\`, one row per client and month of hours an HR app filed, while an employee in it has no payslip or one older than the hours; \`opens\` is \`PAYROLL_MONTH\` with the month (YYYY-MM) as \`id\`, \`count\` the employees. Left out for anyone who may not read those hours. MUT-2694 (since 1.673.0-mut2694): \`document_request\`, one row per request of the office that needs it; \`opens\` is \`DOCUMENT_REQUEST\` with the request’s id, \`params.reason\` is \`TO_REVIEW\` (\`count\` documents came that nobody of the office opened, added or sent back), \`DECLINED\` (nobody opened the request since) or \`NOT_DELIVERED\` (the last email did not arrive). 404 while accountant access is off. \`Cache-Control: private, no-store\`. ${SINCE}`,
       security: [{ session: [] }, { deviceSession: [] }],
       responses: { 200: { description: 'What waits', content: { 'application/json': { schema: WaitingSchema } } }, 404: errorResponse('Accountant access is off on this server') },
     }),
@@ -210,6 +213,7 @@ export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv>
           conversationBooks,
           payrollClients,
           hoursDesk: c.get('payrollHoursDesk'),
+          officeRequests: options.officeRequests ?? null,
           vatViews: () => (views ??= store.vatPeriods.viewsOf(ids)),
           on: {
             conversations,

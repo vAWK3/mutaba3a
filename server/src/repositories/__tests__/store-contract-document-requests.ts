@@ -44,7 +44,7 @@ export function describeDocumentRequestsContract(name: string, makeStore: () => 
       const [client, office] = [await profile(store), await profile(store)];
       const input = { id: randomUUID(), organizationId: client, askingOrganizationId: office, byEmail: false, dueOn: null, createdByUserId: randomUUID(), createdAt: at(1) };
       const row = await store.documentRequests.start(input);
-      expect(row).toEqual({ ...input, makhzanId: null, status: 'SENDING', version: 0, mailFailed: false, snapshot: EMPTY_SNAPSHOT, readAt: null });
+      expect(row).toEqual({ ...input, makhzanId: null, status: 'SENDING', version: 0, mailFailed: false, snapshot: EMPTY_SNAPSHOT, readAt: null, declineSeenAt: null });
       expect(await store.documentRequests.start(input)).toEqual(row);
       expect(await store.documentRequests.start({ ...input, askingOrganizationId: randomUUID() })).toBeNull();
       expect(await store.documentRequests.listFor(client, office, 10)).toEqual([]);
@@ -110,6 +110,22 @@ export function describeDocumentRequestsContract(name: string, makeStore: () => 
       expect(await remind(at(300_000))).toBeNull();
     });
 
+    it('MUT-2696: its first end is news to the office once, also for two readings at once', async () => {
+      const store = await makeStore();
+      const at = hour();
+      const r = await request(store, at);
+      const read = (status: RequestReading['status'], version: number) => store.documentRequests.applyReading({ id: r.id, askingOrganizationId: r.office, reading: reading(r.makhzanId, version, r.items, { status }), at: at(version) });
+      expect((await read('IN_PROGRESS', 20))!.officeNews).toBeNull();
+      expect((await Promise.all([read('COMPLETED', 21), read('COMPLETED', 21)])).map((k) => k!.officeNews).filter(Boolean)).toEqual(['ARRIVED']);
+      expect((await read('IN_PROGRESS', 22))!.officeNews).toBeNull();
+      expect((await read('COMPLETED', 23))!.officeNews).toBeNull();
+      const last = (await read('DECLINED', 24))!;
+      expect([last.officeNews, last.request.snapshot.officeTold]).toEqual([null, { what: 'ARRIVED', at: at(21).toISOString() }]);
+      const other = await request(store, at);
+      const kept = await store.documentRequests.applyReading({ id: other.id, askingOrganizationId: other.office, reading: reading(other.makhzanId, 20, other.items, { status: 'DECLINED' }), at: at(20) });
+      expect(kept!.officeNews).toBe('DECLINED');
+    });
+
     it('lists for the client by office: open ones, and those closed lately (MUT-2687)', async () => {
       const store = await makeStore();
       const at = hour();
@@ -146,6 +162,80 @@ export function describeDocumentRequestsContract(name: string, makeStore: () => 
       await apply(4, [{ ...sent, submission: 2 }, waiting]);
       expect(await files()).toEqual([[sent.id, 1, 'GONE', null], [sent.id, 2, 'WANTED', null]]);
       expect(await store.documentRequests.filesOf(r.office, r.id)).toEqual([]);
+    });
+
+    it('waits for the office from the file until it is opened, sent back or added, once for the whole office (MUT-2694)', async () => {
+      const store = await makeStore();
+      const at = hour();
+      const [a, b] = [item({ status: 'SUBMITTED', submission: 1 }), item({ status: 'SUBMITTED', submission: 1 })];
+      const r = await request(store, at, { items: [a, b] });
+      const mine = [{ organizationId: r.client, askingOrganizationId: r.office }];
+      const waits = async () => (await store.documentRequests.waitingForOffice(mine, 10)).map((x) => [x.request.id, x.toReview, x.toReviewSince]);
+      const apply = (version: number, items: RequestItem[], over: Partial<RequestReading> = {}) => store.documentRequests.applyReading({ id: r.id, askingOrganizationId: r.office, reading: reading(r.makhzanId, version, items, over), at: at(version) });
+      const store1 = async (when: Date) => {
+        const { file } = (await takeFile(store, when, r.id))!;
+        await store.documentRequests.storeFile({ id: file.id, tries: file.tries, filename: 'document.pdf', mimeType: 'application/pdf', sizeBytes: 9, storageKey: `org/${r.client}/document-requests/${file.id}`, generation: null, at: when });
+        return file;
+      };
+      // Heard of, and not here yet.
+      expect(await waits()).toEqual([]);
+      const [one, two] = [await store1(at(1)), await store1(at(1))];
+      expect(await waits()).toEqual([[r.id, 2, at(0)]]);
+      expect(await store.documentRequests.waitingForOffice([], 10)).toEqual([]);
+      expect(await store.documentRequests.waitingForOffice([{ organizationId: r.office, askingOrganizationId: r.client }, { organizationId: r.client, askingOrganizationId: r.client }], 10)).toEqual([]);
+      const opened = async (id: string) => (await store.documentRequests.filesOf(r.client, r.id)).find((f) => f.file.id === id)!.file.firstOpenedAt;
+      await store.documentRequests.markFileOpened({ organizationId: r.office, fileId: one.id, at: at(2) });
+      expect(await opened(one.id)).toBeNull();
+      await store.documentRequests.markFileOpened({ organizationId: r.client, fileId: one.id, at: at(3) });
+      await store.documentRequests.markFileOpened({ organizationId: r.client, fileId: one.id, at: at(4) });
+      expect(await opened(one.id)).toEqual(at(3));
+      expect(await waits()).toEqual([[r.id, 1, at(0)]]);
+      // The other is sent back without being opened; sent again, it is a new one to review.
+      const [first, second] = one.itemId === a.id ? [a, b] : [b, a];
+      await apply(5, [first, { ...second, status: 'REJECTED' }]);
+      expect(await waits()).toEqual([]);
+      await apply(6, [first, { ...second, submission: 2 }]);
+      expect(await waits()).toEqual([]);
+      const again = await store1(at(7));
+      expect(again.id).not.toBe(two.id);
+      expect(await waits()).toEqual([[r.id, 1, at(6)]]);
+      const copy = randomUUID();
+      const added = await store.documentRequests.addToPapers({ paperId: randomUUID(), organizationId: r.client, kind: 'owner_id', expectedPaperId: null, requestFileId: again.id, file: { id: copy, filename: 'owner_id.pdf', mimeType: 'application/pdf', sizeBytes: 9, storageKey: `org/${r.client}/business-papers/${copy}`, generation: null }, userId: null, requestId: null, at: at(8) });
+      expect(added.kind).toBe('added');
+      expect(await waits()).toEqual([]);
+    });
+
+    it('waits for the office when it is declined, until it is seen or this office asks again, and while an email did not arrive (MUT-2694)', async () => {
+      const store = await makeStore();
+      const at = hour();
+      const [client, office, other] = [await profile(store), await profile(store, 'Office'), await profile(store, 'Other')];
+      const waits = async (by = office, limit = 10) => (await store.documentRequests.waitingForOffice([{ organizationId: client, askingOrganizationId: by }], limit)).map((x) => x.request.id);
+      const ask = (by: string, over: Partial<RequestReading>) => request(store, at, { client, office: by, reading: over });
+      const no = await ask(office, { status: 'DECLINED' });
+      const theirs = await ask(other, { status: 'DECLINED' });
+      expect([await waits(), await waits(other)]).toEqual([[no.id], [theirs.id]]);
+      await store.documentRequests.markDeclineSeen({ organizationId: client, askingOrganizationId: other, id: no.id, at: at(1) });
+      expect(await waits()).toEqual([no.id]);
+      await store.documentRequests.markDeclineSeen({ organizationId: client, askingOrganizationId: office, id: no.id, at: at(2) });
+      await store.documentRequests.markDeclineSeen({ organizationId: client, askingOrganizationId: office, id: no.id, at: at(3) });
+      expect(await waits()).toEqual([]);
+      expect((await store.documentRequests.get(client, office, no.id))!.declineSeenAt).toEqual(at(2));
+
+      const second = await ask(office, { status: 'DECLINED' });
+      expect(await waits()).toEqual([second.id]);
+      const asked = await ask(office, { status: 'PENDING', mailFailed: true });
+      expect(await waits()).toEqual([asked.id]);
+      expect(await waits(other)).toEqual([theirs.id]);
+      // An open one has no decline to see.
+      await store.documentRequests.markDeclineSeen({ organizationId: client, askingOrganizationId: office, id: asked.id, at: at(4) });
+      expect((await store.documentRequests.get(client, office, asked.id))!.declineSeenAt).toBeNull();
+      const apply = (version: number, over: Partial<RequestReading>) => store.documentRequests.applyReading({ id: asked.id, askingOrganizationId: office, reading: reading(asked.makhzanId, version, asked.items, over), at: at(version) });
+      await apply(5, { status: 'PENDING', mailFailed: false });
+      expect(await waits()).toEqual([]);
+      await apply(6, { status: 'PENDING', mailFailed: true });
+      expect(await waits()).toEqual([asked.id]);
+      await apply(7, { status: 'CANCELLED', mailFailed: true });
+      expect(await waits()).toEqual([]);
     });
 
     it('hands a file to one take at a time; only the take that holds it stores it, once', async () => {
