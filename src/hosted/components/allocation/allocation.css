@@ -1,25 +1,25 @@
 /* MUT-2799, MUT-2800: allocation numbers added after issuing, and the Copy / Certified copy menu. */
-.hp-alloc-list { list-style: none; margin: 0 0 var(--space-3, 0.75rem); padding: 0; display: grid; gap: var(--space-2, 0.5rem); }
-.hp-alloc-card { border: 1px solid var(--border); border-radius: var(--radius-md, 0.75rem); padding: var(--space-3, 0.75rem); display: grid; gap: var(--space-3, 0.75rem); }
-.hp-alloc-card-head { display: flex; align-items: center; gap: var(--space-3, 0.75rem); }
+.hp-alloc-list { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: grid; gap: var(--space-2); }
+.hp-alloc-card { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); display: grid; gap: var(--space-3); }
+.hp-alloc-card-head { display: flex; align-items: center; gap: var(--space-3); }
 .hp-alloc-doc { display: grid; justify-items: start; text-align: start; min-width: 0; margin: 0; flex: 1; }
-.hp-alloc-amount { font-variant-numeric: tabular-nums; }
-.hp-alloc-close { background: none; border: 0; padding: var(--space-2, 0.5rem); cursor: pointer; color: inherit; }
-.hp-alloc-form { display: grid; gap: var(--space-3, 0.75rem); }
-.hp-alloc-rows { margin: 0; border: 1px solid var(--border); border-radius: var(--radius-md, 0.75rem); padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem); }
-.hp-alloc-rows > div { display: flex; justify-content: space-between; gap: var(--space-3, 0.75rem); padding-block: var(--space-1, 0.25rem); }
-.hp-alloc-rows dd { margin: 0; font-variant-numeric: tabular-nums; }
+.hp-alloc-amount { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.hp-alloc-close { background: none; border: 0; padding: var(--space-2); cursor: pointer; color: inherit; }
+.hp-alloc-form { display: grid; gap: var(--space-3); }
+.hp-alloc-rows { margin: 0; border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); }
+.hp-alloc-rows > div { display: flex; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-1); }
+.hp-alloc-rows dd { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .hp-alloc-link { justify-content: center; text-decoration: none; }
 .hp-menu-anchor { position: relative; display: inline-flex; }
-.hp-copy-menu { position: absolute; inset-block-end: calc(100% + var(--space-2, 0.5rem)); inset-inline-end: 0; min-inline-size: 15rem; text-align: start; }
-.hp-copy-fact { margin: 0; padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem); font-size: 0.875rem; white-space: nowrap; }
+.hp-copy-menu { position: absolute; inset-block-end: calc(100% + var(--space-2)); inset-inline-end: 0; min-inline-size: 15rem; text-align: start; }
+.hp-copy-fact { margin: 0; padding: var(--space-2) var(--space-3); font-size: var(--text-label); white-space: nowrap; }
 .hp-alloc-list-table { list-style: none; margin: 0; padding: 0; }
-.hp-alloc-row { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) 8rem 9rem 9rem 7.5rem; align-items: center; gap: var(--space-3, 0.75rem); padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem); border-block-end: 1px solid var(--border); }
-.hp-alloc-row--head { font-size: 0.8125rem; }
+.hp-alloc-row { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) 8rem 9rem 9rem 7.5rem; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-block-end: 1px solid var(--border); }
+.hp-alloc-row--head { font-size: var(--text-label); }
 @media (max-width: 767px) {
   .hp-alloc-row { grid-template-columns: auto minmax(0, 1fr) auto; }
   .hp-alloc-row > .hp-alloc-wide, .hp-alloc-row--head { display: none; }
 }
-.hp-chevron-down { transform: rotate(90deg); vertical-align: middle; margin-inline-start: var(--space-1, 0.25rem); }
-.hp-alloc-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2, 0.5rem); }
+.hp-chevron-down { transform: rotate(90deg); vertical-align: middle; margin-inline-start: var(--space-1); }
+.hp-alloc-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .hp-empty svg { margin-inline: auto; }

@@ -120,6 +120,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/check/BooksCheck.tsx': { auto: 1 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
   'src/hosted/pages/check/BooksCheckPage.tsx': { auto: 1 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
   'src/hosted/pages/check/BooksCheckParts.tsx': { auto: 3 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
+  'src/hosted/pages/check/ComparePane.tsx': { auto: 3 }, // MUT-2819: a side's note and supplier, and the supplier after saving (D)
   'src/hosted/pages/check/PairCard.tsx': { auto: 3 }, // MUT-1365: the other profile's name and the vendor's name on a pair's sides
   'src/hosted/pages/check/ReviewMatch.tsx': { auto: 1 }, // MUT-1054: the vendor's name on the kept file's expense
   'src/hosted/pages/check/SamePaymentCard.tsx': { auto: 2, ltr: 1 }, // MUT-2560: the client's name on each side; a document's number
@@ -193,7 +194,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/ClientDetailsPage.tsx': { ltr: 1, auto: 1 }, // MUT-1412: the client number input and the notes (the read view's rows are IdentityFacts since MUT-1948)
   'src/hosted/pages/client-books/ClientDrawer.tsx': { ltr: 1, auto: 1 }, // MUT-1412: the drawer's numbers (B) and names (D)
   'src/hosted/pages/client-books/ClientNumbers.tsx': { ltr: 2 }, // MUT-1412: the ranges' bounds (B)
-  'src/hosted/pages/views/IssuedDocuments.tsx': { ltr: 2, auto: 4 }, // MUT-662: + the cancel reason (D). MUT-1589: the document page (layout B) repeats the client name (D), the cancel reason (D) and the allocation number (B) in its facts and rail
+  'src/hosted/pages/views/IssuedDocuments.tsx': { ltr: 3, auto: 4 }, // MUT-2799: + the number added after issuing (B). MUT-662: + the cancel reason (D). MUT-1589: the document page (layout B) repeats the client name (D), the cancel reason (D) and the allocation number (B) in its facts and rail
   'src/hosted/pages/statement-link/StatementLinkPage.tsx': { rtl: 1, ltr: 1 }, // MUT-665: the live statement reads in the link's language, whatever the portal's
   'src/hosted/pages/client-books/PartnerLinkBar.tsx': { ltr: 1 }, // MUT-583: the partner link reads left to right in any language
   'src/hosted/pages/client-books/PartnerTab.tsx': { auto: 1 }, // MUT-583: client names typed in any script
@@ -329,6 +330,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/RecordPaymentDrawer.tsx': { ltr: 1 },
   // MUT-1322: the withholding percent (digits).
   'src/hosted/components/WithholdingField.tsx': { ltr: 1 },
+  'src/hosted/components/allocation/AllocationNumberForm.tsx': { ltr: 2 }, // MUT-2799: the client's tax number and the allocation number, typed (B)
   // MUT-1025: the lump sum's amount field, and each row's amount (<bdi dir="ltr">).
   'src/hosted/components/SettleClientDrawer.tsx': { ltr: 2 },
   // MUT-453: Reduce amount owed's amount field, like Record payment's.
