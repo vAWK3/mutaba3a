@@ -74,4 +74,12 @@ describe('Books check', () => {
     expect(findings(pair, [on('r1', 'x1', [paid('111111')], 1200n), on('r2', 'x2', [paid('222222')], 1200n)])).toEqual([]);
     expect(findings(pair, [on('r1', 'x1', [], 1200n), on('r2', 'x2', [], 1200n)])).toHaveLength(1);
   });
+
+  it('does not raise a monthly subscription that prints one order number and a new invoice number each time', () => {
+    const order: DocumentNumber = { kind: 'ORDER', value: '55001', sure: true };
+    const monthly = two(4900n, 4900n);
+    const receipts = [on('r1', 'x1', [invoice('47820'), order], 4900n), on('r2', 'x2', [invoice('47911'), order], 4900n)];
+    expect(findings(monthly, receipts)).toEqual([]);
+    expect(findings(monthly.map((e) => ({ ...e, occurredOn: '2026-11-05' })), receipts)).toEqual([]);
+  });
 });

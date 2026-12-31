@@ -42,10 +42,15 @@ const keyed = (numbers: readonly DocumentNumber[]) =>
     return key ? [{ ...n, key }] : [];
   });
 
+/** An order or a payment can cover more than one document, so its number speaks after the document's own. */
+const namesDocument = (n: DocumentNumber) => n.kind !== 'ORDER' && n.kind !== 'PAYMENT';
+
 /**
- * What the numbers of two documents of one vendor say; the caller has checked the vendor. A shared number beats a
- * differing one: an invoice sent again under a new order number is still that invoice. Kinds never mix, so an invoice
- * and its receipt, numbered apart, stay unknown and fall to the amount and date.
+ * What the numbers of two documents of one vendor say; the caller has checked the vendor. The documents' own numbers
+ * (invoice, receipt, credit note) decide first, and a shared one beats a differing one: an invoice sent again under a new
+ * order number is still that invoice. Only when they say nothing do order and payment numbers decide, and there a
+ * differing one wins: a subscription prints one order number every month. Kinds never mix, so an invoice and its
+ * receipt, numbered apart, fall to the order or payment they name, else to the amount and date.
  */
 export function compareNumbers(a: readonly DocumentNumber[], b: readonly DocumentNumber[]): NumbersVerdict {
   const [mine, theirs] = [keyed(a), keyed(b)];
@@ -58,12 +63,20 @@ export function compareNumbers(a: readonly DocumentNumber[], b: readonly Documen
     own(theirs).flatMap((y) => {
       const equal = x.key === y.key;
       const unkinded = x.kind === 'DOCUMENT' || y.kind === 'DOCUMENT';
-      return (unkinded ? equal : x.kind === y.kind) ? [{ x, equal }] : [];
+      return (unkinded ? equal : x.kind === y.kind) ? [{ x, equal, ofDocument: namesDocument(x) && namesDocument(y) }] : [];
     }),
   );
-  const shared = pairs.find((p) => p.equal);
-  if (shared) return { says: 'same', on: printed(shared.x) };
-  return pairs.length > 0 ? { says: 'different', on: printed(pairs[0]!.x) } : UNKNOWN;
+  const documents = pairs.filter((p) => p.ofDocument);
+  if (documents.length > 0) {
+    const shared = documents.find((p) => p.equal);
+    return shared ? { says: 'same', on: printed(shared.x) } : { says: 'different', on: printed(documents[0]!.x) };
+  }
+  const differing = pairs.find((p) => !p.equal);
+  if (differing) return { says: 'different', on: printed(differing.x) };
+  // Own numbers of an unread kind that differ may be two of one kind: an order they share cannot make them one.
+  const [myOwn, theirOwn] = [own(mine).filter(namesDocument), own(theirs).filter(namesDocument)];
+  if (myOwn.length > 0 && theirOwn.length > 0 && [...myOwn, ...theirOwn].some((n) => n.kind === 'DOCUMENT')) return UNKNOWN;
+  return pairs[0] ? { says: 'same', on: printed(pairs[0].x) } : UNKNOWN;
 }
 
 function printed({ kind, value, sure, refersTo }: DocumentNumber): DocumentNumber {

@@ -39,4 +39,26 @@ describe('what two documents’ numbers say (MUT-2764)', () => {
     expect(compareNumbers([n('INVOICE', '7')], [n('INVOICE', '7')]).says).toBe('unknown');
     expect(compareNumbers([], [n('INVOICE', '47820')]).says).toBe('unknown');
   });
+
+  // A subscription prints one order or payment reference every month under a new invoice number.
+  it.each(['ORDER', 'PAYMENT'] as const)('differing invoice or receipt numbers are two documents, whatever %s number they share', (kind) => {
+    const standing = n(kind, '55001');
+    expect(compareNumbers([n('INVOICE', '47820'), standing], [n('INVOICE', '47911'), standing]).says).toBe('different');
+    expect(compareNumbers([standing, n('RECEIPT', '1200')], [standing, n('RECEIPT', '1201')]).says).toBe('different');
+  });
+
+  it('order and payment numbers decide only when the documents’ own numbers say nothing', () => {
+    expect(compareNumbers([n('PAYMENT', '880014')], [n('PAYMENT', '880014')]).says).toBe('same');
+    expect(compareNumbers([n('INVOICE', '47820'), n('ORDER', '9001')], [n('ORDER', '9001')]).says).toBe('same');
+    // An invoice and its receipt are of two kinds, so the order they both name speaks.
+    expect(compareNumbers([n('INVOICE', '47820'), n('ORDER', '9001')], [n('RECEIPT', '1200'), n('ORDER', '9001')]).says).toBe('same');
+  });
+
+  it('one standing order number beside two payment numbers is two payments', () => {
+    expect(compareNumbers([n('ORDER', '9001'), n('PAYMENT', '880014')], [n('ORDER', '9001'), n('PAYMENT', '880015')]).says).toBe('different');
+  });
+
+  it('a shared order number never overrides own numbers that differ and whose kind was not read', () => {
+    expect(compareNumbers([n('DOCUMENT', '47820'), n('ORDER', '9001')], [n('DOCUMENT', '47911'), n('ORDER', '9001')]).says).toBe('unknown');
+  });
 });
