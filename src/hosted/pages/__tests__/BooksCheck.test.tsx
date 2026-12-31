@@ -107,6 +107,37 @@ describe('the tab and the route', () => {
   });
 });
 
+describe('the open item over a new check (MUT-2818)', () => {
+  const again = (f: BooksCheckFinding) => ({ ...f, id: f.id.replace(/.{3}$/, (n) => String(Number(n) + 400)) });
+  const world = () => {
+    let findings = [exactMatch(1, 1, 1), exactMatch(2, 2, 2), possible];
+    const shown = portal(CHECK, {
+      latest: () => latest({ findings }),
+      routes: { 'POST /v1/books-check/runs': () => ok({ run }, 202) },
+    });
+    return { ...shown, answer: (next: BooksCheckFinding[]) => void (findings = next) };
+  };
+  const row = (name: RegExp) => screen.getByRole('button', { name, pressed: true });
+
+  it('stays on the picked item when every finding has a new id', async () => {
+    const { user, answer, api } = world();
+    await user.click(await screen.findByRole('button', { name: /Netlify.*Exact/ }));
+    answer([exactMatch(1, 1, 1), exactMatch(2, 2, 2), possible].map(again));
+    await user.click(screen.getByRole('button', { name: 'Check again' }));
+    await waitFor(() => expect(api.count('GET /v1/books-check/latest')).toBeGreaterThan(1));
+    await waitFor(() => expect(row(/Netlify.*Exact/)).toHaveAttribute('data-finding-id', again(exactMatch(2, 2, 2)).id));
+  });
+
+  it('moves to the next one when the picked item is solved', async () => {
+    const { user, answer } = world();
+    await user.click(await screen.findByRole('button', { name: /AWS.*Exact/ }));
+    answer([exactMatch(2, 2, 2), possible].map(again));
+    await user.click(screen.getByRole('button', { name: 'Check again' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /AWS.*Exact/ })).toBeNull());
+    expect(row(/Netlify.*Exact/)).toBeInTheDocument();
+  });
+});
+
 describe('the report (AC2)', () => {
   it('shows the run time, the chips, Fix all, the group and the needs-you row first', async () => {
     portal(CHECK);

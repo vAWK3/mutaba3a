@@ -1,3 +1,8 @@
+## 2026-12-31 - The web Books check stays on its item when a new check runs (MUT-2818, web part)
+- Why: every check gives each finding a new id and the pane remembered the open one by id, so after a real change it jumped to the first item.
+- Changed (portal only): the open finding is followed by its rule and records (a subject for one with none), by the phone's rules; a solved one gives way to the next still open. No contract change.
+- Files: src/hosted/data/booksCheckFollow.ts, pages/check/BooksCheck.tsx; tests.
+
 ## 2026-12-31 - Not for invoice on an owed entry is taken back from the Income list (MUT-2760)
 - Why: the list of MUT-2539 dropped the row's "Needs a document" for owed entries; only money received had it, in the Without document drawer.
 - Changed (portal only): an owed row marked Not for invoice offers "Needs a document" to who may issue, with Undo. The marks are read from `documents-due?view=not-for-invoice`, only while a row could carry one. No contract change.
