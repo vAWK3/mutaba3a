@@ -3,7 +3,7 @@ import type { Context } from 'hono';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { defaultBusinessBrand } from '../business-brand/defaults.js';
 import { readBusinessBrand } from '../business-brand/read.js';
-import { BusinessBrandSchema, UpdateBusinessBrandRequestSchema } from '../business-brand/schemas.js';
+import { BusinessBrandSchema, HoldContactsRequestSchema, UpdateBusinessBrandRequestSchema } from '../business-brand/schemas.js';
 import { applyBrandPatch } from '../business-brand/update.js';
 import { validationError } from '../agreements/compose.js';
 import { ApiError } from '../errors.js';
@@ -24,7 +24,8 @@ import { versionMismatch } from './shared.js';
  *
  * What other routes own is read here and written there: Business details (identity), PUT /v1/issuer (contacts),
  * PUT /v1/issuer/defaults (letterhead), the image routes. PUT writes only the brand's own fields, the page layout among
- * them while PAGE_LAYOUT is on (MUT-2298, ADR-700). Malafat's delegated token is not accepted (PRINCIPAL_NOT_ACCEPTED): branding is edited
+ * them while PAGE_LAYOUT is on (MUT-2298, ADR-700). PUT /contacts holds the contacts until the issuer details exist
+ * (MUT-2791). Malafat's delegated token is not accepted (PRINCIPAL_NOT_ACCEPTED): branding is edited
  * in MTB3A.
  */
 export const BUSINESS_BRAND_PATH = '/v1/business-brand';
@@ -93,6 +94,38 @@ export function businessBrandRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const audit = [{ organizationId: organization.id, actorType: 'USER' as const, actorId: user.id, action: 'business_brand.saved', entityType: 'business_brand', entityId: organization.id, metadata: { fields: changed }, requestId: c.get('requestId') }];
       const result = await store.businessBrand.save({ brand, expectedVersion, at: now, audit });
       if (result.kind === 'stale') throw versionMismatch(result.version);
+      return c.json(await readBusinessBrand(store, organization, c.get('oneBusinessIdentity')), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: `${BUSINESS_BRAND_PATH}/contacts`,
+      tags: ['Issuing'],
+      summary: 'Save the contacts before the invoicing details exist (MUT-2791)',
+      description:
+        'Phone, email and website of a business that has no invoicing details yet (those need a legal name, a type and a number). They are held on the profile, read back by GET /v1/business-brand, the business setup page and partner apps, and taken by the details when PUT /v1/issuer first creates them. Once the details exist this is 409 VERSION_MISMATCH: change them with PUT /v1/issuer. The profile’s owners only. Since 1.665.0-mut2791. Audited (`business_brand.saved`); every connected partner app gets `business_identity.changed`.',
+      security: PERSON,
+      middleware: [requireScope('issuing:write')] as const,
+      request: { body: { required: true, content: { 'application/json': { schema: HoldContactsRequestSchema } } } },
+      responses: {
+        200: { description: 'Saved; the whole record', content: { 'application/json': { schema: BusinessBrandSchema } } },
+        403: errorResponse('READ_ONLY_PROFILE (NOT_OWNER), INSUFFICIENT_SCOPE'),
+        404: errorResponse('Not a business profile'),
+        409: errorResponse('VERSION_MISMATCH (the details exist, details.currentVersion), BRAND_IMPORT_PENDING'),
+        422: errorResponse('VALIDATION_FAILED'),
+      },
+    }),
+    async (c) => {
+      const organization = profileOf(c);
+      const { user, membershipRole } = sessionAuth(c);
+      if (!ownsProfile(organization, user.id, membershipRole)) throw notOwner();
+      if (managedByOf(organization, c.get('malafatFirmIssuing')) && (await store.brandPacks.get(organization.id))) throw brandImportPending();
+      const now = c.get('now')();
+      const result = await store.issuing.holdContacts(organization.id, c.req.valid('json'), now);
+      if (result.kind === 'issuer_exists') throw versionMismatch(result.version);
+      if (result.changed.length > 0) await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'business_brand.saved', entityType: 'business_brand', entityId: organization.id, metadata: { fields: result.changed }, requestId: c.get('requestId') });
       return c.json(await readBusinessBrand(store, organization, c.get('oneBusinessIdentity')), 200);
     },
   );

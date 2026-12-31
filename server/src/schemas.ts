@@ -8885,7 +8885,7 @@ export const IssuingSetupSchema = z
     steps: z.object({ details: SetupStepSchema, logo: SetupStepSchema, defaults: SetupStepSchema, numbering: SetupStepSchema, taxAuthority: SetupStepSchema }),
     canIssue: z.boolean(),
     missing: z.array(z.enum(['DETAILS', 'NUMBERING', 'TAX_IDENTITY'])).openapi({ description: 'What blocks issuing (empty when canIssue). MUT-1853 (since 1.419.0-mut1853, only with `tax_details_required`): TAX_IDENTITY = the business profile’s tax identity lacks `taxIdentityFields`; it is fixed with PUT /v1/profiles/{id}/tax-identity (owners and co-owners).' }),
-    fields: z.array(z.enum(['address', 'city', 'phone|email'])).openapi({ description: 'MUT-1617: what the business details still lack to issue (a missing row lacks all three); empty when the details are complete. Additive.' }),
+    fields: z.array(z.enum(['address', 'city', 'phone|email'])).openapi({ description: 'MUT-1617: what the business details still lack to issue (a missing row lacks all three, less a phone or email held on the profile, MUT-2791); empty when the details are complete. Additive.' }),
     taxIdentityFields: z.array(TaxIdentityFieldSchema).optional().openapi({ description: 'MUT-1853 (ADR-541): with TAX_IDENTITY, what the tax identity lacks, in the form’s order (without a business type only it and the legal name; the number follows the type). Absent otherwise. Since 1.419.0-mut1853.' }),
     ownerRemindedAt: z.string().datetime().nullable().optional().openapi({ description: 'MUT-1853 (Q4): when a bookkeeper last reminded the owners to complete the tax details (POST /v1/profiles/{id}/tax-identity/remind); null never. Present only with `tax_details_required` on a business profile. Since 1.419.0-mut1853.' }),
     introSeen: z.boolean(),

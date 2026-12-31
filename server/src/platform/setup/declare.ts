@@ -87,7 +87,7 @@ const businessChange = <P extends string, Z extends z.ZodType>(path: P, summary:
 export const changeNameRoute = businessChange(`${SETUP_BASE}/business/name`, 'Change the name, names per language, colour or social links (MUT-2506)', 'Owners and co-owners.', S.SetupChangeNameSchema, { conflicts: 'BRAND_IMPORT_PENDING' });
 export const changeLegalRoute = businessChange(`${SETUP_BASE}/business/legal`, 'Change the legal name, trade name, type or tax numbers (MUT-2506)', 'Owners and co-owners, confirmed with a passkey or an emailed code.', S.SetupChangeLegalSchema, { confirm: true, conflicts: 'MANAGED_IN_MALAFAT' });
 export const changeAddressRoute = businessChange(`${SETUP_BASE}/business/address`, 'Change the address (MUT-2506)', 'Owners and co-owners.', S.SetupChangeAddressSchema, { conflicts: 'MANAGED_IN_MALAFAT' });
-export const changeContactRoute = businessChange(`${SETUP_BASE}/business/contact`, 'Change the phone, email or website (MUT-2506)', 'Owners and co-owners.', S.SetupChangeContactSchema, { conflicts: 'ISSUER_DETAILS_REQUIRED, MANAGED_IN_MALAFAT' });
+export const changeContactRoute = businessChange(`${SETUP_BASE}/business/contact`, 'Change the phone, email or website (MUT-2506)', 'Owners and co-owners. Before the invoicing details exist they are held on the profile and the details take them (MUT-2791, since 1.665.0-mut2791).', S.SetupChangeContactSchema, { conflicts: 'BRAND_IMPORT_PENDING, MANAGED_IN_MALAFAT' });
 export const changeOwnerIdRoute = createRoute({
   method: 'put', path: `${SETUP_BASE}/business/owner-id`, tags, security: PERSON,
   summary: 'Change the owner’s own ID number (MUT-2506)',

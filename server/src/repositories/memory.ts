@@ -1,3 +1,4 @@
+import { firstContacts, NO_CONTACTS, patchContacts, type Contacts } from '../issuing/held-contacts.js';
 import { bellFieldsOf } from '../receipts/bell-target.js';
 import { firmOwnerAudit, isUncreatedFirm, settledFirmOwner } from '../firm-owner.js';
 import { FirmMembers } from './memory-firm-owner.js';
@@ -797,6 +798,8 @@ export class MemoryLedgerStore implements LedgerStore {
    * personal and have no feature grants), and a new snapshot map would change the shipped local format.
    */
   private readonly issuerMap = new Map<string, IssuerDetailsRecord>();
+  /** MUT-2791: contacts held until a profile has issuer details (Postgres: `organizations.held*`). */
+  private readonly heldContactsMap = new Map<string, Contacts>();
   /** MUT-2143 (ADR-639): the person's document-type switches, per profile (the issuer details row's JSON in Postgres). */
   private readonly documentTypeSwitchMap = new Map<string, DocumentTypeSwitches>();
   private readonly issuedCounterMap = new Map<string, IssuedDocumentCounterRecord>();
@@ -2760,7 +2763,8 @@ export class MemoryLedgerStore implements LedgerStore {
       const existing = this.issuerMap.get(organizationId);
       if (expectedVersion === null) {
         if (existing) return { kind: 'stale', record: { ...existing } };
-        const record: IssuerDetailsRecord = { organizationId, ...input, version: 1, createdAt: at, updatedAt: at };
+        const record: IssuerDetailsRecord = { organizationId, ...input, ...firstContacts(input, this.heldContactsMap.get(organizationId) ?? NO_CONTACTS), version: 1, createdAt: at, updatedAt: at };
+        this.heldContactsMap.delete(organizationId);
         this.issuerMap.set(organizationId, record);
         this.syncTaxIdentity(organizationId, record, at);
         return { kind: 'created', record: { ...record } };
@@ -2770,6 +2774,17 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(existing, input, { version: existing.version + 1, updatedAt: at });
       this.syncTaxIdentity(organizationId, existing, at);
       return { kind: 'updated', record: { ...existing } };
+    },
+    getHeldContacts: async (organizationId) => ({ ...(this.heldContactsMap.get(organizationId) ?? NO_CONTACTS) }),
+    holdContacts: async (organizationId, patch, at) => {
+      const issuer = this.issuerMap.get(organizationId);
+      if (issuer) return { kind: 'issuer_exists', version: issuer.version };
+      const { contacts, changed } = patchContacts(this.heldContactsMap.get(organizationId) ?? NO_CONTACTS, patch);
+      if (changed.length > 0) {
+        this.heldContactsMap.set(organizationId, contacts);
+        this.partnerEventRows.changed(organizationId, at);
+      }
+      return { kind: 'held', contacts: { ...contacts }, changed };
     },
     getSetup: async (organizationId) => {
       const r = this.issuingSetupMap.get(organizationId);

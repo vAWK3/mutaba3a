@@ -59,6 +59,35 @@ export function describeBusinessBrandStoreContract(name: string, makeStore: () =
       expect(await store.integrations.fixLinksOf(organizationId, 'MTHOOL')).toBeNull();
     });
 
+    const DETAILS = { legalName: 'Rana Haddad', vatId: '123456782', vatIdScheme: 'IL_VAT', country: 'IL', dealerType: 'LICENSED' as const, address: null, city: null, phone: null, email: null, website: null, pricesIncludeVat: false, ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, offerSendAfterIssue: false, defaultDocumentsPreference: 'ON_PAYMENT' as const, accent: null, signLine: false, signerName: null };
+    const none = { phone: null, email: null, website: null };
+
+    it('holds the contacts until the details exist; the create takes them where it sends none and clears them (MUT-2791)', async () => {
+      const store = await makeStore();
+      const organizationId = await profile(store);
+      expect(await store.issuing.getHeldContacts(organizationId)).toEqual(none);
+      const identity = await store.partnerEvents.businessIdentityVersion(organizationId);
+      expect(await store.issuing.holdContacts(organizationId, { phone: ' 04-1 ', email: 'a@b.ps' }, at(1))).toEqual({ kind: 'held', contacts: { phone: '04-1', email: 'a@b.ps', website: null }, changed: ['email', 'phone'] });
+      expect(await store.issuing.holdContacts(organizationId, { website: 'https://b.ps', email: null }, at(2))).toMatchObject({ changed: ['email', 'website'] });
+      expect(await store.issuing.holdContacts(organizationId, { phone: '04-1' }, at(3))).toMatchObject({ changed: [] });
+      expect(await store.partnerEvents.businessIdentityVersion(organizationId)).toBe(identity + 2);
+      const created = await store.issuing.putIssuer(organizationId, { ...DETAILS, email: 'own@b.ps' }, null, at(4));
+      expect(created).toMatchObject({ kind: 'created', record: { phone: '04-1', email: 'own@b.ps', website: 'https://b.ps' } });
+      expect(await store.issuing.getHeldContacts(organizationId)).toEqual(none);
+      expect(await store.issuing.holdContacts(organizationId, { phone: '9' }, at(5))).toEqual({ kind: 'issuer_exists', version: 1 });
+      expect((await store.issuing.getIssuer(organizationId))?.phone).toBe('04-1');
+      // An update is taken as sent: a cleared contact stays cleared.
+      expect(await store.issuing.putIssuer(organizationId, DETAILS, 1, at(6))).toMatchObject({ kind: 'updated', record: none });
+    });
+
+    it('a contact held while the details are being created is taken by them or refused, never left behind (MUT-2791)', async () => {
+      const store = await makeStore();
+      const organizationId = await profile(store);
+      const [held] = await Promise.all([store.issuing.holdContacts(organizationId, { phone: '04-2' }, at(1)), store.issuing.putIssuer(organizationId, DETAILS, null, at(1))]);
+      expect((await store.issuing.getIssuer(organizationId))?.phone).toBe(held.kind === 'held' ? '04-2' : null);
+      expect(await store.issuing.getHeldContacts(organizationId)).toEqual(none);
+    });
+
     it('brandPacks.remove answers false when there is none', async () => {
       const store = await makeStore();
       expect(await store.brandPacks.remove(await profile(store))).toBe(false);

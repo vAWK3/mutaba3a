@@ -219,6 +219,7 @@ const ISSUING_OPERATIONS = [
   // MUT-1883 (ADR-542): the business profile as one record and its brand's own fields.
   'GET /v1/business-brand',
   'PUT /v1/business-brand',
+  'PUT /v1/business-brand/contacts',
   'GET /v1/issuer',
   'PUT /v1/issuer',
   // MUT-646: the setup.

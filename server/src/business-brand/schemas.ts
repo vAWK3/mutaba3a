@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi';
-import { BusinessTypeSchema } from '../schemas.js';
+import { BusinessTypeSchema, IssuerDetailsRequestSchema } from '../schemas.js';
 import { ACCENT_KEYS, DOCUMENT_STYLES, INK_COLOURS } from '../issuing/types.js';
 import { BrandPageLayoutInputSchema } from './page-layout.js';
 import { ESSENTIAL_ITEMS, RECOMMENDED_ITEMS } from './read.js';
@@ -144,6 +144,18 @@ export const UpdateBusinessBrandRequestSchema = z
   .openapi('UpdateBusinessBrandRequest', { description: `A field left out keeps its value; null clears it (\`pageLayout\`: null resets it).${SINCE}` });
 
 export type UpdateBusinessBrandRequest = z.infer<typeof UpdateBusinessBrandRequestSchema>;
+
+/** MUT-2791: PUT /v1/business-brand/contacts, the contacts before the invoicing details exist. */
+export const HoldContactsRequestSchema = z
+  .object({
+    phone: IssuerDetailsRequestSchema.shape.phone,
+    // A blank box clears, as null does.
+    email: z.union([z.literal(''), IssuerDetailsRequestSchema.shape.email.unwrap()]).optional(),
+    website: IssuerDetailsRequestSchema.shape.website,
+  })
+  .strict()
+  .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one field' })
+  .openapi('HoldContactsRequest', { description: 'A field left out keeps its value; null or blank clears it.' });
 
 export const BrandImageRefSchema = z
   .object({

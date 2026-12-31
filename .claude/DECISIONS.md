@@ -591,6 +591,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-809 | The tax on our own price is a layer per country, off until a setting switches it on (MUT-2740; amends ADR-286 d2, ADR-288 d4, ADR-290 d1, d3 and d4, ADR-160 point 1, ADR-786 d4), 2026-12-29 | Accepted (Basel, 2026-12-29). Built, off. Number re-checked at merge. | 2026-12-29 |
 | ADR-810 | No MTB3A without a Barmajiyat account: one compulsory step at the door, behind a switch, phones from a build (amends ADR-720, ADR-782, ADR-800), 2026-12-30 | Accepted (Basel, 2026-12-30: "nobody should have access to any malafat/mtb3a/mthool/makhzan service unless they are prompted to create a barmajiyat identity fi… | 2026-12-30 |
 | ADR-811 | Payments are closed by one switch, in front of every other one (amends ADR-288), 2026-12-30 | Accepted (Basel, 2026-12-30: "no cards and no payment until we have a stable release for good"). Built, closed. Number re-checked at merge. | 2026-12-30 |
+| ADR-813 | Contacts are held on the profile until the invoicing details exist (MUT-2791; narrows ADR-542 d2 and ADR-554 d1), 2026-12-31 | Built, not released. | 2026-12-31 |
 <!-- index:end -->
 
 ---
@@ -14180,3 +14181,17 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 10. Closing the account can be held up by a business with other people and no co-owner, or a billing account that still pays. Neither can be settled from the step, so it says the two ways on: continue with Barmajiyat, or write to us.
 
 **Consequences.** Before it is switched on, every operator is linked. A person whose Barmajiyat address differs and who forgot their MTB3A password needs mail recovery to work.
+
+## ADR-813: Contacts are held on the profile until the invoicing details exist (MUT-2791; narrows ADR-542 d2 and ADR-554 d1), 2026-12-31
+
+**Status:** Built, not released.
+
+**Context:** `issuer_details` alone held phone, email and website, and its legal name, number and type are required. A business without them could save none of the three.
+
+**Decision:**
+1. Three nullable columns on `organizations` (`heldPhone`, `heldEmail`, `heldWebsite`) hold them while there is no `issuer_details` row. Once it exists it is the one source: the create takes a held value wherever the save sends none or a blank, clears the columns in the same transaction, and nothing writes them again. Both writers lock the organization row, so neither passes the other.
+2. `PUT /v1/business-brand/contacts` and the setup page's contact change write them; `PUT /v1/issuer` is unchanged and still refuses a business with no number.
+3. A blank on the first save means "not given" (the phone app and older forms send null for boxes they never filled), so the portal writes its form's contacts to the held columns before that save: a box cleared there stays cleared.
+
+**Alternatives rejected:** nullable columns on `business_brand` (holding a contact would create the brand row, fixing its document language before the details choose one, and move the version the Identity tab saves the colour with); making `issuer_details`' name, number and type nullable (every document reader assumes them).
+

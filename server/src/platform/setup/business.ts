@@ -45,15 +45,16 @@ export function setupBusinessRoutes(app: OpenAPIHono<AppEnv>, options: SetupBusi
   /** What the page shows, and each group's values as its version is computed from them. */
   async function read(organizationId: string) {
     const organization = (await store.organizations.getById(organizationId))!;
-    const [identity, issuer, setup, brand, pack, rules] = await Promise.all([
+    const [identity, issuer, held, setup, brand, pack, rules] = await Promise.all([
       store.taxIdentities.get(organizationId),
       store.issuing.getIssuer(organizationId),
+      store.issuing.getHeldContacts(organizationId),
       store.issuing.getSetup(organizationId),
       store.businessBrand.get(organizationId),
       store.brandPacks.get(organizationId),
       rulesOf(store, organizationId),
     ]);
-    const printed = businessBrandView({ rules, organization, issuer, setup, identity, brand, pack, oneIdentity: true });
+    const printed = businessBrandView({ rules, organization, issuer, held, setup, identity, brand, pack, oneIdentity: true });
     const block = identityBlockOf(identity, organization, rules);
     const nameIn = (locale: 'ar' | 'en' | 'he') => brand?.locales.find((l) => l.locale === locale)?.firmName ?? null;
     const social = brand?.socialLinks;
@@ -301,10 +302,15 @@ export function setupBusinessRoutes(app: OpenAPIHono<AppEnv>, options: SetupBusi
       write: async (_caller, current, now) => {
         assertNoPendingImport(c, current);
         const issuer = current.issuer;
-        if (!issuer) throw new ApiError('CONFLICT', 'Save the invoicing business details in MTB3A first', { reason: 'ISSUER_DETAILS_REQUIRED' });
         const sent = Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined).map(([k, v]) => [k, blank(v)]));
         const parsed = IssuerDetailsRequestSchema.pick({ phone: true, email: true, website: true }).safeParse(sent);
         if (!parsed.success) throw new ApiError('VALIDATION_FAILED', 'This is not a valid phone, email or website', { reason: 'CONTACT_INVALID', fields: parsed.error.issues.map((i) => i.path.join('.')) });
+        // MUT-2791: before the invoicing details exist the contacts are held on the profile; the details take them.
+        if (!issuer) {
+          const held = await store.issuing.holdContacts(profileId, parsed.data, now);
+          if (held.kind === 'issuer_exists') throw new ApiError('CONFLICT', 'This was changed since you read it', { reason: 'VERSION_MISMATCH' });
+          return;
+        }
         const input: Record<string, unknown> = { ...issuer, ...parsed.data };
         for (const key of ['organizationId', 'version', 'createdAt', 'updatedAt']) delete input[key];
         const result = await store.issuing.putIssuer(profileId, input as unknown as IssuerDetailsInput, issuer.version, now);

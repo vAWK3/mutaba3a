@@ -66,7 +66,7 @@ export function describeTenantIsolationContract(name: 'Memory' | 'Prisma', makeS
     if (result.ok && (returnsA(jsonOf(result.value)) || (!probe.writes && jsonOf(result.value).includes(MARK)))) found.push(`returned A's data: ${jsonOf(result.value).slice(0, 600)}`);
     for (const key of changed(beforeA, afterA)) found.push(`changed A's row ${key}: ${beforeA.get(key) ?? '(none)'} -> ${afterA.get(key) ?? '(gone)'}`);
     for (const key of changed(beforeB, afterB)) if (namesA(afterB.get(key) ?? '')) found.push(`wrote a row of B's that names A's record ${key}: ${afterB.get(key)}`);
-    return { found, result };
+    return { found, result, wroteOwn: changed(beforeB, afterB).length > 0 };
   }
 
   /** The same call as A: it must work, and give or change something that the attack didn't. Answers what is wrong with it. */
@@ -97,11 +97,15 @@ export function describeTenantIsolationContract(name: 'Memory' | 'Prisma', makeS
       const known = KNOWN_GAPS[title];
       const gap = known && (known.only === undefined || known.only === name);
       it(gap ? `${title}: KNOWN GAP` : title, async () => {
-        const { found, result } = await attack(probe, attacked);
+        const { found, result, wroteOwn } = await attack(probe, attacked);
         if (gap) {
           expect(found, `${title} holds now: delete it from KNOWN_GAPS`).not.toEqual([]);
           expect(found.filter((f) => f.startsWith("changed A's row")), `${title} may only point at A's record, never change it`).toEqual([]);
         } else expect(found, `${title} reaches another tenant's data`).toEqual([]);
+        if (probe.provedByOwn) {
+          expect(result.ok && wroteOwn, `${title} proves nothing: B’s own call changed nothing`).toBe(true);
+          return;
+        }
         const slot = turn++ % WORLDS;
         let wrong = await control(probe, probe.writes ? worked[slot]! : attacked, result);
         if (wrong && probe.writes) wrong = await control(probe, (worked[slot] = await setup()), result);

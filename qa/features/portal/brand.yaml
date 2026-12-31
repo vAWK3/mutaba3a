@@ -14,6 +14,7 @@ paths:
   - src/hosted/pages/brand/brandRules.ts
   - src/hosted/pages/brand/brand.css
   - src/hosted/data/businessBrandQueries.ts
+  - src/hosted/pages/invoicing/useHeldContacts.ts
   - src/hosted/pages/brand/PageLayoutDrawer.tsx
   - src/hosted/pages/brand/pageLayout.ts
   - src/hosted/pages/brand/pageLayout.css
@@ -96,3 +97,17 @@ features:
       - '"Someone else saved changes just now." shows and Bottom is still 3'
       - Saved shows and the row is updated
       - The saved values show in the form
+  - id: contacts-before-number
+    title: A new business with no number saves its contacts and colour, and the invoicing details start from them
+    tier: secondary
+    tickets: [MUT-2791]
+    steps:
+      - As the owner of a new business with no legal name or number, open the profile's Branding
+      - Type a phone and an email, choose a colour and press Save
+      - Reload the page
+      - Open Invoicing
+    expect:
+      - Identity carries the "Something is missing" dot
+      - Saved shows, with no error
+      - The phone, the email and the colour are there
+      - The details step starts with the same phone and email
