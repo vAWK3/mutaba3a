@@ -59,7 +59,7 @@ test('A pilot tester signs in to the Welcome once, then Billing shows the Pilot 
     await expect(drawer.getByTestId('usage-line-scans')).toContainText('0 of 500');
     // ADR-811: the plans and their prices show only while they can be bought.
     const plans = drawer.getByTestId('pilot-plans');
-    if (process.env.QA_PAYMENTS_OPEN === 'false') await expect(plans).toHaveCount(0);
+    if (process.env.QA_PAYMENTS_OPEN !== 'true') await expect(plans).toHaveCount(0);
     else {
       await expect(plans.getByTestId('pilot-plan-solo')).toContainText('₪39');
       await expect(plans.getByTestId('pilot-plan-business')).toContainText('₪89');

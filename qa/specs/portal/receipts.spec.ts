@@ -6,6 +6,10 @@ import { OFFICE_A, OFFICE_B, office, GRID_VIEWPORT } from '../../support/portal'
 import { openYou } from '../../support/you';
 import { FakeApi, STORAGE, category, expense, libraryReceipt } from '../../support/portalApi';
 import { pickCategory } from '../../support/categoryPicker';
+import { paymentsClosedAsReleased } from '../../support/releaseSwitches';
+
+/** ADR-811: with payments closed, as released, these screens offer no plan. */
+const OFFERS = paymentsClosedAsReleased() ? 0 : 1;
 
 /**
  * Expenses › Receipts (MUT-260, layout B): the receipts library's gallery, upload, the review page with its prefilled
@@ -801,15 +805,17 @@ test('AI reading: on Starter, the week\'s reads ran out: the fields stay empty, 
 
   await step('One quiet line under the fields says the week\'s reads are used and when they come back, with See plans', async () => {
     await expect(line).toContainText("This week's AI reads are used · Resets Sunday, December 20");
-    await expect(line.getByRole('button', { name: 'See plans' })).toBeVisible();
+    await expect(line.getByRole('button', { name: 'See plans' })).toHaveCount(OFFERS);
     await expect(page.getByRole('group', { name: 'Fill the gaps with AI' })).toHaveCount(0);
   });
 
-  await step('See plans opens Billing on Subscribe', async () => {
-    await line.getByRole('button', { name: 'See plans' }).click();
-    await expect(page).toHaveURL(/billing=true/);
-    await page.keyboard.press('Escape');
-  });
+  if (OFFERS) {
+    await step('See plans opens Billing on Subscribe', async () => {
+      await line.getByRole('button', { name: 'See plans' }).click();
+      await expect(page).toHaveURL(/billing=true/);
+      await page.keyboard.press('Escape');
+    });
+  }
 
   await step('Under Settings › Privacy & data the switch is on and says the week', async () => {
     await openYou(page, 'privacy');
