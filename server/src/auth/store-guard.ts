@@ -994,6 +994,14 @@ export const STORE_ACCESS: StoreAccess = {
     getOriginalPdf: { read: 'issuing' },
     originalCopyIndex: { read: 'issuing' },
     keepOriginalPdf: { write: 'issuing' },
+    // MUT-2800: which originals went out, and those that never arrived.
+    originalsOf: { read: 'issuing' },
+    markOriginalsUndelivered: { write: 'issuing' },
+    copyMarkOf: { read: 'issuing' },
+    // MUT-2799: documents still without an allocation number, and the numbers added later.
+    allocationCandidates: { read: 'issuing' },
+    recordClearance: { write: 'issuing' },
+    clearanceReferences: { read: 'issuing' },
     gaps: { read: 'issuing' },
     // MUT-647: invoices issued elsewhere.
     attachExternal: { write: 'issuing' },

@@ -1,3 +1,4 @@
+import type { MembershipRole } from '../repositories/ports.js';
 import { delegatedFirm } from '../auth/delegation.js';
 import { firmRoleOf, roleCell } from '../auth/firm-roles.js';
 import { assertClientReadable, resolveProfileAccess } from '../auth/middleware.js';
@@ -45,6 +46,8 @@ export interface RecheckedAccess {
    */
   uploadsOnlyBy: string | null;
   noExpenses: boolean;
+  /** MUT-2800: a member's role on the profile; null for an accountant or a link. */
+  role: MembershipRole | null;
 }
 
 export async function recheckAccess(claims: TicketClaims, ctx: RecheckContext): Promise<RecheckedAccess> {
@@ -53,7 +56,7 @@ export async function recheckAccess(claims: TicketClaims, ctx: RecheckContext): 
     const access = await shareLinkAccess(ctx.store, ctx.pepper, ctx.viewerToken, ctx.now).catch(() => null);
     if (!access || access.viewer.id !== claims.sub || access.organization.id !== claims.org) throw downloadUnavailable();
     if (access.range.from !== claims.from || access.range.to !== claims.to) throw downloadUnavailable();
-    return { organization: access.organization, shareLinkId: access.link.id, uploadsOnlyBy: null, noExpenses: false };
+    return { organization: access.organization, shareLinkId: access.link.id, uploadsOnlyBy: null, noExpenses: false, role: null };
   }
   // Review (MUT-314): bound to the session (MUT-593: or delegated grant) that minted it: ended since, the ticket dies too.
   if (!(await minterStillLive(claims, ctx))) throw downloadUnavailable();
@@ -72,7 +75,7 @@ export async function recheckAccess(claims: TicketClaims, ctx: RecheckContext): 
   }
   const role = access.access === 'member' ? firmRoleOf(access.organization, access.membership.role) : null;
   const cell = role ? roleCell('expenses', role) : null;
-  return { organization: access.organization, shareLinkId: null, uploadsOnlyBy: cell === 'own' ? claims.sub : null, noExpenses: cell === 'none' };
+  return { organization: access.organization, shareLinkId: null, uploadsOnlyBy: cell === 'own' ? claims.sub : null, noExpenses: cell === 'none', role: access.access === 'member' ? access.membership.role : null };
 }
 
 async function minterStillLive(claims: TicketClaims, ctx: RecheckContext): Promise<boolean> {

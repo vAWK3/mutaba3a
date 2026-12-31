@@ -21,6 +21,8 @@ export interface StubFinding {
   subjectOn: string | null;
   /** MUT-1365 (R8): the profile holding the other copy and the sides the caller may keep. */
   otherProfile?: { id: string; name: string | null; keepIn: Array<'here' | 'other'>; actionable: boolean };
+  /** MUT-2819: what the side-by-side comparison draws (1.671.0-mut2819); absent = an older server. */
+  compare?: Wire;
 }
 
 export interface BooksCheckSeed {
@@ -153,7 +155,7 @@ export class BooksCheckStub {
       return summary ? json({ state: 'done', ...summary }) : json({ error: { code: 'NOT_FOUND', message: 'No such batch', details: null, requestId: 'qa' } }, 404);
     }
     if (this.access === 'counts' && e.method === 'POST') return json({ error: { code: 'PLAN_REQUIRED', message: 'plan', details: { feature: 'booksCheck', nextPlan: 'solo' }, requestId: 'qa' } }, 403);
-    const one = /^\/findings\/([^/]+)\/(apply|dismiss|restore|undo)$/.exec(path);
+    const one = /^\/findings\/([^/]+)\/(apply|resolve|dismiss|restore|undo)$/.exec(path);
     if (e.method === 'POST' && one) return this.finding(one[1]!, one[2]!, e);
     const fix = /^\/runs\/([^/]+)\/fix-all$/.exec(path);
     if (e.method === 'POST' && fix) {
@@ -188,6 +190,13 @@ export class BooksCheckStub {
       const filed = excluded.length > 0 ? { ...f, receiptIds: f.receiptIds.filter((r) => !excluded.includes(r)) } : f;
       this.hooks.applied?.(filed, (e.body as { expenseId?: string } | undefined)?.expenseId);
       return json({ finding: this.wire(f, 'APPLIED'), affected: { receipts: f.receiptIds, expenses: f.expenseIds } });
+    }
+    // MUT-2819: every choice of the comparison in one save; the spec reads what was sent.
+    if (verb === 'resolve') {
+      if (status !== 'OPEN') return stale('NOT_OPEN');
+      if (this.seed.changed?.includes(id)) return stale('CHANGED');
+      this.status.set(id, 'APPLIED');
+      return json({ finding: this.wire(f, 'APPLIED'), affected: { receipts: f.receiptIds, expenses: f.expenseIds }, expenseId: f.expenseIds[0] ?? BC.e(1) });
     }
     if (verb === 'undo') {
       if (status !== 'APPLIED') return json({ undone: false, reason: 'NOT_APPLIED' });

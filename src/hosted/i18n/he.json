@@ -29,6 +29,16 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+    "copies": {
+      "lackOf": "בלי מספר הקצאה · {m} מתוך {n}",
+      "downloadAnyway": "להוריד בכל זאת",
+      "complete": "מספרי ההקצאה הושלמו",
+      "certified": "העתק נאמן למקור",
+      "given": "המקור נמסר ב־{d}",
+      "originalN": "מקור · {n}",
+      "givenN": "המקור נמסר · {n}",
+      "addNumber": "הוספת מספר"
+    },
     "billingAddress": {
       "title": "כתובת לחיוב",
       "confirmTitle": "אישור פרטי החיוב",
@@ -901,7 +911,7 @@
         "invoicing": "הפקת מסמכים",
         "employees": "עובדים",
         "categories": "קטגוריות",
-        "accounts": "אמצעי תשלום",
+        "accounts": "חשבונות וכרטיסים",
         "import": "ייבוא מקובץ",
         "export": "ייצוא",
         "firm": "צוות"
@@ -3227,6 +3237,7 @@
       "deleted": "נמחק",
       "deleteReceipt": "למחוק את הקבלה?",
       "openRecord": "פתיחת {kind}: {vendor}, {amount}, {date}",
+      "compare": { "after": "אחרי השמירה", "deleted": "תימחק", "keepPicture": "השארת התמונה", "inclVat": "כולל מע״מ {amount}", "closeReceipt": "סגירת הקבלה" },
       "ask": { "copy": "להשאיר אחת", "match": "צירוף כל קבלה להוצאה שלה", "unfiled": "רישום או צירוף", "noreceipt": "הוספת מה שחסר", "profiles": "להשאיר בפרופיל אחד", "paywith": "לציין איך שולם", "detail": "תיקון הפרטים" }
     },
     "linkedDocs": {
@@ -6640,7 +6651,7 @@
         "no": "לא",
         "paymentTerms": "תנאי תשלום, בימים",
         "paymentTermsInvalid": "הזינו מספר ימים בין 0 ל-365.",
-        "bankDetails": "פרטי בנק",
+        "showBankDetails": "הצגת פרטי הבנק שלי בחשבונית",
         "footerNote": "הערה לתחתית המסמך",
         "offerAfterSave": "הצעה להפקת מסמך לאחר שמירת הכנסה",
         "offerSendAfterIssue": "להציע שליחה במייל אחרי הפקה",
@@ -10856,7 +10867,6 @@
       "yes": "כן",
       "no": "לא",
       "later": "אחר כך",
-      "group": "העברה בנקאית",
       "bank": "בנק",
       "otherBank": "בנק אחר",
       "branch": "סניף",
@@ -10868,8 +10878,6 @@
       "printHere": "להדפיס בחשבוניות",
       "clearsOld": "מ־{bank} ••{tail} יישמרו רק 4 הספרות האחרונות.",
       "add": "הוספת חשבון",
-      "legacyRow": "מהגדרות החשבוניות",
-      "legacyReview": "בדיקה",
       "saveFailed": "השמירה נכשלה. נסו שוב.",
       "errors": {
         "bank": "בחרו בנק",

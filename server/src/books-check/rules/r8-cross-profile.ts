@@ -65,7 +65,7 @@ function expensePairs(mine: ReadonlyMap<string, SnapExpense[]>, sibling: SnapSib
   const here_ = [...mine.values()].flat();
   const theirs = [...bucketed(sibling.expenses).values()].flat();
   const theirNumbers = new Map<string, DocumentNumber[]>();
-  for (const r of sibling.receipts.concat(sibling.papers ?? [])) if (r.expenseId) theirNumbers.set(r.expenseId, [...(theirNumbers.get(r.expenseId) ?? []), ...(r.numbers ?? [])]);
+  for (const r of [...sibling.receipts, ...(sibling.papers ?? [])]) if (r.expenseId) theirNumbers.set(r.expenseId, [...(theirNumbers.get(r.expenseId) ?? []), ...(r.numbers ?? [])]);
   const numbersFor = ownExpenseNumbers([...here_, ...theirs], new Map([...numbers, ...theirNumbers]));
 
   const pairs = new Map<string, readonly [SnapExpense, SnapExpense]>();

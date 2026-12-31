@@ -8,7 +8,7 @@ export const SUGGESTION_FIELDS = ['date', 'totalMinor', 'currency', 'vatMinor', 
  * on Israeli tax invoices above the threshold, so it is not one every receipt must have. MUT-1059: nor are the printed
  * time and the document number (many receipts print neither), so they never make a read "incomplete".
  */
-export const READ_FIELDS = [...SUGGESTION_FIELDS, 'allocationNumber', 'unsupportedCurrency', 'categoryId', 'time', 'documentNumber', 'documentKind', 'referencedNumber', 'orderNumber', 'paymentNumber', 'paidWith', 'cardTail', 'paymentDate'] as const;
+export const READ_FIELDS = [...SUGGESTION_FIELDS, 'allocationNumber', 'unsupportedCurrency', 'categoryId', 'time', 'documentNumber', 'documentKind', 'referencedNumber', 'orderNumber', 'paymentNumber', 'paidWith', 'cardTail', 'paymentDate', 'transfer', 'transferNotSpent'] as const;
 export type SuggestionField = (typeof READ_FIELDS)[number];
 
 /**
@@ -30,6 +30,15 @@ function moneyGroupFills(base: ReceiptSuggestion, incoming: ReceiptSuggestion): 
   return base.currency !== undefined && incoming.currency !== undefined && base.currency.value === incoming.currency.value;
 }
 
+/** MUT-1576: what the AI must not say about a transfer that is no spending (rejected, cancelled, future-dated, money received). */
+const NOT_SPENT_FIELDS = ['vendorName', 'date', ...MONEY_GROUP] as const satisfies readonly SuggestionField[];
+
+function withoutAiSpending(suggestion: ReceiptSuggestion): ReceiptSuggestion {
+  const out = { ...suggestion };
+  for (const field of NOT_SPENT_FIELDS) if (out[field]?.source === 'ai') delete out[field];
+  return out;
+}
+
 /**
  * MUT-441 AC3 and R7, the one merge rule for every writer (the server's reader, and a client's approve, file or PATCH):
  * a field already in the stored suggestion is never changed; the incoming suggestion only fills absent ones, with the
@@ -38,7 +47,11 @@ function moneyGroupFills(base: ReceiptSuggestion, incoming: ReceiptSuggestion): 
  * added nothing can record that (SKIPPED). Pure.
  */
 export function fillAbsent(stored: ReceiptSuggestion | null, incoming: ReceiptSuggestion): { merged: ReceiptSuggestion; added: SuggestionField[] } {
-  const base: ReceiptSuggestion = stored ?? { readerVersion: incoming.readerVersion };
+  // MUT-1576: the one exception to "never changed": the text reading's "not spent" takes back what the AI had said, whichever came first.
+  const notSpent = stored?.transferNotSpent === true || incoming.transferNotSpent === true;
+  const kept = stored ?? { readerVersion: incoming.readerVersion };
+  const base: ReceiptSuggestion = notSpent ? withoutAiSpending(kept) : kept;
+  if (notSpent) incoming = withoutAiSpending(incoming);
   const merged: Record<string, unknown> = { readerVersion: base.readerVersion };
   const added: SuggestionField[] = [];
   const moneyFills = moneyGroupFills(base, incoming);

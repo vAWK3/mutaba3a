@@ -1,3 +1,4 @@
+import type { CreateExpenseReceiptInput } from '../ports.js';
 import { randomUUID } from 'node:crypto';
 import type { StatementReading } from '../../bank-statements/types.js';
 import { ENGINE_VERSION, type Finding, type RunCounts } from '../../books-check/types.js';
@@ -91,7 +92,7 @@ const must = <T extends { kind: string }, K extends T['kind']>(result: T, kind: 
   return result as Extract<T, { kind: K }>;
 };
 
-export async function readyReceipt(store: LedgerStore, organizationId: string, input: ReturnType<ReturnType<typeof inputs>['receipt']>) {
+export async function readyReceipt(store: LedgerStore, organizationId: string, input: ReturnType<ReturnType<typeof inputs>['receipt']> & Pick<CreateExpenseReceiptInput, 'suggested'>) {
   const made = await store.expenseReceipts.create(input, at(1));
   return (await store.expenseReceipts.complete(organizationId, made.id, at(1)))!;
 }
@@ -220,7 +221,7 @@ export async function seedWorld(store: LedgerStore) {
 
   await store.issuing.putIssuer(A, issuerDetails, null, at(1));
   const invoice = must(await store.issuing.issue(make.document(customer.id, { customerOrderRef: MARK, allocationNumber: '123456789' }), at(2)), 'issued').document;
-  await store.issuing.recordCopy(A, invoice.id, { producedByUserId: user.id, channel: 'DOWNLOAD' }, at(3));
+  await store.issuing.recordCopy(A, invoice.id, { producedByUserId: user.id, channel: 'DOWNLOAD', mark: 'COPY' }, at(3));
   await store.issuing.markSetup(A, 'introSeenAt', at(3));
   const quote = must(await store.issuing.issue(make.document(customer.id, { docType: 'QUOTE', validUntil: '2027-02-01' }), at(2)), 'issued').document;
   const spareQuote = must(await store.issuing.issue(make.document(customer.id, { docType: 'QUOTE', validUntil: '2027-02-01' }), at(3)), 'issued').document;
@@ -257,6 +258,10 @@ export async function seedWorld(store: LedgerStore) {
   const bExpense = await store.expenses.create(b.make.expense({ occurredOn: '2026-10-05', amountMinor: 77n }), at(-9_000));
   const bBill = must(await store.bills.create(b.make.bill(bVendor.id), at(1), noAudit), 'created').bill;
   const bReceipt = await readyReceipt(store, B, b.make.receipt());
+  // MUT-2819: B's own open finding, for its own resolutions.
+  const { run: bRun } = await store.booksCheck.startRun({ organizationId: B, trigger: 'ON_DEMAND', uploadBatchId: null, engineVersion: ENGINE_VERSION, requestedByUserId: null, startedAt: at(3) }, at(0));
+  await store.booksCheck.finishRun(bRun.id, [finding(bReceipt.id)], ruleCounts, at(4));
+  const [bFinding] = await store.booksCheck.findingsOfRun(B, bRun.id);
   // MUT-2791: B has no invoicing details, so its contacts are held on the profile.
   await store.issuing.holdContacts(B, { phone: '050-5550000' }, at(1));
 
@@ -269,7 +274,7 @@ export async function seedWorld(store: LedgerStore) {
     allocated, unallocated: allocatedLater.payment, captured, anonymous, byCheque, bareCheque, chequeIn, bounced, chequeOut, chequeExpense, chequeIntake, replaced, joined, firstMatter,
     expense, bareExpense, waivedExpense, filedReceipt, looseReceipt, pendingReceipt, pendingOnExpense, batchId, bill, unpaidBill, billReceipt, billPayment, supplierCredit: (await store.supplierCredits.getById(A, supplierCredit.view.credit.id))!, creditNote, looseCreditNote, external, glSpare,
     attachment, conversion, group, budget: budget.budget, lines: budget.lines, goal, goalEntry, regularItem, boughtGoal, withdrawal, regularMonth, readId, statementConfirm, invoice, quote, spareQuote, paymentRequest, note, receiptDoc, saved, books, glAccounts, entry, run, finding: foundFinding!,
-    bCustomer, bProject, bVendor, bPayment, bExpense, bReceipt, bBill,
+    bCustomer, bProject, bVendor, bPayment, bExpense, bReceipt, bBill, bFinding: bFinding!,
   };
 }
 export type World = Awaited<ReturnType<typeof seedWorld>>;

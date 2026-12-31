@@ -1,5 +1,6 @@
+import { addMonths, type IsoMonth } from '../../dates.js';
 import { EXACT_AMOUNT_MATCHES, UNKNOWN_VENDOR_MAX_DAYS, VENDOR_EQUAL_SCORE, type ExpenseIndex, type Probe, type ScoredCandidate } from '../match.js';
-import type { SnapReceipt } from '../types.js';
+import type { SnapExpense, SnapReceipt } from '../types.js';
 import type { DraftFinding } from './draft.js';
 
 /** Candidates kept on a finding (plan D3: top 3, ranked by amount, then date, then vendor). */
@@ -82,4 +83,20 @@ export function r5Findings(results: readonly ProbeResult[]): DraftFinding[] {
     });
   }
   return out;
+}
+
+/**
+ * MUT-1576: a transfer confirmation with no match around its date may be a salary paid in the days after it was
+ * entered: the one Salaries expense of that amount in its month or the one before. More than one: nothing is asked.
+ */
+export function salaryTransferFindings(results: readonly ProbeResult[], open: readonly SnapExpense[], salaryIds: ReadonlySet<string>): DraftFinding[] {
+  const unmatched = results.filter(({ input, candidates }) => candidates.length === 0 && input.receipts.length === 1 && input.receipts[0]!.transfer && input.probe.date !== null);
+  return r5Findings(
+    unmatched.flatMap(({ input }) => {
+      const { date, totalMinor, currency } = input.probe;
+      const months = [date!.slice(0, 7), addMonths(date!.slice(0, 7) as IsoMonth, -1)];
+      const found = open.filter((e) => salaryIds.has(e.id) && e.amountMinor === totalMinor && e.currency === currency && months.includes(e.occurredOn.slice(0, 7)));
+      return found.length === 1 ? [{ input, exact: false, candidates: [{ expenseId: found[0]!.id, score: 0, amountMatch: 'exact' as const, daysApart: 0, vendorScore: null }] }] : [];
+    }),
+  );
 }

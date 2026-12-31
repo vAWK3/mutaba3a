@@ -1,5 +1,7 @@
 import { numberKeys, numbersOf } from '../expenses/identifiers.js';
 import type { ExpensePaperRead } from '../repositories/ports.js';
+import { categoryNameKey } from '../expenses/names.js';
+import { presetNameKeys } from '../expenses/presets.js';
 import { addDays, isIsoDate, todayIn, type IsoDate } from '../dates.js';
 import { loadPaymentPairs, type PaymentPairStore } from './payment-pairs.js';
 import { form101MissingOf } from './rules/r15-form101-missing.js';
@@ -67,6 +69,7 @@ export function snapReceipt(r: ExpenseReceiptRecord): SnapReceipt {
     createdAt: r.createdAt.toISOString(),
     contentSha256: r.contentSha256 ?? null,
     documentKind: r.documentKind ?? null,
+    ...(r.suggested?.transfer ? { transfer: true } : {}),
     ...receiptFieldsOf(r),
   };
 }
@@ -265,8 +268,14 @@ export interface LoadedSnapshot {
   fxSkipped: number;
 }
 
+async function salaryCategoriesOf(store: { expenseCategories: Pick<LedgerStore['expenseCategories'], 'list'> }, organizationId: string): Promise<ReadonlySet<string>> {
+  const keys = new Set(presetNameKeys('salaries'));
+  const categories = await store.expenseCategories.list(organizationId, { includeArchived: true });
+  return new Set(categories.filter((c) => keys.has(categoryNameKey(c.name))).map((c) => c.id));
+}
+
 /** Reads the profile, then fetches its FX pairs (when `fx` is given) before the engine runs. */
-export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck']; expenseReceipts: Pick<LedgerStore['expenseReceipts'], 'papersCarrying' | 'papersOnExpenses'>; expenses: Pick<LedgerStore['expenses'], 'needsReceiptIds'>; organizations: Pick<LedgerStore['organizations'], 'listOwnedBy'> }, organization: Organization, now: Date, fx: FxHistoryDeps | null, taxIdentities: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null = null, paidWithSince: IsoDate | null = null, writeOff = false, form101: Form101Source | null = null, vatAtRisk: VatAtRiskSource | null = null, reconcile: ReconcileSource | null = null, ledger: LedgerSource | null = null, paymentPairs: PaymentPairStore | null = null): Promise<LoadedSnapshot> {
+export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck']; expenseReceipts: Pick<LedgerStore['expenseReceipts'], 'papersCarrying' | 'papersOnExpenses'>; expenses: Pick<LedgerStore['expenses'], 'needsReceiptIds'>; organizations: Pick<LedgerStore['organizations'], 'listOwnedBy'>; expenseCategories: Pick<LedgerStore['expenseCategories'], 'list'> }, organization: Organization, now: Date, fx: FxHistoryDeps | null, taxIdentities: Pick<LedgerStore['taxIdentities'], 'statesOf'> | null = null, paidWithSince: IsoDate | null = null, writeOff = false, form101: Form101Source | null = null, vatAtRisk: VatAtRiskSource | null = null, reconcile: ReconcileSource | null = null, ledger: LedgerSource | null = null, paymentPairs: PaymentPairStore | null = null): Promise<LoadedSnapshot> {
   const today = todayIn(organization.timezone, now);
   const bounds = { ...boundsFor(today, now), withWrittenOff: writeOff };
   const [first, dismissals] = await Promise.all([store.booksCheck.snapshot(organization.id, bounds), store.booksCheck.dismissals(organization.id)]);
@@ -275,7 +284,9 @@ export async function loadSnapshot(store: { booksCheck: LedgerStore['booksCheck'
   // MUT-1651 (D2): R4's rows are Needs receipt's own query, over the widest window (MUT-1654).
   const needsReceiptIds = isBusinessProfile(organization) ? new Set(await store.expenses.needsReceiptIds(organization.id, { from: windowFrom(today, WIDEST_BOOKS_CHECK_WINDOW), to: today })) : new Set<string>();
   const own = snapshotFromRows(organization, rows, today, dismissals, await taxIdentityOpenOf(taxIdentities, organization), paidWithSince, needsReceiptIds);
-  const snapshot = { ...own, siblings: await loadSiblings(store, organization, own, wider), form101Missing: await form101MissingFor(form101, organization, today), salaryNoPayslipIds: await salaryNoPayslipFor(form101, organization, today), vatAtRisk: vatAtRisk ? await loadVatAtRisk(vatAtRisk.store, vatAtRisk.rates, organization, now) : null, ledger: ledger ? await ledger.audit(organization.id) : null, paymentPairs: await loadPaymentPairs(paymentPairs, organization, windowFrom(today, WIDEST_BOOKS_CHECK_WINDOW), today, own.dismissals), ...(await reconcileParts(reconcile, organization, windowFrom(today, WIDEST_BOOKS_CHECK_WINDOW))) };
+  // MUT-1576: a salary transfer may be days after its salary, so its search is by category.
+  const salaryCategoryIds = own.receipts.some((r) => r.transfer && r.filingStatus === 'TO_REVIEW') ? await salaryCategoriesOf(store, organization.id) : new Set<string>();
+  const snapshot = { ...own, salaryExpenseIds: new Set(own.expenses.filter((e) => e.categoryId !== null && salaryCategoryIds.has(e.categoryId)).map((e) => e.id)), siblings: await loadSiblings(store, organization, own, wider), form101Missing: await form101MissingFor(form101, organization, today), salaryNoPayslipIds: await salaryNoPayslipFor(form101, organization, today), vatAtRisk: vatAtRisk ? await loadVatAtRisk(vatAtRisk.store, vatAtRisk.rates, organization, now) : null, ledger: ledger ? await ledger.audit(organization.id) : null, paymentPairs: await loadPaymentPairs(paymentPairs, organization, windowFrom(today, WIDEST_BOOKS_CHECK_WINDOW), today, own.dismissals), ...(await reconcileParts(reconcile, organization, windowFrom(today, WIDEST_BOOKS_CHECK_WINDOW))) };
   const pairs = fxPairsNeeded(snapshot);
   if (!fx || pairs.length === 0) return { snapshot, fxSkipped: fx ? 0 : pairs.length };
   const { rates, missing } = await prefetchRates(fx, pairs);

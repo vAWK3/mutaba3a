@@ -155,7 +155,7 @@ const RowMatchSchema = z
     vendorMatch: z.enum(['similar', 'different', 'unknown']),
     occurredOn: z.string().openapi({ format: 'date' }),
     vendor: z.string().nullable(),
-    sameNumber: z.object({ kind: z.string(), value: z.string() }).optional().openapi({ description: 'Since 1.678.0-mut2764: the number the line’s receipt and the entry both carry, with its kind (INVOICE, RECEIPT, CREDIT_NOTE, ORDER, PAYMENT, DOCUMENT).' }),
+    sameNumber: z.object({ kind: z.string(), value: z.string() }).optional().openapi({ description: 'Since 1.685.0-mut2764: the number the line’s receipt and the entry both carry, with its kind (INVOICE, RECEIPT, CREDIT_NOTE, ORDER, PAYMENT, DOCUMENT).' }),
   })
   .openapi('StatementRowMatch');
 

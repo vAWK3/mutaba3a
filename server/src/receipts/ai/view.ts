@@ -82,7 +82,7 @@ export const MISSED_DAYS = 30;
 const MISSED_READ_LIMIT = 200;
 
 /** The reader's AI trigger: date, total or vendor still missing (the opt-in's `missesAiField`, kept here to avoid a cycle). */
-const missesField = (suggested: ReceiptSuggestion | null): boolean => !suggested?.date || !suggested.totalMinor || !suggested.vendorName;
+const missesField = (suggested: ReceiptSuggestion | null): boolean => !suggested?.transferNotSpent && (!suggested?.date || !suggested.totalMinor || !suggested.vendorName);
 
 /** The window with less room left now; the month on a tie, so a paid plan whose week equals its month reads `month`. */
 function capOfView(input: { used: number; month: string; weekUsed?: number; weekLimit?: number | null; week?: string }, limit: number): NonNullable<ReceiptAiView['cap']> {

@@ -7,7 +7,7 @@ import { r2Findings, samePaymentGroups, type PaymentGroup } from './rules/r2-sam
 import { ledgerFindings } from './rules/ledger-rules.js';
 import { r3Findings } from './rules/r3-unfiled.js';
 import { r4Findings } from './rules/r4-no-receipt.js';
-import { matchProbes, probeOf, r5Findings, type ProbeInput, type ProbeResult } from './rules/r5-receipt-expense.js';
+import { matchProbes, probeOf, r5Findings, salaryTransferFindings, type ProbeInput, type ProbeResult } from './rules/r5-receipt-expense.js';
 import { r6Findings } from './rules/r6-duplicate-expenses.js';
 import { r7Findings } from './rules/r7-quality.js';
 import { r8Findings } from './rules/r8-cross-profile.js';
@@ -77,7 +77,7 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
 
   const r1 = copies.findings;
   const r2 = r2Findings(groups, byGroup);
-  const r5 = r5Findings(results);
+  const r5 = [...r5Findings(results), ...salaryTransferFindings(results, open, snapshot.salaryExpenseIds ?? new Set())];
   const covered = new Set<string>([...copies.copyIds, ...grouped, ...r5.flatMap((f) => f.refs.receiptIds)]);
   const r3 = r3Findings(receipts, covered);
   const candidateIds = new Set(results.flatMap((r) => r.candidates.map((c) => c.expenseId)));

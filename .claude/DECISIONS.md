@@ -596,6 +596,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-817 | What an office has seen of a document request is kept on the request, for the whole office (MUT-2694, MUT-2696), 2026-12-31 | Built, not released. | 2026-12-31 |
 | ADR-815 | On a connected firm the connection and the person's role decide, not who owns the money (MUT-1894; amends ADR-662 d7, ADR-367, ADR-369), 2026-12-31 | Accepted (Basel, 2026-12-31). Built, behind the per-firm switch (`moneyOwnerMtb3aAt`), which stays off. Number re-checked at merge. | 2026-12-31 |
 | ADR-816 | GBP, EGP, LBP and KWD; three of them have no exchange rate (MUT-2421; narrows ADR-166), 2026-12-31 | Accepted (Basel approved MUT-2421, 2026-12-31). The handling of a missing rate is the builder's and waits for Basel. | 2026-12-31 |
+| ADR-821 | The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31 | Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31). | 2026-12-31 |
 <!-- index:end -->
 
 ---
@@ -14283,3 +14284,29 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 `expenses/identifiers.ts` is the one rule, and `similarity.matchScore` asks it only when the two vendors are similar. A number decides only when read at 0.75 or more. A number of unread kind can say "same", never "different". The document's own number (invoice, receipt, credit note) decides first; an order or payment number decides only when those say nothing, and there a differing one wins over a shared one: a subscription prints one order number every month, and one payment can cover two invoices. A number one vendor prints on bills of different totals in one currency is the vendor's own (MUT-2093), for every caller of `vendorOwnNumbers`. `matching/document-match.ts` keeps its own looser rule for linking papers.
 
 Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-alike search; a statement line that came with its receipt. Look-alikes by number are read only in the profiles the search already covers (`papersCarrying`, no index: it scans those profiles' receipts). A credit note and its invoice are `linked`: shown with `relation: credit_note`, never a match. A bank row's own reference is not a document number.
+
+## ADR-823: What happens to a document after it is issued is a jurisdiction rule: a late allocation number and which copy goes out (MUT-2799, MUT-2800; amends ADR-261), 2026-12-31
+
+**Status:** Built, not released.
+
+**Context:** A number requested by hand after issuing had nowhere to go, an issued and signed PDF never changes, and the zip handed out the kept original again and recorded nothing.
+
+**Decision:**
+1. `JurisdictionPack.afterIssue` says which documents need a number, whether a certified copy may be given and its words. A country without it gets no list, notice, filter or choice. No client keeps a rule of its own.
+2. A late number is kept on the document's record (`issued_document_clearances`, first one stays). It is not printed and the PDF is not signed again. The PCN874 and uniform file still read the number issued with the document.
+3. There is never a second original. Every copy, each file in a zip included, is recorded. A document whose original never went out gives it first, to the business's own people; an accountant gets copies and leaves it owed.
+4. A zip that breaks off marks the originals it had taken as undelivered, and the next copy of each is the original. A single download whose response is lost is retried with the same Idempotency-Key.
+
+**Open, for the accountant:** how a late number appears on the invoice; when a certified copy may be given and what it must say. Both sit in `il/after-issue.ts`.
+## ADR-821: The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31
+
+**Status:** Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31).
+
+**Decision.**
+1. "Show my bank details on the invoice" in Style and defaults reads and saves the profile's `customersPayByTransfer`, on its own, at once. Bank accounts only.
+2. Off never removes an account's print mark: unmarking erases the full number (ADR-488 d2).
+3. Archiving the printed account turns the answer from true to false in the same write; the profile's version does not move. The full details are cleared as before, so the website's Undo sends them again from what it was showing.
+4. An unanswered profile with a printed account reads as on. The sample in the setup's preview prints the printed account unless the answer is false.
+5. The free text for bank details is gone from the website. No document has printed it since MUT-1607; its stored value is kept, and it prefills the add form of a business with no printed account.
+6. The "Bank transfer" group left Business details; "Payment accounts" is "Accounts and cards".
+
