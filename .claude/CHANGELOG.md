@@ -1,3 +1,7 @@
+## 2026-12-31 - QA runs with the next release's switches: CORE_INVOICING on, payments closed
+- Why: flows are recorded the way they will be published (ADR-785, ADR-811).
+- Changed (QA only; production.tfvars untouched): `server/.env.next-release-flags` has CORE_INVOICING=true; BILLING_DETAILS_DUE unset unless a run gives it; PAYMENTS_OPEN false in the live-API env and in the stubs' GET /v1/billing (QA_PAYMENTS_OPEN=true opens them). Live flows make businesses with billing details; new flow `accountant-desk.office-billing-prompt`.
+
 ## 2026-12-31 - A reversed payment stays on its entry's drawer (MUT-2792)
 - Why: the drawer listed posted payments only, and only on a paid entry, so after a reversal the date and reason could not be found.
 - Changed (web only, no contract change): the entry's Payments list includes reversed ones with their date and reason; an Undo is left out. The four invoice flows run through Waiting for you; daily-total still fails (MUT-2793).

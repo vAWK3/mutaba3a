@@ -1,3 +1,7 @@
+## Release switches in QA (2026-12-31)
+- Live `portal-selfservice`: signup and confirm-prompt flows with CORE_INVOICING on; an accountant office's owner is asked on Home once.
+- BARMAJIYAT_REQUIRED stays false in the local stack; `portal/barmajiyat-door` (stubbed) and server `routes-barmajiyat-door` cover it, the real sign-in is checked by hand on the live site.
+
 ## MUT-2792 (2026-12-31): reversed payments on the entry
 - `RedateDrawer.test.tsx`: a reversed payment is listed on the unpaid entry with its reason; an Undo is not. Flow `income.reverse-payment`.
 
