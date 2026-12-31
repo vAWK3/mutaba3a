@@ -285,6 +285,7 @@ export const READ_POSTS: ReadonlySet<string> = new Set([
   'POST /v1/search', 'POST /v1/document-requests/:requestId/sign-link',
   // MUT-2813: downloads that are a POST. A read-only business can take its records with it.
   'POST /v1/customers/:customerId/statement/pdf', 'POST /v1/issued-documents/zip-ticket',
+  'POST /v1/list-exports',
 ]);
 
 /** Whether the gate refuses `endpoint` (`METHOD /hono/:path`) on a profile-scoped route at this standing. */

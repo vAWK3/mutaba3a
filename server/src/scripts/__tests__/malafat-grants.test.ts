@@ -50,6 +50,16 @@ describe('billing:malafat-grants', () => {
     expect(await grantsOf(late)).toEqual([]);
   });
 
+  it('--check counts only the grants that exist', async () => {
+    const id = await firm('a');
+    const check = () => runMalafatGrants({ store, connected: async () => connected, now: NOW, out: (l) => void out.push(l) }, { apply: false, connectedBefore: null, check: true });
+    expect(await check()).toMatchObject({ toGrant: 1, same: 0, different: 1 });
+    expect(await grantsOf(id)).toEqual([]);
+    await run(true);
+    expect(await check()).toMatchObject({ had: 1, toGrant: 0, same: 1, different: 0 });
+    expect((await grantsOf(id))[0]!.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+
   it('a grant that was ended never comes back', async () => {
     const id = await firm('ended');
     await run(true);

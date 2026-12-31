@@ -458,7 +458,7 @@ const BillingEntitlementSchema = z
     planLimit: z.boolean().optional(),
     /** MUT-2420: READ_ONLY until the owner confirms the business's billing details. On GET /v1/me; absent is false. Since 1.657.0-mut2420. */
     detailsDue: z.boolean().optional(),
-    /** MUT-2813: READ_ONLY until the business’s Barmajiyat bill is settled, by whoever manages it. Absent is false. Since 1.667.0-mut2813. */
+    /** MUT-2813: READ_ONLY, and whoever manages the business’s plan opens it again on brmajiyat.com. Every member gets it: show them only that it is read-only. Absent is false. Since 1.667.0-mut2813. */
     onBill: z.boolean().optional(),
   })
   .openapi('BillingEntitlement');
@@ -1879,7 +1879,7 @@ export const HostedProfileSchema = z
         planLimit: z.boolean().optional(),
         /** MUT-2420: READ_ONLY until the owner confirms the business's billing details. On GET /v1/me; absent is false. Since 1.657.0-mut2420. */
         detailsDue: z.boolean().optional(),
-        /** MUT-2813: READ_ONLY until the business’s Barmajiyat bill is settled, by whoever manages it. Absent is false. Since 1.667.0-mut2813. */
+        /** MUT-2813: READ_ONLY, and whoever manages the business’s plan opens it again on brmajiyat.com. Every member gets it: show them only that it is read-only. Absent is false. Since 1.667.0-mut2813. */
         onBill: z.boolean().optional(),
       })
       .nullable()

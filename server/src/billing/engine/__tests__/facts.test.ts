@@ -155,6 +155,13 @@ describe('MTB3A’s own gates and an organization’s line', () => {
     expect(await of({ paused: true })).toEqual([]);
     expect(await of({ pastDue: { since: '2026-12-04', readOnlyFrom: '2027-01-01' } })).toEqual([{ organizationId: 'o1', tier: 'BUSINESS', until: null, unpaid: true }]);
     expect(await of({ lines: [{ ...on.lines[0]!, endsAt: '2027-01-05' }] })).toEqual([]);
+    // Ended while its bill is open: still that plan, unpaid.
+    const pastDue = { since: '2026-12-04', readOnlyFrom: '2027-01-01' };
+    expect(await of({ lines: [], pastDue, unpaidPlans: { mtb3a: 'business' } })).toMatchObject([{ tier: 'BUSINESS', unpaid: true }]);
+    // Another app's bill doesn't end a trial; the day after its last, the business is read-only like the rest.
+    const trial = (trialEndsOn: string) => ({ pastDue, lines: [{ ...on.lines[0]!, trialEndsOn }] });
+    expect(await of(trial('2027-01-10'))).toEqual([{ organizationId: 'o1', tier: 'BUSINESS', until: new Date('2027-01-10T22:00:00Z') }]);
+    expect(await of(trial('2027-01-09'))).toMatchObject([{ unpaid: true }]);
     // Midnight in Jerusalem after its last day.
     expect(await of({ lines: [], planGrants: [{ app: 'mtb3a', plan: 'solo', until: '2027-01-05', grantRef: 'g1', charged: 0 }] })).toEqual([{ organizationId: 'o1', tier: 'SOLO', until: new Date('2027-01-05T22:00:00Z'), movedFrom: 'g1' }]);
   });

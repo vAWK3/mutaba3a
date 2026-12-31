@@ -5,6 +5,8 @@ import { organizationLines } from '../billing/engine/lines.js';
 import { MemoryEngineStore } from '../billing/engine/store.js';
 import { buildRouteAccessIndex } from '../auth/middleware.js';
 import { entitlementsFor } from '../billing/coverage.js';
+import { profileOwnerCap } from '../billing/owner-cap.js';
+import { OWNERS_CEILING } from '../co-owners.js';
 import { LOCKED_OPEN_ENDPOINTS, READ_POSTS } from '../billing/gate.js';
 import { MALAFAT_GRANTED_BY } from '../billing/entitlement.js';
 import { FakeCheckoutGateway, FakeStripeGateway } from '../billing/stripe/__tests__/fake.js';
@@ -189,6 +191,19 @@ describe('a business with its own line is metered on its own', () => {
   });
 });
 
+describe('how many owners each business may have', () => {
+  it('a business paid on its own line lifts only its own number', async () => {
+    const h = setup();
+    const p = await owner(h);
+    const free = await created(h, p, 'Free studio');
+    const paid = await created(h, p, 'Second', { billedSeparately: true });
+    await buy(h, p, paid);
+    const shown = new Map((await me(h, p)).profiles.map((x: { id: string; ownerLimit: number }) => [x.id, x.ownerLimit]));
+    for (const id of [free, paid]) expect(shown.get(id)).toBe((await profileOwnerCap(h.store, { id }, p.userId, NOW)).cap);
+    expect([shown.get(free), shown.get(paid)]).toEqual([1, OWNERS_CEILING]);
+  });
+});
+
 describe('a business connected to Malafat, with MALAFAT_PAYS on (MUT-2812)', () => {
   const connect = (h: Setup, organizationId: string) => h.store.integrations.connect({ organizationId, provider: 'MALAFAT', externalTenantId: `t-${organizationId}`, displayName: 'Firm', connectedByApiKeyId: null, at: NOW });
   const verdict = async (h: Setup, organizationId: string) => (await entitlementsFor(h.store, [{ organization: (await h.store.organizations.getById(organizationId))!, malafatConnected: true }], NOW)).get(organizationId)!;
@@ -293,6 +308,16 @@ describe('a bill that is not paid (MUT-2813)', () => {
     expect([...answers].filter(([key, a]) => !reads(key) && a !== 'SUBSCRIPTION_LAPSED')).toEqual([]);
     expect([...answers].filter(([key, a]) => reads(key) && !a.startsWith('let through'))).toEqual([]);
     expect([...answers.keys()].filter((key) => !reads(key)).length).toBeGreaterThan(150);
+  });
+
+  it('ending the plan while the bill is open leaves it read-only, and the free plan only once it is paid', async () => {
+    const { h, p, id, to, pay } = await unpaid();
+    expect((await h.engine.call('DELETE', `/engine/v1/orgs/${id}/lines/mtb3a.solo`, { uid: p.uid })).status).toBeLessThan(300);
+    await to('2027-05-02');
+    expect(await billing(h, p, id)).toMatchObject({ state: 'READ_ONLY', tier: 'SOLO', onBill: true });
+    expect((await spend(h, p, id)).status).toBe(402);
+    await pay();
+    expect(await billing(h, p, id)).toMatchObject({ state: 'ACTIVE', source: 'STARTER' });
   });
 
   it('what others gave the business, or its owner’s own plan, keeps it open', async () => {
