@@ -1,5 +1,6 @@
 import type { IncomeInvoiceDirectionCounts, IncomeInvoiceDocType, IncomeInvoiceRecord, JsonObject } from '../repositories/ports.js';
 import type { IssuedInvoiceReading } from './reading/types.js';
+import { roundHalfUpDiv } from '../vat.js';
 
 /**
  * MUT-507 (ADR-448 decision 9): what an inbox item says, as the person sees it. The reader writes only `read`; a person's
@@ -107,6 +108,52 @@ export function dailyGroupOf(record: Pick<IncomeInvoiceRecord, 'status' | 'read'
   const f = effectiveFieldsOf(record);
   if (f.billedToName || f.billedToRegistrationNo || !f.docType || !WALK_IN_TYPES.has(f.docType) || !f.documentDate || !f.currency) return null;
   return `daily:${f.documentDate}:${f.currency}`;
+}
+
+/** MUT-2793: the VAT rate the approval would take for a sale: 0 with no VAT, else the stated one, else from net and VAT. Null when it can't say. */
+function saleRateOf(f: EffectiveFields): number | null {
+  const minor = (value: string | null) => (value !== null && /^\d+$/.test(value) ? BigInt(value) : null);
+  const [gross, net, vat] = [minor(f.grossMinor), minor(f.netMinor), minor(f.vatMinor)];
+  if (net === null && vat === null) return 0;
+  const tax = vat ?? (gross !== null && net !== null ? gross - net : null);
+  if (tax === null) return null;
+  if (tax === 0n) return 0;
+  const base = net ?? (gross !== null ? gross - tax : null);
+  return f.vatRateBasisPoints ?? (base !== null && base > 0n ? Number(roundHalfUpDiv(tax * 10_000n, base)) : null);
+}
+
+/** MUT-2793: the day's receipts To review offers as one row: one day, currency and VAT rate. */
+export interface DayTotalOfPaper {
+  date: string;
+  currency: string;
+  vatRateBasisPoints: number | null;
+  count: number;
+  totalMinor: string;
+  /** False when a paper of the row has no amount yet: the total is short. */
+  complete: boolean;
+  /** Every paper of the row, what one approval takes. */
+  ids: string[];
+}
+
+/** A walk-in receipt's row, by the paper's id, over every To-review item. A Z report stays alone and has none. */
+export function dayTotalsOf(items: readonly IncomeInvoiceRecord[]): Map<string, DayTotalOfPaper> {
+  const rows = new Map<string, DayTotalOfPaper>();
+  const byPaper = new Map<string, DayTotalOfPaper>();
+  for (const item of items) {
+    const f = effectiveFieldsOf(item);
+    if (!dailyGroupOf(item) || item.billToYou || f.docType === 'DAILY_SUMMARY') continue;
+    const rate = saleRateOf(f);
+    // With no VAT, a tax document is a zero-rated sale and any other is outside VAT: the approval never mixes them.
+    const key = `${f.documentDate}:${f.currency}:${rate}:${rate === 0 && f.docType === 'INVOICE_RECEIPT'}`;
+    const row = rows.get(key) ?? { date: f.documentDate!, currency: f.currency!, vatRateBasisPoints: rate, count: 0, totalMinor: '0', complete: true, ids: [] };
+    row.count += 1;
+    row.ids.push(item.id);
+    if (f.grossMinor && /^\d+$/.test(f.grossMinor)) row.totalMinor = (BigInt(row.totalMinor) + BigInt(f.grossMinor)).toString();
+    else row.complete = false;
+    rows.set(key, row);
+    byPaper.set(item.id, row);
+  }
+  return byPaper;
 }
 
 export interface DailyGroupTotal {

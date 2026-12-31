@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.673.0-mut2694
+  version: 1.675.0-mut2793
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -14882,6 +14882,10 @@ components:
             docType:
               type: string
               nullable: true
+            papers:
+              type: integer
+              minimum: 2
+              description: "MUT-2793 (since -mut2793): how many originals stand behind the entry, a day's total; absent for one."
           required:
             - number
             - documentDate
@@ -31009,6 +31013,62 @@ components:
           minimum: 0
           exclusiveMinimum: true
           description: The record's version, the If-Match of route and confirm.
+        paper:
+          type: object
+          properties:
+            docType:
+              type: string
+              nullable: true
+              enum:
+                - TAX_INVOICE
+                - INVOICE_RECEIPT
+                - RECEIPT
+                - CREDIT_NOTE
+                - DAILY_SUMMARY
+                - null
+            number:
+              type: string
+              nullable: true
+          required:
+            - docType
+            - number
+          description: "MUT-2793: an invoice copy's type and number as read or corrected; absent for every other row. Since -mut2793."
+        dayTotal:
+          type: object
+          properties:
+            date:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            currency:
+              type: string
+            vatRateBasisPoints:
+              type: integer
+              nullable: true
+            count:
+              type: integer
+              minimum: 0
+              exclusiveMinimum: true
+            totalMinor:
+              type: string
+            complete:
+              type: boolean
+              description: False when a paper of the row has no amount yet.
+            ids:
+              type: array
+              items:
+                type: string
+                format: uuid
+              description: "Every waiting paper of the row (invoice ids): what `dailyTotals` of POST /v1/income-invoices/approve takes."
+          required:
+            - date
+            - currency
+            - vatRateBasisPoints
+            - count
+            - totalMinor
+            - complete
+            - ids
+          description: "MUT-2793: on GET /v1/review, a walk-in receipt's day row: its day, currency and VAT rate over every waiting paper. Absent for a named client's paper, a Z report and every other row. Counts still count papers. Since -mut2793."
         findings:
           type: array
           items:
@@ -39395,6 +39455,17 @@ components:
         - day
         - currency
       additionalProperties: false
+    UndoDailyTotalResponse:
+      type: object
+      properties:
+        invoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/IncomeInvoice"
+          description: The receipts of the total, as they are now.
+      required:
+        - invoices
+      description: MUT-2793 (since -mut2793).
     MoveIncomeInvoiceToReceiptsResponse:
       type: object
       properties:
@@ -99776,6 +99847,76 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "403":
           description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/income-invoices/daily-totals/{receivableId}/undo:
+    post:
+      tags:
+        - Invoice inbox
+      summary: Take a daily total back to To review (MUT-2793)
+      description: "All or nothing: the payment is reversed as an undone capture, the Owed is deleted, the files leave both entries and every receipt of the total is To review again. A repeat answers the same and writes nothing. 409 CONFLICT ENTRY_CHANGED once the Owed or its payment was changed, credited, written off or matched to a statement; INVOICED once a document or an invoice stands for it; 409 PERIOD_CLOSED in a closed month. 404 for an entry that is no daily total."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: The Owed a daily total made (its approval’s `outcome.receivableId`).
+          required: true
+          description: The Owed a daily total made (its approval’s `outcome.receivableId`).
+          name: receivableId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      responses:
+        "200":
+          description: Its receipts, To review again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UndoDailyTotalResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
           content:
             application/json:
               schema:

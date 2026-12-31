@@ -7840,6 +7840,22 @@ export const ReviewItemSchema = z
       .openapi({ description: 'MUT-2090: a statement\'s linked card or bank account (kind, its name, last four digits); null while none is linked; absent for every other row. Since 1.470.0-mut2090.' }),
     categoryId: uuid.nullable().optional().openapi({ description: 'MUT-2236: an agent\'s waiting expense\'s category (null = none); absent for every other row. Since 1.503.0-mut2236.' }),
     version: z.number().int().positive().openapi({ description: 'The record\'s version, the If-Match of route and confirm.' }),
+    paper: z
+      .object({ docType: z.enum(['TAX_INVOICE', 'INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE', 'DAILY_SUMMARY']).nullable(), number: z.string().nullable() })
+      .optional()
+      .openapi({ description: 'MUT-2793: an invoice copy\'s type and number as read or corrected; absent for every other row. Since -mut2793.' }),
+    dayTotal: z
+      .object({
+        date: IsoDateSchema,
+        currency: z.string(),
+        vatRateBasisPoints: z.number().int().nullable(),
+        count: z.number().int().positive(),
+        totalMinor: z.string(),
+        complete: z.boolean().openapi({ description: 'False when a paper of the row has no amount yet.' }),
+        ids: z.array(uuid).openapi({ description: 'Every waiting paper of the row (invoice ids): what `dailyTotals` of POST /v1/income-invoices/approve takes.' }),
+      })
+      .optional()
+      .openapi({ description: 'MUT-2793: on GET /v1/review, a walk-in receipt\'s day row: its day, currency and VAT rate over every waiting paper. Absent for a named client\'s paper, a Z report and every other row. Counts still count papers. Since -mut2793.' }),
     findings: z
       .array(z.object({ id: z.string().uuid(), rule: BooksCheckRuleSchema, action: BooksCheckActionSchema, actionArgs: z.record(z.string(), z.unknown()) }))
       .optional()
@@ -11972,6 +11988,12 @@ export const ApproveIncomeInvoicesResponseSchema = z
 export const MoveIncomeInvoiceToReceiptsResponseSchema = z
   .object({ invoice: IncomeInvoiceSchema, receiptId: uuid.openapi({ description: 'The new To-review receipt in the receipts library.' }) })
   .openapi('MoveIncomeInvoiceToReceiptsResponse');
+
+export const DailyTotalParamSchema = z.object({ receivableId: uuid.openapi({ param: { name: 'receivableId', in: 'path' }, description: 'The Owed a daily total made (its approval’s `outcome.receivableId`).' }) });
+
+export const UndoDailyTotalResponseSchema = z
+  .object({ invoices: z.array(IncomeInvoiceSchema).openapi({ description: 'The receipts of the total, as they are now.' }) })
+  .openapi('UndoDailyTotalResponse', { description: 'MUT-2793 (since -mut2793).' });
 
 export const IncomeInvoiceReadJobRequestSchema = z
   .object({ invoiceId: uuid, phase: z.literal('ai').optional().openapi({ description: "`ai` runs the AI read of an item whose OCR read ended; left out, the OCR read." }) })

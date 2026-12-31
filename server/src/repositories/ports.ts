@@ -13644,6 +13644,21 @@ export type ApproveIncomeInvoicesResult =
   /** `entry`: for DOCUMENT_NUMBER_EXISTS, the entry the number is on. */
   | { kind: 'refused'; reason: InboxApprovalRefusal; details?: JsonObject; entry?: { kind: ExternalEntryKind; id: string } };
 
+/** MUT-2793: one daily total's Undo. `audit` gets the items going back To review and the payment reversed. */
+export interface UndoDailyTotalInput {
+  organizationId: string;
+  receivableId: string;
+  at: Date;
+  audit: (undone: { invoiceIds: string[]; paymentId: string }) => AuditEventInput[];
+}
+
+export type UndoDailyTotalResult =
+  /** `already_undone`: a repeat; nothing is written. `records`: the items of the total, as they are now. */
+  | { kind: 'undone' | 'already_undone'; records: IncomeInvoiceRecord[] }
+  | { kind: 'not_found' }
+  /** ENTRY_CHANGED: the entry, or its payment, was touched since. INVOICED: a document or an invoice stands for it now. */
+  | { kind: 'refused'; reason: 'ENTRY_CHANGED' | 'INVOICED' };
+
 /**
  * MUT-507 slice 5: approval, one transaction per item (or per daily total). It starts with the conditional
  * TO_REVIEW → APPROVED claim of every item it takes, re-checks the chosen entry under its row lock (live, POSTED or not
@@ -13652,6 +13667,11 @@ export type ApproveIncomeInvoicesResult =
  */
 export interface IncomeInvoiceApprovalRepository {
   approve(input: ApproveIncomeInvoicesInput): Promise<ApproveIncomeInvoicesResult>;
+  /**
+   * MUT-2793: takes a whole daily total back, in one transaction: its payment reversed as an undone capture, its Owed
+   * deleted, its links and file rows removed, its items To review again. All or nothing. Throws `PeriodClosed`.
+   */
+  undoDaily(input: UndoDailyTotalInput): Promise<UndoDailyTotalResult>;
   /** The profile's walk-in client, or null before its first daily total. */
   walkInCustomerOf(organizationId: string): Promise<string | null>;
 }

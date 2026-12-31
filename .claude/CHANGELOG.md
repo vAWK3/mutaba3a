@@ -20,6 +20,10 @@
 - `GET /v1/waiting?books=1`: statements in their own group; Books check as the months count it. Without the flag, phones in use see what they did, except a VAT-at-risk finding no longer counts twice in the total.
 - Every business has a month close, one person alone too. Books by month no longer counts a receipt to review or a missing receipt under Books check.
 - Contract `1.672.0-mut2817`. No migration.
+## 2026-12-31 - A day's walk-in receipts are one row in To review, and a daily total can be undone (MUT-2793)
+- Added (server, 1.675.0-mut2793, additive): POST /v1/income-invoices/daily-totals/{receivableId}/undo (all or nothing; a repeat writes nothing; ENTRY_CHANGED, INVOICED, PERIOD_CLOSED); To review's invoice copies carry `paper` (type, number) and walk-in receipts `dayTotal` (day, VAT rate, total, ids); the Income list's `external.papers` when more than one. Counts still count papers.
+- Added (portal): one row per day (per VAT rate) with one Confirm, Leave out, Undo; papers named by type and number; Income says "Daily total · n".
+- Phone: later, separately.
 
 ## 2026-12-31 - Tax withheld at source on a payment already recorded: server (MUT-2763, API 1.669.0)
 - Why: a payment recorded at what reached the bank could not be told afterwards that part of it was withheld.
