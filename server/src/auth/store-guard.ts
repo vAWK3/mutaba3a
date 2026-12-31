@@ -1688,6 +1688,9 @@ export const STORE_ACCESS: StoreAccess = {
     findByMakhzanId: 'operator',
     applyReading: 'operator',
     remindInApp: 'operator',
+    waitingForOffice: 'operator',
+    markFileOpened: 'operator',
+    markDeclineSeen: 'operator',
     filesOf: 'operator',
     claimFile: 'operator',
     storeFile: 'operator',
@@ -1899,6 +1902,7 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-507 slice 5: approving inbox items writes income (Owed, Received, credits, links): the payments domain.
   incomeInvoiceApprovals: {
     approve: { write: 'payments' },
+    undoDaily: { write: 'payments' },
     walkInCustomerOf: { read: 'payments' },
   },
 };

@@ -9,7 +9,7 @@ import { minorStringToDecimal } from '../../format/minor';
 import { lineCount } from '../../data/reconcileFindings';
 import { DocumentKindChip } from './DocumentKindChip';
 import { FindingsMark } from './ReviewFindings';
-import { actionOf, chipLabel, chipOf, isClaudeBatch, isConfirmable, reviewPathOf } from '../../data/reviewRows';
+import { actionOf, chipLabel, chipOf, isClaudeBatch, isConfirmable, paperName, reviewPathOf } from '../../data/reviewRows';
 import type { Currency } from '../../api/client';
 
 /**
@@ -55,9 +55,11 @@ export function ReviewRow({
   const chip = chipOf(item);
   const target = reviewPathOf(profileId, item);
   const party = item.read.party ?? t('hosted.review.unnamed');
+  // MUT-2793: a paper with no name on it is told by its type and number.
+  const paper = !item.read.party && item.paper?.number ? paperName(t, item.paper) : null;
   // MUT-1391: a set Claude sent has no party: it is its source and how many rows it holds, and the day it came.
   const batch = isClaudeBatch(item);
-  const name = batch ? `${t('hosted.review.source.CLAUDE')} · ${tp('hosted.review.rows', item.rows ?? 0)}` : `${t(`hosted.review.kind.${item.kind}`)} ${party}`;
+  const name = batch ? `${t('hosted.review.source.CLAUDE')} · ${tp('hosted.review.rows', item.rows ?? 0)}` : (paper ?? `${t(`hosted.review.kind.${item.kind}`)} ${party}`);
   const amount = item.read.amountMinor && item.read.currency ? formatDecimal(minorStringToDecimal(item.read.amountMinor, item.read.currency as Currency), item.read.currency as Currency, language) : null;
   const sub = [batch ? formatDay(item.arrivedAt.slice(0, 10), language) : t(`hosted.review.source.${item.source}`), item.read.date ? formatDay(item.read.date, language) : null, item.expiresOn ? t('hosted.review.expires', { date: formatDay(item.expiresOn, language) }) : null].filter(Boolean).join(' · ');
   const open = item.opens.kind !== 'STATEMENT' ? (

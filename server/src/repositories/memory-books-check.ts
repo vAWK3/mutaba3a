@@ -470,7 +470,7 @@ export class MemoryBooksCheck implements BooksCheckRepository {
     const es = new Set(expenseIds);
     const ready = new Map<string, ExpenseReceiptRecord[]>();
     if (es.size > 0) for (const r of this.sources.receipts()) if (r.expenseId && es.has(r.expenseId) && r.status === 'READY' && r.deletedAt === null) ready.set(r.expenseId, [...(ready.get(r.expenseId) ?? []), r]);
-    const picturesOf = (id: string) => (ready.get(id) ?? []).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id)).map(({ id: picture, mimeType, status, scanStatus }) => ({ id: picture, mimeType, status, scanStatus }));
+    const picturesOf = (id: string) => (ready.get(id) ?? []).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id)).map(({ id: picture, mimeType, status, scanStatus }) => ({ id: picture, mimeType, status, ...(scanStatus ? { scanStatus } : {}) }));
     const receipts = rs.size === 0 ? [] : [...this.sources.receipts()]
       .filter((r) => r.organizationId === organizationId && rs.has(r.id) && r.deletedAt === null)
       .map(({ id, filename, mimeType, status, scanStatus, filingStatus, expenseId, suggested, approved, documentKind }) => structuredClone({ id, filename, mimeType, status, documentKind: documentKind ?? null, ...(scanStatus ? { scanStatus } : {}), filingStatus, expenseId, suggested, approved }));

@@ -1,3 +1,4 @@
+import type { DayTotalOfPaper, KnownDocType } from '../income-invoices/fields.js';
 import type { LedgerStore, MembershipRole, Organization } from '../repositories/ports.js';
 import type { FirmRole } from '../auth/firm-roles.js';
 import type { Scope } from '../auth/scopes.js';
@@ -57,6 +58,10 @@ export interface ReviewItem {
   documentKind: 'RECEIPT' | 'BILL' | 'TAX_INVOICE' | 'TAX_INVOICE_RECEIPT' | 'CARD_SLIP' | 'CREDIT_NOTE' | 'DELIVERY_NOTE' | 'ORDER' | 'OTHER' | null;
   /** MUT-1826: a credit note applied in part and waiting in To review: what is left on its credit (minor units, ADR-004). Absent for every other row. */
   creditLeft?: { amountMinor: string; currency: string } | null;
+  /** MUT-2793: an invoice copy's type and number as read or corrected. Absent for every other row. */
+  paper?: { docType: KnownDocType | null; number: string | null };
+  /** MUT-2793: a walk-in receipt's day row (GET /v1/review only). Absent for every other row. */
+  dayTotal?: DayTotalOfPaper;
   /** MUT-2090: a statement's linked card or bank account (kind, name, last four digits), null while none is linked. Absent for every other row. */
   account?: { kind: 'CARD' | 'BANK'; label: string | null; tail: string } | null;
   /** MUT-2236: an agent's waiting expense's category (null = none). Absent for every other row. */

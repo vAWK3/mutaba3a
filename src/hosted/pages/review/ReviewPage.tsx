@@ -7,10 +7,11 @@ import { useTp } from '../../../lib/i18n/plural';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import type { ReviewItem } from '../../api/client';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
+import { ApiError, apiErrorReason, type Currency } from '../../api/client';
 import { ReceiptEmailEmptyAddress } from '../../components/ReceiptEmailEmptyAddress';
 import { useToast } from '../../components/Toast';
-import { REVIEW_VIEWS, afterConfirm, groupCounts, groupReview, isClaudeBatch, isConfirmable, reviewPathOf, walkTo, type ReviewView } from '../../data/reviewRows';
-import { useConfirmItems, useDeleteAgentExpense, useFileEntry, useRemoveItem, useReview, useReviewCounts, useReviewInbox, useRouteItem, useSetDocumentKind } from '../../data/reviewQueries';
+import { REVIEW_VIEWS, afterConfirm, dayPick, dayUnits, groupCounts, groupReview, isAgentExpense, isClaudeBatch, isConfirmable, reviewPathOf, walkTo, type ReviewDay, type ReviewView } from '../../data/reviewRows';
+import { useApproveDays, useUndoDays, useConfirmItems, useDeleteAgentExpense, useFileEntry, useRemoveItem, useReview, useReviewCounts, useReviewInbox, useRouteItem, useSetDocumentKind } from '../../data/reviewQueries';
 import { useCheckAfterApprove } from '../../data/allocationCheckQueries';
 import { useMarkUnknown, useUnassignedPlace } from '../../data/unassignedQueries';
 import { useWaitingOn } from '../../data/waitingQueries';
@@ -21,6 +22,7 @@ import { PageHeader } from '../views/shared';
 import { PageExpenseDrawer } from '../../components/PageExpenseDrawer';
 import { focusHead, type Bulk } from '../waiting/WaitingSections';
 import { AgentExpenses } from './AgentExpenses';
+import { DayRow } from './DayRow';
 import { ReviewDrawer } from './ReviewDrawer';
 import { ReviewRow } from './ReviewRow';
 import './review.css';
@@ -79,7 +81,13 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part, head }: { vi
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   // MUT-2236: the agent expense open in the usual expense drawer, to edit before Confirm.
   const [editing, setEditing] = useState<string | null>(null);
-  const busy = !writable || !online || confirm.isPending || route.isPending || file.isPending || setKind.isPending || remove.isPending || deleteAgent.isPending || markUnknown.isPending;
+  // MUT-2793: the days open, the papers left out of their day, and the days picked for the one Confirm.
+  const approveDays = useApproveDays(profile.id);
+  const undoDays = useUndoDays(profile.id);
+  const [openDays, setOpenDays] = useState<ReadonlySet<string>>(new Set());
+  const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(new Set());
+  const [pickedDays, setPickedDays] = useState<ReadonlySet<string>>(new Set());
+  const busy = !writable || !online || approveDays.isPending || confirm.isPending || route.isPending || file.isPending || setKind.isPending || remove.isPending || deleteAgent.isPending || markUnknown.isPending;
 
   // MUT-2150: the door the person came through (Expenses' or Income's line) rides in the link's state; none is the list itself.
   const doorState = useRouterState({ select: (s) => (s.location.state as { reviewPlace?: string } | undefined)?.reviewPlace });
@@ -106,12 +114,26 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part, head }: { vi
     alsoInSeen.current = alsoInOpenId;
     void trackPortal('review_also_in_opened', { place: 'drawer' });
   }, [alsoInOpenId]);
-  const clean = items.filter(isConfirmable);
+  // A day stands for its papers: they are never picked or confirmed one by one.
+  const days = dayUnits(items.filter((i) => !isAgentExpense(i))).flatMap((u) => (u.day ? [u.day] : []));
+  const inDay = new Set(days.flatMap((d) => d.papers.map((p) => p.id)));
+  const clean = items.filter((i) => isConfirmable(i) && !inDay.has(i.id));
   const chosen = clean.filter((i) => selected.has(i.id));
+  const ready = days.filter((d) => {
+    const pick = dayPick(d, leftOut);
+    return pick.ids.length > 0 && !pick.short;
+  });
+  const chosenDays = ready.filter((d) => pickedDays.has(d.key));
+  // The number counts papers, as it did before days.
+  const chosenCount = chosen.length + chosenDays.reduce((n, d) => n + dayPick(d, leftOut).ids.length, 0);
+  const allCount = clean.length + ready.reduce((n, d) => n + dayPick(d, leftOut).ids.length, 0);
   // MUT-2767: Select all takes every clean one, so the pages not read yet are read first
   const [reading, setReading] = useState(false);
   const selectAll = async () => {
-    if (clean.length > 0 && chosen.length === clean.length && !list.hasNextPage) return setSelected(new Set());
+    if (allCount > 0 && chosenCount === allCount && !list.hasNextPage) {
+      setPickedDays(new Set());
+      return setSelected(new Set());
+    }
     setReading(true);
     let all = items;
     for (let more = list.hasNextPage; more; ) {
@@ -121,7 +143,9 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part, head }: { vi
       more = page.hasNextPage;
     }
     setReading(false);
-    setSelected(new Set(all.filter((i) => isConfirmable(i) && !held.has(i.id)).map((i) => i.id)));
+    const units = dayUnits(all.filter((i) => !isAgentExpense(i) && !held.has(i.id)));
+    setSelected(new Set(units.flatMap((u) => (u.item && isConfirmable(u.item) ? [u.item.id] : []))));
+    setPickedDays(new Set(units.flatMap((u) => (u.day ? [u.day.key] : []))));
   };
 
   const settle = (results: Array<{ status: string }>) => {
@@ -150,6 +174,57 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part, head }: { vi
       },
       onError: () => showToast(t('hosted.review.failed')),
     });
+  };
+  const refusalText = (reason: string | undefined) => t(`hosted.invoices.refusal.${reason ?? 'BUSY'}`);
+  const undoFailed = (error: unknown) => {
+    const reason = error instanceof ApiError ? apiErrorReason(error) : undefined;
+    if (error instanceof ApiError && error.code === 'PERIOD_CLOSED') return showToast(t('hosted.cheques.errors.periodClosed'));
+    showToast(reason === 'INVOICED' ? refusalText('HAS_DOCUMENT') : reason === 'ENTRY_CHANGED' ? refusalText('ENTRY_NOT_OPEN') : t('hosted.review.failed'));
+  };
+  /** MUT-2793: each day as one total; the toast's Undo takes back what it added. */
+  const confirmDays = (picked: ReviewDay[], after?: () => void) =>
+    approveDays.mutate(
+      picked.map((d) => ({ ids: dayPick(d, leftOut).ids, day: d.date, currency: d.currency as Currency })),
+      {
+        onSuccess: (done) => {
+          const made = [...new Set(done.results.flatMap((r) => (r.status === 'approved' && r.outcome?.receivableId ? [r.outcome.receivableId] : [])))];
+          const refused = done.results.find((r) => r.status !== 'approved');
+          setPickedDays(new Set());
+          if (made.length > 0)
+            showToast(t('hosted.invoices.toast.daily'), {
+              tone: 'info',
+              motion: 'undo',
+              action: { label: t('hosted.waiting.undo'), onAction: () => undoDays.mutate(made, { onError: undoFailed }) },
+            });
+          else if (refused) showToast(refusalText(refused.reason ?? undefined));
+          after?.();
+        },
+        onError: () => showToast(t('hosted.review.failed')),
+      },
+    );
+  const confirmChosen = (after?: () => void) => {
+    if (chosen.length > 0) confirmItems(chosen, after);
+    if (chosenDays.length > 0) confirmDays(chosenDays, chosen.length > 0 ? undefined : after);
+  };
+  const flip = (set: ReadonlySet<string>, key: string, on: boolean) => {
+    const next = new Set(set);
+    if (on) next.add(key);
+    else next.delete(key);
+    return next;
+  };
+  /** Opening a day reads on until all its papers are here. */
+  const toggleDay = async (day: ReviewDay) => {
+    const opening = !openDays.has(day.key);
+    setOpenDays((prev) => flip(prev, day.key, opening));
+    if (!opening) return;
+    const wanted = new Set(day.ids);
+    let found = day.papers.length;
+    for (let more = list.hasNextPage; more && found < wanted.size; ) {
+      const page = await list.fetchNextPage();
+      if (page.isError) break;
+      found = (page.data ?? []).filter((i) => wanted.has(i.opens.id)).length;
+      more = page.hasNextPage;
+    }
   };
   const leaving = confirm.isPending ? new Set(confirm.variables.map((r) => r.id)) : new Set<string>();
   // MUT-2236 (ADR-708): an agent's expenses, confirmed one or all at once, or deleted; one event per action that went through.
@@ -301,28 +376,29 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part, head }: { vi
       )}
       {editing && <PageExpenseDrawer profile={profile} expenseId={editing} onClose={() => setEditing(null)} />}
       {head?.(
-        writable && clean.length > 0
+        writable && allCount > 0
           ? {
-              all: clean.length,
+              all: allCount,
               more: list.hasNextPage,
-              selected: chosen.length,
-              state: chosen.length === 0 ? 'none' : chosen.length === clean.length && !list.hasNextPage ? 'all' : 'some',
+              selected: chosenCount,
+              state: chosenCount === 0 ? 'none' : chosenCount === allCount && !list.hasNextPage ? 'all' : 'some',
               onAll: () => void selectAll(),
               onClear: () => {
                 setSelected(new Set());
+                setPickedDays(new Set());
                 focusHead();
               },
-              action: tp('hosted.review.confirmN', chosen.length),
-              onAct: () => confirmItems(chosen, focusHead),
+              action: tp('hosted.review.confirmN', chosenCount),
+              onAct: () => confirmChosen(focusHead),
               busy: busy || reading,
             }
           : null,
       )}
       {!embedded && <SegmentedTabs<ReviewView> label={t('hosted.review.views.label')} options={chips} value={view} onChange={setView} />}
-      {!head && chosen.length > 0 && (
+      {!head && chosenCount > 0 && (
         <div className="hp-review-bulk">
-          <Button onClick={() => confirmItems(chosen)} disabled={busy}>
-            {tp('hosted.review.confirmN', chosen.length)}
+          <Button onClick={() => confirmChosen()} disabled={busy}>
+            {tp('hosted.review.confirmN', chosenCount)}
           </Button>
         </div>
       )}
@@ -376,7 +452,29 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part, head }: { vi
                   onEdit={(item) => setEditing(item.opens.id)}
                 />
               )}
-              {rest.length > 0 && <ul className="hp-review-list">{rest.map(row)}</ul>}
+              {rest.length > 0 && (
+                <ul className="hp-review-list">
+                  {dayUnits(rest).map(({ day, item }) =>
+                    day ? (
+                      <DayRow
+                        key={day.key}
+                        day={day}
+                        expanded={openDays.has(day.key)}
+                        leftOut={leftOut}
+                        selected={pickedDays.has(day.key)}
+                        busy={busy}
+                        onToggle={() => void toggleDay(day)}
+                        onSelect={(on) => setPickedDays((prev) => flip(prev, day.key, on))}
+                        onLeaveOut={(id) => setLeftOut((prev) => flip(prev, id, !prev.has(id)))}
+                        onConfirm={() => confirmDays([day])}
+                        onOpenPaper={(paper) => setOpen(paper.id)}
+                      />
+                    ) : (
+                      row(item)
+                    ),
+                  )}
+                </ul>
+              )}
               {list.hasNextPage && (
                 <Button variant="secondary" onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage}>
                   {t('hosted.review.loadMore')}

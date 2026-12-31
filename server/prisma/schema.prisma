@@ -3722,6 +3722,8 @@ model DocumentRequest {
   createdByUserId      String?               @db.Uuid
   createdAt            DateTime
   readAt               DateTime?
+  /// MUT-2694: when the office first opened it declined, or asked this client again.
+  declineSeenAt        DateTime?
   files                DocumentRequestFile[]
 
   @@index([askingOrganizationId, organizationId, createdAt])
@@ -3806,6 +3808,8 @@ model DocumentRequestFile {
   createdAt      DateTime
   /// The business paper made from it; a plain id.
   paperId        String?         @db.Uuid
+  /// MUT-2694: when the asking office first opened it.
+  firstOpenedAt  DateTime?
 
   @@unique([requestId, itemId, submission])
   @@index([state, nextTryAt])
@@ -5305,7 +5309,7 @@ model NotificationEvent {
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   profileId  String?   @db.Uuid
   /// The push kind (receipts_ready | receipts_asked | period_ready | accountant_accepted), or `request` for a read receipt.
-  kind       String    @db.VarChar(24)
+  kind       String    @db.VarChar(40)
   /// What makes the event unique for the person (the push's event key): a re-run lands once.
   eventKey   String    @db.VarChar(160)
   /// A period key (period_ready, receipts_asked); null otherwise. Never a name or an amount.

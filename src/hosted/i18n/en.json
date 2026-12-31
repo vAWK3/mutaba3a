@@ -10223,6 +10223,8 @@
         "period_taken": "Taken by your accountant",
         "document_request": "Document request from {accountant}",
         "document_sent_back": "{accountant} needs a document again",
+        "document_request_arrived": "{client}: The requested documents arrived",
+        "document_request_declined": "{client}: The document request was declined",
         "payroll_hours_filed": "{client}: hours for {month} are in",
         "invoices_arrived": {
           "one": "{count} invoice arrived",

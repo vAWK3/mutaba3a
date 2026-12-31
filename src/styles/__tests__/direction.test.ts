@@ -122,6 +122,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/check/BooksCheckParts.tsx': { auto: 3 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
   'src/hosted/pages/check/PairCard.tsx': { auto: 3 }, // MUT-1365: the other profile's name and the vendor's name on a pair's sides
   'src/hosted/pages/check/ReviewMatch.tsx': { auto: 1 }, // MUT-1054: the vendor's name on the kept file's expense
+  'src/hosted/pages/check/SamePaymentCard.tsx': { auto: 2, ltr: 1 }, // MUT-2560: the client's name on each side; a document's number
   // MUT-562: the Client books desk, the accept-invite page and a share link's page (names, emails, months, PINs)
   'src/hosted/components/EntriesTable.tsx': { auto: 2 }, // an entry's title and category (D)
   'src/hosted/components/PinBoxes.tsx': { ltr: 1 }, // a PIN's digits run left to right in both languages (B)
@@ -352,6 +353,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // G: the portal's last-resort crash screen, above the language provider: Arabic, then English (MUT-149 design D8)
   'src/hosted/observability/LastResortBoundary.tsx': { ltr: 1, rtl: 1 },
   'src/hosted/components/CustomerForm.tsx': { ltr: 3, auto: 3 }, // release guard: classified as a typed name or number (D)
+  'src/hosted/components/LookalikeQuestion.tsx': { ltr: 1 }, // MUT-2786: the amount of the entry it may be the same as
   'src/hosted/components/documentFirst/BucketDrawer.tsx': { auto: 1 }, // release guard: classified as a typed name or number (D)
   'src/hosted/pages/client-books/ClientDocumentPreview.tsx': { auto: 1 }, // release guard: classified as a typed name or number (D)
   'src/hosted/pages/client-books/ClientDocumentsGallery.tsx': { ltr: 1, auto: 1 }, // release guard: classified as a typed name or number (D)
@@ -363,6 +365,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/support/CallOffer.tsx': { ltr: 1 }, // release guard: classified as a typed name or number (D)
   // MUT-1853 / MUT-1904 / MUT-1905: tax details and the electronic Form 101: ID, tax and passport numbers read left to right (B); names and addresses are text the person typed (D); the declaration and result carry Hebrew form text whichever language the page is in (rtl)
   'src/hosted/components/MissingTaxDetailsCard.tsx': { auto: 1, ltr: 1 },
+  'src/hosted/components/SettleEntryRow.tsx': { ltr: 1 }, // MUT-2786: what is still owed on the row
   'src/hosted/pages/employees/Form101Part.tsx': { auto: 2, ltr: 1 },
   'src/hosted/pages/employees/Form101ReviewDrawer.tsx': { auto: 2 },
   'src/hosted/pages/employees/Form101Waiting.tsx': { auto: 1 },

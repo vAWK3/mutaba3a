@@ -3,6 +3,9 @@
 .hp-review-row { display: grid; grid-template-columns: 2.75rem 1fr auto auto auto; align-items: center; gap: var(--space-2) var(--space-3); min-block-size: 2.75rem; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); }
 .hp-review-row[data-state='DIRECTION'], .hp-review-row[data-state='PROFILE'] { background: var(--warning-subtle); }
 .hp-review-select { inline-size: 1.25rem; block-size: 1.25rem; justify-self: center; }
+/* MUT-2793: the papers under an open day. */
+.hp-review-paper { margin-inline-start: var(--space-4); border-style: dashed; }
+.hp-review-paper[data-out='true'] .hp-review-main, .hp-review-paper[data-out='true'] .hp-review-amount { opacity: .5; }
 .hp-review-main { display: flex; flex-direction: column; min-inline-size: 0; }
 .hp-review-title { font-weight: 600; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hp-review-sub { color: var(--muted); font-size: var(--text-label); }

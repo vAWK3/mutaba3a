@@ -47,8 +47,9 @@ import { invalidateIncome, useCreateIncome, useSettleBatch } from '../data/incom
 import { useCustomerDirectory, useProjectDirectory } from '../data/queries';
 import { matterLineOf } from '../data/matterLine';
 import { formatDecimal } from '../format/DecimalAmount';
-import { IncomePays, useIncomePays } from './IncomePays';
-import { toMinor } from './SettleEntryRow';
+import { IncomePays } from './IncomePays';
+import { toMinor } from './settleRows';
+import { useIncomePays } from './useIncomePays';
 import { LookalikeQuestion } from './LookalikeQuestion';
 import { useHeldCreate } from './SaveMoment/useHeldCreate';
 import { formatDay, moneyDateCeiling, todayInZone } from '../format/dates';

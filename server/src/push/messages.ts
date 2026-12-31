@@ -235,6 +235,12 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>
     en: (v, n) => ({ title: EN_TITLE, body: hoursLine('en', v, n) }),
     he: (v, n) => ({ title: HE_TITLE, body: hoursLine('he', v, n) }),
   },
+  // MUT-2696: the client's name and that it was answered; never a document's name or the reason.
+  document_request_answered: {
+    ar: (v, n) => ({ title: n.client?.trim() || AR_TITLE, body: v.declined ? 'رُفض طلب المستندات' : 'وصلت المستندات المطلوبة' }),
+    en: (v, n) => ({ title: n.client?.trim() || EN_TITLE, body: v.declined ? 'The document request was declined' : 'The requested documents arrived' }),
+    he: (v, n) => ({ title: n.client?.trim() || HE_TITLE, body: v.declined ? 'בקשת המסמכים נדחתה' : 'המסמכים שביקשתם התקבלו' }),
+  },
   // MUT-1995 (ADR-563; copy MUT-1887): the employee's first name, `names.employee`; no name: the generic line.
   form101_sent: {
     ar: (_v, n) => ({ title: AR_TITLE, body: n.employee?.trim() ? `وصل نموذج 101 من ${rtlName(n.employee)}` : 'وصل نموذج 101 جديد' }),
