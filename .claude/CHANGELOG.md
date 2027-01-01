@@ -3,6 +3,7 @@
 - A charge the money has since left, by a correction of its agreement's terms, is read too, so a month's VAT stays as it was after the correction.
 - Changed: on a charge without VAT such money counts through its own tax document, on that document's date. Nothing stored changes.
 - No migration, contract or text change. Files: server/src/summaries/{output-vat,vat-load}.ts; tests output-vat, output-vat-later-changes.
+- After an agreement's correction (terms, VAT or amount) the month of the invoice-receipt stays as it was: the document takes off what the corrected charge counts, so the two always add up to it. Files: server/src/summaries/{output-vat,vat-load}.ts.
 
 ## 2027-01-01 - Output VAT: a credit, a receipt's tax invoice and an invoice-receipt count what they should (MUT-2837)
 - Why: three older faults in the VAT report, live in api-v0.46.0. Crediting the unpaid part of a charge took off VAT that was never counted. A receipt's own tax invoice was read as the invoice of any charge its money was put on later. An invoice-receipt with no charge lost VAT when its money was put on one later.

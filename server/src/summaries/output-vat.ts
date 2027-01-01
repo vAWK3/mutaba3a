@@ -245,18 +245,14 @@ export function countedByItself(d: Pick<UnbackedDocument, 'docType' | 'receivabl
   return (d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT') && d.receivableId === null && d.shareReceivableId === null;
 }
 
-/** How much of these payments was on an Owed with VAT (`hasVat`) at `at`; on one without, nothing counts there (MUT-2841). What an Undo took off never was; a terms correction moved it and it still is. */
-export function paidOwedBy(rows: readonly AllocationHistoryRow[], paymentIds: readonly string[], at: Date, hasVat: (receivableId: string) => boolean = () => true): bigint {
-  // A partial release leaves a smaller row with the same `createdAt`: the larger one is what was there.
-  const live = new Map<string, bigint>();
-  for (const a of rows) {
-    if (!paymentIds.includes(a.paymentId) || !hasVat(a.receivableId) || a.createdAt > at || (a.releasedAt && a.releasedAt <= at)) continue;
-    const undone = a.releasedAt && !a.byCreditNote && !rows.some((b) => b.paymentId === a.paymentId && b.createdAt.getTime() === a.releasedAt!.getTime());
-    if (undone) continue;
-    const key = `${a.receivableId} ${a.paymentId} ${a.createdAt.getTime()}`;
-    if (a.amountMinor > (live.get(key) ?? 0n)) live.set(key, a.amountMinor);
-  }
-  return [...live.values()].reduce((sum, m) => sum + m, 0n);
+/**
+ * How much of these payments counts through an Owed (`money`, from `paidMoneyOf`) because it was there at `at`; on one
+ * without VAT (`hasVat`), nothing does (MUT-2841). It is read from the use the Owed itself counts, so the two always add up
+ * to the document: after a terms correction that is the corrected charge, with its VAT and its amount.
+ */
+export function paidOwedBy(money: ReadonlyMap<string, readonly PaidMoney[]>, paymentIds: readonly string[], at: Date, hasVat: (receivableId: string) => boolean = () => true): bigint {
+  const there = [...money].flatMap(([id, uses]) => (hasVat(id) ? uses : [])).filter((m) => paymentIds.includes(m.paymentId) && !(m.putAt && m.putAt > at));
+  return sum(there.map((m) => m.minor - sum((m.freed ?? []).filter((f) => f.at <= at).map((f) => f.minor))));
 }
 
 /** MUT-1278: such a document's output VAT: the document's own net, VAT and gross, on its date, less `elsewhereMinor` of it that counts through an Owed. Its title is how it was printed ("Tax invoice/receipt 12"). */

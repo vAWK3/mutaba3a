@@ -69,7 +69,13 @@ async function member(f: Firm, role: MalafatRole) {
 
 /** MUT-2841: the old charge belongs to an earlier month, so a month's report does not read it with its own charges. */
 describe('output VAT after an agreement’s terms are corrected (MUT-2841)', () => {
-  it('an invoice-receipt on money that had paid the old charge counts once in its month, before and after', async () => {
+  // What the month of the invoice-receipt (590.00, 90.00 of it VAT) says must not move, whatever is corrected.
+  it.each([
+    ['the payment terms', {}, { paymentTerms: 'EOM_30' }, '590.00'],
+    ['to without VAT', {}, { vatTreatment: 'EXEMPT' }, '590.00'],
+    ['to with VAT', { vatTreatment: 'EXEMPT' }, { vatTreatment: 'STANDARD_RATED' }, '590.00'],
+    ['to a lower amount', {}, { amount: '295.00', installments: [{ label: 'Fee', amount: '295.00', trigger: { type: 'IMMEDIATE' } }] }, '295.00'],
+  ])('an invoice-receipt on money that had paid the old charge counts once in its month after a correction: %s', async (_what, first, correction, stays) => {
     const f = await firmFor();
     await setUp(f);
     const as = on(f.partner, f.firm);
@@ -83,7 +89,7 @@ describe('output VAT after an agreement’s terms are corrected (MUT-2841)', () 
     const earlier = new Date(issuedOn.getTime() - 40 * 86_400_000);
     f.h.setNow(earlier);
     await f.h.app.request('/v1/settings/vat', json({ rateBasisPoints: 1800, effectiveFrom: '2025-01-01' }, f.key, 'PUT'));
-    const terms = { amount: '590.00', pricingBasis: 'VAT_INCLUSIVE', installments: [{ label: 'Fee', amount: '590.00', trigger: { type: 'IMMEDIATE' } }] };
+    const terms = { amount: '590.00', pricingBasis: 'VAT_INCLUSIVE', installments: [{ label: 'Fee', amount: '590.00', trigger: { type: 'IMMEDIATE' } }], ...first };
     const agreed = { ...terms, projectId: f.project.id, agreementDate: earlier.toISOString().slice(0, 10), paymentTerms: 'EOM' };
     const made = await post('/v1/agreements', { ...agreed, previewToken: (await post('/v1/agreements/preview', agreed, f.key, 200)).previewToken }, f.key, 201);
     f.h.setNow(issuedOn);
@@ -98,10 +104,10 @@ describe('output VAT after an agreement’s terms are corrected (MUT-2841)', () 
     expect(await reported()).toEqual({ before: '0.00', issued: '90.00' });
 
     f.h.setNow(new Date(issuedOn.getTime() + 3_600_000));
-    const changed = { ...terms, paymentTerms: 'EOM_30' };
+    const changed = { ...terms, ...correction };
     const plan = await post(`/v1/agreements/${made.agreement.id}/correct/preview`, changed, f.key, 200);
     const corrected = await post(`/v1/agreements/${made.agreement.id}/correct`, { ...changed, reasonCode: 'ENTERED_BY_MISTAKE', previewToken: plan.previewToken }, f.key, 200);
-    expect(corrected.allocations).toMatchObject([{ paymentId: payment.id, amount: '590.00' }]);
+    expect(corrected.allocations).toMatchObject([{ paymentId: payment.id, amount: stays }]);
     expect(await reported()).toEqual({ before: '0.00', issued: '90.00' });
   });
 });
