@@ -650,7 +650,7 @@ export interface ExternalIdentityRepository {
    * records a link for a tenant whose members MTB3A doesn't hold yet (`organizationId` null, or the bound firm's). Already
    * this account's: `linked`, nothing changed. Another account's: `elsewhere` (409 IDENTITY_LINKED_ELSEWHERE).
    */
-  link(input: { provider: IntegrationProvider; tenantId: string; subject: string; userId: string; email: string; malafatRole: MalafatRole; organizationId: string | null; at: Date; audit: AuditEventInput[] }): Promise<LinkIdentityResult>;
+  link(input: { provider: IntegrationProvider; tenantId: string; subject: string; userId: string; email: string; malafatRole: MalafatRole; organizationId: string | null; /** MUT-2856: this firm's owners give its money rights (`roleFromSeat`). */ rightsGiven?: boolean; at: Date; audit: AuditEventInput[] }): Promise<LinkIdentityResult>;
 }
 
 // ---- MUT-595: Sign in with Malafat (ADR-254 D1, D4, D8) ------------------------------------------------------

@@ -75,6 +75,18 @@ export function moneyRightRefusal(
   return null;
 }
 
+/**
+ * What a seat from Malafat's list makes of a person's membership; null = nothing changes. Where owners give the rights
+ * (`rightsGiven`), an old seat never gives or takes one: a Partner's still makes an owner, anybody else starts with
+ * their own expenses. Elsewhere, and with the switch off again, the list decides and a right given before it ends.
+ */
+export function roleFromSeat(existing: Pick<MembershipRecord, 'role' | 'moneyRightAt'> | null, seat: MembershipRole, rightsGiven: boolean): MembershipRole | null {
+  if (!rightsGiven) return seat;
+  if (existing?.moneyRightAt) return null;
+  if (seat === 'OWNER') return 'OWNER';
+  return existing ? null : 'SUBMITTER';
+}
+
 /** The audit action of every giving and taking (`metadata: { from, to }`; `from` is null for somebody who had no role here). */
 export const MONEY_RIGHT_CHANGED_ACTION = 'member.money_right_changed';
 

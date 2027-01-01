@@ -134,7 +134,7 @@ import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js'
 import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
 import { issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail, currenciesWrite } from '../personal-profile.js';
-import { heldMoneyRight, moneyRightRefusal, storedMoneyRight } from '../auth/money-rights.js';
+import { heldMoneyRight, moneyRightRefusal, roleFromSeat, storedMoneyRight } from '../auth/money-rights.js';
 import { firmAuditRow, invitationAudit, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal, withOwnerTeamAccessOne } from '../firm.js';
 import { OWNERS_CEILING, grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
@@ -4686,13 +4686,14 @@ export class PrismaLedgerStore implements LedgerStore {
           await lockOrganization(tx, input.organizationId);
           const organization = await teamOrganizationIn(tx, input.organizationId);
           if (!organization) return { kind: 'not_found' as const };
-          const members = await tx.membership.findMany({ where: { organizationId: input.organizationId }, select: { userId: true, role: true } });
-          const current = members.find((m) => m.userId === input.userId)?.role ?? null;
+          const members = await tx.membership.findMany({ where: { organizationId: input.organizationId }, select: { userId: true, role: true, moneyRightAt: true } });
+          const member = members.find((m) => m.userId === input.userId);
+          const current = member?.role ?? null;
           const refusal = setRoleRefusal(organization, input.userId, current, input.role, members.filter((m) => m.role === 'OWNER').length);
           if (refusal) return refusal;
           const key = { userId_organizationId: { userId: input.userId, organizationId: input.organizationId } };
           if (!current) return { kind: 'not_found' as const };
-          if (current === input.role) return { kind: 'unchanged' as const, membership: toMembership(await tx.membership.findUniqueOrThrow({ where: key })) };
+          if (current === input.role && !member?.moneyRightAt) return { kind: 'unchanged' as const, membership: toMembership(await tx.membership.findUniqueOrThrow({ where: key })) };
           // MUT-2856: a role an owner sets replaces the money right given before it.
           const row = await tx.membership.update({ where: key, data: { role: input.role, moneyRight: null, moneyRightByUserId: null, moneyRightAt: null } });
           await endStaffPayroll(tx, input.organizationId, [input.userId]);
@@ -4869,9 +4870,10 @@ export class PrismaLedgerStore implements LedgerStore {
             });
             if (row.userId) {
               const role = membershipRoleOf(m.role);
-              const before = await tx.membership.findUnique({ where: { userId_organizationId: { userId: row.userId, organizationId } }, select: { role: true, moneyRightAt: true } });
+              const before = await tx.membership.findUnique({ where: { userId_organizationId: { userId: row.userId, organizationId } }, select: { role: true, moneyRight: true } });
               await upsertSeatMembershipInTx(tx, row.userId, organizationId, role, at);
-              if (before && !before.moneyRightAt && before.role !== role) roleChanges.push(memberSyncRoleChangeAudit(organizationId, row.userId, before.role, role, roleAudit ?? SYSTEM_ACTOR));
+              // MUT-2856: a right that ends with the list is written down too.
+              if (before && (before.role !== role || before.moneyRight)) roleChanges.push(memberSyncRoleChangeAudit(organizationId, row.userId, before.role, role, roleAudit ?? SYSTEM_ACTOR));
             } else result.pending++;
           }
           for (const seat of existing.values()) {
@@ -4899,6 +4901,9 @@ export class PrismaLedgerStore implements LedgerStore {
     claim: ({ provider, tenantId, subject, userId, at, audit }) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
+          // MUT-2856: the firm's lock before the seat, as syncMembers takes them, so a money right isn't written in between.
+          const seat = await tx.externalIdentity.findUnique({ where: { provider_tenantId_subject: { provider, tenantId, subject } }, select: { organizationId: true } });
+          if (seat?.organizationId) await lockOrganization(tx, seat.organizationId);
           // D7: the conditional update is the claim; a second first sign-in finds userId set and changes nothing.
           const { count } = await tx.externalIdentity.updateMany({ where: { provider, tenantId, subject, userId: null, removedAt: null }, data: { userId, linkedAt: at, updatedAt: at, ...NO_HELD_MARKETING } });
           const row = await tx.externalIdentity.findUnique({ where: { provider_tenantId_subject: { provider, tenantId, subject } } });
@@ -4917,11 +4922,13 @@ export class PrismaLedgerStore implements LedgerStore {
         if (seat?.userId === input.userId) return { kind: 'linked' as const, identity: toExternalIdentity(seat) };
         let row;
         if (seat) {
+          // MUT-2856: the firm's lock before the seat, as syncMembers takes them.
+          if (seat.organizationId) await lockOrganization(tx, seat.organizationId);
           // The claim is conditional, so a second consent racing this one finds it linked and reads 'elsewhere' or 'linked'.
           const { count } = await tx.externalIdentity.updateMany({ where: { id: seat.id, userId: null }, data: { userId: input.userId, linkedAt: input.at, updatedAt: input.at, ...NO_HELD_MARKETING } });
           row = await tx.externalIdentity.findUniqueOrThrow({ where });
           if (count === 0) return row.userId === input.userId ? { kind: 'linked' as const, identity: toExternalIdentity(row) } : { kind: 'elsewhere' as const };
-          if (row.organizationId && !row.removedAt) await upsertSeatMembershipInTx(tx, input.userId, row.organizationId, membershipRoleOf(row.malafatRole as MalafatRole), input.at);
+          if (row.organizationId && !row.removedAt) await upsertSeatMembershipInTx(tx, input.userId, row.organizationId, membershipRoleOf(row.malafatRole as MalafatRole), input.at, input.rightsGiven);
         } else {
           try {
             row = await tx.externalIdentity.create({
@@ -10528,11 +10535,12 @@ async function revokeOAuthGrantsAuditedInTx(tx: Prisma.TransactionClient, userId
 }
 
 /** MUT-594: a seat's membership, created or re-roled by D3. */
-async function upsertSeatMembershipInTx(tx: Prisma.TransactionClient, userId: string, organizationId: string, role: MembershipRole, at: Date): Promise<void> {
+async function upsertSeatMembershipInTx(tx: Prisma.TransactionClient, userId: string, organizationId: string, seatRole: MembershipRole, at: Date, rightsGiven = false): Promise<void> {
   await startAccess(tx, { organizationId, userId, at });
-  // MUT-2856: an owner's money right decides here; a seat from Malafat's list never gives it back.
-  if ((await tx.membership.findUnique({ where: { userId_organizationId: { userId, organizationId } }, select: { moneyRightAt: true } }))?.moneyRightAt) return;
-  await tx.membership.upsert({ where: { userId_organizationId: { userId, organizationId } }, create: { userId, organizationId, role, createdAt: at }, update: { role } });
+  const where = { userId_organizationId: { userId, organizationId } };
+  const role = roleFromSeat(mapNullable(await tx.membership.findUnique({ where }), toMembership), seatRole, rightsGiven);
+  if (!role) return;
+  await tx.membership.upsert({ where, create: { userId, organizationId, role, createdAt: at }, update: { role, moneyRight: null, moneyRightByUserId: null, moneyRightAt: null } });
   if (role !== 'BOOKKEEPER') await endStaffPayroll(tx, organizationId, [userId]);
 }
 

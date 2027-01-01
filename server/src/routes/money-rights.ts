@@ -110,7 +110,16 @@ export function moneyRightRoutes(options: { store: LedgerStore; roster: TeamRost
         assertOnTeam(await roster.standingOfUid(organization.id, uid));
         throw new ApiError('CONFLICT', 'This person has not opened MTB3A yet', { reason: 'NO_ACCOUNT' });
       }
-      const member = await store.memberships.find(userId, organization.id);
+      let member = await store.memberships.find(userId, organization.id);
+      if (!member) {
+        // A row the team gate hides: it ended only if they were removed and added again. Hidden by an older answer, it still stands.
+        const kept = (await store.memberships.listByOrganization(organization.id)).find((m) => m.userId === userId);
+        if (kept) {
+          assertOnTeam(await roster.standing(organization.id, userId));
+          const ended = await roster.rejoinedAfter(organization.id, userId, kept.createdAt).catch(() => assertOnTeam('unavailable'));
+          if (!ended) member = kept;
+        }
+      }
       if (member?.role === 'OWNER') throw refused('owner');
       const raises = raisesMoneyRight(member ? heldMoneyRight(member) : null, right);
       let audit = auditOf(c, { organizationId: organization.id, actorType: 'USER', actorId: user.id }, userId);

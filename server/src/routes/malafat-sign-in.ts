@@ -3,6 +3,7 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { takesMoneyRights } from './money-rights.js';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
 import { defaultDisplayName } from '../auth/self-service.js';
 import { isSamePortalOrigin, requestClientIp, sessionCookieName, sessionDigest, sessionLifetime } from '../auth/sessions.js';
@@ -480,6 +481,7 @@ export function malafatSignInRoutes(options: MalafatSignInRouteOptions): OpenAPI
         await store.users.acceptTerms({ ...acceptance, userId: user.id, at: now, audit: personal ? [termsAcceptedEvent(personal.organizationId, user.id, acceptance, c.get('requestId'))] : [] });
       }
       const integration = await store.integrations.findByProviderAndTenant('MALAFAT', facts.tenantId);
+      const firmId = integration?.status === 'CONNECTED' ? integration.organizationId : null;
       const linked = await store.externalIdentities.link({
         provider: 'MALAFAT',
         tenantId: facts.tenantId,
@@ -487,7 +489,8 @@ export function malafatSignInRoutes(options: MalafatSignInRouteOptions): OpenAPI
         userId: user.id,
         email: facts.email,
         malafatRole: facts.role,
-        organizationId: integration?.status === 'CONNECTED' ? integration.organizationId : null,
+        organizationId: firmId,
+        rightsGiven: c.get('malafatMoneyRights') === true && firmId !== null && (await takesMoneyRights(store, firmId)),
         at: now,
         audit: [],
       });

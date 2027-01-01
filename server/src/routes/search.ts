@@ -110,6 +110,7 @@ export function searchRoutes(options: { store: LedgerStore; limiter: RateLimiter
     projectsV2: c.get('projectsV2') === true,
     invoicingForAll: c.get('invoicingForAll'),
     malafatFirmIssuing: c.get('malafatFirmIssuing'),
+    malafatMoneyRights: c.get('malafatMoneyRights') === true,
   });
   const answer = async (profiles: readonly SearchedProfile[], term: SearchTerm, kind: z.infer<typeof SearchRequestSchema>['kind']): Promise<Results> => ({
     groups: (await runSearch(store, profiles, term, kind ?? null)).map((g) => ({ ...g, items: g.items.map(serializeItem) })),

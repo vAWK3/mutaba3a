@@ -15,9 +15,11 @@ type Body = any;
 async function world(options: { off?: boolean; mirror?: boolean } = {}) {
   const uids = new Map<string, string>();
   const standings = new Map<string, TeamStanding>();
+  const rejoined = new Set<string>();
   const roster: TeamRoster = {
     people: async () => null,
     standing: async (_org, userId) => standings.get(userId) ?? 'not_on_team',
+    rejoinedAfter: async (_org, userId) => rejoined.has(userId),
     userIdOf: async (uid) => uids.get(uid) ?? null,
     standingOfUid: async (_org, uid) => standings.get(uid) ?? 'not_on_team',
     forget: async () => undefined,
@@ -168,12 +170,21 @@ describe('what each right opens', () => {
     expect((await w.h.app.request('/v1/issuer', json({ vatId: '123456782', dealerType: 'COMPANY' }, portal, 'PUT'))).status).not.toBe(200);
   });
 
-  it('a right outlives a later list of seats', async () => {
+  it('ends with the switch: Malafat’s list decides again, in both directions', async () => {
     const { w, give } = await world();
-    expect((await give('NONE')).status).toBe(200);
-    expect((await give('SEE')).status).toBe(200);
+    expect((await give('MANAGE')).status).toBe(200);
+    // What the sync route does once it no longer refuses.
     await lawyer(w.h, w.firm, 'INTERN');
-    expect(await w.h.store.memberships.find(w.person.userId, w.firm.organizationId)).toMatchObject({ role: 'SUBMITTER', moneyRight: 'SEE' });
+    const row = await w.h.store.memberships.find(w.person.userId, w.firm.organizationId);
+    expect(row?.role).toBe('SUBMITTER');
+    expect(row?.moneyRightAt).toBeUndefined();
+  });
+
+  it('is kept beside the role, with who gave it', async () => {
+    const { w, give } = await world();
+    expect((await give('MANAGE')).status).toBe(200);
+    const row = await w.h.store.memberships.find(w.person.userId, w.firm.organizationId);
+    expect(row).toMatchObject({ role: 'BOOKKEEPER', moneyRight: 'MANAGE', moneyRightByUserId: w.partner.userId });
   });
 });
 
