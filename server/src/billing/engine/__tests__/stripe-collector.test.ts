@@ -161,6 +161,10 @@ describe('taking money through Stripe', () => {
       await expect(s.collector.collect(bill('pay_1', 1200))).rejects.toBeInstanceOf(BillHeld);
       expect(s.charged).toEqual([]);
     });
+    it('MUT-2827: a credit somebody gave as it was finalized leaves nothing owed, never less than nothing', async () => {
+      const s = stripe({ on: (r) => (r.path.endsWith('/finalize') ? { status: 200, body: { id: 'in_1', status: 'paid', total: 1200, amount_due: 0, amount_paid: 0, starting_balance: -5000 } } : undefined) });
+      expect(await s.collector.collect(bill('pay_1', 1200))).toMatchObject({ paid: true, leftMinor: 0 });
+    });
     it('MUT-2827: what was carried is never charged to somebody who wasn’t shown it', async () => {
       const s = stripe();
       await s.collector.collect(bill('pay_1', 39));

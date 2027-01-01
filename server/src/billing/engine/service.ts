@@ -43,6 +43,11 @@ export class EngineBusy extends Error {
   constructor() { super('a payment is still being made'); }
 }
 
+/** More is owed from small bills than the buyer was shown: nothing was charged, and the price is shown again. */
+export class PriceChanged extends Error {
+  constructor() { super('the price has changed since it was shown'); }
+}
+
 const PAGE = 24;
 const BATCH = 50;
 /** Counts come on the morning of the 4th and belong on the same document, so the card waits for noon. */
@@ -63,6 +68,8 @@ export interface Write {
   orgId?: string;
   accountId?: string;
   status?: number;
+  /** MUT-2827: what the buyer was shown from earlier small bills. Left out: the caller can't say, and isn't refused. */
+  shownCarriedMinor?: number;
 }
 const STEP_OPS = ['createAccount', 'editAccount', 'setManager', 'inviteManager', 'withdrawManagerInvite', 'takeUpManagerInvites', 'giveAccount', 'setPayer', 'askPayer', 'approve', 'deny', 'withdraw', 'stopPaying', 'keepPaying', 'handover', 'putLine', 'endLine', 'endPlanned', 'moveCover', 'undoMove', 'putSetupFee', 'dropSetupFee', 'putDiscount', 'dropDiscount'] as const;
 /** Steps that sell, or bring a payer or a price. Closed, they are refused as a price that doesn't exist: the live door knows it. */
@@ -204,6 +211,7 @@ export class BillingEngine {
         // One bill of an account at a time: what it carries goes on one of them, and the next must know what that one left.
         const others = await tx.waiting({ orgIds: [], accountIds: [bill.accountId] });
         if (others.length) return { finish: others };
+        if (w.shownCarriedMinor !== undefined && bill.carriedMinor > w.shownCarriedMinor) throw new PriceChanged();
         const payment: Payment = { id: `pay_${randomUUID().replaceAll('-', '')}`, kind: 'step', orgIds, documentId: null, command, ...bill, status: 'pending', stripeInvoiceId: null, createdAt: now, finishedAt: null };
         await tx.putPayment(payment);
         return { finish: [payment] };
@@ -263,7 +271,7 @@ export class BillingEngine {
     } catch (err) {
       if (err instanceof EngineError && err.code === 'PAYMENT_FAILED') throw err;
       // The money was taken and the step no longer fits. Nothing is guessed: the operator looks.
-      if (result.paid) await this.hold(p, err as Error, result.stripeInvoiceId);
+      if (result.paid) await this.hold(p, err as Error, result);
       throw new EngineBusy();
     }
   }
@@ -272,8 +280,15 @@ export class BillingEngine {
     const { billTo } = (await this.o.store.read({ accountIds: [p.accountId] })).accounts[p.accountId]!;
     return this.o.collector.collect({ id: p.id, customer, billTo, currency: p.currency, lines: p.lines, taxMinor: p.taxMinor, totalMinor: p.totalMinor, carriedMinor: p.carriedMinor, since: p.createdAt });
   }
-  private async hold(p: Payment, err: Error, stripeInvoiceId: string | null = null): Promise<void> {
-    await this.commit((tx) => tx.putPayment({ ...p, status: 'held', stripeInvoiceId, finishedAt: this.now() }));
+  private async hold(p: Payment, err: Error, asked?: Extract<Collected, { paid: true }>): Promise<void> {
+    await this.commit(async (tx) => {
+      await tx.putPayment({ ...p, status: 'held', stripeInvoiceId: asked?.stripeInvoiceId ?? null, finishedAt: this.now() });
+      if (asked?.leftMinor === undefined) return;
+      // What Stripe says is owed now is so whatever became of the step: without it every later bill of the account is held too.
+      const before = await tx.load({ accountIds: [p.accountId] }), after = structuredClone(before);
+      after.accounts[p.accountId]!.carriedMinor = asked.leftMinor;
+      await tx.save(before, after, this.now());
+    });
     this.o.logger.error({ paymentId: p.id, accountId: p.accountId, reason: err.message }, 'billing engine: a payment needs the operator');
     this.o.alert?.(p.id);
   }
@@ -293,6 +308,8 @@ export class BillingEngine {
       const state = structuredClone(before);
       // The same moment and the same taxes as the first time, so the same rules give the same amounts.
       const ledger = this.ledger(state, facts, p.createdAt, { ...this.o.rules, vat: this.vatOf(p, state) });
+      // The answer says what is owed after this bill, not before it.
+      if (result.leftMinor !== undefined) state.accounts[p.accountId]!.carriedMinor = result.leftMinor;
       const answer = this.run(ledger, c);
       const bill = this.billOf(ledger);
       if (bill?.totalMinor !== p.totalMinor || bill.accountId !== p.accountId) throw new Error('the step changed after it was paid');

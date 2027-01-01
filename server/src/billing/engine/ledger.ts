@@ -1360,8 +1360,10 @@ export class Ledger {
     const currency = account?.currency ?? 'ILS';
     const amounts = same.flatMap((d) => (d.fee ? [d.fee.amountMinor] : d.line && d.from ? [Math.round(this.price(org, d.line, currency, d.from) * d.amount)] : []));
     const left = amounts.map((a) => this.less(org, a, on)), off = sum(left.map((x) => x.discount?.amountMinor ?? 0));
+    const total = withTotal(sum(left.map((x) => x.amountMinor)), sum(left.map((x) => this.taxOf(x.amountMinor, account)))), countedLines = same.some((d) => d.counted);
     return {
-      on, currency, ...withTotal(sum(left.map((x) => x.amountMinor)), sum(left.map((x) => this.taxOf(x.amountMinor, account)))), countedLines: same.some((d) => d.counted), ...carriedOn(account),
+      // A bill of nothing isn't sent to Stripe, so it takes nothing from before.
+      on, currency, ...total, countedLines, ...(total.totalMinor > 0 || countedLines ? carriedOn(account) : {}),
       ...(off > 0 && org.discount ? { discount: { percent: org.discount.percent, amountMinor: off } } : {}),
     };
   }

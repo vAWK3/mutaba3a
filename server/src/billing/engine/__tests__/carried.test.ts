@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AccountView, Invoice, LinePreview, Subscription } from '../contract/engine/types.js';
 import { closeOutState, decideSuiteClosure, footprintOf } from '../closure.js';
 import type { Carried } from '../ledger.js';
+import { PriceChanged } from '../service.js';
 import type { MemoryEngineStore } from '../store.js';
 import { CARD, harness } from './harness.js';
 
@@ -84,6 +85,52 @@ describe('MUT-2827: what a bill too small to charge left owing', () => {
     expect((await invoices()).map((b) => b.carriedMinor).filter((x) => x !== undefined)).toEqual([left]);
   });
 
+  it('a buyer who was shown less than is owed by now isn’t charged', async () => {
+    const { h, uid, org, left } = await office();
+    await h.adapter.advanceTo('2027-04-01');
+    const orgId = await org();
+    const ask = (shownCarriedMinor: number) => h.engine.write({ op: 'putLine', args: [orgId, { line: 'makhzan.pro' }], orgId, person: { uid }, key: `k${shownCarriedMinor}`, request: {}, shownCarriedMinor });
+    await expect(ask(left - 1)).rejects.toBeInstanceOf(PriceChanged);
+    expect(h.collector.charged).toEqual([]);
+    await ask(left);
+    expect(h.collector.charged).toHaveLength(1);
+  });
+
+  it('a purchase answers with what is owed after it, now and when it is asked again', async () => {
+    const { h, org, buy, get, left } = await office();
+    const second = await org();
+    const small = (await buy(second, 'makhzan.basic', 'small')).body as { nextCharge: Carried };
+    expect(small.nextCharge.carriedMinor).toBe(left * 2);
+    await h.adapter.advanceTo('2027-04-01');
+    const third = await org();
+    const bought = (await buy(third, 'makhzan.pro', 'k')).body as Subscription;
+    expect(bought.nextCharge).toBeDefined();
+    expect(bought.nextCharge).not.toHaveProperty('carriedMinor');
+    expect((await buy(third, 'makhzan.pro', 'k')).body).toEqual(bought);
+    expect((await get<Subscription>(`orgs/${third}/subscription`)).nextCharge).toEqual(bought.nextCharge);
+  });
+
+  it('a small bill held after Stripe took it is still owed, and holds nobody else’s', async () => {
+    const { h, accountId, org, buy, memory } = await office();
+    await h.adapter.advanceTo('2027-04-30');
+    const orgId = await org(), other = await org();
+    // While the card is asked, the operator gives the organization half off: the step no longer fits what was paid.
+    h.collector.during = () => { h.collector.during = null; memory.amend((s) => { s.orgs[orgId]!.discount = { percent: 50, until: '2027-12-31' } as never; }); };
+    const before = h.collector.charged.length, owed = () => memory.amend((s) => s.accounts[accountId]!.carriedMinor);
+    expect((await buy(orgId, 'makhzan.basic')).status).toBe(503);
+    expect(owed()).toBe(h.collector.owed.get(`cus_${accountId}`));
+    expect(h.collector.charged.length).toBe(before);
+    expect((await buy(other, 'makhzan.pro')).status).toBeLessThan(300);
+  });
+
+  it('a next bill of nothing takes nothing from before, and doesn’t say it does', async () => {
+    const { get, small, memory } = await office();
+    memory.amend((s) => { s.orgs[small]!.discount = { percent: 100, until: '2027-12-31' } as never; });
+    const { nextCharge } = await get<Subscription>(`orgs/${small}/subscription`);
+    expect(nextCharge).toMatchObject({ totalMinor: 0 });
+    expect(nextCharge).not.toHaveProperty('carriedMinor');
+  });
+
   it('a balance somebody raised is held, not charged', async () => {
     const { h, accountId, org, buy, left } = await office();
     await h.adapter.advanceTo('2027-04-01');
@@ -96,7 +143,9 @@ describe('MUT-2827: what a bill too small to charge left owing', () => {
     const { uid, email, accountId, get, memory } = await office();
     expect(await get<AccountView>(`accounts/${accountId}`)).not.toHaveProperty('carriedMinor');
     memory.amend((s, payments) => {
-      closeOutState(s, payments, decideSuiteClosure(footprintOf(s, payments, { uid, email }), '2027-03-31'), [], '2027-03-31');
+      // As one that serves only MTB3A: this one is kept, for it also pays for Makhzan.
+      const d = decideSuiteClosure(footprintOf(s, payments, { uid, email }), '2027-03-31');
+      closeOutState(s, payments, { ...d, shared: [], anonymize: [accountId] }, [], '2027-03-31');
       expect(s.accounts[accountId]!.carriedMinor).toBe(0);
     });
   });

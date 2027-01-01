@@ -1365,7 +1365,8 @@ export const api = {
       throw error;
     }),
   previewPack: (profileId: string, pack: BusinessPackName, quantity: number) => request<BusinessPackPreview>('POST', `/v1/billing/businesses/${profileId}/packs/${pack}/preview`, { body: { quantity } }),
-  putPack: (profileId: string, pack: BusinessPackName, quantity: number) => request<BusinessBill>('PUT', `/v1/billing/businesses/${profileId}/packs/${pack}`, { body: { quantity } }),
+  /** `carriedMinor`: the preview's (MUT-2827). When more is owed by now it is refused with PRICE_CHANGED. */
+  putPack: (profileId: string, pack: BusinessPackName, quantity: number, carriedMinor?: number) => request<BusinessBill>('PUT', `/v1/billing/businesses/${profileId}/packs/${pack}`, { body: { quantity, ...(carriedMinor ? { carriedMinor } : {}) } }),
   removePack: (profileId: string, pack: BusinessPackName) => request<BusinessBill>('DELETE', `/v1/billing/businesses/${profileId}/packs/${pack}`),
   startCheckout: (body: CheckoutSessionRequest) => request<BillingRedirect>('POST', '/v1/billing/checkout-session', { body }),
   openBillingPortal: (body: Schemas['PortalSessionRequest']) => request<BillingRedirect>('POST', '/v1/billing/portal-session', { body }),

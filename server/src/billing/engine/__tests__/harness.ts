@@ -25,6 +25,8 @@ export class FakeCollector implements Collector {
   /** Under it nothing is charged and it is owed, as Stripe does. */
   minimum = 0;
   readonly owed = new Map<string, number>();
+  /** Something else that happens while the card is asked. */
+  during: (() => void) | null = null;
   readonly charged: number[] = [];
   readonly pages = new Map<string, SavedCard>();
   async customer(accountId: string) { return `cus_${accountId}`; }
@@ -40,6 +42,7 @@ export class FakeCollector implements Collector {
     return r;
   }
   private take(bill: Bill): Collected {
+    this.during?.();
     const before = this.owed.get(bill.customer) ?? 0, asked = bill.totalMinor + before;
     if (before > bill.carriedMinor) throw new BillHeld('the balance');
     const small = asked < this.minimum;

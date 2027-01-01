@@ -108,7 +108,14 @@ function Packs({ bill }: { bill: BusinessBill }) {
       .filter(Boolean)
       .join(' · ');
   };
-  const error = change.error ?? preview.error;
+  // More is owed than was shown (MUT-2827): nothing was charged, and the new amount is asked about.
+  const priceChanged = (e: Error | null) => e instanceof ApiError && apiErrorReason(e) === 'PRICE_CHANGED';
+  const error = (priceChanged(change.error) ? null : change.error) ?? preview.error;
+  const confirm = ({ pack, quantity }: Asked) =>
+    change.mutate(
+      { pack: pack.pack, quantity, carriedMinor: preview.data?.carriedMinor },
+      { onSuccess: () => setAsked(null), onError: (e: Error) => { if (priceChanged(e)) preview.mutate({ pack: pack.pack, quantity }); } },
+    );
   return (
     <>
       <h4>{t('hosted.billing.business.packs')}</h4>
@@ -159,7 +166,7 @@ function Packs({ bill }: { bill: BusinessBill }) {
           confirmLabel={t(more ? 'hosted.billing.business.add' : 'hosted.billing.business.remove')}
           busy={change.isPending}
           onCancel={() => setAsked(null)}
-          onConfirm={() => change.mutate({ pack: asked.pack.pack, quantity: asked.quantity }, { onSuccess: () => setAsked(null) })}
+          onConfirm={() => confirm(asked)}
         />
       )}
       {error && <Banner tone="error" text={t(error instanceof ApiError && apiErrorReason(error) === 'PAYMENT_FAILED' ? 'hosted.billing.change.failure.declined' : 'hosted.billing.business.failed')} />}

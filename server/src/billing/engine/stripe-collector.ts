@@ -88,7 +88,8 @@ export function createStripeCollector(o: StripeCollectorOptions): Collector {
     invoice.total === bill.totalMinor && invoice.starting_balance >= 0 && invoice.starting_balance <= bill.carriedMinor;
   /** Paid with nothing taken from the card: too small, and all of it is owed on. */
   const paid = (invoice: Stripe.Invoice): Collected => {
-    const owed = invoice.total + invoice.starting_balance;
+    // Below zero: somebody gave a credit as it was finalized. That is theirs to see in Stripe; nothing is owed.
+    const owed = Math.max(0, invoice.total + invoice.starting_balance);
     return { paid: true, stripeInvoiceId: invoice.id!, ...(invoice.amount_paid === 0 ? { carriedMinor: 0, leftMinor: owed } : { carriedMinor: invoice.starting_balance, leftMinor: 0 }) };
   };
   const held = (bill: Bill, i: Stripe.Invoice) => new BillHeld(`Stripe's total for ${i.id} is ${i.total} with ${i.amount_due} due and ${i.starting_balance} from before, ours ${bill.totalMinor} and ${bill.carriedMinor}`);
