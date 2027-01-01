@@ -49,6 +49,12 @@ Never two on the same evening without a check between them.
 
 Back: set it to `false` and apply.
 
+### The team kept by Barmajiyat: turning on `TEAM_ACCESS` (MUT-1893, MUT-2851; not on; Basel says when)
+
+- [ ] First check the deployed Team service is 0.30.0 or newer (MTB3A reads `rejoined` from it).
+- [ ] MUT-2851's cases are settled.
+- [ ] Then the switch.
+
 ### Issuing outside Israel: turning on CORE_INVOICING (ADR-785, MUT-2743; not on; Basel says when)
 
 **Before any API deploy that has MUT-2743 in it**, also while this stays off:
