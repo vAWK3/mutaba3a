@@ -105810,7 +105810,7 @@ paths:
       tags:
         - Partner apps
       summary: Find or create the business profile for a partner app’s tenant, with its owner (MUT-1881, MUT-2554)
-      description: "Idempotent by (provider, externalTenantId): a tenant that already has a profile gets its stored state (200, `created: false`); a new one gets a new Business profile, its connection and its owner, together or not at all (201). Audited. MUT-2554 (ADR-799, since 1.638.0-mut2554): send the person’s Barmajiyat ID token as `Authorization: Bearer`, beside the service token. They own the new business; no field names an owner. A person with no MTB3A account gets one on the free plan, connected to their Barmajiyat account. A new business without a person is refused (422 OWNER_REQUIRED). With `profileId` the person’s own business is connected instead. Every refusal makes nothing, so the same call can be sent again. MUT-1970 (ADR-557, with `one_business_identity`): `businessIdentity` gives the new profile its Business details and address, checked by Business details’ rules before anything is made (422, nothing created); a tenant that already has a profile, or a picked business, keeps its details (`businessIdentityApplied: false`)."
+      description: "Idempotent by (provider, externalTenantId): a tenant that already has a profile gets its stored state (200, `created: false`); a new one gets a new Business profile, its connection and its owner, together or not at all (201). Audited. MUT-2554 (ADR-799, since 1.638.0-mut2554): send the person’s Barmajiyat ID token as `Authorization: Bearer`, beside the service token. They own the new business; no field names an owner. A person with no MTB3A account gets one on the free plan, connected to their Barmajiyat account. A new business without a person is refused (422 OWNER_REQUIRED). With `profileId` the person’s own business is connected instead. BAR-131 (ADR-832, since 1.693.0-bar131): `organizationId` names a business that started in another app: its owner, by the Team service and a fresh token, gets its record here under that same id and name, or the record it has is connected. Every refusal makes nothing, so the same call can be sent again. MUT-1970 (ADR-557, with `one_business_identity`): `businessIdentity` gives the new profile its Business details and address, checked by Business details’ rules before anything is made (422, nothing created); a tenant that already has a profile, or a picked business, keeps its details (`businessIdentityApplied: false`)."
       security:
         - serviceToken: []
         - serviceToken: []
@@ -105848,7 +105848,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "401":
-          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED about the person’s token, details.reason TOKEN_INVALID, TOKEN_STALE (signed in to Barmajiyat over 10 minutes ago) or EMAIL_NOT_VERIFIED (someone new whose address Barmajiyat has not verified)
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED about the person’s token, details.reason TOKEN_INVALID, TOKEN_STALE (signed in to Barmajiyat over 10 minutes ago) or EMAIL_NOT_VERIFIED (someone new whose address Barmajiyat has not verified); with `organizationId` also STRONG_FACTOR_REQUIRED
           content:
             application/json:
               schema:
@@ -105860,7 +105860,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "ORGANIZATION_MISMATCH: details.reason DISCONNECTED (the operator reconnects it), TENANT_CONNECTED or PROFILE_CONNECTED (a pick that is connected elsewhere). CONFLICT: details.reason ACCOUNT_EXISTS (their address has an MTB3A account that is not connected yet), ACCOUNT_UNAVAILABLE (disabled or closing), OPERATOR_ONLY (this app’s picks are the operator’s)"
+          description: "ORGANIZATION_MISMATCH: details.reason DISCONNECTED (the operator reconnects it), TENANT_CONNECTED or PROFILE_CONNECTED (a pick that is connected elsewhere), RETRY (the organization’s record was just made) or ORGANIZATION_UNAVAILABLE (MTB3A can’t make it: it was erased here, or its issued documents are kept). CONFLICT: details.reason ACCOUNT_EXISTS (their address has an MTB3A account that is not connected yet), ACCOUNT_UNAVAILABLE (disabled or closing), OPERATOR_ONLY (this app’s picks are the operator’s), TEAM_REFUSED (the Team service did not connect MTB3A to the organization)"
           content:
             application/json:
               schema:

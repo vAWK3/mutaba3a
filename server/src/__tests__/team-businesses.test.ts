@@ -16,21 +16,20 @@ const rowOf = (o: TeamOrg, over: Partial<TeamOrgRow> = {}): TeamOrgRow => ({ org
 
 function setup(orgs: TeamOrg[], rows: TeamOrgRow[] = orgs.map((o) => rowOf(o)), refuse?: TeamClientError) {
   const organization = vi.fn(async (id: string) => orgs.find((o) => o.orgId === id) ?? null);
-  const connectSelf = vi.fn(async (id: string, _token: string) => {
+  const connectSelf = vi.fn(async (id: string, token: string) => {
+    expect(token).toBeTruthy();
     if (refuse) throw refuse;
     if (!orgs.some((o) => o.orgId === id)) throw new TeamClientError(404, 'ORG_NOT_FOUND');
     return { apps: ['makhzan', 'mtb3a'], changed: true };
   });
   const orgsOf = vi.fn(async () => rows);
-  let add: ReturnType<typeof createAddOwnedTeamBusinesses>;
   const h = identityApp({
     signup: { open: true },
     app: {
       partnerServiceTokens: { MTHOOL: SERVICE }, registerBusinessTeam: async () => true, teamOrganizations: { organization, connectSelf },
-      addOwnedTeamBusinesses: (userId, requestId) => add(userId, requestId),
     },
   });
-  add = createAddOwnedTeamBusinesses({ store: h.store, client: { organization }, orgsOf, now: h.now, logger: { warn: () => {} } as unknown as Logger });
+  const add = createAddOwnedTeamBusinesses({ store: h.store, client: { organization }, orgsOf, now: h.now, logger: { warn: () => {} } as unknown as Logger });
   const headers = (token?: string) => ({ 'x-service-token': SERVICE, ...(token ? { authorization: `Bearer ${token}` } : {}) });
   return {
     ...h, organization, connectSelf, orgsOf,
@@ -114,11 +113,12 @@ describe('POST /partner/v1/{provider}/profiles with organizationId', () => {
     const org = orgOf();
     const s = setup([org]);
     const p = await s.owner();
-    const res = await s.make({ organizationId: org.orgId });
+    const token = s.token(UID);
+    const res = await s.make({ organizationId: org.orgId }, token);
     expect(res.status, await res.clone().text()).toBe(201);
     expect(await read(res)).toMatchObject({ profileId: org.orgId, created: true, owner: 'SET' });
     expect(await s.store.organizations.getById(org.orgId)).toMatchObject({ name: 'Olive Press', ownerUserId: p.id });
-    expect(s.connectSelf).toHaveBeenCalledWith(org.orgId, s.token(UID));
+    expect(s.connectSelf).toHaveBeenCalledWith(org.orgId, token);
     const again = await s.make({ organizationId: org.orgId });
     expect(again.status).toBe(200);
     expect(await read(again)).toMatchObject({ profileId: org.orgId, created: false, owner: 'SET' });

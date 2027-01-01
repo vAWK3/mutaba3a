@@ -230,7 +230,7 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
       summary: 'Find or create the business profile for a partner app’s tenant, with its owner (MUT-1881, MUT-2554)',
       description:
         'Idempotent by (provider, externalTenantId): a tenant that already has a profile gets its stored state (200, `created: false`); a new one gets a new Business profile, its connection and its owner, together or not at all (201). Audited. ' +
-        'MUT-2554 (ADR-799, since 1.638.0-mut2554): send the person’s Barmajiyat ID token as `Authorization: Bearer`, beside the service token. They own the new business; no field names an owner. A person with no MTB3A account gets one on the free plan, connected to their Barmajiyat account. A new business without a person is refused (422 OWNER_REQUIRED). With `profileId` the person’s own business is connected instead. Every refusal makes nothing, so the same call can be sent again. ' +
+        'MUT-2554 (ADR-799, since 1.638.0-mut2554): send the person’s Barmajiyat ID token as `Authorization: Bearer`, beside the service token. They own the new business; no field names an owner. A person with no MTB3A account gets one on the free plan, connected to their Barmajiyat account. A new business without a person is refused (422 OWNER_REQUIRED). With `profileId` the person’s own business is connected instead. BAR-131 (ADR-832, since 1.693.0-bar131): `organizationId` names a business that started in another app: its owner, by the Team service and a fresh token, gets its record here under that same id and name, or the record it has is connected. Every refusal makes nothing, so the same call can be sent again. ' +
         'MUT-1970 (ADR-557, with `one_business_identity`): `businessIdentity` gives the new profile its Business details and address, checked by Business details’ rules before anything is made (422, nothing created); a tenant that already has a profile, or a picked business, keeps its details (`businessIdentityApplied: false`).',
       security: [{ serviceToken: [] }, { serviceToken: [], identityToken: [] }],
       request: { params: ProviderParam, body: { required: true, content: { 'application/json': { schema: ProvisionPartnerProfileRequestSchema } } } },
@@ -238,9 +238,9 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
         200: { description: 'The tenant already had a profile, or the picked business was connected', content: { 'application/json': { schema: ProvisionPartnerProfileResponseSchema } } },
         201: { description: 'A profile was created', content: { 'application/json': { schema: ProvisionPartnerProfileResponseSchema } } },
         400: errorResponse('EMAIL_NOT_ACCEPTED: a disposable address can’t start an account'),
-        401: errorResponse('SERVICE_UNAUTHORIZED; or UNAUTHENTICATED about the person’s token, details.reason TOKEN_INVALID, TOKEN_STALE (signed in to Barmajiyat over 10 minutes ago) or EMAIL_NOT_VERIFIED (someone new whose address Barmajiyat has not verified)'),
+        401: errorResponse('SERVICE_UNAUTHORIZED; or UNAUTHENTICATED about the person’s token, details.reason TOKEN_INVALID, TOKEN_STALE (signed in to Barmajiyat over 10 minutes ago) or EMAIL_NOT_VERIFIED (someone new whose address Barmajiyat has not verified); with `organizationId` also STRONG_FACTOR_REQUIRED'),
         404: errorResponse('NOT_FOUND: `profileId` is not a business this person owns (see GET /partner/v1/{provider}/businesses); or the person is new and signup is closed'),
-        409: errorResponse('ORGANIZATION_MISMATCH: details.reason DISCONNECTED (the operator reconnects it), TENANT_CONNECTED or PROFILE_CONNECTED (a pick that is connected elsewhere). CONFLICT: details.reason ACCOUNT_EXISTS (their address has an MTB3A account that is not connected yet), ACCOUNT_UNAVAILABLE (disabled or closing), OPERATOR_ONLY (this app’s picks are the operator’s)'),
+        409: errorResponse('ORGANIZATION_MISMATCH: details.reason DISCONNECTED (the operator reconnects it), TENANT_CONNECTED or PROFILE_CONNECTED (a pick that is connected elsewhere), RETRY (the organization’s record was just made) or ORGANIZATION_UNAVAILABLE (MTB3A can’t make it: it was erased here, or its issued documents are kept). CONFLICT: details.reason ACCOUNT_EXISTS (their address has an MTB3A account that is not connected yet), ACCOUNT_UNAVAILABLE (disabled or closing), OPERATOR_ONLY (this app’s picks are the operator’s), TEAM_REFUSED (the Team service did not connect MTB3A to the organization)'),
         422: errorResponse('Validation failed; OWNER_REQUIRED (a new business with no person); FEATURE_OFF (businessIdentity while ONE_BUSINESS_IDENTITY is off); Business details’ refusals, details.field'),
         503: errorResponse('PARTNER_SERVICE_NOT_CONFIGURED; or SERVICE_UNAVAILABLE: the person’s token could not be checked, try again'),
       },
@@ -312,10 +312,12 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
         if (!(err instanceof UniqueViolation)) throw err;
         return stored(await concurrent(provider, body.externalTenantId));
       }
-      if (made.kind === 'owner_unavailable') throw accountUnavailable();
-      // Made by another call between the two reads (the owner opened MTB3A): the app asks again and it is connected.
-      if (made.kind === 'exists') throw new ApiError('ORGANIZATION_MISMATCH', 'This organization’s record was just made; retry', { reason: 'RETRY' });
-      if (made.kind === 'kept_records') throw new ApiError('ORGANIZATION_MISMATCH', 'MTB3A can’t make the record of this organization', { reason: 'ORGANIZATION_UNAVAILABLE' });
+      if (made.kind !== 'created') {
+        if (made.kind === 'owner_unavailable') throw accountUnavailable();
+        // Made by another call between the two reads (the owner opened MTB3A): the app asks again and it is connected.
+        if (made.kind === 'exists') throw new ApiError('ORGANIZATION_MISMATCH', 'This organization’s record was just made; retry', { reason: 'RETRY' });
+        throw new ApiError('ORGANIZATION_MISMATCH', 'MTB3A can’t make the record of this organization', { reason: 'ORGANIZATION_UNAVAILABLE' });
+      }
       const { organization } = made;
       const integration = made.integration!;
       if (details && vault) {

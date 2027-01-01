@@ -599,10 +599,12 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-818 | A side-by-side comparison is saved by one store transaction (MUT-2819), 2026-12-31 |  | 2026-12-31 |
 | ADR-819 | the books month is computed from the lists that already exist (MUT-2817, 2026-12-31) |  | 2026-12-31 |
 | ADR-821 | The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31 | Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31). | 2026-12-31 |
-| ADR-822 | Business papers are copied to Makhzan by a job; MTB3A keeps the original (MUT-2496; extends ADR-656 d2), 2026-12-31 | Built, not released; off for every business. | 2026-12-31 |
-| ADR-821 | The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31 | Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31). | 2026-12-31 |
+| ADR-822 | Business papers are copied to Makhzan by a job; MTB3A keeps the original (MUT-2496; extends ADR-656 d2), 2026-12-31 |  | 2026-12-31 |
 | ADR-823 | What happens to a document after it is issued is a jurisdiction rule: a late allocation number and which copy goes out (MUT-2799, MUT-2800; amends ADR-261), 2026-12-31 | Built, not released. | 2026-12-31 |
+| ADR-824 | a document's numbers speak before the amount and the date (MUT-2764), 2026-12-31 |  | 2026-12-31 |
+| ADR-825 | the vendor behind a bank card name, and whose history picks the profile (MUT-2768), 2027-01-01 |  | 2027-01-01 |
 | ADR-826 | The client's side of a document request on the website (MUT-2690; extends ADR-817), 2026-12-31 |  | 2026-12-31 |
+| ADR-832 | A business that started in another app gets its MTB3A record under the organization's id, on its owner's first visit (BAR-131; amends ADR-543 d1, ADR-711 d1 and ADR-755; extends ADR-799), 2027-01-01 | Accepted for the first visit (Basel, 2026-12-27, for Makhzan: a business is added when its owner first opens the app). Point 6 waits for Basel. | 2027-01-01 |
 <!-- index:end -->
 
 ---
