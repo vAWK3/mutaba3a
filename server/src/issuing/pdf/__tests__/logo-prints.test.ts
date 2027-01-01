@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { plainJpeg } from '../../../pdf/jpeg.js';
 import { DOCUMENT_ROOM, plainPng } from '../../../pdf/png.js';
 import { inTurn, printPdf } from '../../../pdf/print.js';
-import { UnreadablePicture } from '../../../pdf/readable-images.js';
+import { picturesThatFit, UnreadablePicture } from '../../../pdf/readable-images.js';
 import type { LedgerStore } from '../../../repositories/ports.js';
 import { renderIssuedWithLogo } from '../../../routes/issuing.js';
 import { fixture } from './gate-fixture.js';
@@ -157,18 +157,30 @@ describe('a document with a damaged picture', () => {
     expect(many.map((m) => m.status)).toEqual(Array(5).fill('rejected'));
     expect(pdf(await printPdf({ content: [good()] }))).toBe('%PDF-');
   });
-  it('an issued document prints without its pictures, and it is said', async () => {
+  it('an issued document prints without that picture only, and it is said', async () => {
     const doc = { ...fixture('en', 'CLASSIC', 'BLACK'), issuer: { ...fixture('en', 'CLASSIC', 'BLACK').issuer, logoId: 'l', signatureId: 's', stampId: 't' } };
     const file = { bytes: png({ color: 6, data: Buffer.from('not compressed') }) };
     const store = { issuing: { getLogo: async () => file, getSignImage: async () => ({ bytes: png({ color: 2 }) }) } } as unknown as LedgerStore;
     const logoFailed = vi.fn();
-    const out = await renderIssuedWithLogo(store, { logoFailed } as never, renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: null });
+    const render = vi.fn(renderIssuedDocumentPdf);
+    const out = await renderIssuedWithLogo(store, { logoFailed } as never, render, doc, { mark: 'COPY', originalNumber: null });
     expect(pdf(out)).toBe('%PDF-');
+    expect(render.mock.lastCall![1]).toMatchObject({ logo: null, signatureImage: expect.any(Buffer), stampImage: expect.any(Buffer) });
     expect(logoFailed).toHaveBeenCalledWith(expect.objectContaining({ documentId: doc.id, error: expect.any(UnreadablePicture) }));
   });
 });
 
 describe('what the engine gets of a PNG', () => {
+  it('pictures too large together: the ones that fit stay, the signature before the logo', () => {
+    const big = (): Buffer => png({ color: 4, width: 3_500, height: 3_500 }), small = png({ color: 6 }), sign = big();
+    expect(picturesThatFit([sign, small, big()])).toEqual([sign, small, null]);
+    expect(picturesThatFit([null, Buffer.from('no'), small])).toEqual([null, null, small]);
+  });
+  it('a full-colour picture goes without the palette it only suggests', () => {
+    const plain = png({ color: 2 }), after = plain.indexOf('IDAT') - 4;
+    const suggesting = Buffer.concat([plain.subarray(0, after), chunk('PLTE', Buffer.from([0, 0, 0, 255, 255, 255])), plain.subarray(after)]);
+    expect(plainPng(suggesting, { ...DOCUMENT_ROOM })).toEqual(plain);
+  });
   it('is the picture itself, without the text beside it', () => {
     expect(plainPng(png({ color: 6, text: 70_000 }), { ...DOCUMENT_ROOM })).toEqual(png({ color: 6 }));
     expect(plainPng(png({ color: 3, clear: true }), { ...DOCUMENT_ROOM })).toEqual(png({ color: 3, clear: true }));
