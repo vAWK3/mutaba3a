@@ -98,6 +98,30 @@ if (!url) {
     });
   });
 
+  describe('MUT-2827: what a bill too small to charge left owing', () => {
+    it('is kept on the account, asked with the next bill and written on it', async () => {
+      await empty();
+      last = harness('2027-03-31', { store, newOrg: randomUUID, vat: {} });
+      const h = last, { uid } = await h.adapter.seedPerson(), orgId = randomUUID();
+      h.collector.minimum = 500;
+      const { body } = await h.call('POST', '/engine/v1/accounts', { uid, body: { name: 'A', currency: 'ILS', billTo: { legalName: 'A', email: 'a@example.test', address: { country: 'IL' } } } });
+      const accountId = (body as { id: string }).id;
+      await h.engine.saveCard(accountId, CARD);
+      await h.call('PUT', `/engine/v1/orgs/${orgId}/payer`, { uid, body: { accountId } });
+      expect((await h.call('PUT', `/engine/v1/orgs/${orgId}/lines/makhzan.basic`, { uid, body: {} })).status).toBeLessThan(300);
+      const owed = async () => (await prisma.suiteAccount.findUniqueOrThrow({ where: { id: accountId } })).carriedMinor;
+      const left = await owed();
+      expect(left).toBe(h.collector.owed.get(`cus_${accountId}`));
+      expect(left).toBeGreaterThan(0);
+      await h.adapter.advanceTo('2027-04-05');
+      const document = await prisma.suiteDocument.findFirstOrThrow({ where: { accountId, period: '2027-04' } });
+      expect(document.carriedMinor).toBe(left);
+      expect(h.collector.charged).toEqual([document.totalMinor + left]);
+      expect(await owed()).toBe(0);
+      expect((await prisma.suitePayment.findMany({ where: { accountId }, orderBy: { createdAt: 'asc' } })).map((p) => p.carriedMinor)).toEqual([0, left]);
+    });
+  });
+
   describe('MTB3A’s own grants, moved', () => {
     const mtb3a = PrismaLedgerStore.connect(url, { billingEngine: true, starterPlan: true });
     afterAll(() => mtb3a.disconnect());

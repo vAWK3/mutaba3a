@@ -53206,7 +53206,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES) */
+                /** @description CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES), or PRICE_CHANGED: preview again */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -53256,7 +53256,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["BusinessPackRequest"];
+                    "application/json": components["schemas"]["BusinessPackChange"];
                 };
             };
             responses: {
@@ -53287,7 +53287,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES) */
+                /** @description CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES), or PRICE_CHANGED: preview again */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -53351,7 +53351,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES) */
+                /** @description CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES), or PRICE_CHANGED: preview again */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -112654,6 +112654,7 @@ export interface components {
             amountMinor: number;
             totalMinor: number;
             currency: string;
+            carriedMinor?: number;
             next: {
                 on: string;
                 totalMinor: number;
@@ -112661,6 +112662,10 @@ export interface components {
         };
         BusinessPackRequest: {
             quantity?: number;
+        };
+        BusinessPackChange: {
+            quantity?: number;
+            carriedMinor?: number;
         };
         PublicPlans: {
             plans: {

@@ -186,6 +186,7 @@ Back, also when Barmajiyat is down for long: set `barmajiyat_required = false` (
 
 - [ ] The payment QA flows pass on the commit that serves.
 - [ ] The Stripe test-mode check of MUT-2826 (small bills, below) is done and matches.
+- [ ] MUT-2827: the platform's billing service passes `carriedMinor` on, and its bill, price and next-charge pages show it.
 - [ ] The price rows' dates are moved to the day after (the MUT-2740 items), the Stripe catalog run is done and shows nothing to do, and the billing service 0.15.0 is live. It is live before `payments_open` goes on, and the price rows' dates are checked again that same day.
 - [ ] `suite_payments` has no `pending` and no `held` row. A payment left `pending` when payments closed is finished by the first run after opening.
 - [ ] Who has a trial, pilot or grant that ends soon: `psql "$URL" -X -f server/scripts/period-ends.sql` (read-only, counts only). Also run it once in mid-January 2027 if payments are still closed.
@@ -1654,11 +1655,14 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
   - An older server ignores discounts and charges in full. Before going back to one, take back the discounts there are or accept that; the columns are dropped last, if at all.
   - Until the Stripe check of MUT-2826 below is done, give 100% or a percent that leaves every bill well above Stripe's minimum (0.50 USD).
   - A discount given on the 4th or later doesn't change that month's bill.
-- [ ] **MUT-2826: a bill under Stripe's minimum is added to the next one, and no longer stops it.** No migration, no flag. ⚠️ Stripe's documentation leaves parts of this open, so before payments open try it once in Stripe's TEST mode, through the engine's collector, with a restricted test key that has the live key's permissions (it now also reads a customer's balance transactions; a key that may not leaves every such payment pending). One test customer, bills in USD:
+- [ ] **MUT-2826: a bill under Stripe's minimum is added to the next one, and no longer stops it.** No migration, no flag. ⚠️ Stripe's documentation leaves parts of this open, so before payments open try it once in Stripe's TEST mode, through the engine's collector, with a restricted test key that has the live key's permissions. One test customer, bills in USD:
   1. 0.10: paid, no charge, 0.10 owed on the balance. (Not 0.39: the minimum is the payout currency's, so that one may be charged.)
   2. 12.00 with a card that is refused: voided, 0.10 still owed.
   3. 12.00 with a good card: charged 12.10, balance 0.
   4. 12.00 again: charged 12.00.
   5. Add 5.00 to the balance by hand, then 12.00: held, nothing charged.
 
-  Write down the account's payout currency, the status each finalize returns, and the type, sign, invoice and ending balance of every balance transaction. The engine needs the invoice on `applied_to_invoice` and `unapplied_from_invoice`. Any type besides `invoice_too_small`, `applied_to_invoice` and `unapplied_from_invoice` must be added to `CARRIED` in `stripe-collector.ts` first, or step 3 is held.
+  6. Settle the balance to 0 by hand after another small bill, then 12.00: charged 12.00, and the bill carries nothing.
+
+  Write down the account's payout currency, the status each finalize returns, and each invoice's `amount_paid`, `amount_due` and `starting_balance`. The engine takes a paid invoice with `amount_paid` 0 as too small to charge. If Stripe says it otherwise, fix `paid()` in `stripe-collector.ts` first: until then the bill after a small one is held, never charged wrongly. Check also that an invoice that was charged never has `amount_paid` 0: it would be shown as still owed.
+- [ ] **MUT-2827: what was carried is on the next bill and in its price, before the card is asked.** ⚠️ MIGRATION, additive: `20270101130000_mut2827_carried_amount` (three columns at 0; rollback in the file). Migrate before the API starts. No flag. The engine answers `carriedMinor` beside the next charge, a price, what is unpaid and the bill; MTB3A's add-on price already has it in "charged now". **Payments don't open until the platform's billing service passes `carriedMinor` on and its bill and price pages show it.** Until then the platform's own purchases also can't say what the buyer was shown, so the engine can't refuse a price that grew meanwhile; MTB3A's packs can (409 `PRICE_CHANGED`). The engine no longer reads a customer's balance transactions, but the version before does: **the restricted key keeps that permission until there is no going back to it.**

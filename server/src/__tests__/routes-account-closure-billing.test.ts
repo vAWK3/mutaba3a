@@ -210,7 +210,7 @@ describe('closing an MTB3A account that pays through Barmajiyat (MUT-2653)', () 
     const p = await person(h);
     const accountId = await account(h, p);
     expect((await close(h, p)).status).toBe(200);
-    await h.engineStore.write((tx) => tx.putPayment({ id: 'pay_1', kind: 'document', accountId, orgIds: [], documentId: null, command: null, currency: 'ILS', lines: [], taxMinor: 0, totalMinor: 0, status: 'held', stripeInvoiceId: null, createdAt: T0, finishedAt: null }));
+    await h.engineStore.write((tx) => tx.putPayment({ id: 'pay_1', carriedMinor: 0, kind: 'document', accountId, orgIds: [], documentId: null, command: null, currency: 'ILS', lines: [], taxMinor: 0, totalMinor: 0, status: 'held', stripeInvoiceId: null, createdAt: T0, finishedAt: null }));
     h.at('2027-04-10');
     expect(await purge(h, p)).toMatchObject({ outcome: 'skipped', reason: 'billing-payer' });
   });

@@ -147,6 +147,27 @@ describe('Billing by business (MUT-2630, MUT-2634)', () => {
     await waitFor(() => expect(api.calls.find((c) => c.method === 'PUT')?.body).toEqual({ quantity: 1 }));
   });
 
+  it('MUT-2827: when more is owed than was shown, the new amount is asked about first', async () => {
+    const on = { ...studio, packs: [{ ...studio.packs[0]!, quantity: 1 }] };
+    let carriedMinor = 0;
+    const { user, api } = portal(`/p/${ORG_A}?billing=true`, person(false), {
+      'GET /v1/billing/businesses': () => ok({ items: [studio] }),
+      [`POST /v1/billing/businesses/${ORG_A}/packs/documents/preview`]: () => ok({ chargedOn: '2027-01-10', amountMinor: 1900, totalMinor: 2242 + carriedMinor, currency: 'ILS', ...(carriedMinor ? { carriedMinor } : {}), next: { on: '2027-02-01', totalMinor: 2242 } }),
+      [`PUT /v1/billing/businesses/${ORG_A}/packs/documents`]: () => {
+        if (carriedMinor) return ok(on);
+        carriedMinor = 39;
+        return fail(409, 'CONFLICT', { reason: 'PRICE_CHANGED' });
+      },
+    });
+    const drawer = await screen.findByRole('dialog', { name: 'Billing' });
+    await user.click(await within(drawer).findByRole('switch', { name: /^Documents/ }));
+    await user.click(await within(drawer).findByRole('button', { name: 'Add' }));
+    expect(await within(drawer).findByText(/^Charged now: .*22\.81/)).toBeInTheDocument();
+    expect(within(drawer).queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(within(drawer).getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(api.calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([{ quantity: 1 }, { quantity: 1, carriedMinor: 39 }]));
+  });
+
   it('a pack is removed after a confirm, and one already removed says when it ends', async () => {
     const on = { ...studio, packs: [{ ...studio.packs[0]!, quantity: 1 }] };
     const ending = { ...studio, packs: [{ ...studio.packs[0]!, quantity: 1, endsOn: '2027-01-31' }] };

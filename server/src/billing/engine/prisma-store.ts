@@ -179,11 +179,11 @@ const chargeRow = (c: OwnCharge) => ({
   accountId: c.accountId, currency: c.currency, amountMinor: c.amountMinor, taxMinor: c.taxMinor, totalMinor: c.totalMinor,
   quantity: c.quantity ?? null, unitMinor: c.unitMinor ?? null, minimumMinor: c.minimumMinor ?? null, fromDay: c.from ?? null, toDay: c.to ?? null, through: c.through ?? null, discountPercent: c.discount?.percent ?? null, discountMinor: c.discount?.amountMinor ?? null, status: c.status, invoiceId: c.invoiceId,
 });
-function documentOf({ group, paymentId, tryOn, stripeInvoiceId, status, issuer, lines, ...d }: Prisma.SuiteDocumentGetPayload<object>): OwnDocument {
+function documentOf({ group, paymentId, tryOn, stripeInvoiceId, status, issuer, lines, carriedMinor, ...d }: Prisma.SuiteDocumentGetPayload<object>): OwnDocument {
   // Not a column: the lines kept on it say it.
   const discountMinor = discountOn(lines as unknown as OwnDocument['lines']);
   return {
-    ...d, ...(group !== null ? { group } : {}), status: status as OwnDocument['status'], issuer: issuer as OwnDocument['issuer'], lines: lines as unknown as OwnDocument['lines'],
+    ...d, ...(group !== null ? { group } : {}), status: status as OwnDocument['status'], issuer: issuer as OwnDocument['issuer'], ...(carriedMinor > 0 ? { carriedMinor } : {}), lines: lines as unknown as OwnDocument['lines'],
     ...(discountMinor > 0 ? { discountMinor } : {}), ...(paymentId !== null ? { paymentId } : {}), ...(tryOn !== null ? { tryOn } : {}), ...(stripeInvoiceId !== null ? { stripeInvoiceId } : {}),
   };
 }

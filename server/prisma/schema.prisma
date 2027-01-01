@@ -8181,6 +8181,8 @@ model SuiteAccount {
   /// Brand, last four digits and expiry, for show. The card itself is Stripe's.
   paymentMethod    Json?
   stripeCustomerId String?  @unique @db.VarChar(64)
+  /// MUT-2827: owed from bills too small to charge, and added to the next charge.
+  carriedMinor     Int      @default(0)
   createdAt        DateTime @default(now())
   /// The order they were made in.
   seq              Int      @default(autoincrement())
@@ -8291,6 +8293,8 @@ model SuiteDocument {
   amountMinor     Int
   taxMinor        Int
   totalMinor      Int
+  /// MUT-2827: charged with it, from earlier bills too small to charge. Not in the total.
+  carriedMinor    Int          @default(0)
   /// due | open | paid | void
   status          String       @db.VarChar(8)
   issuer          String       @db.VarChar(8)
@@ -8318,6 +8322,8 @@ model SuitePayment {
   lines           Json
   taxMinor        Int
   totalMinor      Int
+  /// MUT-2827: asked with it, from earlier bills too small to charge.
+  carriedMinor    Int       @default(0)
   /// pending | paid | declined | held (needs the operator)
   status          String    @db.VarChar(8)
   stripeInvoiceId String?   @db.VarChar(64)
