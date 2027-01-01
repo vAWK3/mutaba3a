@@ -22866,7 +22866,7 @@ export interface paths {
         };
         /**
          * Withholding tax (ניכוי במקור) per client over a period
-         * @description MUT-1322 (ADR-705): what each client withheld at source from its payments, per currency (never summed across currencies), with the gross those payments settled, the payments behind each row and a total per currency; POSTED payments dated in the range. Defaults to this calendar year. For the annual return: withheld tax is a credit against income tax.
+         * @description MUT-1322 (ADR-705): what each client withheld at source from its payments, per currency (never summed across currencies), with the gross those payments settled, the payments behind each row and a total per currency; POSTED payments dated in the range. Defaults to this calendar year. For the annual return: withheld tax is a credit against income tax. Needs `payments:read` beside `summaries:read` since it lists single payments (MUT-2763).
          */
         get: {
             parameters: {

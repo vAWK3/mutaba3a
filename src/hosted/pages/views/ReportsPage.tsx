@@ -128,7 +128,8 @@ export function ReportsPage({ search, setSearch }: ReportsPageProps) {
   const { t, language } = useLanguage();
   const nav = usePortalNav();
   const writeOffOn = useWriteOffOn();
-  const takesWithholding = useTakesWithholding(profile);
+  // The card lists single payments.
+  const takesWithholding = useTakesWithholding(profile) && profile.access.payments !== 'none';
   const reducedMotion = usePrefersReducedMotion();
   const { writable } = useWriteGate();
   const today = todayInZone(profile.timezone);

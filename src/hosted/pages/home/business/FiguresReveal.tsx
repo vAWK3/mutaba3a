@@ -59,7 +59,7 @@ function BusinessFigures({ profile }: { profile: HostedProfile }) {
   const year = useMemo(() => periodRange('year', today, language), [today, language]);
   // MUT-2763 (wireframe C): a line for what was withheld at source this year, once there is any. Its amount is covered and
   // read with the others; before Show only whether there is one is known.
-  const takes = useTakesWithholding(profile);
+  const takes = useTakesWithholding(profile) && profile.access.payments !== 'none';
   const withheld = useAnythingWithheld(profile.id, year, takes);
   const key = useMemo(() => profileKey(profile.id, 'summary', 'home-figures', range.from, range.to), [profile.id, range.from, range.to]);
   const read = async (): Promise<BusinessFiguresRead> => {
