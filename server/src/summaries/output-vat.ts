@@ -1,6 +1,6 @@
 import type { IsoDate } from '../dates.js';
 import { docTypeTitle, DOCUMENT_LANGUAGES, type DocumentLanguage } from '../issuing/labels.js';
-import type { AllocationHistoryRow, IssuedDocumentRecord, ReceivableRecord } from '../repositories/ports.js';
+import type { AllocationHistoryRow, CorrectedAgreementCharges, IssuedDocumentRecord, ReceivableRecord } from '../repositories/ports.js';
 import { freedByCreditNoteAt } from '../repositories/allocation-history.js';
 import type { VatRow } from './vat-summary.js';
 
@@ -125,6 +125,42 @@ export function countsThroughOwed(money: readonly PaidMoney[], at: Date): Map<Pa
     if (!s.frees) counts.set(s.m, moved);
   }
   return counts;
+}
+
+/** `agreements.correct` creates its new charges this long after the correction itself, so a statement reads old charge, credit, new charge. */
+const REPOSTED_AFTER_MS = 1;
+
+/**
+ * MUT-2845: the charge that took each one's place in its agreement's corrections, the last one of a chain. Each line that
+ * was billed is billed again on its own date, in line order; a charge with no such line keeps none.
+ */
+export function correctedInto(agreements: readonly CorrectedAgreementCharges[]): Map<string, string> {
+  const next = new Map<string, string>();
+  for (const { correctedAt, charges } of agreements) {
+    const inOrder = [...charges].sort((a, b) => a.position - b.position).map((c) => c.receivable);
+    for (const at of correctedAt) {
+      const free = inOrder.filter((r) => r.createdAt.getTime() === at.getTime() + REPOSTED_AFTER_MS);
+      for (const old of inOrder.filter((r) => r.createdAt <= at && !next.has(r.id))) {
+        const i = free.findIndex((r) => r.postingDate === old.postingDate);
+        if (i >= 0) next.set(old.id, free.splice(i, 1)[0]!.id);
+      }
+    }
+  }
+  const last = (id: string): string => (next.has(id) ? last(next.get(id)!) : id);
+  return new Map([...next.keys()].map((id) => [id, last(id)]));
+}
+
+/**
+ * MUT-2845: a correction moves live money to the corrected charge, but a returned cheque's stays on the old one. It counts
+ * with the charge that took its place, never for more than that charge.
+ */
+export function onCorrected(money: ReadonlyMap<string, readonly PaidMoney[]>, into: ReadonlyMap<string, string>, grossOf: (receivableId: string) => bigint): Map<string, PaidMoney[]> {
+  const out = new Map<string, PaidMoney[]>();
+  for (const [id, uses] of money) {
+    const to = into.get(id) ?? id;
+    out.set(to, [...(out.get(to) ?? []), ...(to === id ? uses : uses.map((m) => ({ ...m, minor: min(m.minor, grossOf(to)) })))]);
+  }
+  return out;
 }
 
 export type OutputOwed = Pick<ReceivableRecord, 'id' | 'currency' | 'netMinor' | 'vatMinor' | 'grossMinor' | 'title' | 'customerId' | 'projectId' | 'postingDate'>;

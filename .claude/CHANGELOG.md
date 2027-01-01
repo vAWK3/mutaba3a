@@ -7,6 +7,12 @@
 - No migration or contract change. Files: src/hosted/components/{MoneyQuestion,RecordedMoneyQuestion,PaymentsOnInvoice,LookalikeQuestion,IssueDocumentDrawer}.tsx, components/issueErrorText.ts, data/recordedMoney*.ts, pages/views/IssuedDocuments.tsx. ADR-828.
 - While an answer is missing, the form's fields are locked and the drawer only sends that same request again, never another document. Closing the drawer forgets it. Offline, issuing fails at once. After a refusal the next press is a new request; a request is repeated only while the form still says what it said, so an edit before "Issue without a number" is kept.
 
+## 2027-01-01 - Correcting an agreement no longer moves VAT between months (MUT-2845)
+- Why: a correction replaces each billed charge with a new one, and the VAT report read the two as unrelated. After a returned cheque or a lowered fee, correcting the agreement moved the VAT to the charge's month, or counted it there a second time. Live in api-v0.46.0. Counted on production on 2027-01-01: no business has such a case.
+- Changed (ADR-831): a charge and the ones its agreement's corrections put in its place are read as one charge with one history, once a document stands behind it. A returned cheque's money, which a correction leaves on the old charge, counts with the new one.
+- As before: an agreement with no document behind it, and a charge with a tax invoice of its own.
+- No migration, contract or text change. Files: server/src/summaries/{output-vat,vat-load}.ts, repositories/{memory,prisma,ports}.ts (`correctedCharges`), auth/store-guard.ts; tests malafat-firm-issuing, store-contract-mut444, tenant-isolation.
+
 ## 2027-01-01 - An invoice-receipt keeps its VAT when its money paid a charge recorded without VAT (MUT-2841)
 - Why: the money counted through the charge, which has no VAT, so the VAT the document prints was missing from the report. Live in api-v0.46.0. Counted on production on 2027-01-01: no business has such a document.
 - A charge the money has since left, by a correction of its agreement's terms, is read too, so a month's VAT stays as it was after the correction.

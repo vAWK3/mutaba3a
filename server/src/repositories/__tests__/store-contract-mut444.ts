@@ -106,6 +106,16 @@ export function describeLedgerStoreMut444Contract(name: string, makeStore: () =>
 
       expect(record.supplement).toMatchObject({ distribution: 'CORRECTION', amountMinor: 20_000n, resultingAmountMinor: 120_000n, reasonCode: 'ENTERED_BY_MISTAKE', appliedGrossMinor: -20_000n, creditedMinor: 60_000n });
       await sumsEqualRows(store, f);
+
+      // MUT-2845: either charge names the agreement's corrections, and another organization reads none of it.
+      for (const id of [f.signing.id, record.receivables[0]!.id]) {
+        const [read, ...more] = await store.receivables.correctedCharges(f.o.id, [id]);
+        expect(more).toEqual([]);
+        expect(read!.correctedAt.map((d) => d.getTime())).toEqual([at(10).getTime()]);
+        expect(read!.charges.map((c) => [c.position, c.receivable.id])).toEqual([[1, f.signing.id], [3, record.receivables[0]!.id]]);
+      }
+      const other = await store.organizations.create({ name: 'Other', slug: `other-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+      expect(await store.receivables.correctedCharges(other.id, [f.signing.id])).toEqual([]);
     });
 
     it('a new charge paid in full is reported settled', async () => {

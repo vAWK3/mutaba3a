@@ -6045,6 +6045,19 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     listWrittenOff: (organizationId) => this.prisma.receivable.findMany({ where: { organizationId, deletedAt: null, writtenOffMinor: { gt: 0n } }, orderBy: [{ writtenOffOn: 'desc' }, { id: 'desc' }] }),
     creditsOn: async (organizationId, receivableIds) => (receivableIds.length ? this.prisma.receivableCredit.findMany({ where: { organizationId, receivableId: { in: [...receivableIds] } }, orderBy: [{ effectiveDate: 'asc' }, { id: 'asc' }] }) : []),
+    correctedCharges: async (organizationId, receivableIds) => {
+      if (receivableIds.length === 0) return [];
+      const named = await this.prisma.receivable.findMany({ where: { organizationId, id: { in: [...receivableIds] }, agreementId: { not: null } }, select: { agreementId: true }, distinct: ['agreementId'] });
+      const corrections = named.length ? await this.prisma.agreementSupplement.findMany({ where: { organizationId, agreementId: { in: named.map((r) => r.agreementId!) }, distribution: 'CORRECTION' }, select: { agreementId: true, createdAt: true }, orderBy: [{ createdAt: 'asc' }] }) : [];
+      const agreementIds = [...new Set(corrections.map((c) => c.agreementId))];
+      if (agreementIds.length === 0) return [];
+      const lines = await this.prisma.installment.findMany({ where: { organizationId, agreementId: { in: agreementIds }, receivableId: { not: null }, isCommission: false }, select: { agreementId: true, position: true, receivableId: true }, orderBy: [{ position: 'asc' }] });
+      const rows = new Map((await this.prisma.receivable.findMany({ where: { organizationId, id: { in: lines.map((l) => l.receivableId!) }, deletedAt: null } })).map((r) => [r.id, r]));
+      return agreementIds.map((id) => ({
+        correctedAt: corrections.filter((c) => c.agreementId === id).map((c) => c.createdAt),
+        charges: lines.flatMap((l) => (l.agreementId === id && rows.has(l.receivableId!) ? [{ receivable: rows.get(l.receivableId!)!, position: l.position }] : [])),
+      }));
+    },
     listCredits: (organizationId, receivableId) => this.prisma.receivableCredit.findMany({ where: { organizationId, receivableId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
     // MUT-478: six queries, each filtered through its parent's (organizationId, customerId) index; never one per row. One
     // REPEATABLE READ snapshot, so a payment and the charge it pays, committed together between two reads, never land on

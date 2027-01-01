@@ -14392,6 +14392,8 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 
 **Rejected**: refusing to put such money on an Owed (the money is still the client's to use, only its VAT has been counted).
 
+**Corrected agreements (MUT-2845).** A terms correction credits each billed charge and bills it again on the same date. Once a document stands behind them, the report reads the old charge and its successors as one: the last one counts, with the returned money that stayed on the old one, and the old one's credit is no event. They are matched by the correction's instant, the posting date and the line order, so nothing is stored. A charge with a tax invoice of its own keeps counting by it, and with no document at all both keep counting on their posting date. This changes no rule of ADR-829: a returned cheque counts after a correction exactly as it did before it.
+
 ## ADR-830: The unused rest of a receipt takes a tax invoice with an entry of its own, which that money pays (MUT-2835; amends ADR-642), 2027-01-01
 
 - **Status**: Active.
