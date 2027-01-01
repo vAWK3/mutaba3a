@@ -99078,31 +99078,22 @@ export interface components {
         PasskeyCeremonyReport: {
             /** @enum {string} */
             outcome: "cancelled";
-            /**
-             * @default web
-             * @enum {string}
-             */
-            client: "web" | "app";
+            /** @enum {string} */
+            client?: "web" | "app";
         } | {
             /** @enum {string} */
             outcome: "failed";
             /** @enum {string} */
             reason: "refused" | "network" | "timeout" | "other";
-            /**
-             * @default web
-             * @enum {string}
-             */
-            client: "web" | "app";
+            /** @enum {string} */
+            client?: "web" | "app";
         } | {
             /** @enum {string} */
             outcome: "fallback_used";
             /** @enum {string} */
             reason: "related_origins" | "older_passkey";
-            /**
-             * @default web
-             * @enum {string}
-             */
-            client: "web" | "app";
+            /** @enum {string} */
+            client?: "web" | "app";
         };
         AccountantGrant: {
             /** Format: uuid */

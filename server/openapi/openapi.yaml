@@ -3538,7 +3538,6 @@ components:
               enum:
                 - web
                 - app
-              default: web
           required:
             - outcome
           additionalProperties: false
@@ -3560,7 +3559,6 @@ components:
               enum:
                 - web
                 - app
-              default: web
           required:
             - outcome
             - reason
@@ -3581,7 +3579,6 @@ components:
               enum:
                 - web
                 - app
-              default: web
           required:
             - outcome
             - reason

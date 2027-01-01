@@ -86,12 +86,14 @@ const confirmAddress = (address: string | null): ApiError =>
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const ClientSchema = z.enum(['web', 'app']).default('web');
+// Optional, not defaulted: the generated web type would call a defaulted field required.
+const ReportClientSchema = z.enum(['web', 'app']).optional();
 /** BAR-77: a passkey sign-in the portal or the phone (BAR-55, `client: app`) could not finish, reported so PostHog can count it (the service sees only the ends it handles). */
 const CeremonyReportSchema = z
   .discriminatedUnion('outcome', [
-    z.object({ outcome: z.literal('cancelled'), client: ClientSchema }).strict(),
-    z.object({ outcome: z.literal('failed'), reason: z.enum(['refused', 'network', 'timeout', 'other']), client: ClientSchema }).strict(),
-    z.object({ outcome: z.literal('fallback_used'), reason: z.enum(['related_origins', 'older_passkey']), client: ClientSchema }).strict(),
+    z.object({ outcome: z.literal('cancelled'), client: ReportClientSchema }).strict(),
+    z.object({ outcome: z.literal('failed'), reason: z.enum(['refused', 'network', 'timeout', 'other']), client: ReportClientSchema }).strict(),
+    z.object({ outcome: z.literal('fallback_used'), reason: z.enum(['related_origins', 'older_passkey']), client: ReportClientSchema }).strict(),
   ])
   .openapi('PasskeyCeremonyReport');
 const IdTokenSchema = z.string().min(20).max(8192).openapi({ description: 'The Barmajiyat Identity (Firebase Auth) ID token' });
@@ -543,8 +545,9 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
     async (c) => {
       const body = c.req.valid('json');
       // BAR-55: reports have their own count, so they never use up real sign-ins.
-      await guard(c, body.client, 'passkey-report');
-      const from = passkeyReportFrom(c, body.client);
+      const client = body.client ?? 'web';
+      await guard(c, client, 'passkey-report');
+      const from = passkeyReportFrom(c, client);
       const events = c.get('serverEventSink');
       try {
         if (body.outcome === 'cancelled') events.emit('passkey_sign_in_cancelled', from);
