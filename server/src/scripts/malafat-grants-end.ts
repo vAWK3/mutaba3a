@@ -17,6 +17,8 @@ import type { LedgerStore } from '../repositories/ports.js';
  * confirmed file it writes back has only the firms whose free use really ends that day, and Malafat tells no other. So a
  * firm is left as it is, and out of that file, when it has no such grant, one that ends another day, or MTB3A by
  * something else: a plan it or its owner pays for, or another grant that lasts beyond that day. Re-running changes nothing and confirms the same firms. Output is counts only.
+ *
+ * When it stops halfway, run the same file again. To move the day instead, take the ends off first: --undo --apply with the same file.
  */
 export const NOTICE_DAYS = 14;
 
@@ -110,9 +112,10 @@ async function main(argv: string[]): Promise<number> {
     return 2;
   }
   const [{ PrismaClient }, { PrismaLedgerStore }] = await Promise.all([import('@prisma/client'), import('../repositories/prisma.js')]);
-  const prisma = new PrismaClient({ datasources: { db: { url } } });
+  // Reads plans on the shared bill and pilots too. `minimal`: a database error names no id.
+  const prisma = new PrismaClient({ errorFormat: 'minimal', datasources: { db: { url } } });
   try {
-    const result = await runMalafatGrantsEnd({ store: new PrismaLedgerStore(prisma), now: new Date(), out: (l) => console.log(l) }, { ...ends, apply, undo });
+    const result = await runMalafatGrantsEnd({ store: new PrismaLedgerStore(prisma, { billingEngine: true, pilotEnd: true }), now: new Date(), out: (l) => console.log(l) }, { ...ends, apply, undo });
     if (apply && !undo) writeFileSync(confirmed!, [`confirmed ${ends.lastDay} ${new Date().toISOString()}`, ...result.confirmed, ''].join('\n'), { mode: 0o600 });
     // Undoing must leave nobody with an end they weren't told of.
     return undo && result.anotherDay > 0 ? 3 : 0;
