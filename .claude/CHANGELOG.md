@@ -72,6 +72,13 @@
 - Not here: the question on the website and the phone. It waits for Basel's pick.
 - No migration. Contract 1.692.0-mut2829. Files: server/src/issuing/{documents-due,document-flow,ledger-plan,recorded-money}.ts, routes/recorded-money.ts, repositories/{memory,prisma,ports}.ts, auth/store-guard.ts. ADR-828.
 
+## 2027-01-01 - Receipts: another invoice named on the page (MUT-2797)
+- Why: on a toll invoice the messages section names the previous invoice; its number was suggested as this one's, and the AI guessed its date.
+- Changed (server reader): rows that talk about another invoice (a previous-invoice phrase, an invoice that «was paid», anything about an invoice or a payment under a messages heading, and the wrapped line after them) give no date and no document number; a date after «about invoice …» neither. «תאריך הפקת החשבונית / החשבון» is an issue date's label.
+- No prompt, contract or schema change. Saved receipts are not re-read.
+- Bench: new made-up sample `server/ocr/bench/road6` (`run.py --fixtures server/ocr/bench/road6 --no-real`); the bench now scores the document number where a sample states it.
+- Files: server/src/receipts/extract/{other-invoice,dates,docno,keywords}.ts; test mut2797-other-invoice.test.ts.
+
 ## 2027-01-01 - Passkey counts from the phone (BAR-55)
 - Why: the phone's Add a passkey sheet and a Passkey link that ended without a passkey were counted nowhere.
 - Changed (server): `POST /v1/auth/identity/passkey-ceremony` takes `client` (`web` by default); `app` needs no portal origin and adds `platform`, `os`. Analytics contract 2.312.0, API 1.692.0-bar55 (renumber at merge if taken). The phone sends `passkey_offer_shown|accepted|dismissed`. Files: server/src/routes/identity-sign-in.ts, analytics/sign-in-events.ts, docs/analytics.

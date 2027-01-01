@@ -1,6 +1,7 @@
 import { isValidIsraeliRegistration, type Reading } from './fields.js';
 import { ALLOCATION, CUSTOMER_NUMBER, hasKeyword, REGISTRATION } from './keywords.js';
 import { foldForMatch } from './normalize.js';
+import { otherInvoiceRows } from './other-invoice.js';
 import { confOf } from './rows.js';
 import { withoutReference } from './referenced-number.js';
 import type { Row } from './types.js';
@@ -99,7 +100,10 @@ function withoutOtherLabels(folded: string): string {
 
 function candidatesIn(rows: readonly Row[]): Candidate[] {
   const out: Candidate[] = [];
+  // MUT-2797: nor is a number in a sentence about another invoice, even when it is the only one read.
+  const elsewhere = otherInvoiceRows(rows);
   rows.forEach((row, index) => {
+    if (elsewhere.has(index)) return;
     // A customer-number row stays out whole: its columns come jumbled («מספר לקוח: תאריך חשבונית: 141263»), and the number is the customer's.
     if (hasKeyword(row.folded, CUSTOMER_NUMBER)) return;
     // MUT-1799: «בגין חשבונית 4471» names the invoice a credit note corrects, never the document's own number.
@@ -115,7 +119,7 @@ function candidatesIn(rows: readonly Row[]): Candidate[] {
     const label = LABEL_ONLY.exec(folded);
     if (!label || (!label.groups!.pre && !label.groups!.post)) return;
     const before = TRAILING_TOKEN.exec(folded.slice(0, label.index));
-    const below = rows[index + 1];
+    const below = elsewhere.has(index + 1) ? undefined : rows[index + 1];
     const under = below ? LONE_TOKEN.exec(below.folded) : null;
     const token = before?.[1] ?? under?.[1];
     const value = token ? usable(token, false) : null;
