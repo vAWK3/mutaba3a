@@ -39,7 +39,7 @@ export class PrismaEngineStore implements EngineStore {
     return (await this.prisma.suitePayment.findMany({ where: { status: 'pending', createdAt: { lte: before } }, orderBy: { createdAt: 'asc' } })).map((p) => paymentOf(p)!);
   }
   async heldPayments() {
-    return (await this.prisma.suitePayment.findMany({ where: { status: 'held' }, orderBy: { createdAt: 'asc' } })).map((p) => paymentOf(p)!);
+    return (await this.prisma.suitePayment.findMany({ where: { OR: [{ status: 'held' }, { status: 'pending', stripeInvoiceId: { not: null } }] }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map((p) => paymentOf(p)!);
   }
   async behind(day: string, limit: number) {
     const rows = await this.prisma.$queryRaw<{ orgId: string }[]>`

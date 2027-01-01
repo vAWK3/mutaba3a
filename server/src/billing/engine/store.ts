@@ -79,6 +79,7 @@ export interface EngineStore {
   orgs(ids: readonly string[]): Promise<Map<string, OrgState>>;
   payment(id: string): Promise<Payment | null>;
   waitingPayments(before: Date): Promise<Payment[]>;
+  /** Held for the operator, and those they retried that the job hasn't finished. */
   heldPayments(): Promise<Payment[]>;
   /** Organizations whose last day is before `day`, less those a step's payment waits on. */
   behind(day: string, limit: number): Promise<string[]>;
@@ -135,7 +136,7 @@ export class MemoryEngineStore implements EngineStore {
   async orgs(ids: readonly string[]) { return new Map(ids.flatMap((id) => (this.s.orgs[id] ? [[id, structuredClone(this.s.orgs[id])] as const] : []))); }
   async payment(id: string) { return structuredClone(this.payments.get(id) ?? null); }
   async waitingPayments(before: Date) { return [...this.payments.values()].filter((p) => p.status === 'pending' && p.createdAt <= before); }
-  async heldPayments() { return structuredClone([...this.payments.values()].filter((p) => p.status === 'held')); }
+  async heldPayments() { return structuredClone([...this.payments.values()].filter((p) => p.status === 'held' || (p.status === 'pending' && p.stripeInvoiceId !== null))); }
   readonly notes: OperatorNote[] = [];
   async behind(day: string, limit: number) {
     const held = new Set([...this.payments.values()].filter((p) => p.status === 'pending' && p.kind === 'step').flatMap((p) => p.orgIds));

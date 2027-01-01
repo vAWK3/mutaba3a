@@ -57,6 +57,7 @@ export async function runHeld(deps: HeldDeps, o: HeldOptions): Promise<0 | 1> {
     for (const p of held) {
       const account = await accountOf(p);
       ours(p, account);
+      if (p.status === 'pending') { out("  retried: the server's job finishes it. Still here after 10 minutes: look in the server's log"); continue; }
       if (!deps.stripe) continue;
       const s = await deps.stripe(p, account);
       theirs(p, s);
@@ -64,7 +65,8 @@ export async function runHeld(deps: HeldDeps, o: HeldOptions): Promise<0 | 1> {
       out(`  retry: ${'refused' in retry ? `no, ${retry.refused}` : 'possible'}`);
       out(`  close: ${close === null ? 'possible' : `no, ${close}`}`);
     }
-    out(`${TAG} held: ${held.length}. Nothing written.`);
+    const waiting = held.filter((p) => p.status === 'pending').length;
+    out(`${TAG} held: ${held.length - waiting}${waiting ? `; retried and not finished: ${waiting}` : ''}. Nothing written.`);
     return 0;
   }
 
@@ -78,6 +80,8 @@ export async function runHeld(deps: HeldDeps, o: HeldOptions): Promise<0 | 1> {
   const status = s.invoices.map((i) => `${i.id} ${i.status}`).join(', ') || 'no invoice';
   // Each organization reads its own log: a bill for several is not for one of them to see.
   const facts: OperatorNote['facts'] = p.orgIds.length > 1 ? { status } : { status, totalMinor: p.totalMinor, currency: p.currency, paidMinor: s.invoices.reduce((n, i) => n + i.paidMinor, 0), refundedMinor: s.invoices.reduce((n, i) => n + i.refundedMinor + i.creditedMinor, 0) };
+  const owed = owedNow(account, s), strange = s.balanceMinor !== null && (!owed || s.balanceMinor < 0);
+  if (strange) out(`${TAG} WARNING: ${s.balanceMinor! < 0 ? 'the customer has a credit in Stripe' : STRANGE_BALANCE}. The account's next bill is held for it, until it is put right in Stripe`);
   const settle = async (does: string, write: (note: Pick<OperatorNote, 'reason' | 'facts'>) => Promise<void>, done: string): Promise<0 | 1> => {
     out(`${TAG} ${o.apply ? 'doing' : 'would do'}: ${does}`);
     if (!o.apply) { out(`${TAG} dry run: nothing written. Add --apply --reason "<why>".`); return 0; }
@@ -98,9 +102,7 @@ export async function runHeld(deps: HeldDeps, o: HeldOptions): Promise<0 | 1> {
   const why = closeRefusal(p, s, deps.now());
   if (why !== null) return refuse(why);
   if (p.kind === 'document' && o.apply && deps.settings !== null) return refuse(deps.settings);
-  const owed = owedNow(account, s);
-  if (!owed && s.balanceMinor !== null) out(`${TAG} WARNING: ${STRANGE_BALANCE}. The account's next bill is held for it too, until it is put right in Stripe`);
-  return settle(p.kind === 'step' ? 'end it as declined. Nothing it asked for is turned on' : `end it as declined. The bill ${p.documentId} stays unpaid, and THE SERVER ASKS THE CARD FOR IT AGAIN from tomorrow`, (note) => deps.engine.closeHeld(id, note, owed ?? undefined), owed || s.balanceMinor === null ? 'The business can buy again.' : '');
+  return settle(p.kind === 'step' ? 'end it as declined. Nothing it asked for is turned on' : `end it as declined. The bill ${p.documentId} stays unpaid, and THE SERVER ASKS THE CARD FOR IT AGAIN from tomorrow`, (note) => deps.engine.closeHeld(id, note, owed ?? undefined), strange ? '' : 'The business can buy again.');
 }
 
 /** The server's switches that say what a business has. */

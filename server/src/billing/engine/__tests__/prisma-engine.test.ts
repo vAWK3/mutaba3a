@@ -90,7 +90,7 @@ if (!url) {
       await expect(engine.closeHeld('pay_a', note)).rejects.toThrow('not held');
       await expect(engine.retryHeld('pay_b', { stripeInvoiceId: 'in_1' }, note)).rejects.toThrow('not held');
       await expect(engine.closeHeld('pay_c', note)).rejects.toThrow('audit log');
-      expect((await store.heldPayments()).map((p) => p.id)).toEqual(['pay_c']);
+      expect((await store.heldPayments()).map((p) => p.id)).toEqual(['pay_b', 'pay_c']);
       expect(await store.payment('pay_a')).toMatchObject({ status: 'declined' });
       expect(await store.payment('pay_b')).toMatchObject({ status: 'pending', stripeInvoiceId: 'in_1', finishedAt: null });
       expect(await prisma.suiteAccount.findUnique({ where: { id: 'acc_held' } })).toMatchObject({ carriedMinor: 30 });

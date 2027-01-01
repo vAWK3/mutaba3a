@@ -90,6 +90,8 @@ describe('MUT-2748: retry', () => {
     expect(o.held()).toHaveLength(1);
     expect(await o.run({ retry: p.id, ...WHY })).toBe(0);
     expect(o.store.notes).toMatchObject([{ action: 'billing.payment_retried', orgIds: [orgId], paymentId: p.id, reason: WHY.reason, facts: { totalMinor: p.totalMinor, paidMinor: p.totalMinor, otherName: false } }]);
+    expect(await o.run()).toBe(0);
+    expect(o.text()).toContain('held: 0; retried and not finished: 1.');
     const posts = o.s.seen.filter((r) => r.method === 'POST').length;
     await o.advance('2027-03-11');
     await o.h.engine.job();
@@ -268,7 +270,12 @@ describe('MUT-2748: close', () => {
       expect(o.text()).toContain('not refunded in full');
     }
     o.s.refunds.set('in_1', p.totalMinor);
+    o.s.move('adjustment', -5);
+    expect(await o.run({ close: p.id })).toBe(0);
+    expect(o.text()).toContain('WARNING: the customer has a credit in Stripe');
+    o.s.move('adjustment', 5);
     expect(await o.run({ close: p.id, ...WHY })).toBe(0);
+    expect(o.text()).toContain('can buy again');
     expect(await o.buy(orgId)).toBeLessThan(300);
   });
 
