@@ -2,9 +2,9 @@
 -- who its bill is for. All nullable: a server from before writes none, and reading falls back to the account's address.
 -- Rollback: the server first, then the columns.
 --   ALTER TABLE "suite_payments" DROP COLUMN "billTo";
---   ALTER TABLE "suite_documents" DROP COLUMN "billTo", DROP COLUMN "provider", DROP COLUMN "seller", DROP COLUMN "issuedBy";
+--   ALTER TABLE "suite_documents" DROP COLUMN "billTo", DROP COLUMN "billToOf", DROP COLUMN "provider", DROP COLUMN "seller", DROP COLUMN "issuedBy";
 ALTER TABLE "suite_documents" ALTER COLUMN "issuer" SET DATA TYPE VARCHAR(32),
-  ADD COLUMN "billTo" JSONB, ADD COLUMN "provider" VARCHAR(32), ADD COLUMN "seller" VARCHAR(200), ADD COLUMN "issuedBy" VARCHAR(16);
+  ADD COLUMN "billTo" JSONB, ADD COLUMN "billToOf" VARCHAR(128), ADD COLUMN "provider" VARCHAR(32), ADD COLUMN "seller" VARCHAR(200), ADD COLUMN "issuedBy" VARCHAR(16);
 ALTER TABLE "suite_payments" ADD COLUMN "billTo" JSONB;
 
 -- What was issued so far was made out to the account's address, and it must not follow a later edit of it.

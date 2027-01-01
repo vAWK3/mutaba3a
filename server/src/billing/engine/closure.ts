@@ -14,7 +14,7 @@ import type { Account, OrgState, State } from './ledger.js';
  *   someone else's MTB3A-only account ────────────────────► the person stops managing it; their address leaves its bill-to
  *
  * Bills (charges and documents) are never deleted: they name accounts and organizations by id. Who a document was made out to
- * (BAR-219) goes with an anonymized account or a deleted profile, its country kept; Stripe keeps each invoice with its bill-to,
+ * (BAR-219) goes with whoever it names, a deleted profile or an anonymized account, its country kept; Stripe keeps each invoice with its bill-to,
  * as with `billing_invoices` (MUT-581). A deleted profile's own details go the same way.
  *
  * A paying account is handed over first (Basel, 2026-12-26): closing is refused while the person owns an account that
@@ -111,19 +111,16 @@ export const anonymousBillTo = (billTo: BillTo): BillTo => ({ legalName: '', ema
 
 export const anonymousParty = (to: SoldTo): SoldTo => ({ legalName: '', address: { country: to.address.country } });
 
-/** A document whose bill-to goes: of an anonymized account, or made out to a deleted profile. */
-export const namesNobody = (doc: { accountId: string; group?: string | null | undefined; lines: readonly { orgId: string }[] }, d: Pick<SuiteClosure, 'anonymize'>, deletedOrgIds: readonly string[]): boolean =>
-  d.anonymize.includes(doc.accountId) || (doc.group != null ? deletedOrgIds.includes(doc.group) : doc.lines.some((l) => deletedOrgIds.includes(l.orgId)));
+/** A bill-to goes with whoever's details it is: a deleted profile's, or an anonymized (or removed) account's own address. */
+export const namesNobody = (b: { accountId: string; of?: string | null | undefined }, d: Pick<SuiteClosure, 'anonymize' | 'remove'>, deletedOrgIds: readonly string[]): boolean =>
+  b.of != null ? deletedOrgIds.includes(b.of) : d.anonymize.includes(b.accountId) || d.remove.includes(b.accountId);
 
-/** An organization's details and the bill-tos it keeps by month, without the names of who goes. The same object when nothing does. */
-export function detailsWithout<T extends Pick<OrgState, 'soldTo' | 'billed' | 'links'>>(org: T, deleted: boolean, d: Pick<SuiteClosure, 'anonymize' | 'remove'>, deletedOrgIds: readonly string[]): T {
-  const goes = (key: string) => {
-    const accountId = key.slice(0, key.indexOf('|'));
-    return deleted || d.anonymize.includes(accountId) || d.remove.includes(accountId) || org.links.some((l) => l.accountId === accountId && l.group !== undefined && deletedOrgIds.includes(l.group));
-  };
+/** An organization's details and the bill-tos it keeps by month, without the names of who goes. */
+export function detailsWithout<T extends Pick<OrgState, 'soldTo' | 'billed'>>(org: T, deleted: boolean, d: Pick<SuiteClosure, 'anonymize' | 'remove'>, deletedOrgIds: readonly string[]): T {
+  const goes = (key: string, of?: string) => deleted || namesNobody({ accountId: key.slice(0, key.indexOf('|')), of }, d, deletedOrgIds);
   return {
     ...org, ...(org.soldTo && deleted ? { soldTo: anonymousParty(org.soldTo) } : {}),
-    ...(org.billed ? { billed: Object.fromEntries(Object.entries(org.billed).map(([k, to]) => [k, goes(k) ? anonymousParty(to) : to])) } : {}),
+    ...(org.billed ? { billed: Object.fromEntries(Object.entries(org.billed).map(([k, n]) => [k, goes(k, n.of) ? { to: anonymousParty(n.to) } : n])) } : {}),
   };
 }
 
@@ -186,7 +183,7 @@ export function closeOutState(s: State, payments: Payment[], d: SuiteClosure, de
     Object.assign(org, detailsWithout(org, deletedOrgIds.includes(id), d, deletedOrgIds));
     org.links = linksWithout(org.links, d, today);
   }
-  for (const i of Object.values(s.invoices)) if (namesNobody(i, d, deletedOrgIds)) i.billTo = anonymousParty(i.billTo);
+  for (const i of Object.values(s.invoices)) if (namesNobody({ accountId: i.accountId, of: i.billToOf }, d, deletedOrgIds)) { i.billTo = anonymousParty(i.billTo); delete i.billToOf; }
   for (const id of d.inviteIds) delete s.invites[id];
   for (const id of d.requestIds) delete s.requests[id];
   if (!d.keepPerson) for (const uid of d.uids) delete s.emails[uid];

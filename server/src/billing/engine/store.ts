@@ -46,6 +46,8 @@ export interface StoredCommand {
   /** MUT-2740: the taxes that were on when the payment was written, by country. Not there on one written up to api 0.44.7. */
   vat?: Record<string, number>;
 }
+/** The firm a step puts an organization under: `setPayer` and `createOrg` have it in their third argument. */
+export const groupOf = (c: Pick<StoredCommand, 'op' | 'args'> | null): string | undefined => (c?.op === 'setPayer' || c?.op === 'createOrg' ? (c.args[2] as { group?: string }).group : undefined);
 export type QueuedEvent = EngineEvent & { tries: number };
 
 /** Inside one write. Nobody else writes to the engine until it ends. */
@@ -58,7 +60,8 @@ export interface EngineTx {
   payment(id: string): Promise<Payment | null>;
   putPayment(payment: Payment): Promise<void>;
   /** Payments that nobody has finished: still waiting on one of these, or held for the operator on one of the organizations. */
-  waiting(ids: { orgIds: readonly string[]; accountIds: readonly string[] }): Promise<Payment[]>;
+  /** `group`: also a step that puts a client under this firm, for its bill is in the firm's name. */
+  waiting(of: { orgIds: readonly string[]; accountIds: readonly string[]; group?: string }): Promise<Payment[]>;
 }
 
 export interface EngineStore {
@@ -115,7 +118,7 @@ export class MemoryEngineStore implements EngineStore {
     keepAnswer: async (key, hash, a) => { this.answers.set(key, structuredClone({ hash, ...a })); },
     payment: async (id) => this.payment(id),
     putPayment: async (p) => { this.payments.set(p.id, structuredClone(p)); },
-    waiting: async ({ orgIds, accountIds }) => [...this.payments.values()].filter((p) => (p.status === 'pending' && accountIds.includes(p.accountId)) || (['pending', 'held'].includes(p.status) && p.orgIds.some((o) => orgIds.includes(o)))),
+    waiting: async ({ orgIds, accountIds, group }) => [...this.payments.values()].filter((p) => (p.status === 'pending' && (accountIds.includes(p.accountId) || (group !== undefined && groupOf(p.command) === group))) || (['pending', 'held'].includes(p.status) && p.orgIds.some((o) => orgIds.includes(o)))),
   };
   async read(): Promise<State> { return { ...structuredClone(this.s), events: [] }; }
   /** MUT-2653: the account purge's side reads and changes the kept state itself (`closure.ts`). */

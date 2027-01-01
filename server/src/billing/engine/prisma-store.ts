@@ -96,8 +96,8 @@ const txOf = (db: Db): EngineTx => ({
     const data = { ...rest, command: p.command === null ? Prisma.DbNull : json(p.command), lines: json(p.lines), billTo: p.billTo ? json(p.billTo) : Prisma.DbNull };
     await db.suitePayment.upsert({ where: { id }, create: { id, ...data }, update: data });
   },
-  waiting: async ({ orgIds, accountIds }) =>
-    (await db.suitePayment.findMany({ where: { OR: [{ status: 'pending', accountId: { in: [...accountIds] } }, { status: { in: ['pending', 'held'] }, orgIds: { hasSome: [...orgIds] } }] }, orderBy: { createdAt: 'asc' } })).map((p) => paymentOf(p)!),
+  waiting: async ({ orgIds, accountIds, group }) =>
+    (await db.suitePayment.findMany({ where: { OR: [{ status: 'pending', accountId: { in: [...accountIds] } }, ...(group !== undefined ? [{ status: 'pending', command: { path: ['args', '2', 'group'], equals: group } }] : []), { status: { in: ['pending', 'held'] }, orgIds: { hasSome: [...orgIds] } }] }, orderBy: { createdAt: 'asc' } })).map((p) => paymentOf(p)!),
 });
 
 function paymentOf(p: Prisma.SuitePaymentGetPayload<object> | null): Payment | null {
@@ -191,12 +191,12 @@ const chargeRow = (c: OwnCharge) => ({
   quantity: c.quantity ?? null, unitMinor: c.unitMinor ?? null, minimumMinor: c.minimumMinor ?? null, fromDay: c.from ?? null, toDay: c.to ?? null, through: c.through ?? null, discountPercent: c.discount?.percent ?? null, discountMinor: c.discount?.amountMinor ?? null, status: c.status, invoiceId: c.invoiceId,
 });
 /** `account`: whose address a document written by a server before port 0.15.0 was made out to. */
-function documentOf({ group, paymentId, tryOn, stripeInvoiceId, status, issuer, billTo, provider, seller, issuedBy, lines, ...d }: Prisma.SuiteDocumentGetPayload<object>, account: Account | undefined): OwnDocument {
+function documentOf({ group, paymentId, tryOn, stripeInvoiceId, status, issuer, billTo, billToOf, provider, seller, issuedBy, lines, ...d }: Prisma.SuiteDocumentGetPayload<object>, account: Account | undefined): OwnDocument {
   // Not a column: the lines kept on it say it.
   const discountMinor = discountOn(lines as unknown as OwnDocument['lines']);
   return {
     ...d, ...(group !== null ? { group } : {}), status: status as OwnDocument['status'], issuer, billTo: (billTo as unknown as SoldTo | null) ?? (account ? addressOf(account.billTo) : { legalName: '', address: { country: '' } }),
-    provider: provider ?? 'stripe', seller: seller ?? 'Barmajiyat Ltd', issuedBy: (issuedBy as OwnDocument['issuedBy'] | null) ?? (issuer === 'mtb3a' ? 'mtb3a' : 'provider'), lines: lines as unknown as OwnDocument['lines'],
+    ...(billToOf !== null ? { billToOf } : {}), provider: provider ?? 'stripe', seller: seller ?? 'Barmajiyat Ltd', issuedBy: (issuedBy as OwnDocument['issuedBy'] | null) ?? (issuer === 'mtb3a' ? 'mtb3a' : 'provider'), lines: lines as unknown as OwnDocument['lines'],
     ...(discountMinor > 0 ? { discountMinor } : {}), ...(paymentId !== null ? { paymentId } : {}), ...(tryOn !== null ? { tryOn } : {}), ...(stripeInvoiceId !== null ? { stripeInvoiceId } : {}),
   };
 }

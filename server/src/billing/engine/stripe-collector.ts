@@ -110,14 +110,17 @@ export function createStripeCollector(o: StripeCollectorOptions): Collector {
       if (!page.has_more || after === undefined) return started;
     }
   }
-  const held = (bill: Bill, i: Stripe.Invoice) => new BillHeld(`Stripe's total for ${i.id} is ${i.total} with ${i.amount_due} due and ${i.starting_balance} from before, ours ${bill.totalMinor}`);
+  const held = (bill: Bill, i: Stripe.Invoice) => new BillHeld(`Stripe's total for ${i.id} is ${i.total} with ${i.amount_due} due and ${i.starting_balance} from before, ours ${bill.totalMinor}${i.status === 'draft' || named(bill, i) ? '' : '; it is made out to somebody else'}`);
+
+  /** Stripe takes the customer's details as it finalizes: under another bill at that moment, they are somebody else's. */
+  const named = (bill: Bill, i: Stripe.Invoice): boolean => (i.customer_name ?? '') === bill.billTo.legalName && (i.customer_address?.country ?? '') === bill.billTo.address.country;
 
   async function collect(bill: Bill): Promise<Collected> {
     let invoice = await begun(bill);
     if (invoice?.status === 'paid') return { paid: true, stripeInvoiceId: invoice.id! };
     if (invoice?.status === 'void') {
       // Refused by the card, or voided by us before it was asked and the answer was lost.
-      if (!(await ours(bill, invoice))) throw held(bill, invoice);
+      if (!named(bill, invoice) || !(await ours(bill, invoice))) throw held(bill, invoice);
       return { paid: false };
     }
     if (!invoice) invoice = await make(bill);
@@ -128,12 +131,12 @@ export function createStripeCollector(o: StripeCollectorOptions): Collector {
       // An account's bills can be made out to different organizations, and Stripe takes the customer's details as it finalizes.
       await ask(() => stripe.customers.update(bill.customer, describe(bill.billTo)));
       invoice = await ask(() => stripe.invoices.finalizeInvoice(id, { auto_advance: false }, again(bill.id, 'finalize')));
-      // Too small to charge: Stripe has called it paid already.
+      // Too small to charge: Stripe has called it paid already, and a paid one can't be voided.
+      if (invoice.status === 'paid' && !named(bill, invoice)) throw held(bill, invoice);
       if (invoice.status === 'paid') return { paid: true, stripeInvoiceId: id };
     }
     // What the card is about to be asked for. The balance can have changed since the draft, and the customer's details under another bill.
-    if ((invoice.customer_name ?? '') !== bill.billTo.legalName || (invoice.customer_address?.country ?? '') !== bill.billTo.address.country ||
-      invoice.amount_due !== invoice.total + invoice.starting_balance || !(await ours(bill, invoice))) {
+    if (!named(bill, invoice) || invoice.amount_due !== invoice.total + invoice.starting_balance || !(await ours(bill, invoice))) {
       await ask(() => stripe.invoices.voidInvoice(id, {}, again(bill.id, 'void')));
       throw held(bill, invoice);
     }

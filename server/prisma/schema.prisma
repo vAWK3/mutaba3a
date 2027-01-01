@@ -8296,6 +8296,8 @@ model SuiteDocument {
   issuer          String       @db.VarChar(32)
   /// BAR-219: who it is made out to, and the jurisdiction row it was made under. Null: written by a server before port 0.15.0.
   billTo          Json?
+  /// The organization whose details `billTo` is; null for the account's own address.
+  billToOf        String?      @db.VarChar(128)
   provider        String?      @db.VarChar(32)
   seller          String?      @db.VarChar(200)
   /// provider | mtb3a

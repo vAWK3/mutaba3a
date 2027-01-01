@@ -51,6 +51,14 @@ describe('taking money through Stripe', () => {
     expect(mixed.asked('/pay')).toHaveLength(0);
     expect(mixed.invoices.get('in_1')!.status).toBe('void');
   });
+  it('BAR-219: the same when the answer to the void was lost: held, not a refused card', async () => {
+    let lose = true;
+    const s = stripe({ on: (r) => (r.path.endsWith('/customers/cus_1') ? { status: 200, body: { id: 'cus_1' } } : lose && r.path.endsWith('/void') ? 'lost' : undefined) });
+    await expect(s.collector.collect(BILL)).rejects.toMatchObject({ transient: true });
+    lose = false;
+    await expect(s.collector.collect(BILL)).rejects.toBeInstanceOf(BillHeld);
+    expect(s.asked('/pay')).toHaveLength(0);
+  });
   it('a refused card leaves no open invoice, and the same payment stays refused', async () => {
     const s = stripe({ on: (r) => (r.path.endsWith('/pay') ? declined : undefined) });
     expect(await s.collector.collect(BILL)).toEqual({ paid: false });

@@ -61,6 +61,40 @@ describe('who a bill is made out to (BAR-219)', () => {
     expect(h.collector.bills.slice(3).map((x) => [x.billTo.address.country, x.lines.length, x.taxMinor > 0]).sort()).toEqual([['IL', 1, true], ['JO', 1, false]]);
   });
 
+  it('two clients moved under a firm abroad in one month are billed apart, each in its own name', async () => {
+    const { h, uid, accountId, make, buy } = await office('2027-03-20');
+    const olive = await make('Olive'), fig = await make('Fig'), firm = await make('Firm', undefined, 'JO');
+    for (const id of [olive, fig]) await buy(id);
+    await h.adapter.advanceTo('2027-04-02');
+    for (const id of [olive, fig]) expect((await h.call('PUT', `/engine/v1/orgs/${id}/payer`, { uid, body: { accountId, group: firm } })).status).toBe(200);
+    await h.adapter.advanceTo('2027-04-05');
+    const april = h.collector.bills.slice(2);
+    expect(april.map((b) => [b.billTo.legalName, [...new Set(b.lines.map((l) => l.orgId))]]).sort()).toEqual([['Fig', [fig]], ['Olive', [olive]]]);
+    await h.adapter.advanceTo('2027-05-05');
+    expect(h.collector.bills.slice(4).map((b) => [b.billTo.legalName, b.lines.length])).toEqual([['Firm', 2]]);
+  });
+
+  it('a past link of the same account says nothing about this month’s bill', async () => {
+    const { h, make, buy, sold, memory, accountId } = await office('2027-05-02');
+    const firm = await make('Firm'), client = await make('Client');
+    await buy(client);
+    // It was under the firm until April, then somebody else paid, and the same account pays again without it.
+    memory.amend((s) => { s.orgs[client]!.links.unshift({ accountId, from: '2027-03-01', to: '2027-03-31', group: firm }); });
+    await sold(firm, party('Firm', 'JO'));
+    expect(memory.amend((s) => s.orgs[client]!.billed ?? {})).toEqual({});
+    await buy(client, 'makhzan.pro');
+    expect(h.collector.bills.map((b) => b.billTo.legalName)).toEqual(['Client', 'Client']);
+  });
+
+  it('the price after a country change has next month’s tax on next month’s charge', async () => {
+    const { h, make, sold } = await office('2027-03-02');
+    const orgId = await make('Olive');
+    await sold(orgId, party('Olive', 'JO'));
+    const p = await h.engine.offer({ orgIds: [orgId] }, (l) => l.preview(orgId, { line: 'makhzan.plus' }));
+    expect(p.taxMinor).toBeGreaterThan(0);
+    expect(p.nextFull.taxMinor).toBe(0);
+  });
+
   it('a country change holds from next month, and what was kept for this one goes with it', async () => {
     const { h, make, buy, sold, memory, accountId } = await office('2027-03-02');
     const orgId = await make('Olive');
@@ -122,6 +156,27 @@ describe('who a bill is made out to (BAR-219)', () => {
       expect(s.orgs[orgId]!.soldTo).toEqual({ legalName: '', address: { country: 'JO' } });
     });
     void h;
+  });
+
+  it('who is deleted leaves, and who isn’t stays, when a client joined or left a firm abroad inside the month', async () => {
+    const { h, uid, accountId, make, buy, memory } = await office('2027-03-02');
+    const firm = await make('Firm Person', undefined, 'JO'), joined = await make('Joined'), left = await make('Left', firm);
+    const payer = (id: string, group?: string) => h.call('PUT', `/engine/v1/orgs/${id}/payer`, { uid, body: { accountId, ...(group ? { group } : {}) } });
+    await payer(joined, firm);
+    await payer(left);
+    await buy(joined);
+    await buy(left);
+    const nobody = { uid: 'nobody', email: null };
+    const names = (deleted: string[]) => memory.amend((s, payments) => {
+      const t = structuredClone(s);
+      closeOutState(t, payments, decideSuiteClosure(footprintOf(t, payments, nobody), '2027-03-02'), deleted, '2027-03-02');
+      return { bills: Object.values(t.invoices).map((i) => i.billTo.legalName).sort(), kept: JSON.stringify([t.orgs, t.invoices]) };
+    });
+    expect(names([]).bills).toEqual(['Firm Person', 'Joined']);
+    expect(names([joined]).bills).toEqual(['', 'Firm Person']);
+    expect(names([joined]).kept).not.toContain('Joined');
+    expect(names([firm]).bills).toEqual(['', 'Joined']);
+    expect(names([firm]).kept).not.toContain('Firm Person');
   });
 
   it('a deleted firm’s name leaves the bills it paid for its clients, and another’s stays', async () => {

@@ -3,11 +3,10 @@ import type { Logger } from '../../logger.js';
 import type { Catalog } from './contract/catalog.schema.js';
 import { dayOf, startOfDay, type Month } from './contract/calendar.js';
 import type { PaymentMethod, PersonMovePlan } from './contract/engine/types.js';
-import type { SoldTo } from './contract/engine/types.js';
 import type { JurisdictionTable } from './contract/jurisdictions.js';
 import { BillHeld, type Collected, type Collector } from './collector.js';
-import { emptyOrg, EngineError, Ledger, RULES, type EnginePerson, type EngineRules, type GivenGrant, type OrgState, type OwnDocument, type State } from './ledger.js';
-import type { Answer, EngineStore, EngineTx, Payment, PaymentLine, Scope, StoredCommand } from './store.js';
+import { emptyOrg, EngineError, Ledger, RULES, sameParty, type EnginePerson, type EngineRules, type GivenGrant, type OrgState, type OwnDocument, type State } from './ledger.js';
+import { groupOf, type Answer, type EngineStore, type EngineTx, type Payment, type PaymentLine, type Scope, type StoredCommand } from './store.js';
 
 /** What a person's own plan and MTB3A's grants already give an organization, read from today's facts. */
 export type PersonFacts = Pick<OrgState, 'covered' | 'granted'> & {
@@ -195,7 +194,7 @@ export class BillingEngine {
       if (kept) return { answer: { status: kept.status, body: kept.body } };
       if (SELLING.has(w.op)) this.selling();
       const before = await tx.load({ ...this.scopeOf(w), ...(w.op === 'moveCover' ? this.giverOf(w, facts) : {}) });
-      const waiting = w.op === 'setQuantity' ? [] : await tx.waiting({ orgIds, accountIds: DETAILS.has(w.op) ? Object.keys(before.accounts) : w.accountId !== undefined ? [w.accountId] : [] });
+      const waiting = w.op === 'setQuantity' ? [] : await tx.waiting({ orgIds, accountIds: DETAILS.has(w.op) ? Object.keys(before.accounts) : w.accountId !== undefined ? [w.accountId] : [], ...(DETAILS.has(w.op) && w.orgId !== undefined ? { group: w.orgId } : {}) });
       // Money may have been taken for a held one: nothing more is charged here until the operator has looked.
       if (waiting.some((p) => p.status === 'held')) throw new EngineBusy();
       if (waiting.length) return { finish: waiting };
@@ -221,7 +220,7 @@ export class BillingEngine {
   }
   /** The person's address always: it is kept with them, and may have been somebody else's. */
   private scopeOf({ op, args, orgId, accountId, person }: Pick<Write, 'op' | 'args' | 'orgId' | 'accountId' | 'person'>): Scope {
-    const group = op === 'setPayer' || op === 'createOrg' ? (args[2] as { group?: string }).group : undefined;
+    const group = groupOf({ op, args });
     return { ...(group !== undefined ? { groupIds: [group] } : {}), ...(DETAILS.has(op) && orgId !== undefined ? { clientsOf: orgId } : {}), ...(orgId !== undefined ? { orgIds: [orgId] } : {}), ...(accountId !== undefined ? { accountIds: [accountId] } : {}), ...(person.email !== undefined ? { email: person.email } : {}) };
   }
   /** A grant isn't moved when the person it was given to was ever charged: that needs their accounts and every document. */
@@ -277,7 +276,7 @@ export class BillingEngine {
   private async ask(p: Payment): Promise<Collected> {
     const customer = await this.customerOf(p.accountId);
     const { billTo } = (await this.o.store.read({ accountIds: [p.accountId] })).accounts[p.accountId]!;
-    return this.o.collector.collect({ id: p.id, customer, billTo: { ...(p.billTo as SoldTo | null | undefined ?? billTo), email: billTo.email }, currency: p.currency, lines: p.lines, taxMinor: p.taxMinor, totalMinor: p.totalMinor, since: p.createdAt });
+    return this.o.collector.collect({ id: p.id, customer, billTo: { ...(p.billTo ?? billTo), email: billTo.email }, currency: p.currency, lines: p.lines, taxMinor: p.taxMinor, totalMinor: p.totalMinor, since: p.createdAt });
   }
   private async hold(p: Payment, err: Error, stripeInvoiceId: string | null = null): Promise<void> {
     await this.commit((tx) => tx.putPayment({ ...p, status: 'held', stripeInvoiceId, finishedAt: this.now() }));
@@ -302,7 +301,7 @@ export class BillingEngine {
       const ledger = this.ledger(state, facts, p.createdAt, { ...this.o.rules, vat: this.vatOf(p, state) });
       const answer = this.run(ledger, c);
       const bill = this.billOf(ledger);
-      if (bill?.totalMinor !== p.totalMinor || bill.accountId !== p.accountId) throw new Error('the step changed after it was paid');
+      if (bill?.totalMinor !== p.totalMinor || bill.accountId !== p.accountId || (p.billTo && !sameParty(p.billTo, bill.billTo!))) throw new Error('the step changed after it was paid');
       for (const key of ledger.taken) ledger.state.invoices[ledger.state.charges[key]!.invoiceId!]!.stripeInvoiceId = result.stripeInvoiceId;
       await tx.save(before, ledger.state, this.now());
       await tx.keepAnswer(c.key, c.hash, answer, this.now());

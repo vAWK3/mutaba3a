@@ -73,15 +73,16 @@ async function apply(db: Db, d: SuiteClosure, deletedOrgIds: readonly string[], 
   const touched = [...d.anonymize, ...d.remove];
   const gone = [...deletedOrgIds];
   const clients = gone.length ? (await db.$queryRaw<Array<{ id: string }>>`
-    SELECT o."orgId"::text AS "id" FROM "suite_orgs" o WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(o."state"->'links') l WHERE l->>'group' = ANY(${gone}::text[]))`).map((o) => o.id) : [];
+    SELECT o."orgId"::text AS "id" FROM "suite_orgs" o WHERE EXISTS (SELECT 1 FROM jsonb_each(coalesce(o."state"->'billed', '{}'::jsonb)) b WHERE b.value->>'of' = ANY(${gone}::text[]))`).map((o) => o.id) : [];
   for (const o of touched.length || gone.length ? await db.suiteOrg.findMany({ where: { OR: [{ accountIds: { hasSome: touched } }, { orgId: { in: [...gone, ...clients] } }] } }) : []) {
     const links: PayerLink[] = linksWithout(state(o).links, d, today);
     await db.suiteOrg.update({ where: { orgId: o.orgId }, data: { state: json({ ...detailsWithout(state(o), gone.includes(o.orgId), d, gone), links }), accountIds: uniq(links.map((l) => l.accountId)) } });
   }
-  // Who a bill was made out to. Their charges find a deleted profile's documents.
-  const theirs = gone.length ? (await db.suiteCharge.findMany({ where: { orgId: { in: gone }, invoiceId: { not: null } }, select: { invoiceId: true }, distinct: ['invoiceId'] })).flatMap((c) => c.invoiceId ?? []) : [];
-  for (const i of await db.suiteDocument.findMany({ where: { OR: [{ accountId: { in: d.anonymize } }, { group: { in: gone } }, { id: { in: theirs } }] }, select: { id: true, accountId: true, group: true, lines: true, billTo: true } }))
-    if (i.billTo !== null && namesNobody({ ...i, lines: i.lines as unknown as { orgId: string }[] }, d, gone)) await db.suiteDocument.update({ where: { id: i.id }, data: { billTo: json(anonymousParty(i.billTo as unknown as SoldTo)) } });
+  // Who a bill was made out to, voided ones too.
+  for (const i of await db.suiteDocument.findMany({ where: { OR: [{ accountId: { in: d.anonymize } }, { billToOf: { in: gone } }] }, select: { id: true, accountId: true, billToOf: true, billTo: true } }))
+    if (i.billTo !== null && namesNobody({ accountId: i.accountId, of: i.billToOf }, d, gone)) await db.suiteDocument.update({ where: { id: i.id }, data: { billTo: json(anonymousParty(i.billTo as unknown as SoldTo)), billToOf: null } });
+  // A finished payment needs none; one finished by a server from before kept it.
+  await db.$executeRaw`UPDATE "suite_payments" SET "billTo" = NULL WHERE "status" IN ('paid', 'declined') AND "billTo" IS NOT NULL`;
   if (d.inviteIds.length) await db.suiteManagerInvite.deleteMany({ where: { id: { in: d.inviteIds } } });
   if (d.requestIds.length) await db.suitePayerRequest.deleteMany({ where: { id: { in: d.requestIds } } });
   if (d.remove.length) await db.suiteAccount.deleteMany({ where: { id: { in: d.remove } } });
