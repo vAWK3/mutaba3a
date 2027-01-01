@@ -501,7 +501,7 @@ import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierC
 import { COPY_REPLAY_MS, type CopyKind } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, paidByOf, type MoneyDocument } from '../issuing/billing-documents.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
-import { freeMinor, onInvoiceMark, samePaymentOf } from '../issuing/recorded-money.js';
+import { freeMinor, onInvoiceMark, receiptOf, samePaymentOf, undoneMark, vatMonthsMoved, withCreditNotes } from '../issuing/recorded-money.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, linkedPays, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
 import { billsDeliveryNote, deliveryNoteRefusal, isLiveNoteInvoice, NOTE_INVOICE_TYPES, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
 import { billsRequestShare, hasNoOwnOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
@@ -3194,16 +3194,20 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     putPaymentOnInvoice: (organizationId, on, at) =>
       this.prisma.$transaction(async (tx): Promise<PutPaymentOnInvoiceResult> => {
+        await lockOpenPeriod(tx, organizationId, await vatMonthsMovedTx(tx, organizationId, on));
         await tx.$queryRaw`SELECT "id" FROM "payments" WHERE "id" = ${on.paymentId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
         const payment = await tx.payment.findFirst({ where: { id: on.paymentId, organizationId } });
         const owed = await tx.receivable.findFirst({ where: { id: on.receivableId, organizationId, deletedAt: null }, select: { customerId: true, currency: true } });
         if (!payment?.customerId || payment.customerId !== owed?.customerId || payment.currency !== owed.currency) return { kind: 'not_found' };
         if (payment.version !== on.expectedVersion) return { kind: 'stale' };
-        const documents = await linkedDocumentsOf(tx, organizationId, { receivableIds: [], paymentIds: [payment.id], documentIds: [] });
-        if (samePaymentOf(payment, documents) !== 'PUT_ON_INVOICE') return { kind: 'not_usable' };
+        const documents = await withCreditNotes((links) => linkedDocumentsOf(tx, organizationId, links), [payment.id]);
+        if (samePaymentOf(payment, documents, on.documentId) !== 'PUT_ON_INVOICE') return { kind: 'not_usable' };
         const r = await lockReceivable(tx, on.receivableId);
-        const owedMinor = r.status === 'OPEN' ? r.grossMinor - r.paidMinor - r.creditedMinor : 0n;
+        const owedMinor = r.status === 'OPEN' ? r.grossMinor - r.paidMinor - r.creditedMinor - r.writtenOffMinor : 0n;
         if (owedMinor <= 0n) return { kind: 'not_owed' };
+        // MUT-2194: a request's invoice a credit note took back whole; its note is written under this Owed's lock too.
+        const invoice = await tx.issuedDocument.findFirst({ where: { id: on.documentId, organizationId }, select: { docType: true, receivableId: true, shareReceivableId: true, grossMinor: true } });
+        if (!invoice || (billsRequestShare(invoice) && ((await creditedByNotes(tx, organizationId, [on.documentId])).get(on.documentId) ?? 0n) >= invoice.grossMinor)) return { kind: 'not_owed' };
         const amountMinor = freeMinor(payment) < owedMinor ? freeMinor(payment) : owedMinor;
         await applyAllocations(tx, payment, [{ receivableId: r.id, amountMinor }], at, true, onInvoiceMark(on.documentId));
         return { kind: 'done', payment: await tx.payment.findUniqueOrThrow({ where: { id: payment.id } }), receivable: await tx.receivable.findUniqueOrThrow({ where: { id: r.id } }), amountMinor };
@@ -3212,16 +3216,22 @@ export class PrismaLedgerStore implements LedgerStore {
       }),
     takePaymentOffInvoice: (organizationId, on, at) =>
       this.prisma.$transaction(async (tx): Promise<TakePaymentOffInvoiceResult> => {
+        const rowWith = (clientRequestKey: string, live: boolean) =>
+          tx.paymentAllocation.findFirst({ where: { organizationId, paymentId: on.paymentId, receivableId: on.receivableId, clientRequestKey, ...(live ? { releasedAt: null } : {}), payment: { status: 'POSTED' } } });
+        if (await rowWith(onInvoiceMark(on.documentId), true)) await lockOpenPeriod(tx, organizationId, await vatMonthsMovedTx(tx, organizationId, on));
         await tx.$queryRaw`SELECT "id" FROM "payments" WHERE "id" = ${on.paymentId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
         // A credit note releases rows under the Owed's lock, so the row is read once both are held.
-        const owed = await tx.receivable.findFirst({ where: { id: on.receivableId, organizationId }, select: { id: true } });
+        const owed = await tx.receivable.findFirst({ where: { id: on.receivableId, organizationId } });
         if (!owed) return { kind: 'not_found' };
         await lockReceivable(tx, owed.id);
-        const row = await tx.paymentAllocation.findFirst({ where: { organizationId, paymentId: on.paymentId, receivableId: owed.id, clientRequestKey: onInvoiceMark(on.documentId), releasedAt: null, payment: { status: 'POSTED' } } });
-        if (!row) return { kind: 'not_found' };
-        await tx.paymentAllocation.update({ where: { id: row.id }, data: { releasedAt: at } });
+        const row = await rowWith(onInvoiceMark(on.documentId), true);
+        if (!row) {
+          const undone = await rowWith(undoneMark(on.documentId), false);
+          return undone ? { kind: 'done', changed: false, payment: await tx.payment.findUniqueOrThrow({ where: { id: on.paymentId } }), receivable: await tx.receivable.findUniqueOrThrow({ where: { id: owed.id } }), amountMinor: undone.amountMinor } : { kind: 'not_found' };
+        }
+        await tx.paymentAllocation.update({ where: { id: row.id }, data: { releasedAt: at, clientRequestKey: undoneMark(on.documentId) } });
         const payment = await tx.payment.update({ where: { id: row.paymentId }, data: { allocatedMinor: { decrement: row.amountMinor }, version: { increment: 1 }, updatedAt: at } });
-        return { kind: 'done', payment, receivable: await settleReceivable(tx, owed.id, { paidMinor: { decrement: row.amountMinor } }), amountMinor: row.amountMinor };
+        return { kind: 'done', changed: true, payment, receivable: await settleReceivable(tx, owed.id, { paidMinor: { decrement: row.amountMinor } }), amountMinor: row.amountMinor };
       }).catch((err: unknown) => {
         throw asLockConflict(err);
       }),
@@ -10216,6 +10226,12 @@ function liveClientGrantWhere(accountantUserId: string): Prisma.AccountantGrantW
   };
 }
 
+/** MUT-2829: the months `vatMonthsMoved` names, read before the locks (issued dates never change). */
+async function vatMonthsMovedTx(tx: Tx, organizationId: string, on: { documentId: string; paymentId: string }): Promise<string[]> {
+  const invoice = await tx.issuedDocument.findFirst({ where: { id: on.documentId, organizationId }, select: { documentDate: true } });
+  return vatMonthsMoved(receiptOf(on.paymentId, await linkedDocumentsOf(tx, organizationId, { receivableIds: [], paymentIds: [on.paymentId], documentIds: [] })), invoice);
+}
+
 /**
  * MUT-312 (firm-books §9.3, O2), MUT-960: the month-close check inside an expense write. A business (MUT-2817: one
  * person alone too), a team or a profile that already has a watermark reads it under FOR SHARE on its organization row, so a close (an UPDATE of that row) waits for this write, or this write waits for the close
@@ -11012,8 +11028,8 @@ async function attachExternalTx(tx: Tx, input: AttachExternalInvoiceInput, file:
   return { kind: 'attached', record: toExternal(created) };
 }
 
-async function lockReceivable(tx: Tx, receivableId: string): Promise<{ id: string; organizationId: string; status: string; grossMinor: bigint; paidMinor: bigint; creditedMinor: bigint }> {
-  const rows = await tx.$queryRaw<Array<{ id: string; organizationId: string; status: string; grossMinor: bigint; paidMinor: bigint; creditedMinor: bigint }>>`SELECT "id", "organizationId", "status", "grossMinor", "paidMinor", "creditedMinor" FROM "receivables" WHERE "id" = ${receivableId}::uuid FOR UPDATE`;
+async function lockReceivable(tx: Tx, receivableId: string): Promise<{ id: string; organizationId: string; status: string; grossMinor: bigint; paidMinor: bigint; creditedMinor: bigint; writtenOffMinor: bigint }> {
+  const rows = await tx.$queryRaw<Array<{ id: string; organizationId: string; status: string; grossMinor: bigint; paidMinor: bigint; creditedMinor: bigint; writtenOffMinor: bigint }>>`SELECT "id", "organizationId", "status", "grossMinor", "paidMinor", "creditedMinor", "writtenOffMinor" FROM "receivables" WHERE "id" = ${receivableId}::uuid FOR UPDATE`;
   const row = rows[0];
   if (!row) throw new ForeignKeyViolation('payment_allocations.receivableId');
   return row;
@@ -12545,7 +12561,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     if (!linked || linkPays) {
       const r = await lockReceivable(tx, owedId);
       const outstandingMinor = r.status === 'OPEN' ? r.grossMinor - r.paidMinor - r.creditedMinor : 0n;
-      const fits = input.composed.grossMinor <= outstandingMinor;
+      const fits = input.composed.grossMinor <= outstandingMinor - (linked ? r.writtenOffMinor : 0n);
       if (!linked && !fits) throw new IssueRefused({ kind: 'exceeds_outstanding', outstandingMinor });
       if (!linked || (fits && original.currency === input.currency)) originalReceivableId = owedId;
     }

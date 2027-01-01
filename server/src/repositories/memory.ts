@@ -492,7 +492,7 @@ import { postingFor } from '../bills/posting.js';
 import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state.js';
 import { COPY_REPLAY_MS, type CopyKind } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, owedPaidBy, paidByOf, standsForAmount, type MoneyDocument } from '../issuing/billing-documents.js';
-import { freeMinor, onInvoiceMark, samePaymentOf } from '../issuing/recorded-money.js';
+import { freeMinor, onInvoiceMark, receiptOf, samePaymentOf, undoneMark, vatMonthsMoved, withCreditNotes } from '../issuing/recorded-money.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, linkedPays, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
 import { deliveryNoteRefusal, isLiveNoteInvoice, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
 import { billsRequestShare, hasNoOwnOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, receiptPaymentIds, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
@@ -3313,14 +3313,19 @@ export class MemoryLedgerStore implements LedgerStore {
         .map(cloneIssued),
     putPaymentOnInvoice: async (organizationId, on, at) => {
       // Read first: nothing below waits, so two at once take turns as they do under Postgres's locks.
-      const documents = await this.issuing.linkedDocuments(organizationId, { receivableIds: [], paymentIds: [on.paymentId], documentIds: [] });
+      const documents = await withCreditNotes((links) => this.issuing.linkedDocuments(organizationId, links), [on.paymentId]);
       const payment = this.pays.get(on.paymentId);
       const r = this.recs.get(on.receivableId);
-      if (!payment || !r || payment.organizationId !== organizationId || r.organizationId !== organizationId || r.deletedAt || !payment.customerId || payment.customerId !== r.customerId || payment.currency !== r.currency) return { kind: 'not_found' };
+      const invoice = this.issuedDocMap.get(on.documentId);
+      if (!payment || !r || !invoice || payment.organizationId !== organizationId || r.organizationId !== organizationId || r.deletedAt || !payment.customerId || payment.customerId !== r.customerId || payment.currency !== r.currency) return { kind: 'not_found' };
+      this.assertOpenMonths(organizationId, vatMonthsMoved(receiptOf(payment.id, documents), invoice));
       if (payment.version !== on.expectedVersion) return { kind: 'stale' };
-      if (samePaymentOf(payment, documents) !== 'PUT_ON_INVOICE') return { kind: 'not_usable' };
+      if (samePaymentOf(payment, documents, on.documentId) !== 'PUT_ON_INVOICE') return { kind: 'not_usable' };
       const owedMinor = r.status === 'OPEN' ? outstanding(r) : 0n;
       if (owedMinor <= 0n) return { kind: 'not_owed' };
+      // MUT-2194: a request's invoice a credit note took back whole.
+      const credited = [...this.issuedDocMap.values()].reduce((sum, d) => sum + (d.docType === 'CREDIT_NOTE' && d.originalId === invoice.id ? d.grossMinor : 0n), 0n);
+      if (billsRequestShare(invoice) && credited >= invoice.grossMinor) return { kind: 'not_owed' };
       const amountMinor = freeMinor(payment) < owedMinor ? freeMinor(payment) : owedMinor;
       const rows = this.applyAllocations(payment, [{ receivableId: r.id, amountMinor }], at, true);
       const key = `${organizationId}:${onInvoiceMark(on.documentId)}`;
@@ -3328,16 +3333,24 @@ export class MemoryLedgerStore implements LedgerStore {
       return { kind: 'done', payment: { ...payment }, receivable: { ...r }, amountMinor };
     },
     takePaymentOffInvoice: async (organizationId, on, at) => {
-      const marked = this.allocationKeys.get(`${organizationId}:${onInvoiceMark(on.documentId)}`) ?? [];
-      const row = marked.map((id) => this.allocs.get(id)).find((a) => a && !a.releasedAt && a.paymentId === on.paymentId && a.receivableId === on.receivableId);
-      const payment = row ? this.pays.get(row.paymentId) : undefined;
-      if (!row || payment?.status !== 'POSTED') return { kind: 'not_found' };
-      const r = this.recs.get(row.receivableId)!;
-      row.releasedAt = at;
+      const documents = await this.issuing.linkedDocuments(organizationId, { receivableIds: [], paymentIds: [on.paymentId], documentIds: [] });
+      const key = `${organizationId}:${onInvoiceMark(on.documentId)}`;
+      const marked = this.allocationKeys.get(key) ?? [];
+      const ofPayment = (a: AllocationRecord | undefined) => a?.organizationId === organizationId && a.paymentId === on.paymentId && a.receivableId === on.receivableId;
+      const row = marked.map((id) => this.allocs.get(id)).find((a) => ofPayment(a) && !a!.releasedAt);
+      const undone = row ? undefined : [...this.allocs.values()].find((a) => ofPayment(a) && a.clientRequestKey === undoneMark(on.documentId));
+      const found = row ?? undone;
+      const payment = found ? this.pays.get(found.paymentId) : undefined;
+      if (!found || payment?.status !== 'POSTED') return { kind: 'not_found' };
+      const r = this.recs.get(found.receivableId)!;
+      if (!row) return { kind: 'done', changed: false, payment: { ...payment }, receivable: { ...r }, amountMinor: found.amountMinor };
+      this.assertOpenMonths(organizationId, vatMonthsMoved(receiptOf(payment.id, documents), this.issuedDocMap.get(on.documentId) ?? null));
+      Object.assign(row, { releasedAt: at, clientRequestKey: undoneMark(on.documentId) });
+      this.allocationKeys.set(key, marked.filter((id) => id !== row.id));
       r.paidMinor -= row.amountMinor;
       settle(r);
       Object.assign(payment, { allocatedMinor: payment.allocatedMinor - row.amountMinor, version: payment.version + 1, updatedAt: at });
-      return { kind: 'done', payment: { ...payment }, receivable: { ...r }, amountMinor: row.amountMinor };
+      return { kind: 'done', changed: true, payment: { ...payment }, receivable: { ...r }, amountMinor: row.amountMinor };
     },
     cancelPaymentRequest: async (organizationId, documentId, cancel, at): Promise<CancelPaymentRequestResult> => {
       const replay = [...this.issuedCancellations.values()].find((c) => c.organizationId === organizationId && c.requestKey === cancel.requestKey);

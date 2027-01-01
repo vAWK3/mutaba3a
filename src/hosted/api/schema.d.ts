@@ -35466,7 +35466,7 @@ export interface paths {
         put?: never;
         /**
          * Put a payment that has its receipt on the tax invoice it was for (MUT-2829)
-         * @description "Same payment", when GET /v1/issuing/recorded-money says PUT_ON_INVOICE: the payment's free money pays the invoice, up to what it owes. Nothing is issued or recorded. 409 VERSION_MISMATCH when the payment changed since it was read; 422 PAYMENT_NOT_USABLE (it has no receipt yet, or a tax document stands on it) and INVOICE_NOT_OWED. Owner or bookkeeper. Since 1.692.0-mut2829.
+         * @description "Same payment", when GET /v1/issuing/recorded-money says PUT_ON_INVOICE: the payment's free money pays the invoice, up to what it owes. Nothing is issued or recorded. 409 VERSION_MISMATCH when the payment changed since it was read; 422 PAYMENT_NOT_USABLE (it has no receipt yet, or a tax document stands on it) and INVOICE_NOT_OWED; 409 PERIOD_CLOSED when its receipt is dated before the invoice, so the VAT would move between their months, and one of those is closed. Owner or bookkeeper. Since 1.692.0-mut2829.
          */
         post: {
             parameters: {
@@ -35569,7 +35569,7 @@ export interface paths {
         post?: never;
         /**
          * Take a payment "Same payment" put on a tax invoice off it again (MUT-2829)
-         * @description Undo: the invoice owes that money again and the payment is free, with its receipt. Only what POST .../recorded-payment put there and nothing changed since (`onInvoice`); anything else is 404. Owner or bookkeeper. Since 1.692.0-mut2829.
+         * @description Undo: the invoice owes that money again and the payment is free, with its receipt. Only what POST .../recorded-payment put there and nothing changed since (`onInvoice`); anything else is 404. Sent again it answers the same. 409 PERIOD_CLOSED as above. Owner or bookkeeper. Since 1.692.0-mut2829.
          */
         delete: {
             parameters: {

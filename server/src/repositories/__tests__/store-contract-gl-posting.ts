@@ -353,6 +353,21 @@ export function describePostingStoreContract(name: string, makeStore: () => Prom
       expect(await w.balances()).toEqual({ '1200 ILS': 1180n, '4000 ILS': -1180n });
     });
 
+    it('MUT-2829: a receipt put on an invoice and taken off again is income as before, and its own tax invoice still posts the VAT', async () => {
+      const w = await world();
+      const receipt = await w.issue({ docType: 'RECEIPT', amount: 1180n, documentDate: '2026-12-09' });
+      const invoice = await w.issue({});
+      const alone = await w.balances();
+      const on = { documentId: invoice.id, receivableId: invoice.receivableId!, paymentId: receipt.paymentId! };
+      const { version } = (await w.store.payments.getById(w.organizationId, on.paymentId))!;
+      expect((await w.store.issuing.putPaymentOnInvoice(w.organizationId, { ...on, expectedVersion: version }, at())).kind).toBe('done');
+      expect(await w.balances()).toEqual({ '1200 ILS': 1180n, '2200 ILS': -180n, '4000 ILS': -1000n });
+      expect((await w.store.issuing.takePaymentOffInvoice(w.organizationId, on, at())).kind).toBe('done');
+      expect(await w.balances()).toEqual(alone);
+      const own = await w.issue({ appliesToDocumentId: receipt.id, documentDate: '2026-12-10' });
+      expect(await w.posted('receipt_invoice', own.id)).toEqual(['2026-12-10', 'Cr 2200 180', 'Dr 4000 180']);
+    });
+
     it('a foreign document’s own rate wins, for its income and the money it records', async () => {
       const w = await world();
       const document = await w.issue({ docType: 'TAX_INVOICE_RECEIPT', currency: 'USD', amount: 10_000n });

@@ -978,12 +978,43 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(both.find((r) => r.kind === 'done')).toMatchObject({ amountMinor: shekels(1_180), payment: { allocatedMinor: shekels(1_180) }, receivable: { status: 'SETTLED', paidMinor: shekels(1_180) } });
       expect(await store.issuing.takePaymentOffInvoice(w.a.id, { ...on, documentId: receipt.id }, at(4))).toEqual({ kind: 'not_found' });
       expect(await store.issuing.takePaymentOffInvoice(w.a.id, on, at(4))).toMatchObject({ kind: 'done', payment: { allocatedMinor: 0n }, receivable: { status: 'OPEN', paidMinor: 0n } });
-      expect(await store.issuing.takePaymentOffInvoice(w.a.id, on, at(5))).toEqual({ kind: 'not_found' });
+      expect(await store.issuing.takePaymentOffInvoice(w.a.id, on, at(5))).toMatchObject({ kind: 'done', changed: false, payment: { allocatedMinor: 0n } });
       expect(await store.payments.listAllocations(w.a.id, before.id)).toEqual([]);
       // The receipt has a tax invoice of its own now: its money is another sale's.
       await w.issued(store, w.issue({ amount: 2_000, appliesToDocumentId: receipt.id }), 6);
       const now = (await store.payments.getById(w.a.id, before.id))!;
       expect(await store.issuing.putPaymentOnInvoice(w.a.id, { ...on, expectedVersion: now.version }, at(7))).toEqual({ kind: 'not_usable' });
+    });
+
+    it('MUT-2829: a receipt that names the invoice but did not pay it is put on it; what was written off is not paid again', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const invoice = await w.issued(store, w.issue());
+      const more = (await store.payments.create({ organizationId: w.a.id, customerId: w.customer.id, projectId: null, currency: 'ILS', amountMinor: shekels(2_000), receivedOn: '2026-11-21', method: 'BANK', reference: null, receiptNumber: null, notes: null, replacesPaymentId: null, requestId: null, createdByUserId: null, origin: 'INTEGRATION', captureSource: null, allocations: [] }, at(1))).payment;
+      const receipt = await w.issued(store, w.issue({ docType: 'RECEIPT', amount: 2_000, appliesToDocumentId: invoice.id, fromEntry: { kind: 'payment', id: more.id } }), 2);
+      expect(receipt.originalId).toBe(invoice.id);
+      const part = await w.issued(store, w.issue({ docType: 'RECEIPT', amount: 600 }), 2);
+      const put = async (paymentId: string, ms: number) => {
+        const { version } = (await store.payments.getById(w.a.id, paymentId))!;
+        return store.issuing.putPaymentOnInvoice(w.a.id, { documentId: invoice.id, receivableId: invoice.receivableId!, paymentId, expectedVersion: version }, at(ms));
+      };
+      expect(await put(part.paymentId!, 3)).toMatchObject({ kind: 'done', amountMinor: shekels(600) });
+      expect((await store.receivables.writeOff(w.a.id, invoice.receivableId!, { date: '2026-11-25', reason: null }, at(4))).kind).toBe('done');
+      expect((await store.issuing.takePaymentOffInvoice(w.a.id, { documentId: invoice.id, receivableId: invoice.receivableId!, paymentId: part.paymentId! }, at(5))).kind).toBe('done');
+      expect(await put(more.id, 6)).toMatchObject({ kind: 'done', amountMinor: shekels(600), receivable: { status: 'SETTLED', paidMinor: shekels(600), writtenOffMinor: shekels(580) } });
+    });
+
+    it('MUT-2829: a receipt dated before the invoice moves its VAT, so neither month may be closed', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const receiptIn = (documentDate: string) => w.issued(store, w.issue({ docType: 'RECEIPT', amount: 1_180, documentDate, payment: { method: 'BANK', reference: null, receivedOn: documentDate } }), 1);
+      const [early, late] = [await receiptIn('2026-10-20'), await receiptIn('2026-11-28')];
+      const invoice = await w.issued(store, w.issue({ documentDate: '2026-11-22' }), 2);
+      const on = (paymentId: string) => ({ documentId: invoice.id, receivableId: invoice.receivableId!, paymentId });
+      await store.organizations.closeMonth(w.a.id, '2026-10', null, at(3), { actorId: w.user.id, requestId: null });
+      await expect(store.issuing.putPaymentOnInvoice(w.a.id, { ...on(early.paymentId!), expectedVersion: 1 }, at(4))).rejects.toMatchObject({ name: 'PeriodClosed', month: '2026-10' });
+      expect(await store.receivables.getById(w.a.id, invoice.receivableId!)).toMatchObject({ paidMinor: 0n });
+      expect((await store.issuing.putPaymentOnInvoice(w.a.id, { ...on(late.paymentId!), expectedVersion: 1 }, at(5))).kind).toBe('done');
     });
 
     it('MUT-660: money received with no client takes a linked invoice-receipt (no Owed without a client)', async () => {

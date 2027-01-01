@@ -94,7 +94,19 @@ describe('money for an invoice that is still owed', () => {
     await w.must(undo(), 200);
     expect(await w.money()).toEqual({ payments: ['500.00'], owed: ['500.00'] });
     expect(await ask()).toMatchObject({ payments: [{ id: found.id }], onInvoice: [] });
-    await w.must(undo(), 404);
+    await w.must(undo(), 200);
+    expect(await w.money()).toEqual({ payments: ['500.00'], owed: ['500.00'] });
+  });
+
+  it('the payment just recorded is asked about however many newer ones can’t be this invoice’s', async () => {
+    const w = await world();
+    for (let i = 0; i < 201; i += 1) {
+      const other = await w.h.store.payments.create({ organizationId: w.on['x-mutaba3a-profile']!, customerId: w.nour.id, projectId: null, currency: 'ILS', amountMinor: 60_000n, receivedOn: '2026-11-06', method: 'BANK', reference: null, receiptNumber: null, notes: null, replacesPaymentId: null, requestId: null, createdByUserId: null, captureSource: null, origin: 'CAPTURE', allocations: [] }, new Date(Date.UTC(2026, 10, 5, 0, 0, i)));
+      expect(other.payment.allocatedMinor).toBe(0n);
+    }
+    const invoice = await w.must(w.issue('TAX_INVOICE', '500.00'), 201);
+    const payment = await w.received('500.00');
+    expect((await w.get(`/v1/issuing/recorded-money?documentId=${invoice.id}`)).payments).toEqual([expect.objectContaining({ id: payment.id })]);
   });
 
   it('a payment with no receipt is not put on an invoice without one', async () => {

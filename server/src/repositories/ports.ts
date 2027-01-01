@@ -10555,7 +10555,8 @@ export interface PaymentOnInvoice {
   paymentId: string;
 }
 export type PutPaymentOnInvoiceResult = { kind: 'done'; payment: PaymentRecord; receivable: ReceivableRecord; amountMinor: bigint } | { kind: 'not_found' | 'stale' | 'not_usable' | 'not_owed' };
-export type TakePaymentOffInvoiceResult = { kind: 'done'; payment: PaymentRecord; receivable: ReceivableRecord; amountMinor: bigint } | { kind: 'not_found' };
+/** `changed` is false for a repeat of an Undo already done. */
+export type TakePaymentOffInvoiceResult = { kind: 'done'; changed: boolean; payment: PaymentRecord; receivable: ReceivableRecord; amountMinor: bigint } | { kind: 'not_found' };
 
 export interface LinkedDocumentRow {
   id: string;

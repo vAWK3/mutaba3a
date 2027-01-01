@@ -1,4 +1,4 @@
-import type { LinkedDocumentRow, PaymentRecord } from '../repositories/ports.js';
+import type { AllocationRecord, LinkedDocumentRow, PaymentRecord } from '../repositories/ports.js';
 import { isLive } from './payment-request.js';
 
 /**
@@ -24,16 +24,17 @@ export function receiptOf(paymentId: string, documents: readonly LinkedDocumentR
 /**
  * What "Same payment" does with this payment, or null when it can't be the invoice's money: nothing of it is free, it is
  * not for invoice, or a tax document already stands on it (a tax invoice receipt, or a receipt with a live tax invoice
- * of its own or naming another document). `documents` is `linkedDocuments` for the payment.
+ * of its own or naming a document other than `invoiceId`, the invoice asked about: one that names it and paid nothing is
+ * its money). `documents` is `withCreditNotes` of the payment's.
  */
-export function samePaymentOf(p: RecordedPayment, documents: readonly LinkedDocumentRow[]): SamePayment | null {
+export function samePaymentOf(p: RecordedPayment, documents: readonly LinkedDocumentRow[], invoiceId: string | null): SamePayment | null {
   if (p.status !== 'POSTED' || p.notForInvoice || freeMinor(p) <= 0n) return null;
   const receipt = receiptOf(p.id, documents);
   if (!receipt) {
     if (p.receiptNumber) return 'PUT_ON_INVOICE';
     return p.allocatedMinor === 0n && (p.origin === 'CAPTURE' || p.origin === 'INTEGRATION') ? 'ISSUE_FROM_PAYMENT' : null;
   }
-  if (receipt.docType !== 'RECEIPT' || receipt.originalId) return null;
+  if (receipt.docType !== 'RECEIPT' || (receipt.originalId && receipt.originalId !== invoiceId)) return null;
   const creditedOn = (id: string) => documents.reduce((sum, d) => sum + (d.docType === 'CREDIT_NOTE' && d.originalId === id ? d.grossMinor : 0n), 0n);
   const invoiced = documents.some((d) => d.docType === 'TAX_INVOICE' && d.originalId === receipt.id && isLive({ grossMinor: d.grossMinor, creditedMinor: creditedOn(d.id) }));
   return invoiced ? null : 'PUT_ON_INVOICE';
@@ -41,3 +42,28 @@ export function samePaymentOf(p: RecordedPayment, documents: readonly LinkedDocu
 
 /** Marks the allocation a person's "Same payment" wrote, so Undo takes off that one and no other. */
 export const onInvoiceMark = (documentId: string): string => `on-invoice:${documentId}`;
+
+/** What Undo turns that mark into: a retry of it finds the row, and the ledger reads the row as if it was never written. */
+const UNDONE = 'on-invoice-undone:';
+export const undoneMark = (documentId: string): string => `${UNDONE}${documentId}`;
+export const wasUndone = (a: Pick<AllocationRecord, 'clientRequestKey'>): boolean => a.clientRequestKey?.startsWith(UNDONE) ?? false;
+
+/**
+ * The months whose VAT moves when the receipt's money goes on the invoice or comes off it: a receipt dated before the
+ * invoice is the tax event for what it covers (MUT-2076, `outputVatRowsOf`). Any other moves none: money in a closed
+ * month is free to settle.
+ */
+export function vatMonthsMoved(receipt: Pick<LinkedDocumentRow, 'documentDate'> | null, invoice: Pick<LinkedDocumentRow, 'documentDate'> | null): string[] {
+  return receipt && invoice && receipt.documentDate < invoice.documentDate ? [receipt.documentDate, invoice.documentDate] : [];
+}
+
+type LinksOf = (links: { receivableIds: string[]; paymentIds: string[]; documentIds: string[] }) => Promise<LinkedDocumentRow[]>;
+
+/** The payments' documents with the credit notes on their tax invoices: `linkedDocuments` goes one step, and a later payment line's credit note is two away. */
+export async function withCreditNotes(linksOf: LinksOf, paymentIds: readonly string[]): Promise<LinkedDocumentRow[]> {
+  if (paymentIds.length === 0) return [];
+  const documents = await linksOf({ receivableIds: [], paymentIds: [...paymentIds], documentIds: [] });
+  const invoices = documents.filter((d) => d.docType === 'TAX_INVOICE').map((d) => d.id);
+  const more = invoices.length > 0 ? await linksOf({ receivableIds: [], paymentIds: [], documentIds: invoices }) : [];
+  return [...new Map([...documents, ...more].map((d) => [d.id, d])).values()];
+}
