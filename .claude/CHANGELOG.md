@@ -1,3 +1,9 @@
+## 2027-01-01 - A damaged picture is refused as a logo, signature or stamp (MUT-2838)
+- Why: the PDF engine reads some PNGs in a callback of its own, so what a damaged file threw there was caught nowhere. The upload was never answered, and it could stop the server or keep a print turn for good. Some metadata in a JPEG could keep it busy for minutes.
+- Changed (server): a PNG is read in full before the engine gets it (`pngDecodes`), so an upload answers 422 as for any file that isn't an image. So does one over 25 million pixels, or 80 MB once opened. A JPEG goes to the engine without its metadata, and turned as it was (`plainJpeg`).
+- Every picture in every PDF is read the same way (`withReadableImages` in `printPdf`). One that is already stored and can't be read fails to the caller, where invoices and statements already print again without pictures and say so in the log. A document nothing happens to for a minute fails alone and gives its turn back.
+- No migration, no contract change, no new text. Files: server/src/pdf/{png,jpeg,readable-images,print}.ts, issuing/pdf/render.ts; tests issuing/pdf/__tests__/logo-prints.test.ts.
+
 ## 2027-01-01 - Invoicing setup: the chosen bank account shows as chosen (MUT-2809)
 - Why: while another account was being chosen both radios said checked, so the browser kept the printed one ticked, and pressing it to go back did nothing.
 - Changed (website): exactly one is ticked, the account being chosen, else the printed one. Files: src/hosted/pages/invoicing/BankDetailsSwitch.tsx and its test.
