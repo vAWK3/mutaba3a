@@ -86,13 +86,11 @@ async function applyBusinessCounts(
   for (const owner of waiters) {
     const theirs = owned.filter((b) => b.ownerUserId === owner).map(({ organization, malafatConnected }) => {
       const known = connected.get(organization.id);
-      return { organization, own: resolveOnItsOwn(factsProfile(organization, known ?? malafatConnected), known === undefined ? more : facts, now, options) };
+      const read = known === undefined ? more : facts;
+      // One with a line of its own, paid or not, uses none of the count (as POST /v1/profiles counts).
+      return { organization, open: hasOwnLine(organization.id, read) || resolveOnItsOwn(factsProfile(organization, known ?? malafatConnected), read, now, options).state === 'ACTIVE' };
     });
-    // One made to be bought has what was bought for it, metered on its own, even where its owner's plan or pilot gives more.
-    for (const { organization, own } of theirs) {
-      if (organization.billedSeparatelyAt && own.state === 'ACTIVE' && own.source === 'ORGANIZATION' && onPersonsPlan(all.get(organization.id)!)) all.set(organization.id, own);
-    }
-    const counted = theirs.filter(({ own }) => own.state !== 'ACTIVE');
+    const counted = theirs.filter(({ open }) => !open);
     for (const { organization } of counted) {
       const entitlement = all.get(organization.id)!;
       if (!organization.billedSeparatelyAt || !onPersonsPlan(entitlement)) continue;
@@ -197,7 +195,14 @@ async function factsOf(store: Pick<LedgerStore, 'billing'>, profiles: readonly P
 }
 
 function resolve({ organization, malafatConnected }: ProfileForBilling, facts: BillingFactsRecord, now: Date, options: ResolveOptions = { starter: false }): Entitlement {
-  return resolveEntitlement(factsProfile(organization, malafatConnected), facts, now, options);
+  const profile = factsProfile(organization, malafatConnected);
+  // MUT-2855: one made to be bought has its own line once it is bought, metered and billed on its own: its owner's plan or pilot doesn't
+  // count for it, above the count or under it, whether that line is paid or not.
+  return organization.billedSeparatelyAt && hasOwnLine(organization.id, facts) ? resolveOnItsOwn(profile, facts, now, options) : resolveEntitlement(profile, facts, now, options);
+}
+
+function hasOwnLine(organizationId: string, facts: BillingFactsRecord): boolean {
+  return facts.linesLeftOut?.has(organizationId) === true || (facts.lines ?? []).some((l) => l.organizationId === organizationId && l.movedFrom === undefined);
 }
 
 function factsProfile(organization: ProfileForBilling['organization'], malafatConnected: boolean): ProfileFacts {

@@ -14418,8 +14418,8 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 1. `organizations.billedSeparatelyAt` marks a business made with `billedSeparately`. Every existing one is null and never waits: BAR-76 stands for them.
 2. Under a plan, pilot or trial whose count is enforced, a marked business is read-only while the businesses nothing of their own covers are more than the count, the latest made first. It reads as on its bill (`onBill`, as MUT-2813), not as Starter's pick of an active business.
 3. Its own paid line, a grant given or moved to it, or Malafat's cover keeps it open. When that ends it waits again, only while past the count; under the count it opens under its owner's plan.
-4. A marked business with a paid line has that line's plan, meters and packs, also where its owner's plan gives more.
-5. To the billing engine its owner's grant does not reach it while it waits, so its plan can be sold. Every other business under a grant still can't be charged.
+4. A marked business with a line of its own has that line's plan, meters and packs. Its owner's plan, pilot or trial does not count for it, above the count or under it; while the line is unpaid it is read-only.
+5. To the billing engine its owner's plan and grants do not reach it while it waits or has its line, so its plan can be sold, keeps being billed, and no grant of theirs is moved to it. A grant on the business itself still counts, and every other business under a grant still can't be charged.
 6. One waits at a time. Starter is unchanged: a person past its count picks their active business first.
 
 **Consequences.** The lock uses the highest count a plan ever had, as Starter's does, so after a count is lowered one more business may open unpaid. PAID_BUSINESS_CAPS on is what starts all of this.

@@ -3784,6 +3784,8 @@ export interface BillingFactsRecord {
   activeBusinesses?: Map<string, string[]>;
   /** MUT-2571: the plans the profiles have by their own line (billing/engine). Absent: BILLING_ENGINE is off. */
   lines?: OrganizationLineFact[];
+  /** MUT-2855: businesses with a line of their own that `lines` leaves out: the engine's view of what others give them (billing/engine/facts.ts). */
+  linesLeftOut?: ReadonlySet<string>;
 }
 
 /** MUT-731 (ADR-284): one business profile a person created (never their built-in personal one), for the business cap. */
