@@ -492,7 +492,7 @@ export const NOT_EXERCISED: readonly Listed[] = [
   },
   {
     reason: 'Team changes: need a firm with members in several roles; store-contract-firm-roles covers them.',
-    methods: ['memberships.removeOwner', 'memberships.setRole', 'memberships.removeMember', 'firmInvitations.create', 'firmInvitations.resend', 'firmInvitations.revoke', 'firmInvitations.listPending', 'ownerInvites.invite', 'ownerInvites.requestHandover', 'externalIdentities.syncMembers', 'externalIdentities.listByOrganization', 'apiKeys.listByOrganization'],
+    methods: ['memberships.removeOwner', 'memberships.setRole', 'memberships.addFromTeam', 'memberships.removeMember', 'firmInvitations.create', 'firmInvitations.resend', 'firmInvitations.revoke', 'firmInvitations.listPending', 'ownerInvites.invite', 'ownerInvites.requestHandover', 'externalIdentities.syncMembers', 'externalIdentities.listByOrganization', 'apiKeys.listByOrganization'],
   },
   {
     reason: 'VAT period records are opened by the daily sweep; settings and rhythm are exercised.',
