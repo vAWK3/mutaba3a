@@ -17,6 +17,8 @@ import {
 } from './ports.js';
 import { fromHeaderOf, senderNameOf } from './sender.js';
 import { renderMail } from './templates/index.js';
+import { designOf } from './templates/design.js';
+import { businessName } from '../vendor/mail/index.js';
 
 /**
  * MUT-359 (ADR-159 §5): the one way the server sends mail. For each send, in this order:
@@ -71,6 +73,9 @@ export interface MailerOptions {
 }
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+
+/** BAR-357: a business's mail to its customer comes from the business. Undefined: ours, or a name with nothing in it. */
+const businessOf = <T extends MailTemplateId>(template: T, vars: SendInput<T>['vars']): string | undefined => businessName(designOf(template, vars).business) || undefined;
 
 export function createMailer(options: MailerOptions): Mailer {
   const { transport, store, logger, now, limits } = options;
@@ -138,7 +143,7 @@ export function createMailer(options: MailerOptions): Mailer {
 
       let delivered: { id: string };
       try {
-        delivered = await transport.deliver({ ...rendered, to, from: fromHeaderOf(senderNameOf(locale, options.senderNameAr), options.fromAddress), replyTo: input.replyTo ?? options.replyTo, template, locale, idempotencyKey: keyDigest, ...(input.headers ? { headers: input.headers } : {}) });
+        delivered = await transport.deliver({ ...rendered, to, from: fromHeaderOf(businessOf(template, input.vars) ?? senderNameOf(locale, options.senderNameAr), options.fromAddress), replyTo: input.replyTo ?? options.replyTo, template, locale, idempotencyKey: keyDigest, ...(input.headers ? { headers: input.headers } : {}) });
       } catch (err) {
         const failure = err instanceof MailTransportError ? err : new MailTransportError('unavailable', err instanceof Error ? err.message : String(err));
         // A timeout or a dropped connection may still have been accepted: it keeps counting toward the caps.
