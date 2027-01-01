@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.696.0-mut2781
+  version: 1.697.0-mut2586
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -2668,9 +2668,7 @@ components:
           type: string
           minLength: 1
           maxLength: 1024
-          description: The account password, typed again
-      required:
-        - password
+          description: The account password, typed again. Left out only within 10 minutes of POST /v1/sessions/current/confirm (1.697.0-mut2586)
       additionalProperties: false
     KeepAccountResponse:
       type: object
@@ -3453,6 +3451,25 @@ components:
           minLength: 3
           maxLength: 320
           description: "Sent with `password`: the Barmajiyat address the person was shown and said is theirs (`details.barmajiyatEmail` of the 403). On a shared computer somebody else may still be signed in at Barmajiyat, so a password for an address nobody confirmed, or another one than the token’s, connects nothing and is not checked."
+      required:
+        - idToken
+      additionalProperties: false
+    BarmajiyatConfirmed:
+      type: object
+      properties:
+        confirmedUntil:
+          type: string
+          format: date-time
+      required:
+        - confirmedUntil
+    BarmajiyatConfirmRequest:
+      type: object
+      properties:
+        idToken:
+          type: string
+          minLength: 20
+          maxLength: 8192
+          description: The Barmajiyat Identity (Firebase Auth) ID token
       required:
         - idToken
       additionalProperties: false
@@ -63305,7 +63322,7 @@ paths:
       tags:
         - Sessions
       summary: Close your account (MUT-333)
-      description: Starts 30 days of grace, then the account and every profile it created are deleted (a business profile shared with a co-owner passes to them; firms and Malafat profiles keep the records, anonymized). Paying Stripe subscriptions end at their period end; past-due ones are cancelled now. Every other session, web and phone, is signed out; this one stays, but until the account is kept it reaches only GET /v1/me, DELETE /v1/me/closure and sign-out (403 ACCOUNT_CLOSING). A wrong password counts toward the sign-in lockout.
+      description: Starts 30 days of grace, then the account and every profile it created are deleted (a business profile shared with a co-owner passes to them; firms and Malafat profiles keep the records, anonymized). Paying Stripe subscriptions end at their period end; past-due ones are cancelled now. Every other session, web and phone, is signed out; this one stays, but until the account is kept it reaches only GET /v1/me, DELETE /v1/me/closure and sign-out (403 ACCOUNT_CLOSING). A wrong password counts toward the sign-in lockout. Since 1.697.0-mut2586 `password` may be left out within 10 minutes of POST /v1/sessions/current/confirm.
       security:
         - session: []
         - deviceSession: []
@@ -63323,7 +63340,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CloseAccountResponse"
         "403":
-          description: CURRENT_PASSWORD_WRONG (wrong password, or the account is locked), ACCOUNT_CLOSING, CROSS_SITE_REQUEST or PRINCIPAL_NOT_ACCEPTED
+          description: CURRENT_PASSWORD_WRONG (wrong password, or the account is locked), RECENT_SIGN_IN_REQUIRED (no password sent and not confirmed in the last 10 minutes), ACCOUNT_CLOSING, CROSS_SITE_REQUEST or PRINCIPAL_NOT_ACCEPTED
           content:
             application/json:
               schema:
@@ -64321,6 +64338,70 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           description: "RATE_LIMITED: also after 10 tries an hour with one Barmajiyat account"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "SERVICE_UNAVAILABLE: the token could not be checked; try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/sessions/current/confirm:
+    post:
+      tags:
+        - Sign in with Barmajiyat
+      summary: Confirm it’s you on the Barmajiyat page, in place of the MTB3A password (MUT-2586)
+      description: Takes the token the Barmajiyat page returns from `mode=confirm`. Only for the Barmajiyat account this person is connected to, signed in there at most 10 minutes ago. For 10 minutes after it, this session may close the account, add a passkey and change two-step sign-in without the current password; the password goes on working. It is never the second step, never an operator’s step-up, and a password change ends it. Additive since 1.697.0-mut2586.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BarmajiyatConfirmRequest"
+      responses:
+        "200":
+          description: Confirmed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarmajiyatConfirmed"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED (also an operator), CROSS_SITE_REQUEST or ACCOUNT_CLOSING
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: Sign in with Barmajiyat is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason NOT_LINKED (this person has no Barmajiyat account connected) or OTHER_ACCOUNT (the token is another Barmajiyat account’s)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED reason TOKEN_INVALID or TOKEN_STALE (sign in to Barmajiyat again)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
           content:
             application/json:
               schema:
