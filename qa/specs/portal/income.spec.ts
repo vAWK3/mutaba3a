@@ -1303,7 +1303,7 @@ test('Income is one page: Owed, Received, To issue and Documents are its views, 
   await step('Open Income: one list, with the entry to collect and the money collected', async () => {
     await api.open(page, `/p/${OFFICE_A}/owed`);
     await expect(page.getByRole('heading', { level: 1, name: 'Income' })).toBeVisible();
-    await expect(page.getByRole('tab')).toHaveText(['All', 'To collect', 'Collected', 'To issue', 'Written off']);
+    await expect(page.getByRole('tab')).toHaveText(['All', 'To collect', 'Collected', 'To issue', 'Written off', 'Reversed']);
     await expect(tab('All')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('income-row')).toHaveCount(2);
   });
