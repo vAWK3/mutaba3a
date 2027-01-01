@@ -1,3 +1,8 @@
+## 2027-01-01 - "To issue" ran out of time on Home and Waiting for you (MUT-2844)
+- Why: opening the portal or the phone app sends about 20 reads at once to a pool of 5 database connections; To issue takes the most steps, so it passed the 1.5 s source limit first. The queries themselves were not slow.
+- Changed (server): customer names are one read instead of one per customer; the due inputs are read in two steps instead of three; Home reads the repeat dates alongside the list. Same answers. Files: server/src/home/sources/issuing.ts, server/src/repositories/prisma.ts; test server/src/__tests__/routes-to-issue-pin.test.ts.
+- No migration, no contract change. The pool (`db_pool_size` 5) and the database tier are unchanged.
+
 ## 2027-01-01 - Invoicing setup: the chosen bank account shows as chosen (MUT-2809)
 - Why: while another account was being chosen both radios said checked, so the browser kept the printed one ticked, and pressing it to go back did nothing.
 - Changed (website): exactly one is ticked, the account being chosen, else the printed one. Files: src/hosted/pages/invoicing/BankDetailsSwitch.tsx and its test.

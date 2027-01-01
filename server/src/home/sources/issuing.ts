@@ -1,3 +1,4 @@
+import { isWalkInSalesCustomer } from '../../customers/walk-in.js';
 import { confirmedCountryOf, rulesOf } from '../../jurisdictions/index.js';
 import { isMalafatFirm } from '../../personal-profile.js';
 import { setupMissing, type SetupMissing } from '../../routes/issuing.js';
@@ -21,9 +22,9 @@ export async function setupMissingOf(ctx: HomeContext): Promise<SetupMissing[]> 
 
 /** One card per customer with something To issue (or To attach); the oldest item's number names a single one. */
 export async function toIssueCards(ctx: HomeContext): Promise<HomeCandidate[]> {
-  const { items: due, action } = await ctx.shared.toIssue();
-  // MUT-2008 (ADR-657): a repeat schedule's dates count like the other origins (no card of their own).
-  const repeats = action === 'ISSUE' ? await ctx.shared.repeatDue() : [];
+  // MUT-2008 (ADR-657): a repeat schedule's dates count like the other origins (no card of their own). Read alongside
+  // the list (MUT-2844): there are none where the profile issues elsewhere.
+  const [{ items: due, action }, repeats] = await Promise.all([ctx.shared.toIssue(), ctx.shared.repeatDue()]);
   const items: Array<{ customerId: string | null; date: string; entry: { id: string; number: string; kind: string } }> = [...due, ...repeats.map((r) => ({ customerId: r.customerId, date: r.date, entry: { id: r.scheduleId, number: '', kind: 'repeat' } }))];
   if (items.length === 0) return [];
   const byCustomer = new Map<string | null, typeof items>();
@@ -52,8 +53,10 @@ export async function businessDetailsCards(ctx: HomeContext): Promise<HomeCandid
   return [{ id: 'business_details_missing', type: 'business_details_missing', urgency: 'open', target: { route: 'profile_invoicing', params: { missing: missing.join(',') } } }];
 }
 
-/** Customer names for these ids (archived ones too: their history still names them). */
+/**
+ * Customer names for these ids (archived ones too: their history still names them), in one read (MUT-2844: a read per
+ * customer queued on the pool and could run a source out of time). The walk-in sales account is no customer to name.
+ */
 export async function customerNames(ctx: HomeContext, ids: readonly string[]): Promise<Map<string, string>> {
-  const rows = await Promise.all(ids.map((id) => ctx.store.customers.getById(ctx.organization.id, id)));
-  return new Map(rows.flatMap((r) => (r ? [[r.id, r.name] as const] : [])));
+  return ctx.store.customers.namesOf(ctx.organization.id, ids.filter((id) => !isWalkInSalesCustomer(ctx.organization.id, id)));
 }
