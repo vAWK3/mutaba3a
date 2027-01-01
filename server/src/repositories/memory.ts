@@ -496,7 +496,7 @@ import { allocationHistoryOf, freedByCreditNoteAt } from './allocation-history.j
 import { freeMinor, onInvoiceMark, receiptOf, samePaymentOf, undoneMark, vatMonthsMoved, withCreditNotes } from '../issuing/recorded-money.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, linkedPays, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
 import { deliveryNoteRefusal, isLiveNoteInvoice, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
-import { billsRequestShare, hasNoOwnOwed, invoicesEarlierDocument, isPartlyUsed, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, receiptMoneyOf, receiptPaymentIds, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
+import { billsRequestShare, hasNoOwnOwed, invoicePostsOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, receiptMoneyOf, receiptPaymentIds, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { planRelease, splitCredit } from '../issuing/credit-split.js';
 import { currentConsent } from '../issuing/consent.js';
@@ -3041,7 +3041,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const ids = new Set(first.map((d) => d.id));
       const refers = new Set(first.flatMap((d) => (d.originalId ? [d.originalId] : [])));
       const hop = docs.filter((d) => !ids.has(d.id) && ((d.originalId !== null && ids.has(d.originalId)) || refers.has(d.id)));
-      return [...first, ...hop].map((d) => ({ id: d.id, docType: d.docType, number: d.number, receivableId: d.receivableId, paymentId: d.paymentId, shareReceivableId: d.shareReceivableId, originalId: d.originalId, paymentLineIds: linesOf(d), documentDate: d.documentDate, grossMinor: d.grossMinor }));
+      return [...first, ...hop].map((d) => ({ id: d.id, docType: d.docType, number: d.number, receivableId: d.receivableId, paymentId: d.paymentId, shareReceivableId: d.shareReceivableId, originalId: d.originalId, creditId: d.creditId, paymentLineIds: linesOf(d), documentDate: d.documentDate, issuedAt: d.issuedAt, grossMinor: d.grossMinor }));
     },
     invoiceDocumentOn: async (organizationId, receivableId) => {
       const d = [...this.issuedDocMap.values()]
@@ -3921,7 +3921,7 @@ export class MemoryLedgerStore implements LedgerStore {
         input,
       );
       if (refusal) return refusal;
-      if (isPartlyUsed(money)) restOf = payments.filter((p) => freeMinor(p) > 0n);
+      if (invoicePostsOwed(money, [...this.allocs.values()].filter((a) => paymentIds.includes(a.paymentId)))) restOf = payments.filter((p) => freeMinor(p) > 0n);
       else documentsPaymentId = receipt!.paymentId ?? paymentIds[0]!;
     } else if (creditsUnowed) {
       // MUT-2194 (ADR-642 point 7): it posts nothing to the ledger, as the 305 it credits posted nothing.
@@ -7227,6 +7227,7 @@ export class MemoryLedgerStore implements LedgerStore {
         .map((r) => ({ ...r })),
     listCredits: async (organizationId, receivableId) =>
       [...this.credits.values()].filter((c) => c.organizationId === organizationId && c.receivableId === receivableId).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1)).map((c) => ({ ...c })),
+    creditsOn: async (organizationId, receivableIds) => [...this.credits.values()].filter((c) => c.organizationId === organizationId && receivableIds.includes(c.receivableId)).map((c) => ({ ...c })),
     creditsIn: async (organizationId, from, to) =>
       [...this.credits.values()]
         .filter((c) => c.organizationId === organizationId && c.effectiveDate >= from && c.effectiveDate <= to && c.vatMinor > 0n)

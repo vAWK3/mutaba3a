@@ -386,6 +386,18 @@ export function describePostingStoreContract(name: string, makeStore: () => Prom
       expect(await w.balances()).toEqual({ '1200 ILS': 2360n, '2200 ILS': -360n, '4000 ILS': -2000n });
     });
 
+    it('MUT-2835: a receipt whose money a credit note freed: its tax invoice posts income and VAT, and nothing stays owed to the client', async () => {
+      const w = await world();
+      const receipt = await w.issue({ docType: 'RECEIPT', amount: 1180n, documentDate: '2026-12-04' });
+      const invoice = await w.issue({});
+      const { version } = (await w.store.payments.getById(w.organizationId, receipt.paymentId!))!;
+      expect((await w.store.issuing.putPaymentOnInvoice(w.organizationId, { documentId: invoice.id, receivableId: invoice.receivableId!, paymentId: receipt.paymentId!, expectedVersion: version }, at())).kind).toBe('done');
+      await w.issue({ docType: 'CREDIT_NOTE', originalId: invoice.id, paidPart: { mode: 'KEEP' }, documentDate: '2026-12-09' });
+      await w.issue({ appliesToDocumentId: receipt.id, documentDate: '2026-12-10' });
+      expect(await w.balances()).toMatchObject({ '1200 ILS': 1180n, '2200 ILS': -180n });
+      expect(Object.entries(await w.balances()).filter(([account, minor]) => !account.startsWith('1200') && !account.startsWith('2200') && !/^4/.test(account) && minor !== 0n)).toEqual([]);
+    });
+
     it('MUT-2836: Undo with a credited tax invoice of its own in a closed month leaves the VAT as it was', async () => {
       const w = await world();
       const other = await w.issue({ documentDate: '2026-11-05' });

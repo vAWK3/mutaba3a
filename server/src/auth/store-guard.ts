@@ -540,6 +540,7 @@ export const STORE_ACCESS: StoreAccess = {
     undoWriteOff: { write: 'payments' },
     listWrittenOff: 'read',
     listCredits: 'read',
+    creditsOn: 'read',
     creditsIn: 'read',
     // MUT-65: "Owed", a bare receivable written outside an Agreement.
     createAdjustment: { write: 'payments' },

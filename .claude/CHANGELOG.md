@@ -6,9 +6,16 @@
 - Texts approved by Basel, 2027-01-01. Not here: the phone, and Malafat asking the same.
 - No migration or contract change. Files: src/hosted/components/{MoneyQuestion,RecordedMoneyQuestion,PaymentsOnInvoice,LookalikeQuestion,IssueDocumentDrawer}.tsx, components/issueErrorText.ts, data/recordedMoney*.ts, pages/views/IssuedDocuments.tsx. ADR-828.
 
+## 2027-01-01 - Output VAT: a credit, a receipt's tax invoice and an invoice-receipt count what they should (MUT-2837)
+- Why: three older faults in the VAT report, live in api-v0.46.0. Crediting the unpaid part of a charge took off VAT that was never counted. A receipt's own tax invoice was read as the invoice of any charge its money was put on later. An invoice-receipt with no charge lost VAT when its money was put on one later.
+- Changed (ADR-831): a credit takes off only VAT that was counted. A tax invoice or invoice-receipt with no charge of its own keeps its VAT on its own date, for what its money had not paid a charge by then.
+- **Release note:** a credit on the unpaid part of a charge no longer lowers VAT, and putting money that already has its tax document on a charge no longer changes VAT. Where a figure was wrong, the right one shows, in a closed month too. Counted on production on 2027-01-01: no business has such a case. Nothing stored changes.
+- Not here: the day VAT counts on money received before it was for any charge (cases 3, 3c, 3e) waits for the accountant.
+- No migration, contract or text change. Files: server/src/summaries/{output-vat,vat-load}.ts, repositories/{memory,prisma,ports}.ts (`creditsOn`, `LinkedDocumentRow.creditId`), auth/store-guard.ts; tests output-vat, output-vat-later-changes.
+
 ## 2027-01-01 - A receipt used in part asks for a tax invoice for the rest (MUT-2835)
 - Why: once part of a receipt's money was put on an invoice, nothing asked for a tax invoice for the rest, so its VAT could be missed.
-- Changed: the receipt's "Issue tax invoice" step stays, with the amount left. Issuing it uses up the payment and counts the VAT once, on the invoice's date (ADR-830). Receipts not used, or used up, are as before. One whose money was credited and given back no longer asks for an invoice.
+- Changed: the receipt's "Issue tax invoice" step stays, with the amount left. Issuing it uses up the payment and counts the VAT once, on the invoice's date (ADR-830). Receipts not used, or used up, are as before, and so are those that name an invoice (none is offered for their free money). One whose money was credited and given back no longer asks for an invoice.
 - No migration, contract or text change. Files: server/src/issuing/{receipt-invoice,ledger-plan,document-flow-load,recorded-money}.ts, income/amount-backing.ts, summaries/vat-load.ts, both stores; tests closed-month-vat, store-contract-issuing, store-contract-gl-posting.
 
 ## 2027-01-01 - A later change no longer moves the VAT of an earlier month (MUT-2836)

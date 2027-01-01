@@ -1,12 +1,13 @@
-import type { IssueDocumentInput, IssueResult, IssuedDocumentRecord, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
+import type { AllocationRecord, IssueDocumentInput, IssueResult, IssuedDocumentRecord, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
 import { creditCap } from './credit-split.js';
 import { paymentIdsOf } from '../summaries/output-vat.js';
+import { wasUndone } from './recorded-money.js';
 
 /**
  * MUT-2167 (ADR-642, flow-map question 1, Basel 2026-12-17): a registered business's receipt (400) that no tax document
  * stands behind gets a tax invoice (305) for its amount. The money is already in: the receipt posted its Received, which
  * is the income. So the 305 posts nothing (no Owed, no Received); it is linked to the receipt (`originalId`) and to the
- * receipt's Received (`paymentId`), and its VAT counts once, from the 305, on the 305's date (`hasNoOwed`; the receipt is
+ * receipt's Received (`paymentId`), and its VAT counts once, from the 305, on the 305's date (`countedByItself`; the receipt is
  * not VAT-bearing). The VAT period is the accountant's to confirm; the 305's date is the default.
  *
  * MUT-2835 (ADR-830): a receipt partly used for an invoice takes a 305 for the rest of it. That one posts an Owed of its
@@ -45,8 +46,12 @@ export function receiptMoneyOf(payments: ReadonlyArray<Pick<PaymentRecord, 'amou
   return { usedMinor, freeMinor: payments.reduce((sum, p) => sum + p.amountMinor, 0n) - usedMinor };
 }
 
-/** MUT-2835: partly used: its tax invoice is for the rest, and posts an Owed the rest pays. */
-export const isPartlyUsed = (money: ReceiptMoney): boolean => money.usedMinor > 0n && money.freeMinor > 0n;
+/**
+ * MUT-2835: its tax invoice posts an Owed that the free money pays: part of the money is used, or was ever on an Owed (a
+ * credit note freed it), since the ledger then holds it as the client's money and not as income. An Undo never counted.
+ */
+export const invoicePostsOwed = (money: ReceiptMoney, allocations: ReadonlyArray<Pick<AllocationRecord, 'clientRequestKey'>>): boolean =>
+  money.freeMinor > 0n && (money.usedMinor > 0n || allocations.some((a) => !wasUndone(a)));
 
 /** What a tax invoice for the receipt must be for: all of it, or the free rest; 0 when nothing is free. */
 export const invoiceableMinor = (receipt: Pick<IssuedDocumentRecord, 'grossMinor'>, money: ReceiptMoney): bigint => (money.usedMinor > 0n ? money.freeMinor : receipt.grossMinor);

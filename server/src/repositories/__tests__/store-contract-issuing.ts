@@ -1056,7 +1056,24 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(await store.payments.getById(w.a.id, paymentId)).toMatchObject({ allocatedMinor: shekels(2_360) });
       // Credited and the money kept: that part is free again and takes another.
       await w.issued(store, w.issue({ docType: 'CREDIT_NOTE', originalId: own.id, payment: null, paidPart: { mode: 'KEEP' } }), 5);
-      expect((await w.issued(store, rest(), 6)).receivableId).not.toBeNull();
+      const again = await w.issued(store, rest(), 6);
+      expect(again.receivableId).not.toBeNull();
+      // Both credited: all of it is free again, and the ledger holds it as the client's, so its invoice still posts an Owed.
+      for (const [document, ms] of [[again, 7], [invoice, 8]] as const) await w.issued(store, w.issue({ docType: 'CREDIT_NOTE', originalId: document.id, payment: null, paidPart: { mode: 'KEEP' } }), ms);
+      expect(await store.payments.getById(w.a.id, paymentId)).toMatchObject({ allocatedMinor: 0n });
+      const whole = await w.issued(store, rest(2_000), 9);
+      expect(await store.receivables.getById(w.a.id, whole.receivableId!)).toMatchObject({ status: 'SETTLED', paidMinor: shekels(2_360) });
+    });
+
+    it('MUT-2835: a receipt whose money only an Undo took off keeps the tax invoice that posts nothing', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const invoice = await w.issued(store, w.issue());
+      const receipt = await w.issued(store, w.issue({ docType: 'RECEIPT', amount: 1_180 }), 2);
+      const on = { documentId: invoice.id, receivableId: invoice.receivableId!, paymentId: receipt.paymentId! };
+      await store.issuing.putPaymentOnInvoice(w.a.id, { ...on, expectedVersion: (await store.payments.getById(w.a.id, on.paymentId))!.version }, at(3));
+      expect((await store.issuing.takePaymentOffInvoice(w.a.id, on, at(4))).kind).toBe('done');
+      expect(await w.issued(store, w.issue({ appliesToDocumentId: receipt.id, dueDate: null }), 5)).toMatchObject({ receivableId: null, paymentId: on.paymentId });
     });
 
     it('MUT-2829: Undo answers nothing to undo once a credit note split what was put back on the invoice', async () => {

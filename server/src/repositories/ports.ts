@@ -2146,6 +2146,8 @@ export interface ReceivableRepository {
    */
   credit(organizationId: string, receivableId: string, input: CreditInput, at: Date, options?: { auditFor?: (result: { receivable: ReceivableRecord; credit: CreditRecord }) => AuditEventInput[] }): Promise<{ receivable: ReceivableRecord; credit: CreditRecord } | null>;
   listCredits(organizationId: string, receivableId: string): Promise<CreditRecord[]>;
+  /** MUT-2837: every credit on these receivables, in one read. */
+  creditsOn(organizationId: string, receivableIds: readonly string[]): Promise<CreditRecord[]>;
   /**
    * MUT-1662: writes off the unpaid rest of a live Owed (outstanding becomes 0, status SETTLED), one conditional write
    * under the row lock. An Owed with nothing outstanding answers `nothing_outstanding`. `auditFor`'s rows commit with it.
@@ -10592,11 +10594,14 @@ export interface LinkedDocumentRow {
   paymentId: string | null;
   shareReceivableId: string | null;
   originalId: string | null;
+  /** A credit note's credit on the Owed; null on any other, and on a note that posted none. */
+  creditId: string | null;
   paymentLineIds: string[];
   /** MUT-2194: what a credit note takes off its original. */
   grossMinor: bigint;
   /** MUT-2076: the date the document carries (a tax event's date). */
   documentDate: IsoDate;
+  issuedAt: Date;
 }
 
 export interface IncomeContextRecord {
