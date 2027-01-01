@@ -594,6 +594,12 @@ describe('MTB3A’s own rules on the setup routes (MUT-2506)', () => {
     // Removed from the firm's team on Barmajiyat: no owner here, though MTB3A's own row is still there.
     h.teamRows.set(`${id}:${second.uid}`, { verdict: 'REMOVED', stale: false, source: 'TEAM', role: 'MEMBER' });
     expect(await code(await asSecond('SETUP', '/business/legal', 'PATCH', { legalName: 'Atelier Three' }, 'any'))).toEqual([404, 'NOT_FOUND', 'NOT_A_MEMBER']);
+    // Added again as a plain member: the role from before doesn't come back (MUT-2781).
+    h.teamRows.set(`${id}:${second.uid}`, { verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'MEMBER', rejoinedAt: new Date(h.now().getTime() + 60_000).toISOString() });
+    expect((await asSecond('SETUP', '/business/legal', 'PATCH', { legalName: 'Atelier Three' }, 'any')).status).toBe(404);
+    // The team doesn't answer: not a yes.
+    h.teamRows.set(`${id}:${second.uid}`, { verdict: 'UNAVAILABLE', stale: false, source: 'TEAM' });
+    expect((await asSecond('SETUP', '/business/legal', 'PATCH', { legalName: 'Atelier Three' }, 'any')).status).toBe(503);
     expect((await get('/business')).legalName).toBe('Atelier Two');
   });
 

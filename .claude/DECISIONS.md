@@ -14417,7 +14417,7 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 
 **Decision.**
 1. On the setup page every owner of the business in MTB3A changes the legal name, trade name, type and tax numbers, with the page's fresh confirmation. The change names the person's MTB3A account and Barmajiyat uid.
-2. An owner is who `ownsProfile` says, from MTB3A's own membership. An Admin of the business's team who isn't an owner here reads and changes nothing. Somebody removed from the team is no owner on this page, even with `TEAM_ACCESS` off.
+2. An owner is who `ownsProfile` says, from MTB3A's own membership. An Admin of the business's team who isn't an owner here reads and changes nothing. This page asks the team by the rule of `TEAM_ACCESS` (ADR-835 included) even while that switch is off: somebody removed has no role here, and a team that doesn't answer is a 503.
 3. The owner's own ID number stays the main owner's alone.
 4. Everywhere else ADR-798 stands: MTB3A's own screens, and an app calling the setup routes, keep the lock.
 
