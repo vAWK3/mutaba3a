@@ -99258,6 +99258,8 @@ export interface components {
                 identity?: {
                     passkeys: number | null;
                     passkeyDoor: boolean;
+                    /** @description MUT-1784: the Barmajiyat account’s verified address, as last seen at a sign-in here. Absent until one is seen, and never under a delegated token. Since 1.699.0-mut1784. */
+                    email?: string;
                 };
                 status: components["schemas"]["UserStatus"];
                 closure: components["schemas"]["AccountClosure"];

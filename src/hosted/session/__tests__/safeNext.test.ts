@@ -20,6 +20,7 @@ describe('safeNext', () => {
     [undefined],
     ['/sign-in'],
     ['/sign-in?next=/p/x'],
+    ['/identity/return'],
     ['/p/x\n/evil'],
   ])('replaces %j with /', (input) => {
     expect(safeNext(input)).toBe('/');
