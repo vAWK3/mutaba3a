@@ -4639,6 +4639,8 @@ export const VALIDATION_REASONS = [
   'NOTHING_TO_CORRECT',
   // MUT-444: a correction that changes a billed line's trigger or drops a billed line (details: position, change).
   'POSTED_INSTALLMENT_CHANGED',
+  // MUT-2845: a correction that changes a billed line with a receipt or an invoice (details: position).
+  'DOCUMENTED_INSTALLMENT_CHANGED',
   // MUT-559: an owner inviting their own address as an accountant, or a disposable or relay address.
   'SELF_INVITE',
   'INVITE_ADDRESS_REFUSED',
@@ -4909,7 +4911,7 @@ const correctTerms = {
   vatTreatment: VatTreatmentSchema.optional().openapi({ description: "The installments' default treatment; left out keeps the agreement's own." }),
   paymentTerms: PaymentTermsSchema.optional().openapi({ description: "Left out keeps the agreement's own." }),
   installments: z.array(InstallmentSpecSchema).max(MAX_INSTALLMENTS).openapi({
-    description: "The full new schedule, matched to the agreement's live lines by order (k-th to k-th). A billed line keeps its place and its trigger (type, and for DATE the date): otherwise 422 POSTED_INSTALLMENT_CHANGED with details { position, change: TRIGGER | REMOVED }. Unbilled lines change freely, and lines may be added.",
+    description: "The full new schedule, matched to the agreement's live lines by order (k-th to k-th). A billed line keeps its place and its trigger (type, and for DATE the date): otherwise 422 POSTED_INSTALLMENT_CHANGED with details { position, change: TRIGGER | REMOVED }. MUT-2845: a billed line with a receipt or an invoice stays as it is, with its charge, its payments and its id; sending it changed is 422 DOCUMENTED_INSTALLMENT_CHANGED with details { position }. Unbilled lines change freely, and lines may be added.",
   }),
 };
 

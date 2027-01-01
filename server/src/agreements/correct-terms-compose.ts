@@ -65,6 +65,7 @@ export async function composeCorrection(store: LedgerStore, organization: Organi
   const live = installments.filter((i) => i.voidedAt === null && !i.isCommission);
   const oldReceivables = await store.receivables.getByIds(organization.id, live.map((i) => i.receivableId).filter((id): id is string => id !== null));
   const credits = new Map<string, CreditRecord[]>(await Promise.all(oldReceivables.map(async (r) => [r.id, await store.receivables.listCredits(organization.id, r.id)] as const)));
+  const documented = new Set(await store.issuing.documentedReceivables(organization.id, oldReceivables.map((r) => r.id)));
   const rows = await store.payments.listLiveAllocationsOn(organization.id, oldReceivables.map((r) => r.id));
   const payments = new Map<string, MovedPayment>(rows.map(({ payment: p }) => [p.id, { id: p.id, number: p.number, receivedOn: p.receivedOn, createdAt: p.createdAt, allocatedMinor: p.allocatedMinor }]));
   const allocations: LiveAllocation[] = rows.map(({ allocation: a }) => ({ id: a.id, paymentId: a.paymentId, receivableId: a.receivableId, amountMinor: a.amountMinor }));
@@ -76,6 +77,7 @@ export async function composeCorrection(store: LedgerStore, organization: Organi
     return {
       ...i,
       billedDueDate: r?.dueDate ?? null,
+      documented: r !== undefined && documented.has(r.id),
       receivable: r ? { ...r, priorCredit: { amountMinor: sum(prior.map((c) => c.amountMinor)), netMinor: sum(prior.map((c) => c.netMinor)), vatMinor: sum(prior.map((c) => c.vatMinor)) } } : null,
     };
   });
@@ -84,6 +86,7 @@ export async function composeCorrection(store: LedgerStore, organization: Organi
   const plan = planCorrection({ agreementDate: agreement.agreementDate, before, after, scheduled: items, old, allocations, payments: [...payments.values()], nextPosition: Math.max(0, ...installments.map((i) => i.position)) + 1, today });
   if (!plan.ok) {
     if (plan.reason === 'NOTHING_TO_CORRECT') throw validationError(plan.reason, 'This correction changes nothing on the agreement');
+    if (plan.reason === 'DOCUMENTED_INSTALLMENT_CHANGED') throw validationError(plan.reason, `Line ${plan.position} has a receipt or an invoice and can't change here; change its amount with a credit note`, { position: plan.position });
     throw validationError(plan.reason, plan.change === 'REMOVED' ? `Line ${plan.position} has been billed and can't be removed; keep it and change its figures` : `Line ${plan.position} has been billed; its trigger can't change (a trigger fix is not available yet)`, { position: plan.position, change: plan.change });
   }
 
@@ -97,6 +100,7 @@ export async function composeCorrection(store: LedgerStore, organization: Organi
     rateBasisPoints,
     [...installments].sort(byId).map((i) => [i.id, i.version, i.receivableId, i.voidedAt?.toISOString() ?? null]),
     [...oldReceivables].sort(byId).map((r) => [r.id, r.version]),
+    [...documented].sort(),
     [...new Map(rows.map(({ payment: p }) => [p.id, p])).values()].sort(byId).map((p) => [p.id, p.receivedOn, p.status, p.allocatedMinor]),
   ];
   return { plan, before, after, totals, installments, old, oldReceivables, payments, tokenParts };
@@ -120,17 +124,19 @@ async function frozenRate(store: LedgerStore, organization: Organization, agreem
 /** The store write for a composed correction (D6, R12: the CORRECTION row's fields). */
 export function correctionWrite(c: ComposedTermsCorrection, agreement: AgreementRecord, reason: { reasonCode: CreditReasonCode; note: string | null }, today: IsoDate, requestId: string | null): CorrectAgreementInput {
   const ids = c.plan.lines.map(() => randomUUID());
+  const keptCharges = new Set(c.plan.lines.flatMap((l) => (l.kept ? [l.old!.receivable!.id] : [])));
   const credited = sum(c.plan.credits.map((x) => x.amountMinor));
   return {
     expectedVersion: agreement.version,
     terms: { ...c.totals, pricingBasis: c.after.pricingBasis, vatTreatment: c.after.vatTreatment, paymentTerms: c.after.paymentTerms, vatRateBasisPoints: c.after.vatRateBasisPoints },
     voids: c.plan.voids,
-    receivables: c.oldReceivables.map((r) => ({ id: r.id, version: r.version })),
+    keeps: c.plan.keeps,
+    receivables: c.oldReceivables.filter((r) => !keptCharges.has(r.id)).map((r) => ({ id: r.id, version: r.version })),
     payments: c.plan.moves.map((m) => ({ id: m.paymentId, allocatedMinor: c.payments.get(m.paymentId)!.allocatedMinor })),
     releases: c.plan.releases,
     credits: c.plan.credits.map(({ receivableId, amountMinor, netMinor, vatMinor, effectiveDate }) => ({ receivableId, amountMinor, netMinor, vatMinor, effectiveDate })),
     credit: { reason: reason.note ?? reason.reasonCode, reasonCode: reason.reasonCode, requestId },
-    newInstallments: c.plan.lines.map((l, k) => ({
+    newInstallments: c.plan.lines.map((l, k) => ({ l, k })).filter(({ l }) => !l.kept).map(({ l, k }) => ({
       id: ids[k]!,
       position: l.position,
       label: l.scheduled.label,
