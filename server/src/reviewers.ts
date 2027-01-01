@@ -11,7 +11,7 @@ export const REVIEWERS_PROFILE_ID = 'b5d26111-7312-4e96-991b-24dae2886e6c';
 export const isReviewers = (organizationId: string | null | undefined): boolean => organizationId?.toLowerCase() === REVIEWERS_PROFILE_ID;
 
 /** The reviewers' own sign-ins. Only analytics reads this: nothing else is decided by an address. */
-export const isReviewerEmail = (email: string | null | undefined): boolean => /^demo-(owner|supervisor|employee)@brmajiyat\.com$/i.test(email ?? '');
+export const isReviewerEmail = (email: string | null | undefined): boolean => /^demo-(owner|supervisor|employee|spare)@brmajiyat\.com$/i.test(email ?? '');
 
 export class ReviewersBusinessError extends Error {
   constructor() {

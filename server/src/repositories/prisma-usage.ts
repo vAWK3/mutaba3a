@@ -185,7 +185,7 @@ export function prismaUsage(prisma: () => PrismaClient, limits: () => Promise<Li
             AND c."subjectKey" NOT IN (
               SELECT 'org:' || ${REVIEWERS_PROFILE_ID}::text
               UNION ALL SELECT 'user:' || o."ownerUserId"::text FROM "organizations" o WHERE o."id" = ${REVIEWERS_PROFILE_ID}::uuid AND o."ownerUserId" IS NOT NULL
-              UNION ALL SELECT 'user:' || u."id"::text FROM "users" u WHERE lower(u."email") ~ '^demo-(owner|supervisor|employee)@brmajiyat[.]com$'
+              UNION ALL SELECT 'user:' || u."id"::text FROM "users" u WHERE lower(u."email") ~ '^demo-(owner|supervisor|employee|spare)@brmajiyat[.]com$'
             )
           GROUP BY c."subjectKey"
         )

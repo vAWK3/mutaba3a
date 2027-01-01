@@ -8,7 +8,7 @@ import { FakeCheckoutGateway, FakeStripeGateway } from '../billing/stripe/__test
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { createAiReadPhase } from '../receipts/ai/ai-phase.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
-import { isSilenced, REVIEWERS_PROFILE_ID } from '../reviewers.js';
+import { isReviewerEmail, isSilenced, REVIEWERS_PROFILE_ID } from '../reviewers.js';
 import { provisionUser } from './helpers/provision.js';
 
 /**
@@ -70,7 +70,7 @@ describe('Checkout', () => {
   });
 
   it('sells to anyone who doesn’t own it, a demo address included', async () => {
-    for (const email of ['ordinary@studio.ps', 'demo-employee@brmajiyat.com']) {
+    for (const email of ['ordinary@studio.ps', 'demo-employee@brmajiyat.com', 'demo-spare@brmajiyat.com']) {
       expect((await (await buyer(email)).buy()).status).toBe(200);
     }
   });
@@ -124,5 +124,14 @@ describe('a receipt’s AI read', () => {
 
   it('sends it for an ordinary business', async () => {
     expect(await silencedAtTheEnd('00000000-0000-4000-9000-000000000001')).toEqual([false]);
+  });
+});
+
+describe('the reviewers’ addresses', () => {
+  it('are the four demo accounts on our own domain, and nothing that only looks like one', () => {
+    for (const name of ['owner', 'supervisor', 'employee', 'spare']) expect(isReviewerEmail(`demo-${name}@brmajiyat.com`)).toBe(true);
+    for (const email of ['demo-spare2@brmajiyat.com', 'x-demo-spare@brmajiyat.com', 'demo-spare@brmajiyat.com.example', 'demo-spare@brmajiyatxcom']) {
+      expect(isReviewerEmail(email)).toBe(false);
+    }
   });
 });
