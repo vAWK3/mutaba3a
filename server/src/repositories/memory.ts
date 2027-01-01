@@ -497,6 +497,7 @@ import { freeMinor, onInvoiceMark, receiptOf, samePaymentOf, undoneMark, vatMont
 import { creditNoteRefusal, entryAmount, fromEntryMode, linkedPays, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
 import { deliveryNoteRefusal, isLiveNoteInvoice, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
 import { addressesAfterRemoval } from '../receipt-email/senders.js';
+import { CHARGE_DOC_TYPES, documentedOf } from '../issuing/documented-charge.js';
 import { billsRequestShare, hasNoOwnOwed, invoicePostsOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, receiptMoneyOf, receiptPaymentIds, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { planRelease, splitCredit } from '../issuing/credit-split.js';
@@ -3059,6 +3060,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const hop = docs.filter((d) => !ids.has(d.id) && ((d.originalId !== null && ids.has(d.originalId)) || refers.has(d.id)));
       return [...first, ...hop].map((d) => ({ id: d.id, docType: d.docType, number: d.number, receivableId: d.receivableId, paymentId: d.paymentId, shareReceivableId: d.shareReceivableId, originalId: d.originalId, paymentLineIds: linesOf(d), documentDate: d.documentDate, issuedAt: d.issuedAt, grossMinor: d.grossMinor }));
     },
+    documentedReceivables: async (organizationId, receivableIds) => this.documentedReceivables(organizationId, receivableIds),
     invoiceDocumentOn: async (organizationId, receivableId) => {
       const d = [...this.issuedDocMap.values()]
         .filter((x) => x.organizationId === organizationId && x.receivableId === receivableId && x.docType !== 'CREDIT_NOTE' && x.docType !== 'PAYMENT_REQUEST')
@@ -6997,6 +6999,7 @@ export class MemoryLedgerStore implements LedgerStore {
         posted.set(record.id, this.postNow(record, a, { ...post!, at: new Date(at.getTime() + 1) }));
       }
       for (const v of input.voids) Object.assign(this.insts.get(v.id)!, { voidedAt: at, version: v.expectedVersion + 1 });
+      for (const k of input.keeps) Object.assign(this.insts.get(k.id)!, { position: k.position, version: k.expectedVersion + 1 });
       const allocatedDelta = new Map<string, bigint>();
       for (const x of input.releases) {
         this.allocs.get(x.allocationId)!.releasedAt = at;
@@ -7133,8 +7136,18 @@ export class MemoryLedgerStore implements LedgerStore {
    * its old receivables, each void (version and receivable), each payment (POSTED, the `allocatedMinor` read), each
    * release (live, as read), and every capacity after the releases. Pure reads, no writes.
    */
+  /** `issuing.documentedReceivables`, also read inside a correction (MUT-2845). */
+  private documentedReceivables(organizationId: string, receivableIds: readonly string[]): string[] {
+    const paid = [...this.allocs.values()].filter((a) => a.organizationId === organizationId && receivableIds.includes(a.receivableId));
+    const documents = [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId && CHARGE_DOC_TYPES.has(d.docType) && !(d.docType === 'PAYMENT_REQUEST' && this.issuedCancellations.has(d.id)));
+    const external = [...this.externalInvoiceMap.values()].filter((x) => x.organizationId === organizationId && !x.removedAt).map((x) => x.entryId);
+    return documentedOf(receivableIds, paid, documents, [...documents.filter((d) => !d.shareReceivableId).flatMap((d) => (d.paymentLines ?? []).flatMap((l) => (l.paymentId ? [l.paymentId] : []))), ...external]);
+  }
+
   private correctable(a: AgreementRecord, input: CorrectAgreementInput): boolean {
     const org = a.organizationId;
+    if (this.documentedReceivables(org, input.receivables.map((r) => r.id)).length > 0) return false;
+    if (!input.keeps.every((k) => { const i = this.insts.get(k.id); return !!i && i.agreementId === a.id && i.voidedAt === null && i.version === k.expectedVersion; })) return false;
     if (a.version !== input.expectedVersion || a.status !== 'ACTIVE' || a.outcome !== null) return false;
     if (this.receivablesMoved(org, input.receivables)) return false;
     const voidOk = input.voids.every((v) => {

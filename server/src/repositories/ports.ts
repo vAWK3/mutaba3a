@@ -1829,9 +1829,11 @@ export interface CorrectAgreementInput {
   expectedVersion: number;
   /** The agreement's corrected columns. */
   terms: { amountMinor: bigint; netMinor: bigint; vatMinor: bigint; grossMinor: bigint; pricingBasis: PricingBasis; vatTreatment: VatTreatment; paymentTerms: PaymentTerms; vatRateBasisPoints: number };
-  /** Every live line, voided on the version and receivable read. */
+  /** Every live line but the kept ones, voided on the version and receivable read. */
   voids: ReadonlyArray<{ id: string; expectedVersion: number; receivableId: string | null }>;
-  /** Every old posted receivable, at the version read. */
+  /** MUT-2845: the lines kept as they are, each moved to its place in the corrected order, on the version read. */
+  keeps: ReadonlyArray<{ id: string; expectedVersion: number; position: number }>;
+  /** Every posted receivable replaced, at the version read. `stale` when one has a receipt or an invoice by now. */
   receivables: ReadonlyArray<{ id: string; version: number }>;
   /** The payments whose rows are released, at the `allocatedMinor` read (R8). */
   payments: ReadonlyArray<{ id: string; allocatedMinor: bigint }>;
@@ -10375,6 +10377,11 @@ export interface IssuingRepository {
    * refer to). Every type and every cancellation as stored: the backing decides what counts.
    */
   linkedDocuments(organizationId: string, links: LinkedDocumentsQuery): Promise<LinkedDocumentRow[]>;
+  /**
+   * MUT-2845 (ADR-834): of these Owed, those a receipt or an invoice stands on: issued here (a transaction invoice too, until
+   * it's cancelled) or attached from elsewhere, on the Owed itself or on any payment that ever paid it, a returned cheque's included.
+   */
+  documentedReceivables(organizationId: string, receivableIds: readonly string[]): Promise<string[]>;
   list(organizationId: string, filter: IssuedDocumentFilter, page: PageRequest): Promise<Page<IssuedDocumentRecord>>;
   /**
    * MUT-2069: for a page of the `billing` list, the money documents (320, 400) that paid each bill (305, 300): those

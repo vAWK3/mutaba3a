@@ -68,14 +68,14 @@ async function member(f: Firm, role: MalafatRole) {
 }
 
 /** MUT-2841: the old charge belongs to an earlier month, so a month's report does not read it with its own charges. */
-describe('output VAT after an agreement’s terms are corrected (MUT-2841)', () => {
+describe('output VAT when an agreement’s terms are corrected (MUT-2841, MUT-2845)', () => {
   // What the month of the invoice-receipt (590.00, 90.00 of it VAT) says must not move, whatever is corrected.
   it.each([
-    ['the payment terms', {}, { paymentTerms: 'EOM_30' }, '590.00'],
-    ['to without VAT', {}, { vatTreatment: 'EXEMPT' }, '590.00'],
-    ['to with VAT', { vatTreatment: 'EXEMPT' }, { vatTreatment: 'STANDARD_RATED' }, '590.00'],
-    ['to a lower amount', {}, { amount: '295.00', installments: [{ label: 'Fee', amount: '295.00', trigger: { type: 'IMMEDIATE' } }] }, '295.00'],
-  ])('an invoice-receipt on money that had paid the old charge counts once in its month after a correction: %s', async (_what, first, correction, stays) => {
+    ['the payment terms', {}, { paymentTerms: 'EOM_30' }, 200],
+    ['to without VAT', {}, { vatTreatment: 'EXEMPT' }, 422],
+    ['to with VAT', { vatTreatment: 'EXEMPT' }, { vatTreatment: 'STANDARD_RATED' }, 422],
+    ['to a lower amount', {}, { amount: '295.00', installments: [{ label: 'Fee', amount: '295.00', trigger: { type: 'IMMEDIATE' } }] }, 422],
+  ])('an invoice-receipt keeps its charge, so its VAT stays in its month: %s', async (_what, first, correction, status) => {
     const f = await firmFor();
     await setUp(f);
     const as = on(f.partner, f.firm);
@@ -105,9 +105,13 @@ describe('output VAT after an agreement’s terms are corrected (MUT-2841)', () 
 
     f.h.setNow(new Date(issuedOn.getTime() + 3_600_000));
     const changed = { ...terms, ...correction };
-    const plan = await post(`/v1/agreements/${made.agreement.id}/correct/preview`, changed, f.key, 200);
-    const corrected = await post(`/v1/agreements/${made.agreement.id}/correct`, { ...changed, reasonCode: 'ENTERED_BY_MISTAKE', previewToken: plan.previewToken }, f.key, 200);
-    expect(corrected.allocations).toMatchObject([{ paymentId: payment.id, amount: stays }]);
+    const plan = await post(`/v1/agreements/${made.agreement.id}/correct/preview`, changed, f.key, status);
+    if (status === 422) expect(plan.error.details).toMatchObject({ reason: 'DOCUMENTED_INSTALLMENT_CHANGED', position: 1 });
+    else {
+      const corrected = await post(`/v1/agreements/${made.agreement.id}/correct`, { ...changed, reasonCode: 'ENTERED_BY_MISTAKE', previewToken: plan.previewToken }, f.key, 200);
+      expect(corrected).toMatchObject({ allocations: [], credits: [], receivables: [], agreement: { paymentTerms: 'EOM_30' } });
+      expect(corrected.installments).toMatchObject([{ id: made.installments[0].id, receivableId: made.installments[0].receivableId }]);
+    }
     expect(await reported()).toEqual({ before: '0.00', issued: '90.00' });
   });
 });

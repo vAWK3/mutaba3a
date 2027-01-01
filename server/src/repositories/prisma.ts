@@ -506,6 +506,7 @@ import { allocationHistoryOf, freedByCreditNoteAt } from './allocation-history.j
 import { freeMinor, onInvoiceMark, receiptOf, samePaymentOf, undoneMark, vatMonthsMoved, withCreditNotes } from '../issuing/recorded-money.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, linkedPays, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
 import { billsDeliveryNote, deliveryNoteRefusal, isLiveNoteInvoice, NOTE_INVOICE_TYPES, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
+import { CHARGE_DOC_TYPES, documentedOf } from '../issuing/documented-charge.js';
 import { billsRequestShare, hasNoOwnOwed, invoicePostsOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, receiptMoneyOf, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
@@ -2868,6 +2869,7 @@ export class PrismaLedgerStore implements LedgerStore {
       });
     },
     linkedDocuments: (organizationId, links) => linkedDocumentsOf(this.prisma, organizationId, links),
+    documentedReceivables: (organizationId, receivableIds) => documentedReceivablesOf(this.prisma, organizationId, receivableIds),
     invoiceDocumentOn: (organizationId, receivableId) =>
       this.prisma.issuedDocument.findFirst({
         where: { organizationId, receivableId, docType: { notIn: ['CREDIT_NOTE', 'PAYMENT_REQUEST'] } },
@@ -11384,7 +11386,13 @@ async function correctAgreementTx(tx: Tx, organizationId: string, agreementId: s
     const fresh = await tx.installment.findUniqueOrThrow({ where: { id: line.id } });
     posted.set(line.id, (await postInstallmentTx(tx, agreement, fresh, { ...line.post!, at: new Date(at.getTime() + 1), expectedVersion: fresh.version })).receivable);
   }
-  // 5. Every live line voided, each on the version and receivable it was read with (per row, so a miss is attributable).
+  // MUT-2845: a receipt or an invoice issued since the plan was read keeps its charge (the payments' rows are locked above).
+  if ((await documentedReceivablesOf(tx, organizationId, input.receivables.map((r) => r.id))).length > 0) throw new StaleWrite();
+  for (const k of input.keeps) {
+    const { count } = await tx.installment.updateMany({ where: { id: k.id, agreementId, voidedAt: null, version: k.expectedVersion }, data: { position: k.position, version: { increment: 1 } } });
+    if (count !== 1) throw new StaleWrite();
+  }
+  // 5. Every replaced line voided, each on the version and receivable it was read with (per row, so a miss is attributable).
   for (const v of input.voids) {
     const { count } = await tx.installment.updateMany({ where: { id: v.id, agreementId, voidedAt: null, receivableId: v.receivableId, version: v.expectedVersion }, data: { voidedAt: at, version: { increment: 1 } } });
     if (count !== 1) throw new StaleWrite();
@@ -12560,6 +12568,26 @@ async function releasePaidPartTx(tx: Tx, input: IssueDocumentInput, target: Cred
     },
   });
   return refund.id;
+}
+
+/** `issuing.documentedReceivables`, also read under a correction's locks (MUT-2845). */
+async function documentedReceivablesOf(db: Tx | PrismaClient, organizationId: string, receivableIds: readonly string[]): Promise<string[]> {
+  if (receivableIds.length === 0) return [];
+  const ids = [...receivableIds];
+  const paid = await db.paymentAllocation.findMany({ where: { organizationId, receivableId: { in: ids } }, select: { receivableId: true, paymentId: true } });
+  const paymentIds = [...new Set(paid.map((a) => a.paymentId))];
+  const lines = await db.issuedDocumentPaymentLine.findMany({ where: { organizationId, paymentId: { in: paymentIds } }, select: { documentId: true, paymentId: true } });
+  const [documents, external] = await Promise.all([
+    db.issuedDocument.findMany({
+      where: { organizationId, docType: { in: [...CHARGE_DOC_TYPES] }, OR: [{ receivableId: { in: ids } }, { shareReceivableId: { in: ids } }, { paymentId: { in: paymentIds }, shareReceivableId: null }, { id: { in: lines.map((l) => l.documentId) } }] },
+      select: { id: true, docType: true, receivableId: true, shareReceivableId: true, paymentId: true },
+    }),
+    db.externalInvoice.findMany({ where: { organizationId, removedAt: null, OR: [{ entryKind: 'OWED', entryId: { in: ids } }, { entryKind: 'RECEIVED', entryId: { in: paymentIds } }] }, select: { entryId: true } }),
+  ]);
+  const requests = documents.filter((d) => d.docType === 'PAYMENT_REQUEST').map((d) => d.id);
+  const cancelled = new Set(requests.length ? (await db.issuedDocumentCancellation.findMany({ where: { organizationId, documentId: { in: requests } }, select: { documentId: true } })).map((c) => c.documentId) : []);
+  const whole = new Set(documents.filter((d) => !d.shareReceivableId).map((d) => d.id));
+  return documentedOf(ids, paid, documents.filter((d) => !cancelled.has(d.id)), [...lines.flatMap((l) => (l.paymentId && whole.has(l.documentId) ? [l.paymentId] : [])), ...external.map((x) => x.entryId)]);
 }
 
 /** `issuing.linkedDocuments`, also read under the locks of `putPaymentOnInvoice`. */
