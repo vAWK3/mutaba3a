@@ -1,3 +1,10 @@
+## 2027-01-01 - Receipts: another invoice named on the page (MUT-2797)
+- Why: on a toll invoice the messages section names the previous invoice; its number was suggested as this one's, and the AI guessed its date.
+- Changed (server reader): rows that talk about another invoice (a previous-invoice phrase, an invoice that «was paid», anything about an invoice or a payment under a messages heading, and the wrapped line after them) give no date and no document number; a date after «about invoice …» neither. «תאריך הפקת החשבונית / החשבון» is an issue date's label.
+- No prompt, contract or schema change. Saved receipts are not re-read.
+- Bench: new made-up sample `server/ocr/bench/road6` (`run.py --fixtures server/ocr/bench/road6 --no-real`); the bench now scores the document number where a sample states it.
+- Files: server/src/receipts/extract/{other-invoice,dates,docno,keywords}.ts; test mut2797-other-invoice.test.ts.
+
 ## 2027-01-01 - Invoicing setup: the chosen bank account shows as chosen (MUT-2809)
 - Why: while another account was being chosen both radios said checked, so the browser kept the printed one ticked, and pressing it to go back did nothing.
 - Changed (website): exactly one is ticked, the account being chosen, else the printed one. Files: src/hosted/pages/invoicing/BankDetailsSwitch.tsx and its test.
