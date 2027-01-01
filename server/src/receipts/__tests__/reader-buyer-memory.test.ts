@@ -9,7 +9,7 @@ import { createReceiptReader, serverReaderVersion } from '../reading/reader.js';
 
 /**
  * MUT-514 (D6, D10, T6): the read job keeps each read's bill-to and vendor numbers, learns the organization's buyer
- * numbers from its earlier reads, passes them and the upload day to the extractor, and stamps reader version 2.
+ * numbers from its earlier reads, passes them and the upload day to the extractor, and stamps the reader version.
  * Synthetic receipts only.
  */
 const ORG = '00000000-0000-4000-8000-0000000000a1';
@@ -50,14 +50,14 @@ function harness() {
 }
 
 describe('receipt reader buyer memory (MUT-514)', () => {
-  it('keeps the buyer block and vendor numbers of a read, digits only, and stamps reader version 2', async () => {
+  it('keeps the buyer block and vendor numbers of a read, digits only, and stamps the reader version', async () => {
     const h = harness();
     const id = await h.upload(INVOICE);
     expect(await h.reader.readOne(id)).toBe('done');
     const r = await h.get(id);
     expect(r.readIdentifiers).toEqual({ buyer: expect.arrayContaining([REG_VALID_COMPANY, '0529876543']), vendor: [REG_VALID_DEALER] });
     expect(r.suggested?.readerVersion).toBe(serverReaderVersion('rapid-tess'));
-    expect(serverReaderVersion('rapid-tess')).toBe('server-ocr-rapid-tess-5');
+    expect(serverReaderVersion('rapid-tess')).toBe('server-ocr-rapid-tess-6');
     expect(r.suggested?.registrationNo?.value).toBe(REG_VALID_DEALER);
     expect(r.suggested?.phone).toBeUndefined();
   });

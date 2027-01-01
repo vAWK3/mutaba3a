@@ -5051,6 +5051,13 @@ Full map: `.claude/designs/MUT-562-client-books-desk-tests.md`.
 - `store-contract-receipt-reading.ts`: F8 pins the skip reason (deleted, filed) for memory and Prisma.
 - Release-QA `portal-selfservice.receipts.vendor-pdf` (live API + sidecar). Bench `vendor-pdf` scope on Basel's 17 real invoices: 57/82 (TD-307, MUT-591).
 
+## MUT-591 — vendor-made invoices, more printed fields
+
+- `server/src/receipts/extract/__tests__/mut591-dates.test.ts`: date label ranks and print stamps (he, ar, en).
+- `mut591-issuer.test.ts`: issuer labels, the only company, what is never the vendor, the vendor's number among two.
+- `mut591-money.test.ts`: summary lines, zero VAT, the breakdown's rate, the paid column, a backwards shekel mark.
+- Bench: `server/ocr/bench/run.py --rescore … --compare`; real invoices stay outside the repo.
+
 ## MUT-587 — Levantine Arabic months everywhere (ADR-253)
 
 - Unit: `src/lib/i18n/__tests__/arabicLocale.test.ts` (getLocale, all 12 months, numeric dates and amounts unchanged), `src/hosted/format/__tests__/levantineDates.test.ts` (close-account day, invite end, client-book labels, operator times, formatDay), `utils.test.ts` (formatDate in Arabic).
