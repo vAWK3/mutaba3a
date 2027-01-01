@@ -2286,7 +2286,7 @@ export interface paths {
         put?: never;
         /**
          * Close your account (MUT-333)
-         * @description Starts 30 days of grace, then the account and every profile it created are deleted (a business profile shared with a co-owner passes to them; firms and Malafat profiles keep the records, anonymized). Paying Stripe subscriptions end at their period end; past-due ones are cancelled now. Every other session, web and phone, is signed out; this one stays, but until the account is kept it reaches only GET /v1/me, DELETE /v1/me/closure and sign-out (403 ACCOUNT_CLOSING). A wrong password counts toward the sign-in lockout.
+         * @description Starts 30 days of grace, then the account and every profile it created are deleted (a business profile shared with a co-owner passes to them; firms and Malafat profiles keep the records, anonymized). Paying Stripe subscriptions end at their period end; past-due ones are cancelled now. Every other session, web and phone, is signed out; this one stays, but until the account is kept it reaches only GET /v1/me, DELETE /v1/me/closure and sign-out (403 ACCOUNT_CLOSING). A wrong password counts toward the sign-in lockout. Since 1.697.0-mut2586 `password` may be left out within 10 minutes of POST /v1/sessions/current/confirm.
          */
         post: {
             parameters: {
@@ -2310,7 +2310,7 @@ export interface paths {
                         "application/json": components["schemas"]["CloseAccountResponse"];
                     };
                 };
-                /** @description CURRENT_PASSWORD_WRONG (wrong password, or the account is locked), ACCOUNT_CLOSING, CROSS_SITE_REQUEST or PRINCIPAL_NOT_ACCEPTED */
+                /** @description CURRENT_PASSWORD_WRONG (wrong password, or the account is locked), RECENT_SIGN_IN_REQUIRED (no password sent and not confirmed in the last 10 minutes), ACCOUNT_CLOSING, CROSS_SITE_REQUEST or PRINCIPAL_NOT_ACCEPTED */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4093,6 +4093,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sessions/current/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm it’s you on the Barmajiyat page, in place of the MTB3A password (MUT-2586)
+         * @description Takes the token the Barmajiyat page returns from `mode=confirm`. Only for the Barmajiyat account this person is connected to, signed in there at most 10 minutes ago. For 10 minutes after it, this session may close the account, add a passkey and change two-step sign-in without the current password; the password goes on working. It is never the second step, never an operator’s step-up, and a password change ends it. Additive since 1.697.0-mut2586.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BarmajiyatConfirmRequest"];
+                };
+            };
+            responses: {
+                /** @description Confirmed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BarmajiyatConfirmed"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED (also an operator), CROSS_SITE_REQUEST or ACCOUNT_CLOSING */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND: Sign in with Barmajiyat is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason NOT_LINKED (this person has no Barmajiyat account connected) or OTHER_ACCOUNT (the token is another Barmajiyat account’s) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED reason TOKEN_INVALID or TOKEN_STALE (sign in to Barmajiyat again) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE: the token could not be checked; try again */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/identity/link/code": {
         parameters: {
             query?: never;
@@ -4453,7 +4559,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT: details.reason ALREADY_INVITED, ACCOUNTANT_LIMIT or PERSONAL_PROFILE (MUT-2449) */
+                /** @description CONFLICT: details.reason EARLIER_ACCESS { role, from, until } (earlierAccess ASK), ALREADY_INVITED, ACCOUNTANT_LIMIT or PERSONAL_PROFILE (MUT-2449) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5055,7 +5161,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT */
+                /** @description CONFLICT reason EARLIER_ACCESS { role, from, until } (earlierAccess ASK); PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5732,7 +5838,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT: details.reason OWNER_LIMIT, ALREADY_OWNER, ALREADY_INVITED, ROLE_CHANGE_NOT_SUPPORTED, USER_DISABLED, PERSONAL_PROFILE, NOT_BUSINESS or NOT_CO_OWNABLE */
+                /** @description CONFLICT: details.reason EARLIER_ACCESS { role, from, until } (earlierAccess ASK), OWNER_LIMIT, ALREADY_OWNER, ALREADY_INVITED, ROLE_CHANGE_NOT_SUPPORTED, USER_DISABLED, PERSONAL_PROFILE, NOT_BUSINESS or NOT_CO_OWNABLE */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -14763,7 +14869,7 @@ export interface paths {
         put?: never;
         /**
          * Preview correcting an agreement’s terms after posting: the new lines, the credits, the payments that move, the balance change
-         * @description The only write is the lazy billing every read does. Every live line is replaced: each billed charge is credited for its remainder on its own posting date and the matching new line is billed on that same date; payments on the old charges move to the new ones oldest first, and what doesn’t fit stays unallocated. `balanceChange` is the change in the client’s balance (outstanding − unallocated). reasonCode and note are optional here and not part of the token. The token covers the resolved terms, the rate, today, the agreement’s lines and charges and the payments that move, so anything that moves in between is 409 PREVIEW_STALE at correct. Needs agreements:read and payments:read. FIXED, or CONTINGENCY before its outcome (the upfront; amount 0 with no installments is allowed). The body is the full new terms: amount and pricingBasis, vatTreatment and paymentTerms (left out keep the agreement’s), and the installments. agreementDate, description, the currency, the project and the customer can’t change here (the body is strict: 422 VALIDATION_FAILED). The rate is the one the agreement froze (if it froze 0 and a line is now STANDARD_RATED, the rate in force on agreementDate, or 422 VAT_RATE_MISSING). Lines are matched by order: a billed line keeps its place and trigger (422 POSTED_INSTALLMENT_CHANGED, details { position, change: TRIGGER | REMOVED }); unbilled lines change freely. Due lines are billed first, as on any read. Refusals: 422 NOT_FIXED (a retainer: POST /v1/retainers/{id}/change), AMOUNT_INVALID, the schedule reasons, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOTHING_TO_CORRECT; 409 AGREEMENT_CANCELLED, OUTCOME_ALREADY_RECORDED (use /outcome/correct). After a correction every installment id changes (the old lines read VOID; a manual trigger on one is 409 INSTALLMENT_VOIDED), and a moved payment’s version is bumped.
+         * @description The only write is the lazy billing every read does. Every live line but one kept for its document is replaced: each such billed charge is credited for its remainder on its own posting date and the matching new line is billed on that same date; payments on the old charges move to the new ones oldest first, and what doesn’t fit stays unallocated. `balanceChange` is the change in the client’s balance (outstanding − unallocated). reasonCode and note are optional here and not part of the token. The token covers the resolved terms, the rate, today, the agreement’s lines and charges and the payments that move, so anything that moves in between is 409 PREVIEW_STALE at correct. Needs agreements:read and payments:read. FIXED, or CONTINGENCY before its outcome (the upfront; amount 0 with no installments is allowed). The body is the full new terms: amount and pricingBasis, vatTreatment and paymentTerms (left out keep the agreement’s), and the installments. agreementDate, description, the currency, the project and the customer can’t change here (the body is strict: 422 VALIDATION_FAILED). The rate is the one the agreement froze (if it froze 0 and a line is now STANDARD_RATED, the rate in force on agreementDate, or 422 VAT_RATE_MISSING). Lines are matched by order: a billed line keeps its place and trigger (422 POSTED_INSTALLMENT_CHANGED, details { position, change: TRIGGER | REMOVED }); a billed line with a receipt or an invoice is kept as it is (422 DOCUMENTED_INSTALLMENT_CHANGED, details { position }: a credit note changes what it owes; a transaction invoice cancelled, or an attached invoice removed, frees it); unbilled lines change freely. Due lines are billed first, as on any read. Refusals: 422 NOT_FIXED (a retainer: POST /v1/retainers/{id}/change), AMOUNT_INVALID, the schedule reasons, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOTHING_TO_CORRECT; 409 AGREEMENT_CANCELLED, OUTCOME_ALREADY_RECORDED (use /outcome/correct). After a correction every installment id but a kept line’s changes (the old lines read VOID; a manual trigger on one is 409 INSTALLMENT_VOIDED), and a moved payment’s version is bumped.
          */
         post: {
             parameters: {
@@ -14862,7 +14968,7 @@ export interface paths {
         put?: never;
         /**
          * Correct an agreement’s terms after posting, in one atomic write
-         * @description The previewed plan, written at once or not at all: every live line voided; each billed charge credited for its remainder, dated its own posting date (reasonCode on each, source CORRECTION); the new lines added at the next positions, a billed one reposted on its original date with the next CHG number of that year; the payments’ allocations on the old charges released and placed on the new ones oldest first (the rest unallocated); the new totals; and a CORRECTION supplement row. reasonCode is required; OTHER needs a note (422 REASON_REQUIRED). Anything that moved since the preview (a payment, a credit, a billing, another change, or midnight) is 409 PREVIEW_STALE with nothing written. A replay with the same Idempotency-Key returns the stored answer. Needs agreements:write and payments:write. Audits agreement.corrected (before and after), receivable.credited per credit, installment.posted per repost (trigger CORRECTION) and receivable.settled per charge it settles. FIXED, or CONTINGENCY before its outcome (the upfront; amount 0 with no installments is allowed). The body is the full new terms: amount and pricingBasis, vatTreatment and paymentTerms (left out keep the agreement’s), and the installments. agreementDate, description, the currency, the project and the customer can’t change here (the body is strict: 422 VALIDATION_FAILED). The rate is the one the agreement froze (if it froze 0 and a line is now STANDARD_RATED, the rate in force on agreementDate, or 422 VAT_RATE_MISSING). Lines are matched by order: a billed line keeps its place and trigger (422 POSTED_INSTALLMENT_CHANGED, details { position, change: TRIGGER | REMOVED }); unbilled lines change freely. Due lines are billed first, as on any read. Refusals: 422 NOT_FIXED (a retainer: POST /v1/retainers/{id}/change), AMOUNT_INVALID, the schedule reasons, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOTHING_TO_CORRECT; 409 AGREEMENT_CANCELLED, OUTCOME_ALREADY_RECORDED (use /outcome/correct). After a correction every installment id changes (the old lines read VOID; a manual trigger on one is 409 INSTALLMENT_VOIDED), and a moved payment’s version is bumped.
+         * @description The previewed plan, written at once or not at all: every live line but one kept for its document voided; each of their billed charges credited for its remainder, dated its own posting date (reasonCode on each, source CORRECTION); the new lines added at the next positions, a billed one reposted on its original date with the next CHG number of that year; the payments’ allocations on the old charges released and placed on the new ones oldest first (the rest unallocated); the new totals; and a CORRECTION supplement row. reasonCode is required; OTHER needs a note (422 REASON_REQUIRED). Anything that moved since the preview (a payment, a credit, a billing, another change, or midnight) is 409 PREVIEW_STALE with nothing written. A replay with the same Idempotency-Key returns the stored answer. Needs agreements:write and payments:write. Audits agreement.corrected (before and after), receivable.credited per credit, installment.posted per repost (trigger CORRECTION) and receivable.settled per charge it settles. FIXED, or CONTINGENCY before its outcome (the upfront; amount 0 with no installments is allowed). The body is the full new terms: amount and pricingBasis, vatTreatment and paymentTerms (left out keep the agreement’s), and the installments. agreementDate, description, the currency, the project and the customer can’t change here (the body is strict: 422 VALIDATION_FAILED). The rate is the one the agreement froze (if it froze 0 and a line is now STANDARD_RATED, the rate in force on agreementDate, or 422 VAT_RATE_MISSING). Lines are matched by order: a billed line keeps its place and trigger (422 POSTED_INSTALLMENT_CHANGED, details { position, change: TRIGGER | REMOVED }); a billed line with a receipt or an invoice is kept as it is (422 DOCUMENTED_INSTALLMENT_CHANGED, details { position }: a credit note changes what it owes; a transaction invoice cancelled, or an attached invoice removed, frees it); unbilled lines change freely. Due lines are billed first, as on any read. Refusals: 422 NOT_FIXED (a retainer: POST /v1/retainers/{id}/change), AMOUNT_INVALID, the schedule reasons, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOTHING_TO_CORRECT; 409 AGREEMENT_CANCELLED, OUTCOME_ALREADY_RECORDED (use /outcome/correct). After a correction every installment id but a kept line’s changes (the old lines read VOID; a manual trigger on one is 409 INSTALLMENT_VOIDED), and a moved payment’s version is bumped.
          */
         post: {
             parameters: {
@@ -77842,7 +77948,7 @@ export interface paths {
         };
         /**
          * Receipts by email: the address, your addresses and this month’s count (MUT-1072)
-         * @description Your account email is listed as soon as it is verified (made on this read, pointing to `profileId` if you can write there, else your personal profile). Losing write access to a profile pauses the addresses pointing there (`paused`), and getting it back resumes them, on this read. Without `profileId`: your addresses, plus the ones your accountant added for your profiles (`mine: false`). With a client’s `profileId` (an active accountant grant): only your addresses for it, and its payer’s month. `month` and `available` are the shown profile’s payer’s. `gmailConfirmations` (since 1.265.0-mut1088): Gmail asking to confirm forwarding from one of your verified addresses shown here. 404 where receipts by email is off for you. Additive since 1.260.0-mut1072.
+         * @description Your account email is listed as soon as it is verified (made on this read, pointing to `profileId` if you can write there, else your personal profile). Losing write access to a profile pauses the addresses pointing there (`paused`), and getting it back after read-only resumes them, on this read; someone given access again after losing it chooses the profile again (PATCH, or add the address again). Without `profileId`: your addresses, plus the ones your accountant added for your profiles (`mine: false`). With a client’s `profileId` (an active accountant grant): only your addresses for it, and its payer’s month. `month` and `available` are the shown profile’s payer’s. `gmailConfirmations` (since 1.265.0-mut1088): Gmail asking to confirm forwarding from one of your verified addresses shown here. 404 where receipts by email is off for you. Additive since 1.260.0-mut1072.
          */
         get: {
             parameters: {
@@ -78141,7 +78247,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Already yours, as it is */
+                /** @description Already yours, as it is; one that was paused now files into `profileId` (since 1.696.0-mut2781) */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -99753,8 +99859,8 @@ export interface components {
             subscriptionsCancelled: number;
         };
         CloseAccountRequest: {
-            /** @description The account password, typed again */
-            password: string;
+            /** @description The account password, typed again. Left out only within 10 minutes of POST /v1/sessions/current/confirm (1.697.0-mut2586) */
+            password?: string;
         };
         KeepAccountResponse: {
             /** @description A subscription the closing ended could not be turned back on: open Billing */
@@ -100093,6 +100199,14 @@ export interface components {
             /** @description Sent with `password`: the Barmajiyat address the person was shown and said is theirs (`details.barmajiyatEmail` of the 403). On a shared computer somebody else may still be signed in at Barmajiyat, so a password for an address nobody confirmed, or another one than the token’s, connects nothing and is not checked. */
             barmajiyatEmail?: string;
         };
+        BarmajiyatConfirmed: {
+            /** Format: date-time */
+            confirmedUntil: string;
+        };
+        BarmajiyatConfirmRequest: {
+            /** @description The Barmajiyat Identity (Firebase Auth) ID token */
+            idToken: string;
+        };
         IdentityLinkCodeSent: {
             /** @enum {boolean} */
             sent: true;
@@ -100170,7 +100284,13 @@ export interface components {
             email: string;
             locale?: components["schemas"]["UserLocale"];
             canWrite?: boolean;
+            earlierAccess?: components["schemas"]["EarlierAccessChoice"];
         };
+        /**
+         * @description MUT-2781, for someone who had access to this business before. ASK: send nothing and answer 409 CONFLICT, details.reason EARLIER_ACCESS { role, from, until }. Left out: NEW_ONLY. The earlier role never comes back.
+         * @enum {string}
+         */
+        EarlierAccessChoice: "ASK" | "KEEP" | "NEW_ONLY";
         AccountantGrantList: {
             items: components["schemas"]["AccountantGrant"][];
             /** @description The most pending and active accountants one profile may have (409 ACCOUNTANT_LIMIT past it) */
@@ -100347,6 +100467,7 @@ export interface components {
             /** @enum {string} */
             role: "OWNER" | "BOOKKEEPER" | "SUBMITTER";
             locale?: components["schemas"]["UserLocale"];
+            earlierAccess?: components["schemas"]["EarlierAccessChoice"];
         };
         MemberRole: {
             /** Format: uuid */
@@ -100408,6 +100529,7 @@ export interface components {
             /** Format: email */
             email: string;
             locale?: components["schemas"]["UserLocale"];
+            earlierAccess?: components["schemas"]["EarlierAccessChoice"];
         };
         EndOwnerInviteResult: {
             /** @enum {string} */
@@ -102934,7 +103056,7 @@ export interface components {
             pricingBasis: components["schemas"]["PricingBasis"];
             vatTreatment?: components["schemas"]["VatTreatment"] & unknown;
             paymentTerms?: components["schemas"]["PaymentTerms"] & unknown;
-            /** @description The full new schedule, matched to the agreement's live lines by order (k-th to k-th). A billed line keeps its place and its trigger (type, and for DATE the date): otherwise 422 POSTED_INSTALLMENT_CHANGED with details { position, change: TRIGGER | REMOVED }. Unbilled lines change freely, and lines may be added. */
+            /** @description The full new schedule, matched to the agreement's live lines by order (k-th to k-th). A billed line keeps its place and its trigger (type, and for DATE the date): otherwise 422 POSTED_INSTALLMENT_CHANGED with details { position, change: TRIGGER | REMOVED }. MUT-2845: a billed line with a receipt or an invoice stays as it is, with its charge, its payments and its id; sending it changed is 422 DOCUMENTED_INSTALLMENT_CHANGED with details { position }. Unbilled lines change freely, and lines may be added. */
             installments: components["schemas"]["InstallmentSpec"][];
             reasonCode?: components["schemas"]["CreditReasonCode"];
             note?: string;
@@ -103072,7 +103194,7 @@ export interface components {
             pricingBasis: components["schemas"]["PricingBasis"];
             vatTreatment?: components["schemas"]["VatTreatment"] & unknown;
             paymentTerms?: components["schemas"]["PaymentTerms"] & unknown;
-            /** @description The full new schedule, matched to the agreement's live lines by order (k-th to k-th). A billed line keeps its place and its trigger (type, and for DATE the date): otherwise 422 POSTED_INSTALLMENT_CHANGED with details { position, change: TRIGGER | REMOVED }. Unbilled lines change freely, and lines may be added. */
+            /** @description The full new schedule, matched to the agreement's live lines by order (k-th to k-th). A billed line keeps its place and its trigger (type, and for DATE the date): otherwise 422 POSTED_INSTALLMENT_CHANGED with details { position, change: TRIGGER | REMOVED }. MUT-2845: a billed line with a receipt or an invoice stays as it is, with its charge, its payments and its id; sending it changed is 422 DOCUMENTED_INSTALLMENT_CHANGED with details { position }. Unbilled lines change freely, and lines may be added. */
             installments: components["schemas"]["InstallmentSpec"][];
             reasonCode: components["schemas"]["CreditReasonCode"];
             note?: string;
@@ -120559,6 +120681,7 @@ export interface components {
             email: string;
             /** @enum {string} */
             role: "ADMIN" | "MEMBER";
+            earlierAccess?: components["schemas"]["EarlierAccessChoice"];
         } | {
             /** @enum {string} */
             kind: "role";

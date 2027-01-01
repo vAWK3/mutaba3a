@@ -483,6 +483,10 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       const later = split.paymentLines[1]!.paymentId!;
       const byLine = await store.issuing.linkedDocuments(w.a.id, { receivableIds: [], paymentIds: [later], documentIds: [] });
       expect(byLine.find((d) => d.id === split.id)).toMatchObject({ docType: 'TAX_INVOICE_RECEIPT', paymentId: split.paymentId, paymentLineIds: [later] });
+      // MUT-2845: a charge is fixed by its own document; one with none is not, and another business sees none of it.
+      const byHand = await recorded(store, w, 590);
+      expect(await store.issuing.documentedReceivables(w.a.id, [invoice.receivableId!, byHand.id])).toEqual([invoice.receivableId]);
+      expect(await store.issuing.documentedReceivables(w.b.id, [invoice.receivableId!])).toEqual([]);
       expect(await store.issuing.linkedDocuments(w.a.id, { receivableIds: [], paymentIds: [], documentIds: [invoice.id] })).toEqual(expect.arrayContaining([expect.objectContaining({ id: invoice.id, receivableId: invoice.receivableId, number: invoice.number })]));
       expect(await store.issuing.linkedDocuments(w.b.id, { receivableIds: [invoice.receivableId!], paymentIds: [receipt.paymentId!], documentIds: [invoice.id] })).toEqual([]);
       expect(await store.issuing.linkedDocuments(w.a.id, { receivableIds: [], paymentIds: [], documentIds: [] })).toEqual([]);
@@ -1362,6 +1366,8 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(await store.issuing.moneyDocumentOn(w.a.id, payment.id, first.id)).toMatchObject({ id: doc.id });
       expect(await store.issuing.moneyDocumentOn(w.a.id, payment.id, second.id)).toBeNull();
       expect(await store.issuing.moneyDocumentOn(w.a.id, payment.id)).toMatchObject({ id: doc.id });
+      // MUT-2845: only the share with its document is fixed; the other can still be corrected.
+      expect(await store.issuing.documentedReceivables(w.a.id, [first.id, second.id, stranger.id])).toEqual([first.id]);
 
       const inputs = await store.issuing.dueInputs(w.a.id);
       expect(inputs.payments.find((p) => p.id === payment.id)).toMatchObject({ documented: false, documentedShares: [first.id] });
@@ -1577,11 +1583,14 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(await cancel(paid.id, `k-${unique()}`)).toEqual({ kind: 'has_documents' });
       const owed = await recorded(store, w, 1_180);
       const pr = await w.issued(store, request(w, { fromEntry: { kind: 'receivable', id: owed.id } }), 3);
+      expect(await store.issuing.documentedReceivables(w.a.id, [owed.id])).toEqual([owed.id]);
       const before = (await store.receivables.getById(w.a.id, owed.id))!;
       const key = `k-${unique()}`;
       const done = await cancel(pr.id, key);
       expect(done).toMatchObject({ kind: 'cancelled', created: true, cancellation: { documentId: pr.id, number: 1, reason: 'duplicate' } });
       expect(await cancel(pr.id, key)).toMatchObject({ kind: 'cancelled', created: false, cancellation: { number: 1 } });
+      // MUT-2845: cancelled, it no longer fixes its charge.
+      expect(await store.issuing.documentedReceivables(w.a.id, [owed.id])).toEqual([]);
       expect(await cancel(pr.id, `k-${unique()}`)).toMatchObject({ kind: 'already_cancelled' });
       expect((await store.receivables.getById(w.a.id, owed.id))!.grossMinor).toBe(before.grossMinor);
       expect((await store.issuing.paymentRequestFacts(w.a.id, [pr.id])).get(pr.id)).toMatchObject({ status: 'CANCELLED', cancellation: { number: 1 } });

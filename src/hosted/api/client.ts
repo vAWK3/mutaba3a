@@ -1198,6 +1198,8 @@ export const api = {
   identityLinkCode: (idToken: string, email: string) => request<{ sent: true; resendAfterSeconds: number }>('POST', '/v1/auth/identity/link/code', { body: { idToken, email, client: 'web' } }),
   /** The Barmajiyat door: links the account whose session is open. 403 RECENT_SIGN_IN_REQUIRED (PASSWORD_NEEDED) asks for its password. */
   barmajiyatLink: (body: Schemas['BarmajiyatLinkRequest']) => request<Me>('POST', '/v1/me/barmajiyat-link', { body }),
+  /** MUT-2586: the token of the Barmajiyat page's `mode=confirm`; for 10 minutes this session needs no password to close the account. */
+  confirmBarmajiyat: (idToken: string) => request<Schemas['BarmajiyatConfirmed']>('POST', '/v1/sessions/current/confirm', { body: { idToken } }),
   identitySignup: (body: Omit<Schemas['IdentitySignupRequest'], 'client'>) => request<IdentityState>('POST', '/v1/auth/identity/signup', { body: { ...body, client: 'web' } }),
   malafatExchange: (result: string) => request<MalafatSignInState>('POST', '/v1/auth/malafat/exchange', { body: { result } }),
   /** MUT-596: prove the MTB3A account that has the email, with its password or a passkey assertion. */
@@ -2220,8 +2222,8 @@ export const api = {
     request<RemoveProfileOwnerResponse>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/owners/${encodeURIComponent(userId)}`, { idempotencyKey }),
   // MUT-1099 (MUT-1098, ADR-387): the main owner invites a partner, and cancels a pending invite or dismisses a declined
   // or ended one (the same DELETE). Session routes, attempt-scoped keys; 404 while OWNER_INVITES is off.
-  inviteOwner: (profileId: string, email: string, idempotencyKey: string) =>
-    request<OwnerInvite>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/owner-invites`, { body: { email }, idempotencyKey }),
+  inviteOwner: (profileId: string, email: string, idempotencyKey: string, earlierAccess?: Schemas['EarlierAccessChoice']) =>
+    request<OwnerInvite>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/owner-invites`, { body: { email, earlierAccess }, idempotencyKey }),
   endOwnerInvite: (profileId: string, inviteId: string, idempotencyKey: string) =>
     request<Schemas['EndOwnerInviteResult']>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/owner-invites/${encodeURIComponent(inviteId)}`, { idempotencyKey }),
   // MUT-834 (Q2 = B): the main owner asks a co-owner to take over, or cancels; the co-owner answers in the app.

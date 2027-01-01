@@ -66,7 +66,7 @@ describe('InviteAccountantDrawer (MUT-561)', () => {
     await send(user, 'maya@ledger.co');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     const post = stub.calls.find((call) => call.method === 'POST');
-    expect(post?.body).toEqual({ email: 'maya@ledger.co', locale: 'en' });
+    expect(post?.body).toEqual({ email: 'maya@ledger.co', locale: 'en', earlierAccess: 'ASK' });
     expect(locationOf(router)).not.toContain('invite');
     expect(await screen.findByText(`Invite sent to ${iso('maya@ledger.co')}`)).toBeInTheDocument();
     expect(screen.getByRole('main')).toHaveTextContent('maya@ledger.co');
@@ -77,7 +77,7 @@ describe('InviteAccountantDrawer (MUT-561)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'دعوة محاسب' });
     await user.type(within(dialog).getByLabelText('البريد الإلكتروني'), 'maya@ledger.co');
     await user.click(screen.getByRole('button', { name: 'إرسال الدعوة' }));
-    await waitFor(() => expect(stub.calls.find((call) => call.method === 'POST')?.body).toEqual({ email: 'maya@ledger.co', locale: 'ar' }));
+    await waitFor(() => expect(stub.calls.find((call) => call.method === 'POST')?.body).toEqual({ email: 'maya@ledger.co', locale: 'ar', earlierAccess: 'ASK' }));
   });
 
   it.each([

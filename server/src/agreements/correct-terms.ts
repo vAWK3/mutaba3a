@@ -16,6 +16,9 @@ import type { ScheduledInstallment, TriggerType } from './schedule.js';
  *
  * Posted lines keep their count and their triggers (D2): old line k that posted needs a new line k with the same
  * trigger, or the answer is POSTED_INSTALLMENT_CHANGED. Lines are matched by order, k-th to k-th.
+ *
+ * MUT-2845 (ADR-834): a line whose charge has a receipt or an invoice is kept: same charge, same payments, only its place
+ * in the order moves. Changing it is DOCUMENTED_INSTALLMENT_CHANGED; its amount changes with a credit note.
  */
 
 export interface CorrectionTerms {
@@ -57,6 +60,8 @@ export interface OldLine {
   dueDateOverride: IsoDate | null;
   /** The due date on its charge, once posted: sending it back is no change (MAL-1439). */
   billedDueDate?: IsoDate | null;
+  /** MUT-2845: a receipt or an invoice stands on its charge, so the line is kept as it is. */
+  documented?: boolean;
   receivable: OldReceivable | null;
 }
 
@@ -98,6 +103,8 @@ export interface PlannedLine {
   scheduled: ScheduledInstallment;
   /** The old line it replaces (the k-th), if any. */
   old: OldLine | null;
+  /** MUT-2845: the old line itself, kept with its charge: nothing is written for it but its position. */
+  kept: boolean;
   /** Null: it waits for its trigger (MANUAL, a future DATE). */
   post: { postingDate: IsoDate; dueDate: IsoDate } | null;
   /** The due date it has, or would get if posted today. */
@@ -150,18 +157,24 @@ export interface CorrectionFigures {
 }
 
 export type CorrectionPlan =
-  | { ok: true; lines: PlannedLine[]; voids: Array<{ id: string; expectedVersion: number; receivableId: string | null }>; credits: PlannedCorrectionCredit[]; releases: PlannedRelease[]; moves: PlannedMove[]; figures: CorrectionFigures }
+  | { ok: true; lines: PlannedLine[]; keeps: Array<{ id: string; expectedVersion: number; position: number }>; voids: Array<{ id: string; expectedVersion: number; receivableId: string | null }>; credits: PlannedCorrectionCredit[]; releases: PlannedRelease[]; moves: PlannedMove[]; figures: CorrectionFigures }
   | { ok: false; reason: 'NOTHING_TO_CORRECT' }
-  | { ok: false; reason: 'POSTED_INSTALLMENT_CHANGED'; position: number; change: 'TRIGGER' | 'REMOVED' };
+  | { ok: false; reason: 'POSTED_INSTALLMENT_CHANGED'; position: number; change: 'TRIGGER' | 'REMOVED' }
+  | { ok: false; reason: 'DOCUMENTED_INSTALLMENT_CHANGED'; position: number };
 
 export function planCorrection(input: CorrectionInput): CorrectionPlan {
   const old = [...input.old].sort((a, b) => a.position - b.position);
   const shape = checkShape(old, input.scheduled);
   if (shape) return shape;
   if (unchanged(input, old)) return { ok: false, reason: 'NOTHING_TO_CORRECT' };
+  const touched = old.findIndex((o, k) => isKept(o) && !sameCharge(o, input.scheduled[k]!));
+  if (touched >= 0) return { ok: false, reason: 'DOCUMENTED_INSTALLMENT_CHANGED', position: touched + 1 };
 
   const lines = planLines(input, old);
-  const posted = old.filter((o) => o.receivable).map((o) => o.receivable!);
+  const replaced = old.filter((o) => !isKept(o));
+  const posted = replaced.flatMap((o) => (o.receivable ? [o.receivable] : []));
+  const kept = old.filter(isKept).map((o) => o.receivable!);
+  const keptOutstanding = sum(kept.map(outstandingOf));
   const credits = posted.flatMap((r): PlannedCorrectionCredit[] => {
     const amountMinor = r.grossMinor - r.priorCredit.amountMinor;
     return amountMinor > 0n ? [{ receivableId: r.id, amountMinor, netMinor: r.netMinor - r.priorCredit.netMinor, vatMinor: r.vatMinor - r.priorCredit.vatMinor, effectiveDate: r.postingDate, priorCreditedMinor: r.priorCredit.amountMinor }] : [];
@@ -170,18 +183,33 @@ export function planCorrection(input: CorrectionInput): CorrectionPlan {
   const releases = moves.flatMap((m) => m.released);
   const placedOn = (i: number) => sum(moves.flatMap((m) => m.placed.filter((p) => p.line === i).map((p) => p.amountMinor)));
 
-  const postedNewGross = sum(lines.filter((l) => l.post).map((l) => l.scheduled.grossMinor));
+  const postedNewGross = sum(lines.filter((l) => l.post && !l.kept).map((l) => l.scheduled.grossMinor));
   const priorCreditedMinor = sum(posted.map((r) => r.priorCredit.amountMinor));
   const figures: CorrectionFigures = {
-    effectiveBeforeMinor: sum(old.map((o) => o.grossMinor)) - sum(posted.map((r) => r.creditedMinor)),
-    effectiveAfterMinor: sum(lines.map((l) => l.scheduled.grossMinor)),
-    outstandingBeforeMinor: sum(posted.map((r) => r.grossMinor - r.paidMinor - r.creditedMinor)),
-    outstandingAfterMinor: sum(lines.map((l, i) => (l.post ? l.scheduled.grossMinor - placedOn(i) : 0n))),
+    effectiveBeforeMinor: sum(old.map((o) => o.grossMinor)) - sum([...posted, ...kept].map((r) => r.creditedMinor)),
+    effectiveAfterMinor: sum(lines.map((l) => l.scheduled.grossMinor)) - sum(kept.map((r) => r.creditedMinor)),
+    outstandingBeforeMinor: keptOutstanding + sum(posted.map(outstandingOf)),
+    outstandingAfterMinor: keptOutstanding + sum(lines.map((l, i) => (l.post && !l.kept ? l.scheduled.grossMinor - placedOn(i) : 0n))),
     unallocatedDeltaMinor: sum(moves.map((m) => m.unallocatedMinor)),
     balanceChangeMinor: postedNewGross - (sum(posted.map((r) => r.grossMinor)) - priorCreditedMinor),
     priorCreditedMinor,
   };
-  return { ok: true, lines, voids: old.map((o) => ({ id: o.id, expectedVersion: o.version, receivableId: o.receivable?.id ?? null })), credits, releases, moves, figures };
+  const keeps = lines.flatMap((l) => (l.kept ? [{ id: l.old!.id, expectedVersion: l.old!.version, position: l.position }] : []));
+  return { ok: true, lines, keeps, voids: replaced.map((o) => ({ id: o.id, expectedVersion: o.version, receivableId: o.receivable?.id ?? null })), credits, releases, moves, figures };
+}
+
+/** MUT-2845: a billed line with a receipt or an invoice on its charge. */
+function isKept(o: OldLine): boolean {
+  return o.documented === true && o.receivable !== null;
+}
+
+function outstandingOf(r: OldReceivable): bigint {
+  return r.grossMinor - r.paidMinor - r.creditedMinor;
+}
+
+/** MUT-2845: the new line says what the kept one says, figures at the corrected basis and rate included. */
+function sameCharge(o: OldLine, s: ScheduledInstallment): boolean {
+  return sameLine(o, s) && o.netMinor === s.netMinor && o.vatMinor === s.vatMinor && o.grossMinor === s.grossMinor;
 }
 
 /** D2: every posted old line k keeps a new line k with the same trigger (type, and for DATE the date). */
@@ -204,10 +232,11 @@ function unchanged(input: CorrectionInput, old: readonly OldLine[]): boolean {
   const { before: b, after: a } = input;
   if (b.amountMinor !== a.amountMinor || b.pricingBasis !== a.pricingBasis || b.vatTreatment !== a.vatTreatment || b.paymentTerms !== a.paymentTerms || b.vatRateBasisPoints !== a.vatRateBasisPoints) return false;
   if (old.length !== input.scheduled.length) return false;
-  return old.every((o, k) => {
-    const s = input.scheduled[k]!;
-    return o.label === s.label && o.amountMinor === s.amountMinor && o.vatTreatment === s.vatTreatment && sameTrigger(o, s) && o.paymentTerms === (s.paymentTerms ?? null) && (o.dueDateOverride === (s.dueDate ?? null) || (s.dueDate !== undefined && s.dueDate === o.billedDueDate));
-  });
+  return old.every((o, k) => sameLine(o, input.scheduled[k]!));
+}
+
+function sameLine(o: OldLine, s: ScheduledInstallment): boolean {
+  return o.label === s.label && o.amountMinor === s.amountMinor && o.vatTreatment === s.vatTreatment && sameTrigger(o, s) && o.paymentTerms === (s.paymentTerms ?? null) && (o.dueDateOverride === (s.dueDate ?? null) || (s.dueDate !== undefined && s.dueDate === o.billedDueDate));
 }
 
 /** D2: a line matched to a posted one reposts on its posting date; any other follows its trigger as at create. */
@@ -215,11 +244,15 @@ function planLines(input: CorrectionInput, old: readonly OldLine[]): PlannedLine
   const agreement = { paymentTerms: input.after.paymentTerms };
   return input.scheduled.map((s, k) => {
     const replaced = old[k] ?? null;
+    if (replaced && isKept(replaced)) {
+      const { postingDate, dueDate } = replaced.receivable!;
+      return { position: input.nextPosition + k, scheduled: s, old: replaced, kept: true, post: { postingDate, dueDate }, dueDate };
+    }
     const asRecord = { triggerType: s.trigger.type, triggerDate: s.trigger.date ?? null, dueDateOverride: s.dueDate ?? null, paymentTerms: s.paymentTerms ?? null };
     const wouldPost = postingDateFor(asRecord, input.agreementDate, input.today);
     const postingDate = replaced?.receivable ? replaced.receivable.postingDate : postsNow(s, input.today) ? wouldPost : null;
     const dueDate = installmentDueDate(asRecord, agreement, postingDate ?? wouldPost);
-    return { position: input.nextPosition + k, scheduled: s, old: replaced, post: postingDate ? { postingDate, dueDate } : null, dueDate };
+    return { position: input.nextPosition + k, scheduled: s, old: replaced, kept: false, post: postingDate ? { postingDate, dueDate } : null, dueDate };
   });
 }
 
@@ -237,7 +270,7 @@ function placePayments(input: CorrectionInput, lines: readonly PlannedLine[], ol
     releasedBy.set(a.paymentId, [...(releasedBy.get(a.paymentId) ?? []), { allocationId: a.id, paymentId: a.paymentId, receivableId: a.receivableId, amountMinor: a.amountMinor }]);
   }
   const order = input.payments.filter((p) => releasedBy.has(p.id)).sort((a, b) => (a.receivedOn !== b.receivedOn ? (a.receivedOn < b.receivedOn ? -1 : 1) : a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)));
-  const charges: AllocatableReceivable[] = lines.flatMap((l, i) => (l.post ? [{ id: keyOf(i), customerId: '', projectId: '', currency: '', dueDate: l.post.dueDate, postingDate: l.post.postingDate, grossMinor: l.scheduled.grossMinor, paidMinor: 0n, creditedMinor: 0n, status: 'OPEN' as const }] : []));
+  const charges: AllocatableReceivable[] = lines.flatMap((l, i) => (l.post && !l.kept ? [{ id: keyOf(i), customerId: '', projectId: '', currency: '', dueDate: l.post.dueDate, postingDate: l.post.postingDate, grossMinor: l.scheduled.grossMinor, paidMinor: 0n, creditedMinor: 0n, status: 'OPEN' as const }] : []));
   return order.map((p) => {
     const released = releasedBy.get(p.id)!;
     const releasedMinor = sum(released.map((r) => r.amountMinor));

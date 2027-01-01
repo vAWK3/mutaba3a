@@ -135,7 +135,7 @@ export function createTeamConfirm(deps: TeamConfirmDeps) {
     if (res.status === 401) throw UNAUTH(code === 'CONFIRM_REQUIRED' ? 'CONFIRM_REQUIRED' : 'TOKEN_INVALID');
     if (res.status === 429) throw new ApiError('RATE_LIMITED', 'Too many team changes; try again shortly', { reason: code ?? 'RATE_LIMITED' });
     if (res.status >= 500) throw new ApiError('SERVICE_UNAVAILABLE', 'The team service is not answering; try again shortly');
-    if (res.status >= 400) throw new ApiError(res.status === 403 ? 'ROLE_NOT_PERMITTED' : res.status === 404 ? 'NOT_FOUND' : 'CONFLICT', 'The team service refused this change', { reason: code ?? 'UNKNOWN' });
+    if (res.status >= 400) throw new ApiError(res.status === 403 ? 'ROLE_NOT_PERMITTED' : res.status === 404 ? 'NOT_FOUND' : 'CONFLICT', 'The team service refused this change', { reason: code ?? 'UNKNOWN', ...(code === 'EARLIER_ACCESS' ? { beforeRole: (res.body.error as { beforeRole?: unknown }).beforeRole ?? null } : {}) });
     return { status: res.status, result: res.body };
   }
 

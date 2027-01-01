@@ -36,7 +36,8 @@ import { usageEvent } from '../usage/event.js';
 import { readerKindOf } from '../receipts/document-kind-field.js';
 import { prismaUsage, recordUsageTx, UsageCapReached } from './prisma-usage.js';
 import { insertReferralTx, prismaPartners } from './prisma-partners.js';
-import { prismaReceiptEmailSenders } from './prisma-receipt-email-senders.js';
+import { addressesAfterRemoval } from '../receipt-email/senders.js';
+import { pauseRemovedSenders, startAccess, prismaReceiptEmailSenders } from './prisma-receipt-email-senders.js';
 import { prismaAccountantMessageTemplates } from './prisma-accountant-message-templates.js';
 import { prismaAccountantMessages } from './prisma-accountant-messages.js';
 import { prismaAccountantRequests } from './prisma-accountant-requests.js';
@@ -133,7 +134,7 @@ import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js'
 import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
 import { issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail, currenciesWrite } from '../personal-profile.js';
-import { firmAuditRow, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal, withOwnerTeamAccessOne } from '../firm.js';
+import { firmAuditRow, invitationAudit, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal, withOwnerTeamAccessOne } from '../firm.js';
 import { OWNERS_CEILING, grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import type { DealerType } from '../issuing/types.js';
@@ -505,6 +506,7 @@ import { allocationHistoryOf, freedByCreditNoteAt } from './allocation-history.j
 import { freeMinor, onInvoiceMark, receiptOf, samePaymentOf, undoneMark, vatMonthsMoved, withCreditNotes } from '../issuing/recorded-money.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, linkedPays, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
 import { billsDeliveryNote, deliveryNoteRefusal, isLiveNoteInvoice, NOTE_INVOICE_TYPES, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
+import { CHARGE_DOC_TYPES, documentedOf } from '../issuing/documented-charge.js';
 import { billsRequestShare, hasNoOwnOwed, invoicePostsOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, receiptMoneyOf, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
@@ -1143,7 +1145,7 @@ export class PrismaLedgerStore implements LedgerStore {
             await tx.session.updateMany({
               where: { id: input.exceptSessionId, userId: input.userId, revokedAt: null },
               // MUT-459 (re-review C): a password change proves the password only, so the kept session loses its step-up.
-              data: { credentialsVerifiedAt: input.at, stepUpAt: null },
+              data: { credentialsVerifiedAt: input.at, stepUpAt: null, confirmedAt: null },
             });
           }
           if (input.audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(input.audit, input.at) });
@@ -1242,6 +1244,13 @@ export class PrismaLedgerStore implements LedgerStore {
       (await this.prisma.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: at, revokedReason: reason } })).count,
     // MUT-459: conditional on the session still being live, so a revocation that commits first wins.
     markStepUp: async (id, at) => (await this.prisma.session.updateMany({ where: { id, revokedAt: null }, data: { stepUpAt: at } })).count === 1,
+    // MUT-2586: as markStepUp, with the audit of it in the same transaction.
+    markConfirmed: (id, at, audit) =>
+      this.prisma.$transaction(async (tx) => {
+        if ((await tx.session.updateMany({ where: { id, revokedAt: null }, data: { confirmedAt: at } })).count !== 1) return false;
+        if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
+        return true;
+      }),
     // MUT-461: the operator's account view; uses @@index([userId]).
     countLiveForUser: (userId, at) => this.prisma.session.count({ where: { userId, revokedAt: null, idleExpiresAt: { gt: at }, absoluteExpiresAt: { gt: at } } }),
   };
@@ -1350,6 +1359,7 @@ export class PrismaLedgerStore implements LedgerStore {
           const team = teamRefusal(organization);
           if (team) return team;
           const key = { userId_organizationId: { userId, organizationId: found.organizationId } };
+          await startAccess(tx, { organizationId: found.organizationId, userId, at });
           const membership = (await tx.membership.findUnique({ where: key })) ?? (await tx.membership.create({ data: { userId, organizationId: found.organizationId, role: found.role, createdAt: at } }));
           const accepted = toFirmInvitation(await tx.firmInvitation.update({ where: { id: found.id }, data: { status: 'ACCEPTED', decidedAt: at, decidedByUserId: userId } }));
           await writeAudit(tx, auditFor(accepted), at);
@@ -1447,6 +1457,11 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     listByOrganization: async (organizationId) =>
       (await this.prisma.accountantGrant.findMany({ where: { organizationId, status: { in: ['PENDING', 'ACTIVE'] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toAccountantGrant),
+    lastEnded: async (organizationId, inviteEmail, accountantUserId) =>
+      mapNullable(
+        await this.prisma.accountantGrant.findFirst({ where: { organizationId, OR: [{ inviteEmail }, ...(accountantUserId ? [{ accountantUserId }] : [])], acceptedAt: { not: null }, status: { in: ['REVOKED', 'LEFT'] } }, orderBy: [{ revokedAt: 'desc' }] }),
+        toAccountantGrant,
+      ),
     listLeft: async (organizationId, since) =>
       (await this.prisma.accountantGrant.findMany({ where: { organizationId, status: { in: ['LEFT', 'DECLINED'] }, revokedAt: { gte: since } }, orderBy: [{ revokedAt: 'desc' }, { id: 'asc' }] })).map(toAccountantGrant),
     findByDigest: async (tokenDigest) => mapNullable(await this.prisma.accountantGrant.findUnique({ where: { tokenDigest } }), toAccountantGrant),
@@ -1583,9 +1598,13 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     revoke: ({ organizationId, grantId, at, auditFor }) =>
       this.prisma.$transaction(async (tx) => {
+        // MUT-2781: queues with the accepts, so an invitation ended below can't be taken up in between.
+        await lockOrganization(tx, organizationId);
         const { count } = await tx.accountantGrant.updateMany({ where: { id: grantId, organizationId, status: { in: ['PENDING', 'ACTIVE'] } }, data: { status: 'REVOKED', revokedAt: at, tokenDigest: null } });
         if (count === 0) return null;
         const grant = toAccountantGrant(await tx.accountantGrant.findUniqueOrThrow({ where: { id: grantId } }));
+        // MUT-2781: an accountant removed keeps no other way in; a cancelled invite (never accepted) ends only itself.
+        if (grant.accountantUserId) await endOpenInvites(tx, organizationId, grant.accountantUserId, at);
         const audit = auditFor(grant);
         if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows([...audit], at) });
         return grant;
@@ -2857,6 +2876,7 @@ export class PrismaLedgerStore implements LedgerStore {
       });
     },
     linkedDocuments: (organizationId, links) => linkedDocumentsOf(this.prisma, organizationId, links),
+    documentedReceivables: (organizationId, receivableIds) => documentedReceivablesOf(this.prisma, organizationId, receivableIds),
     invoiceDocumentOn: (organizationId, receivableId) =>
       this.prisma.issuedDocument.findFirst({
         where: { organizationId, receivableId, docType: { notIn: ['CREDIT_NOTE', 'PAYMENT_REQUEST'] } },
@@ -4528,7 +4548,10 @@ export class PrismaLedgerStore implements LedgerStore {
       if (existing) return { membership: toMembership(existing), created: false };
       try {
         // MUT-960: firm.ts `roleForNewMembership`; an unknown organization falls through to the insert's ForeignKeyViolation.
-        const membership = await translate(() => this.prisma.$transaction(async (tx) => tx.membership.create({ data: { userId, organizationId, role: await newMemberRoleIn(tx, organizationId), createdAt: at } })));
+        const membership = await translate(() => this.prisma.$transaction(async (tx) => {
+          await startAccess(tx, { organizationId, userId, at });
+          return tx.membership.create({ data: { userId, organizationId, role: await newMemberRoleIn(tx, organizationId), createdAt: at } });
+        }));
         return { membership: toMembership(membership), created: true };
       } catch (err) {
         // Two concurrent grants: the loser reads the winner's row.
@@ -4541,6 +4564,7 @@ export class PrismaLedgerStore implements LedgerStore {
       this.prisma.$transaction(async (tx) => {
         const { count } = await tx.membership.deleteMany({ where: { userId, organizationId } });
         if (count > 0) await dropOfficeMember(tx, organizationId, userId);
+        if (count > 0) await dropPersonalLeftovers(tx, organizationId, userId, new Date(), 'delete');
         return count > 0;
       }),
     grantOwner: (userId, organizationId, at, maxOwners, audit) =>
@@ -4567,6 +4591,7 @@ export class PrismaLedgerStore implements LedgerStore {
             const row = await tx.membership.findUniqueOrThrow({ where: { userId_organizationId: { userId, organizationId } } });
             return { kind: 'granted' as const, membership: toMembership(row), created: false };
           }
+          await startAccess(tx, { organizationId, userId, at });
           const membership = await tx.membership.create({ data: { userId, organizationId, role: 'OWNER', createdAt: at } });
           await tx.auditEvent.createMany({ data: auditRows([audit], at) });
           return { kind: 'granted' as const, membership: toMembership(membership), created: true };
@@ -4588,8 +4613,9 @@ export class PrismaLedgerStore implements LedgerStore {
           // MUT-834 (A4): removing the receiver, or the receiver leaving, ends a pending handover to them.
           const handover = await tx.ownerInvite.findFirst({ where: { organizationId: input.organizationId, kind: 'HANDOVER', status: 'PENDING', targetUserId: input.userId } });
           if (handover) await tx.ownerInvite.update({ where: { id: handover.id }, data: { status: 'CANCELLED', endedAt: input.at } });
+          const revoked = await dropPersonalLeftovers(tx, input.organizationId, input.userId, input.at, addressesAfterRemoval(input));
           await tx.auditEvent.createMany({
-            data: auditRows([ownerRemovedAudit(input, decision.reason), ...(handover ? [ownerInviteAudit(toOwnerInvite(handover), 'owner_invite.cancelled', input.actorId, input.requestId, { reason: 'receiver_removed' })] : [])], input.at),
+            data: auditRows([...revoked.map((i) => invitationAudit(i, 'invitation.revoked', input.actorId, input.requestId)), ownerRemovedAudit(input, decision.reason), ...(handover ? [ownerInviteAudit(toOwnerInvite(handover), 'owner_invite.cancelled', input.actorId, input.requestId, { reason: 'receiver_removed' })] : [])], input.at),
           });
           return decision;
         }),
@@ -4647,7 +4673,10 @@ export class PrismaLedgerStore implements LedgerStore {
           }
           // MUT-1549: a member who leaves an office hands its clients back to the owners.
           await dropOfficeMember(tx, input.organizationId, input.userId);
-          await tx.auditEvent.createMany({ data: auditRows([{ ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role: current! } }], input.at) });
+          const revoked = await dropPersonalLeftovers(tx, input.organizationId, input.userId, input.at, addressesAfterRemoval({ userId: input.userId, actorId: input.audit.actorId, byTeam: input.byTeam }));
+          const actorId = input.audit.actorId;
+          const ended = actorId ? revoked.map((i) => invitationAudit(i, 'invitation.revoked', actorId, input.audit.requestId ?? null)) : [];
+          await tx.auditEvent.createMany({ data: auditRows([{ ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role: current! } }, ...ended], input.at) });
           return { kind: 'removed' as const, role: current! };
         }),
       ),
@@ -4777,6 +4806,8 @@ export class PrismaLedgerStore implements LedgerStore {
             result.removed++;
             if (seat.userId) {
               await tx.membership.deleteMany({ where: { userId: seat.userId, organizationId } });
+              // MUT-2781: nothing stays open to them; their addresses are kept, paused.
+              await dropPersonalLeftovers(tx, organizationId, seat.userId, at, 'pause');
               await endStaffPayroll(tx, organizationId, [seat.userId]);
               await revokeOAuthGrantsWhereInTx(tx, { userId: seat.userId, tenantId }, 'member_removed', at, []);
             }
@@ -9986,6 +10017,8 @@ async function claimAccountantGrant(tx: Tx, tokenDigest: string, accountantUserI
   const found = await tx.accountantGrant.findUnique({ where: { tokenDigest }, select: { id: true, organizationId: true } });
   if (!found) return null;
   if (await tx.accountantGrant.findFirst({ where: { organizationId: found.organizationId, accountantUserId, status: 'ACTIVE' }, select: { id: true } })) return null;
+  if (!(await tx.accountantGrant.count({ where: { id: found.id, status: 'PENDING', inviteExpiresAt: { gt: at } } }))) return null;
+  await startAccess(tx, { organizationId: found.organizationId, userId: accountantUserId, at });
   const { count } = await tx.accountantGrant.updateMany({
     where: { id: found.id, status: 'PENDING', tokenDigest, inviteExpiresAt: { gt: at } },
     data: { status: 'ACTIVE', accountantUserId, acceptedAt: at, tokenDigest: null, officeOrganizationId: await accountantOfficeIdOf(tx, accountantUserId) },
@@ -10198,6 +10231,7 @@ async function ownerSeatRefusalTx(tx: Tx, invite: OwnerInviteRecord, userId: str
 
 /** MUT-1098: the writes of an accept (refusals already checked, row lock held): membership, invite, the accountant grant it ends, audits. */
 async function acceptOwnerInviteTx(tx: Tx, invite: OwnerInviteRecord, userId: string, at: Date, requestId: string | null) {
+  await startAccess(tx, { organizationId: invite.organizationId, userId, at });
   const membership = await tx.membership.create({ data: { userId, organizationId: invite.organizationId, role: 'OWNER', createdAt: at } });
   const accepted = toOwnerInvite(await tx.ownerInvite.update({ where: { id: invite.id }, data: { status: 'ACCEPTED', acceptedUserId: userId, endedAt: at } }));
   // AC5: an accountant who becomes an owner stops reading the profile as its accountant.
@@ -10412,6 +10446,7 @@ async function revokeOAuthGrantsAuditedInTx(tx: Prisma.TransactionClient, userId
 
 /** MUT-594: a seat's membership, created or re-roled by D3. */
 async function upsertSeatMembershipInTx(tx: Prisma.TransactionClient, userId: string, organizationId: string, role: MembershipRole, at: Date): Promise<void> {
+  await startAccess(tx, { organizationId, userId, at });
   await tx.membership.upsert({ where: { userId_organizationId: { userId, organizationId } }, create: { userId, organizationId, role, createdAt: at }, update: { role } });
   if (role !== 'BOOKKEEPER') await endStaffPayroll(tx, organizationId, [userId]);
 }
@@ -11358,7 +11393,13 @@ async function correctAgreementTx(tx: Tx, organizationId: string, agreementId: s
     const fresh = await tx.installment.findUniqueOrThrow({ where: { id: line.id } });
     posted.set(line.id, (await postInstallmentTx(tx, agreement, fresh, { ...line.post!, at: new Date(at.getTime() + 1), expectedVersion: fresh.version })).receivable);
   }
-  // 5. Every live line voided, each on the version and receivable it was read with (per row, so a miss is attributable).
+  // MUT-2845: a receipt or an invoice issued since the plan was read keeps its charge (the payments' rows are locked above).
+  if ((await documentedReceivablesOf(tx, organizationId, input.receivables.map((r) => r.id))).length > 0) throw new StaleWrite();
+  for (const k of input.keeps) {
+    const { count } = await tx.installment.updateMany({ where: { id: k.id, agreementId, voidedAt: null, version: k.expectedVersion }, data: { position: k.position, version: { increment: 1 } } });
+    if (count !== 1) throw new StaleWrite();
+  }
+  // 5. Every replaced line voided, each on the version and receivable it was read with (per row, so a miss is attributable).
   for (const v of input.voids) {
     const { count } = await tx.installment.updateMany({ where: { id: v.id, agreementId, voidedAt: null, receivableId: v.receivableId, version: v.expectedVersion }, data: { voidedAt: at, version: { increment: 1 } } });
     if (count !== 1) throw new StaleWrite();
@@ -11726,6 +11767,7 @@ function toSession(row: Prisma.SessionGetPayload<object>): SessionRecord {
     passkeyId: row.passkeyId,
     stepUpAt: row.stepUpAt,
     twoFactorAt: row.twoFactorAt,
+    confirmedAt: row.confirmedAt,
   };
 }
 
@@ -12534,6 +12576,26 @@ async function releasePaidPartTx(tx: Tx, input: IssueDocumentInput, target: Cred
     },
   });
   return refund.id;
+}
+
+/** `issuing.documentedReceivables`, also read under a correction's locks (MUT-2845). */
+async function documentedReceivablesOf(db: Tx | PrismaClient, organizationId: string, receivableIds: readonly string[]): Promise<string[]> {
+  if (receivableIds.length === 0) return [];
+  const ids = [...receivableIds];
+  const paid = await db.paymentAllocation.findMany({ where: { organizationId, receivableId: { in: ids } }, select: { receivableId: true, paymentId: true } });
+  const paymentIds = [...new Set(paid.map((a) => a.paymentId))];
+  const lines = await db.issuedDocumentPaymentLine.findMany({ where: { organizationId, paymentId: { in: paymentIds } }, select: { documentId: true, paymentId: true } });
+  const [documents, external] = await Promise.all([
+    db.issuedDocument.findMany({
+      where: { organizationId, docType: { in: [...CHARGE_DOC_TYPES] }, OR: [{ receivableId: { in: ids } }, { shareReceivableId: { in: ids } }, { paymentId: { in: paymentIds }, shareReceivableId: null }, { id: { in: lines.map((l) => l.documentId) } }] },
+      select: { id: true, docType: true, receivableId: true, shareReceivableId: true, paymentId: true },
+    }),
+    db.externalInvoice.findMany({ where: { organizationId, removedAt: null, OR: [{ entryKind: 'OWED', entryId: { in: ids } }, { entryKind: 'RECEIVED', entryId: { in: paymentIds } }] }, select: { entryId: true } }),
+  ]);
+  const requests = documents.filter((d) => d.docType === 'PAYMENT_REQUEST').map((d) => d.id);
+  const cancelled = new Set(requests.length ? (await db.issuedDocumentCancellation.findMany({ where: { organizationId, documentId: { in: requests } }, select: { documentId: true } })).map((c) => c.documentId) : []);
+  const whole = new Set(documents.filter((d) => !d.shareReceivableId).map((d) => d.id));
+  return documentedOf(ids, paid, documents.filter((d) => !cancelled.has(d.id)), [...lines.flatMap((l) => (l.paymentId && whole.has(l.documentId) ? [l.paymentId] : [])), ...external.map((x) => x.entryId)]);
 }
 
 /** `issuing.linkedDocuments`, also read under the locks of `putPaymentOnInvoice`. */
@@ -13766,6 +13828,27 @@ function chequesByOwner(rows: readonly ChequeRecord[], key: 'paymentId' | 'billP
     if (owner) out.set(owner, c);
   }
   return out;
+}
+
+/**
+ * MUT-2781 (ADR-835): what would come back by itself if the person removed were invited again: invitations still open to
+ * their address, and the addresses they sent this profile's receipts from (`addressesAfterRemoval`).
+ */
+async function dropPersonalLeftovers(tx: Prisma.TransactionClient, organizationId: string, userId: string, at: Date, addresses: 'delete' | 'pause') {
+  if (addresses === 'delete') await tx.receiptEmailSender.deleteMany({ where: { organizationId, userId } });
+  else await pauseRemovedSenders(tx, { organizationId, userId, at });
+  return endOpenInvites(tx, organizationId, userId, at);
+}
+
+/** MUT-2781: every invitation to this profile still open to the person ends; the staff ones are returned for their audit rows. */
+async function endOpenInvites(tx: Prisma.TransactionClient, organizationId: string, userId: string, at: Date) {
+  const person = await tx.user.findUnique({ where: { id: userId }, select: { email: true } });
+  if (!person?.email) return [];
+  await tx.accountantGrant.updateMany({ where: { organizationId, inviteEmail: person.email, status: 'PENDING' }, data: { status: 'REVOKED', revokedAt: at, tokenDigest: null } });
+  await tx.ownerInvite.updateMany({ where: { organizationId, inviteEmail: person.email, status: 'PENDING', kind: 'CO_OWNER' }, data: { status: 'CANCELLED', endedAt: at } });
+  const pending = await tx.firmInvitation.findMany({ where: { organizationId, email: person.email, status: 'PENDING' }, select: { id: true, organizationId: true, role: true } });
+  if (pending.length) await tx.firmInvitation.updateMany({ where: { id: { in: pending.map((i) => i.id) } }, data: { status: 'REVOKED', decidedAt: at } });
+  return pending;
 }
 
 /** MUT-1549 (design §15.5): the member's managed clients go back to the office's owners and their scope goes. */

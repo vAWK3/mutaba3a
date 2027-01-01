@@ -1829,9 +1829,11 @@ export interface CorrectAgreementInput {
   expectedVersion: number;
   /** The agreement's corrected columns. */
   terms: { amountMinor: bigint; netMinor: bigint; vatMinor: bigint; grossMinor: bigint; pricingBasis: PricingBasis; vatTreatment: VatTreatment; paymentTerms: PaymentTerms; vatRateBasisPoints: number };
-  /** Every live line, voided on the version and receivable read. */
+  /** Every live line but the kept ones, voided on the version and receivable read. */
   voids: ReadonlyArray<{ id: string; expectedVersion: number; receivableId: string | null }>;
-  /** Every old posted receivable, at the version read. */
+  /** MUT-2845: the lines kept as they are, each moved to its place in the corrected order, on the version read. */
+  keeps: ReadonlyArray<{ id: string; expectedVersion: number; position: number }>;
+  /** Every posted receivable replaced, at the version read. `stale` when one has a receipt or an invoice by now. */
   receivables: ReadonlyArray<{ id: string; version: number }>;
   /** The payments whose rows are released, at the `allocatedMinor` read (R8). */
   payments: ReadonlyArray<{ id: string; allocatedMinor: bigint }>;
@@ -3230,6 +3232,8 @@ export interface SessionRecord {
   stepUpAt: Date | null;
   /** MUT-710 (ADR-274): when this session passed the second step or turned it on; issuing needs it. */
   twoFactorAt: Date | null;
+  /** MUT-2586: when this session last confirmed the person on the Barmajiyat page (auth/barmajiyat-confirm.ts). */
+  confirmedAt: Date | null;
 }
 
 export interface CreateSessionInput {
@@ -3271,6 +3275,8 @@ export interface SessionRepository {
   revokeAllForUser(userId: string, reason: string, at: Date): Promise<number>;
   /** MUT-459: stamps stepUpAt on a live (unrevoked) session; false when there is none. */
   markStepUp(id: string, at: Date): Promise<boolean>;
+  /** MUT-2586: stamps confirmedAt on a live session, `audit` in the same transaction; false (nothing written) when there is none. */
+  markConfirmed(id: string, at: Date, audit: AuditEventInput[]): Promise<boolean>;
   /** MUT-461: how many of the person's sessions still work at `at` (unrevoked, neither deadline passed), either kind. */
   countLiveForUser(userId: string, at: Date): Promise<number>;
 }
@@ -5862,6 +5868,8 @@ export interface AccountantGrantRepository {
    * MUT-2001: and invites the accountant declined on their desk (DECLINED), the same 30-day line.
    */
   listLeft(organizationId: string, since: Date): Promise<AccountantGrantRecord[]>;
+  /** MUT-2781: the accepted grant this address, or this person under another address, held here and lost (REVOKED or LEFT), the latest; null when none. */
+  lastEnded(organizationId: string, inviteEmail: string, accountantUserId: string | null): Promise<AccountantGrantRecord | null>;
   findByDigest(tokenDigest: string): Promise<AccountantGrantRecord | null>;
   /** The accountant's ACTIVE grant on the profile, if any. selectProfile's one read after a membership miss. */
   findActive(accountantUserId: string, organizationId: string): Promise<AccountantGrantRecord | null>;
@@ -10373,6 +10381,11 @@ export interface IssuingRepository {
    * refer to). Every type and every cancellation as stored: the backing decides what counts.
    */
   linkedDocuments(organizationId: string, links: LinkedDocumentsQuery): Promise<LinkedDocumentRow[]>;
+  /**
+   * MUT-2845 (ADR-834): of these Owed, those a receipt or an invoice stands on: issued here (a transaction invoice too, until
+   * it's cancelled) or attached from elsewhere, on the Owed itself or on any payment that ever paid it, a returned cheque's included.
+   */
+  documentedReceivables(organizationId: string, receivableIds: readonly string[]): Promise<string[]>;
   list(organizationId: string, filter: IssuedDocumentFilter, page: PageRequest): Promise<Page<IssuedDocumentRecord>>;
   /**
    * MUT-2069: for a page of the `billing` list, the money documents (320, 400) that paid each bill (305, 300): those
@@ -12025,7 +12038,7 @@ export interface ReceiptEmailSenderRepository {
   setProfile(input: { id: string; organizationId: string; at: Date }): Promise<ReceiptEmailSenderRecord | null | 'taken'>;
   /** Pauses a live sender (access lost); null when there was none. */
   disable(input: { id: string; reason: SenderDisabledReason; at: Date }): Promise<ReceiptEmailSenderRecord | null>;
-  /** Un-pauses a sender paused for access that had been verified; `taken` when another account verified the key meanwhile. */
+  /** Un-pauses a sender paused for access (never REMOVED) that had been verified; `taken` when another account verified the key meanwhile. */
   restore(input: { id: string; at: Date }): Promise<ReceiptEmailSenderRecord | null | 'taken'>;
   /** Deletes the sender (never the account email: the route refuses it). */
   remove(id: string): Promise<boolean>;

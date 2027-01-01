@@ -28,7 +28,7 @@ function useRefresh(profileId: string) {
 export function useInviteMember(profileId: string) {
   const refresh = useRefresh(profileId);
   return useMutation({
-    mutationFn: (body: { email: string; role: FirmRole; locale: Language }) => api.inviteFirmMember(profileId, body),
+    mutationFn: (body: { email: string; role: FirmRole; locale: Language; earlierAccess: 'ASK' | 'NEW_ONLY' }) => api.inviteFirmMember(profileId, body),
     onSettled: refresh,
   });
 }

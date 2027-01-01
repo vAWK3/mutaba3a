@@ -17,6 +17,8 @@ export interface PartnerProfileRows {
   /** What an erased business left under its id. */
   hasLeftovers: (organizationId: string) => boolean;
   recordTeam: (organizationId: string, at: Date) => void;
+  /** MUT-2781: run before a person is given access. */
+  startAccess: (userId: string, organizationId: string, at: Date) => void;
   audit: (events: AuditEventInput[], at: Date) => void;
 }
 
@@ -126,6 +128,7 @@ export function memoryPartnerProfiles(rows: PartnerProfileRows): PartnerProfileR
       if (input.dryRun) return { kind: 'would_assign', organization: { ...organization } };
       keepOpen(input.ownerUserId, organization.id, input.freeBusinessCap, null, input.at);
       Object.assign(organization, { ownerUserId: input.ownerUserId, profileType: 'BUSINESS', firmOwnerUserId: null, version: organization.version + 1 });
+      rows.startAccess(input.ownerUserId, organization.id, input.at);
       makeOwnerMember(input.ownerUserId, organization.id, input.at);
       giveBusinessRole(input.ownerUserId, input.at);
       rows.audit(ownerAssignedAudit(organization.id, input.ownerUserId), input.at);

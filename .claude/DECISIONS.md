@@ -612,6 +612,9 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-831 | A credit takes off only VAT that was counted, and a tax document with no Owed of its own counts by itself (MUT-2837; amends ADR-829, MUT-1278, MUT-2167), 2027-01-01 | Active. | 2027-01-01 |
 | ADR-832 | A business that started in another app gets its MTB3A record under the organization's id, on its owner's first visit (BAR-131; amends ADR-543 d1, ADR-711 d1 and ADR-755; extends ADR-799), 2027-01-01 | Accepted for the first visit (Basel, 2026-12-27, for Makhzan: a business is added when its owner first opens the app). Point 6 waits for Basel. | 2027-01-01 |
 | ADR-833 | MTB3A is the money engine behind every Barmajiyat app, and an app can be replaced without touching its money code (MUT-2499; builds on ADR-514, ADR-543 and ADR-604; amends ADR-611 d4), 2027-01-01 | Accepted (Basel, 2026-12-24 and 2026-12-31). The source of truth for how the apps relate is https://barmajiyat.atlassian.net/wiki/spaces/PM/pages/48431106. | 2027-01-01 |
+| ADR-834 | A charge with a receipt or an invoice is locked when its agreement is corrected (MUT-2845; amends MUT-444's rule that every billed line is replaced), 2027-01-01 | Accepted (Basel, 2027-01-01). | 2027-01-01 |
+| ADR-835 | someone invited again gets the new role only, and the inviter is told first (MUT-2781), 2027-01-01 |  | 2027-01-01 |
+| ADR-836 | a fresh Barmajiyat sign-in confirms the open session in place of MTB3A's password (MUT-2586), 2027-01-01 |  | 2027-01-01 |
 <!-- index:end -->
 
 ---
@@ -14013,6 +14016,18 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** The apps send the token before this API ships (today's API ignores it); after that a call without a person can't make a business. A business made first in Mthool uses the free plan's one place.
 
+## ADR-834: A charge with a receipt or an invoice is locked when its agreement is corrected (MUT-2845; amends MUT-444's rule that every billed line is replaced), 2027-01-01
+
+**Status:** Accepted (Basel, 2027-01-01).
+
+**Decision (Basel, 2027-01-01: "yes lock charges that already have a receipt or invoice"; transaction invoices and attached outside invoices: "Yes, lock them too").**
+1. A correction keeps a billed line whose charge has a document: same charge, payments, credits and id. Only its position may change.
+2. A document is a receipt, a tax invoice, a combined document, a transaction invoice until it's cancelled, or an invoice issued elsewhere and attached. It counts on the charge itself and on any payment that ever paid it, a returned cheque included.
+3. Changing such a line's label, amount, VAT, terms or due date is 422 `DOCUMENTED_INSTALLMENT_CHANGED`. Changing only the agreement's payment terms is allowed and leaves that line's due date. What it owes changes with a credit note; cancelling a transaction invoice, or removing an attached one, frees the line.
+4. The write checks again, so a document issued after the preview makes the correction stale.
+
+**Why:** the VAT faults found in MUT-2845 all came from replacing a charge that already had a document. Making the VAT report follow each replacement needed a rule per case; keeping the charge needs none.
+
 ## ADR-833: MTB3A is the money engine behind every Barmajiyat app, and an app can be replaced without touching its money code (MUT-2499; builds on ADR-514, ADR-543 and ADR-604; amends ADR-611 d4), 2027-01-01
 
 **Status:** Accepted (Basel, 2026-12-24 and 2026-12-31). The source of truth for how the apps relate is https://barmajiyat.atlassian.net/wiki/spaces/PM/pages/48431106.
@@ -14392,6 +14407,29 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 - **Already elsewhere, uploaded statements:** linked there by default only for the same vendor and in one other profile; found in two, nothing is chosen.
 - `vendorFilingsBy` stays for the inbox's matching (`unassigned/`).
 
+## ADR-836: a fresh Barmajiyat sign-in confirms the open session in place of MTB3A's password (MUT-2586), 2027-01-01
+
+**Context.** An account started from Barmajiyat holds a random password nobody knows. Closing it always asked for that password, and each wrong try counted toward the lockout.
+
+**Decision.**
+1. `sessions.confirmedAt` is its own stamp, set only by `POST /v1/sessions/current/confirm` with a token of the Barmajiyat account connected to the person, signed in at most 10 minutes ago. It counts for 10 minutes, on that session only, and only while that same connection stands.
+2. It is not `stepUpAt` (an operator's passkey, ADR-212), not `twoFactorAt` (issuing, ADR-274) and not `credentialsVerifiedAt` (what a password change revokes by). Operators are refused, a password change clears it, and it cannot mark a session already ended.
+3. Routes take it only when no password was sent. A password that is sent is checked as before, lockout included.
+4. A refused token is a 4xx about the body, never 401: the open session stays.
+
+**Consequences.** One additive nullable column. Setting a first password does not take this stamp: it keeps its own rule, a sign-in at most 10 minutes old. Website and phone both have the button.
+## ADR-835: someone invited again gets the new role only, and the inviter is told first (MUT-2781), 2027-01-01
+
+**Context.** A person removed from a business can be invited again as staff, co-owner or accountant. Earlier records are not hidden from people who work in the whole business. Basel, 2027-01-01: the old role never comes back by itself; the inviter is told; nothing else returns unless they say so; an accountant's own notes, client number and assigned staff member (`AccountantClientRecord`) belong to the office, stay, and are never mentioned to the business.
+
+**Decision.**
+1. The three invite routes take `earlierAccess` (ASK, KEEP, NEW_ONLY), as the Team service does (0.30.0). ASK on a former member or accountant answers 409 CONFLICT, `details.reason` EARLIER_ACCESS with `role`, `from`, `until`, and sends nothing. Left out means NEW_ONLY, so older apps are never stopped. KEEP is accepted and keeps nothing: MTB3A has no narrower scope a person could get back.
+2. It is asked only after the inviter is authorized and reads this business's own records (removal audit rows, ended grants), so it says nothing about whether an address has an account.
+3. The choice is recorded on the invite's audit row (`earlierAccess`, `earlierRole`, dates, `kept: []`); who and when are the row's own.
+4. Removal (an accountant's and a Malafat seat's too) ends the person's open invitations to this business, whatever their kind, and, when someone else removes them, deletes the addresses they sent this business's receipts from (Basel, 2027-01-01); receipts and expenses recorded stay. Addresses still here (removed before this, left by themselves, removed in the team, an accountant whose access ended) are kept. Whoever is given access without having any starts as anyone new would: `startAccess` runs in that same transaction, on every path (the three invitations, an accountant's request, a Malafat seat, an operator), pauses them (`REMOVED`) and clears a default profile still naming the business. Only the person switches one on: by choosing its profile, or by adding the address again. Their sign-in address follows the rule for any new member. No bulk clean-up.
+5. On a Barmajiyat team, a membership the team ended is ended in MTB3A when the person is invited again; a membership older than the team's `rejoined.at` opens nothing. A Team service without `rejoined` changes nothing here.
+
+**Consequences.** No migration. An accountant is recognised under another address once they have accepted; staff and co-owners who changed their email are not.
 ## ADR-827: a statement row short of what is owed is paid when the question is answered, not at Confirm (MUT-2763; extends ADR-705), 2027-01-01
 
 - **One way to settle.** The answer calls the settle every other screen uses, then links the row to that payment. Confirm only marks the link, so nothing is written twice and no second settle path lives in the statement's transaction. The cost: Undo of the statement leaves the payment, which is the person's own and can be reversed like any other.

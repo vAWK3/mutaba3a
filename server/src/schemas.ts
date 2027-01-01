@@ -2993,6 +2993,11 @@ export const AccountantGrantListSchema = z
   .object({ items: z.array(AccountantGrantSchema), limit: z.number().int().openapi({ description: 'The most pending and active accountants one profile may have (409 ACCOUNTANT_LIMIT past it)' }) })
   .openapi('AccountantGrantList');
 
+export const EarlierAccessSchema = z.enum(['ASK', 'KEEP', 'NEW_ONLY']).openapi('EarlierAccessChoice', {
+  description: 'MUT-2781, for someone who had access to this business before. ASK: send nothing and answer 409 CONFLICT, details.reason EARLIER_ACCESS { role, from, until }. Left out: NEW_ONLY. The earlier role never comes back.',
+});
+export type EarlierAccessChoice = z.infer<typeof EarlierAccessSchema>;
+
 export const InviteAccountantRequestSchema = z
   .object({
     email: z.string().trim().max(254).email(),
@@ -3000,6 +3005,7 @@ export const InviteAccountantRequestSchema = z
     locale: UserLocaleSchema.optional(),
     /** MUT-1725 (ADR-512 d5): whether the accountant may record and amend; on when omitted. Kept while ACCOUNTANT_WRITE is off; it takes effect when it is on. Additive since 1.388.0-mut1725. */
     canWrite: z.boolean().optional(),
+    earlierAccess: EarlierAccessSchema.optional(),
   })
   .openapi('InviteAccountantRequest');
 
@@ -3268,6 +3274,7 @@ export const InviteOwnerRequestSchema = z
     email: z.string().trim().max(254).email(),
     /** The invite mail's language (and the account's, if the partner signs up from it). The inviter's when omitted. */
     locale: UserLocaleSchema.optional(),
+    earlierAccess: EarlierAccessSchema.optional(),
   })
   .openapi('InviteOwnerRequest');
 
@@ -3837,7 +3844,7 @@ export const PasswordChangedTokenSchema = z
 // ---- MUT-333: close my account (ADR-188) -------------------------------------------
 
 export const CloseAccountRequestSchema = z
-  .object({ password: z.string().min(1).max(PRESENTED_PASSWORD_MAX_LENGTH).openapi({ description: 'The account password, typed again' }) })
+  .object({ password: z.string().min(1).max(PRESENTED_PASSWORD_MAX_LENGTH).optional().openapi({ description: 'The account password, typed again. Left out only within 10 minutes of POST /v1/sessions/current/confirm (1.697.0-mut2586)' }) })
   .strict()
   .openapi('CloseAccountRequest');
 
@@ -4639,6 +4646,8 @@ export const VALIDATION_REASONS = [
   'NOTHING_TO_CORRECT',
   // MUT-444: a correction that changes a billed line's trigger or drops a billed line (details: position, change).
   'POSTED_INSTALLMENT_CHANGED',
+  // MUT-2845: a correction that changes a billed line with a receipt or an invoice (details: position).
+  'DOCUMENTED_INSTALLMENT_CHANGED',
   // MUT-559: an owner inviting their own address as an accountant, or a disposable or relay address.
   'SELF_INVITE',
   'INVITE_ADDRESS_REFUSED',
@@ -4909,7 +4918,7 @@ const correctTerms = {
   vatTreatment: VatTreatmentSchema.optional().openapi({ description: "The installments' default treatment; left out keeps the agreement's own." }),
   paymentTerms: PaymentTermsSchema.optional().openapi({ description: "Left out keeps the agreement's own." }),
   installments: z.array(InstallmentSpecSchema).max(MAX_INSTALLMENTS).openapi({
-    description: "The full new schedule, matched to the agreement's live lines by order (k-th to k-th). A billed line keeps its place and its trigger (type, and for DATE the date): otherwise 422 POSTED_INSTALLMENT_CHANGED with details { position, change: TRIGGER | REMOVED }. Unbilled lines change freely, and lines may be added.",
+    description: "The full new schedule, matched to the agreement's live lines by order (k-th to k-th). A billed line keeps its place and its trigger (type, and for DATE the date): otherwise 422 POSTED_INSTALLMENT_CHANGED with details { position, change: TRIGGER | REMOVED }. MUT-2845: a billed line with a receipt or an invoice stays as it is, with its charge, its payments and its id; sending it changed is 422 DOCUMENTED_INSTALLMENT_CHANGED with details { position }. Unbilled lines change freely, and lines may be added.",
   }),
 };
 

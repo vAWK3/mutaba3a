@@ -351,3 +351,61 @@ describe('planCorrection: invariants over a seeded sweep', () => {
     expect(checked).toBeGreaterThan(1900);
   });
 });
+
+describe('planCorrection: MUT-2845, a charge with a receipt or an invoice is kept', () => {
+  const IMMEDIATE = { type: 'IMMEDIATE' } as const;
+  const t = terms();
+  const kept = (position: number, over: Partial<OldLine> = {}, posted: { paid?: bigint; prior?: bigint } = { paid: 50_000n }) => line(t, position, 50_000n, IMMEDIATE, { postingDate: '2026-10-01', ...posted }, { documented: true, ...over });
+
+  it('keeps its charge and its payments and corrects the rest around it, in order', () => {
+    const old = [line(t, 1, 30_000n, IMMEDIATE, { postingDate: '2026-10-01', paid: 10_000n }), kept(2, {}, { paid: 20_000n }), line(t, 3, 50_000n, { type: 'MANUAL' })];
+    const p = pay('2026-10-05', 0, 30_000n);
+    const allocations = [alloc(p, old[0]!.receivable!, 10_000n), alloc(p, old[1]!.receivable!, 20_000n)];
+    const after = terms({ amountMinor: 160_000n });
+    const plan = ok(planCorrection(input({ after, old, allocations, payments: [p], nextPosition: 4, scheduled: schedule(after, [{ amount: 40_000n, trigger: IMMEDIATE }, { amount: 50_000n, trigger: IMMEDIATE }, { amount: 70_000n, trigger: { type: 'MANUAL' } }]) })));
+    expect(plan.keeps).toEqual([{ id: old[1]!.id, expectedVersion: 2, position: 5 }]);
+    expect(plan.voids.map((v) => v.id)).toEqual([old[0]!.id, old[2]!.id]);
+    expect(plan.credits.map((c) => c.receivableId)).toEqual([old[0]!.receivable!.id]);
+    expect(plan.releases.map((r) => r.receivableId)).toEqual([old[0]!.receivable!.id]);
+    expect(plan.moves[0]!.placed).toEqual([{ paymentId: p.id, line: 0, amountMinor: 10_000n }]);
+    expect(plan.lines.map((l) => [l.position, l.kept])).toEqual([[4, false], [5, true], [6, false]]);
+    expect(plan.figures).toMatchObject({ effectiveBeforeMinor: 130_000n, effectiveAfterMinor: 160_000n, outstandingBeforeMinor: 50_000n, outstandingAfterMinor: 60_000n, balanceChangeMinor: 10_000n });
+  });
+
+  it('what a released payment no longer fits stays free: it is never put on the kept charge', () => {
+    const old = [line(t, 1, 50_000n, IMMEDIATE, { postingDate: '2026-10-01', paid: 50_000n }), kept(2, {}, { paid: 0n })];
+    const p = pay('2026-10-05', 0, 50_000n);
+    const after = terms({ amountMinor: 80_000n });
+    const plan = ok(planCorrection(input({ after, old, allocations: [alloc(p, old[0]!.receivable!, 50_000n)], payments: [p], scheduled: schedule(after, [{ amount: 30_000n, trigger: IMMEDIATE }, { amount: 50_000n, trigger: IMMEDIATE }]) })));
+    expect(plan.moves[0]).toMatchObject({ placed: [{ line: 0, amountMinor: 30_000n }], unallocatedMinor: 20_000n });
+  });
+
+  it('a credit already on it stays, and counts in the total before and after', () => {
+    const old = [kept(1, {}, { prior: 20_000n }), line(t, 2, 50_000n, { type: 'MANUAL' })];
+    const after = terms({ amountMinor: 110_000n });
+    const plan = ok(planCorrection(input({ after, old, scheduled: schedule(after, [{ amount: 50_000n, trigger: IMMEDIATE }, { amount: 60_000n, trigger: { type: 'MANUAL' } }]) })));
+    expect(plan.credits).toEqual([]);
+    expect(plan.figures).toMatchObject({ effectiveBeforeMinor: 80_000n, effectiveAfterMinor: 90_000n, balanceChangeMinor: 0n });
+  });
+
+  it.each<[string, Partial<CorrectionTerms>, Partial<Spec>]>([
+    ['its amount', {}, { amount: 60_000n }],
+    ['its name', {}, { label: 'Other' }],
+    ['its VAT treatment', {}, { vatTreatment: 'EXEMPT' }],
+    ['its own payment terms', {}, { paymentTerms: 'EOM_30' }],
+    ['VAT on top instead of inside', { pricingBasis: 'VAT_EXCLUSIVE' }, {}],
+    ['the rate', { vatRateBasisPoints: 1700 }, {}],
+  ])('refuses a change to %s', (_what, over, spec) => {
+    const after = terms(over);
+    const scheduled = schedule(after, [{ amount: 50_000n, trigger: IMMEDIATE, ...spec }]);
+    expect(planCorrection(input({ before: t, after, old: [kept(1)], scheduled }))).toEqual({ ok: false, reason: 'DOCUMENTED_INSTALLMENT_CHANGED', position: 1 });
+  });
+
+  it('new terms for the agreement leave its due date, and a line not billed yet is never kept', () => {
+    const after = terms({ paymentTerms: 'EOM_30' });
+    const plan = ok(planCorrection(input({ after, old: [kept(1)], scheduled: schedule(after, [{ amount: 50_000n, trigger: IMMEDIATE }]) })));
+    expect(plan.lines[0]).toMatchObject({ kept: true, dueDate: '2026-10-31' });
+    const waiting = line(t, 1, 50_000n, { type: 'MANUAL' }, undefined, { documented: true });
+    expect(ok(planCorrection(input({ after, old: [waiting], scheduled: schedule(after, [{ amount: 70_000n, trigger: { type: 'MANUAL' } }]) }))).keeps).toEqual([]);
+  });
+});

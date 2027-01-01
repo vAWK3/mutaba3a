@@ -100,13 +100,16 @@ export async function runIdempotent(
   // MUT-2824: a refusal because an earlier attempt recorded other details is about the key, not this request's answer.
   // MUT-2591: Makhzan's monthly limit is the same: nothing was made, and a bigger plan opens it.
   // MUT-2832: a closed month saved nothing, and the person may reopen it from the form and press Save again.
-  if (outcome.status >= 500 || outcome.status === 429 || (outcome.status === 409 && (isPlanLimitBody(outcome.body) || isMonthlyLimitBody(outcome.body) || isPeriodClosedBody(outcome.body))) || (outcome.status === 422 && isKeyReusedBody(outcome.body))) {
+  if (outcome.status >= 500 || outcome.status === 429 || (outcome.status === 409 && (isPlanLimitBody(outcome.body) || isMonthlyLimitBody(outcome.body) || isPeriodClosedBody(outcome.body) || isEarlierAccessBody(outcome.body))) || (outcome.status === 422 && isKeyReusedBody(outcome.body))) {
     await ops.fail({ key, at: now });
   } else {
     await ops.complete({ key, responseStatus: outcome.status, responseBody: outcome.body, at: (input.completedAt ?? (() => now))() });
   }
   return { ...outcome, replayed: false };
 }
+
+/** MUT-2781: "this person was here before" sent nothing; the confirmed send carries the same key with another body. */
+const isEarlierAccessBody = (body: unknown): boolean => (body as { error?: { details?: { reason?: unknown } | null } } | null)?.error?.details?.reason === 'EARLIER_ACCESS';
 
 const isPeriodClosedBody = (body: unknown): boolean => (body as { error?: { code?: unknown } } | null)?.error?.code === 'PERIOD_CLOSED';
 
