@@ -1976,7 +1976,8 @@ export class FakeApi {
         // MUT-1409: this map is the last word on `profiles`, so the tax identity's answer-state is added here.
         const withState = this.identity && base.type === 'BUSINESS' && base.owned ? { ...base, taxIdentityState: this.identity.stateOf(base.id) } : base;
         if (this.paid && withState.owned) return { ...withState, billing: this.paidBilling(withState.id) };
-        return this.starter && withState.owned ? { ...withState, billing: this.starterBilling(withState.id) } : withState;
+        // MUT-2813: a profile seeded as on the Barmajiyat bill (`billing.onBill`) keeps its own entitlement.
+        return this.starter && withState.owned && !withState.billing?.onBill ? { ...withState, billing: this.starterBilling(withState.id) } : withState;
       }),
     };
   }
