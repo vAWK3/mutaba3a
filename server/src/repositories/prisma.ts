@@ -9357,7 +9357,8 @@ export class PrismaLedgerStore implements LedgerStore {
     planOf: async (userId, at = new Date()) => {
       const person = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
       if (!person) return null;
-      const [decision, accounts, suite] = await Promise.all([purgeDecisionIn(this.prisma, userId), this.prisma.billingAccount.findMany({ where: { userId }, select: { stripeCustomerId: true } }), this.prisma.$transaction((tx) => suiteClosureOf(tx, userId, at))]);
+      const [decision, accounts] = await Promise.all([purgeDecisionIn(this.prisma, userId), this.prisma.billingAccount.findMany({ where: { userId }, select: { stripeCustomerId: true } })]);
+      const suite = await this.prisma.$transaction((tx) => suiteClosureOf(tx, userId, at, decision.deleteProfileIds));
       return {
         userId,
         ...decision,

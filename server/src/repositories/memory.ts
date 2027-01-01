@@ -10905,10 +10905,10 @@ export class MemoryLedgerStore implements LedgerStore {
     planOf: async (userId, at = new Date()) => {
       const u = this.people.get(userId);
       if (!u) return null;
-      const suite = this.suiteClosureOf(userId, at);
+      const decision = this.purgeDecisionFor(userId), suite = this.suiteClosureOf(userId, at, decision.deleteProfileIds);
       return {
         userId,
-        ...this.purgeDecisionFor(userId),
+        ...decision,
         stripeCustomerIds: [...[...this.billingAccounts.values()].filter((a) => a.userId === userId).map((a) => a.stripeCustomerId), ...(suite?.stripeCustomerIds ?? [])],
         billingWaits: suite?.waits === true,
         sharedBillingAccountIds: suite?.shared ?? [],
@@ -10921,7 +10921,7 @@ export class MemoryLedgerStore implements LedgerStore {
       // R18: never with other people's work in it; nothing is written.
       if (decision.blockedProfileIds.length > 0) throw new StateConflict('account', 'PROFILE_HAS_MEMBERS');
       // MUT-2653 (ADR-797): the engine's records, while their Identity link is still there.
-      const suite = this.suiteClosureOf(userId, at);
+      const suite = this.suiteClosureOf(userId, at, decision.deleteProfileIds);
       if (suite?.waits) throw new StateConflict('account', 'BILLING_PAYER');
       if (suite) this.billingEngine!.amend((s, payments) => closeOutState(s, payments, suite, decision.deleteProfileIds, dayOf(at)));
       const deleted = new Set(decision.deleteProfileIds);
@@ -11121,11 +11121,11 @@ export class MemoryLedgerStore implements LedgerStore {
   }
 
   /** MUT-333: the shared rule (accounts/purge-plan.ts) over this store's own rows. */
-  private suiteClosureOf(userId: string, at: Date): SuiteClosure | null {
+  private suiteClosureOf(userId: string, at: Date, deletedOrgIds: readonly string[] = []): SuiteClosure | null {
     const user = this.people.get(userId);
     if (!user || !this.billingEngine) return null;
     const uid = [...this.identityLinks.values()].find((r) => r.userId === userId)?.uid ?? null;
-    return this.billingEngine.amend((s, payments) => decideSuiteClosure(footprintOf(s, payments, { uid, email: user.emailVerifiedAt ? user.email : null }), dayOf(at)));
+    return this.billingEngine.amend((s, payments) => decideSuiteClosure(footprintOf(s, payments, { uid, email: user.emailVerifiedAt ? user.email : null }, deletedOrgIds), dayOf(at)));
   }
 
   private purgeDecisionFor(userId: string) {

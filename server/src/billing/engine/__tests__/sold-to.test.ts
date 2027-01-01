@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { closeOutState, decideSuiteClosure, footprintOf } from '../closure.js';
+import type { Subscription } from '../contract/engine/types.js';
 import { billedKey } from '../ledger.js';
 import type { MemoryEngineStore } from '../store.js';
 import { CARD, harness } from './harness.js';
@@ -93,6 +94,56 @@ describe('who a bill is made out to (BAR-219)', () => {
     const p = await h.engine.offer({ orgIds: [orgId] }, (l) => l.preview(orgId, { line: 'makhzan.plus' }));
     expect(p.taxMinor).toBeGreaterThan(0);
     expect(p.nextFull.taxMinor).toBe(0);
+  });
+
+  it('a trial’s price, its line and its next charge have the tax of the month it ends in, as the card is asked for', async () => {
+    const { h, make, buy, sold } = await office('2027-03-20');
+    h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: [] }]));
+    const orgId = await make('Olive', undefined, 'JO');
+    await sold(orgId, party('Olive', 'IL'));
+    const price = await h.engine.offer({ orgIds: [orgId] }, (l) => l.preview(orgId, { line: 'malafat.starter' }));
+    expect(price.chargedOn.slice(0, 7)).toBe('2027-04');
+    expect(price.taxMinor).toBeGreaterThan(0);
+    const { lines, nextCharge } = (await buy(orgId, 'malafat.starter')).body as Subscription;
+    expect([lines[0]!.taxMinor! > 0, nextCharge!.totalMinor]).toEqual([true, price.totalMinor]);
+    await h.adapter.advanceTo('2027-04-05');
+    expect(h.collector.bills.map((b) => b.totalMinor)).toEqual([price.totalMinor]);
+  });
+
+  it('last month’s payer is billed for its count as it was, though another pays since', async () => {
+    const { h, uid, make, buy, sold, memory, accountId } = await office('2027-03-02');
+    const orgId = await make('Olive');
+    await buy(orgId, 'mthool.employees');
+    const other = ((await h.call('POST', '/engine/v1/accounts', { uid, body: { name: 'B', currency: 'ILS', billTo: BILL_TO } })).body as { id: string }).id;
+    await h.engine.saveCard(other, CARD);
+    await h.adapter.advanceTo('2027-04-01');
+    memory.amend((s) => { s.orgs[orgId]!.links = [{ accountId, from: '2027-03-01', to: '2027-03-31' }, { accountId: other, from: '2027-04-01' }]; });
+    await h.adapter.advanceTo('2027-04-02');
+    await sold(orgId, party('Olive', 'JO'));
+    expect(memory.amend((s) => Object.keys(s.orgs[orgId]!.billed ?? {})).sort()).toEqual([billedKey(accountId, '2027-04'), billedKey(other, '2027-04')].sort());
+  });
+
+  it('after a firm is deleted its clients are billed at the account’s address, never in a blank name', async () => {
+    const { h, make, buy, memory } = await office('2027-03-02');
+    const firm = await make('Firm'), client = await make('Client', firm);
+    await buy(client);
+    await buy(firm);
+    memory.amend((s, payments) => closeOutState(s, payments, decideSuiteClosure(footprintOf(s, payments, { uid: 'nobody', email: null }), '2027-03-02'), [firm], '2027-03-02'));
+    await h.adapter.advanceTo('2027-04-05');
+    expect(new Set(h.collector.bills.slice(2).map((b) => b.billTo.legalName))).toEqual(new Set(['Office']));
+  });
+
+  it('deleting a business waits for a payment made for it, or in its name, on somebody else’s account', async () => {
+    const { h, uid, accountId, make, buy, memory } = await office('2027-03-02');
+    const firm = await make('Firm'), client = await make('Client'), other = await make('Other');
+    await buy(client);
+    h.collector.failAfter = new Error('lost');
+    const waits = (id: string) => memory.amend((s, payments) => decideSuiteClosure(footprintOf(s, payments, { uid: 'nobody', email: null }, [id]), '2027-03-02').waits);
+    expect([firm, client, other].map(waits)).toEqual([false, false, false]);
+    expect((await buy(client, 'makhzan.pro')).status).toBe(503);
+    expect([firm, client, other].map(waits)).toEqual([false, true, false]);
+    memory.amend((_, payments) => { const p = payments.find((x) => x.status === 'pending')!; p.command = { ...p.command!, op: 'setPayer', args: [client, uid, { accountId, group: firm }] }; });
+    expect([firm, client, other].map(waits)).toEqual([true, true, false]);
   });
 
   it('a country change holds from next month, and what was kept for this one goes with it', async () => {

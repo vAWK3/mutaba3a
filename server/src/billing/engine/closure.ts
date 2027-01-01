@@ -1,6 +1,6 @@
 import { addDays, type Day } from './contract/calendar.js';
 import type { BillTo, PayerLink, SoldTo } from './contract/engine/types.js';
-import type { Payment } from './store.js';
+import { groupOf, type Payment } from './store.js';
 import type { Account, OrgState, State } from './ledger.js';
 
 /**
@@ -38,7 +38,7 @@ export interface SuiteFootprint {
   /** Requests to pay sent to their address or asked by them. */
   requests: Array<{ id: string; lines: string[] }>;
   invites: Array<{ id: string; accountId: string; email: string }>;
-  /** A card payment of theirs, or on an account of theirs, isn't finished. */
+  /** A card payment of theirs, on an account of theirs, or for or in the name of a profile that goes, isn't finished. */
   unfinished: boolean;
 }
 
@@ -144,7 +144,7 @@ export const nothingKept = (org: Pick<OrgState, 'lines' | 'counted'>): boolean =
 const personOfCommand = (p: Payment, uids: ReadonlySet<string>, email: string | null) =>
   p.command !== null && (uids.has(p.command.person.uid) || (email !== null && p.command.person.email?.toLowerCase() === email));
 
-export function footprintOf(s: State, payments: readonly Payment[], who: { uid: string | null; email: string | null }): SuiteFootprint {
+export function footprintOf(s: State, payments: readonly Payment[], who: { uid: string | null; email: string | null }, deletedOrgIds: readonly string[] = []): SuiteFootprint {
   const email = who.email?.toLowerCase() ?? null;
   const uids = new Set([...(who.uid ? [who.uid] : []), ...Object.entries(s.emails).flatMap(([uid, e]) => (e === email ? [uid] : []))]);
   const invited = new Set(Object.values(s.invites).flatMap((i) => (i.email === email ? [i.accountId] : [])));
@@ -162,7 +162,7 @@ export function footprintOf(s: State, payments: readonly Payment[], who: { uid: 
     ],
     requests: Object.values(s.requests).filter((r) => r.email === email || uids.has(r.askedBy)).map((r) => ({ id: r.id, lines: r.lines.map((l) => l.line) })),
     invites: Object.values(s.invites).filter((i) => i.email === email || own.has(i.accountId)).map(({ id, accountId, email: to }) => ({ id, accountId, email: to })),
-    unfinished: payments.some((p) => (p.status === 'pending' || p.status === 'held') && (own.has(p.accountId) || personOfCommand(p, uids, email))),
+    unfinished: payments.some((p) => (p.status === 'pending' || p.status === 'held') && (own.has(p.accountId) || personOfCommand(p, uids, email) || [...p.orgIds, groupOf(p.command)?.toLowerCase(), p.documentId === null ? undefined : s.invoices[p.documentId]?.billToOf].some((id) => id !== undefined && deletedOrgIds.includes(id)))),
   };
 }
 

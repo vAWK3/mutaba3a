@@ -12,7 +12,7 @@ const uniq = <T>(xs: Iterable<T>): T[] => [...new Set(xs)];
 const json = (v: unknown): Prisma.InputJsonValue => JSON.parse(JSON.stringify(v)) as Prisma.InputJsonValue;
 const state = (o: { state: Prisma.JsonValue }) => o.state as unknown as Pick<OrgState, 'links' | 'lines' | 'counted' | 'soldTo' | 'billed'>;
 
-export async function suiteFootprint(db: Db, userId: string): Promise<SuiteFootprint | null> {
+export async function suiteFootprint(db: Db, userId: string, deletedOrgIds: readonly string[] = []): Promise<SuiteFootprint | null> {
   const user = await db.user.findUnique({ where: { id: userId }, select: { email: true, emailVerifiedAt: true } });
   if (!user) return null;
   // Null compares equal to nothing in SQL, as intended.
@@ -35,7 +35,9 @@ export async function suiteFootprint(db: Db, userId: string): Promise<SuiteFootp
   const [unfinished] = await db.$queryRaw<Array<{ n: bigint }>>`
     SELECT count(*) AS n FROM "suite_payments" p
     WHERE p."status" IN ('pending', 'held')
-      AND (p."accountId" = ANY(${own}::text[]) OR p."command"->'person'->>'uid' = ANY(${uids}::text[]) OR lower(p."command"->'person'->>'email') = ${email})`;
+      AND (p."accountId" = ANY(${own}::text[]) OR p."command"->'person'->>'uid' = ANY(${uids}::text[]) OR lower(p."command"->'person'->>'email') = ${email}
+        OR p."orgIds"::text[] && ${[...deletedOrgIds]}::text[] OR (p."command"->>'op' IN ('setPayer', 'createOrg') AND lower(p."command"->'args'->2->>'group') = ANY(${[...deletedOrgIds]}::text[]))
+        OR EXISTS (SELECT 1 FROM "suite_documents" d WHERE d."id" = p."documentId" AND d."billToOf" = ANY(${[...deletedOrgIds]}::text[])))`;
   return {
     uids,
     email,
@@ -52,8 +54,8 @@ export async function suiteFootprint(db: Db, userId: string): Promise<SuiteFootp
 }
 
 /** The decision as it stands, without writing. Null for an unknown user. */
-export async function suiteClosureOf(db: Db, userId: string, at: Date): Promise<SuiteClosure | null> {
-  const footprint = await suiteFootprint(db, userId);
+export async function suiteClosureOf(db: Db, userId: string, at: Date, deletedOrgIds: readonly string[] = []): Promise<SuiteClosure | null> {
+  const footprint = await suiteFootprint(db, userId, deletedOrgIds);
   return footprint && decideSuiteClosure(footprint, dayOf(at));
 }
 
@@ -63,7 +65,7 @@ export async function suiteClosureOf(db: Db, userId: string, at: Date): Promise<
  */
 export async function closeOutSuite(db: Db, userId: string, deletedOrgIds: readonly string[], at: Date): Promise<SuiteClosure | null> {
   await db.$executeRaw`SELECT pg_advisory_xact_lock(${ENGINE_LOCK}::bigint)`;
-  const d = await suiteClosureOf(db, userId, at);
+  const d = await suiteClosureOf(db, userId, at, deletedOrgIds);
   if (!d) return null;
   await apply(db, d, deletedOrgIds, dayOf(at));
   return d;

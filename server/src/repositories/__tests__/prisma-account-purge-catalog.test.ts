@@ -19,9 +19,12 @@ if (!url) {
 } else {
   const db = new PrismaClient({ datasources: { db: { url } } });
   const store = PrismaLedgerStore.connect(url);
+  /** Only with the engine on does a payment hold a purge. */
+  const guarded = PrismaLedgerStore.connect(url, { billingEngine: true });
   afterAll(async () => {
     await db.$disconnect();
     await store.disconnect();
+    await guarded.disconnect();
   });
 
   /** Kept on purpose, with no person in them (D9): stripe_events are event ids, email_deliveries digests. */
@@ -224,6 +227,16 @@ if (!url) {
 
       await store.users.requestClosure({ userId: user.id, at: T0, deleteAfter: closureDeadline(T0), endedSubscriptionIds: [], exceptSessionId: session.id, audit: [] });
       await store.accountPurge.claim(user.id, DUE);
+      // BAR-219: on somebody else's account, a payment for the profile that goes, one that puts another under it, and one of a bill in
+      // its name each hold the purge.
+      for (const [orgIds, command, documentId] of [
+        [[personalOrganization.id], null, null], [[client], { op: 'setPayer', args: [client, 'x', { accountId: 'x', group: personalOrganization.id }] }, null], [[client], null, `void-${unique}`],
+      ] as const) {
+        const { id } = await db.suitePayment.create({ data: { id: `pay-${randomUUID()}`, kind: 'step', accountId: `ba3-${unique}`, orgIds: [...orgIds], ...(command ? { command } : {}), documentId, currency: 'ILS', lines: [], taxMinor: 0, totalMinor: 1, status: 'pending', createdAt: T0 } });
+        expect(await guarded.accountPurge.planOf(user.id, DUE)).toMatchObject({ billingWaits: true });
+        await db.suitePayment.delete({ where: { id } });
+      }
+      expect(await guarded.accountPurge.planOf(user.id, DUE)).toMatchObject({ billingWaits: false });
       const outcome = await store.accountPurge.purge(user.id, DUE);
       for (const id of outcome!.deleteProfileIds) await store.accountPurge.finishStoragePurge(id);
 
