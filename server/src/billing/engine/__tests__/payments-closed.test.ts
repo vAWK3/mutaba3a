@@ -63,6 +63,34 @@ describe('payments closed: nothing is sold', () => {
   });
 });
 
+describe('whether sales are open is said, always yes or no (BAR-341)', () => {
+  const said = async (h: Awaited<ReturnType<typeof payer>>['h'], uid: string, at: string, accountId: string) => {
+    const read = async (path: string) => (await h.call('GET', path, { uid })).body as never;
+    return [
+      (await read(`${at}/subscription`) as { salesOpen?: boolean }).salesOpen,
+      (await read(`/engine/v1/accounts/${accountId}`) as { salesOpen?: boolean }).salesOpen,
+      (await read(`/engine/v1/people/${uid}/accounts`) as { salesOpen?: boolean }[])[0]!.salesOpen,
+      (await read(`/engine/v1/people/${uid}/payer-requests`) as { salesOpen?: boolean }[])[0]!.salesOpen,
+    ];
+  };
+  it('on the bill, the account and a request to pay, and it is what the server takes', async () => {
+    const { h, uid, at, accountId, buy, close } = await payer();
+    const asker = await h.adapter.seedPerson(), org = await h.adapter.seedOrg(asker.uid);
+    const email = h.people.get(uid)!.email;
+    expect((await h.call('PUT', `/engine/v1/orgs/${org}/payer`, { uid: asker.uid, body: { email, lines: [{ line: 'mtb3a.solo' }] } })).status).toBe(202);
+    expect(await said(h, uid, at, accountId)).toEqual([true, true, true, true]);
+    expect(await buy('mtb3a.solo')).toMatchObject({ status: 200, body: { salesOpen: true } });
+    close();
+    expect(await said(h, uid, at, accountId)).toEqual([false, false, false, false]);
+    expect(await buy('mtb3a.solo')).toMatchObject(NO_PRICE);
+  });
+  it('a missing setting is said as closed', async () => {
+    const { h, orgId } = await payer();
+    const { paymentsOpen: _, ...unset } = h.options;
+    expect(await new BillingEngine(unset).look({ orgIds: [orgId] }, (l) => l.subscription(orgId))).toMatchObject({ salesOpen: false });
+  });
+});
+
 describe('payments closed: the jobs go on without a failure', () => {
   it('the collection job asks no card, fails nothing and logs no error; what is due waits', async () => {
     const { h, buy, close } = await payer();

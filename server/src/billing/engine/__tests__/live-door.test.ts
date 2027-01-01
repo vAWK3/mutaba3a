@@ -72,7 +72,7 @@ describe('the live 0.7.0 door over this engine: everything Makhzan uses', () => 
     await door.putLine(owner.as(), orgId, 'makhzan.pro', {});
     await h.adapter.setCard(a, 'declines');
     await h.adapter.advanceTo('2027-02-05');
-    expect(await door.subscription(orgId)).toMatchObject({ status: 'past_due', readOnlyFrom: '2027-02-18', unpaid: { amountMinor: 14900 } });
+    expect(await door.subscription(orgId)).toMatchObject({ status: 'past_due', readOnlyFrom: '2027-02-06', unpaid: { amountMinor: 14900 } });
     expect(await keys()).not.toEqual([]);
     await h.adapter.setCard(a, 'pays');
     expect((await door.subscription(orgId)).status).toBe('active');

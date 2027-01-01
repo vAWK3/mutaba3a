@@ -47,14 +47,21 @@ export class EngineBusy extends Error {
   constructor() { super('a payment is still being made'); }
 }
 
+/** A business whose days up to today have not passed: nothing is changed or charged for it until they have. */
+export class DaysBehind extends EngineBusy {}
+/** A document whose payment, or refusal, could not be written down: its card isn't asked. */
+export class DocumentStuck extends EngineBusy {}
+/** What may go on while a document is stuck because of another business on it. Not who pays: that waits for the document (BAR-354). */
+const BESIDE_STUCK = new Set<string>(['putLine', 'endLine', 'endPlanned', 'givePlan', 'changeGift', 'markTrialUsed', 'putDiscount', 'dropDiscount', 'putSetupFee', 'dropSetupFee', 'setSoldTo', 'documentIssued', 'handover', 'askPayer', 'deny', 'withdraw']);
+
 /** MUT-2748: only a held payment is settled by hand, and only once. */
 export class NotHeld extends Error {
   constructor() { super('the payment is not held'); }
 }
 
 /** More is owed from small bills than the buyer was shown: nothing was charged, and the price is shown again. */
-export class PriceChanged extends Error {
-  constructor() { super('the price has changed since it was shown'); }
+export class PriceChanged extends EngineError {
+  constructor() { super('PRICE_CHANGED'); }
 }
 
 const PAGE = 24;
@@ -80,7 +87,7 @@ export interface Write {
   /** MUT-2827: what the buyer was shown from earlier small bills. Left out: the caller can't say, and isn't refused. */
   shownCarriedMinor?: number;
 }
-const STEP_OPS = ['createAccount', 'editAccount', 'setManager', 'inviteManager', 'withdrawManagerInvite', 'takeUpManagerInvites', 'giveAccount', 'setPayer', 'askPayer', 'approve', 'deny', 'withdraw', 'stopPaying', 'keepPaying', 'handover', 'putLine', 'endLine', 'endPlanned', 'moveCover', 'undoMove', 'putSetupFee', 'dropSetupFee', 'putDiscount', 'dropDiscount', 'createOrg', 'setSoldTo', 'documentIssued'] as const;
+const STEP_OPS = ['createAccount', 'editAccount', 'setManager', 'inviteManager', 'withdrawManagerInvite', 'takeUpManagerInvites', 'giveAccount', 'setPayer', 'askPayer', 'approve', 'deny', 'withdraw', 'stopPaying', 'keepPaying', 'handover', 'putLine', 'endLine', 'endPlanned', 'moveCover', 'undoMove', 'givePlan', 'changeGift', 'markTrialUsed', 'putSetupFee', 'dropSetupFee', 'putDiscount', 'dropDiscount', 'createOrg', 'setSoldTo', 'documentIssued'] as const;
 /** Steps that sell, or bring a payer or a price. Closed, they are refused as a price that doesn't exist: the live door knows it. */
 const SELLING: ReadonlySet<string> = new Set<(typeof STEP_OPS)[number]>(['createAccount', 'setPayer', 'askPayer', 'keepPaying', 'approve', 'putLine', 'putSetupFee', 'createOrg']);
 /** An organization's own details: they can change who its clients' bills are made out to. */
@@ -133,7 +140,10 @@ export class BillingEngine {
         if (!org.planGrants.some((x) => x.grantRef === grantRef)) given.orgs.push(id);
       }
     }
-    return new Ledger({ state, now, catalog: this.o.catalog, newId: (prefix) => `${prefix}_${randomUUID().replaceAll('-', '')}`, known: new Set(facts.keys()), rules, ...(this.o.jurisdictions ? { jurisdictions: this.o.jurisdictions } : {}) });
+    const ledger = new Ledger({ state, now, catalog: this.o.catalog, newId: (prefix) => `${prefix}_${randomUUID().replaceAll('-', '')}`, known: new Set(facts.keys()), rules, ...(this.o.jurisdictions ? { jurisdictions: this.o.jurisdictions } : {}) });
+    // BAR-341: always yes or no, from the setting that refuses a purchase.
+    ledger.setSales(!this.closed);
+    return ledger;
   }
 
   /** What one call sees. It changes nothing. */
@@ -176,12 +186,23 @@ export class BillingEngine {
   async write(w: Write): Promise<Answer> {
     const hash = hashOf(w.request);
     // Three rounds: finish somebody else's payment, collect what is due, then this one.
+    let again = false;
     for (let round = 0; round < 4; round++) {
       // Each round: an organization's days wait while a payment of its does, and pass before anything else changes there.
       await this.passDays();
       // Whoever pays or whatever is on changes only after this month's document has been tried.
-      if (!this.closed && w.orgId !== undefined && w.op !== 'setQuantity') for (const d of await this.o.store.toCollect(dayOf(this.now()), w.orgId)) if (d.status === 'due') await this.collectDocument(d.id);
-      const r = await this.tryWrite(w, hash);
+      if (!this.closed && w.orgId !== undefined && w.op !== 'setQuantity') for (const d of await this.o.store.toCollect(dayOf(this.now()), w.orgId)) if (d.status === 'due') {
+        await this.collectDocument(d.id).catch((err: unknown) => { if (!(err instanceof DocumentStuck) || !BESIDE_STUCK.has(w.op)) throw err; });
+      }
+      let r;
+      try { r = await this.tryWrite(w, hash); }
+      catch (err) {
+        // Its day may only have been waiting for a payment that is done now, or begun during this call: passed once more before saying no.
+        if (!(err instanceof DaysBehind) || again) throw err;
+        again = true;
+        this.passed = '';
+        continue;
+      }
       if ('answer' in r) return r.answer;
       // Left behind before payments closed: whether its money was taken shows only by asking the card again.
       if (this.closed) throw new EngineBusy();
@@ -211,10 +232,14 @@ export class BillingEngine {
       // Money may have been taken for a held one: nothing more is charged here until the operator has looked.
       if (waiting.some((p) => p.status === 'held')) throw new EngineBusy();
       if (waiting.length) return { finish: waiting };
+      // Its days could not pass: nothing is bought, changed or charged on a day that is over. A count is only kept.
+      if (w.op !== 'setQuantity' && this.behind(before, orgIds)) throw new DaysBehind();
       const state = structuredClone(before);
       const ledger = this.ledger(state, facts, now);
       ledger.free = this.closed;
       const command: StoredCommand = { op: w.op, args: w.args, person: w.person, key: w.key, hash, status: w.status ?? 200, vat: { ...(this.o.rules?.vat ?? RULES.vat) } };
+      // Before anything is done, also for what charges nothing today: the buyer is shown the price again.
+      if (w.shownCarriedMinor !== undefined && ledger.owes(w.accountId ?? (w.op === 'putLine' ? ledger.payingAccountId(w.orgId!, (w.args[1] as { line: string }).line) : undefined)) > w.shownCarriedMinor) throw new PriceChanged();
       const answer = this.run(ledger, command);
       const bill = this.billOf(ledger);
       if (bill) {
@@ -223,7 +248,6 @@ export class BillingEngine {
         // Stripe also prints the customer's details as they are at that moment, and two bills of one account can be for different organizations.
         const others = await tx.waiting({ orgIds: [], accountIds: [bill.accountId] });
         if (others.length) return { finish: others };
-        if (w.shownCarriedMinor !== undefined && bill.carriedMinor > w.shownCarriedMinor) throw new PriceChanged();
         const payment: Payment = { id: `pay_${randomUUID().replaceAll('-', '')}`, kind: 'step', orgIds, documentId: null, command, ...bill, status: 'pending', stripeInvoiceId: null, createdAt: now, finishedAt: null };
         await tx.putPayment(payment);
         return { finish: [payment] };
@@ -415,8 +439,10 @@ export class BillingEngine {
   /** Tries the account's card for one document. */
   private async collectDocument(id: string): Promise<void> {
     if (this.closed) return;
-    const { accountId } = (await this.o.store.read({ documentIds: [id] })).invoices[id] ?? {};
+    const now = this.now(), known = await this.o.store.read({ documentIds: [id] });
+    const { accountId } = known.invoices[id] ?? {};
     if (accountId === undefined) return;
+    const facts = await this.o.facts.of([...new Set(Object.values(known.charges).filter((c) => c.invoiceId === id).map((c) => c.orgId))], now);
     const payment = await this.commit(async (tx) => {
       // One bill of an account at a time (see tryWrite).
       const others = await tx.waiting({ orgIds: [], accountIds: [accountId] });
@@ -426,6 +452,14 @@ export class BillingEngine {
       const doc = state.invoices[id];
       if (!doc || doc.paymentId !== undefined || (doc.status !== 'due' && doc.status !== 'open')) return null;
       const rows = Object.values(state.charges).filter((c) => c.invoiceId === id);
+      // Either answer of the card must be one that can be written down: tried on a copy before any money is taken.
+      for (const paid of [true, false]) {
+        try { this.ledger(structuredClone(before), facts, now).collected(id, paid); }
+        catch (err) {
+          this.o.logger.error({ err, documentId: id, orgIds: [...new Set(rows.map((c) => c.orgId))] }, 'billing engine: a document could not be settled, so its card is not asked');
+          throw new DocumentStuck();
+        }
+      }
       const p: Payment = {
         id: `pay_${randomUUID().replaceAll('-', '')}`, kind: 'document', accountId: doc.accountId, orgIds: [...new Set(rows.map((c) => c.orgId))], documentId: id, command: null, billTo: doc.billTo,
         currency: doc.currency, lines: rows.map(lineOf), taxMinor: doc.taxMinor, totalMinor: doc.totalMinor, carriedMinor: state.accounts[doc.accountId]!.carriedMinor ?? 0, status: 'pending', stripeInvoiceId: null, createdAt: this.now(), finishedAt: null,
@@ -487,6 +521,7 @@ export class BillingEngine {
 
   // ─── The schedule ─────────────────────────────────────────────────────────
 
+  private behind(state: State, orgIds: readonly string[]): boolean { const today = dayOf(this.now()); return orgIds.some((id) => (state.orgs[id]?.day ?? today) < today); }
   /** The day whose work this instance has seen done for everyone. */
   private passed = '';
   /** Every organization's days up to today: the 4th's charges, ends of trials and graces. Asks no card. */
@@ -494,10 +529,20 @@ export class BillingEngine {
     const now = this.now();
     const day = dayOf(now);
     if (this.passed === day) return;
+    const stuck = new Set<string>();
     for (;;) {
-      const ids = await this.o.store.behind(day, BATCH);
+      const ids = (await this.o.store.behind(day, BATCH + stuck.size)).filter((id) => !stuck.has(id));
       if (!ids.length) break;
-      await this.change(ids, now, (l) => l.catchUp(ids));
+      try { await this.change(ids, now, (l) => l.catchUp(ids)); }
+      catch (err) {
+        if (!(err instanceof EngineError)) throw err;
+        // One business that can't pass its days never holds up the rest: each alone, and the one that fails is tried again next time.
+        for (const id of ids) await this.change([id], now, (l) => l.catchUp([id])).catch((e: unknown) => {
+          if (!(e instanceof EngineError)) throw e;
+          stuck.add(id);
+          this.o.logger.error({ err: e, orgId: id }, 'billing engine: a business could not pass its days');
+        });
+      }
     }
     this.passed = day;
   }
@@ -571,7 +616,14 @@ export class BillingEngine {
     for (let after = cursor; ;) {
       const ids = await this.idsAfter(after, BATCH);
       if (!ids.length) return { items };
-      const rows = await this.look({ orgIds: ids }, (l) => l.orgsToday());
+      const list = (some: readonly string[]) => this.look({ orgIds: some }, (l) => l.orgsToday(some));
+      const rows = await list(ids).catch(async (err: unknown) => {
+        if (!(err instanceof EngineError)) throw err;
+        // One that can't be read is left out and logged; the operator still sees the rest.
+        const each = [];
+        for (const id of ids) each.push(...await list([id]).catch((e: unknown) => { if (!(e instanceof EngineError)) throw e; this.o.logger.error({ err: e, orgId: id }, 'billing engine: a business could not be listed'); return []; }));
+        return each;
+      });
       for (const o of rows.filter((r) => ids.includes(r.orgId))) {
         if (items.length === PAGE) return { items, nextCursor: items.at(-1)!.orgId };
         items.push(o);

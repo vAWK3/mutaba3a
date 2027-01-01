@@ -163,6 +163,7 @@ describe('MTB3A’s own gates and an organization’s line', () => {
     expect(await of(trial('2027-01-10'))).toEqual([{ organizationId: 'o1', tier: 'BUSINESS', until: new Date('2027-01-10T22:00:00Z') }]);
     expect(await of(trial('2027-01-09'))).toMatchObject([{ unpaid: true }]);
     // Midnight in Jerusalem after its last day.
+    expect(await of({ lines: [], planGrants: [{ app: 'mtb3a', plan: 'solo', grantRef: 'gift:mtb3a', charged: 0, gift: { reason: 'r', by: 'op', addOns: [] } }] })).toEqual([{ organizationId: 'o1', tier: 'SOLO', until: null, movedFrom: 'gift:mtb3a' }]);
     expect(await of({ lines: [], planGrants: [{ app: 'mtb3a', plan: 'solo', until: '2027-01-05', grantRef: 'g1', charged: 0 }] })).toEqual([{ organizationId: 'o1', tier: 'SOLO', until: new Date('2027-01-05T22:00:00Z'), movedFrom: 'g1' }]);
   });
 });
