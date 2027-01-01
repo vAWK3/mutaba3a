@@ -88,7 +88,9 @@ describe('money for an invoice that is still owed', () => {
     expect(await w.money()).toEqual({ payments: ['500.00'], owed: ['0.00'] });
     expect(await ask()).toMatchObject({ payments: [], onInvoice: [{ paymentId: found.id, amount: '500.00' }] });
     expect((await w.get('/v1/issued-documents')).items).toHaveLength(2);
-    expect((await w.must(w.post(path, { paymentId: found.id, version: found.version + 1 }), 422)).error.details.reason).toBe('INVOICE_NOT_OWED');
+    // The same one again is already there: nothing moves.
+    await w.must(w.post(path, { paymentId: found.id, version: found.version }), 200);
+    expect(await w.money()).toEqual({ payments: ['500.00'], owed: ['0.00'] });
 
     const undo = () => w.h.app.request(`${path}/${found.id}`, { method: 'DELETE', headers: w.on });
     await w.must(undo(), 200);
@@ -96,6 +98,15 @@ describe('money for an invoice that is still owed', () => {
     expect(await ask()).toMatchObject({ payments: [{ id: found.id }], onInvoice: [] });
     await w.must(undo(), 200);
     expect(await w.money()).toEqual({ payments: ['500.00'], owed: ['500.00'] });
+  });
+
+  it('a paid invoice takes no other payment', async () => {
+    const w = await world();
+    const invoice = await w.must(w.issue('TAX_INVOICE', '500.00'), 201);
+    await w.must(w.issue('RECEIPT', '500.00', { appliesToDocumentId: invoice.id }), 201);
+    const other = await w.received('500.00');
+    const put = w.post(`/v1/issued-documents/${invoice.id}/recorded-payment`, { paymentId: other.id, version: other.version });
+    expect((await w.must(put, 422)).error.details.reason).toBe('INVOICE_NOT_OWED');
   });
 
   it('the payment just recorded is asked about however many newer ones can’t be this invoice’s', async () => {

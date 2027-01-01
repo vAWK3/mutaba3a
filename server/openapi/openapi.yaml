@@ -25872,6 +25872,20 @@ components:
       required:
         - allocationNumber
       additionalProperties: false
+    IssueRequestOutcome:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - ISSUED
+            - RUNNING
+            - NONE
+        document:
+          $ref: "#/components/schemas/IssuedDocument"
+      required:
+        - status
+        - document
     IssuedDocumentEvents:
       type: object
       properties:
@@ -84038,6 +84052,61 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/requests/{idempotencyKey}:
+    get:
+      tags:
+        - Issuing
+      summary: What became of an issue whose answer was lost (MUT-2829)
+      description: "ISSUED carries the document. RUNNING: the request is still being worked on; ask again. NONE: it issued nothing. Found by the Idempotency-Key it was sent with, even when the server failed after the document was written. Since 1.692.0-mut2829."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+          required: true
+          name: idempotencyKey
+          in: path
+      responses:
+        "200":
+          description: What became of it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueRequestOutcome"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
           content:
             application/json:
               schema:

@@ -62,6 +62,7 @@ describe('an issue whose answer was lost (MUT-2829)', () => {
     await w.must(w.issue(w.body('TAX_INVOICE', { documentDate: '2026-10-01' }), refused), 422);
     for (const key of [refused, never]) expect(await w.must(w.outcome(key), 200)).toEqual({ status: 'NONE', document: null });
     const stranger = await person(w.h);
+    await w.h.app.request(`/admin/v1/users/${stranger.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN });
     const other = stranger.on(await businessOf(w.h, stranger, 'Another'));
     expect(await w.must(w.outcome(lost, other), 200)).toEqual({ status: 'NONE', document: null });
   });
