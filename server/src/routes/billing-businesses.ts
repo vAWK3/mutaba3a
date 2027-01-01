@@ -67,7 +67,7 @@ const BusinessBillSchema = z
   .openapi('BusinessBill');
 const BusinessBillsSchema = z.object({ items: z.array(BusinessBillSchema) }).openapi('BusinessBills');
 const PackPreviewSchema = z
-  .object({ chargedOn: z.string(), ...Money, next: z.object({ on: z.string(), totalMinor: z.number().int() }) })
+  .object({ chargedOn: z.string(), ...Money, /** MUT-2827: in the first charge above zero, from earlier bills too small to charge. */ carriedMinor: z.number().int().optional(), next: z.object({ on: z.string(), totalMinor: z.number().int() }) })
   .openapi('BusinessPackPreview');
 const PackRequestSchema = z.object({ quantity: z.number().int().min(1).max(100).optional() }).strict().openapi('BusinessPackRequest');
 const Params = z.object({ profileId: z.string().uuid(), pack: z.enum(PACKS) });
@@ -184,7 +184,9 @@ export function billingBusinessesRoutes(store: LedgerStore, options: { engine: B
       const business = await own(user.id, profileId);
       const { quantity } = c.req.valid('json');
       const p = await viaEngine(() => engine.offer({ orgIds: [business.id] }, (l: Ledger) => l.preview(business.id, { line: lineOfPack(pack), ...(quantity ? { quantity } : {}) })));
-      return c.json({ chargedOn: p.chargedOn, amountMinor: p.amountMinor, totalMinor: p.totalMinor ?? p.amountMinor, currency: p.currency, next: { on: p.nextFull.on, totalMinor: p.nextFull.totalMinor ?? p.nextFull.amountMinor } }, 200);
+      const now = p.totalMinor ?? p.amountMinor, next = p.nextFull.totalMinor ?? p.nextFull.amountMinor, carried = p.carriedMinor ?? 0;
+      // What the card is asked for, each time.
+      return c.json({ chargedOn: p.chargedOn, amountMinor: p.amountMinor, totalMinor: now > 0 ? now + carried : 0, currency: p.currency, ...(carried > 0 ? { carriedMinor: carried } : {}), next: { on: p.nextFull.on, totalMinor: now > 0 ? next : next + carried } }, 200);
     },
   );
 

@@ -131,8 +131,14 @@ export type OwnDocument = Omit<Invoice, 'status'> & {
   /** Open: try the card again, from this day. */
   tryOn?: Day;
   stripeInvoiceId?: string;
+  /** MUT-2827: charged with it, from earlier bills too small to charge. Not in its total: each of those is its own bill. */
+  carriedMinor?: number;
 };
-export interface Account extends BillingAccount { stripeCustomerId: string | null }
+/** `carriedMinor` (MUT-2827): owed from bills too small to charge, and added to the next charge. */
+export interface Account extends BillingAccount { stripeCustomerId: string | null; carriedMinor?: number }
+/** On what is charged next: this much is added to it. The engine's contract doesn't have it yet; whoever doesn't know it drops it. */
+export interface Carried { carriedMinor?: number }
+const carriedOn = (account: Account | undefined): Carried => (account?.carriedMinor ? { carriedMinor: account.carriedMinor } : {});
 export type OwnInvite = ManagerInvite & { accountId: string };
 export interface State {
   accounts: Record<string, Account>;
@@ -512,7 +518,7 @@ export class Ledger {
     return a;
   }
   private view(a: Account, uid: string): AccountView {
-    const { stripeCustomerId: _, ...account } = a;
+    const { stripeCustomerId: _, carriedMinor: _carried, ...account } = a;
     const today = this.today();
     const open = Object.values(this.s.charges).filter((c) => c.accountId === a.id && c.status === 'open');
     const paysFor = Object.entries(this.s.orgs).flatMap(([orgId, o]) =>
@@ -525,7 +531,7 @@ export class Ledger {
     const since = open.flatMap((c) => this.s.orgs[c.orgId]?.pastDue?.since ?? []).sort()[0];
     const role = this.roleOn(a, uid)!;
     const invites = Object.values(this.s.invites).filter((i) => i.accountId === a.id && this.waits(i)).map(({ id, email, expiresOn }) => ({ id, email, expiresOn }));
-    return { ...account, role, ...(role === 'owner' ? { invites } : {}), paysFor, ...(open.length && since ? { unpaid: { currency: open[0]!.currency, since, ...sumOf(open) } } : {}) };
+    return { ...account, role, ...(role === 'owner' ? { invites } : {}), paysFor, ...(open.length && since ? { unpaid: { currency: open[0]!.currency, since, ...sumOf(open), ...carriedOn(a) } } : {}) };
   }
 
   accounts(uid: string): AccountView[] { return this.read(() => Object.values(this.s.accounts).filter((a) => this.roleOn(a, uid)).map((a) => this.view(a, uid))); }
@@ -691,7 +697,7 @@ export class Ledger {
         const had = new Set(Object.entries(this.s.charges).filter(([, c]) => c.status === 'paid' && c.accountId === a.id).map(([k]) => k));
         const change = this.changePayer(orgId, uid, b.accountId, b.group);
         const made = Object.entries(this.s.charges).filter(([k, c]) => c.orgId === orgId && c.accountId === a.id && c.status === 'paid' && !had.has(k)).map(([, c]) => c);
-        return { effectiveFrom: change.effectiveFrom, lines: change.lines ?? [], ...(made.length ? { now: { currency: a.currency, ...sumOf(made) } } : {}) };
+        return { effectiveFrom: change.effectiveFrom, lines: change.lines ?? [], ...(made.length ? { now: { currency: a.currency, ...sumOf(made), ...(sumOf(made).totalMinor > 0 ? carriedOn(a) : {}) } } : {}) };
       } finally {
         this.s = before;
       }
@@ -738,7 +744,7 @@ export class Ledger {
       const had = new Set(Object.entries(this.s.charges).filter(([, c]) => c.status === 'paid').map(([k]) => k));
       this.accept(uid, r, accountId);
       const made = Object.entries(this.s.charges).filter(([k, c]) => c.orgId === r.orgId && c.accountId === accountId && !had.has(k)).map(([, c]) => c);
-      return sumOf(made);
+      return { ...sumOf(made), ...(sumOf(made).totalMinor > 0 ? carriedOn(a) : {}) };
     } catch (e) {
       if (e instanceof EngineError) return null;
       throw e;
@@ -1041,7 +1047,7 @@ export class Ledger {
   }
 
   /** `currency`: read only when nobody pays. The answer is then the price in it, before VAT, with no VAT and no total: nobody's country is known. */
-  preview(orgId: string, w: WantedLine, currency?: string): LinePreview {
+  preview(orgId: string, w: WantedLine, currency?: string): LinePreview & Carried {
     return this.read(() => {
       const today = this.today();
       const before = structuredClone(this.s);
@@ -1064,17 +1070,17 @@ export class Ledger {
         const price = this.price(org, line, account.currency, line.since);
         const money = (amountMinor: number) => (nobody ? { amountMinor } : withTotal(amountMinor, this.taxOf(amountMinor, account)));
         const made = Object.entries(this.s.charges).find(([k]) => !had.has(k))?.[1], minimum = this.row(line, account.currency).minimumMinor;
-        if (line.kind === 'per_unit') return { currency: account.currency, chargedOn: this.chargeDayOf(addMonths(monthOf(line.since), 1)), ...money(0), nextFull: { on: this.chargeDayOf(addMonths(monthOf(line.since), 1)), ...money(price) }, ...(minimum !== undefined ? { minimum: money(minimum) } : {}) };
+        if (line.kind === 'per_unit') return { ...carriedOn(account), currency: account.currency, chargedOn: this.chargeDayOf(addMonths(monthOf(line.since), 1)), ...money(0), nextFull: { on: this.chargeDayOf(addMonths(monthOf(line.since), 1)), ...money(price) }, ...(minimum !== undefined ? { minimum: money(minimum) } : {}) };
         if (c.pack) {
           const ahead = (line.tranches ?? []).map((t) => t.to).sort()[0] ?? periodOf(line.since).to;
           const count = line.lower?.quantity ?? line.quantity ?? 1;
-          return { currency: account.currency, chargedOn: made ? today : line.since, ...money(made?.amountMinor ?? 0), nextFull: { on: this.chargeDayOf(addMonths(monthOf(ahead), 1)), ...money(price * count) } };
+          return { ...carriedOn(account), currency: account.currency, chargedOn: made ? today : line.since, ...money(made?.amountMinor ?? 0), nextFull: { on: this.chargeDayOf(addMonths(monthOf(ahead), 1)), ...money(price * count) } };
         }
         const starts = line.trialEndsOn ? addDays(line.trialEndsOn, 1) : line.since;
         const covered = line.paid ?? this.coverage(line, starts).period;
         const later = this.later(org, line, account.currency, starts);
         const first = made?.amountMinor ?? (line.paid ? 0 : Math.round(price * this.coverage(line, starts).share));
-        return { currency: account.currency, chargedOn: made ? today : starts > today && line.trialEndsOn === undefined ? this.chargeDayOf(monthOf(starts)) : starts, ...money(first), nextFull: { on: this.chargeDayOf(addMonths(monthOf(covered.to), 1)), ...money(this.price(org, line, account.currency, addDays(covered.to, 1))) },
+        return { ...carriedOn(account), currency: account.currency, chargedOn: made ? today : starts > today && line.trialEndsOn === undefined ? this.chargeDayOf(monthOf(starts)) : starts, ...money(first), nextFull: { on: this.chargeDayOf(addMonths(monthOf(covered.to), 1)), ...money(this.price(org, line, account.currency, addDays(covered.to, 1))) },
           ...(later ? { later: { on: later.on, ...money(later.amountMinor) } } : {}) };
       } finally {
         this.s = before;
@@ -1312,7 +1318,7 @@ export class Ledger {
       ...(next ? { nextPayer: { ...named(next), from: next.from, lines: this.startsLater(org, next.from) } } : {}),
       ...(org.handover && !next ? { graceEndsOn: org.handover.graceEndsOn } : {}),
       ...(org.pastDue ? { readOnlyFrom: org.pastDue.readOnlyFrom } : org.lapses && !lines.length ? { readOnlyFrom: org.lapses } : {}),
-      ...(open.length && org.pastDue ? { unpaid: { currency: open[0]!.currency, since: org.pastDue.since, ...sumOf(open) } } : {}),
+      ...(open.length && org.pastDue ? { unpaid: { currency: open[0]!.currency, since: org.pastDue.since, ...sumOf(open), ...carriedOn(this.s.accounts[open[0]!.accountId ?? '']) } } : {}),
       ...(org.discount && today <= org.discount.until ? { discount: org.discount } : {}),
       lines, covered: this.coveredOf(orgId, org, today, currency),
       ...(nextCharge ? { nextCharge } : {}), ...(setupFees.length ? { setupFees } : {}), ...(request ? { request: { id: request.id, expiresAt: request.expiresAt, lines: request.lines } } : {}),
@@ -1355,7 +1361,7 @@ export class Ledger {
     const amounts = same.flatMap((d) => (d.fee ? [d.fee.amountMinor] : d.line && d.from ? [Math.round(this.price(org, d.line, currency, d.from) * d.amount)] : []));
     const left = amounts.map((a) => this.less(org, a, on)), off = sum(left.map((x) => x.discount?.amountMinor ?? 0));
     return {
-      on, currency, ...withTotal(sum(left.map((x) => x.amountMinor)), sum(left.map((x) => this.taxOf(x.amountMinor, account)))), countedLines: same.some((d) => d.counted),
+      on, currency, ...withTotal(sum(left.map((x) => x.amountMinor)), sum(left.map((x) => this.taxOf(x.amountMinor, account)))), countedLines: same.some((d) => d.counted), ...carriedOn(account),
       ...(off > 0 && org.discount ? { discount: { percent: org.discount.percent, amountMinor: off } } : {}),
     };
   }
