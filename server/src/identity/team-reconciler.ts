@@ -20,7 +20,7 @@ export interface TeamSnapshot {
   userIds: ReadonlySet<string>;
   /** MUT-2722: the names of the businesses, only with TEAM_NAMES. Never a personal profile's. */
   names?: ReadonlyMap<string, string>;
-  /** MUT-2862: names by language and the current logo, by business; only with TEAM_NAMES. */
+  /** MUT-2862: names by language and the current logo, by business; only with TEAM_BRAND. */
   brands?: ReadonlyMap<string, BrandSnapshot>;
   /** When each membership began, keyed `${organizationId}:${userId}`. */
   memberSince: ReadonlyMap<string, Date>;
@@ -75,7 +75,7 @@ export interface TeamReconciler {
 
 export function createTeamReconciler(deps: {
   load: () => Promise<TeamSnapshot>;
-  client: Pick<TeamClient, 'state' | 'seed' | 'mirrorMember' | 'changeOwner' | 'rename' | 'setNames' | 'setLogo'>;
+  client: Pick<TeamClient, 'state' | 'seed' | 'mirrorMember' | 'changeOwner' | 'rename' | 'setNames' | 'setLogo' | 'removeLogo'>;
   teams: Pick<BusinessTeamRepository, 'record'>;
   now: () => Date;
   /** MUT-2862: reads one stored logo's file, only when it has to be sent. */

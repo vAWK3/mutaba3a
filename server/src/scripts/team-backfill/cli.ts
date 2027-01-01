@@ -18,7 +18,7 @@ import { reconcileAll } from './reconcile.js';
  *   ... run team:backfill -- --reconcile            diff against the Team service (dry run: counts, and the opaque ids of rows left alone)
  *   ... run team:backfill -- --reconcile --apply    bring the copy to MTB3A (the MIRROR; also the drift check before a flip)
  *
- * TEAM_NAMES=true sends the businesses' names too (MUT-2722), as the job does with that setting. No name is ever printed.
+ * TEAM_NAMES=true sends the businesses' names too (MUT-2722), and TEAM_BRAND=true, with --reconcile, their names per language and logos (MUT-2862), as the job does with those settings. No name is ever printed.
  *
  * Starts every seeded business in MIRROR (ADR-711 d3): MTB3A stays authoritative and the access path is unchanged.
  */
@@ -30,7 +30,7 @@ async function main(): Promise<void> {
   try {
     const snapshot = await db.$transaction(async (tx) => {
       await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY');
-      return readTeamSnapshot({ rows: (sql) => tx.$queryRawUnsafe<Array<Record<string, unknown>>>(sql) }, { names: process.env.TEAM_NAMES === 'true' });
+      return readTeamSnapshot({ rows: (sql) => tx.$queryRawUnsafe<Array<Record<string, unknown>>>(sql) }, { names: process.env.TEAM_NAMES === 'true', brand: process.env.TEAM_BRAND === 'true' });
     });
     const plan = planBackfill(snapshot.census, snapshot.uids, new Date(), snapshot.names);
     const reconcile = (client: TeamClient, dryRun: boolean) =>

@@ -46,12 +46,23 @@ describe('readTeamSnapshot', () => {
       if (sql.includes('"issuer_logos"')) return [{ organizationId: 'b1', id: 'l1', sha256: 'abc' }];
       return [];
     };
-    const snap = await readTeamSnapshot({ rows: async (sql) => { sent.push(sql); return rows(sql); } }, { names: true });
+    const snap = await readTeamSnapshot({ rows: async (sql) => { sent.push(sql); return rows(sql); } }, { brand: true });
     // A firm still on its imported pack: the pack names a language the profile doesn't.
     expect(snap.brands).toEqual(new Map([['b1', { names: { en: 'Zaytoun', ar: 'زيتون' }, logo: { id: 'l1', sha256: 'abc' } }]]));
     const read = sent.filter((q) => /brand_locales|issuer_logos/.test(q));
     expect(read).toHaveLength(3);
     for (const q of read) expect(q).toContain(`"personalOwnerUserId" IS NULL`);
     expect(read.join()).not.toContain('"bytes"');
+  });
+
+  it('TEAM_NAMES alone reads no language names or logo, and TEAM_BRAND alone no single name (MUT-2862)', async () => {
+    const reader = (sent: string[]) => ({ rows: async (sql: string) => { sent.push(sql); return []; } });
+    const names: string[] = [], brand: string[] = [];
+    expect((await readTeamSnapshot(reader(names), { names: true })).brands).toBeUndefined();
+    expect(names.some((q) => /brand_locales|issuer_logos/.test(q))).toBe(false);
+    const snap = await readTeamSnapshot(reader(brand), { brand: true });
+    // Read and found empty: a business with nothing left is still compared.
+    expect(snap.brands).toEqual(new Map());
+    expect(snap.names).toBeUndefined();
   });
 });

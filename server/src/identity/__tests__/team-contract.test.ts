@@ -25,7 +25,7 @@ describe('vendored Team contract (BAR-66)', () => {
 
   it('refuses to vendor an older contract', () => {
     const older = 'openapi: 3.1.0\ninfo:\n  version: 0.3.0\n';
-    expect(() => vendorText(older, vectors, 'abc', 'main', vendored)).toThrow(/0.32.0 is already vendored/);
+    expect(() => vendorText(older, vectors, 'abc', 'main', vendored)).toThrow(/0.33.0 is already vendored/);
     expect(vendorText(readVendored(vendored).body, vectors, 'abc', 'main', vendored)).toBe(stamp(readVendored(vendored).body, vectors, 'abc', 'main'));
     expect(compareVersions('0.10.0', '0.4.0')).toBeGreaterThan(0);
   });

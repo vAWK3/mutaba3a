@@ -124,6 +124,32 @@ run "names_without_the_reconciler_are_refused" {
   expect_failures = [google_cloud_run_v2_service.api]
 }
 
+run "brand_with_the_reconciler" {
+  command = apply
+
+  variables {
+    team_brand              = true
+    team_reconciler_enabled = true
+    team_service_url        = "https://team.example"
+    team_service_secret     = "team-service-secret"
+  }
+
+  assert {
+    condition     = length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if e.name == "TEAM_BRAND" && e.value == "true"]) == 1
+    error_message = "team_brand sets TEAM_BRAND, once."
+  }
+}
+
+run "brand_without_the_reconciler_is_refused" {
+  command = plan
+
+  variables {
+    team_brand = true
+  }
+
+  expect_failures = [google_cloud_run_v2_service.api]
+}
+
 run "access_without_the_reconciler_is_refused" {
   command = plan
 

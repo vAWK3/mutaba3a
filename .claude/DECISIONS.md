@@ -14591,9 +14591,10 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 
 ## ADR-842: the team job also sends a business's names by language and its logo (MUT-2862, BAR-363; amends ADR-711 d9), 2027-01-02
 
-The business's name is no longer the only detail MTB3A writes to a TEAM business. Behind `TEAM_NAMES`:
+The business's name is no longer the only detail MTB3A writes to a TEAM business. Behind its own `TEAM_BRAND`, off by default: `TEAM_NAMES` was already on in production, and turning this on is Basel's step.
 
 1. **What.** The name in each language: the profile's, and a kept brand pack's where the profile has none (MUT-1740). The current logo, which a firm on its pack keeps in the same slot.
 2. **Only what differs** from what MTB3A itself last sent, which the Team state answers as `details`. The logo's file is read only when its hash differs.
-3. **A refused logo** is logged by business id and not sent again by that server instance until the logo changes. Kept in memory, not in the database: Team's limits are MTB3A's own (PNG or JPEG, 256 KB), so a refusal is not expected.
-4. **A removed logo** stays in Team: MTB3A has no way to remove one, and the service none to take it back.
+3. **A refused logo** is logged by business id and not sent again by that server instance until the logo changes. Kept in memory, not in the database: Team has MTB3A's own limits (PNG or JPEG, 256 KB) but decodes the whole file, so a refusal is rare, not impossible.
+4. **A removed logo, or the last name cleared, is sent too** (Team 0.33.0): a business with nothing left is still compared.
+5. **Members first.** A business's names and logo go after its people, so a slow upload delays no removal.

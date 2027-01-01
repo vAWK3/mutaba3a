@@ -5,7 +5,7 @@
  * The types below are written by hand and checked against the vendored YAML by `__tests__/team-contract.test.ts`.
  */
 /** The vendored contract this client is written against (`npm run team:check`). */
-export const TEAM_CONTRACT_VERSION = '0.32.0';
+export const TEAM_CONTRACT_VERSION = '0.33.0';
 
 export type TeamRole = 'ADMIN' | 'MEMBER';
 export type TeamMemberStatus = 'INVITED' | 'ACTIVE' | 'REMOVED';
@@ -107,6 +107,11 @@ export class TeamClient {
   /** 0.32.0: the business's logo, a PNG or a JPEG of at most 256 KB. 400 LOGO_TYPE, 413 LOGO_TOO_LARGE. */
   async setLogo(orgId: string, bytes: Uint8Array, contentType: string): Promise<void> {
     await this.call('PUT', `/v1/orgs/${encodeURIComponent(orgId)}/logo`, new Blob([bytes], { type: contentType }));
+  }
+
+  /** 0.33.0: takes away the logo MTB3A sent. */
+  async removeLogo(orgId: string): Promise<void> {
+    await this.call('DELETE', `/v1/orgs/${encodeURIComponent(orgId)}/logo`);
   }
 
   mirrorMember(orgId: string, id: string, role: TeamRole, status: TeamMemberStatus): Promise<{ changed: boolean }> {

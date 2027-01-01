@@ -35,7 +35,8 @@ import { teamName, type TeamPlan } from './plan.js';
  *
  * NAMES BY LANGUAGE AND THE LOGO (MUT-2862), when the snapshot carries them: compared with what MTB3A itself last sent
  * (the state's `details`), so an unchanged business sends nothing and the logo's file is read only when its SHA-256 differs.
- * A seeded business gets them in the same run. A logo the service refuses is not sent again by this process until it
+ * A business with nothing left in the snapshot is still compared: a cleared name and a removed logo are sent too. Members go
+ * first. A seeded business gets them in the same run. A logo the service refuses is not sent again by this process until it
  * changes. Neither is drift, and neither holds back anyone's membership.
  *
  * Every other row is left as it is. It is reported `unsure` when it could have been MTB3A's: the uid of a linked MTB3A
@@ -156,7 +157,7 @@ export interface ReconcileOptions {
   records: { teams: Pick<BusinessTeamRepository, 'record'>; now: () => Date };
   /** BAR-78: sees each business's diff before it is applied (the job dates the oldest unmirrored change from it). */
   onOps?: (orgId: string, ops: readonly MirrorOp[], actual: TeamState | null) => void;
-  /** MUT-2862: absent while TEAM_NAMES is off. */
+  /** MUT-2862: absent while TEAM_BRAND is off. */
   details?: DetailsSource;
 }
 
@@ -170,21 +171,22 @@ const ownerRefused = (e: unknown): e is TeamClientError =>
 const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size === b.size && [...a].every((id) => b.has(id));
 
 /** Reads each business's copy, diffs, and (unless `dryRun`) applies. Never throws on one business: it is reported. */
-export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | 'mirrorMember' | 'changeOwner' | 'rename' | 'setNames' | 'setLogo'>, plans: readonly TeamPlan[], options: ReconcileOptions): Promise<ReconcileReport> {
+export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | 'mirrorMember' | 'changeOwner' | 'rename' | 'setNames' | 'setLogo' | 'removeLogo'>, plans: readonly TeamPlan[], options: ReconcileOptions): Promise<ReconcileReport> {
   const { dryRun, known, records, onOps, details } = options;
   const report: ReconcileReport = { businesses: plans.length, inSync: 0, seeded: 0, changed: 0, skipped: [], operations: 0, ownerMoved: [], ownerStuck: [], renamed: [], nameStuck: [], detailed: [], detailStuck: [], kept: [], unsure: [] };
 
   /** `sent`: what the service holds from MTB3A. Never throws. */
   const sendDetails = async (orgId: string, sent: SentDetails | undefined): Promise<void> => {
-    const brand = details?.brands.get(orgId);
-    if (!details || !brand) return;
+    if (!details) return;
+    const brand = details.brands.get(orgId) ?? { names: {} };
     const names = namesAsSent(brand.names);
     const namesDiffer = LANGUAGES.some((l) => names[l] !== sent?.names?.[l]);
     const logo = brand.logo && brand.logo.sha256 !== sent?.logo?.ref ? brand.logo : null;
     const key = logo ? `${orgId}:${logo.sha256}` : '';
     const refused = logo !== null && details.refused.has(key);
+    const removed = !brand.logo && Boolean(sent?.logo);
     if (refused) report.detailStuck.push({ orgId, because: 'LOGO_REFUSED' });
-    if (!namesDiffer && (!logo || refused)) return;
+    if (!namesDiffer && !removed && (!logo || refused)) return;
     try {
       if (!dryRun) {
         if (namesDiffer) await client.setNames(orgId, names);
@@ -192,6 +194,7 @@ export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | '
           const file = await details.logo(orgId, logo.id);
           if (file) await client.setLogo(orgId, file.bytes, file.contentType);
         }
+        if (removed) await client.removeLogo(orgId);
       }
       report.detailed.push(orgId);
     } catch (e) {
@@ -214,6 +217,8 @@ export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | '
       await records.teams.record({ organizationId: orgId, source, mirroredMemberIds: [...ids].sort(), at: records.now() });
       last = { source, ids: new Set(ids) };
     };
+    /** Set once the business is in the team; `sent` is what the service holds from MTB3A. */
+    let inTeam: { sent: SentDetails | undefined } | null = null;
     try {
       let actual: TeamState | null = await client.state(orgId);
       const mirrored = new Set(before?.mirroredMemberIds);
@@ -268,7 +273,7 @@ export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | '
           report.nameStuck.push({ orgId, because: e instanceof TeamClientError ? e.code : 'NO_ANSWER' });
         }
       }
-      if (actual) await sendDetails(orgId, actual.details);
+      if (actual) inTeam = { sent: actual.details };
       const diff = planReconcile(desired, actual, { mirrored, userIds: known.userIds, linkedUids: known.linkedUids });
       if (diff.kind === 'skip') {
         report.skipped.push({ orgId, reason: diff.reason });
@@ -289,7 +294,7 @@ export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | '
       report.operations += diff.ops.length;
       if (diff.ops[0]!.op === 'seed') report.seeded += 1; else if (!move) report.changed += 1;
       if (dryRun) {
-        if (!actual) await sendDetails(orgId, undefined);
+        if (!actual) inTeam = { sent: undefined };
         continue;
       }
       // Recorded before it is sent, so a run that stops half way still knows its own rows; narrowed once all of it landed,
@@ -300,9 +305,12 @@ export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | '
         else if (o.op === 'mirror') await client.mirrorMember(o.orgId, o.id, o.role, o.status);
       }
       await record('MIRROR', wanted);
-      if (diff.ops[0]!.op === 'seed') await sendDetails(orgId, undefined);
+      if (diff.ops[0]!.op === 'seed') inTeam = { sent: undefined };
     } catch (e) {
       report.skipped.push({ orgId, reason: e instanceof Error ? e.message : 'ERROR' });
+    } finally {
+      // After the members, however the business's turn ended; it never throws.
+      if (inTeam) await sendDetails(orgId, inTeam.sent);
     }
   }
   return report;

@@ -33,7 +33,7 @@ export const TeamReconcileSchema = z
     ownerLinked: z.number().int().openapi({ description: 'Of ownerChanged: the same owner, who linked their Barmajiyat account after the last copy.' }),
     renamed: z.number().int().openapi({ description: 'Businesses whose name was sent to the team; in a dry run, would be. Not part of drift. 0 while TEAM_NAMES is off. Since 1.645.0-mut2722.' }),
     nameStuck: z.number().int().openapi({ description: 'Businesses whose name could not be sent: the team has another owner id, or the Team service failed for them. Since 1.645.0-mut2722.' }),
-    detailsSent: z.number().int().openapi({ description: 'Businesses whose names by language or logo were sent to the team; in a dry run, would be. Not part of drift. 0 while TEAM_NAMES is off. Since 1.702.0-mut2862.' }),
+    detailsSent: z.number().int().openapi({ description: 'Businesses whose names by language or logo were sent to the team; in a dry run, would be. Not part of drift. 0 while TEAM_BRAND is off. Since 1.702.0-mut2862.' }),
     detailsStuck: z.number().int().openapi({ description: 'Businesses whose names by language or logo could not be sent: the Team service failed or refused them. Since 1.702.0-mut2862.' }),
   })
   .openapi('TeamReconcile');

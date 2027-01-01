@@ -175,6 +175,7 @@ email_first_sign_in = false
 # team_service_url        = "https://team.example.com"
 # team_service_secret     = "mutaba3a-api-team-service-secret"
 # team_reconciler_enabled = true    # BAR-78: the 5-minute mirror job
+# team_brand              = false   # MUT-2862: names per language and logos go to the Team service (needs the job, and Team 0.33.0 live)
 # team_names              = false   # MUT-2722: business names go to the Team service (needs the job, and Team 0.21.0 live)
 # team_confirm            = false   # BAR-85: team changes and invitations (needs identity_return_url)
 # identity_return_url     = "https://app.example.com/identity/return"

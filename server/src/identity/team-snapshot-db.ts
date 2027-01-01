@@ -15,7 +15,7 @@ const MEMBERSHIPS_SINCE = `SELECT m."userId", m."organizationId", m."role"::text
 const TEAMS = `SELECT "organizationId", "source", "mirroredMemberIds" FROM "business_teams"`;
 const OF_A_BUSINESS = `"profileType"::text = 'BUSINESS' OR ("profileType" IS NULL AND "personalOwnerUserId" IS NULL)`;
 const NAMES = `SELECT "id", "name" FROM "organizations" WHERE ${OF_A_BUSINESS}`;
-// MUT-2862: the profile's names per language, a kept brand pack's where it has none (MUT-1740), and the current logo
+// MUT-2862 (TEAM_BRAND): the profile's names per language, a kept brand pack's where it has none (MUT-1740), and the current logo
 // (its id and hash; never the file). A firm on its pack keeps its logo in the same slot.
 const BUSINESSES = `SELECT "id" FROM "organizations" WHERE ${OF_A_BUSINESS}`;
 const BRAND_NAMES = `SELECT "organizationId", "locale", "firmName" FROM "business_brand_locales" WHERE "organizationId" IN (${BUSINESSES})`;
@@ -38,11 +38,11 @@ async function readBrands(db: Reader): Promise<Map<string, BrandSnapshot>> {
 const USERS = `SELECT "id" FROM "users"`;
 const LINKS = `SELECT "userId", "uid" FROM "barmajiyat_identities"`;
 
-export async function readTeamSnapshot(reader: Reader, options: { names?: boolean } = {}): Promise<TeamSnapshot> {
+export async function readTeamSnapshot(reader: Reader, options: { names?: boolean; brand?: boolean } = {}): Promise<TeamSnapshot> {
   const db = guarded(reader);
   const [orgs, memberships, invitations, links, teams, users] = await Promise.all([db.rows(QUERIES.orgs), db.rows(MEMBERSHIPS_SINCE), db.rows(QUERIES.invitations), db.rows(LINKS), db.rows(TEAMS), db.rows(USERS)]);
   const names = options.names ? await db.rows(NAMES) : null;
-  const brands = options.names ? await readBrands(db) : null;
+  const brands = options.brand ? await readBrands(db) : null;
   return {
     ...(names ? { names: new Map(names.map((r) => [str(r.id), str(r.name)])) } : {}),
     ...(brands ? { brands } : {}),
@@ -62,7 +62,7 @@ export async function readTeamSnapshot(reader: Reader, options: { names?: boolea
 }
 
 /** One small client of its own, created on the first run (the API's store keeps its own pool). */
-export function prismaTeamSnapshotLoader(databaseUrl: string, options: { names?: boolean } = {}): () => Promise<TeamSnapshot> {
+export function prismaTeamSnapshotLoader(databaseUrl: string, options: { names?: boolean; brand?: boolean } = {}): () => Promise<TeamSnapshot> {
   let db: PrismaClient | null = null;
   return async () => {
     db ??= new PrismaClient({ datasources: { db: { url: databaseUrl } } });

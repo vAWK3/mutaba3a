@@ -44,6 +44,11 @@ function fakeTeam(initial: Record<string, Copy> = {}, failFor?: string) {
       const copy = copies.get(orgId)!;
       copies.set(orgId, { ...copy, details: { ...copy.details, logo: { ref: createHash('sha256').update(bytes).digest('hex') } } });
     },
+    removeLogo: async (orgId: string) => {
+      calls.push(`logo-removed ${orgId}`);
+      const copy = copies.get(orgId)!;
+      copies.set(orgId, { ...copy, details: copy.details?.names ? { names: copy.details.names } : {} });
+    },
     rename: async (orgId: string, ownerId: string, name: string) => {
       calls.push(`rename ${orgId} ${name}`);
       const copy = copies.get(orgId);
@@ -165,7 +170,25 @@ describe('names by language and logo (MUT-2862)', () => {
     expect(sent(team).at(-1)).toBe('names b1 {}');
   });
 
-  it('a dry run counts and sends nothing; with TEAM_NAMES off nothing is compared', async () => {
+  it('the last name cleared and the logo removed reach the team once, though nothing is left to read', async () => {
+    const team = fakeTeam(two());
+    await job(team, brands({ names: { en: 'Zaytoun' }, logo: { id: 'l1', sha256: sha } })).run(false);
+    // Nothing left for b1: the snapshot has no row for it at all.
+    const gone = snapshot({ brands: new Map() });
+    expect(await job(team, gone).run(false)).toMatchObject({ detailsSent: 1, detailsStuck: 0 });
+    expect(sent(team).slice(-2)).toEqual(['names b1 {}', 'logo-removed b1']);
+    expect(await job(team, gone).run(false)).toMatchObject({ detailsSent: 0 });
+    expect(sent(team)).toHaveLength(4);
+  });
+
+  it('members go first, so a slow or failing logo delays nobody’s removal', async () => {
+    const team = fakeTeam({ ...two(), b1: { ownerId: 'uid-1', source: 'MIRROR', members: [owner, u2, { id: 'ghost', role: 'MEMBER', status: 'ACTIVE' }] } });
+    await job(team, brands({ names: { en: 'Z' }, logo: { id: 'l1', sha256: sha } })).run(false);
+    const calls = team.calls.filter((c) => c.includes('b1') && !c.startsWith('state'));
+    expect(calls).toEqual(['mirror b1 ghost', 'names b1 {"en":"Z"}', 'logo b1 image/png']);
+  });
+
+  it('a dry run counts and sends nothing; with TEAM_BRAND off nothing is compared', async () => {
     const dry = fakeTeam(two()), off = fakeTeam(two()), files = logos();
     expect(await job(dry, brands({ names: { en: 'Z' }, logo: { id: 'l1', sha256: sha } }), { load: files.load }).run(true)).toMatchObject({ detailsSent: 1 });
     expect(await job(off, snapshot()).run(false)).toMatchObject({ detailsSent: 0, detailsStuck: 0 });
