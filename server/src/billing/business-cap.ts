@@ -100,11 +100,12 @@ function cappedSource(entitlement: Entitlement): boolean {
 
 /**
  * MUT-2855 (ADR-839): which of one owner's businesses wait for a plan of their own while the owner's plan, pilot or trial
- * allows `cap`. `counted` are the ones nothing of their own covers. Only a business made to be bought can wait, the
+ * allows `cap`. `counted` are the ones that count against it, as POST /v1/profiles counts them; `open` has something of its
+ * own (a grant), so it counts and never waits. Only a business made to be bought can wait, the
  * latest made first: one the owner already had is never turned read-only for a paid plan's count (BAR-76).
  */
-export function waitingForOwnPlan(counted: readonly { organizationId: string; billedSeparatelyAt: Date | null }[], cap: number): string[] {
-  const made = counted.flatMap((b) => (b.billedSeparatelyAt ? [{ id: b.organizationId, at: b.billedSeparatelyAt.getTime() }] : []));
+export function waitingForOwnPlan(counted: readonly { organizationId: string; billedSeparatelyAt: Date | null; open: boolean }[], cap: number): string[] {
+  const made = counted.flatMap((b) => (b.billedSeparatelyAt && !b.open ? [{ id: b.organizationId, at: b.billedSeparatelyAt.getTime() }] : []));
   return made.sort((a, b) => b.at - a.at || b.id.localeCompare(a.id)).slice(0, Math.max(0, counted.length - cap)).map((b) => b.id);
 }
 

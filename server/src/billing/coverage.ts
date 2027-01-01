@@ -84,20 +84,20 @@ async function applyBusinessCounts(
   for (const b of missing) all.set(b.organization.id, resolve({ organization: b.organization, malafatConnected: b.malafatConnected }, more, now, options));
   const connected = new Map(profiles.map((p) => [p.organization.id, p.malafatConnected]));
   for (const owner of waiters) {
-    const theirs = owned.filter((b) => b.ownerUserId === owner).map(({ organization, malafatConnected }) => {
+    const counted = owned.filter((b) => b.ownerUserId === owner).flatMap(({ organization, malafatConnected }) => {
       const known = connected.get(organization.id);
       const read = known === undefined ? more : facts;
-      // One with a line of its own, paid or not, uses none of the count (as POST /v1/profiles counts).
-      return { organization, open: hasOwnLine(organization.id, read) || resolveOnItsOwn(factsProfile(organization, known ?? malafatConnected), read, now, options).state === 'ACTIVE' };
+      const own = resolveOnItsOwn(factsProfile(organization, known ?? malafatConnected), read, now, options);
+      // As POST /v1/profiles counts (owner-cap.ts uncountedBusinessesOf): only Malafat's and those with a line of their own, paid or not, are out.
+      if (own.source === 'MALAFAT' || hasOwnLine(organization.id, read)) return [];
+      return [{ organizationId: organization.id, billedSeparatelyAt: organization.billedSeparatelyAt ?? null, open: own.state === 'ACTIVE' }];
     });
-    const counted = theirs.filter(({ open }) => !open);
-    for (const { organization } of counted) {
-      const entitlement = all.get(organization.id)!;
-      if (!organization.billedSeparatelyAt || !onPersonsPlan(entitlement)) continue;
+    for (const { organizationId, billedSeparatelyAt, open } of counted) {
+      const entitlement = all.get(organizationId)!;
+      if (!billedSeparatelyAt || open || !onPersonsPlan(entitlement)) continue;
       // A late payment keeps the plan's count, so it opens nothing.
       const cap = enforcedBusinessCapOf({ tier: entitlement.tier, state: 'ACTIVE' }, enforced, table);
-      const waits = cap !== null && waitingForOwnPlan(counted.map((b) => ({ organizationId: b.organization.id, billedSeparatelyAt: b.organization.billedSeparatelyAt ?? null })), cap).includes(organization.id);
-      if (waits) all.set(organization.id, { state: 'READ_ONLY', source: 'ORGANIZATION', tier: entitlement.tier, until: null, unpaid: true });
+      if (cap !== null && waitingForOwnPlan(counted, cap).includes(organizationId)) all.set(organizationId, { state: 'READ_ONLY', source: 'ORGANIZATION', tier: entitlement.tier, until: null, unpaid: true, waits: true });
     }
   }
   const states = starters.size > 0

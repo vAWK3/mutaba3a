@@ -53,7 +53,7 @@ export function NewProfileRow() {
           : t(closed ? 'hosted.billing.gate.readOnlyEndedTitle' : 'hosted.billing.gate.newProfileBlocked')
         : undefined;
   const row = <RowButton tone="action" inert={!canCreate} label={t(nav ? 'hosted.nav.addBusiness' : 'hosted.shell.switcher.newProfile')} sub={sub} onClick={drawers.openNew} />;
-  if (limit?.atCap && included) {
+  if (limit?.atCap && included && !perBusiness) {
     return (
       <div className="hp-profile-row-gear hp-new-profile-row" data-testid="new-profile-row">
         {row}

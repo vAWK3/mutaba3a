@@ -83,6 +83,8 @@ export interface Entitlement {
    * it was made to buy. Paying ends this. Absent is false.
    */
   unpaid?: boolean;
+  /** MUT-2855: with `unpaid`: nothing was bought for it yet, or what was has ended. `tier` is its owner's. Absent is false. */
+  waits?: boolean;
 }
 
 /**

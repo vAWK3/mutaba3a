@@ -222,11 +222,11 @@ describe('past a pilot’s or a plan’s count (MUT-2855)', () => {
   });
 
   it('bought while it waited, it is billed once a month also after its owner is under the count, and follows the count when it ends', async () => {
-    const { h, p, ids, give } = await pilot();
+    const { h, p, ids } = await pilot();
     const id = await extra(h, p);
     await buy(h, p, id);
     // The owner is under the count until 20 March.
-    await give({ userId: null, organizationId: ids[0]!, expiresAt: new Date('2027-03-20T00:00:00Z') });
+    withLine(h, ids[0]!, new Date('2027-03-20T00:00:00Z'));
     const to = async (d: string) => {
       await h.engine.adapter.advanceTo(d);
       await h.engine.engine.job();
@@ -240,6 +240,7 @@ describe('past a pilot’s or a plan’s count (MUT-2855)', () => {
     await to('2027-03-15');
     expect(h.engine.collector.bills).toHaveLength(2);
     expect(await state('2027-03-15')).toMatchObject({ state: 'ACTIVE', source: 'OPERATOR' });
+    h.setNow(new Date('2027-03-25T09:00:00Z'));
     expect(await state('2027-03-25')).toMatchObject({ state: 'READ_ONLY', unpaid: true });
   });
 
@@ -250,7 +251,7 @@ describe('past a pilot’s or a plan’s count (MUT-2855)', () => {
     expect((await facts(ids[1]!)).given).toMatchObject([{ plan: 'business' }]);
     expect(await facts(id)).toMatchObject({ covered: [], granted: [], given: [] });
     await buy(h, p, id);
-    await give({ userId: null, organizationId: ids[0]! });
+    withLine(h, ids[0]!);
     // Under the count now, and its line runs: nothing of the owner's to move to it or to stop its bill.
     expect(await facts(id)).toMatchObject({ covered: [], granted: [], given: [] });
     await give({ userId: null, organizationId: id, tier: 'SOLO' });
@@ -275,11 +276,25 @@ describe('past a pilot’s or a plan’s count (MUT-2855)', () => {
     expect(await verdict()).toMatchObject({ state: 'ACTIVE', source: 'MALAFAT' });
   });
 
+  /** A line of its own takes a business out of its owner's count; given here, since the bill page sells none beside a pilot. */
+  const withLine = (h: Setup, id: string, until: Date | null = null) => {
+    const before = h.store.organizationLines!;
+    h.store.organizationLines = async (of) => [...(await before(of)), ...(of.includes(id) && (until === null || h.now() < until) ? [{ organizationId: id, tier: 'SOLO' as const, until }] : [])];
+  };
+
   it('opens under the owner’s own plan once another business leaves the count', async () => {
+    const { h, p, ids, states } = await pilot();
+    const id = await extra(h, p);
+    withLine(h, ids[0]!);
+    expect(await states(...ids, id)).toEqual(['ACTIVE', 'ACTIVE', 'ACTIVE', 'ACTIVE']);
+  });
+
+  it('a grant of their own takes the others out of no count: it still waits, and no more are made', async () => {
     const { h, p, ids, give, states } = await pilot();
     const id = await extra(h, p);
-    await give({ userId: null, organizationId: ids[0]!, tier: 'BUSINESS' });
-    expect(await states(...ids, id)).toEqual(['ACTIVE', 'ACTIVE', 'ACTIVE', 'ACTIVE']);
+    for (const organizationId of ids) await give({ userId: null, organizationId });
+    expect(await states(...ids, id)).toEqual(['ACTIVE', 'ACTIVE', 'ACTIVE', 'waits']);
+    expect((await create(h, p, 'Another', { billedSeparately: true })).status).toBe(409);
   });
 
   it('businesses a person already had are never locked, past the count too, and one more can still be bought', async () => {
