@@ -38,6 +38,9 @@ export class PrismaEngineStore implements EngineStore {
   async waitingPayments(before: Date) {
     return (await this.prisma.suitePayment.findMany({ where: { status: 'pending', createdAt: { lte: before } }, orderBy: { createdAt: 'asc' } })).map((p) => paymentOf(p)!);
   }
+  async heldPayments() {
+    return (await this.prisma.suitePayment.findMany({ where: { OR: [{ status: 'held' }, { status: 'pending', stripeInvoiceId: { not: null } }] }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map((p) => paymentOf(p)!);
+  }
   async behind(day: string, limit: number) {
     const rows = await this.prisma.$queryRaw<{ orgId: string }[]>`
       SELECT o."orgId"::text AS "orgId" FROM "suite_orgs" o
@@ -98,6 +101,11 @@ const txOf = (db: Db): EngineTx => ({
   },
   waiting: async ({ orgIds, accountIds, group }) =>
     (await db.suitePayment.findMany({ where: { OR: [{ status: 'pending', accountId: { in: [...accountIds] } }, ...(group !== undefined ? [{ status: 'pending', command: { path: ['args', '2', 'group'], equals: group } }] : []), { status: { in: ['pending', 'held'] }, orgIds: { hasSome: [...orgIds] } }] }, orderBy: { createdAt: 'asc' } })).map((p) => paymentOf(p)!),
+  note: async ({ orgIds, action, paymentId, reason, facts }, now) => {
+    const known = await db.organization.findMany({ where: { id: { in: [...orgIds] } }, select: { id: true } });
+    if (!known.length) throw new Error('no organization of this payment has an audit log');
+    await db.auditEvent.createMany({ data: known.map((o) => ({ organizationId: o.id, actorType: 'ADMIN' as const, actorId: null, action, entityType: 'suite_payment', entityId: paymentId, metadata: json({ ...facts, reason }), requestId: null, createdAt: now })) });
+  },
 });
 
 function paymentOf(p: Prisma.SuitePaymentGetPayload<object> | null): Payment | null {
