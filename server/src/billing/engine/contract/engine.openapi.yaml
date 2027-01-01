@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Barmajiyat billing engine port
-  version: 0.18.0
+  version: 0.19.0
   description: |
     What a billing engine serves and the billing door (`services/billing`) calls (BAR-143, docs/bar-123/plan.md §4.2). MTB3A's
     server serves it; `src/engine/reference.ts` is a stand-in for tests. An engine must pass `src/engine/conformance.ts`.
@@ -24,13 +24,22 @@ info:
       `from` and `to` spanning both, so whoever was present counts once. A count sent for an earlier one is `LINE_NOT_FOUND`.
       The plan on the month's last day decides the included units.
     - An organization has one plan of an app at a time, and one that waits at most: a later purchase takes the place of the one that
-      waits. A plan that comes with a new payer starts no earlier than they do; the plan before it stays until then, unless its
-      owner ended it: then it ends on the day it had, and what comes with it ends the same day. A trial still on when the new payer
+      waits. A plan that comes with a new payer starts no earlier than they do; the plan before it stays on until then and is paid
+      for by whoever pays now, also when its owner ended it, before or after the new payer said yes (0.19.0). If the new one is called off, the
+      owner's last day holds again, or the end of what is charged since. A trial still on when the new payer
       starts, ended by its owner or not, goes on as the new plan's, which is charged the day after it; called off before its first
       day, the trial is the first plan's again, to its last day. A trial over before that day is charged for the days until it, by
       the month also when it was bought by the year. Kept after all, it goes by the year again, from the next month when this one
       is already charged. Another plan bought in those days is charged for the rest of the month at the month's prices, less what
       is paid, and by the year from the next month; a smaller one starts the next month (0.18.0).
+    - A yearly line that comes to be charged in the last month of its payer, with the next payer known, is charged by the month for
+      it; the new payer is charged for the year from the 1st (0.19.0). A year charged before the change stays with whoever paid it.
+    - An add-on never goes past its plan (0.19.0). Beside a plan by the month, or one that was given, it goes by the month: asking
+      for the year is `409 INTERVAL_KEPT`. Beside a plan by the year it goes by either, and a pack by the year unless the month is
+      asked for. By the year, it is charged to the end of the plan's year, a twelfth of the price for each month and this month by
+      its days, and renews with the plan.
+    - An add-on or a pack bought while its plan is on trial is on trial too, to the plan's last trial day (0.19.0): its line has
+      `trialEndsOn`, it is charged the day after, and ended before then it costs nothing.
     - A yearly line is never charged for a year it won't run (0.18.0): ended, or changed for a smaller plan, before its renewal is
       charged, it is charged by the month to its last day, unless the year costs less. A bigger plan bought then is charged for its year once, from that day.
     - An add-on bought alone that a plan `includes` isn't paid for twice (0.18.0): when that plan is bought, the add-on ends with what
@@ -42,9 +51,14 @@ info:
       A line with no price for a payer already chosen for later is refused now: `NO_PRICE`.
       While a plan that includes it runs, also one with a last day, it isn't sold: `LINE_COVERED`.
     - An organization is charged once a month, on the 4th: this month's flat lines and last month's counts, on one invoice.
-      `(orgId, line, month)` is charged at most once, whoever pays; a pack line is the one exception.
-    - A pack (`pack` in the catalog, 0.12.0) is a flat line beside a plan it `requires`, billed by the plan's interval. It is
-      charged in full the day it is bought, for that month, or for twelve months with that one first. `many` packs take a
+      `(orgId, line, month)` is charged at most once, whoever pays. Two exceptions: a pack line, and the rest of a month that was charged only to
+      the day a given plan was to end, when the add-on goes on after all: it is charged the day after that one (0.19.0).
+    - A payment that fails leaves everything on for 14 days of retries, then the paid apps are off until it is paid. Before the
+      organization has had, and paid for, one whole calendar month (0.19.0, BAR-348) there are no 14 days: `readOnlyFrom` is the
+      day after the next day, and a card that is refused again before then makes it that day. A trial, the days of a first month and a month that
+      cost nothing are not a whole month paid for. It counts once for an organization, whichever app, line or payer it was.
+    - A pack (`pack` in the catalog, 0.12.0) is a flat line beside a plan it `requires`, billed by the plan's interval, or by the month
+      when asked (0.19.0). It is charged in full the day it is bought, for that month, or to the end of the plan's year with that month whole. `many` packs take a
       `quantity`: each one added is charged in full at once, in a further charge of the same line and month if there is one.
       Fewer, or ending it (`DELETE`), applies from the first of next month, whatever is charged ahead, with nothing given back;
       asked for again before then, what is charged ahead isn't charged twice. Its limits in the entitlements are added to the
@@ -1559,9 +1573,10 @@ paths:
         and a price for it in the account's currency, as for a line. Until that day it is `next` in `covered` and `DELETE .../subscription/next/{line}` calls it off; buying
         another takes its place. Given with no end, buying is `409 LINE_COVERED`.
         An add-on or a pack can be bought beside the given plan as beside a bought one (0.18.0), not one it includes or was given
-        with (`409 LINE_COVERED`). It is charged each month until it ends. It goes on with a plan bought to follow
-        that it can be bought beside. Without one, or when that plan includes it, it has `endsAt` as soon
-        as the given plan has a last day: the end of the month, or of its own year, that day is in. Once a
+        with (`409 LINE_COVERED`). It is paid for, by the month, until it ends. It goes on with a plan bought to follow
+        that it can be bought beside. Without one, or when that plan includes it, it ends the same day as the given plan (0.19.0),
+        and has `endsAt` as soon as that has a last day. Its last month is charged to that day when it is known by then; charged
+        before that, nothing is given back, and bought again in the days already charged it isn't charged twice. Once a
         bought plan has started, it ends with that plan as any add-on does.
         One for each app. The same again: the same answer, with the first `reason` and `by`. Anything else for that app, also after
         it ran out: `409 ALREADY_GIVEN`; its last day is set with `PUT .../gift/{app}`. Another plan can be given once it ran out.
@@ -2585,7 +2600,7 @@ components:
           type: array
           description: |
             0.17.0 (BAR-348). Why an app's keys are off, apart from "never bought", which has no entry. Absent while no app is in a state.
-            `unpaid`: the bill is past its 14 days of retries, so every paid app on it is read-only together, from `since`, and all leave it on one payment.
+            `unpaid`: the bill is past its days of retries, so every paid app on it is read-only together, from `since`, and all leave it on one payment.
             Covers, grants, free allowances, trials and a 100% discount never enter it. `paused`: the operator paused the organization.
             `ended`: the app's last plan or line ran out on `lastDay`; `since` is the day after. `lines`: the plan and add-ons it applies to.
           items:

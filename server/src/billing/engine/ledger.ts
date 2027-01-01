@@ -33,6 +33,8 @@ export interface EngineRules {
   chargeDay: number;
   /** Days after a failed charge until paid features go off (MTB3A's BILLING_RETRY_WINDOW_DAYS). */
   retryDays: number;
+  /** The same before the business has had, and paid for, one whole calendar month: through the end of the next day (BAR-348). */
+  firstRetryDays: number;
   /** Days after the claim month in which the client may choose a payer. */
   graceDays: number;
   requestDays: number;
@@ -44,7 +46,7 @@ export interface EngineRules {
   /** What a price is said in while nobody pays and the organization has no sold-to. */
   currency: string;
 }
-export const RULES: EngineRules = { chargeDay: 4, retryDays: 14, graceDays: 14, requestDays: 14, inviteDays: 14, stopNoticeDays: 30, vat: {}, currency: 'ILS' };
+export const RULES: EngineRules = { chargeDay: 4, retryDays: 14, firstRetryDays: 2, graceDays: 14, requestDays: 14, inviteDays: 14, stopNoticeDays: 30, vat: {}, currency: 'ILS' };
 const PAGE = 24;
 
 export interface OwnLine {
@@ -59,8 +61,10 @@ export interface OwnLine {
   endedWith?: string;
   /** Bought by the year, and charged by the month for the days between its trial and a new payer's plan. Kept after all, it goes by the year again. */
   yearly?: true;
-  /** What is charged ahead, both days included. */
-  paid?: { from: Day; to: Day };
+  /** What is charged ahead, both days included. `monthly`: a yearly line charged at the month's price, because another account pays from the next. */
+  paid?: Paid;
+  /** Its owner had ended it for this day. It stays on, and is paid, until the plan of a new payer starts (BAR-350). */
+  ownerEnd?: Day;
   /** A pack: how many are on, how many from next month, and what is charged ahead for them (`paid` is not used). */
   quantity?: number;
   lower?: { quantity: number; from: Day };
@@ -68,6 +72,9 @@ export interface OwnLine {
 }
 /** `n` of a pack, charged ahead to `to`. */
 interface Tranche { n: number; to: Day }
+interface Paid { from: Day; to: Day; monthly?: true }
+/** `first`: no whole month was paid for yet. Nothing is tried again by itself then, and a card that is refused again turns everything off at once. */
+interface Unpaid { since: Day; readOnlyFrom: Day; first?: true }
 /** The first `n` of what is charged ahead, keeping what is paid furthest. */
 const keep = (tranches: readonly Tranche[], n: number): Tranche[] => [...tranches].sort((a, b) => (a.to < b.to ? 1 : -1)).flatMap((t) => {
   const some = Math.min(t.n, n);
@@ -112,8 +119,17 @@ export interface OrgState {
   handover?: { claimedOn: Day; graceEndsOn: Day };
   /** The day of each month it was claimed in. Kept: the month is counted after the handover is over. */
   claims: Record<Month, Day>;
-  /** `paidOn`: paid that day while off, before its days could pass. It is on again from that day, once they do. */
-  pastDue?: { since: Day; readOnlyFrom: Day; paidOn?: Day };
+  /**
+   * `paidOn`: paid that day while off, before its days could pass. It is on again from that day, once they do. `next`: what was
+   * left unpaid since, which counts from then. `again`: another card was saved, and its answer isn't known yet.
+   */
+  pastDue?: Unpaid & { paidOn?: Day; next?: Unpaid; again?: true };
+  /** By charge that isn't paid yet, the day after the first whole calendar month it pays for (BAR-348). */
+  whole?: Record<string, Day>;
+  /** The day after the first whole calendar month that was paid for. */
+  paidMonth?: Day;
+  /** By add-on, what was charged ahead past the day it ended with its plan. Bought again in those days, they aren't charged twice. */
+  ahead?: Record<string, Pick<OwnLine, 'paid' | 'tranches'>>;
   /** BAR-338: the operator's. Kept after its last day until it is taken back or replaced. */
   discount?: Discount;
   /** BAR-219: whose country is its jurisdiction, and who it is invoiced as unless a firm pays for it. Absent: from before. */
@@ -175,7 +191,7 @@ export interface State {
   /** Written with the change that made them; sent after it. */
   events: EngineEvent[];
 }
-interface NewCharge { line: Pick<OwnLine, 'line'>; month: Month; amountMinor: number; currency: string; /** A pack that can be bought more than once. */ quantity?: number; counted?: { quantity: number; unitMinor: number; minimumMinor?: number; from: Day; to: Day; through?: Day } }
+interface NewCharge { line: Pick<OwnLine, 'line'>; month: Month; amountMinor: number; currency: string; /** A pack that can be bought more than once. */ quantity?: number; counted?: { quantity: number; unitMinor: number; minimumMinor?: number; from: Day; to: Day; through?: Day }; /** The days it pays for. */ covers?: { from: Day; to: Day }; /** The rest of a month that was charged only to an earlier day. */ rest?: boolean }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 export const emptyState = (): State => ({ accounts: {}, orgs: {}, requests: {}, invites: {}, emails: {}, given: {}, charges: {}, invoices: {}, events: [] });
@@ -213,6 +229,12 @@ const ANY_CARD = { brand: 'visa', last4: '0000', expMonth: 1, expYear: 2099 };
 const share = (from: Day, period: { from: Day; to: Day }) => (daysBetween(from, period.to) + 1) / (daysBetween(period.from, period.to) + 1);
 /** What a month with units costs: each at the price of one, or the month's minimum when that is more. `minimumMinor` only then. */
 const countedAmount = (units: number, unitMinor: number, minimum = 0): { amountMinor: number; minimumMinor?: number } => (minimum > units * unitMinor ? { amountMinor: minimum, minimumMinor: minimum } : { amountMinor: units * unitMinor });
+/** The day after the first whole calendar month in these days, if there is one. */
+const afterWholeMonth = (d: { from: Day; to: Day }): Day | undefined => {
+  const last = lastOf(monthOf(d.from.endsWith('-01') ? d.from : firstOfNextMonth(d.from)));
+  return last <= d.to ? addDays(last, 1) : undefined;
+};
+const monthsIn = (from: Month, to: Month): number => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5)) - Number(from.slice(5)) + 1;
 export const alive = (l: OwnLine, day: Day) => l.since <= day && (l.endsAt === undefined || l.endsAt >= day);
 /** Its last day comes from a given plan's, not from somebody ending it (BAR-350). */
 const boughtBy = (l: OwnLine): Interval => (l.yearly ? 'year' : l.interval);
@@ -301,16 +323,22 @@ export class Ledger {
       else if (l.endsAt === known.lastDay && !known.lines.includes(l.line)) known.lines.push(l.line);
     }
     if (org.pastDue) for (const l of org.lines) if (l.plan !== undefined && l.endsAt !== undefined && l.endsAt < day) (org.unpaidPlans ??= {})[appOf(l.line)] = l.plan;
+    for (const l of org.lines) if (!l.plan && l.endsAt !== undefined && l.endsAt < day) {
+      if ([...(l.paid ? [l.paid.to] : []), ...(l.tranches ?? []).map((t) => t.to)].some((to) => to >= firstOf(monthOf(day)))) (org.ahead ??= {})[l.line] = { ...(l.paid ? { paid: l.paid } : {}), ...(l.tranches ? { tranches: l.tranches } : {}) };
+    }
     org.lines = org.lines.filter((l) => l.endsAt === undefined || l.endsAt >= day);
     for (const l of org.lines) if (l.lower && l.lower.from <= day) {
       l.quantity = l.lower.quantity;
       l.tranches = keep(l.tranches ?? [], l.quantity);
       delete l.lower;
     }
-    for (const c of this.openCharges(id)) if (c.invoiceId !== null && org.pastDue && day <= org.pastDue.readOnlyFrom) this.s.invoices[c.invoiceId]!.tryOn = day;
+    for (const c of this.openCharges(id)) if (c.invoiceId !== null && org.pastDue && !org.pastDue.first && day <= org.pastDue.readOnlyFrom) this.s.invoices[c.invoiceId]!.tryOn = day;
     if (org.pastDue?.paidOn === day) {
+      const { next } = org.pastDue, open = this.openCharges(id).length > 0;
       delete org.pastDue.paidOn;
-      if (!this.openCharges(id).length) this.paidUp(id, day);
+      if (open && !next) return;
+      this.paidUp(id, day);
+      if (open) org.pastDue = next!;
       return;
     }
     if (org.paused || this.isOff(org, day)) return;
@@ -322,7 +350,11 @@ export class Ledger {
       return;
     }
     for (const l of started) if (l.kind === 'flat') this.chargeFlat(id, l, day, day);
-    for (const l of org.lines) if (l.kind === 'flat' && !l.paid && !this.cat(l.line).pack && l.trialEndsOn === addDays(day, -1)) this.chargeFlat(id, l, day, day);
+    for (const l of org.lines) if (l.kind === 'flat' && !started.includes(l)) {
+      const pack = this.cat(l.line).pack, last = addDays(day, -1), paidTo = pack ? (l.tranches ?? []).map((t) => t.to).sort().at(-1) : l.paid?.to;
+      // Its trial ended yesterday, or what it was charged to, inside a month, did: the plan was to end that day and goes on.
+      if (paidTo === undefined ? l.trialEndsOn === last : paidTo === last && !day.endsWith('-01')) { if (pack) this.chargePack(id, l, day, day); else this.chargeFlat(id, l, day, day); }
+    }
     if (Number(day.slice(8)) === this.rules.chargeDay) this.chargeDue(id, org, day);
   }
 
@@ -366,7 +398,7 @@ export class Ledger {
   private later(org: OrgState, l: OwnLine, currency: string, on: Day): { on: Day; amountMinor: number } | null {
     const p = this.row(l, currency);
     if (this.price(org, l, currency, on) === p.amountMinor) return null;
-    const from = l.interval === 'month' ? this.fullFrom(org, l) : firstOf(addMonths(monthOf((l.paid ?? this.coverage(l, on).period).to), 1));
+    const from = l.interval === 'month' ? this.fullFrom(org, l) : firstOf(addMonths(monthOf((l.paid ?? this.coverage(org, l, on).period).to), 1));
     return l.endsAt !== undefined && l.endsAt < from ? null : { on: this.chargeDayOf(monthOf(from)), amountMinor: p.amountMinor };
   }
   /** The tax we add ourselves, where the bill-to country's row says so and that tax is live. */
@@ -425,8 +457,8 @@ export class Ledger {
   private charge(orgId: string, c: NewCharge, day: Day): OwnCharge {
     const at = { orgId, line: c.line.line, month: c.month };
     let part = 1;
-    // A pack bought again in a month it was charged in is a second row; any other line has one.
-    if (this.s.charges[chargeKey(at)] && !lineOf(this.catalog, c.line.line)?.pack) throw new EngineError('ALREADY_CHARGED');
+    // A pack bought again in a month it was charged in is a second row, and so is the rest of a month that was charged to an earlier day; any other line has one.
+    if (this.s.charges[chargeKey(at)] && !c.rest && !lineOf(this.catalog, c.line.line)?.pack) throw new EngineError('ALREADY_CHARGED');
     while (this.s.charges[chargeKey({ ...at, part })]) part++;
     const key = chargeKey({ ...at, part });
     const org = this.org(orgId);
@@ -444,35 +476,81 @@ export class Ledger {
     this.s.charges[key] = made;
     if (link) this.invoice(made, link, day);
     if (status === 'paid' && account !== undefined) this.taken.add(key);
-    if (status === 'open') org.pastDue ??= { since: day, readOnlyFrom: addDays(day, this.rules.retryDays) };
+    const whole = c.covers && afterWholeMonth(c.covers);
+    if (whole) (org.whole ??= {})[key] = whole;
+    if (status === 'paid') this.paidCharge(made);
+    if (status === 'open') this.unpaid(org, day);
     return made;
   }
 
-  /** The flat period starting on `from`: the rest of its month, and for a yearly line the eleven months after it. */
-  private coverage(l: OwnLine, from: Day): { period: { from: Day; to: Day }; share: number } {
+  /** What not paying a charge of `day` sets: the days to pay. BAR-348: 14 once one whole month was paid for, and before that to the end of the next day. */
+  private unpaid(org: OrgState, day: Day): void {
+    const days: Unpaid = org.paidMonth !== undefined && org.paidMonth <= day ? { since: day, readOnlyFrom: addDays(day, this.rules.retryDays) } : { since: day, readOnlyFrom: addDays(day, this.rules.firstRetryDays), first: true };
+    if (!org.pastDue) org.pastDue = days;
+    // Paid, and waiting for its days to pass: these are the days to pay from then on.
+    else if (org.pastDue.paidOn !== undefined) org.pastDue.next ??= days;
+  }
+  /** A charge was paid. Written on the organization: its older charges aren't in every call's state. A month that cost nothing doesn't count. */
+  private paidCharge(c: OwnCharge): void {
+    const org = this.org(c.orgId), key = chargeKey(c), from = org.whole?.[key];
+    if (from === undefined) return;
+    delete org.whole![key];
+    if (c.amountMinor > 0 && (org.paidMonth === undefined || from < org.paidMonth)) org.paidMonth = from;
+  }
+
+  /**
+   * The flat period starting on `from`: the rest of its month, and for a yearly line the eleven months after it. A yearly add-on
+   * goes to the end of its plan's year. By the month, never past a last day that is known.
+   */
+  private coverage(org: OrgState, l: OwnLine, from: Day): { period: { from: Day; to: Day }; share: number } {
     const month = periodOf(from);
-    // A pack is charged in full whatever the day.
-    const part = this.cat(l.line).pack ? 1 : share(from, month);
-    return l.interval === 'month' ? { period: { from, to: month.to }, share: part } : { period: { from, to: lastOf(addMonths(monthOf(from), 11)) }, share: (11 + part) / 12 };
+    // A pack is charged in full whatever the day, but for the rest of a month that was charged to an earlier day.
+    const part = this.cat(l.line).pack && !(l.tranches ?? []).some((t) => t.to < from && monthOf(t.to) === monthOf(from)) ? 1 : share(from, month);
+    if (l.interval === 'year') {
+      const to = this.planYearEnd(org, l, from) ?? lastOf(addMonths(monthOf(from), 11));
+      return { period: { from, to }, share: (monthsIn(monthOf(from), monthOf(to)) - 1 + part) / 12 };
+    }
+    if (l.endsAt === undefined || l.endsAt < from || l.endsAt >= month.to) return { period: { from, to: month.to }, share: part };
+    return { period: { from, to: l.endsAt }, share: part - share(addDays(l.endsAt, 1), month) };
+  }
+  /** The last day of the year its plan is paid for, when that is a yearly plan paid past `from`. Otherwise both start a year together. */
+  private planYearEnd(org: OrgState, l: OwnLine, from: Day): Day | undefined {
+    const needs = l.plan ? undefined : this.cat(l.line).requires;
+    if (!needs) return undefined;
+    const ends = [
+      ...org.lines.filter((p) => needs.includes(p.line) && p.interval === 'year' && !p.paid?.monthly).map((p) => p.paid?.to),
+      ...org.covered.filter((c) => c.interval === 'year' && needs.includes(`${c.app}.${c.plan}`)).map((c) => c.paidThrough && lastOf(monthOf(c.paidThrough))),
+    ].filter((to): to is Day => to !== undefined && to >= from && monthsIn(monthOf(from), monthOf(to)) <= 12);
+    return ends.sort().at(-1);
+  }
+  /**
+   * How the period from `from` is charged. A yearly line whose payer pays for that month and no later one, with the next payer
+   * known, is charged by the month for it: the new account pays for the year from its first day (BAR-350).
+   */
+  private due(org: OrgState, l: OwnLine, from: Day): OwnLine {
+    const link = this.payerFor(org, monthOf(from));
+    if (l.interval !== 'year' || link?.to === undefined || monthOf(link.to) !== monthOf(from) || !org.links.some((k) => k.from > link.to!)) return l;
+    const currency = this.s.accounts[link.accountId]!.currency;
+    return priceAt(this.catalog, l.line, currency, 'month', l.since) ? { ...l, interval: 'month' } : l;
   }
   private chargeFlat(orgId: string, l: OwnLine, from: Day, day: Day): void {
     const org = this.org(orgId);
     if (l.plan && org.covered.some((c) => c.app === appOf(l.line))) return;
-    const { period, share: part } = this.coverage(l, from);
+    const as = this.due(org, l, from), { period, share: part } = this.coverage(org, as, from);
     const link = this.payerFor(org, monthOf(from));
     const currency = (link && this.s.accounts[link.accountId]?.currency) ?? this.currencyOf(org);
-    this.charge(orgId, { line: l, month: monthOf(from), amountMinor: Math.round(this.price(org, l, currency, from) * part), currency }, day);
-    l.paid = period;
+    this.charge(orgId, { line: l, month: monthOf(from), amountMinor: Math.round(this.price(org, as, currency, from) * part), currency, covers: period, rest: l.paid !== undefined && l.paid.to < from }, day);
+    l.paid = { ...period, ...(as !== l ? { monthly: true as const } : {}) };
   }
   /** What is on of a pack and not charged ahead on `from`: all of it in full. */
   private chargePack(orgId: string, l: OwnLine, from: Day, day: Day): void {
     const org = this.org(orgId);
-    const n = (l.quantity ?? 1) - bought(l.tranches, from);
+    const have = bought(l.tranches, from), n = (l.quantity ?? 1) - have;
     if (n <= 0) return;
-    const { period } = this.coverage(l, from);
+    const as = this.due(org, l, from), { period, share: part } = this.coverage(org, as, from);
     const link = this.payerFor(org, monthOf(from));
     const currency = (link && this.s.accounts[link.accountId]?.currency) ?? this.currencyOf(org);
-    this.charge(orgId, { line: l, month: monthOf(from), amountMinor: this.price(org, l, currency, from) * n, currency, ...(this.cat(l.line).many ? { quantity: n } : {}) }, day);
+    this.charge(orgId, { line: l, month: monthOf(from), amountMinor: Math.round(this.price(org, as, currency, from) * part) * n, currency, covers: period, ...(this.cat(l.line).many ? { quantity: n } : {}) }, day);
     l.tranches = [...(l.tranches ?? []).filter((t) => t.to >= from), { n, to: period.to }];
   }
   /** Every flat line whose paid days have run out, for this month. `from`: only the days from it (service was off before). */
@@ -481,7 +559,7 @@ export class Ledger {
     const first = periodOf(day).from;
     for (const l of org.lines) {
       if (l.kind !== 'flat' || !alive(l, day) || trialing(l, day) || (l.paid && l.paid.to >= day)) continue;
-      const starts = [first, l.since, l.trialEndsOn ? addDays(l.trialEndsOn, 1) : first, from ?? first].sort().at(-1)!;
+      const starts = [first, l.since, l.trialEndsOn ? addDays(l.trialEndsOn, 1) : first, from ?? first, l.paid ? addDays(l.paid.to, 1) : first].sort().at(-1)!;
       // A pack that was taken off isn't renewed. One that will end with a given plan is, until then.
       if (this.cat(l.line).pack) { if (l.endsAt === undefined || byGift(l)) this.chargePack(orgId, l, starts, day); continue; }
       this.chargeFlat(orgId, l, starts, day);
@@ -523,7 +601,7 @@ export class Ledger {
   private settle(orgId: string, accountId: string, day: Day): boolean {
     if (this.s.accounts[accountId]!.paymentMethod === null) return false;
     const mine = this.openCharges(orgId).filter((c) => c.accountId === accountId);
-    for (const c of mine) { c.status = 'paid'; this.taken.add(chargeKey(c)); }
+    for (const c of mine) { c.status = 'paid'; this.paidCharge(c); this.taken.add(chargeKey(c)); }
     for (const id of new Set(mine.map((c) => c.invoiceId))) if (id) this.total(this.s.invoices[id]!);
 
     if (this.openCharges(orgId).length) return false;
@@ -544,16 +622,25 @@ export class Ledger {
       const today = this.today();
       const rows = Object.values(this.s.charges).filter((c) => c.invoiceId === documentId);
       // Nothing is owed for what a discount took all of, whatever the card says to the rest of the document.
-      for (const c of rows) c.status = paid || c.totalMinor === 0 ? 'paid' : 'open';
+      for (const c of rows) {
+        c.status = paid || c.totalMinor === 0 ? 'paid' : 'open';
+        if (c.status === 'paid') this.paidCharge(c);
+      }
       delete doc.paymentId;
       delete doc.tryOn;
       this.total(doc);
       for (const orgId of new Set(rows.map((c) => c.orgId))) {
-        if (rows.some((c) => c.orgId === orgId && c.status === 'open')) this.org(orgId).pastDue ??= { since: today, readOnlyFrom: addDays(today, this.rules.retryDays) };
+        if (rows.some((c) => c.orgId === orgId && c.status === 'open')) {
+          const org = this.org(orgId), again = org.pastDue?.again;
+          this.unpaid(org, today);
+          // BAR-348: tried again before a whole month was ever paid for, and refused again: off at once.
+          if (again && org.pastDue!.readOnlyFrom > today) org.pastDue!.readOnlyFrom = today;
+          delete org.pastDue!.again;
+        }
         else if (this.org(orgId).pastDue && !this.openCharges(orgId).length) {
           // Off, it would be charged for today at once: not before the days until today have passed.
           const org = this.org(orgId);
-          if (org.day < today && this.isOff(org, today)) org.pastDue!.paidOn = today;
+          if (org.day < today && this.isOff(org, today)) { org.pastDue!.paidOn ??= today; delete org.pastDue!.next; }
           else this.paidUp(orgId, today);
         }
       }
@@ -564,6 +651,10 @@ export class Ledger {
     this.write(() => {
       this.s.accounts[accountId]!.paymentMethod = method;
       for (const i of Object.values(this.s.invoices)) if (i.accountId === accountId && i.status === 'open') i.tryOn = this.today();
+      for (const c of Object.values(this.s.charges)) {
+        const unpaid = c.accountId === accountId && c.status === 'open' ? this.s.orgs[c.orgId]?.pastDue : undefined;
+        if (unpaid?.first) unpaid.again = true;
+      }
     });
   }
   /** The new payer takes the open charges: same line and month, another account, another document. */
@@ -1032,6 +1123,8 @@ export class Ledger {
   /** Whether the line that waits has a price for whoever pays on its day, and for a payer already chosen for later. */
   private priced(org: OrgState, p: { line: string; from: Day; interval?: Interval }): boolean {
     const payers = this.payersFrom(org, p.from).map((a) => a.currency);
+    // Only the stand-in of a price asked for with nobody paying: its currency is that price's, not this line's.
+    if (!payers.length && this.s.accounts[org.links.at(-1)?.accountId ?? '']?.ownerUid === '') return true;
     return (payers.length ? payers : [this.currencyOf(org)]).every((c) => priceAt(this.catalog, p.line, c, p.interval ?? 'month', p.from));
   }
   /** An operator moved what covers the app: the line that waits must have a price on its new day too. */
@@ -1108,11 +1201,11 @@ export class Ledger {
       if (l.yearly && !(l.paid && monthOf(l.paid.from) === monthOf(l.paid.to))) { l.interval = 'year'; delete l.yearly; }
       if (l.interval !== 'year') continue;
       const from = l.paid ? addDays(l.paid.to, 1) : l.trialEndsOn ? addDays(l.trialEndsOn, 1) : [l.since, periodOf(org.day).from].sort().at(-1)!;
-      if (from > l.endsAt || this.coverage(l, from).period.to <= l.endsAt) continue;
+      if (from > l.endsAt || this.coverage(org, l, from).period.to <= l.endsAt) continue;
       const currency = this.s.accounts[this.payerFor(org, monthOf(from))?.accountId ?? '']?.currency ?? this.currencyOf(org), month: OwnLine = { ...l, interval: 'month' };
       if (![currency, ...this.payersFrom(org, from, l.endsAt).map((a) => a.currency)].every((c) => priceAt(this.catalog, l.line, c, 'month', l.since))) continue;
       // What each way comes to, each charge less the discount of the day it is made.
-      const cost = (x: OwnLine, d: Day) => this.less(org, Math.round(this.price(org, x, currency, d) * this.coverage(x, d).share), !l.paid && l.trialEndsOn && d === from ? d : [this.chargeDayOf(monthOf(d)), org.day].sort().at(-1)!).amountMinor;
+      const cost = (x: OwnLine, d: Day) => this.less(org, Math.round(this.price(org, x, currency, d) * this.coverage(org, x, d).share), !l.paid && l.trialEndsOn && d === from ? d : [this.chargeDayOf(monthOf(d)), org.day].sort().at(-1)!).amountMinor;
       let months = 0;
       for (let d = from; d <= l.endsAt; d = firstOf(addMonths(monthOf(d), 1))) months += cost(month, d);
       if (months < cost(l, from)) Object.assign(l, { interval: 'month', yearly: true });
@@ -1147,9 +1240,9 @@ export class Ledger {
     this.pricedForAll(org);
   }
   /**
-   * BAR-350: an add-on bought beside a given plan goes on when a plan that follows needs it bought. Without one, or when that plan
-   * includes it, it ends with the last period it is paid for that reaches the given plan's last day. Said as soon as it is known, so the bill never names
-   * a charge that won't come. Worked out again whenever the plan's end or what follows changes.
+   * BAR-350: an add-on or a pack bought beside a given plan goes on when a plan that follows needs it bought. Without one, or when
+   * that plan includes it, it ends with the given plan, that same day, also when it was charged past it. Said as soon as it is known,
+   * so the last month is charged only to that day. Worked out again whenever the plan's end or what follows changes.
    */
   private endBesideGift(org: OrgState, app: string): void {
     const gift = org.planGrants.find((g) => g.gift && g.app === app);
@@ -1169,8 +1262,7 @@ export class Ledger {
       if (!inOne && needs.some((r) => (r === next || this.hasOwn(org, r)) && !this.cat(r).includes?.includes(l.line))) continue;
       // Nothing carries it on its first day, or what does includes it: it never starts.
       if (waits && (inOne || gift.until < l.since)) { never.add(l); continue; }
-      let to = this.cat(l.line).pack ? lastOf(monthOf(l.since)) : (l.paid ?? this.coverage(l, l.since).period).to;
-      while (to < gift.until || to < org.day) to = l.interval === 'year' ? lastOf(addMonths(monthOf(to), 12)) : lastOf(addMonths(monthOf(to), 1));
+      const to = gift.until > org.day ? gift.until : org.day;
       Object.assign(l, { endsAt: to, endedWith: inOne ? `in:${inOne.line}` : mark });
     }
     org.lines = org.lines.filter((l) => !never.has(l));
@@ -1195,6 +1287,7 @@ export class Ledger {
     const mine = org.lines.find((l) => l.line === c.line);
     if (mine && w.interval !== undefined && w.interval !== boughtBy(mine)) throw new EngineError('INTERVAL_KEPT');
     if (mine && mine.endsAt === undefined) return;
+    if (!c.plan && w.interval === 'year' && !mine && !this.missing(org, c) && !this.byTheYear(org, c)) throw new EngineError('INTERVAL_KEPT');
     // A plan that is on and includes it, also one with a last day: it isn't paid for twice.
     if (!c.plan && org.lines.some((l) => alive(l, day) && this.cat(l.line).includes?.includes(c.line))) throw new EngineError('LINE_COVERED');
     // An add-on whose plan is ending can't be kept past it.
@@ -1202,6 +1295,7 @@ export class Ledger {
     if (mine) {
       delete mine.endsAt;
       delete mine.endedWith;
+      delete mine.ownerEnd;
       mine.interval = boughtBy(mine);
       delete mine.yearly;
       if (c.plan) org.lines = org.lines.filter((l) => !(l.plan && l !== mine && appOf(l.line) === app));
@@ -1230,16 +1324,18 @@ export class Ledger {
     if (current) {
       // One change waits at most: a second replaces the first.
       org.lines = org.lines.filter((l) => l === current || !plans.includes(l));
+      this.giveBackEnd(org, current);
       this.wholeTrial(org, current);
       // It was ending only for the change this one replaces: so was what ended with it.
       if (current.endedWith === 'next') this.freeDependents(org, current.line);
       // A yearly plan charged by the month for now is compared and changed at the month's prices. The new one goes by the year from the next month.
-      const now = current.interval === interval ? price : this.price(org, { ...line, interval: current.interval }, account.currency, day);
+      const by = current.paid?.monthly && current.paid.to >= today ? { ...current, interval: 'month' as const } : current;
+      const now = by.interval === interval ? price : this.price(org, { ...line, interval: by.interval }, account.currency, day);
       if (trialing(current, today) && day <= today) {
         if (current.trialEndsOn) line.trialEndsOn = current.trialEndsOn;
         org.lines = org.lines.filter((l) => l !== current);
-      } else if (startOn === undefined && now > this.price(org, current, account.currency, day)) {
-        this.upgrade(orgId, org, current, line, now, account, today);
+      } else if (startOn === undefined && now > this.price(org, by, account.currency, day)) {
+        this.upgrade(orgId, org, by, line, now, account, today);
         org.lines = org.lines.filter((l) => l !== current);
       } else {
         // One that starts with a new payer never starts before them. The plan before it stays until then, unless its owner ended it.
@@ -1254,6 +1350,7 @@ export class Ledger {
           line.since = startOn !== undefined && startOn > next ? startOn : next;
         }
         if (!ended) current.endedWith = 'next';
+        else if (startOn !== undefined) this.stayUntil(org, current, before);
       }
       const replaced = !org.lines.includes(current), last = replaced ? addDays(line.since, -1) : current.endsAt!;
       org.lines.push(line);
@@ -1268,7 +1365,12 @@ export class Ledger {
     // One plan of an app: it takes the place of one that hasn't started.
     if (c.plan) { org.lines = org.lines.filter((l) => !plans.includes(l) || l.since <= today); this.dropOrphans(org); }
     org.lines.push(line);
-    if (c.trialDays && !org.trials.includes(app)) {
+    const trial = c.plan ? undefined : this.planTrial(org, c, day), ahead = c.plan ? undefined : org.ahead?.[c.line]?.paid;
+    if (ahead && ahead.to >= firstOf(monthOf(day))) line.paid = ahead;
+    if (!c.plan) delete org.ahead?.[c.line];
+    if (trial !== undefined && !line.paid) line.trialEndsOn = trial;
+    else if (line.paid && line.paid.to >= day) { /* Charged for these days already. */ }
+    else if (c.trialDays && !org.trials.includes(app)) {
       org.trials.push(app);
       line.trialEndsOn = addDays(day, c.trialDays - 1);
     } else if (c.kind === 'flat' && day <= today) {
@@ -1278,26 +1380,55 @@ export class Ledger {
     this.endIncluded(org, c, line);
     this.attach(org, c, line);
   }
+  /** BAR-350: an add-on is bought by the year only with a plan that is: beside one by the month, or one that was given, it goes by the month. */
+  private byTheYear(org: OrgState, c: CatalogLine): boolean {
+    return org.lines.some((l) => c.requires!.includes(l.line) && l.endsAt === undefined && boughtBy(l) === 'year') || org.covered.some((x) => x.interval === 'year' && c.requires!.includes(`${x.app}.${x.plan}`));
+  }
+  /** BAR-350: while its plan is on trial on `day`, an add-on is too, to the same last day. */
+  private planTrial(org: OrgState, c: CatalogLine, day: Day): Day | undefined {
+    return org.lines.find((l) => c.requires?.includes(l.line) && alive(l, day) && trialing(l, day))?.trialEndsOn;
+  }
+  /** BAR-350: a plan its owner ended stays on until the plan of a new payer starts, and is paid for, with what was to end with it. */
+  private stayUntil(org: OrgState, plan: OwnLine, last: Day): void {
+    const was = plan.endsAt!;
+    if (was >= last) return;
+    Object.assign(plan, { ownerEnd: was, endsAt: last, endedWith: 'next' });
+    for (const l of org.lines) if (l.endedWith === plan.line && l.endsAt === was) l.endsAt = last;
+    for (const w of this.cat(plan.line).comesWith ?? []) if (!org.lines.some((l) => l.line === w)) {
+      org.lines.push({ line: w, kind: 'per_unit', interval: 'month', since: plan.trialEndsOn ? addDays(plan.trialEndsOn, 1) : plan.since, endsAt: last, endedWith: plan.line });
+    }
+  }
+  /** The new payer's plan is called off or another takes its place: the plan before it ends when its owner had ended it, or with what is charged since. */
+  private giveBackEnd(org: OrgState, plan: OwnLine): void {
+    if (plan.ownerEnd === undefined) return;
+    const was = plan.endsAt!, today = this.today();
+    plan.endsAt = plan.ownerEnd >= today ? plan.ownerEnd : this.periodEnd(plan, today);
+    delete plan.ownerEnd;
+    delete plan.endedWith;
+    for (const l of org.lines) if (l.endedWith === plan.line && l.endsAt === was) l.endsAt = plan.endsAt;
+    org.lines = org.lines.filter((l) => l.endsAt === undefined || l.endsAt >= l.since);
+  }
   /**
-   * A pack goes by its plan's interval. More of it starts now and is charged now, each one in full; fewer, from next month.
+   * A pack goes by its plan's interval unless it is asked for by the month. More of it starts now and is charged now, each one in full; fewer, from next month.
    * Asked for again after it was ended and before its last day, it stays, and what is charged ahead isn't charged twice.
    */
   private addPack(orgId: string, org: OrgState, c: CatalogLine, w: WantedLine, day: Day): void {
     const today = this.today();
     const mine = org.lines.find((l) => l.line === c.line);
     const plan = org.lines.find((l) => c.requires!.includes(l.line) && l.endsAt === undefined);
-    const interval = mine?.interval ?? plan?.interval ?? org.covered.find((x) => c.requires!.includes(`${x.app}.${x.plan}`))?.interval ?? 'month';
+    const interval = mine?.interval ?? w.interval ?? (plan && boughtBy(plan)) ?? org.covered.find((x) => c.requires!.includes(`${x.app}.${x.plan}`))?.interval ?? 'month';
     if (w.interval !== undefined && w.interval !== interval) throw new EngineError('INTERVAL_KEPT');
+    if (!mine && interval === 'year' && !this.missing(org, c) && !this.byTheYear(org, c)) throw new EngineError('INTERVAL_KEPT');
     if (this.missing(org, c)) throw new EngineError('LINE_REQUIRES', { line: c.requires![0]!, lines: c.requires! });
     const quantity = w.quantity ?? mine?.quantity ?? 1;
     if (mine) {
       delete mine.endsAt;
       delete mine.endedWith;
       const on = mine.quantity ?? 1;
-      if (quantity < on && mine.since <= today) { mine.lower = { quantity, from: firstOf(addMonths(monthOf(today), 1)) }; return; }
+      if (quantity < on && mine.since <= today && !trialing(mine, today)) { mine.lower = { quantity, from: firstOfNextMonth(today) }; return; }
       delete mine.lower;
       mine.quantity = quantity;
-      if (quantity <= bought(mine.tranches, today) || mine.since > today) return;
+      if (quantity <= bought(mine.tranches, today) || mine.since > today || (trialing(mine, today) && quantity <= on)) return;
     }
     if (org.paused) throw new EngineError('PAUSED');
     const account = this.payingAccount(org, day);
@@ -1305,32 +1436,38 @@ export class Ledger {
     if (this.openCharges(orgId).length) throw new EngineError('PAYMENT_FAILED');
     const line: OwnLine = mine ?? { line: c.line, kind: c.kind, interval, since: day, quantity };
     this.row(line, account.currency);
-    if (!mine) org.lines.push(line);
-    if (day <= today) {
+    if (!mine) {
+      const trial = this.planTrial(org, c, day), ahead = org.ahead?.[c.line]?.tranches;
+      if (trial !== undefined) line.trialEndsOn = trial;
+      if (ahead) line.tranches = ahead;
+      delete org.ahead?.[c.line];
+      org.lines.push(line);
+    }
+    if (day <= today && !trialing(line, today)) {
       this.chargePack(orgId, line, today, today);
       if (this.openCharges(orgId).length) throw new EngineError('PAYMENT_FAILED');
     }
   }
   /** A bigger plan starts now: the new price for the days left, less the old one's for the same days. The renewal day stays. */
   private upgrade(orgId: string, org: OrgState, from: OwnLine, to: OwnLine, price: number, account: Account, today: Day): void {
-    const paid = from.paid && from.paid.to >= today ? from.paid : null;
+    const paid: Paid | null = from.paid && from.paid.to >= today ? from.paid : null;
     // Nothing is paid ahead: it is charged as one that starts today, by the year for a whole year.
-    const fresh = this.coverage({ ...to, interval: from.interval }, today);
+    const fresh = this.coverage(org, { ...to, interval: from.interval }, today);
     const left = paid ? this.leftOf(from, paid, today) : fresh.share;
     const credit = paid ? Math.round(this.price(org, from, account.currency, paid.from) * left) : 0;
-    this.charge(orgId, { line: to, month: monthOf(today), amountMinor: Math.max(0, Math.round(price * left) - credit), currency: account.currency }, today);
-    to.paid = { from: today, to: paid?.to ?? fresh.period.to };
+    this.charge(orgId, { line: to, month: monthOf(today), amountMinor: Math.max(0, Math.round(price * left) - credit), currency: account.currency, covers: { from: today, to: paid?.to ?? fresh.period.to } }, today);
+    to.paid = { from: today, to: paid?.to ?? fresh.period.to, ...(paid?.monthly ? { monthly: true as const } : {}) };
     if (this.openCharges(orgId).length) throw new EngineError('PAYMENT_FAILED');
   }
   /** The part of an interval's price that the days from `day` on stand for. */
-  private leftOf(l: OwnLine, paid: { from: Day; to: Day }, day: Day): number {
+  private leftOf(l: OwnLine, paid: Paid, day: Day): number {
     if (l.interval === 'month') return share(day, periodOf(day));
     return share(day, { from: firstOf(addMonths(monthOf(paid.to), -11)), to: paid.to });
   }
   private periodEnd(l: OwnLine, today: Day): Day {
+    if (trialing(l, today)) return l.trialEndsOn!;
     // A pack is taken off from the next month, however far ahead it is charged.
     if (this.cat(l.line).pack) return periodOf(today).to;
-    if (trialing(l, today)) return l.trialEndsOn!;
     return l.paid && l.paid.to >= today ? l.paid.to : periodOf(today).to;
   }
   /** What needs a plan that is going ends `on` that day with it. An add-on that is charged ahead past it stays for what is paid (`paidOn`: today, when the plan changes now). */
@@ -1433,6 +1570,7 @@ export class Ledger {
         const before = l.plan ? org.lines.find((x) => x.plan && appOf(x.line) === appOf(l.line) && x.endsAt !== undefined) : undefined;
         this.freeIncluded(org, l.line);
         if (before) {
+          this.giveBackEnd(org, before);
           this.wholeTrial(org, before);
           this.endDependents(org, before.line, before.endsAt!);
         }
@@ -1446,8 +1584,12 @@ export class Ledger {
         const on = this.periodEnd(l, today);
         if (l.endsAt === undefined || on < l.endsAt) l.endsAt = on;
         delete l.endedWith;
+        delete l.ownerEnd;
         this.moveDependents(org, l);
         this.endDependents(org, l.line, l.endsAt);
+        // Another account's plan starts later this way: until then this one is kept and paid for.
+        const next = l.plan ? org.lines.find((x) => x.plan && x !== l && appOf(x.line) === appOf(l.line) && x.since > today) : undefined;
+        if (next) this.stayUntil(org, l, addDays(next.since, -1));
       }
       this.byMonth(org);
       return this.subscriptionOf(orgId);
@@ -1488,14 +1630,18 @@ export class Ledger {
         if (line.kind === 'per_unit') return { currency: account.currency, chargedOn: this.chargeDayOf(addMonths(monthOf(line.since), 1)), ...money(0), nextFull: { on: this.chargeDayOf(addMonths(monthOf(line.since), 1)), ...money(price, this.chargeDayOf(addMonths(monthOf(line.since), 1))) }, ...(minimum !== undefined ? { minimum: money(minimum, this.chargeDayOf(addMonths(monthOf(line.since), 1))) } : {}) };
         const endsOn = line.endsAt !== undefined && byGift(line) ? { endsOn: line.endsAt } : {};
         if (c.pack) {
+          if (line.trialEndsOn && !line.tranches?.length) {
+            const from = addDays(line.trialEndsOn, 1), as = this.due(org, line, from), n = line.quantity ?? 1, covers = this.coverage(org, as, from), full = this.chargeDayOf(addMonths(monthOf(covers.period.to), 1));
+            return { currency: account.currency, ...endsOn, chargedOn: from, ...money(Math.round(this.price(org, as, account.currency, from) * covers.share) * n, from), nextFull: { on: full, ...money(price * n, full) } };
+          }
           const ahead = (line.tranches ?? []).map((t) => t.to).sort()[0] ?? periodOf(line.since).to;
           const count = line.lower?.quantity ?? line.quantity ?? 1;
           return { currency: account.currency, ...endsOn, chargedOn: made ? today : line.since, ...money(made?.amountMinor ?? 0), nextFull: { on: this.chargeDayOf(addMonths(monthOf(ahead), 1)), ...money(price * count, this.chargeDayOf(addMonths(monthOf(ahead), 1))) } };
         }
         const starts = line.trialEndsOn ? addDays(line.trialEndsOn, 1) : line.since;
-        const covered = line.paid ?? this.coverage(line, starts).period;
+        const as = this.due(org, line, starts), covered = line.paid ?? this.coverage(org, as, starts).period;
         const later = this.later(org, line, account.currency, starts);
-        const first = made?.amountMinor ?? (line.paid ? 0 : Math.round(price * this.coverage(line, starts).share));
+        const first = made?.amountMinor ?? (line.paid ? 0 : Math.round(this.price(org, as, account.currency, starts) * this.coverage(org, as, starts).share));
         const chargedOn = made ? today : coming ? starts : starts > today && line.trialEndsOn === undefined ? this.chargeDayOf(monthOf(starts)) : starts;
         return { currency: account.currency, ...endsOn, chargedOn, ...money(first, chargedOn), nextFull: { on: this.chargeDayOf(addMonths(monthOf(covered.to), 1)), ...money(this.price(org, line, account.currency, addDays(covered.to, 1)), this.chargeDayOf(addMonths(monthOf(covered.to), 1))) },
           ...(later ? { later: { on: later.on, ...money(later.amountMinor, later.on) } } : {}) };
@@ -1526,7 +1672,7 @@ export class Ledger {
       if (!window || window.line.line !== id) throw new EngineError('LINE_NOT_FOUND');
       const l = window.line;
       const units = Math.max(0, b.quantity - (c.includedUnits ?? 0));
-      const offAllMonth = org.pastDue !== undefined && org.pastDue.readOnlyFrom <= firstOf(month);
+      const offAllMonth = org.pastDue !== undefined && org.pastDue.readOnlyFrom <= firstOf(month) && !(org.pastDue.paidOn !== undefined && org.pastDue.paidOn <= lastOf(month));
       const charged = units > 0 && !offAllMonth && !this.free;
       org.quantities[key] = { quantity: b.quantity, digest: b.digest, charged };
       if (charged) {
@@ -1534,7 +1680,7 @@ export class Ledger {
         const currency = (link && this.s.accounts[link.accountId]?.currency) ?? this.currencyOf(org);
         const unitMinor = this.price(org, l, currency, firstOf(month));
         const { amountMinor, ...minimum } = countedAmount(units, unitMinor, this.row(l, currency).minimumMinor);
-        this.charge(orgId, { line: l, month, amountMinor, currency, counted: { quantity: units, unitMinor, ...minimum, from: window.from, to: window.to, ...(b.through !== undefined ? { through: b.through } : {}) } }, today);
+        this.charge(orgId, { line: l, month, amountMinor, currency, counted: { quantity: units, unitMinor, ...minimum, from: window.from, to: window.to, ...(b.through !== undefined ? { through: b.through } : {}) }, covers: { from: window.from, to: window.to } }, today);
       }
       return { line: id, month, quantity: b.quantity, charged };
     });
@@ -1841,13 +1987,13 @@ export class Ledger {
   }
   private nextCharge(org: OrgState, today: Day): Subscription['nextCharge'] {
     if (org.paused || org.pastDue) return undefined;
-    const due = org.lines.flatMap((l): { on: Day; amount: number; from?: Day; line?: OwnLine; fee?: ComingFee; counted: boolean; month: Month }[] => {
+    const due = org.lines.flatMap((l): { on: Day; amount: number; /** How many of a pack. */ times?: number; from?: Day; line?: OwnLine; fee?: ComingFee; counted: boolean; month: Month }[] => {
       if (this.cat(l.line).pack) {
         if (l.endsAt !== undefined && !byGift(l)) return [];
         const quantity = l.lower?.quantity ?? l.quantity ?? 1, paid = keep(l.tranches ?? [], quantity);
         // Each part charged ahead comes due on its own; what isn't charged ahead at all, at the start.
-        const parts = [...paid.map((t) => ({ n: t.n, from: addDays(t.to, 1) })), { n: quantity - sum(paid.map((t) => t.n)), from: [l.since, periodOf(today).from].sort().at(-1)! }];
-        return parts.filter((x) => x.n > 0 && (l.endsAt === undefined || x.from <= l.endsAt)).map((x) => ({ on: [this.chargeDayOf(monthOf(x.from)), today].sort().at(-1)!, amount: x.n, from: x.from, line: l, counted: false, month: monthOf(x.from) }));
+        const parts = [...paid.map((t) => ({ n: t.n, from: addDays(t.to, 1) })), { n: quantity - sum(paid.map((t) => t.n)), from: [l.since, periodOf(today).from, ...(l.trialEndsOn ? [addDays(l.trialEndsOn, 1)] : [])].sort().at(-1)! }];
+        return parts.filter((x) => x.n > 0 && (l.endsAt === undefined || x.from <= l.endsAt)).map((x) => { const as = this.due(org, l, x.from); return { on: [this.chargeDayOf(monthOf(x.from)), today, ...(x.from.endsWith('-01') ? [] : [x.from])].sort().at(-1)!, amount: this.coverage(org, { ...as, tranches: paid }, x.from).share, times: x.n, from: x.from, line: as, counted: false, month: monthOf(x.from) }; });
       }
       if (l.kind === 'per_unit') {
         const last = addMonths(monthOf(today), -1);
@@ -1857,10 +2003,11 @@ export class Ledger {
       const from = l.paid ? addDays(l.paid.to, 1) : l.trialEndsOn ? addDays(l.trialEndsOn, 1) : [l.since, periodOf(today).from].sort().at(-1)!;
       if (l.endsAt !== undefined && l.endsAt < from) return [];
       const month = monthOf(from);
-      const on = !l.paid && l.trialEndsOn ? from : [this.chargeDayOf(month), today].sort().at(-1)!;
+      const on = !l.paid && l.trialEndsOn ? from : [this.chargeDayOf(month), today, ...(l.paid && !from.endsWith('-01') ? [from] : [])].sort().at(-1)!;
       // Over before the day it would be charged: it isn't.
       if (l.endsAt !== undefined && l.endsAt < on) return [];
-      return [{ on, amount: this.coverage(l, from).share, from, line: l, counted: false, month }];
+      const as = this.due(org, l, from);
+      return [{ on, amount: this.coverage(org, as, from).share, from, line: as, counted: false, month }];
     });
     due.push(...this.comingFees(org, today).map((fee) => ({ on: fee.on, amount: 0, fee, counted: false, month: monthOf(fee.on) })));
     if (!due.length) return undefined;
@@ -1869,7 +2016,7 @@ export class Ledger {
     const link = this.payerFor(org, same[0]!.month) ?? org.links.at(-1);
     const account = this.s.accounts[link?.accountId ?? ''];
     const currency = account?.currency ?? this.ownCurrency(org);
-    const amounts = same.flatMap((d) => (d.fee ? [d.fee.amountMinor] : d.line && d.from ? [Math.round(this.price(org, d.line, currency, d.from) * d.amount)] : []));
+    const amounts = same.flatMap((d) => (d.fee ? [d.fee.amountMinor] : d.line && d.from ? [Math.round(this.price(org, d.line, currency, d.from) * d.amount) * (d.times ?? 1)] : []));
     const left = amounts.map((a) => this.less(org, a, on)), off = sum(left.map((x) => x.discount?.amountMinor ?? 0));
     const total = withTotal(sum(left.map((x) => x.amountMinor)), sum(left.map((x) => this.taxOf(x.amountMinor, this.billTo(org, link, monthOf(on)), on)))), countedLines = same.some((d) => d.counted);
     return {

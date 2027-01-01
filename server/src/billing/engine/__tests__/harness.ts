@@ -125,6 +125,8 @@ export function harness(start: string, o: { store?: EngineStore; newOrg?: () => 
       });
     },
     async setCard(id, card) {
+      // What the day's job asked of the card before is done by then.
+      await job();
       if (card === 'declines') collector.declining.add(`cus_${id}`);
       else collector.declining.delete(`cus_${id}`);
       await engine.saveCard(id, CARD);
