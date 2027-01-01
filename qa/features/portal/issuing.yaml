@@ -38,6 +38,13 @@ paths:
   # MUT-1955 (pick B+C): the currency on the document: the pill, the lock, the client's offer and the price list's second list.
   - src/hosted/data/documentCurrency.ts
   - src/hosted/data/priceList.ts
+  # MUT-2829 (ADR-828): money for an owed invoice, or recorded already, is asked about before issuing.
+  - src/hosted/components/RecordedMoneyQuestion.tsx
+  - src/hosted/components/MoneyQuestion.tsx
+  - src/hosted/components/PaymentsOnInvoice.tsx
+  - src/hosted/components/issueErrorText.ts
+  - src/hosted/data/recordedMoney.ts
+  - src/hosted/data/recordedMoneyQueries.ts
 features:
   - id: foreign-currency-invoice
     title: Issue a USD tax invoice to a client in Israel with the shekel equivalent, the official rate and its date
@@ -550,3 +557,25 @@ features:
       - Open a USD document and pick a JOD item with 3 decimals from Other currencies
     expect:
       - The price keeps its number and the line says the most decimals USD takes; editing the price clears it
+  - id: owed-invoice-question
+    title: A tax invoice/receipt beside an owed tax invoice becomes that invoice's receipt
+    tier: secondary
+    tickets: [MUT-2829]
+    steps:
+      - Open a tax invoice/receipt, choose Create similar and Issue, while the client owes tax invoice 1012
+      - Choose This invoice
+    expect:
+      - '"Is this payment for this invoice?" lists tax invoice 1012 with what it owes; nothing is issued yet'
+      - One receipt is issued, on that invoice, and no second tax document
+  - id: same-payment-undo
+    title: A payment that has its receipt goes on the invoice, with no second receipt, and comes off again
+    tier: secondary
+    tickets: [MUT-2829]
+    steps:
+      - Open the owed tax invoice and issue its receipt
+      - Choose Same payment
+      - Choose Undo on the invoice
+    expect:
+      - '"Already recorded?" lists the payment and its receipt'
+      - No document is issued and the invoice reads paid
+      - After Undo the invoice is owed again

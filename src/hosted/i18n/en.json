@@ -8290,6 +8290,12 @@
       "malafat": "From Malafat",
       "mtb3a": "From MTB3A"
     },
+    "recordedMoney": {
+      "one": "Is this payment for this invoice?",
+      "several": "Is this payment for one of these invoices?",
+      "thisInvoice": "This invoice",
+      "somethingElse": "Something else"
+    },
     "lookalike": {
       "title": "Already recorded?",
       "different": "Different payment",

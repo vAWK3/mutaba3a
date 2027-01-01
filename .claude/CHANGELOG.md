@@ -1,3 +1,11 @@
+## 2027-01-01 - Before a receipt is issued, the website asks whether its money is for an owed invoice or recorded already (MUT-2829)
+- Why: a tax invoice/receipt or a receipt on its own, beside a tax invoice still owed, left the invoice owed and counted the sale and its VAT again; a receipt for money recorded already added a second payment.
+- Changed (website): after Issue, and only with something to ask, the drawer asks "Is this payment for this invoice?" (This invoice issues the receipt that pays it; Something else issues what was chosen), then "Already recorded?" (Same payment uses the recorded one: its receipt is issued from it, or, when it has one, its money goes on the invoice and nothing is issued). Never refused; what can't be asked issues as before. Not asked when converting a quote, billing a delivery note, for a repeat or for several cheques.
+- Undo: in the message after Same payment, and on the invoice's page beside the payment.
+- A receipt that pays an invoice no longer offers Tax invoice/receipt in the drawer. An invoice-receipt issued as an invoice's receipt starts no repeat.
+- Texts approved by Basel, 2027-01-01. Not here: the phone, and Malafat asking the same.
+- No migration or contract change. Files: src/hosted/components/{MoneyQuestion,RecordedMoneyQuestion,PaymentsOnInvoice,LookalikeQuestion,IssueDocumentDrawer}.tsx, components/issueErrorText.ts, data/recordedMoney*.ts, pages/views/IssuedDocuments.tsx. ADR-828.
+
 ## 2027-01-01 - A receipt used in part asks for a tax invoice for the rest (MUT-2835)
 - Why: once part of a receipt's money was put on an invoice, nothing asked for a tax invoice for the rest, so its VAT could be missed.
 - Changed: the receipt's "Issue tax invoice" step stays, with the amount left. Issuing it uses up the payment and counts the VAT once, on the invoice's date (ADR-830). Receipts not used, or used up, are as before. One whose money was credited and given back no longer asks for an invoice.

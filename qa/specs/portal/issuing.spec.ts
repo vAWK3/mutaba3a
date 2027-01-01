@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
-import { FakeApi, payment } from '../../support/portalApi';
+import { FakeApi, payment, uid } from '../../support/portalApi';
 
 /**
  * MUT-1868 (epic MUT-566, ADR-544): issuing in the income's currency with the shekel equivalent. The fake API plays the
@@ -828,4 +828,61 @@ test('issuing for a USD amount to collect shows the owed line and label, in ever
       await expect(drawer.getByTestId('issue-currency-locked-tip')).toHaveText(copy('hosted.issue.currency.lockedTip.owed'));
     });
   }
+});
+
+// MUT-2829 (ADR-828): the client owes tax invoice 1012 (500.00), and has a payment of 500.00 with its receipt on nothing yet.
+const docPath = (n: number) => `/p/${OFFICE_A}/documents/issued/${uid(0xd0, 500 + n)}`;
+const moneyWorld = (onDocument: Record<string, unknown> = {}) => {
+  const seed = { customerId: C1, customerName: 'Northwind Labs', gross: '500.00', documentDate: daysAgo(20), delivery: 'SENT' as const, to: 'a@b.test' };
+  return new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    invoicing: 'ready',
+    clients: 1,
+    clientNames: ['Northwind Labs'],
+    issuedDocs: { [OFFICE_A]: [{ ...seed, docType: 'TAX_INVOICE', number: 1012, settlement: 'OPEN', outstanding: '500.00' }, { ...seed, docType: 'TAX_INVOICE_RECEIPT', number: 2007, settlement: 'PAID' }] },
+    recordedMoney: {
+      free: { invoices: [{ documentId: uid(0xd0, 500), number: 1012, documentDate: daysAgo(20), dueDate: daysAgo(5), outstanding: '500.00', currency: 'ILS' }] },
+      onDocument: onDocument as never,
+    },
+  });
+};
+const issuedBodies = (api: FakeApi) => api.calls('POST', /^\/v1\/issued-documents$/).map((c) => c.body as Record<string, unknown>);
+
+test('an invoice-receipt beside an owed tax invoice becomes its receipt', { tag: '@portal.issuing.owed-invoice-question' }, async ({ page, step }) => {
+  const api = moneyWorld();
+  const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+  await step('Open a tax invoice/receipt, choose Create similar and Issue, while the client owes tax invoice 1012', async () => {
+    await api.open(page, docPath(1));
+    await page.getByRole('button', { name: /similar/i }).click();
+    await drawer.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
+    await expect(drawer.getByRole('heading', { name: 'Is this payment for this invoice?' })).toBeVisible();
+    await expect(drawer.getByTestId('owed-invoice-row')).toContainText('1012');
+    expect(issuedBodies(api)).toHaveLength(0);
+  });
+  await step('Choose This invoice', async () => {
+    await drawer.getByRole('button', { name: 'This invoice' }).click();
+    await expect.poll(() => issuedBodies(api).length).toBe(1);
+    expect(issuedBodies(api)[0]).toMatchObject({ docType: 'RECEIPT', appliesToDocumentId: uid(0xd0, 500) });
+  });
+});
+
+test('a payment that has its receipt goes on the invoice, and comes off again', { tag: '@portal.issuing.same-payment-undo' }, async ({ page, step }) => {
+  const api = moneyWorld({ payments: [{ id: uid(0xa0, 7), version: 2, number: 'PAY-7', amount: '500.00', unapplied: '500.00', currency: 'ILS', receivedOn: daysAgo(3), method: 'BANK', receipt: { documentId: uid(0xd0, 502), number: 4 }, samePayment: 'PUT_ON_INVOICE' }] });
+  const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+  await step('Open the owed tax invoice and issue its receipt', async () => {
+    await api.open(page, docPath(0));
+    await page.getByTestId('issued-receipt').click();
+    await drawer.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
+    await expect(drawer.getByRole('heading', { name: 'Already recorded?' })).toBeVisible();
+  });
+  await step('Choose Same payment', async () => {
+    await drawer.getByRole('button', { name: 'Same payment' }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByTestId('payments-on-invoice')).toContainText('500');
+    expect(issuedBodies(api)).toHaveLength(0);
+  });
+  await step('Choose Undo on the invoice', async () => {
+    await page.getByTestId('payments-on-invoice').getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByTestId('payments-on-invoice')).toHaveCount(0);
+  });
 });

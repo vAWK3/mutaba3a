@@ -571,6 +571,9 @@ export type SettleAndIssueRequest = Schemas['SettleAndIssueRequest'];
 export type LookalikePayment = Schemas['LookalikePayment'];
 export type LookalikePayments = Schemas['LookalikePayments'];
 export type LookalikesQuery = Query<'/v1/payments/lookalikes'>;
+/** MUT-2829: what to ask before a receipt or an invoice-receipt is issued. */
+export type RecordedMoney = Schemas['RecordedMoney'];
+export type RecordedMoneyQuery = Query<'/v1/issuing/recorded-money'>;
 export type SettleBatchRequest = Schemas['SettleBatchRequest'];
 export type SettleBatchResponse = Schemas['SettleBatchResponse'];
 /** MUT-1015 (ADR-373): apply money logged as Received to Owed entries (an allocation of that payment). */
@@ -1544,6 +1547,15 @@ export const api = {
   /** Irreversible: the document takes the next number. A retry with the same key returns the same document. */
   issueDocument: (profileId: string, body: IssueDocumentRequest, idempotencyKey: string) =>
     request<IssuedDocument>('POST', '/v1/issued-documents', { profileId, body, idempotencyKey }),
+  /** MUT-2829: the client's recorded payments a receipt may be for, and the owed tax invoices it may pay. */
+  recordedMoney: (profileId: string, query: RecordedMoneyQuery, signal?: AbortSignal) =>
+    request<RecordedMoney>('GET', '/v1/issuing/recorded-money', { profileId, query, signal }),
+  /** MUT-2829: "Same payment" for one that has its receipt: its money pays the invoice; nothing is issued. */
+  putPaymentOnInvoice: (profileId: string, documentId: string, body: Schemas['PutPaymentOnInvoice'], idempotencyKey: string) =>
+    request<IssuedDocument>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/recorded-payment`, { profileId, body, idempotencyKey }),
+  /** MUT-2829: its Undo. Sent again it answers the same. */
+  takePaymentOffInvoice: (profileId: string, documentId: string, paymentId: string) =>
+    request<IssuedDocument>('DELETE', `/v1/issued-documents/${encodeURIComponent(documentId)}/recorded-payment/${encodeURIComponent(paymentId)}`, { profileId }),
   /** MUT-660: what each income entry is due, grouped by client (or the entries marked not for invoice). */
   documentsDue: (profileId: string, query: { view: 'to-issue' | 'not-for-invoice'; olderThanMonths: number }, signal?: AbortSignal) =>
     request<DocumentsDue>('GET', '/v1/documents-due', { profileId, query, signal }),
