@@ -1,3 +1,8 @@
+## 2027-01-01 - Income: reversed payments can be found (MUT-2761)
+- Why: a reversed payment was in no state of the new navigation's Income list.
+- Changed (website): Income's filter ends with Reversed, which is the old payments list (`PaymentsList`, status REVERSED) with its customer, matter and date filters; an undone capture is left out. The other states, totals, counts and exports are unchanged. The entry already lists its reversed payment (MUT-2792).
+- No server, contract or text change. Files: src/hosted/pages/income/{IncomeListPage.tsx,incomePlace.ts}, pages/views/PaymentsList.tsx, data/filters.ts; tests beside them, server/src/__tests__/routes-payments-receivable.test.ts, qa/{specs,features}/portal/income.
+
 ## 2027-01-01 - Vendor-made invoices: the legal issuer, the issue date and summary lines (MUT-591)
 - Why: on vendor-made invoice PDFs the vendor was missed on about half, some fields were filled wrong, and several labelled dates left the date empty.
 - Changed (server reader): the issue date's label outranks a plain one, which outranks others; print stamps yield. On text-layer PDFs the vendor is the company under an issuer label, else one heading the page, else the only company named. Among several registration numbers the issuer's line wins and a number also labelled as an ID loses. Three-amount summary lines, zero VAT totals, the rate on a breakdown line, a paid column beside 0.00 due, and a backwards shekel mark are read.

@@ -918,13 +918,23 @@ test('A payment on the wrong job is reversed with a reason; the entry is owed ag
   await step('The entry’s payment reads Reversed and says why; the entry is open again', async () => {
     await api.open(page, `/p/${OFFICE_A}/receivables`);
     await openRow(page, /Client 1/);
-    await page.getByRole('dialog', { name: 'Change the date' }).getByRole('button', { name: /500\.00/ }).click();
+    const entry = page.getByRole('dialog', { name: 'Change the date' });
+    await expect(entry.getByText(/Reversed on .* · Applied to the wrong job/)).toBeVisible();
+    await entry.getByRole('button', { name: /500\.00/ }).click();
     const shown = page.getByRole('dialog', { name: 'Payment' });
     await expect(shown.getByText(/Reversed on .* · Applied to the wrong job/)).toBeVisible();
     await expect(shown.getByRole('button', { name: 'Reverse payment' })).toHaveCount(0);
     await api.open(page, `/p/${OFFICE_A}/receivables`);
     await openRow(page, /Client 1/);
     await expect(page.getByTestId('record-payment-open')).toBeVisible();
+  });
+
+  await step('Choose Reversed on Income: the payment is found there and says why', async () => {
+    await api.open(page, `/p/${OFFICE_A}/owed`);
+    await page.getByRole('tab', { name: 'Reversed' }).click();
+    await expect(page).toHaveURL(/state=reversed/);
+    await page.getByRole('cell', { name: 'Client 1' }).click();
+    await expect(page.getByRole('dialog', { name: 'Payment' }).getByText(/Reversed on .* · Applied to the wrong job/)).toBeVisible();
   });
 });
 

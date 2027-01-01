@@ -13,7 +13,7 @@ import { Empty, QueryView } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
 import { useExternalInvoiceColumn } from '../../components/ExternalInvoiceColumn';
 import { isNarrowed, type PaymentFilters, type PaymentStatusFilter } from '../../data/filters';
-import { canOpenPayment, incomeAffordancesFor } from '../../data/incomeAffordances';
+import { CAPTURE_UNDO_REASON, canOpenPayment, incomeAffordancesFor } from '../../data/incomeAffordances';
 import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocumentDrawer';
 import { useCanIssue } from '../../data/issuingAccess';
 import { useDocumentsDue } from '../../data/documentsDueQueries';
@@ -104,9 +104,11 @@ interface PaymentsListProps {
   addAction?: ReactNode;
   /** MUT-224: present where the gate offers re-dating; the user's own posted capture then opens `?payment=`. */
   onRedate?: (paymentId: string) => void;
+  /** MUT-2761: Income's Reversed state: its own tabs stand above, so the status and cheque chips and the notice go. */
+  reversedOnly?: boolean;
 }
 
-export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, onRedate }: PaymentsListProps) {
+export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, onRedate, reversedOnly = false }: PaymentsListProps) {
   const profile = useProfile();
   const userId = useMe().user.id;
   const { writable } = useWriteGate();
@@ -120,9 +122,10 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
   const rows = useMemo(
     () =>
       list.data && customers.data
-        ? shape(list.data, customers.data, language, (m) => t(`hosted.payments.method.${m}`), (p) => canOpenPayment(profile, p, userId, writable), userId, profile.closedThroughMonth ?? null, t('common.walkInCustomer'))
+        ? // A capture the person undid is gone, not reversed (as on an entry's payments).
+          shape(reversedOnly ? list.data.filter((p) => p.reversalReason !== CAPTURE_UNDO_REASON) : list.data, customers.data, language, (m) => t(`hosted.payments.method.${m}`), (p) => canOpenPayment(profile, p, userId, writable), userId, profile.closedThroughMonth ?? null, t('common.walkInCustomer'))
         : undefined,
-    [list.data, customers.data, language, t, profile, userId, writable],
+    [list.data, customers.data, language, t, profile, userId, writable, reversedOnly],
   );
   // MUT-660: a posted Received with no document of MTB3A's can be marked not for invoice, beside Attach.
   // MUT-1296: not while the profile issues its invoices in another system (the mark only steers To issue); Attach stays.
@@ -231,7 +234,7 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
   // MUT-1415: Received › To clear, the cheques still to clear (a chip beside All; the list takes the table's place).
   // MUT-2549: with the Cheques page the To clear chip is gone from here, and its old address opens that page.
   const chequesPlace = useChequesPlace(profile);
-  const chequesOn = useChequesOn() && !fixedCustomerId && !chequesPlace;
+  const chequesOn = useChequesOn() && !fixedCustomerId && !chequesPlace && !reversedOnly;
   const toClear = useToClear(profile.id, 'RECEIVED', chequesOn);
   const clearing = chequesOn && filters.toClear === true;
   const toConfirm = useToConfirm(profile.id, chequesOn && writable);
@@ -272,7 +275,7 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
 
   return (
     <>
-      <ReadOnlyNotice profile={profile} />
+      {!reversedOnly && <ReadOnlyNotice profile={profile} />}
       {issueStart && (
         <IssueDocumentDrawer
           profile={profile}
@@ -286,15 +289,17 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
       )}
       <FilterBar>
         {chequeChips}
-        <SegmentedTabs<PaymentStatusFilter>
-          options={[
-            { value: 'ALL', label: t('hosted.filters.all') },
-            { value: 'POSTED', label: t('hosted.status.payment.POSTED') },
-            { value: 'REVERSED', label: t('hosted.status.payment.REVERSED') },
-          ]}
-          value={status}
-          onChange={(next) => patch({ status: next === 'ALL' ? undefined : next })}
-        />
+        {!reversedOnly && (
+          <SegmentedTabs<PaymentStatusFilter>
+            options={[
+              { value: 'ALL', label: t('hosted.filters.all') },
+              { value: 'POSTED', label: t('hosted.status.payment.POSTED') },
+              { value: 'REVERSED', label: t('hosted.status.payment.REVERSED') },
+            ]}
+            value={status}
+            onChange={(next) => patch({ status: next === 'ALL' ? undefined : next })}
+          />
+        )}
         {!fixedCustomerId && <ClientFilter value={filters.customerId} options={customers.data} onChange={(customerId) => patch({ customerId })} />}
         {projectsOn && <MatterFilter value={filters.projectId} options={projects.data} onChange={(projectId) => patch({ projectId })} />}
         <DateFilter label={t('hosted.payments.receivedFrom')} value={filters.receivedFrom} onChange={(receivedFrom) => patch({ receivedFrom })} />
@@ -303,12 +308,13 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
       <QueryView
         queries={[list, customers, projects]}
         data={rows && projects.data ? { rows, projects: projects.data } : undefined}
-        isEmpty={({ rows: r }) => r.length === 0}
+        // Undone captures are left out here, so a page of nothing else still has older ones to show.
+        isEmpty={({ rows: r }) => r.length === 0 && !list.hasNextPage}
         empty={
-          isNarrowed(filters) ? (
+          isNarrowed(filters, reversedOnly ? { status: 'REVERSED' } : {}) ? (
             <NoMatch onClear={() => setFilters({})} />
           ) : (
-            <Empty title={t('hosted.payments.empty.title')} action={addAction} />
+            <Empty title={t(reversedOnly ? 'hosted.moneyPages.nothing' : 'hosted.payments.empty.title')} action={addAction} />
           )
         }
       >
