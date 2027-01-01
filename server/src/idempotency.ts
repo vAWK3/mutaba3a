@@ -35,10 +35,10 @@ export function requireKey(c: Context<AppEnv>, operation: string): string {
 }
 
 /**
- * A claim with no answer for this long belongs to a request that died. An issue's transaction is capped at 70 s
- * (ISSUE_WITH_ALLOCATION_TX_OPTIONS), and one still alive after this can't write twice: the document's key is unique.
+ * A claim with no answer for this long belongs to a request that died. An issue waits at most about 130 s (its turn for
+ * the Tax Authority's token, then ISSUE_WITH_ALLOCATION_TX_OPTIONS), and one still alive after this can't write twice: the document's key is unique.
  */
-export const ABANDONED_AFTER_MS = 3 * 60_000;
+export const ABANDONED_AFTER_MS = 5 * 60_000;
 
 export interface ClaimOps {
   claim(args: { key: string; operation: string; fingerprint: string; at: Date }): Promise<IdempotencyClaim | UserIdempotencyClaim>;

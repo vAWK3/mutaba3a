@@ -14375,6 +14375,8 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 
 **Replaces**: ADR-270's rule that only a client on "tax invoice first" gets the receipt, and "linked allocates nothing" for a payment that paid nothing yet.
 
+**A lost answer (2027-01-01).** A request to issue, or to put a payment on an invoice, whose answer never came is asked about by its key before the form sends anything else (`GET /v1/issuing/requests/{key}`). The browser keeps the key and time only, and for a put the two ids, per person. A request with no answer is taken over after 5 minutes; the longest living one is about 160 s.
+
 ## ADR-831: A credit takes off only VAT that was counted, and a tax document with no Owed of its own counts by itself (MUT-2837; amends ADR-829, MUT-1278, MUT-2167), 2027-01-01
 
 - **Status**: Active.

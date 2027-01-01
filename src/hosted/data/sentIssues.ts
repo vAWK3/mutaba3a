@@ -49,8 +49,8 @@ export interface Landed {
 
 /** One that just left may not have reached the server yet: "nothing" is not believed before this. */
 const ON_ITS_WAY_MS = 10_000;
-/** Refused for good (no such thing, not theirs): asking again changes nothing, so it can't hold the form. */
-const neverAnswers = (error: unknown) => error instanceof ApiError && [400, 403, 404, 422].includes(error.status);
+/** Refused for good by the API itself, not by a proxy on the way (no such thing, not theirs): asking again changes nothing, so it can't hold the form. */
+const neverAnswers = (error: unknown) => error instanceof ApiError && error.code !== 'UNKNOWN' && [400, 403, 404, 422].includes(error.status);
 const orNull = (error: unknown) => {
   if (neverAnswers(error)) return null;
   throw error;
@@ -104,10 +104,12 @@ export function useSentIssues(profileId: string) {
   const place = storeKey(profileId, useMeOrNull()?.user.id ?? '');
   const queryClient = useQueryClient();
   const mine = useRef(new Set<string>());
-  const [before, setBefore] = useState(() => read(place));
+  const [{ before, round }, setBefore] = useState(() => ({ before: read(place), round: 0 }));
+  const waiting = before.length > 0;
   const asked = useQuery({
-    queryKey: ['sent-issues', place, ...before.map((s) => s.key)],
-    enabled: before.length > 0,
+    // Each round is a new question: the same request may have been sent again since.
+    queryKey: ['sent-issues', place, round, ...before.map((s) => s.key)],
+    enabled: waiting,
     networkMode: 'always',
     retry: false,
     staleTime: Infinity,
@@ -121,6 +123,7 @@ export function useSentIssues(profileId: string) {
     refetchInterval: (query) => (query.state.data?.running && !query.state.error ? ASK_AGAIN_MS : false),
   });
   const settled = asked.data !== undefined && !asked.data.running && !asked.isError;
+  const unknown = waiting && !settled;
   const landed = settled ? asked.data.landed : [];
   const some = landed.length > 0;
   useEffect(() => {
@@ -130,7 +133,7 @@ export function useSentIssues(profileId: string) {
     if (some) void queryClient.invalidateQueries({ queryKey: profileKey(profileId) });
   }, [settled, some, before, place, profileId, queryClient]);
   return {
-    unknown: before.length > 0 && !settled,
+    unknown,
     asking: asked.isFetching && !asked.data?.running,
     running: asked.data?.running === true && !asked.isError,
     error: asked.error,
@@ -140,7 +143,7 @@ export function useSentIssues(profileId: string) {
     another: () => {
       const others = read(place).filter((s) => !mine.current.has(s.key));
       if (others.length === 0) return false;
-      if (others.some((s) => !before.some((b) => b.key === s.key))) setBefore(others);
+      if (!unknown) setBefore({ before: others, round: round + 1 });
       return true;
     },
     remember: (key: string, put?: PutSent) => {

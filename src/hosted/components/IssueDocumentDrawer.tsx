@@ -883,7 +883,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
   const press = async () => {
     setTried(true);
     if (unanswered) return unanswered.again();
-    if (before.unknown || before.another()) return;
+    if (before.unknown || mustWait()) return;
     if (question) return noneOfThem(question);
     if (taxCardOn && taxRole === 'bookkeeper') return;
     if (taxFixer) {

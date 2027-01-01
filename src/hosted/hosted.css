@@ -2311,6 +2311,8 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-issue-form { display: grid; gap: var(--space-4); }
 /* One lock for every field; it takes no part in the layout. */
 .hp-issue-fields { display: contents; }
+/* Empty, it takes no row (and no gap) of the form. */
+.hp-issue-sent-before:empty { position: absolute; }
 .hp-issue-field { display: grid; gap: var(--space-1); }
 .hp-issue-label { font-size: var(--text-label); font-weight: var(--weight-medium); }
 /* MUT-1967 (MUT-1951 option C): the issue drawer's second view (Add client) pushes in from the reading end; back returns. */

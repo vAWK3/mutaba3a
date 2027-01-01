@@ -104,6 +104,24 @@ describe('an invoice-receipt beside an owed tax invoice (MUT-2829)', () => {
     await waitFor(() => expect(api.calls.some((c) => c.method === 'DELETE' && c.url.pathname.endsWith(`/recorded-payment/${PAY}`))).toBe(true));
   });
 
+  it('"Same payment" answered after the form was closed leaves the one opened since alone', async () => {
+    const slow = later();
+    const { user, api } = portal((q) => (q.get('documentId') ? { ...NOTHING, payments: [payment('PUT_ON_INVOICE')] } : { ...NOTHING, invoices: [OWED] }), {
+      [`POST /v1/issued-documents/${INV}/recorded-payment`]: () => slow.answered as never,
+    });
+    const drawer = await issue(user);
+    await answer(user, drawer, 'This invoice');
+    await answer(user, drawer, 'Same payment');
+    await waitFor(() => expect(bodies(api, `/v1/issued-documents/${INV}/recorded-payment`)).toHaveLength(1));
+    await user.click(drawer.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(await screen.findByRole('button', { name: /similar/i }));
+    await screen.findByRole('dialog');
+    slow.give(ok(invoice({ settled: '500.00' })));
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
   it('a payment with no receipt yet gives the document its money; "Different payment" records another', async () => {
     const { user, api } = portal(() => ({ ...NOTHING, payments: [payment('ISSUE_FROM_PAYMENT')] }));
     const drawer = await issue(user);

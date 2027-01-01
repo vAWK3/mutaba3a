@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { OfflineIcon, PendingIcon, SuccessIcon } from '../../../components/icons/generated';
@@ -8,9 +9,15 @@ import type { useSentIssues } from '../../data/sentIssues';
 /** MUT-2829: what became of a document sent before this form opened, whose answer never came. */
 export function SentBeforeNotice({ id, profileId, before, typeLabel, onLeave }: { id: string; profileId: string; before: ReturnType<typeof useSentIssues>; typeLabel: (docType: IssuedDocType) => string; onLeave: () => void }) {
   const { t } = useLanguage();
+  const region = useRef<HTMLDivElement>(null);
+  const says = before.error ? 'error' : before.running ? 'running' : before.landed.map((l) => l.document.id).join();
+  // The form may be scrolled to its end, beside Issue: unseen, a press that was held would look like one that failed.
+  useEffect(() => {
+    if (says) region.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, [says]);
   // The live region is there before its words, so a screen reader says them without the focus moving.
   return (
-    <div id={id} role="status">
+    <div ref={region} id={id} role="status" className="hp-issue-sent-before">
       <What {...{ profileId, before, typeLabel, onLeave, t }} />
     </div>
   );

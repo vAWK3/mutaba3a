@@ -174,6 +174,51 @@ describe('the issue form opened again after a lost answer (MUT-2829)', () => {
     await waitFor(() => expect(sends(api)).toHaveLength(1));
   });
 
+  it('the other tab\u2019s request sent again and lost again is asked about again, never a dead button', async () => {
+    let asked = 0;
+    const { user, api } = portal({ [`GET /v1/issuing/requests/${KEY}`]: () => ok(++asked === 1 ? NOTHING : ISSUED) });
+    sentBefore();
+    const drawer = await open(user);
+    await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
+    expect(kept()).toEqual([]);
+    sentBefore();
+    await user.click(drawer.getByTestId('issue-submit'));
+    expect(await drawer.findByTestId('sent-before-landed')).toBeInTheDocument();
+    expect(sends(api)).toHaveLength(0);
+  });
+
+  it('what is said is brought into view', async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = function (this: Element) { scrolled(this.textContent); };
+    try {
+      const { user } = portal({ [`GET /v1/issuing/requests/${KEY}`]: () => ok(ISSUED) });
+      const drawer = await open(user);
+      await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
+      sentBefore();
+      await user.click(drawer.getByTestId('issue-submit'));
+      await waitFor(() => expect(scrolled).toHaveBeenCalledWith(expect.stringContaining('Tax invoice 13 was issued')));
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
+  it('a proxy\u2019s own refusal is no answer: Issue stays off', async () => {
+    sentBefore();
+    const { user } = portal({ [`GET /v1/issuing/requests/${KEY}`]: () => new Response('<html>', { status: 403 }) });
+    const drawer = await open(user);
+    expect(await drawer.findByTestId('sent-before-unreachable')).toBeInTheDocument();
+    expect(drawer.getByTestId('issue-submit')).toBeDisabled();
+    expect(kept()).toHaveLength(1);
+  });
+
+  it('on its way no longer: the form is free again by itself', async () => {
+    sentBefore({ at: Date.now() - 8_500 });
+    const { user } = portal({ [`GET /v1/issuing/requests/${KEY}`]: () => ok(NOTHING) });
+    const drawer = await open(user);
+    expect(await drawer.findByTestId('sent-before-running')).toBeInTheDocument();
+    await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled(), { timeout: 5000 });
+  }, 10_000);
+
   it('sent again while the server still counts it as running: its document is the answer', async () => {
     let tries = 0;
     const routes: Record<string, Handler> = { 'POST /v1/issued-documents': () => (++tries === 1 ? fail(503, 'UNAVAILABLE') : fail(409, 'OPERATION_IN_PROGRESS')) };
