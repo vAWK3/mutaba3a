@@ -1,3 +1,8 @@
+## 2027-01-01 - Stripe's pages say who is selling (MUT-2631)
+- Why: one Stripe account, Barmajiyat's, serves every app, so a Makhzan customer adding a card read "MTB3A".
+- Changed (server): the shared card page is headed Barmajiyat, in its colour; MTB3A's own payment page is headed MTB3A whatever the account is called. The logo, the receipts and the statement are the Stripe account's own. `billing:plans` sells Pro only: it leaves Business and Firm as they are and never makes them again. Nothing was run against Stripe.
+- Files: server/src/billing/{checkout.ts,engine/stripe-collector.ts}, server/src/scripts/stripe-plans.ts; tests.
+
 ## 2027-01-01 - Which email is which, and one row per connected app and business (MUT-1784, MUT-2649, ADR-838)
 - Why: a person with a Barmajiyat account couldn't see which address signs them in, and Connected apps named only Malafat in its texts.
 - Changed (website): Sign-in & security shows the sign-in email with Manage (the Barmajiyat account page), where MTB3A's mail goes, and each business's own email. Connected apps has one row per app and business, with Manage to that business's Apps on its Barmajiyat page.

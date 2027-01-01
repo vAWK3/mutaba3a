@@ -1594,7 +1594,7 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
        ```
        `production.tfvars` must not say `client_answers = true` either, or this deploy turns it on.
      - The migration `20261229130000_mut2634_pack_charges` runs once only: the check is under "The pack charges migration" below.
-  2. `STRIPE_SECRET_KEY=<rk_live_…> npm --prefix server run billing:plans -- --live`: a dry run. Basel sees the amounts (`solo` yearly becomes ₪429 / $132) and the rename: `rename product "MTB3A Solo …" to "MTB3A Pro · متابعة احترافي"` (MUT-2631). Business and Firm are listed too if their live names differ.
+  2. `STRIPE_SECRET_KEY=<rk_live_…> npm --prefix server run billing:plans -- --live`: a dry run. Basel sees the amounts (`solo` yearly becomes ₪429 / $132) and the rename: `rename product "MTB3A Solo …" to "MTB3A Pro · متابعة احترافي"` (MUT-2631). Business and Firm are not listed: the script leaves them alone. Once this release is live, the account itself takes Barmajiyat's name, logo and colour, before payments open.
   3. The website with the terms (`make release web`). On another day than 2026-12-30, rename the terms version first: step 0 of the terms item below.
   4. On Basel's go: step 2's command with `--apply --live`, then the dry run again says nothing to do. ⚠️ From this moment the server still running sells at ₪429 too, with 18% on top for Israel, so go straight on.
   5. Right before the server: no billing engine payment may be waiting or unfinished. **This reads production, so it needs Basel's own yes.** It changes nothing:

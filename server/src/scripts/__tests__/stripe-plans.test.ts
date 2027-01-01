@@ -21,9 +21,15 @@ const couponOf = (row: (typeof COUPON_SPEC)[number]): CouponState => ({
   metadata: { ...row.metadata },
 });
 
-/** The catalog as the script leaves it. */
+/** MUT-2631: no longer sold, still in the live account, with prices of their own. */
+const RETIRED = [
+  { id: 'prod_business', name: 'MTB3A Business · متابعة تجاري', active: true, metadata: { tier: 'business', mtb3a_plan: 'business' } },
+  { id: 'prod_firm', name: 'MTB3A Firm · متابعة مؤسسة', active: true, metadata: { tier: 'firm', mtb3a_plan: 'firm' } },
+];
+
+/** The live catalog as the script leaves it. */
 function complete(): CatalogState {
-  const products = PLAN_SPEC.map((row) => ({ id: `prod_${row.plan}`, name: row.name, active: true, metadata: { tier: row.plan, mtb3a_plan: row.plan } }));
+  const products = [...PLAN_SPEC.map((row) => ({ id: `prod_${row.plan}`, name: row.name, active: true, metadata: { tier: row.plan as string, mtb3a_plan: row.plan as string } })), ...RETIRED.map((p) => ({ ...p }))];
   const prices = PLAN_SPEC.flatMap((row) =>
     (['ILS', 'USD'] as const).flatMap((currency) =>
       (['month', 'year'] as const).map((interval) => ({
@@ -41,25 +47,20 @@ function complete(): CatalogState {
   return { products, prices, taxRates: [VAT], coupons: COUPON_SPEC.map(couponOf) };
 }
 
-describe('PLAN_SPEC (Basel, 2026-11-22 and 2026-11-26 Q6)', () => {
-  it('prices each plan before tax, a year at ten months and `solo` at eleven (MUT-2630)', () => {
-    expect(PLAN_SPEC.map((r) => [r.plan, r.prices.ILS.month, r.prices.USD.month])).toEqual([
-      ['solo', 3900, 1200],
-      ['business', 8900, 2700],
-      ['firm', 24900, 7500],
-    ]);
-    for (const row of PLAN_SPEC) for (const c of ['ILS', 'USD'] as const) expect(row.prices[c].year).toBe(row.prices[c].month * (row.plan === 'solo' ? 11 : 10));
+describe('PLAN_SPEC (Basel, 2026-12-25)', () => {
+  it('sells one plan, Pro, before tax (MUT-2630, MUT-2631)', () => {
+    expect(PLAN_SPEC.map((r) => [r.plan, r.prices])).toEqual([['solo', { ILS: { month: 3900, year: 42900 }, USD: { month: 1200, year: 13200 } }]]);
   });
 });
 
 describe('planActions', () => {
-  it('an empty catalog gets three products and twelve prices', () => {
+  it('an empty catalog gets one product and its four prices', () => {
     const actions = planActions(EMPTY);
     expect(actions.filter((a) => a.kind === 'create-vat-rate')).toHaveLength(1);
-    expect(actions.filter((a) => a.kind === 'create-product').map((a) => a.plan)).toEqual(['solo', 'business', 'firm']);
+    expect(actions.filter((a) => a.kind === 'create-product').map((a) => a.plan)).toEqual(['solo']);
     const prices = actions.filter((a) => a.kind === 'create-price');
-    expect(prices).toHaveLength(12);
-    expect(prices.find((a) => a.kind === 'create-price' && a.lookupKey === 'firm_list_yearly_ils')).toMatchObject({ unitAmount: 249000, currency: 'ILS', interval: 'year', transfer: false });
+    expect(prices).toHaveLength(4);
+    expect(prices.find((a) => a.kind === 'create-price' && a.lookupKey === 'solo_list_yearly_ils')).toMatchObject({ unitAmount: 42900, currency: 'ILS', interval: 'year', transfer: false });
   });
 
   it('makes each country’s tax rate at its layer’s percent once, switched on or not (Stripe Tax has no Israel registration)', () => {
@@ -78,27 +79,33 @@ describe('planActions', () => {
     expect(planActions(complete())).toEqual([]);
   });
 
-  it('Firm at the old ₪149 gets a new price and the key moves to it (subscriptions on the old one keep it)', () => {
+  it('Pro at the old yearly price gets a new price and the key moves to it (subscriptions on the old one keep it)', () => {
     const state = complete();
-    const old = state.prices.find((p) => p.lookupKey === 'firm_list_monthly_ils')!;
-    old.unitAmount = 14900;
-    expect(planActions(state)).toEqual([{ kind: 'create-price', plan: 'firm', lookupKey: 'firm_list_monthly_ils', currency: 'ILS', unitAmount: 24900, interval: 'month', transfer: true }]);
+    state.prices.find((p) => p.lookupKey === 'solo_list_yearly_ils')!.unitAmount = 39000;
+    expect(planActions(state)).toEqual([{ kind: 'create-price', plan: 'solo', lookupKey: 'solo_list_yearly_ils', currency: 'ILS', unitAmount: 42900, interval: 'year', transfer: true }]);
   });
 
   it('a key on an inclusive price, or on another plan’s product, moves too', () => {
     const state = complete();
     state.prices.find((p) => p.lookupKey === 'solo_list_monthly_usd')!.taxBehavior = 'inclusive';
-    state.prices.find((p) => p.lookupKey === 'business_list_yearly_usd')!.productId = 'prod_solo';
+    state.prices.find((p) => p.lookupKey === 'solo_list_yearly_usd')!.productId = 'prod_firm';
     expect(planActions(state).map((a) => a.kind === 'create-price' && [a.lookupKey, a.transfer])).toEqual([
       ['solo_list_monthly_usd', true],
-      ['business_list_yearly_usd', true],
+      ['solo_list_yearly_usd', true],
     ]);
   });
 
-  it('an existing Firm product tagged only `tier: firm` is adopted and tagged, not duplicated', () => {
+  it('an existing product tagged only `tier: solo` is adopted and tagged, not duplicated', () => {
     const state = complete();
-    state.products = state.products.map((p) => (p.id === 'prod_firm' ? { ...p, metadata: { tier: 'firm' } } : p));
-    expect(planActions(state)).toEqual([{ kind: 'tag-product', plan: 'firm', productId: 'prod_firm' }]);
+    state.products = state.products.map((p) => (p.id === 'prod_solo' ? { ...p, metadata: { tier: 'solo' } } : p));
+    expect(planActions(state)).toEqual([{ kind: 'tag-product', plan: 'solo', productId: 'prod_solo' }]);
+  });
+
+  it('MUT-2631: Business and Firm are left alone, and never made again once archived', () => {
+    const archived = complete();
+    archived.products = archived.products.map((p) => (p.id === 'prod_solo' ? p : { ...p, name: 'Old name', active: false }));
+    expect(planActions(archived)).toEqual([]);
+    expect(couponActions(archived)).toEqual([]);
   });
 
   it('never touches Freelancer or Accountant products and prices', () => {
@@ -119,21 +126,13 @@ describe('product names', () => {
   };
   const sayings = (state: CatalogState) => planActions(state).map(describeAction);
 
-  it('Solo is sold as Pro; Business and Firm keep their names', () => {
-    expect(PLAN_SPEC.map((r) => [r.plan, r.name])).toEqual([
-      ['solo', NEW],
-      ['business', 'MTB3A Business · متابعة تجاري'],
-      ['firm', 'MTB3A Firm · متابعة مؤسسة'],
-    ]);
+  it('Solo is sold as Pro', () => {
+    expect(PLAN_SPEC.map((r) => [r.plan, r.name])).toEqual([['solo', NEW]]);
   });
 
-  it('a product of ours under another name is renamed, whichever plan it is, and nothing else changes', () => {
+  it('the product under another name is renamed, and nothing else changes', () => {
     expect(planActions(named({ prod_solo: OLD }))).toEqual([{ kind: 'rename-product', productId: 'prod_solo', from: OLD, to: NEW }]);
     expect(sayings(named({ prod_solo: OLD }))).toEqual([`rename product "${OLD}" to "${NEW}"`]);
-    expect(sayings(named({ prod_business: 'MTB3A Business', prod_firm: 'MTB3A Firm' }))).toEqual([
-      'rename product "MTB3A Business" to "MTB3A Business · متابعة تجاري"',
-      'rename product "MTB3A Firm" to "MTB3A Firm · متابعة مؤسسة"',
-    ]);
   });
 
   it('a product is found by its metadata, never by its name', () => {
@@ -259,10 +258,18 @@ describe('couponActions', () => {
     expect(describeAction(actions[0]!)).toBe(`coupon ${ids[index]} differs (${field}): give the spec a new id and name it in offers.json`);
   });
 
-  it('a coupon whose plans’ products don’t exist yet differs too (never guessed)', () => {
-    const state = complete();
-    state.products = state.products.filter((p) => p.id !== 'prod_firm');
-    expect(couponActions(state)).toEqual(ids.map((id) => ({ kind: 'coupon-differs', id, fields: ['products'] })));
+  it('a coupon whose product on sale doesn’t exist yet, or that names one that is gone, differs too (never guessed)', () => {
+    for (const gone of ['prod_solo', 'prod_firm']) {
+      const state = complete();
+      state.products = state.products.filter((p) => p.id !== gone);
+      expect(couponActions(state)).toEqual(ids.map((id) => ({ kind: 'coupon-differs', id, fields: ['products'] })));
+    }
+  });
+
+  it('MUT-2631: a new account’s coupons are made on the product on sale alone', () => {
+    const state = { ...complete(), coupons: [] };
+    state.products = state.products.filter((p) => p.id === 'prod_solo');
+    expect(couponActions(state)[0]).toEqual({ kind: 'create-coupon', row: COUPON_SPEC[0], products: ['prod_solo'] });
   });
 
   it('name or metadata drift is updated in place (Stripe can edit those)', () => {
