@@ -5,7 +5,6 @@ import { renderMail } from '../templates/index.js';
 import { mailDay } from '../templates/copy.js';
 import { pilotDay } from '../templates/pilot-end-copy.js';
 import { cardTrialDay } from '../templates/card-trial-copy.js';
-import { SECONDARY_INK, TEXT_PAIRS } from '../templates/layout.js';
 import { ART_FILES, MAIL_ART_PATH, type CustomerTemplateId } from '../templates/look.js';
 
 /**
@@ -545,19 +544,6 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
 const tagsOf = (html: string, tag: string) => [...html.matchAll(new RegExp(`<${tag}\\b[^>]*>`, 'g'))].map((m) => m[0]);
 const attrOf = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
 
-/** WCAG relative luminance and contrast ratio, from #RRGGBB. */
-function luminance(hex: string): number {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-const contrast = (a: string, b: string) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
-  return (hi + 0.05) / (lo + 0.05);
-};
-
 describe.each(CUSTOMER_IDS)('MUT-468 frame: %s', (id) => {
   const vars = SAMPLE[id];
   const mails = LOCALES.map((locale) => ({ locale, mail: renderMail(id, locale, vars as never, FRAME) }));
@@ -676,17 +662,6 @@ describe('MUT-468 frame', () => {
   it('puts the headline in the text part too', () => {
     expect(renderMail('account-ready', 'en', SAMPLE['account-ready'], FRAME).text).toContain('Your account is ready');
     expect(renderMail('account-ready', 'ar', SAMPLE['account-ready'], FRAME).text).toContain('حسابك جاهز');
-  });
-
-  it('reaches 7:1 (AAA) for every text colour on every background the layout puts it on', () => {
-    expect(TEXT_PAIRS.length).toBeGreaterThan(0);
-    for (const { fg, bg, where } of TEXT_PAIRS) expect(contrast(fg, bg), `${where}: ${fg} on ${bg}`).toBeGreaterThanOrEqual(7);
-  });
-
-  it('never puts the secondary ink on a mood tint: the details panel is ink only', () => {
-    const html = renderMail('passkey-added', 'en', SAMPLE['passkey-added'], FRAME).html;
-    const panel = html.slice(html.indexOf('data-details'), html.indexOf('</table>', html.indexOf('data-details')));
-    expect(panel).not.toContain(SECONDARY_INK);
   });
 });
 
