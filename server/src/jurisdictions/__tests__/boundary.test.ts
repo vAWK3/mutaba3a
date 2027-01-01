@@ -27,7 +27,6 @@ export const IL_IMPORT_ALLOWLIST: Readonly<Record<string, string>> = {
  */
 export const NAMES_ISRAEL: Readonly<Record<string, string>> = {
   'billing/checkout.ts': 'our own billing: Barmajiyat\'s prices and the VAT it charges in Israel',
-  'billing/engine/ledger.ts': 'our own billing, as above',
   'routes/billing.ts': 'our own billing, as above',
   'schemas.ts': 'our own billing\'s VAT line',
   'config.ts': 'the live-layers setting\'s default',
