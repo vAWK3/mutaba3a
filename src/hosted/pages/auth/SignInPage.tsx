@@ -20,6 +20,7 @@ import { EmailFirstSignIn, type EmailFirstStep } from './EmailFirstSignIn';
 import { countPublicPage } from '../../analytics/portalAnalytics';
 import { keptSignIn, type KeptSignIn } from './signInResume';
 import { useKeepWhileAway } from '../../session/keptStep';
+import { useTypedEmail } from '../../session/useTypedEmail';
 import { ErrorIcon, InfoIcon } from '../../../components/icons/generated';
 import { PasskeyIcon } from '../../components/Icons';
 import { goToIdentityPage, handOffIdToken, IDENTITY_RETURN_PATH } from './identity/identityPage';
@@ -88,7 +89,7 @@ function SignInForm({ next, reason }: SignInPageProps) {
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useTypedEmail();
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{ email?: FieldError; password?: FieldError }>({});

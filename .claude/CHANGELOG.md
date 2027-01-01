@@ -1,3 +1,8 @@
+## 2027-01-01 - Forgot your password: the typed email comes along (MUT-2765)
+- Why: the email typed at sign-in had to be typed again on "Forgot your password?".
+- Changed (website): both sign-in layouts and `/recover` share it, edits included (`useTypedEmail`). Memory only (the query cache, emptied at sign-in and sign-out); never in the address, history, storage, analytics or logs.
+- No server, contract or text change. Files: src/hosted/session/useTypedEmail.ts, pages/auth/{SignInPage,RecoverPage,EmailLinkForm}.tsx; test pages/auth/__tests__/TypedEmail.test.tsx, qa/{specs,features}/portal/signin.
+
 ## 2027-01-01 - Income: reversed payments can be found (MUT-2761)
 - Why: a reversed payment was in no state of the new navigation's Income list.
 - Changed (website): Income's filter ends with Reversed, which is the old payments list (`PaymentsList`, status REVERSED) with its customer, matter and date filters; an undone capture is left out. The other states, totals, counts and exports are unchanged. The entry already lists its reversed payment (MUT-2792).

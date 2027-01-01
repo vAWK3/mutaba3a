@@ -38,6 +38,8 @@ interface EmailLinkFormProps {
   lead: string;
   submitLabel: string;
   initialEmail: string;
+  /** MUT-2765: told of every edit to the address. */
+  onEmailChange?: (email: string) => void;
   send: (body: EmailLinkRequest) => Promise<unknown>;
   onSent: (email: string) => void;
   /** POST /v1/signups answered 404: signup closed while the page was open. */
@@ -54,7 +56,7 @@ const NOT_ACCEPTED_KEYS: Record<NotAcceptedReason, string> = {
   other: 'hosted.selfService.refused.other',
 };
 
-export function EmailLinkForm({ action, title, eyebrow, lead, submitLabel, initialEmail, send, onSent, onClosed, consentBoxes = false, children }: EmailLinkFormProps) {
+export function EmailLinkForm({ action, title, eyebrow, lead, submitLabel, initialEmail, onEmailChange, send, onSent, onClosed, consentBoxes = false, children }: EmailLinkFormProps) {
   const t = useT();
   const tp = useTp();
   const { language } = useLanguage();
@@ -202,7 +204,10 @@ export function EmailLinkForm({ action, title, eyebrow, lead, submitLabel, initi
           value={email}
           aria-invalid={Boolean(fieldError)}
           aria-describedby={describedBy}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            onEmailChange?.(e.target.value);
+          }}
         />
         {fieldError && (
           <p className="hp-field-error" id={errorId}>
