@@ -657,7 +657,7 @@ const app = createApp({
       })
     : null,
   teamReconciler: config.TEAM_RECONCILER_ENABLED && teamClient
-    ? createTeamReconciler({ load: prismaTeamSnapshotLoader(config.DATABASE_URL, { names: config.TEAM_NAMES }), client: teamClient, teams: store.businessTeams, now: () => new Date() })
+    ? createTeamReconciler({ load: prismaTeamSnapshotLoader(config.DATABASE_URL, { names: config.TEAM_NAMES }), client: teamClient, teams: store.businessTeams, now: () => new Date(), logo: (orgId, logoId) => store.issuing.getLogo(orgId, logoId), log: (line) => logger.warn(line, 'team logo refused') })
     : null,
   barmajiyatDoor: barmajiyatDoorOf(config),
   // A person who links becomes their Barmajiyat uid in the Team service at once, so their bill opens; the reconciler is the backup.

@@ -34,7 +34,11 @@ async function main(): Promise<void> {
     });
     const plan = planBackfill(snapshot.census, snapshot.uids, new Date(), snapshot.names);
     const reconcile = (client: TeamClient, dryRun: boolean) =>
-      reconcileAll(client, selected, { dryRun, known: knowledgeOf(snapshot), records: { teams: prismaBusinessTeams(() => db), now: () => new Date() } });
+      reconcileAll(client, selected, {
+        dryRun, known: knowledgeOf(snapshot), records: { teams: prismaBusinessTeams(() => db), now: () => new Date() },
+        ...(snapshot.brands ? { details: { brands: snapshot.brands, refused: new Set<string>(), log: (line) => console.error(JSON.stringify(line)),
+          logo: async (orgId, logoId) => db.issuerLogo.findFirst({ where: { id: logoId, organizationId: orgId }, select: { bytes: true, contentType: true } }) } } : {}),
+      });
     const selected = values.only ? plan.plans.filter((p) => p.orgId === values.only) : plan.plans;
     console.log(JSON.stringify({ mode: values.apply ? 'apply' : 'dry-run', ...plan.counts, skippedBusinesses: plan.skipped }, null, 2));
     if (values.reconcile && !values.apply) {

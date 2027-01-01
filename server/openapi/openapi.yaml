@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.701.0-mut2856
+  version: 1.702.0-mut2862
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -50066,6 +50066,12 @@ components:
         nameStuck:
           type: integer
           description: "Businesses whose name could not be sent: the team has another owner id, or the Team service failed for them. Since 1.645.0-mut2722."
+        detailsSent:
+          type: integer
+          description: Businesses whose names by language or logo were sent to the team; in a dry run, would be. Not part of drift. 0 while TEAM_NAMES is off. Since 1.702.0-mut2862.
+        detailsStuck:
+          type: integer
+          description: "Businesses whose names by language or logo could not be sent: the Team service failed or refused them. Since 1.702.0-mut2862."
       required:
         - dryRun
         - businesses
@@ -50083,6 +50089,8 @@ components:
         - ownerLinked
         - renamed
         - nameStuck
+        - detailsSent
+        - detailsStuck
     BillingEngineJob:
       type: object
       properties:
@@ -114440,7 +114448,7 @@ paths:
       tags:
         - Sign in with Barmajiyat
       summary: Bring the Team service copy of every MIRROR business to MTB3A (every 5 minutes; a dry run unless dryRun=false)
-      description: BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds, and one a day while ownerChanged is not 0.
+      description: BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only; a logo the Team service refuses is also logged with its business id. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds, and one a day while ownerChanged is not 0.
       security:
         - jobToken: []
       parameters:

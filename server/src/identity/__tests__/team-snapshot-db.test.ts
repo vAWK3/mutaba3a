@@ -25,6 +25,7 @@ describe('readTeamSnapshot', () => {
     expect(snap.memberSince.get('b1:u1')).toEqual(new Date('2026-12-01T00:00:00Z'));
     // MUT-2722: with TEAM_NAMES off, no name is even read.
     expect(snap.names).toBeUndefined();
+    expect(snap.brands).toBeUndefined();
     expect(sent.some((s) => /"name"/.test(s))).toBe(false);
   });
 
@@ -35,5 +36,22 @@ describe('readTeamSnapshot', () => {
     const [names, ...more] = sent.filter((s) => s.includes('"name"'));
     expect(more).toEqual([]);
     expect(names).toBe(`SELECT "id", "name" FROM "organizations" WHERE "profileType"::text = 'BUSINESS' OR ("profileType" IS NULL AND "personalOwnerUserId" IS NULL)`);
+  });
+
+  it('reads each business’s names by language and its current logo, without the file, and no personal profile’s (MUT-2862)', async () => {
+    const sent: string[] = [];
+    const rows = (sql: string): Array<Record<string, unknown>> => {
+      if (sql.includes('"business_brand_locales"')) return [{ organizationId: 'b1', locale: 'en', firmName: 'Zaytoun' }, { organizationId: 'b1', locale: 'ar', firmName: null }];
+      if (sql.includes('"issuer_brand_locales"')) return [{ organizationId: 'b1', locale: 'en', firmName: 'Old pack' }, { organizationId: 'b1', locale: 'ar', firmName: 'زيتون' }];
+      if (sql.includes('"issuer_logos"')) return [{ organizationId: 'b1', id: 'l1', sha256: 'abc' }];
+      return [];
+    };
+    const snap = await readTeamSnapshot({ rows: async (sql) => { sent.push(sql); return rows(sql); } }, { names: true });
+    // A firm still on its imported pack: the pack names a language the profile doesn't.
+    expect(snap.brands).toEqual(new Map([['b1', { names: { en: 'Zaytoun', ar: 'زيتون' }, logo: { id: 'l1', sha256: 'abc' } }]]));
+    const read = sent.filter((q) => /brand_locales|issuer_logos/.test(q));
+    expect(read).toHaveLength(3);
+    for (const q of read) expect(q).toContain(`"personalOwnerUserId" IS NULL`);
+    expect(read.join()).not.toContain('"bytes"');
   });
 });

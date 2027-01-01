@@ -455,6 +455,8 @@ Wording draft in `landing.privacyPolicy.support` (en, ar; the website policy has
 
 ## server
 
+- [ ] **2027-01-02, MUT-2862 (API 1.702.0-mut2862, ADR-842): names by language and logo to the Team service.** No migration. Behind `TEAM_NAMES`. The Team service must be on contract 0.32.0, with its logo storage, before `TEAM_NAMES` is on (BAR-363); before that each business counts as `detailsStuck`.
+
 - [ ] **2027-01-02, MUT-2856 (API 1.701.0-mut2856, ADR-841): See, Record and Manage on a Malafat firm's money.** ⚠️ MIGRATION `20270102090000_mut2856_money_rights` (additive: one enum and three nullable columns on `memberships`; the running server ignores them): before the API. Behind `malafat_money_rights`, off: nothing is stored or read.
   - Turn `malafat_money_rights` on only on Basel's word, after `team_access` is on and checked, and together with Malafat's half (MAL-1904). From then a firm on the Team service no longer takes its roles from Malafat's member list (409 RIGHTS_GIVEN_BY_OWNERS), so Malafat must have stopped sending it for those firms.
   - Turning it off again: everybody keeps the role in their row. See falls to their own expenses, Manage to Record, and Malafat's next member list sets the roles again.

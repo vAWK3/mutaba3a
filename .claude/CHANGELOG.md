@@ -1,3 +1,8 @@
+## 2027-01-02 - A business's names by language and its logo reach every app (MUT-2862, ADR-842)
+- Why: the other apps list a business from the Team service, which only had one name and no logo.
+- Changed (server), with TEAM_NAMES: the team job also sends the names by language and the current logo, only what differs from what it last sent; the logo's file only when its hash does. Contract 1.702.0-mut2862 (`detailsSent`, `detailsStuck` in the job's counts). Team contract 0.32.0. No migration.
+- Files: server/src/identity/{team-client,team-reconciler,team-snapshot-db}.ts, scripts/team-backfill/{reconcile,cli}.ts, routes/team-reconcile.ts, index.ts; tests.
+
 ## 2027-01-02 - See, Record and Manage on a Malafat firm's money, off (MUT-2856, ADR-841)
 - Why: in Malafat an owner wants to let somebody see the firm's money, or manage its agreements, without making them a Partner.
 - Changed (server), behind MALAFAT_MONEY_RIGHTS (off): a right per person beside their membership. See reads and changes nothing; Record is a Bookkeeper; Manage adds fee agreements and retainers through Malafat, owed amounts and money settings. A Partner gives it with `PUT /v1/members/money-rights/{uid}` (through Malafat only); the firm's key only lowers it with `PUT /v1/integration/members/{uid}/money-right`. `Me.profiles[].moneyRight` says what somebody has, and by being there that rights are on. Contract 1.701.0-mut2856. Migration 20270102090000 (three nullable columns).

@@ -1,10 +1,10 @@
-# vendored: barmajiyat-platform services/team/openapi.yaml @ 0ba218ef7 (origin/mac-main) version 0.24.0 sha256 841f54b9562d1c5b7334601123ec663c711c80ee22048b023b0c452c821c6dda
+# vendored: barmajiyat-platform services/team/openapi.yaml @ 4e2cb4d5a (feat/bar-363-business-names-logo) version 0.32.0 sha256 0ed7146cbbbfebc3efc20866b5c6a480f51667f808dd04a081956fac47ffc819
 # Do not edit by hand: npm --prefix server run team:vendor; strong-sign-in.vectors.json sha256 241dd50edb6938f55185af39497186f50e43a1a2253ef2d97272633d4525a541
 openapi: 3.1.0
 info:
   title: Barmajiyat team service
-  version: 0.24.0
-  description: 'One team per business, ADMIN or MEMBER (BAR-39, ADR-711). Person routes need an Identity ID token (Authorization Bearer) and the calling app''s service key (x-service-key, `<app>.<secret>`). Feed, organisation setup and the by-uid reads need the service key only. 0.2.0 (BAR-63): a person''s organisations, one membership by uid, optional business name. 0.3.0 (BAR-64): invites by email, accepted with a verified matching email. 0.4.0 (BAR-87): a person''s team change (add, role, remove, approve, deny, invite, cancel, resend) needs a token whose auth_time is at most CONFIRM_WINDOW_SECONDS (600) old, else 401 CONFIRM_REQUIRED; apps without the Identity token get a fresh one from the Barmajiyat page''s confirm step (mode=confirm, BAR-84). Reads, service-key routes and accepting one''s own invite are not affected. 0.5.0 (security hardening): an organisation belongs to the app whose key set it up; every route that names an organisation, and the feed and the by-uid lists, answer only for that app (another app gets the same 404 as for a missing org). Bodies are capped at 64 KB (the seed 1 MiB, 413 PAYLOAD_TOO_LARGE). Every reply carries cache-control: no-store and x-content-type-options: nosniff. Team writes also check the token was not issued before the person''s revocation time (401 UNAUTHENTICATED, 503 AUTH_CHECK_UNAVAILABLE when that check cannot run). With REQUIRE_STRONG_FACTOR_FOR_ADMIN_WRITES on, a role change, the removal of an ADMIN and an approval need a token with second_factor or auth_method passkey, else 403 STRONG_FACTOR_REQUIRED. GET invites answers 404 NOT_A_MEMBER for a missing org, another app''s org and a non-member alike. 0.6.0 (BAR-124, replaces the one-app rule of 0.5.0): an organisation answers every app connected to it, and no other. The app whose key set it up is its home app and is always connected; the business owner connects and disconnects other apps (PUT and DELETE /v1/orgs/{orgId}/apps/{app}). Reads and a person''s team changes work the same through any connected app; seed, mirror, source and rename stay with the home app (a connected app that is not home gets 404 on seed, mirror and source, and 200 created:false with nothing changed on PUT /v1/orgs/{orgId}). The by-uid lists and the feed now also carry organisations and events of other home apps the caller is connected to. An app that is not connected gets the same 404 ORG_NOT_FOUND as for a missing organisation. After a disconnect the app''s next call is refused: 404 ORG_NOT_FOUND on members/me or members/{id} means access ended, so drop the cached answer and stop serving at once (outageGraceSeconds is only for no answer at all). An app connected later gets no feed history: on org.app_connected, or right after its own PUT, it reads state once. First-party apps (the operator''s FIRST_PARTY_APPS setting, Barmajiyat''s own servers) count as connected to every organisation on routes that carry the person''s token, for a member only; they are refused on every service-key-only route, are never a home app and never appear in an organisation''s apps. 0.7.0 (BAR-129): one id space. An organisation id is a lowercase UUID; where an MTB3A record exists the two ids are equal, and ids that exist today do not change. For a business with no MTB3A record the service makes the id: POST /v1/orgs, by the person who becomes its owner, keyed by the calling app''s own reference (the same app and ref always answer the same organisation; nothing is ever matched by name or email). An app that starts businesses in MTB3A keeps sending its own UUID with PUT /v1/orgs/{orgId} or the seed; a new organisation with an id that is not a lowercase UUID is refused with 400 VALIDATION_FAILED. Some apps need another app connected first (the operator''s APP_REQUIRES setting; today mthool and malafat need mtb3a): connecting one too early is 409 APP_REQUIRES with error.requires, disconnecting an app another one needs is 409 APP_REQUIRED_BY with error.by, and such an app cannot create an organisation with POST /v1/orgs. The name follows the owner of business details: once mtb3a is connected only mtb3a renames (PUT /v1/orgs/{orgId} with a new name, also when it is not the home app); before that the home app does. GET /v1/orgs/{orgId} answers what an organisation is. 0.8.0 (BAR-138): change notices. The app that owns a fact posts POST /v1/orgs/{orgId}/notices after it commits the change; every connected app, the poster included, reads the event notice.<kind> from GET /v1/feed. A notice carries no data: the reader fetches the fact from its owner. GET /v1/feed takes an optional types filter. 0.9.0 (BAR-139): the pass between apps. A connected app asks POST /v1/orgs/{orgId}/passes for a short signed note (ES256 JWT, 5 minutes) to show another app connected to the same organisation; the receiver checks it against GET /.well-known/jwks.json (cache an hour; an unknown kid means fetch again) for signature, iss barmajiyat-team, aud its own name, exp with 30 seconds of skew, purpose, and org. There is no withdrawal list: a receiver must not keep a pass, or what it opened, past exp. Each issue is recorded (pass.issued, never the token); that record is not in GET /v1/feed. 0.10.0 (BAR-140): the shared record of actions between apps. A line is { seq, at, orgId, actor, app, toApp, action, ok, ref } and nothing else; it is written once and never changed, and kept 24 months. The service writes lines for what it does itself (app.connected, app.disconnected, pass.issued, member.changed, details.changed on a rename); an app adds details.changed and file.handed with POST /v1/orgs/{orgId}/actions. Only the organisation''s owner reads them, GET /v1/orgs/{orgId}/actions. Lines never appear in GET /v1/feed, whose sequence numbers therefore have more gaps: read next, never seq + 1. 0.11.0 (BAR-141): on the person routes GET /v1/orgs/{orgId}/members and /members/me a row may carry name and email, read from Barmajiyat Identity on each request and never stored. An active member gets every name; email goes to Admins and the owner, and to everyone for a person with no name. Both are absent when Identity cannot answer within a second or the account is gone. Service-key routes and the feed never carry them. 0.12.0 (BAR-142): co-owners. A member row may carry coOwner true; it is absent when not set. Only the organisation''s owner sets and clears it (PUT and DELETE /v1/orgs/{orgId}/members/{id}/co-owner); setting it makes the person an ADMIN. An ADMIN who is not the owner cannot remove or demote a co-owner, and cannot approve a request against one: 403 CO_OWNER_PROTECTED, and no request is made. The owner removes or demotes a co-owner alone, and either one clears the mark; a co-owner can still leave. The home app may send coOwner with the seed and the mirror: true sets it (the role must be ADMIN), false clears it, left out keeps what the row has. Feed events member.co_owner_set and member.co_owner_cleared. Additive: a client that never sends the mark sees no change. 0.13.0 (BAR-144): Barmajiyat''s own servers. An app the operator lists in FIRST_PARTY_READERS (today the billing server) gets, with its service key alone, GET /v1/orgs/{orgId}, GET /v1/orgs/{orgId}/apps and GET /v1/orgs/{orgId}/members/{id} for any organisation, connected or not; every other route answers it like any app that is not connected. An app the operator lists in NOTICE_POSTERS may POST /v1/orgs/{orgId}/notices with the kinds listed for it (billing: entitlements) for any organisation that has a home app; the event goes to the organisation''s connected apps, and the poster does not read it back. Both lists are empty by default. Nothing changes for any other app. 0.14.0 (BAR-83): the service runs on the shared service kit. New: GET /ready; /health also answers service and version; every operation has an operationId; every write under /v1 accepts Idempotency-Key (components.parameters.IdempotencyKey; new codes IDEMPOTENCY_CONFLICT and IDEMPOTENCY_IN_FLIGHT, both 409). No code or status of an existing reply changed. 0.15.0 (BAR-176): a pass may have purpose support, with audience support and no other: Barmajiyat''s support service, which is connected to no organisation. The calling app and sub are checked as always. 0.16.0 (BAR-241): the home app changes the owner of a MIRROR team, PUT /v1/orgs/{orgId}/owner with { ownerId, expectedOwnerId }: a business handed over, or the same owner whose id became their Identity uid. Every other call still refuses another ownerId (409 OWNER_MISMATCH). One new feed event, org.owner_changed, detail {from, to}. Additive: a caller that never uses it sees no change but that event; an app reading the feed passes over a type it does not know. isOwner, GET /v1/me/orgs and every owner-only route follow the new id at once. A request to remove or demote someone who has since become the owner can no longer be approved (409 OWNER_PROTECTED). 0.17.0 (BAR-258): accountants. An organisation lists accountant offices beside its members, never among them: a member route, count or role check never sees one. An office is an organisation of its own; access is a map per app (READ or WRITE), naming connected apps only. The owner and co-owners invite by email, change and remove (fresh sign-in as for a team change); an ADMIN of the office accepts with the invited verified email, and leaves; Admins read. In MIRROR these writes are 409 SOURCE_IS_MIRROR. Disconnecting an app drops its key from every entry. Feed events accountant.invited (target the invite), accountant.added, accountant.changed, accountant.removed and accountant.left (target the office), with no access or address. The shared record does not list accountant changes in this version: its action list is closed. Additive: a caller that never uses these routes sees only new feed types. 0.18.0 (BAR-259): apps read an accountant''s access, GET /v1/orgs/{orgId}/accountants/me, and a person''s clients, GET /v1/me/clients and /v1/people/{uid}/clients; an app sees only its own key of access, Barmajiyat''s own apps the whole map. The home app of a MIRROR business copies grants with PUT /v1/orgs/{orgId}/accountants/{officeId}/mirror and the optional accountants of the seed; the seed takes dryRun, which answers the would-be diff and writes nothing (a server older than 0.18.0 ignores dryRun and writes: check the version first). Additive. 0.19.0 (BAR-264): Barmajiyat operators, GET /v1/me/operator and GET /v1/people/{uid}/operator, read only: an operator list kept by a script, never a team role. Not an operator, or a server not listed to ask, is 404 NOT_FOUND like any missing route. Additive. 0.20.0 (BAR-267): every role of one person in one answer, GET /v1/me/roles and /v1/people/{uid}/roles: operator, orgs (as /me/orgs) and clients (as /me/clients). Additive. 0.21.0 (BAR-263): GET /v1/me/orgs?available=true also answers available [{orgId, name}]: the organisations the caller owns that the calling app could be connected to and is not (they have a home app, APP_REQUIRES is met, there is room). A first-party app gets none. No recent sign-in; connecting is unchanged. Treat a missing available as not known, never as none. GET /v1/orgs/{orgId}/state also answers name (may be null). Additive. 0.22.0 (BAR-215): a person''s name and phone. `/v1/me/profile` with their token (from an app with its service key, from the Barmajiyat page without one), `/v1/people/{uid}/profile` for apps (writes only by an app in PROFILE_WRITERS acting for that very person), `/v1/people/profiles:batch` and `/v1/people/changes`. Writes take `If-Match: <version>`. 0.23.0 (BAR-271): a person''s photo, `PUT` and `DELETE` on `/v1/me/profile/photo` and `/v1/people/{uid}/profile/photo`; a profile''s `photo` is two addresses that last 15 minutes. 0.24.0 (BAR-272): `DELETE /v1/people/{uid}/profile`, called by whatever closes a Barmajiyat account.'
+  version: 0.32.0
+  description: 'One team per business, ADMIN or MEMBER (BAR-39, ADR-711). Person routes need an Identity ID token (Authorization Bearer) and the calling app''s service key (x-service-key, `<app>.<secret>`). Feed, organisation setup and the by-uid reads need the service key only. 0.2.0 (BAR-63): a person''s organisations, one membership by uid, optional business name. 0.3.0 (BAR-64): invites by email, accepted with a verified matching email. 0.4.0 (BAR-87): a person''s team change (add, role, remove, approve, deny, invite, cancel, resend) needs a token whose auth_time is at most CONFIRM_WINDOW_SECONDS (600) old, else 401 CONFIRM_REQUIRED; apps without the Identity token get a fresh one from the Barmajiyat page''s confirm step (mode=confirm, BAR-84). Reads, service-key routes and accepting one''s own invite are not affected. 0.5.0 (security hardening): an organisation belongs to the app whose key set it up; every route that names an organisation, and the feed and the by-uid lists, answer only for that app (another app gets the same 404 as for a missing org). Bodies are capped at 64 KB (the seed 1 MiB, 413 PAYLOAD_TOO_LARGE). Every reply carries cache-control: no-store and x-content-type-options: nosniff. Team writes also check the token was not issued before the person''s revocation time (401 UNAUTHENTICATED, 503 AUTH_CHECK_UNAVAILABLE when that check cannot run). With REQUIRE_STRONG_FACTOR_FOR_ADMIN_WRITES on, a role change, the removal of an ADMIN and an approval need a token with second_factor or auth_method passkey, else 403 STRONG_FACTOR_REQUIRED. GET invites answers 404 NOT_A_MEMBER for a missing org, another app''s org and a non-member alike. 0.6.0 (BAR-124, replaces the one-app rule of 0.5.0): an organisation answers every app connected to it, and no other. The app whose key set it up is its home app and is always connected; the business owner connects and disconnects other apps (PUT and DELETE /v1/orgs/{orgId}/apps/{app}). Reads and a person''s team changes work the same through any connected app; seed, mirror, source and rename stay with the home app (a connected app that is not home gets 404 on seed, mirror and source, and 200 created:false with nothing changed on PUT /v1/orgs/{orgId}). The by-uid lists and the feed now also carry organisations and events of other home apps the caller is connected to. An app that is not connected gets the same 404 ORG_NOT_FOUND as for a missing organisation. After a disconnect the app''s next call is refused: 404 ORG_NOT_FOUND on members/me or members/{id} means access ended, so drop the cached answer and stop serving at once (outageGraceSeconds is only for no answer at all). An app connected later gets no feed history: on org.app_connected, or right after its own PUT, it reads state once. First-party apps (the operator''s FIRST_PARTY_APPS setting, Barmajiyat''s own servers) count as connected to every organisation on routes that carry the person''s token, for a member only; they are refused on every service-key-only route, are never a home app and never appear in an organisation''s apps. 0.7.0 (BAR-129): one id space. An organisation id is a lowercase UUID; where an MTB3A record exists the two ids are equal, and ids that exist today do not change. For a business with no MTB3A record the service makes the id: POST /v1/orgs, by the person who becomes its owner, keyed by the calling app''s own reference (the same app and ref always answer the same organisation; nothing is ever matched by name or email). An app that starts businesses in MTB3A keeps sending its own UUID with PUT /v1/orgs/{orgId} or the seed; a new organisation with an id that is not a lowercase UUID is refused with 400 VALIDATION_FAILED. Some apps need another app connected first (the operator''s APP_REQUIRES setting; today mthool and malafat need mtb3a): connecting one too early is 409 APP_REQUIRES with error.requires, disconnecting an app another one needs is 409 APP_REQUIRED_BY with error.by, and such an app cannot create an organisation with POST /v1/orgs. The name follows the owner of business details: once mtb3a is connected only mtb3a renames (PUT /v1/orgs/{orgId} with a new name, also when it is not the home app); before that the home app does. GET /v1/orgs/{orgId} answers what an organisation is. 0.8.0 (BAR-138): change notices. The app that owns a fact posts POST /v1/orgs/{orgId}/notices after it commits the change; every connected app, the poster included, reads the event notice.<kind> from GET /v1/feed. A notice carries no data: the reader fetches the fact from its owner. GET /v1/feed takes an optional types filter. 0.9.0 (BAR-139): the pass between apps. A connected app asks POST /v1/orgs/{orgId}/passes for a short signed note (ES256 JWT, 5 minutes) to show another app connected to the same organisation; the receiver checks it against GET /.well-known/jwks.json (cache an hour; an unknown kid means fetch again) for signature, iss barmajiyat-team, aud its own name, exp with 30 seconds of skew, purpose, and org. There is no withdrawal list: a receiver must not keep a pass, or what it opened, past exp. Each issue is recorded (pass.issued, never the token); that record is not in GET /v1/feed. 0.10.0 (BAR-140): the shared record of actions between apps. A line is { seq, at, orgId, actor, app, toApp, action, ok, ref } and nothing else; it is written once and never changed, and kept 24 months. The service writes lines for what it does itself (app.connected, app.disconnected, pass.issued, member.changed, details.changed on a rename); an app adds details.changed and file.handed with POST /v1/orgs/{orgId}/actions. Only the organisation''s owner reads them, GET /v1/orgs/{orgId}/actions. Lines never appear in GET /v1/feed, whose sequence numbers therefore have more gaps: read next, never seq + 1. 0.11.0 (BAR-141): on the person routes GET /v1/orgs/{orgId}/members and /members/me a row may carry name and email, read from Barmajiyat Identity on each request and never stored. An active member gets every name; email goes to Admins and the owner, and to everyone for a person with no name. Both are absent when Identity cannot answer within a second or the account is gone. Service-key routes and the feed never carry them. 0.12.0 (BAR-142): co-owners. A member row may carry coOwner true; it is absent when not set. Only the organisation''s owner sets and clears it (PUT and DELETE /v1/orgs/{orgId}/members/{id}/co-owner); setting it makes the person an ADMIN. An ADMIN who is not the owner cannot remove or demote a co-owner, and cannot approve a request against one: 403 CO_OWNER_PROTECTED, and no request is made. The owner removes or demotes a co-owner alone, and either one clears the mark; a co-owner can still leave. The home app may send coOwner with the seed and the mirror: true sets it (the role must be ADMIN), false clears it, left out keeps what the row has. Feed events member.co_owner_set and member.co_owner_cleared. Additive: a client that never sends the mark sees no change. 0.13.0 (BAR-144): Barmajiyat''s own servers. An app the operator lists in FIRST_PARTY_READERS (today the billing server) gets, with its service key alone, GET /v1/orgs/{orgId}, GET /v1/orgs/{orgId}/apps and GET /v1/orgs/{orgId}/members/{id} for any organisation, connected or not; every other route answers it like any app that is not connected. An app the operator lists in NOTICE_POSTERS may POST /v1/orgs/{orgId}/notices with the kinds listed for it (billing: entitlements) for any organisation that has a home app; the event goes to the organisation''s connected apps, and the poster does not read it back. Both lists are empty by default. Nothing changes for any other app. 0.14.0 (BAR-83): the service runs on the shared service kit. New: GET /ready; /health also answers service and version; every operation has an operationId; every write under /v1 accepts Idempotency-Key (components.parameters.IdempotencyKey; new codes IDEMPOTENCY_CONFLICT and IDEMPOTENCY_IN_FLIGHT, both 409). No code or status of an existing reply changed. 0.15.0 (BAR-176): a pass may have purpose support, with audience support and no other: Barmajiyat''s support service, which is connected to no organisation. The calling app and sub are checked as always. 0.16.0 (BAR-241): the home app changes the owner of a MIRROR team, PUT /v1/orgs/{orgId}/owner with { ownerId, expectedOwnerId }: a business handed over, or the same owner whose id became their Identity uid. Every other call still refuses another ownerId (409 OWNER_MISMATCH). One new feed event, org.owner_changed, detail {from, to}. Additive: a caller that never uses it sees no change but that event; an app reading the feed passes over a type it does not know. isOwner, GET /v1/me/orgs and every owner-only route follow the new id at once. A request to remove or demote someone who has since become the owner can no longer be approved (409 OWNER_PROTECTED). 0.17.0 (BAR-258): accountants. An organisation lists accountant offices beside its members, never among them: a member route, count or role check never sees one. An office is an organisation of its own; access is a map per app (READ or WRITE), naming connected apps only. The owner and co-owners invite by email, change and remove (fresh sign-in as for a team change); an ADMIN of the office accepts with the invited verified email, and leaves; Admins read. In MIRROR these writes are 409 SOURCE_IS_MIRROR. Disconnecting an app drops its key from every entry. Feed events accountant.invited (target the invite), accountant.added, accountant.changed, accountant.removed and accountant.left (target the office), with no access or address. The shared record does not list accountant changes in this version: its action list is closed. Additive: a caller that never uses these routes sees only new feed types. 0.18.0 (BAR-259): apps read an accountant''s access, GET /v1/orgs/{orgId}/accountants/me, and a person''s clients, GET /v1/me/clients and /v1/people/{uid}/clients; an app sees only its own key of access, Barmajiyat''s own apps the whole map. The home app of a MIRROR business copies grants with PUT /v1/orgs/{orgId}/accountants/{officeId}/mirror and the optional accountants of the seed; the seed takes dryRun, which answers the would-be diff and writes nothing (a server older than 0.18.0 ignores dryRun and writes: check the version first). Additive. 0.19.0 (BAR-264): Barmajiyat operators, GET /v1/me/operator and GET /v1/people/{uid}/operator, read only: an operator list kept by a script, never a team role. Not an operator, or a server not listed to ask, is 404 NOT_FOUND like any missing route. Additive. 0.20.0 (BAR-267): every role of one person in one answer, GET /v1/me/roles and /v1/people/{uid}/roles: operator, orgs (as /me/orgs) and clients (as /me/clients). Additive. 0.21.0 (BAR-263): GET /v1/me/orgs?available=true also answers available [{orgId, name}]: the organisations the caller owns that the calling app could be connected to and is not (they have a home app, APP_REQUIRES is met, there is room). A first-party app gets none. No recent sign-in; connecting is unchanged. Treat a missing available as not known, never as none. GET /v1/orgs/{orgId}/state also answers name (may be null). Additive. 0.22.0 (BAR-215): a person''s name and phone. `/v1/me/profile` with their token (from an app with its service key, from the Barmajiyat page without one), `/v1/people/{uid}/profile` for apps (writes only by an app in PROFILE_WRITERS acting for that very person), `/v1/people/profiles:batch` and `/v1/people/changes`. Writes take `If-Match: <version>`. 0.23.0 (BAR-271): a person''s photo, `PUT` and `DELETE` on `/v1/me/profile/photo` and `/v1/people/{uid}/profile/photo`; a profile''s `photo` is two addresses that last 15 minutes. 0.24.0 (BAR-272): `DELETE /v1/people/{uid}/profile`, called by whatever closes a Barmajiyat account. 0.25.0 (BAR-288): `GET /v1/orgs/{orgId}/app-list`, the apps of a business for its owner, co-owners and Admins, removed ones included. Additive; `GET /v1/orgs/{orgId}/apps` is unchanged. 0.26.0 (BAR-92): a limit per client address (IP_RATE_LIMIT_PER_MINUTE, default 60) on every /v1 call that carries no good service key: the Barmajiyat page''s own profile calls and calls refused for their key. Past it the answer is 429 RATE_LIMITED with Retry-After. A call with a good service key is never counted or refused. Additive. 0.27.0 (BAR-273): a profile 409 VERSION_CONFLICT also says in `changedIn` which app made the change now there. 0.28.0 (BAR-315): an app''s server reads what waits in an organisation, GET /v1/orgs/{orgId}/pending: the open invites and the admin removals and demotions nobody has decided, with who can. The service key of a connected app and x-acting-uid, the signed-in person the screen is for; the app gets what that person could read themselves. Additive. 0.29.0 (BAR-295): on GET /v1/orgs/{orgId}/members and /members/me a row with neither name nor email says why in `unnamed`. Additive. 0.30.0 (BAR-333): a person invited again. POST /v1/orgs/{orgId}/invites takes `earlierAccess`: ASK answers 409 EARLIER_ACCESS (with beforeRole) instead of inviting when the person was removed from this team before; KEEP or NEW_ONLY is the inviter''s choice; left out is NEW_ONLY. A row that came back carries `rejoined`, on every read of a member: with NEW_ONLY an app gives nothing shared before `rejoined.at`. A role or the co-owner mark never comes back. Additive. 0.31.0 (BAR-218): one more notice kind, `jurisdiction`: the country whose rules an organization gets changed; the value is read from the billing door, never from the notice. Additive. 0.32.0 (BAR-363): a business''s names by language and its logo. The app that owns business details (DETAILS_OWNER_APP, once connected) writes them with its service key, PUT /v1/orgs/{orgId}/details and /logo; before it is connected the owner or a co-owner writes them, PUT /v1/me/orgs/{orgId}/details and /logo (fresh sign-in). Each has its own slot: the app''s value is shown where it has one, else the owner''s, language by language. Organisation rows, clients, invites and the accountant list carry names; organisation and client rows also carry logo {id, url, expiresAt}, never an invited row. Cache a logo by its id; the address lasts 15 minutes. GET /v1/orgs/{orgId} answers names and logo {id, ref}; state answers details, what the details owner itself sent. name is unchanged. No feed event: read on each list. Additive.'
 x-service: team
 x-consumers: [mtb3a, malafat, business, billing]
 servers:
@@ -54,6 +54,14 @@ paths:
       summary: The apps connected to a business and its home app (service key of a connected app, or of a first-party reader for any organisation)
       responses:
         '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/OrgApps' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /v1/orgs/{orgId}/app-list:
+    get:
+      operationId: listAppsForPeople
+      summary: 'Every app a business is in, was removed from or could be in (Identity token and service key). The owner, co-owners and active Admins; anyone else gets 404 ORG_NOT_FOUND, as for a missing business. No recent sign-in needed. Changing the list stays the owner''s PUT and DELETE on /v1/orgs/{orgId}/apps/{app}'
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AppList' } } } }
+        '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
   /v1/orgs/{orgId}/apps/{app}:
     put:
@@ -131,8 +139,40 @@ paths:
   /v1/orgs/{orgId}/state:
     get:
       operationId: getOrgState
-      summary: The whole team, REMOVED rows included, its source and its name, null when it has none (service key only; for the reconciler and the drift check)
+      summary: 'The whole team, REMOVED rows included, its source and its name, null when it has none (service key only; for the reconciler and the drift check). To the details owner also details: the names and logo {id, ref} it sent itself, ref the sha-256 of the uploaded file'
       responses: { '200': { description: ok }, '404': { $ref: '#/components/responses/Error' } }
+  /v1/orgs/{orgId}/details:
+    parameters: [{ name: orgId, in: path, required: true, schema: { type: string } }]
+    put:
+      operationId: setOrgNames
+      summary: 'BAR-363: the business''s names by language, from the details owner''s server (service key; no other app). The whole set: a language left out is cleared'
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NamesBody' } } } }
+      responses:
+        '200': { description: saved, content: { application/json: { schema: { $ref: '#/components/schemas/NamesBody' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /v1/orgs/{orgId}/logo:
+    parameters: [{ name: orgId, in: path, required: true, schema: { type: string } }]
+    put:
+      operationId: setOrgLogo
+      summary: 'BAR-363: the business''s logo, from the details owner''s server (service key; no other app). Raw bytes of a PNG or JPEG, at most 256 KB. Kept as a PNG of at most 512 px on its longest side, never cropped'
+      requestBody:
+        required: true
+        content:
+          image/png: { schema: { type: string, format: binary } }
+          image/jpeg: { schema: { type: string, format: binary } }
+      responses:
+        '200': { description: saved, content: { application/json: { schema: { $ref: '#/components/schemas/LogoSaved' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /v1/orgs/{orgId}/source:
     put:
       operationId: setOrgSource
@@ -232,6 +272,18 @@ paths:
         '200': { description: refreshed, content: { application/json: { schema: { $ref: '#/components/schemas/InviteResult' } } } }
         '401': { $ref: '#/components/responses/ConfirmRequired' }
         '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /v1/orgs/{orgId}/pending:
+    get:
+      operationId: listPending
+      summary: 'What waits in a TEAM business: open invites, and admin removals and demotions not decided yet (service key of a connected app, for the person in x-acting-uid, who must be on the team). No paging: the whole list, as listInvites. Invites past 14 days are closed as expired on this read. An app that is not connected gets 404 ORG_NOT_FOUND, as for a missing business; a person not on the team 404 NOT_A_MEMBER; a MIRROR business 409 NOT_AUTHORITATIVE'
+      parameters: [{ $ref: '#/components/parameters/ActingPerson' }]
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Pending' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
   /v1/orgs/{orgId}/invites/{id}:
     delete:
@@ -420,6 +472,38 @@ paths:
       responses:
         '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/OrgList' } } } }
         '401': { $ref: '#/components/responses/Error' }
+  /v1/me/orgs/{orgId}/details:
+    parameters: [{ name: orgId, in: path, required: true, schema: { type: string } }]
+    put:
+      operationId: setMyOrgNames
+      summary: 'BAR-363: the business''s names by language, by the owner or a co-owner with a fresh sign-in while the details owner is not connected. The whole set: a language left out is cleared'
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NamesBody' } } } }
+      responses:
+        '200': { description: saved, content: { application/json: { schema: { $ref: '#/components/schemas/NamesBody' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /v1/me/orgs/{orgId}/logo:
+    parameters: [{ name: orgId, in: path, required: true, schema: { type: string } }]
+    put:
+      operationId: setMyOrgLogo
+      summary: 'BAR-363: the business''s logo, by the owner or a co-owner with a fresh sign-in while the details owner is not connected. Raw bytes of a PNG or JPEG, at most 256 KB. Kept as a PNG of at most 512 px on its longest side, never cropped'
+      requestBody:
+        required: true
+        content:
+          image/png: { schema: { type: string, format: binary } }
+          image/jpeg: { schema: { type: string, format: binary } }
+      responses:
+        '200': { description: saved, content: { application/json: { schema: { $ref: '#/components/schemas/LogoSaved' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /v1/people/{uid}/orgs:
     get:
       operationId: listPersonOrgs
@@ -456,6 +540,7 @@ paths:
       responses:
         '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Profile' } } } }
         '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
     put:
       operationId: updateMyProfile
@@ -466,6 +551,7 @@ paths:
         '200': { description: saved, content: { application/json: { schema: { $ref: '#/components/schemas/Profile' } } } }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/ProfileConflict' }
         '428': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
@@ -541,6 +627,7 @@ paths:
         '200': { description: saved, content: { application/json: { schema: { $ref: '#/components/schemas/Profile' } } } }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/ProfileConflict' }
         '413': { $ref: '#/components/responses/Error' }
         '428': { $ref: '#/components/responses/Error' }
@@ -552,6 +639,7 @@ paths:
       responses:
         '200': { description: removed, content: { application/json: { schema: { $ref: '#/components/schemas/Profile' } } } }
         '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/ProfileConflict' }
         '428': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
@@ -603,9 +691,9 @@ components:
     ProfileIdempotencyKey: { name: Idempotency-Key, in: header, required: false, schema: { type: string } }
     IdempotencyKey: { name: Idempotency-Key, in: header, required: false, schema: { type: string, pattern: '^[A-Za-z0-9_-]{1,128}$' }, description: '0.14.0 (BAR-83, S6): every POST, PUT, PATCH and DELETE under /v1 accepts it. The first 2xx reply is kept 24 hours, per calling app and, on a person''s call, per person; a retry with the same key and body gets that reply again with the header idempotent-replayed true. The same key with another body is 409 IDEMPOTENCY_CONFLICT; while the first call still runs, 409 IDEMPOTENCY_IN_FLIGHT with Retry-After 2. A reply that is not 2xx is not kept. A malformed key is 400 VALIDATION_FAILED' }
   responses:
-    ProfileConflict: { description: VERSION_CONFLICT, content: { application/json: { schema: { type: object, required: [error], properties: { error: { type: object, required: [code], properties: { code: { type: string } } }, profile: { $ref: '#/components/schemas/Profile' } } } } } }
+    ProfileConflict: { description: VERSION_CONFLICT, content: { application/json: { schema: { type: object, required: [error], properties: { error: { type: object, required: [code], properties: { code: { type: string } } }, profile: { $ref: '#/components/schemas/Profile' }, changedIn: { type: [string, 'null'], description: 'The app that made the change now there (0.27.0, BAR-273); null when a script did or it is not known' } } } } } }
     Error:
-      description: '{ error: { code } }. Codes: UNAUTHENTICATED, CONFIRM_REQUIRED (401, see ConfirmRequired), VALIDATION_FAILED, FORBIDDEN, APPROVER_NOT_ALLOWED, CO_OWNER_PROTECTED (403: only the owner removes or demotes a co-owner, or approves a request against one), NOT_A_MEMBER, ORG_NOT_FOUND, REQUEST_NOT_FOUND, REQUEST_EXPIRED, OWNER_PROTECTED, LAST_ADMIN, NO_APPROVER, ALREADY_MEMBER, ALREADY_ROLE, REQUEST_NOT_PENDING, OWNER_MISMATCH, NOT_AUTHORITATIVE (a person edits only TEAM businesses; MIRROR invites stay in MTB3A), NOT_MIRRORED, EMAIL_NOT_VERIFIED (403), INVITE_EMAIL_MISMATCH (403), INVITE_EXPIRED (410), INVITE_NOT_PENDING (409), INVITE_NOT_FOUND (404), STRONG_FACTOR_REQUIRED (403: the admin-affecting write needs a token with second_factor or auth_method passkey; only when REQUIRE_STRONG_FACTOR_FOR_ADMIN_WRITES is on), AUTH_CHECK_UNAVAILABLE (503: the revocation check could not run on a write; retry), PAYLOAD_TOO_LARGE (413: body over 64 KB, the seed over 1 MiB), NOT_FOUND (404: no such route), INTERNAL (500). ORG_NOT_FOUND is also the answer for an organisation the calling app is not connected to, and on the apps routes for anyone who is not the business owner. HOME_APP_PROTECTED (409: the home app cannot be disconnected), ORG_UNCLAIMED (409: an organisation with no home app takes no connection; the operator claims it first). VALIDATION_FAILED on the apps routes: {app} holds no service key, is first-party, or the organisation already has 16 apps. APP_REQUIRES (409, error.requires lists the apps that must be connected first; also on POST /v1/orgs for an app that needs another). APP_REQUIRED_BY (409, error.by lists the connected apps that need the one being disconnected). FORBIDDEN on POST /v1/orgs: a first-party app is never a home app. OWNER_MISMATCH on POST /v1/orgs: this (app, ref) belongs to another person. RATE_LIMITED (429 with a retry-after header, in seconds: too many notices from this app for this organisation in one minute). PASS_UNAVAILABLE (503: no pass can be signed or no key set read right now; nothing was issued; retry). On POST passes: ORG_NOT_FOUND when the caller is not connected, FORBIDDEN when the audience is not connected, is the caller, or sub is not an ACTIVE member. On POST actions: FORBIDDEN when toApp is the caller or not connected. A revoked token on a write is 401 UNAUTHENTICATED. Feed events for invites: invite.created, invite.resent, invite.cancelled, invite.accepted (target = uid), invite.expired; detail {inviteId, role}, never the address. Feed events for apps: org.app_connected, org.app_disconnected; detail {app}; app is the app the change was made through. Accountant codes (0.17.0): ACCOUNTANT_NOT_FOUND (404), OFFICE_NOT_ADMIN (409: the caller is not an ADMIN of that office), APP_NOT_CONNECTED (409: access names an app the organisation is not connected to), SOURCE_IS_MIRROR (409: the accountants of a MIRROR business come from its home app)'
+      description: '{ error: { code } }. Codes: UNAUTHENTICATED, CONFIRM_REQUIRED (401, see ConfirmRequired), VALIDATION_FAILED, FORBIDDEN, APPROVER_NOT_ALLOWED, CO_OWNER_PROTECTED (403: only the owner removes or demotes a co-owner, or approves a request against one), NOT_A_MEMBER, ORG_NOT_FOUND, REQUEST_NOT_FOUND, REQUEST_EXPIRED, OWNER_PROTECTED, LAST_ADMIN, NO_APPROVER, ALREADY_MEMBER, ALREADY_ROLE, REQUEST_NOT_PENDING, OWNER_MISMATCH, NOT_AUTHORITATIVE (a person edits only TEAM businesses; MIRROR invites stay in MTB3A), NOT_MIRRORED, EMAIL_NOT_VERIFIED (403), INVITE_EMAIL_MISMATCH (403), INVITE_EXPIRED (410), INVITE_NOT_PENDING (409), INVITE_NOT_FOUND (404), STRONG_FACTOR_REQUIRED (403: the admin-affecting write needs a token with second_factor or auth_method passkey; only when REQUIRE_STRONG_FACTOR_FOR_ADMIN_WRITES is on), AUTH_CHECK_UNAVAILABLE (503: the revocation check could not run on a write; retry), PAYLOAD_TOO_LARGE (413: body over 64 KB, the seed over 1 MiB), NOT_FOUND (404: no such route), INTERNAL (500). ORG_NOT_FOUND is also the answer for an organisation the calling app is not connected to, and on the apps routes for anyone who is not the business owner. HOME_APP_PROTECTED (409: the home app cannot be disconnected), ORG_UNCLAIMED (409: an organisation with no home app takes no connection; the operator claims it first). VALIDATION_FAILED on the apps routes: {app} holds no service key, is first-party, or the organisation already has 16 apps. APP_REQUIRES (409, error.requires lists the apps that must be connected first; also on POST /v1/orgs for an app that needs another). APP_REQUIRED_BY (409, error.by lists the connected apps that need the one being disconnected). FORBIDDEN on POST /v1/orgs: a first-party app is never a home app. OWNER_MISMATCH on POST /v1/orgs: this (app, ref) belongs to another person. RATE_LIMITED (429 with a retry-after header, in seconds: too many notices from this app for this organisation in one minute). PASS_UNAVAILABLE (503: no pass can be signed or no key set read right now; nothing was issued; retry). On POST passes: ORG_NOT_FOUND when the caller is not connected, FORBIDDEN when the audience is not connected, is the caller, or sub is not an ACTIVE member. On POST actions: FORBIDDEN when toApp is the caller or not connected. A revoked token on a write is 401 UNAUTHENTICATED. Feed events for invites: invite.created, invite.resent, invite.cancelled, invite.accepted (target = uid), invite.expired; detail {inviteId, role, earlierAccess when chosen}, never the address. EARLIER_ACCESS (409, error.beforeRole; only for an invite sent with earlierAccess ASK): the person was on this team before. Feed events for apps: org.app_connected, org.app_disconnected; detail {app}; app is the app the change was made through. Accountant codes (0.17.0): ACCOUNTANT_NOT_FOUND (404), OFFICE_NOT_ADMIN (409: the caller is not an ADMIN of that office), APP_NOT_CONNECTED (409: access names an app the organisation is not connected to), SOURCE_IS_MIRROR (409: the accountants of a MIRROR business come from its home app)'
     ConfirmRequired:
       description: 'BAR-87: the token is valid but its auth_time is older than windowSeconds (600), or missing. The app sends the person to the Barmajiyat page with mode=confirm (BAR-84) and repeats the call with the fresh token'
       content:
@@ -652,12 +740,19 @@ components:
     SourceBody: { type: object, required: [source], properties: { source: { enum: [MIRROR, TEAM] } } }
     OwnerBody: { type: object, additionalProperties: false, required: [ownerId, expectedOwnerId], properties: { ownerId: { type: string, minLength: 1, maxLength: 128 }, expectedOwnerId: { type: string, minLength: 1, maxLength: 128 } } }
     OwnerChanged: { type: object, required: [ownerId, changed], properties: { ownerId: { type: string }, changed: { type: boolean, description: 'false: it was already so' } } }
+    Names: { type: object, additionalProperties: false, properties: { ar: { type: string, minLength: 1, maxLength: 200 }, en: { type: string, minLength: 1, maxLength: 200 }, he: { type: string, minLength: 1, maxLength: 200 } }, description: 'BAR-363: by language. Show the screen''s language, else en, else name' }
+    NamesBody: { type: object, additionalProperties: false, required: [names], properties: { names: { $ref: '#/components/schemas/Names' } } }
+    Logo: { type: object, required: [id, url, expiresAt], properties: { id: { type: string, description: 'Changes with the picture: cache by it' }, url: { type: string }, expiresAt: { type: string, format: date-time } } }
+    LogoRef: { type: object, required: [id, ref], properties: { id: { type: string }, ref: { type: string, description: 'sha-256 of the uploaded file' } } }
+    LogoSaved: { type: object, required: [logo], properties: { logo: { $ref: '#/components/schemas/LogoRef' } } }
     OrgRow:
       type: object
       required: [orgId, name, role, status, source, isOwner]
       properties:
         orgId: { type: string }
         name: { type: [string, 'null'] }
+        names: { $ref: '#/components/schemas/Names' }
+        logo: { $ref: '#/components/schemas/Logo' }
         role: { enum: [ADMIN, MEMBER] }
         status: { enum: [INVITED, ACTIVE] }
         coOwner: { const: true, description: 'Present only for a co-owner' }
@@ -668,7 +763,7 @@ components:
       additionalProperties: false
       required: [kind]
       properties:
-        kind: { enum: [business.details, money, entitlements, employees, clients] }
+        kind: { enum: [business.details, money, entitlements, employees, clients, jurisdiction] }
         ref: { type: string, minLength: 1, maxLength: 128, description: 'An opaque id in the owner app, never a name, an amount or content' }
     PassBody:
       type: object
@@ -724,7 +819,25 @@ components:
         source: { enum: [MIRROR, TEAM] }
         home: { type: string }
         apps: { type: array, maxItems: 16, items: { type: string } }
+        names: { $ref: '#/components/schemas/Names' }
+        logo: { $ref: '#/components/schemas/LogoRef' }
     OrgApps: { type: object, required: [home, apps], properties: { home: { type: string }, apps: { type: array, maxItems: 16, items: { type: string } } } }
+    AppList:
+      type: object
+      required: [home, apps]
+      properties:
+        home: { type: [string, 'null'], description: 'null for a business no app has claimed yet; apps is then empty' }
+        apps:
+          type: array
+          items:
+            type: object
+            required: [app, state, needs, neededBy]
+            properties:
+              app: { type: string }
+              state: { type: string, description: 'connected, removed (disconnected and not connected again) or available (never connected). Treat a value you do not know as available' }
+              needs: { type: array, items: { type: string }, description: 'Apps that must be connected before this one and are not' }
+              neededBy: { type: array, items: { type: string }, description: 'Connected apps that need this one: it cannot be disconnected while they are' }
+              removedAt: { type: string, format: date-time, description: 'Only on a removed app' }
     AppsChanged: { type: object, required: [apps, changed], properties: { apps: { type: array, maxItems: 16, items: { type: string } }, changed: { type: boolean } } }
     OrgList: { type: object, required: [orgs], properties: { orgs: { type: array, items: { $ref: '#/components/schemas/OrgRow' } }, available: { type: array, description: 'Only with available=true on /v1/me/orgs', items: { type: object, required: [orgId, name], properties: { orgId: { type: string }, name: { type: [string, 'null'] } } } } } }
     Team:
@@ -735,14 +848,14 @@ components:
         source: { enum: [MIRROR, TEAM] }
         members:
           type: array
-          items: { type: object, required: [id, role, status], properties: { id: { type: string }, role: { enum: [ADMIN, MEMBER] }, status: { enum: [INVITED, ACTIVE] }, coOwner: { const: true }, name: { type: string, maxLength: 200 }, email: { type: string } } }
+          items: { type: object, required: [id, role, status], properties: { id: { type: string }, role: { enum: [ADMIN, MEMBER] }, status: { enum: [INVITED, ACTIVE] }, coOwner: { const: true }, rejoined: { $ref: '#/components/schemas/Rejoined' }, name: { type: string, maxLength: 200 }, email: { type: string }, unnamed: { type: string, description: 'BAR-295: present when the row has neither name nor email for this caller, and says why: NO_ACCOUNT (Identity has no account by this id: deleted, or not linked yet), NO_NAME (the account has neither) or UNAVAILABLE (Identity did not answer). Later versions may add values' } } }
         pendingRequests:
           type: array
           items: { type: object, required: [id, kind, targetId, requestedBy, expiresAt, state], properties: { id: { type: string }, kind: { enum: [REMOVE_ADMIN, DEMOTE_ADMIN] }, targetId: { type: string }, requestedBy: { type: string }, expiresAt: { type: string, format: date-time }, state: { const: PENDING } } }
     MyMembership:
       allOf:
         - { $ref: '#/components/schemas/Membership' }
-        - { type: object, properties: { name: { type: string, maxLength: 200 }, email: { type: string } } }
+        - { type: object, properties: { name: { type: string, maxLength: 200 }, email: { type: string }, unnamed: { type: string, description: 'BAR-295: present when the row has neither name nor email for this caller, and says why: NO_ACCOUNT (Identity has no account by this id: deleted, or not linked yet), NO_NAME (the account has neither) or UNAVAILABLE (Identity did not answer). Later versions may add values' } } }
     Membership:
       type: object
       required: [id, role, status, isOwner, source, cacheTtlSeconds, outageGraceSeconds]
@@ -751,11 +864,21 @@ components:
         role: { enum: [ADMIN, MEMBER] }
         status: { enum: [INVITED, ACTIVE, REMOVED] }
         coOwner: { const: true, description: 'Present only for a co-owner: a live ADMIN only the owner removes or demotes' }
+        rejoined: { $ref: '#/components/schemas/Rejoined' }
         isOwner: { type: boolean }
         source: { enum: [MIRROR, TEAM] }
         cacheTtlSeconds: { type: integer }
         outageGraceSeconds: { type: integer }
-    InviteBody: { type: object, required: [email, role], properties: { email: { type: string, maxLength: 254 }, role: { enum: [ADMIN, MEMBER] } } }
+    Rejoined:
+      type: object
+      description: 'BAR-333: present for someone who was removed and came back'
+      required: [at, earlierAccess]
+      properties:
+        at: { type: string, format: date-time }
+        earlierAccess: { enum: [KEEP, NEW_ONLY], description: 'KEEP: what they had in each app is theirs again. NEW_ONLY: only what is shared from `at` on' }
+        chosenBy: { type: string, description: 'uid of who chose; left out when nobody was asked' }
+        chosenAt: { type: string, format: date-time }
+    InviteBody: { type: object, required: [email, role], properties: { email: { type: string, maxLength: 254 }, role: { enum: [ADMIN, MEMBER] }, earlierAccess: { enum: [ASK, KEEP, NEW_ONLY], description: 'BAR-333: for someone removed from this team before. ASK: 409 EARLIER_ACCESS instead of an invite, or 503 IDENTITY_UNAVAILABLE when that cannot be told. Left out: NEW_ONLY' } } }
     AcceptBody: { type: object, required: [email], properties: { email: { type: string, maxLength: 254 } } }
     InviteResult: { type: object, required: [id, state, expiresAt], properties: { id: { type: string }, state: { enum: [PENDING, CANCELLED] }, expiresAt: { type: string, format: date-time } } }
     OrgInviteList:
@@ -765,13 +888,23 @@ components:
         invites:
           type: array
           items: { type: object, required: [id, email, role, invitedBy, expiresAt], properties: { id: { type: string }, email: { type: string }, role: { enum: [ADMIN, MEMBER] }, invitedBy: { type: string }, expiresAt: { type: string, format: date-time } } }
+    Pending:
+      type: object
+      required: [invites, requests]
+      properties:
+        invites:
+          type: array
+          items: { type: object, required: [id, email, role, invitedBy, createdAt, expiresAt], properties: { id: { type: string }, email: { type: string }, role: { enum: [ADMIN, MEMBER] }, invitedBy: { type: string, description: 'uid of who invited or last invited again' }, createdAt: { type: [string, 'null'], format: date-time, description: 'When it was first made; null for one made before 0.28.0' }, expiresAt: { type: string, format: date-time } } }
+        requests:
+          type: array
+          items: { type: object, required: [id, kind, targetId, requestedBy, requestedAt, expiresAt, approvers, deniers], properties: { id: { type: string }, kind: { enum: [REMOVE_ADMIN, DEMOTE_ADMIN] }, targetId: { type: string }, requestedBy: { type: string }, requestedAt: { type: string, format: date-time }, expiresAt: { type: string, format: date-time }, approvers: { type: array, items: { type: string }, description: 'uids who can approve it now; one approval is enough. May be empty' }, deniers: { type: array, items: { type: string }, description: 'uids who can deny it now' } } }
     MyInviteList:
       type: object
       required: [invites]
       properties:
         invites:
           type: array
-          items: { type: object, required: [id, orgId, name, role, invitedBy, expiresAt], properties: { id: { type: string }, orgId: { type: string }, name: { type: [string, 'null'] }, role: { enum: [ADMIN, MEMBER] }, invitedBy: { type: string }, expiresAt: { type: string, format: date-time } } }
+          items: { type: object, required: [id, orgId, name, role, invitedBy, expiresAt], properties: { id: { type: string }, orgId: { type: string }, name: { type: [string, 'null'] }, role: { enum: [ADMIN, MEMBER] }, invitedBy: { type: string }, expiresAt: { type: string, format: date-time }, names: { $ref: '#/components/schemas/Names' } } }
     Accepted: { type: object, required: [orgId, role, status], properties: { orgId: { type: string }, role: { enum: [ADMIN, MEMBER] }, status: { const: ACTIVE } } }
     AccountantAccess: { type: object, minProperties: 0, maxProperties: 16, additionalProperties: { enum: [READ, WRITE] }, description: 'App name to what the office may do there. An app it does not name gives nothing' }
     AccountantInviteBody: { type: object, additionalProperties: false, required: [email, access], properties: { email: { type: string, maxLength: 254 }, access: { $ref: '#/components/schemas/AccountantAccess' } } }
@@ -790,6 +923,7 @@ components:
         invitedBy: { type: string }
         since: { type: string, format: date-time }
         acceptedBy: { type: string }
+        names: { $ref: '#/components/schemas/Names' }
     AccountantList:
       type: object
       required: [source, accountants, invites]
@@ -805,7 +939,7 @@ components:
       properties:
         invites:
           type: array
-          items: { type: object, required: [id, orgId, name, access, invitedBy, expiresAt], properties: { id: { type: string }, orgId: { type: string }, name: { type: [string, 'null'] }, access: { $ref: '#/components/schemas/AccountantAccess' }, invitedBy: { type: string }, expiresAt: { type: string, format: date-time } } }
+          items: { type: object, required: [id, orgId, name, access, invitedBy, expiresAt], properties: { id: { type: string }, orgId: { type: string }, name: { type: [string, 'null'] }, access: { $ref: '#/components/schemas/AccountantAccess' }, invitedBy: { type: string }, expiresAt: { type: string, format: date-time }, names: { $ref: '#/components/schemas/Names' } } }
     AccountantMirrorBody: { type: object, additionalProperties: false, required: [status], properties: { status: { enum: [INVITED, ACTIVE, REMOVED] }, access: { $ref: '#/components/schemas/AccountantAccess' } }, description: 'access is required unless status is REMOVED' }
     AccountantReach: { type: object, required: [officeId, officeRole, access], properties: { officeId: { type: string }, officeRole: { enum: [ADMIN, MEMBER] }, access: { $ref: '#/components/schemas/AccountantAccess' } } }
     ClientList:
@@ -815,7 +949,7 @@ components:
         clients:
           type: array
           items: { $ref: '#/components/schemas/Client' }
-    Client: { type: object, required: [orgId, name, officeId, officeRole, access], properties: { orgId: { type: string }, name: { type: [string, 'null'] }, officeId: { type: string }, officeRole: { enum: [ADMIN, MEMBER] }, access: { $ref: '#/components/schemas/AccountantAccess' } } }
+    Client: { type: object, required: [orgId, name, officeId, officeRole, access], properties: { orgId: { type: string }, name: { type: [string, 'null'] }, officeId: { type: string }, officeRole: { enum: [ADMIN, MEMBER] }, access: { $ref: '#/components/schemas/AccountantAccess' }, names: { $ref: '#/components/schemas/Names' }, logo: { $ref: '#/components/schemas/Logo' } } }
     SeedDiff:
       type: object
       required: [dryRun, created, added, changed, removed, members]
