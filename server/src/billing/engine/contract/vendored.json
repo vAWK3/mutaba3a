@@ -1,7 +1,7 @@
 {
   "source": "barmajiyat-platform services/billing",
-  "ref": "feat/bar-350-add-ons-and-grace",
-  "commit": "0b7058136",
+  "ref": "873108c",
+  "commit": "873108cd3",
   "version": "0.19.0",
   "files": {
     "engine.openapi.yaml": "06349a3694859284c5250eb77b43e5588f1ff3dce0e8b0b3c35d0c098e8e1b3a",
