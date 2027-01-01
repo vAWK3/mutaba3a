@@ -99,6 +99,7 @@ read('payments.list', ({ s, org, w }) => s.payments.list(org, { customerId: w.cu
 read('payments.listNotOnStatement', ({ s, org }) => s.payments.listNotOnStatement(org, { receivedFrom: '2026-01-01', receivedTo: '2027-12-31', chequeFrom: '2026-01-01', chequeTo: '2027-12-31', limit: 100 }));
 read('payments.listAllocations', ({ s, org, w }) => s.payments.listAllocations(org, w.allocated.id));
 read('payments.listAllocationsFor', ({ s, org, w }) => s.payments.listAllocationsFor(org, [w.allocated.id]));
+read('payments.allocationHistory', ({ s, org, w }) => s.payments.allocationHistory(org, { receivableIds: [w.partPaid.id] }));
 read('payments.listLiveAllocationsOn', ({ s, org, w }) => s.payments.listLiveAllocationsOn(org, [w.partPaid.id]));
 write('payments.allocate', ({ s, org, w }) => s.payments.allocate(org, w.unallocated.id, [{ receivableId: w.owed.id, amountMinor: 100n }], at(20)), 'A’s payment to A’s receivable');
 write('payments.allocate', ({ s, org, w }) => s.payments.allocate(org, org === w.B ? w.bPayment.id : w.unallocated.id, [{ receivableId: w.owed.id, amountMinor: 100n }], at(20)), 'own payment to A’s receivable');

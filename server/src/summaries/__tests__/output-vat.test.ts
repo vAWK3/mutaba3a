@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { ReceivableRecord } from '../../repositories/ports.js';
-import { hasNoOwed, outputVatRowOfDocument, outputVatRowsOf, type OutputDocument, type OutputFacts, type UnbackedDocument } from '../output-vat.js';
+import type { AllocationHistoryRow, ReceivableRecord } from '../../repositories/ports.js';
+import { hasNoOwed, outputVatRowOfDocument, outputVatRowsOf, paidMoneyOf, type OutputDocument, type OutputFacts, type PaidMoney, type UnbackedDocument } from '../output-vat.js';
 import { vatBlocks, vatRowsOf } from '../vat-summary.js';
 
 /** MUT-2076 (Basel 2026-12-15): output VAT counts from the tax invoice, or from the receipt when payment comes first; never from a transaction invoice. */
 const owed = { id: 'r1', currency: 'ILS', postingDate: '2026-10-05', netMinor: 100000n, vatMinor: 18000n, grossMinor: 118000n, customerId: 'c1', projectId: null, title: 'Fee' } as ReceivableRecord;
 const doc = (over: Partial<OutputDocument>): OutputDocument => ({ docType: 'TAX_INVOICE', documentDate: '2026-10-20', paymentIds: [], billsOwed: true, ...over });
-const facts = (documents: OutputDocument[], paid: Record<string, bigint> = {}): OutputFacts => ({ documents, paidByPayment: new Map(Object.entries(paid)) });
+const facts = (documents: OutputDocument[], paid: Record<string, bigint> = {}): OutputFacts => ({ documents, money: Object.entries(paid).map(([paymentId, minor]) => ({ paymentId, minor, from: null, bouncedOn: null })) });
 const output = (rows: ReturnType<typeof outputVatRowsOf>) => vatBlocks(vatRowsOf({ receivables: [], bills: [], expenses: [], outputRows: rows ?? [] }))[0]?.outputVatMinor ?? 0n;
 
 describe('outputVatRowsOf', () => {
@@ -62,6 +62,61 @@ describe('outputVatRowsOf', () => {
     const a = doc({ docType: 'RECEIPT', billsOwed: false, documentDate: '2026-10-10', paymentIds: ['p1'] });
     const b = doc({ docType: 'RECEIPT', billsOwed: false, documentDate: '2026-10-11', paymentIds: ['p2'] });
     expect(output(outputVatRowsOf({ ...owed, vatMinor: 100n, grossMinor: 300n }, facts([a, b], { p1: 100n, p2: 200n })))).toBe(100n);
+  });
+});
+
+/** MUT-2836 (ADR-829): what a receipt counted stays in its month; the change counts on the day it happens. */
+describe('outputVatRowsOf, later changes', () => {
+  const receipt = (documentDate: string, id = 'p1') => doc({ docType: 'RECEIPT', billsOwed: false, documentDate, paymentIds: [id] });
+  const money = (over: Partial<PaidMoney> = {}): PaidMoney => ({ paymentId: 'p1', minor: 59000n, from: null, bouncedOn: null, ...over });
+  const events = (documents: OutputDocument[], ...paid: PaidMoney[]) => outputVatRowsOf(owed, { documents, money: paid })!.map((r) => [r.date, r.vatMinor]);
+  const bounced = money({ bouncedOn: '2026-11-06' });
+
+  it('a returned cheque takes the receipt\'s VAT off on the day of the return, and a new receipt counts on its own', () => {
+    expect(events([receipt('2026-10-12')], bounced)).toEqual([['2026-10-12', 9000n], ['2026-11-06', -9000n]]);
+    expect(events([receipt('2026-10-12'), receipt('2026-12-01', 'p2')], bounced, money({ paymentId: 'p2' }))).toEqual([['2026-10-12', 9000n], ['2026-11-06', -9000n], ['2026-12-01', 9000n]]);
+  });
+
+  it('with a tax invoice standing a returned cheque takes nothing off; one issued after the return counts it all', () => {
+    expect(events([receipt('2026-10-12'), doc({ documentDate: '2026-10-25' })], bounced)).toEqual([['2026-10-12', 9000n], ['2026-10-25', 9000n]]);
+    expect(events([receipt('2026-10-12'), doc({ documentDate: '2026-11-20' })], bounced)).toEqual([['2026-10-12', 9000n], ['2026-11-06', -9000n], ['2026-11-20', 18000n]]);
+  });
+
+  it('a 320\'s VAT stands when its cheque is returned, and the receipt for the money that replaced it adds none', () => {
+    const paidOn = doc({ docType: 'TAX_INVOICE_RECEIPT', billsOwed: false, documentDate: '2026-10-12', paymentIds: ['p1'] });
+    expect(events([paidOn, receipt('2026-12-01', 'p2')], bounced, money({ paymentId: 'p2' }))).toEqual([['2026-10-12', 9000n]]);
+  });
+
+  it('a tax invoice credited whole gives back what no receipt covers, in the credit note\'s month', () => {
+    const credited = doc({ documentDate: '2026-10-20', credited: { invoiceId: 'd305', noteId: 'd330', date: '2026-12-03' } });
+    expect(events([credited])).toEqual([['2026-10-20', 18000n], ['2026-12-03', -18000n]]);
+    // The receipt in between counts nothing in November, before or after the credit note.
+    expect(events([credited, receipt('2026-11-10')], money())).toEqual([['2026-10-20', 18000n], ['2026-12-03', -9000n]]);
+  });
+
+  it('money a credit note freed counts on the next Owed from the day it was put there, not its receipt\'s date', () => {
+    expect(events([receipt('2026-09-20')], money({ from: '2026-11-08' }))).toEqual([['2026-11-08', 9000n]]);
+  });
+});
+
+describe('paidMoneyOf', () => {
+  const at = (day: string) => new Date(`2026-${day}T10:00:00Z`);
+  const row = (over: Partial<AllocationHistoryRow>): AllocationHistoryRow => ({ paymentId: 'p1', receivableId: 'r1', amountMinor: 100n, createdAt: at('10-01'), releasedAt: null, byCreditNote: false, bouncedOn: null, ...over });
+  const dayOf = (d: Date) => d.toISOString().slice(0, 10);
+
+  it('keeps what a credit note released, once, whole or in part', () => {
+    expect(paidMoneyOf([row({ releasedAt: at('11-05'), byCreditNote: true })], dayOf).get('r1')).toEqual([{ paymentId: 'p1', minor: 100n, from: null, bouncedOn: null }]);
+    expect(paidMoneyOf([row({ releasedAt: at('11-05'), byCreditNote: true }), row({ amountMinor: 40n })], dayOf).get('r1')).toMatchObject([{ minor: 100n }]);
+  });
+
+  it('leaves out what an Undo or a terms correction released, and keeps the credited part beside an undone rest', () => {
+    expect(paidMoneyOf([row({ releasedAt: at('11-05') })], dayOf).size).toBe(0);
+    expect(paidMoneyOf([row({ releasedAt: at('11-05'), byCreditNote: true }), row({ amountMinor: 40n, releasedAt: at('11-06') })], dayOf).get('r1')).toMatchObject([{ minor: 60n }]);
+  });
+
+  it('dates money put to use again after a credit note freed it', () => {
+    const freed = row({ releasedAt: at('11-05'), byCreditNote: true });
+    expect(paidMoneyOf([freed, row({ receivableId: 'r2', createdAt: at('11-08') })], dayOf).get('r2')).toMatchObject([{ minor: 100n, from: '2026-11-08' }]);
   });
 });
 

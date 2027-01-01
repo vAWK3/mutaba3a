@@ -1865,6 +1865,27 @@ export type CorrectAgreementResult =
     };
 
 /** A live allocation row with the fields of its POSTED payment a correction orders and tokens by (MUT-444). */
+/** MUT-2836: one allocation as it was written, ended or not, with what ended it. */
+export interface AllocationHistoryRow {
+  paymentId: string;
+  receivableId: string;
+  amountMinor: bigint;
+  createdAt: Date;
+  releasedAt: Date | null;
+  /** A credit note took it off its Owed (`releasedAt` is the note's own instant); an Undo or a terms correction did not. */
+  byCreditNote: boolean;
+  /** The organization's day its cheque was returned; null while its payment stands. */
+  bouncedOn: IsoDate | null;
+}
+
+/** Which payments' history to read: these, those that ever paid these Owed, those returned in a period, and those put to use again in one after a release. */
+export interface AllocationHistoryFilter {
+  paymentIds?: readonly string[];
+  receivableIds?: readonly string[];
+  bounced?: { from: IsoDate; to: IsoDate };
+  reused?: { from: Date; to: Date };
+}
+
 export interface LiveAllocationOn {
   allocation: AllocationRecord;
   payment: Pick<PaymentRecord, 'id' | 'number' | 'receivedOn' | 'createdAt' | 'allocatedMinor' | 'status'>;
@@ -2508,6 +2529,11 @@ export interface PaymentRepository {
   listAllocationsFor(organizationId: string, paymentIds: readonly string[]): Promise<AllocationRecord[]>;
   /** MUT-444: the live allocation rows of POSTED payments on these receivables, with their payments' fields, in one read. */
   listLiveAllocationsOn(organizationId: string, receivableIds: readonly string[]): Promise<LiveAllocationOn[]>;
+  /**
+   * MUT-2836: every allocation ever written of the payments the filter names (any of its parts), oldest first, on whatever
+   * Owed. Payments reversed otherwise than by a returned cheque are left out: none of them has a document.
+   */
+  allocationHistory(organizationId: string, filter: AllocationHistoryFilter): Promise<AllocationHistoryRow[]>;
   /**
    * Appends allocations to a POSTED payment within its unallocated funds; same guarantees as create. Null when no such
    * payment. MUT-1015: `clientRequestKey` marks the rows a person's apply wrote (`allocationsByRequestKey`).

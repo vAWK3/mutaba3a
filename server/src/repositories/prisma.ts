@@ -501,6 +501,7 @@ import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierC
 import { COPY_REPLAY_MS, type CopyKind } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, paidByOf, type MoneyDocument } from '../issuing/billing-documents.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
+import { allocationHistoryOf } from './allocation-history.js';
 import { freeMinor, onInvoiceMark, receiptOf, samePaymentOf, undoneMark, vatMonthsMoved, withCreditNotes } from '../issuing/recorded-money.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, linkedPays, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
 import { billsDeliveryNote, deliveryNoteRefusal, isLiveNoteInvoice, NOTE_INVOICE_TYPES, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
@@ -6196,6 +6197,23 @@ export class PrismaLedgerStore implements LedgerStore {
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
       return rows.map(({ payment, ...allocation }) => ({ allocation, payment }));
+    },
+    allocationHistory: async (organizationId, { paymentIds = [], receivableIds = [], bounced, reused }) => {
+      const named: Prisma.PaymentWhereInput[] = [
+        ...(paymentIds.length ? [{ id: { in: [...paymentIds] } }] : []),
+        ...(receivableIds.length ? [{ allocations: { some: { receivableId: { in: [...receivableIds] } } } }] : []),
+        ...(bounced ? [{ cheque: { state: 'BOUNCED' as const, stateOn: { gte: bounced.from, lte: bounced.to } } }] : []),
+        ...(reused ? [{ AND: [{ allocations: { some: { releasedAt: { not: null } } } }, { allocations: { some: { createdAt: { gte: reused.from, lte: reused.to } } } }] }] : []),
+      ];
+      if (named.length === 0) return [];
+      const rows = await this.prisma.paymentAllocation.findMany({
+        where: { organizationId, payment: { organizationId, AND: [{ OR: named }, { OR: [{ status: 'POSTED' }, { reversalReasonCode: CHEQUE_BOUNCED }] }] } },
+        include: { payment: { select: { status: true, cheque: { select: { stateOn: true } } } } },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
+      const released = [...new Set(rows.flatMap((a) => (a.releasedAt ? [a.releasedAt.getTime()] : [])))];
+      const notes = released.length ? await this.prisma.issuedDocument.findMany({ where: { organizationId, docType: 'CREDIT_NOTE', issuedAt: { in: released.map((t) => new Date(t)) } }, select: { issuedAt: true } }) : [];
+      return allocationHistoryOf(rows.map(({ payment, ...a }) => ({ ...a, bouncedOn: payment.status === 'POSTED' ? null : (payment.cheque?.stateOn ?? null) })), notes.map((n) => n.issuedAt));
     },
     allocate: async (organizationId, paymentId, requested, at, clientRequestKey) => {
       const exists = await this.prisma.payment.findFirst({ where: { id: paymentId, organizationId }, select: { id: true } });

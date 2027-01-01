@@ -336,6 +336,14 @@ export function describePostingStoreContract(name: string, makeStore: () => Prom
       expect(await w.posted('receivable_credit', kept.creditId!)).not.toBeNull();
       // Kept for the client: owed back, not income.
       expect(await w.balances()).toEqual({ '1100 ILS': -1180n, '1200 ILS': 2360n, '1300 ILS': -1180n });
+      // MUT-2836: what each payment had paid is still read, with the credit note that took it off; put to use again, both rows are.
+      const historyOf = (filter: Parameters<typeof w.store.payments.allocationHistory>[1]) => w.store.payments.allocationHistory(w.organizationId, filter);
+      const released = await historyOf({ receivableIds: [invoiceReceipt.receivableId!] });
+      expect(released).toMatchObject([{ paymentId: invoiceReceipt.paymentId, amountMinor: 1180n, byCreditNote: true, bouncedOn: null }]);
+      const day = { from: new Date(0), to: new Date('2100-01-01T00:00:00Z') };
+      const reused = await historyOf({ reused: day });
+      expect(new Set(reused.map((a) => a.paymentId))).toEqual(new Set([invoiceReceipt.paymentId, receipt.paymentId]));
+      expect(await historyOf({ reused: { from: new Date('2099-01-01T00:00:00Z'), to: day.to } })).toEqual([]);
     });
 
     it('a tax invoice for a receipt’s money turns part of that income into VAT, on its own date', async () => {

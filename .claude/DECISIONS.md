@@ -605,6 +605,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-825 | the vendor behind a bank card name, and whose history picks the profile (MUT-2768), 2027-01-01 |  | 2027-01-01 |
 | ADR-826 | The client's side of a document request on the website (MUT-2690; extends ADR-817), 2026-12-31 |  | 2026-12-31 |
 | ADR-828 | Unapplied money beside an owed tax invoice belongs to that invoice until a person says otherwise (MUT-2828, MUT-2829; amends ADR-270), 2027-01-01 | Active. | 2027-01-01 |
+| ADR-829 | What a document counted as output VAT stays in its month; a later change counts on its own day (MUT-2836; amends ADR-642, MUT-2076), 2027-01-01 | Active. Basel chose it on 2027-01-01 from three options; he can have an accountant confirm it before the release. | 2027-01-01 |
 <!-- index:end -->
 
 ---
@@ -14371,3 +14372,19 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 7. A receipt dated in a month before the invoice's is the tax event for what it covers (MUT-2076), so putting it on the invoice, or taking it off, is refused (PERIOD_CLOSED) when either month is closed. Otherwise money in a closed month stays free to settle.
 
 **Replaces**: ADR-270's rule that only a client on "tax invoice first" gets the receipt, and "linked allocates nothing" for a payment that paid nothing yet.
+
+## ADR-829: What a document counted as output VAT stays in its month; a later change counts on its own day (MUT-2836; amends ADR-642, MUT-2076), 2027-01-01
+
+- **Status**: Active. Basel chose it on 2027-01-01 from three options; he can have an accountant confirm it before the release.
+
+**Context**: Output VAT is worked out on every read (`outputVatRowsOf`) and followed the live allocations only. A returned cheque or a credit note that released the money therefore rewrote the month of the receipt, whether or not it was closed.
+
+**Decision**:
+1. The VAT events of an Owed are walked in date order, each adding the difference it makes: the whole Owed while a tax invoice stands, otherwise what receipts cover.
+2. A returned cheque takes its receipt's VAT off on the day of the return (`cheque.stateOn`, the day the closed-month check uses). With a tax invoice standing, nothing comes off: the VAT is owed on the invoice. The same for a tax invoice/receipt: its VAT stands until a credit note.
+3. A credit note takes VAT off on its own date and nowhere else: the money it released stays counted on the receipt's date. Put on another Owed later, that money counts there from that day.
+4. Undo of "Same payment" is a correction: it counts as never done, and its own closed-month check refuses it when VAT would move (ADR-828). A terms correction moves the money to the corrected charge, as before.
+5. The rule never looks at whether a month is closed, so closing or reopening one changes no figure.
+6. The general ledger posts an entry that stands again after its month was closed as today's adjustment.
+
+**Rejected**: applying it only once a month is closed (figures would depend on when someone pressed Close); refusing the return or the credit note until the month is reopened (the bank has already returned the cheque, and ADR-564 checks the event's own date).

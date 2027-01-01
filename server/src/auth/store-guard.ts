@@ -556,6 +556,7 @@ export const STORE_ACCESS: StoreAccess = {
     listAllocations: 'read',
     listAllocationsFor: 'read',
     listLiveAllocationsOn: 'read',
+    allocationHistory: 'read',
     allocate: { write: 'payments' },
     reverse: { write: 'payments' },
     // MUT-443: a reversal and its replacement in one write; the same domain as each half.

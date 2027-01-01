@@ -1,6 +1,6 @@
 import type { IsoDate } from '../dates.js';
 import { docTypeTitle, DOCUMENT_LANGUAGES, type DocumentLanguage } from '../issuing/labels.js';
-import type { IssuedDocumentRecord, ReceivableRecord } from '../repositories/ports.js';
+import type { AllocationHistoryRow, IssuedDocumentRecord, ReceivableRecord } from '../repositories/ports.js';
 import type { VatRow } from './vat-summary.js';
 
 /**
@@ -32,45 +32,117 @@ export interface OutputDocument {
   credited?: { invoiceId: string; noteId: string; date: IsoDate };
 }
 
+/** Money a document proves on this Owed, in the order it happened (`paidMoneyOf`). */
+export interface PaidMoney {
+  paymentId: string;
+  minor: bigint;
+  /** The day it was put on this Owed, when a credit note had freed it first: its receipt already counted elsewhere. */
+  from: IsoDate | null;
+  /** The day its cheque was returned. */
+  bouncedOn: IsoDate | null;
+}
+
 export interface OutputFacts {
   /** The live documents behind the Owed (`amountBackingOfReceivable`'s own selection). */
   documents: readonly OutputDocument[];
-  /** What each live payment put on this Owed. */
-  paidByPayment: ReadonlyMap<string, bigint>;
+  money: readonly PaidMoney[];
+}
+
+/**
+ * MUT-2836 (ADR-829): what each payment put on each Owed, as the VAT report counts it, from the allocations' history.
+ * Money a credit note took off stays: the note takes its own VAT off, on its own date. A partial release leaves a smaller
+ * row with the released row's `createdAt`, so only the part released is added to it. What an Undo took off never counted,
+ * and a terms correction moved the money to the corrected charge, where it counts.
+ */
+export function paidMoneyOf(rows: readonly AllocationHistoryRow[], dayOf: (at: Date) => IsoDate): Map<string, PaidMoney[]> {
+  const freedAt = new Map<string, number>();
+  for (const a of rows) if (a.byCreditNote && a.releasedAt) freedAt.set(a.paymentId, Math.min(freedAt.get(a.paymentId) ?? Infinity, a.releasedAt.getTime()));
+  const chains = new Map<string, AllocationHistoryRow[]>();
+  for (const a of rows) {
+    const key = `${a.receivableId} ${a.paymentId} ${a.createdAt.getTime()}`;
+    chains.set(key, [...(chains.get(key) ?? []), a]);
+  }
+  const out = new Map<string, PaidMoney[]>();
+  for (const unsorted of chains.values()) {
+    const chain = [...unsorted].sort((a, b) => (a.amountMinor > b.amountMinor ? -1 : a.amountMinor < b.amountMinor ? 1 : 0));
+    const minor = chain.reduce((sum, a, i) => sum + (!a.releasedAt ? a.amountMinor : a.byCreditNote ? a.amountMinor - (chain[i + 1]?.amountMinor ?? 0n) : 0n), 0n);
+    if (minor <= 0n) continue;
+    const { receivableId, paymentId, createdAt, bouncedOn } = chain[0]!;
+    const from = createdAt.getTime() > (freedAt.get(paymentId) ?? Infinity) ? dayOf(createdAt) : null;
+    out.set(receivableId, [...(out.get(receivableId) ?? []), { paymentId, minor, from, bouncedOn }]);
+  }
+  return out;
 }
 
 export type OutputOwed = Pick<ReceivableRecord, 'id' | 'currency' | 'netMinor' | 'vatMinor' | 'grossMinor' | 'title' | 'customerId' | 'projectId' | 'postingDate'>;
 
-/** The Owed's VAT as dated tax events; null when no document stands behind it (`facts` absent: the posting-date rule applies). A transaction invoice alone gives none. */
+/** The order of events on one day: a receipt on the tax invoice's day adds nothing, and one returned or credited the same day nets out. */
+const EVENT_ORDER = { INVOICED: 0, PAID: 1, BOUNCED: 2, CREDITED: 3 } as const;
+interface VatEvent {
+  on: IsoDate;
+  kind: keyof typeof EVENT_ORDER;
+  /** PAID and BOUNCED: how much. */
+  minor: bigint;
+  /** PAID: by a tax invoice/receipt, whose VAT stands until a credit note whatever becomes of the money. */
+  invoices: boolean;
+  /** The document to name on the row, when it is not the Owed. */
+  documentId?: string;
+}
+
+function eventsOf({ documents, money }: OutputFacts): VatEvent[] {
+  const events: VatEvent[] = [];
+  for (const d of documents) {
+    if (d.billsOwed && (d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT')) {
+      events.push({ on: d.documentDate, kind: 'INVOICED', minor: 0n, invoices: true, ...(d.credited ? { documentId: d.credited.invoiceId } : {}) });
+      if (d.credited) events.push({ on: d.credited.date, kind: 'CREDITED', minor: 0n, invoices: true, documentId: d.credited.noteId });
+    } else if (d.docType === 'RECEIPT' || d.docType === 'TAX_INVOICE_RECEIPT') {
+      const invoices = d.docType === 'TAX_INVOICE_RECEIPT';
+      for (const m of money.filter((x) => d.paymentIds.includes(x.paymentId))) {
+        const on = m.from !== null && m.from > d.documentDate ? m.from : d.documentDate;
+        events.push({ on, kind: 'PAID', minor: m.minor, invoices });
+        if (m.bouncedOn !== null) events.push({ on: m.bouncedOn > on ? m.bouncedOn : on, kind: 'BOUNCED', minor: m.minor, invoices });
+      }
+    }
+  }
+  return events.sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : EVENT_ORDER[a.kind] - EVENT_ORDER[b.kind]));
+}
+
+/**
+ * The Owed's VAT as dated tax events; null when no document stands behind it (`facts` absent: the posting-date rule
+ * applies). A transaction invoice alone gives none.
+ *
+ * MUT-2836 (ADR-829): what a document counted stays on its date, and a later change counts on its own. So the events are
+ * walked in date order, and each adds the difference it makes: the whole Owed while a tax invoice stands, otherwise what
+ * was paid on a receipt. A returned cheque takes its receipt's VAT off on the day of the return, unless a tax invoice
+ * stands for the debt: then it is owed all the same.
+ */
 export function outputVatRowsOf(r: OutputOwed, facts: OutputFacts | undefined): VatRow[] | null {
   if (!facts) return null;
-  const docs = facts.documents.filter((d) => !d.credited);
   const vat = r.vatMinor ?? 0n;
-  const isTaxDoc = (d: OutputDocument) => d.billsOwed && (d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT');
-  const taxDates = docs.filter(isTaxDoc).map((d) => d.documentDate).sort();
-  const taxDate = taxDates[0] ?? null;
   const share = (covered: bigint) => (r.grossMinor > 0n ? (vat * covered) / r.grossMinor : 0n);
-  const row = (date: IsoDate, grossMinor: bigint, vatMinor: bigint): VatRow => ({
-    kind: 'receivable', id: r.id, side: 'output', date, currency: r.currency, netMinor: grossMinor - vatMinor, vatMinor, grossMinor, title: r.title ?? null, vendor: null, customerId: r.customerId, projectId: r.projectId, taxInvoice: false,
-  });
   const rows: VatRow[] = [];
-  let covered = 0n;
-  // A receipt (or a 320 that only paid) before any tax invoice is the tax event for what it covers; one on or after the tax invoice's day adds nothing.
-  const paidBefore = (date: IsoDate | null) => docs.filter((d) => !isTaxDoc(d) && (d.docType === 'RECEIPT' || d.docType === 'TAX_INVOICE_RECEIPT') && (date === null || d.documentDate < date)).sort((a, b) => (a.documentDate < b.documentDate ? -1 : a.documentDate > b.documentDate ? 1 : 0));
-  const upTo = (minor: bigint) => (minor > r.grossMinor ? r.grossMinor : minor);
-  const paidOf = (d: OutputDocument) => [...new Set(d.paymentIds)].reduce((n, id) => n + (facts.paidByPayment.get(id) ?? 0n), 0n);
-  for (const d of paidBefore(taxDate)) {
-    const next = upTo(covered + paidOf(d));
-    if (next > covered) rows.push(row(d.documentDate, next - covered, share(next) - share(covered)));
-    covered = next;
-  }
-  if (taxDate !== null) rows.push(row(taxDate, r.grossMinor - covered, vat - share(covered)));
-  for (const { credited, documentDate } of facts.documents) {
-    if (!credited) continue;
-    const before = paidBefore(documentDate).reduce((n, d) => upTo(n + paidOf(d)), 0n);
-    const counted = row(documentDate, r.grossMinor - before, vat - share(before));
-    rows.push({ ...counted, kind: 'document', id: credited.invoiceId });
-    rows.push({ ...counted, kind: 'document', id: credited.noteId, date: credited.date, netMinor: -counted.netMinor!, vatMinor: -counted.vatMinor!, grossMinor: -counted.grossMinor });
+  let counted = 0n;
+  let standing = 0;
+  let paid = 0n;
+  let invoicedPaid = 0n;
+  for (const e of eventsOf(facts)) {
+    const first = e.kind === 'INVOICED' && standing === 0;
+    if (e.kind === 'INVOICED') standing += 1;
+    else if (e.kind === 'CREDITED') standing -= 1;
+    else if (e.kind === 'BOUNCED') paid -= e.minor;
+    else {
+      paid += e.minor;
+      if (e.invoices) invoicedPaid += e.minor;
+    }
+    const covered = paid > invoicedPaid ? paid : invoicedPaid;
+    const next = standing > 0 || covered > r.grossMinor ? r.grossMinor : covered;
+    const grossMinor = next - counted;
+    const vatMinor = share(next) - share(counted);
+    counted = next;
+    if (grossMinor === 0n && !first && !e.documentId) continue;
+    rows.push({
+      kind: e.documentId ? 'document' : 'receivable', id: e.documentId ?? r.id, side: 'output', date: e.on, currency: r.currency, netMinor: grossMinor - vatMinor, vatMinor, grossMinor, title: r.title ?? null, vendor: null, customerId: r.customerId, projectId: r.projectId, taxInvoice: false,
+    });
   }
   return rows;
 }

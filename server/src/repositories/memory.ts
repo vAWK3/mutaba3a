@@ -492,6 +492,7 @@ import { postingFor } from '../bills/posting.js';
 import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state.js';
 import { COPY_REPLAY_MS, type CopyKind } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, owedPaidBy, paidByOf, standsForAmount, type MoneyDocument } from '../issuing/billing-documents.js';
+import { allocationHistoryOf } from './allocation-history.js';
 import { freeMinor, onInvoiceMark, receiptOf, samePaymentOf, undoneMark, vatMonthsMoved, withCreditNotes } from '../issuing/recorded-money.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, linkedPays, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
 import { deliveryNoteRefusal, isLiveNoteInvoice, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
@@ -7374,6 +7375,20 @@ export class MemoryLedgerStore implements LedgerStore {
           const p = this.pays.get(a.paymentId)!;
           return { allocation: { ...a }, payment: { id: p.id, number: p.number, receivedOn: p.receivedOn, createdAt: p.createdAt, allocatedMinor: p.allocatedMinor, status: p.status } };
         });
+    },
+    allocationHistory: async (organizationId, { paymentIds = [], receivableIds = [], bounced, reused }) => {
+      const all = [...this.allocs.values()].filter((a) => a.organizationId === organizationId);
+      const returned = new Map([...this.chequeMap.values()].flatMap((q) => (q.organizationId === organizationId && q.paymentId && q.state === 'BOUNCED' ? [[q.paymentId, q.stateOn] as const] : [])));
+      const named = new Set<string>(paymentIds);
+      for (const a of all) if (receivableIds.includes(a.receivableId)) named.add(a.paymentId);
+      if (bounced) for (const [id, on] of returned) if (on >= bounced.from && on <= bounced.to) named.add(id);
+      if (reused) for (const a of all) if (a.createdAt >= reused.from && a.createdAt <= reused.to && all.some((b) => b.paymentId === a.paymentId && b.releasedAt)) named.add(a.paymentId);
+      const rows = all
+        .filter((a) => named.has(a.paymentId) && (this.pays.get(a.paymentId)?.status === 'POSTED' || this.pays.get(a.paymentId)?.reversalReasonCode === CHEQUE_BOUNCED))
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))
+        .map((a) => ({ ...a, bouncedOn: this.pays.get(a.paymentId)?.status === 'POSTED' ? null : (returned.get(a.paymentId) ?? null) }));
+      const notes = [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId && d.docType === 'CREDIT_NOTE').map((d) => d.issuedAt);
+      return allocationHistoryOf(rows, notes);
     },
     allocate: async (organizationId, paymentId, requested: AllocationInput[], at, clientRequestKey) => {
       const payment = this.pays.get(paymentId);

@@ -25,8 +25,7 @@ async function world() {
 }
 
 describe('output VAT of a closed month (MUT-2836)', () => {
-  // Known failures until the month a later change belongs to is decided (MUT-2836).
-  it.fails('a cheque that bounces later leaves the month its receipt was reported in', async () => {
+  it('a cheque that bounces later leaves the month its receipt was reported in', async () => {
     const w = await world();
     const request = await w.issue('PAYMENT_REQUEST', '2026-10-01');
     await w.issue('RECEIPT', '2026-10-20', { appliesToDocumentId: request.id, payment: { method: 'CHEQUE', receivedOn: '2026-10-20', cheque: { number: '000123', bankCode: '12', branch: '600', account: '123456', maturityOn: '2026-11-01' } } });
@@ -35,10 +34,10 @@ describe('output VAT of a closed month (MUT-2836)', () => {
     const [cheque] = (await read(await w.h.app.request('/v1/cheques', { headers: w.on }))).items;
     const res = await w.h.app.request(`/v1/cheques/${cheque.id}/bounce`, json({ returnedOn: '2026-11-06', returnReasonCode: 'OTHER', returnReasonNote: 'No funds' }, { ...w.on, ...idem(), 'if-match': `"${cheque.version}"` }));
     expect(res.status, await res.clone().text()).toBe(200);
-    expect((await w.months()).october).toBe('90.00');
+    expect(await w.months()).toMatchObject({ october: '90.00', november: '-90.00' });
   });
 
-  it.fails('a credit note that keeps the money for the client leaves the months of the receipt and the invoice', async () => {
+  it('a credit note that keeps the money for the client leaves the months of the receipt and the invoice', async () => {
     const w = await world();
     const receipt = await w.issue('RECEIPT', '2026-09-20');
     const invoice = await w.issue('TAX_INVOICE', '2026-10-10');
