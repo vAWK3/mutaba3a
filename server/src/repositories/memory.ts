@@ -7227,15 +7227,6 @@ export class MemoryLedgerStore implements LedgerStore {
         .map((r) => ({ ...r })),
     listCredits: async (organizationId, receivableId) =>
       [...this.credits.values()].filter((c) => c.organizationId === organizationId && c.receivableId === receivableId).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1)).map((c) => ({ ...c })),
-    correctedCharges: async (organizationId, receivableIds) => {
-      const named = new Set(receivableIds.flatMap((id) => { const r = this.recs.get(id); return r && r.organizationId === organizationId && r.agreementId ? [r.agreementId] : []; }));
-      return [...named].flatMap((id) => {
-        const correctedAt = [...this.supps.values()].filter((s) => s.agreementId === id && s.distribution === 'CORRECTION').map((s) => s.createdAt).sort((a, b) => a.getTime() - b.getTime());
-        if (correctedAt.length === 0) return [];
-        const lines = [...this.insts.values()].filter((i) => i.agreementId === id && !i.isCommission && i.receivableId).sort((a, b) => a.position - b.position);
-        return [{ correctedAt, charges: lines.flatMap((i) => { const r = this.recs.get(i.receivableId!); return r && !r.deletedAt ? [{ receivable: { ...r }, position: i.position }] : []; }) }];
-      });
-    },
     creditsOn: async (organizationId, receivableIds) => [...this.credits.values()].filter((c) => c.organizationId === organizationId && receivableIds.includes(c.receivableId)).sort((a, b) => (a.effectiveDate < b.effectiveDate ? -1 : a.effectiveDate > b.effectiveDate ? 1 : a.id < b.id ? -1 : 1)).map((c) => ({ ...c })),
     creditsIn: async (organizationId, from, to) =>
       [...this.credits.values()]
