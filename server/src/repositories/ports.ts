@@ -4207,6 +4207,8 @@ export interface BillingRepository {
   getGrant(id: string): Promise<EntitlementGrantRecord | null>;
   /** MUT-1275: sets or clears a live pilot grant's allowance; null when there is no unrevoked pilot grant `id`. */
   setGrantAllowance(id: string, documentsPerMonth: number | null, at: Date, audit: AuditEventInput[]): Promise<EntitlementGrantRecord | null>;
+  /** MAL-1943: changes a live grant's end from what the caller saw. False, and nothing written, when it is no longer that, or the grant is revoked. */
+  setGrantEnd(id: string, end: { from: Date | null; to: Date | null }, at: Date, audit: AuditEventInput[]): Promise<boolean>;
   /**
    * MUT-1352 (ADR-469, plan T7): an accountant's Change length, one transaction. Revokes `revokeId` and creates `input`
    * (with `input.audit`) in its place, only while that grant is unrevoked, unexpired at `input.at` and was given by

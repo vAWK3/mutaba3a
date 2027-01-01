@@ -178,6 +178,7 @@ describe('STORE_ACCESS', () => {
       'billing.saveAccount',
       'billing.saveSubscription',
       'billing.setGrantAllowance',
+      'billing.setGrantEnd',
       'billing.setTrialStart',
       'billing.trialMailCandidates',
       // MUT-581: the paid-invoice mirror, written by the Stripe webhook and read by the operator report.

@@ -9255,6 +9255,12 @@ export class PrismaLedgerStore implements LedgerStore {
         if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
         return tx.entitlementGrant.findUnique({ where: { id } });
       }),
+    setGrantEnd: (id, { from, to }, at, audit) =>
+      this.prisma.$transaction(async (tx) => {
+        const { count } = await tx.entitlementGrant.updateMany({ where: { id, revokedAt: null, expiresAt: from }, data: { expiresAt: to } });
+        if (count > 0 && audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
+        return count > 0;
+      }),
     listGrants: ({ userId, organizationId, activeAt }) =>
       this.prisma.entitlementGrant.findMany({
         where: {
