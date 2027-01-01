@@ -1,6 +1,6 @@
 import type { Month } from './contract/calendar.js';
 import { chargeKey, emptyState, type EnginePerson, type OrgState, type State } from './ledger.js';
-import type { EngineEvent } from './contract/engine/types.js';
+import type { DiscountTaken, EngineEvent } from './contract/engine/types.js';
 
 /** Which part of the state a call needs. An organization brings its payers; an account, the organizations it pays for. */
 export interface Scope {
@@ -17,7 +17,7 @@ export interface Scope {
 }
 
 export interface Answer { status: number; body: unknown }
-export interface PaymentLine { orgId: string; line: string; month: string; quantity?: number; /** The month's minimum was charged, and not the quantity's price. */ minimumMinor?: number; amountMinor: number; taxMinor: number }
+export interface PaymentLine { orgId: string; line: string; month: string; quantity?: number; /** The month's minimum was charged, and not the quantity's price. */ minimumMinor?: number; /** What a discount took off: `amountMinor` is what is left. */ discount?: DiscountTaken; amountMinor: number; taxMinor: number }
 export interface Payment {
   id: string;
   kind: 'step' | 'document';

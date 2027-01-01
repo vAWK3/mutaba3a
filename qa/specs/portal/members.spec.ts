@@ -118,18 +118,18 @@ test('A role changes on select with Undo, and Remove asks in place', { tag: '@po
   });
 });
 
-test('At 5 staff the invite is refused with the plan-limit notice', { tag: '@portal.members.seat-limit' }, async ({ page, step }) => {
+// MUT-2634: people aren't counted on a paid plan.
+test('With 5 staff the owner can still invite, and no number of people shows', { tag: '@portal.members.seat-limit' }, async ({ page, step }) => {
   const api = new MembersApi({ rows: [RANA, SAMI, LINA, OMAR, NADA, { name: 'maya@ledger.co', role: 'SUBMITTER', invitationId: 'i-0', expiresAt: new Date(Date.now() + 5 * 86_400_000).toISOString() }] });
 
-  await step('The seat count reads 5 of 5 and Invite opens the notice, not the form', async () => {
+  await step('No count shows, and Invite opens the form', async () => {
     await api.open(page, `/p/${FIRM}/firm`);
-    await expect(page.getByTestId('seat-count')).toHaveText('5 of 5');
+    await expect(page.getByRole('button', { name: 'Invite' })).toBeVisible();
+    await expect(page.getByText(/\d+ of \d+/)).toHaveCount(0);
     await page.getByRole('button', { name: 'Invite' }).click();
     const drawer = page.getByRole('dialog', { name: 'Invite' });
-    await expect(drawer.getByText('This plan includes 5 members')).toBeVisible();
-    await expect(drawer.getByText('Limit reached: 5 of 5')).toBeVisible();
-    await expect(drawer.getByLabel('Email')).toHaveCount(0);
-    await expect(drawer.getByRole('button', { name: 'Revoke an invite' })).toBeVisible();
+    await expect(drawer.getByLabel('Email')).toBeVisible();
+    await expect(drawer.getByText(/Limit reached/)).toHaveCount(0);
   });
 });
 

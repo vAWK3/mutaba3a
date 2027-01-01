@@ -1,3 +1,9 @@
+## 2027-01-01 - Dinar prices keep three decimals (MUT-2821)
+- Why: the price list's "save for next" and "save this line" and a delivery note's price took two decimals only, so 1.250 JOD couldn't be kept.
+- Changed (website): a price or discount takes its currency's decimals everywhere it is typed (`validPrice`, on `currencyExponent`): three for JOD and KWD, two for the others. A delivery note's line and total are worked out in those decimals. The price list refuses a third decimal before sending, with the issue drawer's existing line.
+- No server change, no migration, no contract change: amounts are already parsed per currency and stored as minor units.
+- Files: src/hosted/data/{documentCurrency,deliveryNote,priceList}.ts, components/{IssueDocumentDrawer,issuing/{DeliveryNoteFields,LineDescription}}.tsx, pages/price-list/PriceItemDrawer.tsx; tests beside each, server/src/__tests__/routes-mut2821-price-decimals.test.ts.
+
 ## 2026-12-31 - Money for a Malafat firm: the second reader's findings after the merge (MUT-2824, MUT-2763, MUT-2560)
 - Why: a request key used again with other details, more than a day later, was answered with the first payment; tax withheld on a corrected payment could be carried twice; joining two entries for one payment could fail with a 500.
 - Changed: a stored payment, bill, cheque or settlement keeps its request's fingerprint beside its key, and the same key with other details is refused (422 IDEMPOTENCY_KEY_REUSED). Rows written before this still answer a retry as they did.

@@ -8,10 +8,10 @@ import { trackPriceList } from '../../analytics/priceListAnalytics';
 import { Drawer } from '../../components/Drawer';
 import { useToast } from '../../components/Toast';
 import { useSavedItemMutations } from '../../data/savedItemQueries';
+import { priceDecimalsOf, priceTooPrecise, validPrice } from '../../data/documentCurrency';
 import type { DocLanguage, SavedItem } from '../../data/priceList';
 
 const LANGS: readonly DocLanguage[] = ['ar', 'en', 'he'];
-const PRICE = /^\d{1,13}(\.\d{1,3})?$/;
 
 /**
  * MUT-2217: one price-list item: its names in ar, en and he (at least one), price and currency, Service or Goods, VAT
@@ -32,7 +32,7 @@ export function PriceItemDrawer({ profileId, defaultCurrency = 'ILS', item, writ
   const [unit, setUnit] = useState(item?.unit ?? '');
   const [tried, setTried] = useState(false);
   const typedNames = Object.fromEntries(LANGS.filter((l) => names[l].trim()).map((l) => [l, names[l].trim()])) as Partial<Record<DocLanguage, string>>;
-  const valid = Object.keys(typedNames).length > 0 && PRICE.test(price.trim());
+  const valid = Object.keys(typedNames).length > 0 && validPrice(price, currency);
   const pending = mutations.create.isPending || mutations.update.isPending;
   const failed = (e: unknown) => {
     const reason = e instanceof ApiError ? apiErrorReason(e) : undefined;
@@ -93,7 +93,7 @@ export function PriceItemDrawer({ profileId, defaultCurrency = 'ILS', item, writ
           return l === 'en' ? <Input key={l} {...field} dir="ltr" /> : <Input key={l} {...field} dir="rtl" />;
         })}
         <div className="hp-price-item-money">
-          <Input label={t('hosted.issue.price')} id="hp-price-item-price" value={price} dir="ltr" inputMode="decimal" onChange={(e) => setPrice(e.target.value)} error={tried && !PRICE.test(price.trim()) ? t('hosted.issue.numberInvalid') : undefined} />
+          <Input label={t('hosted.issue.price')} id="hp-price-item-price" value={price} dir="ltr" inputMode="decimal" onChange={(e) => setPrice(e.target.value)} error={priceTooPrecise(price, currency) ? t('hosted.issue.currency.priceDecimals', { code: currency, digits: String(priceDecimalsOf(currency)) }) : tried && !validPrice(price, currency) ? t('hosted.issue.numberInvalid') : undefined} />
           <Select label={t('hosted.priceList.currency')} id="hp-price-item-currency" value={currency} onChange={(e) => setCurrency(e.target.value as Currency)}>
             {offered.map((c) => (
               <option key={c} value={c}>

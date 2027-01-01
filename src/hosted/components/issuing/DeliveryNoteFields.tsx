@@ -116,10 +116,10 @@ export function DeliveryNoteFields(p: DeliveryNoteFieldsProps) {
                       dir="ltr"
                       inputMode="decimal"
                       onChange={(e) => set(i, { unitPrice: e.target.value })}
-                      error={p.tried && !validNotePrice(line.unitPrice) ? t('hosted.issue.numberInvalid') : undefined}
+                      error={p.tried && !validNotePrice(line.unitPrice, p.currency) ? t('hosted.issue.numberInvalid') : undefined}
                     />
                     <span className="hp-issue-line-net" aria-live="polite">
-                      {positiveNoteQuantity(line.quantity) && validNotePrice(line.unitPrice) ? formatDecimal(lineAmount(line), p.currency, language) : ''}
+                      {positiveNoteQuantity(line.quantity) && validNotePrice(line.unitPrice, p.currency) ? formatDecimal(lineAmount(line, p.currency), p.currency, language) : ''}
                     </span>
                   </>
                 )}

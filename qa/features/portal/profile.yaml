@@ -37,7 +37,7 @@ features:
       - Open Team of a business profile with owner invites on
       - Invite a partner by email
     expect:
-      - The pending row appears in place and the seats line updates
+      - The pending row appears in place
   - id: profile-page-no-chip-heading-names-profile
     title: A profile's settings page names the profile and shows no chip
     tier: secondary

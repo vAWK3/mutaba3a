@@ -19,7 +19,7 @@ export interface EngineRoutesOptions {
   engine: BillingEngine;
   /** The billing service's key. */
   token: string;
-  /** The operator's own key: the list of organizations, a person's move plan, the move and its undo, and setup fees. Absent, they are closed to it. */
+  /** The operator's own key: the list of organizations, a person's move plan, the move and its undo, setup fees and discounts. Absent, they are closed to it. */
   operatorToken?: string;
   verifier: IdentityVerifier;
   logger: Pick<Logger, 'error' | 'warn'>;
@@ -34,8 +34,9 @@ const claimBody = z.strictObject({ claimedOn: day.optional(), previousOwner: z.s
 const refBody = z.strictObject({ grantRef: z.string().min(1).max(128) });
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const feeBody = z.strictObject({ amountMinor: z.int().min(1).max(100_000_000), currency: z.string().regex(/^[A-Z]{3}$/), month: z.string().regex(MONTH) });
+const discountBody = z.strictObject({ percent: z.int().min(1).max(100), until: day });
 /** The operator's key opens these and the door's doesn't; `SHARED`, either. */
-const OPERATORS = /^\/engine\/v1\/orgs(\/[^/]+\/(cover\/move(\/undo)?|setup-fees(\/[^/]+)?))?$/, SHARED = /^\/engine\/v1\/people\/[^/]+\/move-plan$/;
+const OPERATORS = /^\/engine\/v1\/orgs(\/[^/]+\/(cover\/move(\/undo)?|setup-fees(\/[^/]+)?|discount))?$/, SHARED = /^\/engine\/v1\/people\/[^/]+\/move-plan$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_KEY = 255;
 
@@ -130,6 +131,9 @@ export function engineRoutes(o: EngineRoutesOptions): Hono {
   read('/orgs/:orgId/setup-fees', false, orgScope, (l, call) => l.setupFees(org(call)));
   ofOrg('put', '/setup-fees/:app', false, feeBody, ({ p, body }, id) => ({ op: 'putSetupFee', args: [id, feeApp(p.app), body] }));
   ofOrg('delete', '/setup-fees/:app', false, null, ({ p }, id) => ({ op: 'dropSetupFee', args: [id, feeApp(p.app)] }));
+  read('/orgs/:orgId/discount', false, orgScope, (l, call) => l.discountOf(org(call)));
+  ofOrg('put', '/discount', false, discountBody, ({ body }, id) => ({ op: 'putDiscount', args: [id, body] }));
+  ofOrg('delete', '/discount', false, null, (_, id) => ({ op: 'dropDiscount', args: [id] }));
   read('/orgs/:orgId/payer', false, orgScope, (l, call) => l.payer(org(call)));
   ofOrg('put', '/payer', true, payerBody, ({ who, body }, id) => ('email' in body ? { op: 'askPayer', args: [id, who.uid, body], status: 202 } : { op: 'setPayer', args: [id, who.uid, body], accountId: body.accountId }));
   route('post', '/orgs/:orgId/payer/preview', true, ownAccount, async (call, c) => c.json(await engine.offer({ ...orgScope(call), accountIds: [call.body.accountId] }, (l) => l.previewPayer(org(call), call.who.uid, call.body))));

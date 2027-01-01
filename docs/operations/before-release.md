@@ -185,6 +185,7 @@ Back, also when Barmajiyat is down for long: set `barmajiyat_required = false` (
 `payments_open` (Terraform, `PAYMENTS_OPEN`) is off: nobody can subscribe or pay, whatever `plan_checkout` and `billing_engine_enabled` say. Opening, in order, on one day:
 
 - [ ] The payment QA flows pass on the commit that serves.
+- [ ] The Stripe test-mode check of MUT-2826 (small bills, below) is done and matches.
 - [ ] The price rows' dates are moved to the day after (the MUT-2740 items), the Stripe catalog run is done and shows nothing to do, and the billing service 0.15.0 is live. It is live before `payments_open` goes on, and the price rows' dates are checked again that same day.
 - [ ] `suite_payments` has no `pending` and no `held` row. A payment left `pending` when payments closed is finished by the first run after opening.
 - [ ] Who has a trial, pilot or grant that ends soon: `psql "$URL" -X -f server/scripts/period-ends.sql` (read-only, counts only). Also run it once in mid-January 2027 if payments are still closed.
@@ -1642,10 +1643,22 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
 - [ ] **MUT-2812, MUT-2813, MUT-2634 (API 1.683.0-mut2813): firms on Malafat pay for MTB3A, an unpaid business is read-only, people aren't counted.** No migration. `MALAFAT_PAYS` (`malafat_pays`) ships **false**: with it off a connected firm has exactly what it has today. MUT-2813 and MUT-2634 have no switch: they start with the deploy.
   ⚠️ ONE ORDER, each step on Basel's command. **Steps 1 to 4 come before Malafat's `SUITE_MONEY`**, or connected firms lose their money screens.
   1. `make release server` with `malafat_pays` false.
-  2. The dry run, from `server/`: `npm run billing:malafat-grants`. It prints counts only. `different` must be 0.
-  3. The grants: the same with `-- --apply --connected-before <the moment step 4 is applied, ISO>`. Then `-- --check`, which counts only the grants that exist: `without it` 0, `different` 0 and exit code 0. Write the counts here.
-  4. `malafat_pays = true` in the production tfvars, then apply. **Straight after**, repeat step 3's `--apply` with the moment the switch really went on (a firm can connect, or reconnect, in between), then `-- --check` again: exit code 0 before step 5.
+  2. The dry run, from `server/`: `npm run billing:malafat-grants`. It prints counts only. `different` must be 0. It ends with the firms with no owner, those whose owner has no plan or trial (free Starter) and those with a plan or trial, each with how many have no grant, then `firms without a grant: N` (before step 3 that is all of them).
+  3. The grants: the same with `-- --apply --connected-before <the moment step 4 is applied, ISO>`. Then `-- --check`, which counts only the grants that exist: `different` 0, **`firms without a grant: 0`** `connected to Malafat` the same number as in step 2, and exit code 0 (3 also means no connected firm was found: the wrong database). A firm whose grant was ended keeps the count above 0, and `--apply` never gives it back: ask Basel. Step 4 may start only then. Write the counts here.
+  4. `malafat_pays = true` in the production tfvars, then apply. **Straight after**, repeat step 3's `--apply` with the moment the switch really went on (a firm can connect, or reconnect, in between), then `-- --check --connected-before <the same moment>`, which leaves out firms that connected later: exit code 0 before step 5.
   5. Only then may Malafat turn `SUITE_MONEY` on (MAL-1946's release steps).
   - **Off again:** first `SUITE_MONEY=off` in Malafat, then `malafat_pays = false`. The grants stay: MTB3A's own access is as today, and the shared bill's answer goes on showing MTB3A as on for those firms, with the switch on or off.
   - The grants have no end date. Their 14 days of notice start only on Basel's word, once payments are open and billing runs through Barmajiyat (with MAL-1943's).
   - The Seat pack is not shown or sold here any more. Before the deploy, check that no business has a `mtb3a.pack_seat` line: it could no longer be taken off on this page.
+- [ ] **BAR-338 (billing engine port 0.14.0): the engine takes the operator's discount on a business.** ⚠️ MIGRATION, additive: `20270101013000_bar338_charge_discount` (two empty columns on `suite_charges`). No flag: nothing changes until a discount is given, and that works with payments closed too. Before anyone runs the platform's discount script (barmajiyat-platform `services/billing`): this server is live and the old revision has no traffic.
+  - An older server ignores discounts and charges in full. Before going back to one, take back the discounts there are or accept that; the columns are dropped last, if at all.
+  - Until the Stripe check of MUT-2826 below is done, give 100% or a percent that leaves every bill well above Stripe's minimum (0.50 USD).
+  - A discount given on the 4th or later doesn't change that month's bill.
+- [ ] **MUT-2826: a bill under Stripe's minimum is added to the next one, and no longer stops it.** No migration, no flag. ⚠️ Stripe's documentation leaves parts of this open, so before payments open try it once in Stripe's TEST mode, through the engine's collector, with a restricted test key that has the live key's permissions (it now also reads a customer's balance transactions; a key that may not leaves every such payment pending). One test customer, bills in USD:
+  1. 0.10: paid, no charge, 0.10 owed on the balance. (Not 0.39: the minimum is the payout currency's, so that one may be charged.)
+  2. 12.00 with a card that is refused: voided, 0.10 still owed.
+  3. 12.00 with a good card: charged 12.10, balance 0.
+  4. 12.00 again: charged 12.00.
+  5. Add 5.00 to the balance by hand, then 12.00: held, nothing charged.
+
+  Write down the account's payout currency, the status each finalize returns, and the type, sign, invoice and ending balance of every balance transaction. The engine needs the invoice on `applied_to_invoice` and `unapplied_from_invoice`. Any type besides `invoice_too_small`, `applied_to_invoice` and `unapplied_from_invoice` must be added to `CARRIED` in `stripe-collector.ts` first, or step 3 is held.

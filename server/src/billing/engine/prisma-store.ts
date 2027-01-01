@@ -2,7 +2,7 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { SENTRY_RULES } from '../../observability/sentry-rules.js';
 import type { Month } from './contract/calendar.js';
 import type { BillTo, PaymentMethod, WantedLine } from './contract/engine/types.js';
-import { chargeKey, emptyOrg, emptyState, type Account, type DueStatus, type OrgState, type OwnCharge, type OwnDocument, type State } from './ledger.js';
+import { chargeKey, discountOn, emptyOrg, emptyState, type Account, type DueStatus, type OrgState, type OwnCharge, type OwnDocument, type State } from './ledger.js';
 import type { Answer, EngineStore, EngineTx, Payment, PaymentLine, QueuedEvent, Scope, StoredCommand } from './store.js';
 
 /** One lock for every write of the engine: it writes a few rows, and never while Stripe is asked. */
@@ -171,20 +171,23 @@ function chargeOf(c: Prisma.SuiteChargeGetPayload<object>): OwnCharge {
   return {
     orgId: c.orgId, line: c.line, month: c.month, ...(c.part > 1 ? { part: c.part } : {}), accountId: c.accountId, currency: c.currency, amountMinor: c.amountMinor, taxMinor: c.taxMinor, totalMinor: c.totalMinor,
     ...(c.quantity !== null ? { quantity: c.quantity } : {}), ...(c.unitMinor !== null ? { unitMinor: c.unitMinor } : {}), ...(c.minimumMinor !== null ? { minimumMinor: c.minimumMinor } : {}), ...(c.fromDay !== null ? { from: c.fromDay } : {}), ...(c.toDay !== null ? { to: c.toDay } : {}), ...(c.through !== null ? { through: c.through } : {}),
+    ...(c.discountPercent !== null && c.discountMinor !== null ? { discount: { percent: c.discountPercent, amountMinor: c.discountMinor } } : {}),
     status: c.status as DueStatus, invoiceId: c.invoiceId,
   };
 }
 const chargeRow = (c: OwnCharge) => ({
   accountId: c.accountId, currency: c.currency, amountMinor: c.amountMinor, taxMinor: c.taxMinor, totalMinor: c.totalMinor,
-  quantity: c.quantity ?? null, unitMinor: c.unitMinor ?? null, minimumMinor: c.minimumMinor ?? null, fromDay: c.from ?? null, toDay: c.to ?? null, through: c.through ?? null, status: c.status, invoiceId: c.invoiceId,
+  quantity: c.quantity ?? null, unitMinor: c.unitMinor ?? null, minimumMinor: c.minimumMinor ?? null, fromDay: c.from ?? null, toDay: c.to ?? null, through: c.through ?? null, discountPercent: c.discount?.percent ?? null, discountMinor: c.discount?.amountMinor ?? null, status: c.status, invoiceId: c.invoiceId,
 });
 function documentOf({ group, paymentId, tryOn, stripeInvoiceId, status, issuer, lines, ...d }: Prisma.SuiteDocumentGetPayload<object>): OwnDocument {
+  // Not a column: the lines kept on it say it.
+  const discountMinor = discountOn(lines as unknown as OwnDocument['lines']);
   return {
     ...d, ...(group !== null ? { group } : {}), status: status as OwnDocument['status'], issuer: issuer as OwnDocument['issuer'], lines: lines as unknown as OwnDocument['lines'],
-    ...(paymentId !== null ? { paymentId } : {}), ...(tryOn !== null ? { tryOn } : {}), ...(stripeInvoiceId !== null ? { stripeInvoiceId } : {}),
+    ...(discountMinor > 0 ? { discountMinor } : {}), ...(paymentId !== null ? { paymentId } : {}), ...(tryOn !== null ? { tryOn } : {}), ...(stripeInvoiceId !== null ? { stripeInvoiceId } : {}),
   };
 }
-const documentRow = ({ id: _, group, paymentId, tryOn, stripeInvoiceId, lines, ...d }: OwnDocument) =>
+const documentRow = ({ id: _, discountMinor: _off, group, paymentId, tryOn, stripeInvoiceId, lines, ...d }: OwnDocument) =>
   ({ ...d, group: group ?? null, paymentId: paymentId ?? null, tryOn: tryOn ?? null, stripeInvoiceId: stripeInvoiceId ?? null, lines: json(lines) });
 
 /** What a call changed, row by row. */
