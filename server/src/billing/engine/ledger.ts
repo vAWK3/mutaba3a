@@ -1168,11 +1168,14 @@ export class Ledger {
     if (current) {
       // One change waits at most: a second replaces the first.
       org.lines = org.lines.filter((l) => l === current || !plans.includes(l));
+      this.wholeTrial(org, current);
+      // A yearly plan charged by the month for now is compared and changed at the month's prices. The new one goes by the year from the next month.
+      const now = current.interval === interval ? price : this.price(org, { ...line, interval: current.interval }, account.currency, day);
       if (trialing(current, today) && day <= today) {
         if (current.trialEndsOn) line.trialEndsOn = current.trialEndsOn;
         org.lines = org.lines.filter((l) => l !== current);
-      } else if (startOn === undefined && price > this.price(org, current, account.currency, day)) {
-        this.upgrade(orgId, org, current, line, price, account, today);
+      } else if (startOn === undefined && now > this.price(org, current, account.currency, day)) {
+        this.upgrade(orgId, org, current, line, now, account, today);
         org.lines = org.lines.filter((l) => l !== current);
       } else {
         // One that starts with a new payer never starts before them. The plan before it stays until then, unless its owner ended it.
@@ -1279,6 +1282,21 @@ export class Ledger {
     org.lines = org.lines.filter((l) => l.endsAt === undefined || l.endsAt >= l.since);
   }
 
+  /** The plan after it, which was to take over the rest of its trial, is called off: the trial is its own again, to its last day. */
+  private wholeTrial(org: OrgState, plan: OwnLine): void {
+    if (plan.trialEndsOn === undefined || plan.endsAt === undefined || plan.endsAt >= plan.trialEndsOn) return;
+    const was = plan.endsAt;
+    plan.endsAt = plan.trialEndsOn;
+    for (const l of org.lines) if (l.endedWith === plan.line && l.endsAt === was) l.endsAt = plan.endsAt;
+  }
+  /** A plan's last day came forward: what ends with it does too, but for what is charged ahead. */
+  private moveDependents(org: OrgState, plan: OwnLine): void {
+    for (const l of org.lines) if (l.endedWith === plan.line && l.endsAt! > plan.endsAt!) {
+      const to = [plan.endsAt!, ...(l.paid ? [l.paid.to] : [])].sort().at(-1)!;
+      if (to < l.endsAt!) l.endsAt = to;
+    }
+  }
+
   // ─── A line that waits for the cover to end (port 0.9.0) ──────────────────
 
   private plannedLine(p: { line: string; from: Day; interval?: Interval }): OwnLine {
@@ -1349,7 +1367,10 @@ export class Ledger {
         // The plan before it has its last day already: what was to go on beside this one ends with that.
         const before = l.plan ? org.lines.find((x) => x.plan && appOf(x.line) === appOf(l.line) && x.endsAt !== undefined) : undefined;
         this.freeIncluded(org, l.line);
-        if (before) this.endDependents(org, before.line, before.endsAt!);
+        if (before) {
+          this.wholeTrial(org, before);
+          this.endDependents(org, before.line, before.endsAt!);
+        }
         else if (l.plan) {
           this.endBesideGift(org, appOf(l.line));
           this.endDependents(org, l.line, today, today);
@@ -1360,6 +1381,7 @@ export class Ledger {
         const on = this.periodEnd(l, today);
         if (l.endsAt === undefined || on < l.endsAt) l.endsAt = on;
         delete l.endedWith;
+        this.moveDependents(org, l);
         this.endDependents(org, l.line, l.endsAt);
       }
       return this.subscriptionOf(orgId);

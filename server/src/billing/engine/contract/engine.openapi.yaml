@@ -24,11 +24,15 @@ info:
       `from` and `to` spanning both, so whoever was present counts once. A count sent for an earlier one is `LINE_NOT_FOUND`.
       The plan on the month's last day decides the included units.
     - An organization has one plan of an app at a time, and one that waits at most: a later purchase takes the place of the one that
-      waits. A plan that comes with a new payer starts no earlier than they do; the plan before it, on trial or not, stays until then.
+      waits. A plan that comes with a new payer starts no earlier than they do; the plan before it stays until then, unless its
+      owner ended it: then it ends on the day it had. A trial still on that day goes on as the new plan's, which is charged the
+      day after it. A trial over before that day is charged for the days until it, by the month also when it was bought by the
+      year; kept after all, it goes by the year again (0.18.0).
     - An add-on bought alone that a plan `includes` isn't paid for twice (0.18.0): when that plan is bought, the add-on ends with what
       is charged for it, or the day before the plan starts if that is later. It goes on again only when that plan is called off
       before its first day, or another plan of the app that doesn't include it takes its place. When that plan runs and ends, the
       add-on isn't brought back. One its owner ended stays ended. An add-on whose plan is ending can't be kept alone: `LINE_REQUIRES`.
+      While a plan that includes it runs, also one with a last day, it isn't sold: `LINE_COVERED`.
     - An organization is charged once a month, on the 4th: this month's flat lines and last month's counts, on one invoice.
       `(orgId, line, month)` is charged at most once, whoever pays; a pack line is the one exception.
     - A pack (`pack` in the catalog, 0.12.0) is a flat line beside a plan it `requires`, billed by the plan's interval. It is
@@ -1582,7 +1586,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: ALREADY_GIVEN, HAS_PAID_PLAN
+          description: ALREADY_GIVEN, HAS_PAID_PLAN, NO_PRICE
           content:
             application/json:
               schema:
@@ -1624,7 +1628,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: HAS_PAID_PLAN
+          description: HAS_PAID_PLAN, NO_PRICE
           content:
             application/json:
               schema:
@@ -1703,7 +1707,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: HAS_PAID_PLAN, ALREADY_MOVED, IDEMPOTENCY_CONFLICT
+          description: HAS_PAID_PLAN, ALREADY_MOVED, IDEMPOTENCY_CONFLICT, NO_PRICE
           content:
             application/json:
               schema:
@@ -1753,7 +1757,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: ALREADY_CHARGED, IDEMPOTENCY_CONFLICT
+          description: ALREADY_CHARGED, IDEMPOTENCY_CONFLICT, NO_PRICE
           content:
             application/json:
               schema:
