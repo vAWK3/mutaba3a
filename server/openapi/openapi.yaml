@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.690.0-mut2790
+  version: 1.692.0-bar55
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -3533,6 +3533,11 @@ components:
               type: string
               enum:
                 - cancelled
+            client:
+              type: string
+              enum:
+                - web
+                - app
           required:
             - outcome
           additionalProperties: false
@@ -3549,6 +3554,11 @@ components:
                 - network
                 - timeout
                 - other
+            client:
+              type: string
+              enum:
+                - web
+                - app
           required:
             - outcome
             - reason
@@ -3564,6 +3574,11 @@ components:
               enum:
                 - related_origins
                 - older_passkey
+            client:
+              type: string
+              enum:
+                - web
+                - app
           required:
             - outcome
             - reason
@@ -64213,8 +64228,8 @@ paths:
     post:
       tags:
         - Sign in with Barmajiyat
-      summary: The portal reports a passkey sign-in that did not finish (BAR-77)
-      description: "Sends passkey_sign_in_cancelled, passkey_sign_in_unfinished or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. Same-site portal calls only. 204 always, whether or not analytics is on."
+      summary: A passkey sign-in that did not finish (BAR-77)
+      description: "Sends passkey_sign_in_cancelled, passkey_sign_in_unfinished or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. The portal calls it same-site; the phone sends `client: app` (BAR-55). Limited per address, apart from sign-in. 204 always, whether or not analytics is on."
       security: []
       requestBody:
         required: true

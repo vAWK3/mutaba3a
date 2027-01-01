@@ -162,6 +162,17 @@ describe('POST /v1/auth/identity/passkey-ceremony', () => {
     ]);
   });
 
+  it('BAR-55: the phone reports its own, with its platform and which phone, and no portal origin', async () => {
+    const t = setup();
+    expect((await report(t, { outcome: 'cancelled', client: 'app' }, { 'x-app-platform': 'ios' })).status).toBe(204);
+    expect((await report(t, { outcome: 'failed', reason: 'network', client: 'app' }, { 'x-app-platform': 'android' })).status).toBe(204);
+    expect(t.sink.events).toEqual([
+      { name: 'passkey_sign_in_cancelled', properties: { browser_family: 'other', platform: 'app', os: 'ios' } },
+      { name: 'passkey_sign_in_unfinished', properties: { reason: 'network', browser_family: 'other', platform: 'app', os: 'android' } },
+    ]);
+    expect((await report(t, { outcome: 'cancelled', client: 'web' }, {})).status).toBe(403);
+  });
+
   it('takes nothing but the contract: an unknown reason or an extra field is refused', async () => {
     const t = setup();
     expect((await report(t, { outcome: 'failed', reason: 'free text' })).status).toBe(422);
