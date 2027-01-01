@@ -6,7 +6,7 @@
 ## 2027-01-01 - Tax withheld at source: the year's total, and wherever a payment is short (MUT-2763)
 - Why: withheld tax could only be set while recording a payment, as a percent, and nothing showed the year's total with its payments.
 - Changed (website): Reports' card has the total per currency and each client's payments; the business Home shows a line for this year once something was withheld (amount covered until Show), which opens the card. A recorded payment without a document can have withheld tax set, changed or removed. Record payment asks where the rest is when the amount is less than owed, and so does a statement's money-in row: its answer records the payment on the owed amount at once and links the row to it. An answer that got no reply holds Confirm and is sent again as it was, so the payment is never recorded twice.
-- Changed (server): `GET /v1/summaries/withholding` also answers `totals` and each row's `items` (1.690.0-mut2763). No migration.
+- Changed (server): `GET /v1/summaries/withholding` also answers `totals` and each row's `items` (1.694.0-mut2763). No migration.
 - Files: server/src/summaries/withholding.ts, routes/summaries.ts, schemas.ts; src/hosted/components/{WithholdingPane,ShortfallQuestion,WithholdingField,RedateDrawer,RecordPaymentDrawer}.tsx, pages/statements/ShortInvoice.tsx, pages/views/WithholdingCard.tsx, pages/home/business/FiguresReveal.tsx.
 - `GET /v1/summaries/withholding` needs `payments:read` beside `summaries:read`, since it lists single payments; the card and Home's line are not offered without it. Malafat's key has both.
 - From the second read: a row whose payment was recorded and not linked goes back to that payment, never to income for the client the bank names; a payment the person saw and left, or one of a client nobody named, is never linked by itself; a row whose answer is unfinished can't be edited or moved until it is; the payment takes the day the person gave the row (more than 7 days from the bank's own day asks nothing, since the link could not stay); a refusal such as a closed month ends its attempt, so saving again after the month is reopened works.
@@ -71,6 +71,9 @@
 - Changed: when its owner opens MTB3A, a business they own in the Team service that has no record here gets one: the organization's id and name, them as owner, team source TEAM. The partner call takes an optional `organizationId` and does the same with the owner's Barmajiyat token, or connects the record when it is there. Never by name or email; never again for a business that started here and was erased, or while an erased one still has documents or files under its id. Malafat can't name an organization; the operator connects it.
 - Behind TEAM_PROFILE_LIST, the visit and the partner call alike. Contract 1.693.0-bar131, additive. No migration, no new text.
 - Files: server/src/identity/{team-businesses,team-profiles,team-client}.ts, routes/{me,partner-provisioning}.ts, repositories/*partner-profiles*.ts. ADR-832.
+
+## 2027-01-01 - Recorded: MTB3A is the money engine behind every app (MUT-2499)
+- ADR-833, with a note on ADR-611 point 4. Mthool's, Sondok's and Malafat's docs link the suite page. Docs only.
 
 ## 2027-01-01 - Invoicing setup: the chosen bank account shows as chosen (MUT-2809)
 - Why: while another account was being chosen both radios said checked, so the browser kept the printed one ticked, and pressing it to go back did nothing.

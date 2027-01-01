@@ -585,7 +585,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-801 | A client's owners read, hear of and sign an office's document requests in MTB3A (MUT-2687, epic MUT-1840; amends ADR-774 d1), 2026-12-27 | Accepted (layout A, Basel, 2026-12-27). Server part built. Number re-checked at merge. | 2026-12-27 |
 | ADR-802 | An office's saved document lists, and one ask sent to many clients (MUT-2689, epic MUT-1840; extends ADR-774, ADR-742), 2026-12-27 | Accepted. Server part built; no screen calls it until MUT-2402. Number re-checked at merge. | 2026-12-27 |
 | ADR-803 | An accountant asks a client to sign one PDF through Makhzan (MUT-2688, epic MUT-1840; extends ADR-774, ADR-801), 2026-12-27 | Accepted. Server part built; `docs.signatures` is off for every office until MAKH-9 (the lawyer's answer) and MAKH-57. Number re-checked at merge. | 2026-12-27 |
-| ADR-804 | The outside security test waits for 10 active paying clients in a month (MUT-710, MUT-2468; ends the 2027-01-11 window), 2026-12-27 | Accepted (Basel, 2026-12-27). | 2026-12-27 |
+| ADR-804 | The outside security test waits for 10 active paying clients in a month (MUT-710, MUT-2468; ends the 2027-01-11 window), 2026-12-27 | Accepted (Basel, 2026-12-27). Number re-checked at merge. | 2026-12-27 |
 | ADR-806 | One business setup, edited on Barmajiyat's page through MTB3A (MUT-2505, MUT-2506, epic MUT-2503; extends ADR-518, ADR-557), 2026-12-28 | Accepted. Contract declared; dark behind `BUSINESS_SETUP`. Number re-checked at merge. | 2026-12-28 |
 | ADR-807 | One paid plan, sold per business; closed plans stay readable (MUT-2630), 2026-12-29 | Accepted (Basel, 2026-12-29). | 2026-12-29 |
 | ADR-808 | Only Israeli businesses move to Tel Aviv; everyone else stays in europe-west1 (MUT-2739; amends ADR-433 option A), 2026-12-29 | Accepted (Basel, 2026-12-29). Nothing is built or applied. | 2026-12-29 |
@@ -605,12 +605,13 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-824 | a document's numbers speak before the amount and the date (MUT-2764), 2026-12-31 |  | 2026-12-31 |
 | ADR-825 | the vendor behind a bank card name, and whose history picks the profile (MUT-2768), 2027-01-01 |  | 2027-01-01 |
 | ADR-826 | The client's side of a document request on the website (MUT-2690; extends ADR-817), 2026-12-31 |  | 2026-12-31 |
-| ADR-827 | a statement row short of what is owed is paid when the question is answered, not at Confirm (MUT-2763; extends ADR-705), 2027-01-01 | Built, not released. | 2027-01-01 |
+| ADR-827 | a statement row short of what is owed is paid when the question is answered, not at Confirm (MUT-2763; extends ADR-705), 2027-01-01 |  | 2027-01-01 |
 | ADR-828 | Unapplied money beside an owed tax invoice belongs to that invoice until a person says otherwise (MUT-2828, MUT-2829; amends ADR-270), 2027-01-01 | Active. | 2027-01-01 |
 | ADR-829 | What a document counted as output VAT stays in its month; a later change counts on its own day (MUT-2836; amends ADR-642, MUT-2076), 2027-01-01 | Active. Basel chose it on 2027-01-01 from three options; he can have an accountant confirm it before the release. | 2027-01-01 |
 | ADR-830 | The unused rest of a receipt takes a tax invoice with an entry of its own, which that money pays (MUT-2835; amends ADR-642), 2027-01-01 | Active. | 2027-01-01 |
 | ADR-831 | A credit takes off only VAT that was counted, and a tax document with no Owed of its own counts by itself (MUT-2837; amends ADR-829, MUT-1278, MUT-2167), 2027-01-01 | Active. | 2027-01-01 |
 | ADR-832 | A business that started in another app gets its MTB3A record under the organization's id, on its owner's first visit (BAR-131; amends ADR-543 d1, ADR-711 d1 and ADR-755; extends ADR-799), 2027-01-01 | Accepted for the first visit (Basel, 2026-12-27, for Makhzan: a business is added when its owner first opens the app). Point 6 waits for Basel. | 2027-01-01 |
+| ADR-833 | MTB3A is the money engine behind every Barmajiyat app, and an app can be replaced without touching its money code (MUT-2499; builds on ADR-514, ADR-543 and ADR-604; amends ADR-611 d4), 2027-01-01 | Accepted (Basel, 2026-12-24 and 2026-12-31). The source of truth for how the apps relate is https://barmajiyat.atlassian.net/wiki/spaces/PM/pages/48431106. | 2027-01-01 |
 <!-- index:end -->
 
 ---
@@ -11689,6 +11690,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 2. v1 extracts storage with versions and sharing, document requests, and signature requests. Drafting and templates stay in Malafat.
 3. Recipients use a link plus a one-time code, no account (a Barmajiyat account is optional).
 4. MTB3A money documents (receipts, issued documents, payslips) stay in MTB3A. Uploads made against an accountant's request are filed into the books.
+   > **Amended 2027-01-01 by ADR-833:** now MTB3A keeps the original and Makhzan gets a copy; later Makhzan may hold the only original, under the conditions on the suite page.
 5. Signatures: an electronic signature with an audit trail and a platform PAdES seal; certified-CA signing later.
 6. Sold as add-ons (`docs.requests`, `docs.signatures`) through suite billing (MUT-1748).
 
@@ -14010,6 +14012,21 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 9. **`npm run partner:move`** moves a Mthool tenant's connection from an empty profile to the office's real one, for an office that had a profile before it came to Mthool. The connection row itself moves, so its ids and its registered address stay; waiting notices are closed, that tenant's sign-ins through the app end and delegation is left off. It moves no people and no payroll: a profile that holds any is refused, and so is a target that ever had an MTHOOL connection. The way back is the same command reversed, allowed only for the connection's last recorded move and only while no employee or payroll record was added since. Nothing is deleted. A firm nobody created here still gets no team from MTB3A (ADR-795 d8).
 
 **Consequences.** The apps send the token before this API ships (today's API ignores it); after that a call without a person can't make a business. A business made first in Mthool uses the free plan's one place.
+
+## ADR-833: MTB3A is the money engine behind every Barmajiyat app, and an app can be replaced without touching its money code (MUT-2499; builds on ADR-514, ADR-543 and ADR-604; amends ADR-611 d4), 2027-01-01
+
+**Status:** Accepted (Basel, 2026-12-24 and 2026-12-31). The source of truth for how the apps relate is https://barmajiyat.atlassian.net/wiki/spaces/PM/pages/48431106.
+
+**Context.** The rule was on Confluence and on the epics, not in the repos, and some decision files said otherwise. Agents build from these files.
+
+**Decision.**
+1. **Money lives here only:** tax, document types, numbering, issuing, amounts owed and the ledger. Another app says what happened, and MTB3A decides what it means. No other app picks an account or a VAT rate, or keeps a ledger.
+2. **Each app's own screens are enough.** Nobody has to open MTB3A to get another app's full benefit. A step MTB3A needs must be possible inside that app. MTB3A stays in the background of every business that uses Mthool or Malafat (ADR-543 stands). Only Makhzan can be used without a record here, because it involves no money.
+3. **A record is not a subscription.** For Malafat, money is a paid add-on (MAL-1946). Without it there is no money anywhere in Malafat, and clients, matters, documents, tasks and time work in full. The firm's record here then holds its business details only.
+4. **Money documents, in two steps.** Now: MTB3A keeps the original and Makhzan gets a copy. Later: Makhzan may hold the only original, once the conditions on the suite page are met. This amends ADR-611 d4, which kept them in MTB3A for good.
+5. **The test:** an app can be replaced, or a new one added, without changing MTB3A's money code. A rule that needs to know which app is calling belongs in that app or in its connection, not in the money code.
+
+**Consequences.** Sign-in is Barmajiyat Identity (ADR-541), never MTB3A. Some code doesn't pass the test yet: `memberSyncAt` marks a firm as Malafat's in issuing and money rules, until MUT-1893 replaces it.
 
 ## ADR-800: With Barmajiyat-only signup on, a new person is made on a Barmajiyat proof; accounts that sign in are untouched (MUT-2598, MUT-2599, MUT-2600, 2026-12-26)
 
