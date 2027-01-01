@@ -25,6 +25,8 @@ export interface Row {
   invitationId?: string;
   expiresAt?: string;
   expired?: boolean;
+  /** MUT-1893: on the Barmajiyat team with no role here; no userId = hasn't signed in yet. */
+  noAccess?: boolean;
 }
 
 export const RANA: Row = { name: 'Rana Haddad', role: 'OWNER', you: true, userId: 'u-rana' };
@@ -68,6 +70,7 @@ export class MembersApi {
   joined = false;
   declined = false;
   private nextInvitation = 1;
+  private readonly givenFromTeam = new Set<string>();
 
   constructor(private readonly options: MembersOptions = {}) {
     this.rows = (options.rows ?? [RANA, SAMI]).map((row) => ({ ...row }));
@@ -83,7 +86,7 @@ export class MembersApi {
   }
 
   private staff(): number {
-    return this.rows.filter((row) => row.role !== 'OWNER').length;
+    return this.rows.filter((row) => row.role !== 'OWNER' && !row.noAccess).length;
   }
 
   private profiles(): StubProfile[] {
@@ -129,7 +132,7 @@ export class MembersApi {
       items: this.rows.map((row) =>
         row.invitationId
           ? { name: row.name, role: row.role, malafatRole: null, pending: true, you: false, kind: 'invitation', userId: null, invitationId: row.invitationId, expiresAt: row.expiresAt ?? null, expired: row.expired ?? false }
-          : { name: row.name, role: row.role, malafatRole: null, pending: false, you: row.you ?? false, kind: 'member', userId: row.userId ?? null, invitationId: null, expiresAt: null },
+          : { name: row.name, role: row.noAccess ? null : row.role, malafatRole: null, pending: row.noAccess === true && !row.userId, you: row.you ?? false, kind: 'member', userId: row.userId ?? null, invitationId: null, expiresAt: null, ...(row.noAccess ? { onTeam: true } : {}) },
       ),
     };
   }
@@ -143,6 +146,14 @@ export class MembersApi {
     }
     if (key === 'GET /v1/billing') return json({ configured: true, plans: [{ plan: 'firm', catalog: { ILS: { month: 24900, year: 249000 }, USD: { month: 7500, year: 75000 } }, limits: { businesses: 6, partners: 2, documentsPerMonth: 1000, scansPerMonth: 2000, members: SEATS } }] });
     if (key === 'GET /v1/members') return json(this.list());
+    if (key === 'POST /v1/members') {
+      const row = this.rows.find((r) => r.noAccess && r.userId === body?.userId);
+      if (!row) return error(404, 'NOT_FOUND');
+      this.givenFromTeam.add(row.userId!);
+      row.noAccess = false;
+      row.role = body?.role as Role;
+      return json({ userId: row.userId, role: row.role }, 201);
+    }
     if (key === 'POST /v1/members/invitations') {
       if (this.staff() >= SEATS) return error(409, 'PLAN_LIMIT', { limit: 'members', used: this.staff(), cap: SEATS, nextPlan: null, canUpgrade: false });
       const email = String(body?.email ?? '');
@@ -171,7 +182,9 @@ export class MembersApi {
       const lastOwner = row.role === 'OWNER' && this.rows.filter((r) => r.role === 'OWNER' && r.userId).length <= 1;
       if (method === 'DELETE') {
         if (lastOwner) return error(409, 'CONFLICT', { reason: 'LAST_OWNER' });
-        this.rows = this.rows.filter((r) => r !== row);
+        // Somebody on the team stays listed, without a role.
+        if (this.givenFromTeam.has(row.userId!)) row.noAccess = true;
+        else this.rows = this.rows.filter((r) => r !== row);
         return { status: 204, body: '' };
       }
       if (lastOwner && body?.role !== 'OWNER') return error(409, 'CONFLICT', { reason: 'LAST_OWNER' });

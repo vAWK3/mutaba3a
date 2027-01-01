@@ -1,5 +1,5 @@
 {
-  "version": "2.313.0",
+  "version": "2.314.0",
   "currencies": ["EGP", "EUR", "GBP", "ILS", "JOD", "KWD", "LBP", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2719,6 +2719,13 @@
       "description": "MUT-2706 (contract 2.305.0): an owner opened a business's bill on business.brmajiyat.com from that business's page or settings. Once per click. Never a name or an id.",
       "properties": {}
     },
+    "barmajiyat_page_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2507, MUT-1784 (contract 2.314.0): somebody opened a business on business.brmajiyat.com from MTB3A, other than its bill. Once per tap. Never a name or an id.",
+      "properties": {
+        "section": { "type": "enum", "values": ["business", "apps"], "description": "The section it opens on." }
+      }
+    },
     "brand_saved": {
       "emitters": ["portal"],
       "description": "MUT-1883 (ADR-542, contract 2.176.0): a partner saved the business's branding on one tab of its Branding page (one event per Save that changed something; an image saves on its own and is not counted here). Never a value, a name, a link or a colour.",
@@ -4115,7 +4122,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-2510 (epic MUT-2509, contract 2.276.0): a row of the Business page was opened (MUT-2518). Replaces `more_item_opened` for these.",
       "properties": {
-        "row": { "type": "enum", "values": ["books", "people", "reports", "events_projects", "invoicing", "business_details", "import_export"] }
+        "row": { "type": "enum", "values": ["books", "people", "reports", "events_projects", "invoicing", "business_details", "import_export", "accountant", "employees", "branding", "papers", "price_list", "categories"] }
       }
     },
     "books_year_opened": {

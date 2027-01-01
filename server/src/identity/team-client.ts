@@ -50,6 +50,8 @@ export interface TeamClientConfig {
 }
 
 export const TEAM_TIMEOUT_MS = 10_000;
+/** The contract's limit on one names request. */
+const PROFILES_PER_CALL = 100;
 
 /**
  * 0.6.0: these two 404s mean there is no such membership for MTB3A: access has ended, or never was. Any other 404 (a wrong
@@ -67,10 +69,10 @@ export class TeamClient {
     return AbortSignal.timeout(this.config.timeoutMs ?? TEAM_TIMEOUT_MS);
   }
 
-  private async call<T>(method: string, path: string, body?: unknown, idToken?: string): Promise<T> {
+  private async call<T>(method: string, path: string, body?: unknown, idToken?: string, actingUid?: string): Promise<T> {
     const res = await this.fetchImpl(new URL(path, this.config.baseUrl), {
       method,
-      headers: { 'content-type': 'application/json', 'x-service-key': `${this.config.app}.${this.config.secret}`, ...(idToken ? { authorization: `Bearer ${idToken}` } : {}) },
+      headers: { 'content-type': 'application/json', 'x-service-key': `${this.config.app}.${this.config.secret}`, ...(idToken ? { authorization: `Bearer ${idToken}` } : {}), ...(actingUid ? { 'x-acting-uid': actingUid } : {}) },
       signal: this.signal(),
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
@@ -150,6 +152,16 @@ export class TeamClient {
       if (e instanceof TeamClientError && e.status === 404 && ENDED.has(e.code)) return null;
       throw e;
     }
+  }
+
+  /** MUT-1893: the names of people as the acting person may see them, by uid; whoever they may not see, or has no name, is left out. */
+  async namesOf(actingUid: string, uids: readonly string[]): Promise<Map<string, string>> {
+    const names = new Map<string, string>();
+    for (let from = 0; from < uids.length; from += PROFILES_PER_CALL) {
+      const { profiles } = await this.call<{ profiles: Array<{ uid: string; name: string | null }> }>('POST', '/v1/people/profiles:batch', { uids: uids.slice(from, from + PROFILES_PER_CALL) }, undefined, actingUid);
+      for (const { uid, name } of profiles) if (name) names.set(uid, name);
+    }
+    return names;
   }
 
   /**

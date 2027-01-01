@@ -99,6 +99,7 @@ import { createEmailCodeClient } from './identity/email-code-client.js';
 import { createPasskeyServiceClient } from './identity/passkey-client.js';
 import { TeamClient } from './identity/team-client.js';
 import { createTeamAccessGate } from './identity/team-access.js';
+import { createTeamRoster } from './identity/team-roster.js';
 import { createTeamConfirm } from './identity/team-confirm.js';
 import { createTeamReconciler } from './identity/team-reconciler.js';
 import { createTeamOrgsReader, createTeamProfilesView } from './identity/team-profiles.js';
@@ -636,6 +637,8 @@ const app = createApp({
   teamOrganizations: config.TEAM_PROFILE_LIST ? teamClient : null,
   // MUT-1893: a person the team removed is refused on their next request (off = MTB3A's own memberships decide alone).
   teamAccess: config.TEAM_ACCESS && teamChecker ? createTeamAccessGate({ teams: store.businessTeams, identities: store.barmajiyatIdentities, checker: teamChecker }) : null,
+  // The same switch: a role is given from the team only where leaving the team takes it away.
+  teamRoster: config.TEAM_ACCESS && teamVisitClient && teamChecker ? createTeamRoster({ client: teamVisitClient, teams: store.businessTeams, identities: store.barmajiyatIdentities, users: store.users, checker: teamChecker, logger }) : null,
   // BAR-85: team changes confirmed on the Barmajiyat page (off = /v1/team/* answers 404).
   teamConfirm: config.TEAM_CONFIRM && teamClient && config.IDENTITY_PROJECT_ID && config.IDENTITY_RETURN_URL
     ? createTeamConfirm({

@@ -6,13 +6,15 @@ import { InPlaceConfirm, useConfirmStep } from '../../components/InPlaceConfirm'
 import { RowSwitch } from '../../components/YouRows';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { inviteEnds } from '../accountant-invite/inviteState';
-import { FIRM_ROLES, isExpired, isInvitation, type MemberFailure } from './memberRules';
+import { PlanLimitNotice } from '../../components/PlanLimitNotice';
+import { FIRM_ROLES, isExpired, isInvitation, isWithoutAccess, type MemberFailure } from './memberRules';
 
 /**
  * MUT-1130 (MUT-298 DR7, ux §3.1): one row of Firm › Members, a member or a pending invitation. A member: name, the role
  * (a select for an owner, who saves on change; plain text for a bookkeeper) and Remove, an in-place confirm. An
  * invitation: the address, "Invited · expires {date}", Resend and Revoke (an in-place confirm). The last owner's row
- * says "Last owner" and keeps role and Remove off. No sentence explains a role (U9).
+ * says "Last owner" and keeps role and Remove off. Somebody on the Barmajiyat team with no role here (MUT-1893) reads "No
+ * access in MTB3A" where the role is, and has no Remove: the team is managed on the Barmajiyat page. No sentence explains a role (U9).
  */
 
 export interface MemberRowProps {
@@ -38,6 +40,7 @@ export function MemberRow({ member, editable, lastOwner, failure, clientCount, o
   const { open, ask, cancel, triggerRef } = useConfirmStep();
   const [busy, setBusy] = useState(false);
   const invited = isInvitation(member);
+  const withoutAccess = isWithoutAccess(member);
   const roleLabel = (role: FirmRole) => t(`hosted.members.firmRole.${role}`);
 
   async function confirmed() {
@@ -61,21 +64,28 @@ export function MemberRow({ member, editable, lastOwner, failure, clientCount, o
         {member.malafatRole && (
           <span className="hp-option-sub">{[t(`hosted.members.role.${member.malafatRole}`), member.pending && t('hosted.members.pending')].filter(Boolean).join(' · ')}</span>
         )}
+        {withoutAccess && member.pending && <span className="hp-option-sub">{t('hosted.members.pending')}</span>}
         {invited && <span className="hp-option-sub">{isExpired(member) ? t('hosted.members.invitedExpired') : t('hosted.members.invitedUntil', { date: expires })}</span>}
         {lastOwner && <span className="hp-option-sub">{t('hosted.members.lastOwner')}</span>}
-        {clientCount != null && !invited && <span className="hp-option-sub" data-testid="member-client-count">{tp('hosted.office.clients', clientCount)}</span>}
+        {clientCount != null && !invited && !withoutAccess && <span className="hp-option-sub" data-testid="member-client-count">{tp('hosted.office.clients', clientCount)}</span>}
       </div>
       {!open && (
         <div className="hp-passkey-actions">
-          {member.role && (
+          {withoutAccess && !(editable && member.userId) && <span className="hp-pill-open">{t('hosted.shell.chip.noAccess')}</span>}
+          {(member.role || (withoutAccess && editable && member.userId)) && (
             editable && !invited ? (
               <select
                 className="input hp-member-role"
                 aria-label={t('hosted.members.roleLabel')}
-                value={member.role}
+                value={member.role ?? ''}
                 disabled={lastOwner}
                 onChange={(event) => onRole(member, event.target.value as FirmRole)}
               >
+                {!member.role && (
+                  <option value="" disabled>
+                    {t('hosted.shell.chip.noAccess')}
+                  </option>
+                )}
                 {FIRM_ROLES.map((role) => (
                   <option key={role} value={role}>
                     {roleLabel(role)}
@@ -83,7 +93,7 @@ export function MemberRow({ member, editable, lastOwner, failure, clientCount, o
                 ))}
               </select>
             ) : (
-              <span className="hp-pill-open">{roleLabel(member.role)}</span>
+              <span className="hp-pill-open">{member.role && roleLabel(member.role)}</span>
             )
           )}
           {editable && invited && (
@@ -91,7 +101,7 @@ export function MemberRow({ member, editable, lastOwner, failure, clientCount, o
               {t('hosted.members.resend')}
             </button>
           )}
-          {editable && !lastOwner && (
+          {editable && !lastOwner && !withoutAccess && (
             <button ref={triggerRef} type="button" className="hp-link-button hp-danger" onClick={ask}>
               {invited ? t('hosted.members.revoke') : member.you ? t('hosted.members.leave') : t('hosted.members.remove')}
             </button>
@@ -115,7 +125,8 @@ export function MemberRow({ member, editable, lastOwner, failure, clientCount, o
           onConfirm={() => void confirmed()}
         />
       )}
-      {failure && (
+      {failure?.kind === 'planLimit' && <PlanLimitNotice limit={failure.limit} />}
+      {failure && failure.kind !== 'planLimit' && (
         <p className="hp-field-error hp-member-error" role="alert">
           <ErrorIcon className="hp-banner-icon" />
           <span>{t(failure.kind === 'lastOwner' ? 'hosted.members.lastOwner' : 'hosted.members.failed')}</span>
