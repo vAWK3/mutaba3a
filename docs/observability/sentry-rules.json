@@ -206,7 +206,7 @@
   },
   "projectRules": {
     "projects": ["mutaba3a-api", "mutaba3a-web", "mutaba3a-landing", "mutaba3a-flutter"],
-    "removeFromAll": ["$user.geo.**"],
+    "removeFromAll": [],
     "removeFrom": {
       "mutaba3a-flutter": ["contexts.device.name", "$user.email", "$user.username", "$user.ip_address"]
     }
