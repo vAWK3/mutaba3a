@@ -2201,8 +2201,8 @@ export const api = {
     request<RemoveProfileOwnerResponse>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/owners/${encodeURIComponent(userId)}`, { idempotencyKey }),
   // MUT-1099 (MUT-1098, ADR-387): the main owner invites a partner, and cancels a pending invite or dismisses a declined
   // or ended one (the same DELETE). Session routes, attempt-scoped keys; 404 while OWNER_INVITES is off.
-  inviteOwner: (profileId: string, email: string, idempotencyKey: string) =>
-    request<OwnerInvite>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/owner-invites`, { body: { email }, idempotencyKey }),
+  inviteOwner: (profileId: string, email: string, idempotencyKey: string, earlierAccess?: Schemas['EarlierAccessChoice']) =>
+    request<OwnerInvite>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/owner-invites`, { body: { email, earlierAccess }, idempotencyKey }),
   endOwnerInvite: (profileId: string, inviteId: string, idempotencyKey: string) =>
     request<Schemas['EndOwnerInviteResult']>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/owner-invites/${encodeURIComponent(inviteId)}`, { idempotencyKey }),
   // MUT-834 (Q2 = B): the main owner asks a co-owner to take over, or cancels; the co-owner answers in the app.

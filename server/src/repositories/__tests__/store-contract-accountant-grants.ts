@@ -147,6 +147,23 @@ export function describeLedgerStoreAccountantGrantsContract(name: string, makeSt
       expect(await store.accountantGrants.accept({ tokenDigest: again.grant.tokenDigest!, accountantUserId: a.id, at: at(9), auditFor: audit(o.profileId, 'accountant.accepted') })).toMatchObject({ kind: 'accepted', grant: { status: 'ACTIVE' } });
     });
 
+    it('MUT-2781: lastEnded is the accepted grant this address lost here, never a cancelled invite or another profile’s', async () => {
+      const store = await makeStore();
+      const o = await owner(store);
+      const other = await owner(store);
+      const a = (await store.users.create(userInput('acc'))).user;
+      const created = await invite(store, o, a.email);
+      if (created.kind !== 'created') throw new Error('invite failed');
+      await store.accountantGrants.accept({ tokenDigest: created.grant.tokenDigest!, accountantUserId: a.id, at: at(2), auditFor: audit(o.profileId, 'accountant.accepted') });
+      expect(await store.accountantGrants.lastEnded(o.profileId, a.email)).toBeNull();
+      await store.accountantGrants.revoke({ organizationId: o.profileId, grantId: created.grant.id, at: at(3), auditFor: audit(o.profileId, 'accountant.revoked') });
+      const again = await invite(store, o, a.email, 4);
+      if (again.kind !== 'created') throw new Error('invite failed');
+      await store.accountantGrants.revoke({ organizationId: o.profileId, grantId: again.grant.id, at: at(5), auditFor: audit(o.profileId, 'accountant.revoked') });
+      expect(await store.accountantGrants.lastEnded(o.profileId, a.email)).toMatchObject({ id: created.grant.id, status: 'REVOKED', revokedAt: at(3) });
+      expect(await store.accountantGrants.lastEnded(other.profileId, a.email)).toBeNull();
+    });
+
     it('stamps lastViewedAt with its audit row on an ACTIVE grant only', async () => {
       const store = await makeStore();
       const o = await owner(store);

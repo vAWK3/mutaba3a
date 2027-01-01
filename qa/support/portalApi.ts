@@ -730,6 +730,8 @@ export interface FakeApiSeed {
   accountants?: Record<string, StubGrant[]>;
   /** MUT-577: false withholds the person's `accountant_access` feature while the server has accountant access on. */
   accountantAccess?: boolean;
+  /** MUT-2781: addresses that had access before: an `earlierAccess: ASK` invite (accountant or co-owner) answers with what they had. */
+  former?: Record<string, { role: string; from: string; until: string }>;
   /**
    * MUT-561 slice B: each owned profile's share links (MUT-560), which turns share links on. Absent: SHARE_LINKS off,
    * so every …/share-links call answers 404 and the Sharing page shows Accountants alone.
@@ -1563,7 +1565,10 @@ export class FakeApi {
   private readonly lastCurrencies: ReadonlyArray<string | null>;
   private readonly issuerBankDetails: string | null;
 
+  private readonly former: NonNullable<FakeApiSeed['former']>;
+
   constructor(seed: FakeApiSeed) {
+    this.former = seed.former ?? {};
     this.booksCheck = seed.booksCheck ? new BooksCheckStub(seed.booksCheck) : null;
     this.identity = seed.identity ? new IdentityStub(seed.identity) : null;
     this.chequesFake = seed.cheques
@@ -1983,12 +1988,21 @@ export class FakeApi {
   }
 
   /** MUT-1099 (MUT-1098, MUT-834): invite, cancel or dismiss, ask for a handover or cancel it, on the main owner's profile. */
+  /** MUT-2781: the server's 409 EARLIER_ACCESS, for a seeded former address asked with ASK. */
+  private askedAgain(e: Logged, email: string) {
+    const had = this.former[email];
+    if (!had || (e.body as { earlierAccess?: string } | null)?.earlierAccess !== 'ASK') return null;
+    return json({ error: { code: 'CONFLICT', message: 'EARLIER_ACCESS', details: { reason: 'EARLIER_ACCESS', ...had } } }, 409);
+  }
+
   private ownerInvitesOnProfile(e: Logged, state: { stub: StubProfile }, sub: string, inviteId: string | undefined) {
     const invites = state.stub.ownerInvites;
     if (!invites) return notFound();
     const expiresAt = new Date(Date.now() + 14 * 86_400_000).toISOString();
     if (sub === 'owner-invites' && e.method === 'POST') {
       const email = String((e.body as { email?: string }).email ?? '').trim().toLowerCase();
+      const had = this.askedAgain(e, email);
+      if (had) return had;
       if (invites.some((i) => i.email === email && i.state === 'pending')) return json({ error: { code: 'CONFLICT', message: 'Already invited', details: { reason: 'ALREADY_INVITED' } } }, 409);
       const row = { id: this.nextId(0xa), email, kind: 'CO_OWNER' as const, state: 'pending' as const, invitedAt: new Date().toISOString(), expiresAt, targetUserId: null };
       state.stub = { ...state.stub, ownerInvites: [...invites, row] };
@@ -4512,6 +4526,8 @@ export class FakeApi {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return refuse(422, 'VALIDATION_FAILED', [{ path: ['email'] }]);
       if (email === 'nour@office.ps') return refuse(422, 'VALIDATION_FAILED', { reason: 'SELF_INVITE' });
       if (email.endsWith('@mailinator.com')) return refuse(422, 'VALIDATION_FAILED', { reason: 'INVITE_ADDRESS_REFUSED' });
+      const had = this.askedAgain(e, email);
+      if (had) return had;
       const existing = list.find((g) => g.email === email);
       if (existing && existing.status !== 'expired') return refuse(409, 'CONFLICT', { reason: 'ALREADY_INVITED' });
       if (list.filter((g) => g.status !== 'expired').length >= ACCOUNTANT_LIMIT) return refuse(409, 'CONFLICT', { reason: 'ACCOUNTANT_LIMIT', limit: ACCOUNTANT_LIMIT });

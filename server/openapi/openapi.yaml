@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.689.0-bar219
+  version: 1.694.0-mut2781
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -3634,8 +3634,17 @@ components:
           $ref: "#/components/schemas/UserLocale"
         canWrite:
           type: boolean
+        earlierAccess:
+          $ref: "#/components/schemas/EarlierAccessChoice"
       required:
         - email
+    EarlierAccessChoice:
+      type: string
+      enum:
+        - ASK
+        - KEEP
+        - NEW_ONLY
+      description: "MUT-2781, for someone who had access to this business before. ASK: send nothing and answer 409 CONFLICT, details.reason EARLIER_ACCESS { role, from, until }. Left out: NEW_ONLY. The earlier role never comes back."
     AccountantGrantList:
       type: object
       properties:
@@ -4079,6 +4088,8 @@ components:
             - SUBMITTER
         locale:
           $ref: "#/components/schemas/UserLocale"
+        earlierAccess:
+          $ref: "#/components/schemas/EarlierAccessChoice"
       required:
         - email
         - role
@@ -4229,6 +4240,8 @@ components:
           format: email
         locale:
           $ref: "#/components/schemas/UserLocale"
+        earlierAccess:
+          $ref: "#/components/schemas/EarlierAccessChoice"
       required:
         - email
     EndOwnerInviteResult:
@@ -54415,6 +54428,8 @@ components:
               enum:
                 - ADMIN
                 - MEMBER
+            earlierAccess:
+              $ref: "#/components/schemas/EarlierAccessChoice"
           required:
             - kind
             - email
@@ -64149,7 +64164,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "CONFLICT: details.reason ALREADY_INVITED, ACCOUNTANT_LIMIT or PERSONAL_PROFILE (MUT-2449)"
+          description: "CONFLICT: details.reason EARLIER_ACCESS { role, from, until } (earlierAccess ASK), ALREADY_INVITED, ACCOUNTANT_LIMIT or PERSONAL_PROFILE (MUT-2449)"
           content:
             application/json:
               schema:
@@ -64558,7 +64573,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT"
+          description: "CONFLICT reason EARLIER_ACCESS { role, from, until } (earlierAccess ASK); PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT"
           content:
             application/json:
               schema:
@@ -64977,7 +64992,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "CONFLICT: details.reason OWNER_LIMIT, ALREADY_OWNER, ALREADY_INVITED, ROLE_CHANGE_NOT_SUPPORTED, USER_DISABLED, PERSONAL_PROFILE, NOT_BUSINESS or NOT_CO_OWNABLE"
+          description: "CONFLICT: details.reason EARLIER_ACCESS { role, from, until } (earlierAccess ASK), OWNER_LIMIT, ALREADY_OWNER, ALREADY_INVITED, ROLE_CHANGE_NOT_SUPPORTED, USER_DISABLED, PERSONAL_PROFILE, NOT_BUSINESS or NOT_CO_OWNABLE"
           content:
             application/json:
               schema:

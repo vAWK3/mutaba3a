@@ -152,6 +152,11 @@ export class MemoryReceiptEmailSenders implements ReceiptEmailSenderRepository {
     return true;
   };
 
+  /** MUT-2781: a person removed from a profile takes their sending addresses for it with them. */
+  dropMember(organizationId: string, userId: string): void {
+    for (const [id, row] of this.#rows) if (row.userId === userId && row.organizationId === organizationId) this.#rows.delete(id);
+  }
+
   remove: ReceiptEmailSenderRepository['remove'] = async (id) => this.#rows.delete(id);
 
   /** Account purge (MUT-333): what Postgres's ON DELETE CASCADE does for the person and the deleted profiles. */

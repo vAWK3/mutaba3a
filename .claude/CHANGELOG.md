@@ -1,3 +1,9 @@
+## 2027-01-01 - Invited again: the new role only, and the inviter is told (MUT-2781, ADR-834)
+- Why: a person removed and invited again could come back with old things, and the inviter wasn't told they had been there.
+- Changed (server): `earlierAccess` on the staff, co-owner and accountant invites and the team invite change; removal ends open invitations and receipt sender addresses; contract 1.694.0-mut2781. No migration.
+- Changed (website): the invite forms say what the person had and send on the second press.
+- Files: server/src/invited-again.ts, routes/{firm-members,owner-invites,accountants}.ts, identity/team-{client,access,membership}.ts, src/hosted/components/EarlierAccessNotice.tsx; test server/src/__tests__/routes-invited-again.test.ts.
+
 ## 2027-01-01 - Invoicing setup: the chosen bank account shows as chosen (MUT-2809)
 - Why: while another account was being chosen both radios said checked, so the browser kept the printed one ticked, and pressing it to go back did nothing.
 - Changed (website): exactly one is ticked, the account being chosen, else the printed one. Files: src/hosted/pages/invoicing/BankDetailsSwitch.tsx and its test.

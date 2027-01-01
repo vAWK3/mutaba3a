@@ -48,6 +48,8 @@ export interface MembersOptions {
   role?: Role;
   /** MUT-2618: Malafat names this team: its seats, one not signed in yet, and nothing to change. */
   managed?: boolean;
+  /** MUT-2781: addresses that had access before: an `earlierAccess: ASK` invite answers with what they had, and sends nothing. */
+  former?: Record<string, { role: string; from: string; until: string }>;
 }
 
 export interface Logged {
@@ -144,6 +146,8 @@ export class MembersApi {
     if (key === 'POST /v1/members/invitations') {
       if (this.staff() >= SEATS) return error(409, 'PLAN_LIMIT', { limit: 'members', used: this.staff(), cap: SEATS, nextPlan: null, canUpgrade: false });
       const email = String(body?.email ?? '');
+      const had = this.options.former?.[email];
+      if (had && body?.earlierAccess === 'ASK') return error(409, 'CONFLICT', { reason: 'EARLIER_ACCESS', ...had });
       const expiresAt = new Date(Date.now() + 7 * DAY).toISOString();
       this.rows.push({ name: email, role: (body?.role as Role) ?? 'SUBMITTER', invitationId: `i-${this.nextInvitation++}`, expiresAt });
       return json({ status: 'sent', expiresAt }, 202);

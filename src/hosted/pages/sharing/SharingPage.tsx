@@ -11,6 +11,7 @@ import { Skeleton } from '../../components/QueryView';
 import { Scene } from '../../components/Scene';
 import { useToast } from '../../components/Toast';
 import { omitShellOverlay } from '../../data/filters';
+import { earlierAccessOf, type EarlierAccess } from '../../data/earlierAccess';
 import { accountantsKey, refetchAfterRefusal, useAccountants, useInviteAccountant, useInviteOfferStopped, useShareLinks } from '../../data/sharingQueries';
 import { useMe, useWritableFor } from '../../session/me';
 import { profileSheetPath } from '../../shell/youRoutes';
@@ -52,6 +53,7 @@ function SharingBody({ profile, search, embedded }: { profile: HostedProfile; se
   const noneYet = accountants.data !== undefined && !accountants.data.items.some((grant) => grant.status === 'active' || grant.status === 'pending');
   const [flashId, setFlashId] = useState<string | null>(null);
   const [reinviting, setReinviting] = useState<string | null>(null);
+  const [before, setBefore] = useState<{ email: string; earlier: EarlierAccess } | null>(null);
 
   /** Opening pushes (Back closes); closing replaces (Back never reopens). The shell's own keys stay as they are (review g). */
   const setDrawer = (next: SharingSearch) =>
@@ -71,16 +73,29 @@ function SharingBody({ profile, search, embedded }: { profile: HostedProfile; se
     showToast(t('hosted.sharing.invite.sent', { email: isolate(grant.email) }), { tone: 'info' });
   };
 
+  /** The Invite buttons: an empty form, without the last "Invite again" notice. */
+  const openInvite = () => {
+    setBefore(null);
+    setDrawer({ invite: true });
+  };
+
   /** Invite again (no confirm, D7): the same address, a fresh invite; refusals refetch as the drawer's do (review b). */
   const inviteAgain = async (grant: AccountantGrant) => {
     if (reinviting) return;
     setReinviting(grant.id);
     try {
-      const fresh = await reinvite.mutateAsync({ email: grant.email, locale: language });
+      const fresh = await reinvite.mutateAsync({ email: grant.email, locale: language, earlierAccess: 'ASK' });
       void trackPortal('accountant_invited', {});
       setFlashId(fresh.id);
       showToast(t('hosted.sharing.invite.sent', { email: isolate(fresh.email) }), { tone: 'info' });
     } catch (error) {
+      // MUT-2781: they had access before, so the invite drawer says so before anything is sent.
+      const earlier = earlierAccessOf(error);
+      if (earlier) {
+        setBefore({ email: grant.email, earlier });
+        setDrawer({ invite: true });
+        return;
+      }
       const mapped = inviteErrorOf(error, grant.email, accountants.data?.limit);
       if (mapped.refetch) refetchAfterRefusal(queryClient, accountantsKey(profile.id));
       const line = mapped.banner ?? { key: mapped.field ?? 'hosted.sharing.invite.errors.unreachable' };
@@ -113,7 +128,7 @@ function SharingBody({ profile, search, embedded }: { profile: HostedProfile; se
       {offerStopped && noneYet && (
         <p className="hp-sharing-have-one" data-testid="have-accountant-row">
           <span>{t('hosted.sharing.haveOne')}</span>
-          <button type="button" className="hp-link-button press" onClick={() => setDrawer({ invite: true })}>
+          <button type="button" className="hp-link-button press" onClick={openInvite}>
             {t('hosted.tips.inviteAccountant.invite')}
           </button>
         </p>
@@ -122,7 +137,7 @@ function SharingBody({ profile, search, embedded }: { profile: HostedProfile; se
       {deciding ? (
         <Skeleton />
       ) : empty ? (
-        <SharingEmpty linksOn={!linksOff} onInvite={() => setDrawer({ invite: true })} onNewLink={() => setDrawer({ newLink: true })} />
+        <SharingEmpty linksOn={!linksOff} onInvite={openInvite} onNewLink={() => setDrawer({ newLink: true })} />
       ) : (
         <div className={`hp-sharing-columns${linksOff ? ' hp-sharing-columns--one' : ''}`}>
           <AccountantsColumn
@@ -131,7 +146,7 @@ function SharingBody({ profile, search, embedded }: { profile: HostedProfile; se
             flashId={flashId}
             writable={writable}
             reinviting={reinviting}
-            onInvite={() => setDrawer({ invite: true })}
+            onInvite={openInvite}
             onInviteAgain={(grant) => void inviteAgain(grant)}
           />
           {!linksOff && <LinksColumn profile={profile} query={links} onCreate={() => setDrawer({ newLink: true })} />}
@@ -141,7 +156,7 @@ function SharingBody({ profile, search, embedded }: { profile: HostedProfile; se
       {/* MUT-314 (Basel 13244): the owner's own "Download a period", at the bottom of the page; hidden while the server has it off */}
       <DownloadPeriodRow profile={profile} />
 
-      {search.invite && <InviteAccountantDrawer profile={profile} listLimit={accountants.data?.limit} onClose={() => setDrawer({})} onInvited={invited} />}
+      {search.invite && <InviteAccountantDrawer profile={profile} listLimit={accountants.data?.limit} before={before ?? undefined} onClose={() => { setBefore(null); setDrawer({}); }} onInvited={(grant) => { setBefore(null); invited(grant); }} />}
       {search.newLink && !search.invite && !linksOff && <NewShareLinkDrawer profile={profile} listLimit={linkLimit} onClose={() => setDrawer({})} />}
     </div>
   );

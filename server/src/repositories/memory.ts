@@ -477,7 +477,7 @@ import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMone
 import { allocationStateOf } from '../payments/allocation-state.js';
 import { isBusinessProfile, issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail, currenciesWrite } from '../personal-profile.js';
 import { OWNERS_CEILING, grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
-import { firmAuditRow, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal } from '../firm.js';
+import { firmAuditRow, invitationAudit, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal } from '../firm.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import { memberSyncRoleChangeAudit, membershipRoleOf, SYSTEM_ACTOR } from '../malafat-members.js';
 import { resolveClaim } from './idempotency-claim.js';
@@ -1616,6 +1616,12 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((g) => g.organizationId === organizationId && (g.status === 'PENDING' || g.status === 'ACTIVE'))
         .sort(compareByCreatedAtThenId)
         .map((g) => ({ ...g })),
+    lastEnded: async (organizationId, inviteEmail) => {
+      const ended = [...this.accountantGrantMap.values()]
+        .filter((g) => g.organizationId === organizationId && g.inviteEmail === inviteEmail && g.acceptedAt !== null && (g.status === 'REVOKED' || g.status === 'LEFT'))
+        .sort((a, b) => (b.revokedAt?.getTime() ?? 0) - (a.revokedAt?.getTime() ?? 0))[0];
+      return ended ? { ...ended } : null;
+    },
     listLeft: async (organizationId, since) =>
       [...this.accountantGrantMap.values()]
         .filter((g) => g.organizationId === organizationId && (g.status === 'LEFT' || g.status === 'DECLINED') && g.revokedAt !== null && g.revokedAt >= since)
@@ -5332,6 +5338,22 @@ export class MemoryLedgerStore implements LedgerStore {
     },
   };
 
+  /**
+   * MUT-2781 (ADR-834): what would come back by itself if the person removed were invited again: invitations still open to
+   * their address, and the addresses they sent this profile's receipts from (paused on removal, resumed on return).
+   */
+  private dropPersonalLeftovers(organizationId: string, userId: string, at: Date): FirmInvitationRecord[] {
+    this.receiptEmailSenders.dropMember(organizationId, userId);
+    const email = this.people.get(userId)?.email;
+    if (!email) return [];
+    for (const invite of this.ownerInvitesOn(organizationId)) {
+      if (invite.inviteEmail === email && invite.status === 'PENDING' && invite.kind === 'CO_OWNER') Object.assign(invite, { status: 'CANCELLED', endedAt: at });
+    }
+    const pending = [...this.firmInvitationMap.values()].filter((i) => i.organizationId === organizationId && i.email === email && i.status === 'PENDING');
+    for (const invitation of pending) Object.assign(invitation, { status: 'REVOKED', decidedAt: at });
+    return pending.map((i) => ({ ...i }));
+  }
+
   readonly memberships: MembershipRepository = {
     grant: async (userId, organizationId, at) => {
       if (!this.people.has(userId)) throw new ForeignKeyViolation('memberships.userId');
@@ -5347,6 +5369,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const removed = this.members.delete(membershipKey(userId, organizationId));
       // MUT-1549: a member who leaves an office hands its clients back to the owners.
       if (removed) void this.clientRecords.dropMember(organizationId, userId);
+      if (removed) this.dropPersonalLeftovers(organizationId, userId, new Date());
       return removed;
     },
     grantOwner: async (userId, organizationId, at, maxOwners, audit) => {
@@ -5382,6 +5405,7 @@ export class MemoryLedgerStore implements LedgerStore {
       this.members.delete(membershipKey(input.userId, input.organizationId));
       void this.clientRecords.dropMember(input.organizationId, input.userId);
       await this.audit.append(ownerRemovedAudit(input, decision.reason));
+      for (const invitation of this.dropPersonalLeftovers(input.organizationId, input.userId, input.at)) await this.audit.append(invitationAudit(invitation, 'invitation.revoked', input.actorId, input.requestId));
       // MUT-834 (A4): removing the receiver, or the receiver leaving, ends a pending handover to them.
       const handover = this.ownerInvitesOn(input.organizationId).find((i) => i.kind === 'HANDOVER' && i.status === 'PENDING' && i.targetUserId === input.userId);
       if (handover) {
@@ -5434,6 +5458,8 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       void this.clientRecords.dropMember(input.organizationId, input.userId);
       this.events.push({ id: randomUUID(), createdAt: input.at, ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role: existing!.role } });
+      const revoked = this.dropPersonalLeftovers(input.organizationId, input.userId, input.at);
+      if (input.audit.actorId) this.pushEvents(revoked.map((i) => invitationAudit(i, 'invitation.revoked', input.audit.actorId!, input.audit.requestId ?? null)), input.at);
       return { kind: 'removed', role: existing!.role };
     },
     listOwnersOf: async (organizationIds) => {

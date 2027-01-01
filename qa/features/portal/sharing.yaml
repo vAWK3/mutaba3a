@@ -166,3 +166,18 @@ features:
       - From a browser in Los Angeles, open Sharing on a profile in Asia/Jerusalem that has a pending invite sent at 23:30 UTC on 20 November and ending 4 December
     expect:
       - The row reads "Sent Nov 20" and "ends Dec 4", the days where the viewer is, and never Nov 21 or Dec 5
+  - id: invite-again
+    title: Inviting a former accountant says what they had; sending again invites them (MUT-2781)
+    tier: secondary
+    tickets: [MUT-2781]
+    paths:
+      - src/hosted/components/EarlierAccessNotice.tsx
+      - src/hosted/data/earlierAccess.ts
+      - src/hosted/pages/sharing/InviteAccountantDrawer.tsx
+      - src/hosted/pages/sharing/SharingPage.tsx
+    steps:
+      - As the owner, invite an address that was the accountant before
+      - Send again
+    expect:
+      - The drawer reads "Here before as Accountant" with the dates
+      - The second press sends the invitation

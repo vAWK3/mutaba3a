@@ -232,7 +232,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
         201: { description: 'Invited (pending)', content: { 'application/json': { schema: AccountantGrantSchema } } },
         403: errorResponse('READ_ONLY_PROFILE, details.reason NOT_OWNER: a profile you belong to but don’t own'),
         404: errorResponse('No such profile for you, or accountant access is off on this server or for your account (the operator’s accountant_access feature, MUT-577)'),
-        409: errorResponse('CONFLICT: details.reason ALREADY_INVITED, ACCOUNTANT_LIMIT or PERSONAL_PROFILE (MUT-2449)'),
+        409: errorResponse('CONFLICT: details.reason EARLIER_ACCESS { role, from, until } (earlierAccess ASK), ALREADY_INVITED, ACCOUNTANT_LIMIT or PERSONAL_PROFILE (MUT-2449)'),
         422: errorResponse('VALIDATION_FAILED: not an address, or details.reason SELF_INVITE, or INVITE_ADDRESS_REFUSED (a disposable or relay address)'),
         429: errorResponse('RATE_LIMITED: too many invites this hour'),
       },
@@ -246,7 +246,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       const organization = await ownedBy(user, profileId);
       assertNotYou(c.get('personalYou'), organization);
       const now = c.get('now')();
-      const grant = await inviteAccountant(c, { store, settings, inviteLimiter, maxPerProfile, mailer, logger }, { owner: user, organization, email: body.email, locale: body.locale, canWrite: body.canWrite, now });
+      const grant = await inviteAccountant(c, { store, settings, inviteLimiter, maxPerProfile, mailer, logger }, { owner: user, organization, email: body.email, locale: body.locale, canWrite: body.canWrite, earlierAccess: body.earlierAccess, now });
       return c.json(await grantView(grant, now, false, c.get('accountantWrite')), 201);
     },
   );

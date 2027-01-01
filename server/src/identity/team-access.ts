@@ -18,7 +18,8 @@ import type { TeamMembershipChecker } from './team-membership.js';
  */
 export type AccessVerdict = 'allowed' | 'removed' | 'unavailable';
 export interface TeamAccessGate {
-  verdict(userId: string, organizationId: string): Promise<AccessVerdict>;
+  /** `memberSince`: when MTB3A's membership was made, asked only when the team says the person joined again (MUT-2781). */
+  verdict(userId: string, organizationId: string, memberSince?: () => Promise<Date | null>): Promise<AccessVerdict>;
 }
 
 /** How long this process keeps the list of TEAM businesses. */
@@ -45,7 +46,7 @@ export function createTeamAccessGate(options: {
   };
 
   return {
-    async verdict(userId, organizationId) {
+    async verdict(userId, organizationId, memberSince) {
       if (!(await teamSourced()).has(organizationId)) return 'allowed';
       const link = await identities.findByUser(userId);
       let check = await checker.check(organizationId, link?.uid ?? userId);
@@ -53,7 +54,13 @@ export function createTeamAccessGate(options: {
       if (check.verdict === 'UNAVAILABLE') return 'unavailable';
       // Handed back to MTB3A since the job last looked: MTB3A's own membership decides.
       if (check.source === 'MIRROR') return 'allowed';
-      return check.verdict === 'ACTIVE' ? 'allowed' : 'removed';
+      if (check.verdict !== 'ACTIVE') return 'removed';
+      // MUT-2781 (ADR-834): a role MTB3A held from before the person was removed and added again doesn't come back.
+      if (check.rejoinedAt && memberSince) {
+        const since = await memberSince();
+        if (since && since.getTime() < Date.parse(check.rejoinedAt)) return 'removed';
+      }
+      return 'allowed';
     },
   };
 }
@@ -77,7 +84,7 @@ export function withTeamAccess(store: LedgerStore, gate: TeamAccessGate): Ledger
     const known = asked.get(c) ?? new Map<string, Promise<AccessVerdict>>();
     asked.set(c, known);
     const key = `${userId}:${organizationId}`;
-    const verdict = known.get(key) ?? gate.verdict(userId, organizationId);
+    const verdict = known.get(key) ?? gate.verdict(userId, organizationId, async () => (await store.memberships.find(userId, organizationId))?.createdAt ?? null);
     known.set(key, verdict);
     return verdict;
   };

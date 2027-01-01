@@ -5830,6 +5830,8 @@ export interface AccountantGrantRepository {
    * MUT-2001: and invites the accountant declined on their desk (DECLINED), the same 30-day line.
    */
   listLeft(organizationId: string, since: Date): Promise<AccountantGrantRecord[]>;
+  /** MUT-2781: the accepted grant this address held here and lost (REVOKED or LEFT), the latest; null when none. */
+  lastEnded(organizationId: string, inviteEmail: string): Promise<AccountantGrantRecord | null>;
   findByDigest(tokenDigest: string): Promise<AccountantGrantRecord | null>;
   /** The accountant's ACTIVE grant on the profile, if any. selectProfile's one read after a membership miss. */
   findActive(accountantUserId: string, organizationId: string): Promise<AccountantGrantRecord | null>;

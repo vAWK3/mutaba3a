@@ -4453,7 +4453,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT: details.reason ALREADY_INVITED, ACCOUNTANT_LIMIT or PERSONAL_PROFILE (MUT-2449) */
+                /** @description CONFLICT: details.reason EARLIER_ACCESS { role, from, until } (earlierAccess ASK), ALREADY_INVITED, ACCOUNTANT_LIMIT or PERSONAL_PROFILE (MUT-2449) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5055,7 +5055,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT */
+                /** @description CONFLICT reason EARLIER_ACCESS { role, from, until } (earlierAccess ASK); PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5732,7 +5732,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT: details.reason OWNER_LIMIT, ALREADY_OWNER, ALREADY_INVITED, ROLE_CHANGE_NOT_SUPPORTED, USER_DISABLED, PERSONAL_PROFILE, NOT_BUSINESS or NOT_CO_OWNABLE */
+                /** @description CONFLICT: details.reason EARLIER_ACCESS { role, from, until } (earlierAccess ASK), OWNER_LIMIT, ALREADY_OWNER, ALREADY_INVITED, ROLE_CHANGE_NOT_SUPPORTED, USER_DISABLED, PERSONAL_PROFILE, NOT_BUSINESS or NOT_CO_OWNABLE */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -99116,7 +99116,13 @@ export interface components {
             email: string;
             locale?: components["schemas"]["UserLocale"];
             canWrite?: boolean;
+            earlierAccess?: components["schemas"]["EarlierAccessChoice"];
         };
+        /**
+         * @description MUT-2781, for someone who had access to this business before. ASK: send nothing and answer 409 CONFLICT, details.reason EARLIER_ACCESS { role, from, until }. Left out: NEW_ONLY. The earlier role never comes back.
+         * @enum {string}
+         */
+        EarlierAccessChoice: "ASK" | "KEEP" | "NEW_ONLY";
         AccountantGrantList: {
             items: components["schemas"]["AccountantGrant"][];
             /** @description The most pending and active accountants one profile may have (409 ACCOUNTANT_LIMIT past it) */
@@ -99293,6 +99299,7 @@ export interface components {
             /** @enum {string} */
             role: "OWNER" | "BOOKKEEPER" | "SUBMITTER";
             locale?: components["schemas"]["UserLocale"];
+            earlierAccess?: components["schemas"]["EarlierAccessChoice"];
         };
         MemberRole: {
             /** Format: uuid */
@@ -99354,6 +99361,7 @@ export interface components {
             /** Format: email */
             email: string;
             locale?: components["schemas"]["UserLocale"];
+            earlierAccess?: components["schemas"]["EarlierAccessChoice"];
         };
         EndOwnerInviteResult: {
             /** @enum {string} */
@@ -119355,6 +119363,7 @@ export interface components {
             email: string;
             /** @enum {string} */
             role: "ADMIN" | "MEMBER";
+            earlierAccess?: components["schemas"]["EarlierAccessChoice"];
         } | {
             /** @enum {string} */
             kind: "role";

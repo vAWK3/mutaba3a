@@ -476,7 +476,7 @@ test('The main owner invites a partner in Owners; the pending row follows, with 
     await expect(page.getByTestId('toast-live')).toHaveText('Invitation sent to reem@studio.ps');
     const sent = api.calls('POST', new RegExp(`^/v1/profiles/${OFFICE_A}/owner-invites$`));
     expect(sent).toHaveLength(1);
-    expect(sent[0]?.body).toEqual({ email: 'reem@studio.ps' });
+    expect(sent[0]?.body).toEqual({ email: 'reem@studio.ps', earlierAccess: 'ASK' });
     expect(sent[0]?.headers['idempotency-key']).toBeTruthy();
     await expect(owners.getByRole('listitem').filter({ hasText: 'reem@studio.ps' })).toContainText(/Pending · ends/);
     await expect(owners.getByText(/\d+ of \d+/)).toHaveCount(0);
@@ -487,6 +487,30 @@ test('The main owner invites a partner in Owners; the pending row follows, with 
     await owners.getByRole('group', { name: 'Cancel the invitation to reem@studio.ps?' }).getByRole('button', { name: 'Keep' }).click();
     await expect(owners.getByText('reem@studio.ps')).toBeVisible();
     await expect(owners.getByRole('button', { name: 'Invite a partner' })).toBeVisible();
+  });
+});
+
+// MUT-2781 (ADR-834): a former co-owner is announced in the same form; sending again gives the new role only.
+test('Inviting a former co-owner says what they had, and sends on the second press', { tag: '@portal.profiles.co-owner-invite-again' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [{ ...sharedWithLina, ownerInvites: [], ownerLimit: 50 }, personal], former: { 'reem@studio.ps': { role: 'OWNER', from: '2026-03-02T09:00:00.000Z', until: '2026-09-14T09:00:00.000Z' } } });
+  const owners = ownersOf(page);
+  const posts = () => api.calls('POST', new RegExp(`^/v1/profiles/${OFFICE_A}/owner-invites$`));
+
+  await step('Invite the former partner: the form says what they had, and nothing is sent', async () => {
+    await api.open(page, ownersPath(OFFICE_B, OFFICE_A));
+    await owners.getByRole('button', { name: 'Invite a partner' }).click();
+    await owners.getByLabel("Partner's email").fill('reem@studio.ps');
+    await owners.getByRole('button', { name: 'Send invitation' }).click();
+    const notice = owners.getByTestId('earlier-access');
+    await expect(notice).toContainText('Here before as Owner: ');
+    await expect(notice).toContainText('This role sees the whole business, earlier records included.');
+    await expect(owners.getByRole('listitem').filter({ hasText: 'reem@studio.ps' })).toHaveCount(0);
+  });
+
+  await step('Send again: the invitation goes, for the new role only', async () => {
+    await owners.getByRole('button', { name: 'Send invitation' }).click();
+    await expect(page.getByTestId('toast-live')).toHaveText('Invitation sent to reem@studio.ps');
+    expect(posts().map((c) => c.body)).toEqual([{ email: 'reem@studio.ps', earlierAccess: 'ASK' }, { email: 'reem@studio.ps', earlierAccess: 'NEW_ONLY' }]);
   });
 });
 

@@ -293,6 +293,27 @@ export function describeLedgerStoreFirmInvitationsContract(name: string, makeSto
         expect(await remove(store, org.id, lina.id, rana.id)).toEqual({ kind: 'not_found' });
       });
 
+      it('MUT-2781: ends the person’s open invitations and receipts addresses with the membership', async () => {
+        const store = await makeStore();
+        const { org, rana } = await firm(store);
+        const { user: lina } = await store.users.create(userInput());
+        const first = await invite(store, org.id, rana.id, { email: lina.email });
+        if (first.kind !== 'created') throw new Error(first.kind);
+        await decide(store, first.invitation.id, lina.id, 'accept');
+        // An operator's grant can leave an invitation open to someone who is already a member.
+        await store.memberships.revoke(lina.id, org.id);
+        const open = await invite(store, org.id, rana.id, { email: lina.email, role: 'SUBMITTER', tokenDigest: D.b });
+        if (open.kind !== 'created') throw new Error(open.kind);
+        await store.memberships.grant(lina.id, org.id, at(6));
+        await store.receiptEmailSenders.add({ userId: lina.id, organizationId: org.id, email: lina.email, emailKey: lina.email, tokenDigest: digest(), tokenExpiresAt: at(60), at: at(7), max: 5, locale: 'en', verified: false, isAccountEmail: false });
+        expect(await store.receiptEmailSenders.listForUser(lina.id)).toHaveLength(1);
+
+        expect((await remove(store, org.id, lina.id, rana.id)).kind).toBe('removed');
+        expect(await store.firmInvitations.findById(open.invitation.id)).toMatchObject({ status: 'REVOKED' });
+        expect(await store.receiptEmailSenders.listForUser(lina.id)).toEqual([]);
+        expect((await audits(store, org.id, 'invitation.revoked')).map((e) => e.actorId)).toEqual([rana.id]);
+      });
+
       it('never removes the last OWNER or an owned profile’s creator, and refuses where team features are off', async () => {
         const store = await makeStore();
         const { org, rana } = await firm(store);

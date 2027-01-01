@@ -1162,6 +1162,8 @@ export const STORE_ACCESS: StoreAccess = {
     invite: 'sessionOnly',
     listByOrganization: 'sessionOnly',
     listLeft: 'sessionOnly',
+    // MUT-2781: asked by the invite routes, after they have checked the owner.
+    lastEnded: 'sessionOnly',
     findByDigest: 'sessionOnly',
     findActive: 'sessionOnly',
     listActiveByAccountant: 'sessionOnly',

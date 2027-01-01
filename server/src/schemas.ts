@@ -2993,6 +2993,11 @@ export const AccountantGrantListSchema = z
   .object({ items: z.array(AccountantGrantSchema), limit: z.number().int().openapi({ description: 'The most pending and active accountants one profile may have (409 ACCOUNTANT_LIMIT past it)' }) })
   .openapi('AccountantGrantList');
 
+export const EarlierAccessSchema = z.enum(['ASK', 'KEEP', 'NEW_ONLY']).openapi('EarlierAccessChoice', {
+  description: 'MUT-2781, for someone who had access to this business before. ASK: send nothing and answer 409 CONFLICT, details.reason EARLIER_ACCESS { role, from, until }. Left out: NEW_ONLY. The earlier role never comes back.',
+});
+export type EarlierAccessChoice = z.infer<typeof EarlierAccessSchema>;
+
 export const InviteAccountantRequestSchema = z
   .object({
     email: z.string().trim().max(254).email(),
@@ -3000,6 +3005,7 @@ export const InviteAccountantRequestSchema = z
     locale: UserLocaleSchema.optional(),
     /** MUT-1725 (ADR-512 d5): whether the accountant may record and amend; on when omitted. Kept while ACCOUNTANT_WRITE is off; it takes effect when it is on. Additive since 1.388.0-mut1725. */
     canWrite: z.boolean().optional(),
+    earlierAccess: EarlierAccessSchema.optional(),
   })
   .openapi('InviteAccountantRequest');
 
@@ -3268,6 +3274,7 @@ export const InviteOwnerRequestSchema = z
     email: z.string().trim().max(254).email(),
     /** The invite mail's language (and the account's, if the partner signs up from it). The inviter's when omitted. */
     locale: UserLocaleSchema.optional(),
+    earlierAccess: EarlierAccessSchema.optional(),
   })
   .openapi('InviteOwnerRequest');
 

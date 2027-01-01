@@ -187,7 +187,7 @@ test("invite an accountant by email, in the portal's language, with every refusa
     await expect(drawer).toHaveCount(0);
     await expect(page.getByText(`Invite sent to ${iso('maya@ledger.co')}`)).toBeVisible();
     await expect(row(page, 'maya@ledger.co')).toContainText('Pending');
-    expect(api.last('POST', /\/accountants$/)?.body).toEqual({ email: 'maya@ledger.co', locale: 'en' });
+    expect(api.last('POST', /\/accountants$/)?.body).toEqual({ email: 'maya@ledger.co', locale: 'en', earlierAccess: 'ASK' });
     await expect.poll(() => analytics.events().some((e) => e.event === 'accountant_invited'), { timeout: 15_000 }).toBe(true);
     const event = analytics.events().find((e) => e.event === 'accountant_invited')!;
     expect(JSON.stringify(event)).not.toMatch(/maya|ledger|Studio|22222222/);
@@ -222,7 +222,7 @@ test('stop an accountant, cancel an invite, or invite an expired one again', { t
   await step('Press Invite again on h.audit@firm.com', async () => {
     await row(page, 'h.audit@firm.com').getByRole('button', { name: 'Invite h.audit@firm.com again' }).click();
     await expect(row(page, 'h.audit@firm.com')).toContainText('Pending');
-    expect(api.last('POST', /\/accountants$/)?.body).toEqual({ email: 'h.audit@firm.com', locale: 'en' });
+    expect(api.last('POST', /\/accountants$/)?.body).toEqual({ email: 'h.audit@firm.com', locale: 'en', earlierAccess: 'ASK' });
   });
 });
 
@@ -428,5 +428,29 @@ test.describe('on the viewer’s own day', () => {
       await expect(maya).not.toContainText('Nov 21');
       await expect(maya).not.toContainText('Dec 5');
     });
+  });
+});
+
+// MUT-2781 (ADR-834): an accountant who had access before is announced in the same drawer.
+test('Inviting a former accountant says what they had, and sends on the second press', { tag: '@portal.sharing.invite-again' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), studio()], accountants: { [OFFICE_B]: [] }, former: { 'sami@khoury-cpa.com': { role: 'ACCOUNTANT', from: '2026-03-02T09:00:00.000Z', until: '2026-09-14T09:00:00.000Z' } } });
+  const drawer = page.getByRole('dialog');
+  const posts = () => api.calls('POST', new RegExp(`^/v1/profiles/${OFFICE_B}/accountants$`));
+
+  await step('Invite the former accountant: the drawer says what they had, and nothing is sent', async () => {
+    await openSharing(page, api);
+    await page.getByRole('button', { name: /^Invite/ }).first().click();
+    await drawer.getByRole('textbox').fill('sami@khoury-cpa.com');
+    await drawer.getByRole('button', { name: 'Send invite' }).click();
+    const notice = drawer.getByTestId('earlier-access');
+    await expect(notice).toContainText('Here before as Accountant: ');
+    await expect(notice).toContainText('This role sees the whole business, earlier records included.');
+  });
+
+  await step('Send again: the invitation goes', async () => {
+    await drawer.getByRole('button', { name: 'Send invite' }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(row(page, 'sami@khoury-cpa.com')).toBeVisible();
+    expect(posts().map((c) => c.body)).toMatchObject([{ earlierAccess: 'ASK' }, { earlierAccess: 'NEW_ONLY' }]);
   });
 });

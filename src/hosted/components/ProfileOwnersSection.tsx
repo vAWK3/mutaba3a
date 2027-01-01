@@ -8,6 +8,8 @@ import type { HostedProfile, Me, OwnerInvite, ProfileOwner } from '../api/client
 import { trackPortal } from '../analytics/portalAnalytics';
 import { ownerActions, ownerLabel, ownersSectionVisible } from '../data/profileRules';
 import { handoverOfferFor, inviteDay, inviteRefusal, ownersView, takeOverRefusal, type TakeOverRefusal } from '../data/ownerInvites';
+import { EarlierAccessNotice } from './EarlierAccessNotice';
+import { earlierAccessOf, type EarlierAccess } from '../data/earlierAccess';
 import { useAnswerHandover, useCancelHandover, useEndOwnerInvite, useInviteOwner, useRemoveProfileOwner, useRequestHandover, withOwnerRemoved } from '../data/profileQueries';
 import { ME_KEY, useMe } from '../session/me';
 import { useSupportDrawers } from '../support/useSupportDrawers';
@@ -80,6 +82,8 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
   const [inviting, setInviting] = useState(false);
   const [email, setEmail] = useState('');
   const [inviteError, setInviteError] = useState<string | null>(null);
+  // MUT-2781: set by the server's answer to the first send; the next send confirms it.
+  const [earlier, setEarlier] = useState<EarlierAccess | null>(null);
   const [takeOverError, setTakeOverError] = useState<TakeOverRefusal | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const triggers = useRef(new Map<string, HTMLButtonElement | null>());
@@ -178,6 +182,7 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
     setBanner(null);
     setInviteError(null);
     setEmail(prefill);
+    setEarlier(null);
     setInviting(true);
   };
 
@@ -196,13 +201,18 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
     }
     if (invite.isPending) return;
     try {
-      await invite.mutateAsync(address);
+      await invite.mutateAsync({ email: address, earlierAccess: earlier ? 'NEW_ONLY' : 'ASK' });
       void trackPortal('co_owner_invited', {});
       showToast(t('hosted.profiles.owners.sent', { email: address }), { tone: 'info' });
       setInviting(false);
       setEmail('');
       focusLater('invite');
     } catch (error) {
+      const had = earlierAccessOf(error);
+      if (had) {
+        setEarlier(had);
+        return;
+      }
       const refusal = inviteRefusal(error);
       if (refusal.refetchMe) refreshMe();
       if (refusal.seatsFull) {
@@ -461,6 +471,7 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
               onChange={(event) => {
                 setEmail(event.target.value);
                 setInviteError(null);
+                setEarlier(null);
               }}
             />
             {inviteError && (
@@ -468,6 +479,7 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
                 {t(inviteError, { email: email.trim() })}
               </p>
             )}
+            {earlier && <EarlierAccessNotice earlier={earlier} invitedAs="OWNER" />}
             <div className="hp-empty-actions">
               <Button type="button" variant="secondary" aria-disabled={invite.isPending || undefined} onClick={() => !invite.isPending && closeInvite()}>
                 {t('common.cancel')}
