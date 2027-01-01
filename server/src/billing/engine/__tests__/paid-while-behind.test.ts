@@ -42,7 +42,11 @@ describe('paid while its days wait', () => {
     const { state, org, orgId, may } = await unpaidMay();
     at(state, '2027-05-20').collected(may, true);
     expect(org.pastDue).toMatchObject({ paidOn: '2027-05-20' });
+    // Its bill and its apps both say it is on, and that nothing is left to pay (BAR-354).
+    const seen = () => { const l = at(structuredClone(state), '2027-05-22'), { status, readOnlyFrom, unpaid } = l.subscription(orgId); return { status, readOnlyFrom, unpaid: unpaid?.since, states: l.entitlements(orgId).states ?? [], on: l.entitlements(orgId).items.length > 0 }; };
+    expect(seen()).toEqual({ status: 'active', readOnlyFrom: undefined, unpaid: undefined, states: [], on: true });
     at(state, '2027-05-22').collected(another(state, may), false);
+    expect(seen()).toEqual({ status: 'past_due', readOnlyFrom: '2027-06-05', unpaid: '2027-05-22', states: [], on: true });
     at(state, '2027-05-22').catchUp([orgId]);
     expect(org.pastDue).toEqual({ since: '2027-05-22', readOnlyFrom: '2027-06-05' });
   });

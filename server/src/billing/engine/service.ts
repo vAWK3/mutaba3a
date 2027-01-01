@@ -51,8 +51,8 @@ export class EngineBusy extends Error {
 export class DaysBehind extends EngineBusy {}
 /** A document whose payment, or refusal, could not be written down: its card isn't asked. */
 export class DocumentStuck extends EngineBusy {}
-/** What may go on while a document is stuck because of another business on it. Not who pays: that waits for the document. */
-const BESIDE_STUCK = new Set(['putLine', 'endLine']);
+/** What may go on while a document is stuck because of another business on it. Not who pays: that waits for the document (BAR-354). */
+const BESIDE_STUCK = new Set<string>(['putLine', 'endLine', 'endPlanned', 'givePlan', 'changeGift', 'markTrialUsed', 'putDiscount', 'dropDiscount', 'putSetupFee', 'dropSetupFee', 'setSoldTo', 'documentIssued', 'handover', 'askPayer', 'deny', 'withdraw']);
 
 /** MUT-2748: only a held payment is settled by hand, and only once. */
 export class NotHeld extends Error {

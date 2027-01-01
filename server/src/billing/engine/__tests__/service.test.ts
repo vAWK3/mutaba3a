@@ -172,6 +172,47 @@ describe('BAR-350: one business that can’t pass its days', () => {
     await h.engine.job();
     expect(memory.charges.filter((c) => c.month === '2027-04').every((c) => c.status === 'paid')).toBe(true);
   });
+  it('on a firm’s document, paid while it is off on a day it can’t be charged for: the other client is on, and it is paid for too (BAR-354)', async () => {
+    const { h, uid, accountId, stuck, healthy, memory, bad } = await firm();
+    h.collector.declining.add(`cus_${accountId}`);
+    h.setNow(new Date('2027-04-04T12:00:00Z')); await h.engine.job();
+    // Both are off, so their days pass and nothing is charged. Only coming back on needs the price that isn't there.
+    h.setNow(new Date('2027-04-20T12:00:00Z')); await h.engine.job();
+    bad();
+    h.collector.declining.delete(`cus_${accountId}`);
+    const paid = h.collector.charged.length;
+    await h.engine.saveCard(accountId, CARD);
+    expect(h.collector.charged).toHaveLength(paid + 1);
+    const bill = async (o: string) => (await h.call('GET', `/engine/v1/orgs/${o}/subscription`, { uid })).body as { status: string };
+    for (const o of [healthy, stuck]) {
+      // The stuck one has no bill to show while its line has no price.
+      if (o === healthy) {
+        expect((await bill(o)).status).toBe('active');
+        for (const k of ['readOnlyFrom', 'unpaid']) expect(await bill(o)).not.toHaveProperty(k);
+      }
+      const on = (await h.call('GET', `/engine/v1/orgs/${o}/entitlements`)).body as { items: unknown[]; states?: { state: string }[] };
+      expect(on.items.length).toBeGreaterThan(0);
+      expect(on.states ?? []).toEqual([]);
+    }
+    await h.engine.saveCard(accountId, CARD);
+    expect(h.collector.charged).toHaveLength(paid + 1);
+    memory.amend((state) => { const o = state.orgs[stuck]!; o.lines = o.lines.filter((l) => l.line !== 'malafat.hr_compliance'); });
+    h.setNow(new Date('2027-05-05T12:00:00Z')); await h.engine.job();
+    const months = memory.charges.filter((c) => c.orgId === stuck && c.status === 'paid').map((c) => c.month).sort();
+    expect(months).toEqual(['2027-03', '2027-04', '2027-05']);
+    expect((await bill(stuck)).status).toBe('active');
+  });
+  it('on a firm’s document whose payment could not be written down, only who pays waits: the other client’s other changes go on (BAR-354)', async () => {
+    const { h, uid, accountId, stuck, healthy, memory } = await firm();
+    h.setNow(new Date('2027-04-04T05:00:00Z')); await h.engine.job();
+    memory.amend((state) => { state.orgs[stuck]!.lines.push({ line: 'nope.nope', kind: 'flat', interval: 'month', since: '2027-04-01', endsAt: '2027-12-31' }); });
+    h.setNow(new Date('2027-04-05T05:00:00Z')); await h.engine.job().catch(() => undefined);
+    const org = `/engine/v1/orgs/${healthy}`, party = { legalName: 'Healthy', taxNumber: '514000001', address: { country: 'IL', line1: '1 Road', city: 'Haifa', postalCode: '3100000' } };
+    expect((await h.call('POST', `${org}/gift`, { operator: true, body: { app: 'malafat', plan: 'starter', reason: 'test', by: 'op' } })).status).toBeLessThan(300);
+    expect((await h.call('PUT', `${org}/discount`, { operator: true, body: { percent: 10, until: '2027-06-30' } })).status).toBeLessThan(300);
+    expect((await h.call('PUT', `${org}/sold-to`, { body: { soldTo: party } })).status).toBeLessThan(300);
+    expect((await h.call('PUT', `${org}/payer`, { uid, body: { accountId } })).status).toBe(503);
+  });
   it('a business whose day is behind for a moment only passes it and gets its answer', async () => {
     const { h, orgId, buy } = await paying();
     expect((await buy('k1')).status).toBeLessThan(300);
