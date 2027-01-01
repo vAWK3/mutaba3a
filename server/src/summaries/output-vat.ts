@@ -18,6 +18,7 @@ export interface OutputDocument {
   /** TAX_INVOICE, TAX_INVOICE_RECEIPT, RECEIPT or PAYMENT_REQUEST; a cancelled request is left out by the caller. */
   docType: string;
   documentDate: IsoDate;
+  issuedAt?: Date;
   /** The payments a receipt proves (its payment and later payment lines). */
   paymentIds: readonly string[];
   /**
@@ -39,6 +40,8 @@ export interface PaidMoney {
   minor: bigint;
   /** The day it was put on this Owed, when a credit note had freed it first: its receipt already counted elsewhere. */
   from: IsoDate | null;
+  /** With `from`: when that credit note freed it. */
+  freedAt?: Date;
   /** The day its cheque was returned. */
   bouncedOn: IsoDate | null;
 }
@@ -79,7 +82,7 @@ export function paidMoneyOf(rows: readonly AllocationHistoryRow[], dayOf: (at: D
     const { receivableId, paymentId, createdAt, bouncedOn } = chain[0]!;
     const put = since(paymentId, createdAt);
     const from = put.getTime() > freedAt.get(paymentId)! ? dayOf(put) : null;
-    out.set(receivableId, [...(out.get(receivableId) ?? []), { paymentId, minor, from, bouncedOn }]);
+    out.set(receivableId, [...(out.get(receivableId) ?? []), { paymentId, minor, from, ...(from === null ? {} : { freedAt: new Date(freedAt.get(paymentId)!) }), bouncedOn }]);
   }
   return out;
 }
@@ -107,8 +110,8 @@ function eventsOf({ documents, money, credits = [] }: OutputFacts): VatEvent[] {
       if (d.credited) events.push({ on: d.credited.date, kind: 'CREDITED', minor: 0n, invoices: true, documentId: d.credited.noteId });
     } else if (d.docType === 'RECEIPT' || d.docType === 'TAX_INVOICE_RECEIPT') {
       for (const m of money.filter((x) => d.paymentIds.includes(x.paymentId))) {
-        // Money a credit note freed is no longer the tax invoice/receipt's: that one's VAT was taken off.
-        const invoices = d.docType === 'TAX_INVOICE_RECEIPT' && m.from === null;
+        // Money a credit note freed is no longer the tax invoice/receipt's that it credited: one issued since stands.
+        const invoices = d.docType === 'TAX_INVOICE_RECEIPT' && (!m.freedAt || (!!d.issuedAt && d.issuedAt > m.freedAt));
         const on = m.from !== null && m.from > d.documentDate ? m.from : d.documentDate;
         events.push({ on, kind: 'PAID', minor: m.minor, invoices });
         if (m.bouncedOn !== null) events.push({ on: m.bouncedOn > on ? m.bouncedOn : on, kind: 'BOUNCED', minor: m.minor, invoices });

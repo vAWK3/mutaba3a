@@ -505,7 +505,7 @@ import { allocationHistoryOf, freedByCreditNoteAt } from './allocation-history.j
 import { freeMinor, onInvoiceMark, receiptOf, samePaymentOf, undoneMark, vatMonthsMoved, withCreditNotes } from '../issuing/recorded-money.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, linkedPays, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
 import { billsDeliveryNote, deliveryNoteRefusal, isLiveNoteInvoice, NOTE_INVOICE_TYPES, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
-import { billsRequestShare, hasNoOwnOwed, invoicesEarlierDocument, isPartlyUsed, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, receiptMoneyOf, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
+import { billsRequestShare, hasNoOwnOwed, invoicePostsOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, receiptMoneyOf, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import type { Currency } from '../money.js';
@@ -12299,7 +12299,7 @@ async function lockReceiptInvoiceTx(tx: Tx, input: IssueDocumentInput, receiptId
     input,
   );
   if (refusal) throw new IssueRefused(refusal);
-  return isPartlyUsed(money) ? { restOf: payments.filter((p) => freeMinor(p) > 0n) } : { paymentId: receipt!.paymentId ?? paymentIds[0]! };
+  return invoicePostsOwed(money, await allocationMarksTx(tx, organizationId, paymentIds)) ? { restOf: payments.filter((p) => freeMinor(p) > 0n) } : { paymentId: receipt!.paymentId ?? paymentIds[0]! };
 }
 
 /** The Received a document posted (its payment and its payment lines'), in id order. */
@@ -12311,13 +12311,18 @@ async function documentPaymentIdsTx(tx: Tx, organizationId: string, documentId: 
   return [...new Set([...(doc?.paymentId ? [doc.paymentId] : []), ...lines.map((l) => l.paymentId!)])].sort();
 }
 
-/** MUT-2835: whether this is a tax invoice for the rest of a partly used receipt; an unlocked read, asked again under the locks. */
+/** Every allocation these Received ever had, released ones included: only its request key. */
+const allocationMarksTx = (tx: Tx, organizationId: string, paymentIds: readonly string[]) =>
+  tx.paymentAllocation.findMany({ where: { organizationId, paymentId: { in: [...paymentIds] } }, select: { clientRequestKey: true } });
+
+/** MUT-2835: whether this is a tax invoice for the free money of a used receipt; an unlocked read, asked again under the locks. */
 async function forRestOfReceiptTx(tx: Tx, input: IssueDocumentInput): Promise<boolean> {
   if (!invoicesEarlierDocument(input)) return false;
   const receipt = await tx.issuedDocument.findFirst({ where: { id: input.appliesToDocumentId!, organizationId: input.organizationId, docType: 'RECEIPT' }, select: { id: true } });
   if (!receipt) return false;
   const ids = await documentPaymentIdsTx(tx, input.organizationId, receipt.id);
-  return isPartlyUsed(receiptMoneyOf(await tx.payment.findMany({ where: { id: { in: ids }, organizationId: input.organizationId }, select: { amountMinor: true, allocatedMinor: true } })));
+  const payments = await tx.payment.findMany({ where: { id: { in: ids }, organizationId: input.organizationId }, select: { amountMinor: true, allocatedMinor: true } });
+  return invoicePostsOwed(receiptMoneyOf(payments), await allocationMarksTx(tx, input.organizationId, ids));
 }
 
 /**
@@ -12525,7 +12530,7 @@ async function releasePaidPartTx(tx: Tx, input: IssueDocumentInput, target: Cred
 
 /** `issuing.linkedDocuments`, also read under the locks of `putPaymentOnInvoice`. */
 async function linkedDocumentsOf(db: Tx | PrismaClient, organizationId: string, links: LinkedDocumentsQuery): Promise<LinkedDocumentRow[]> {
-  const select = { id: true, docType: true, number: true, receivableId: true, paymentId: true, shareReceivableId: true, originalId: true, documentDate: true, grossMinor: true } as const;
+  const select = { id: true, docType: true, number: true, receivableId: true, paymentId: true, shareReceivableId: true, originalId: true, documentDate: true, issuedAt: true, grossMinor: true } as const;
   const viaLines = links.paymentIds.length ? (await db.issuedDocumentPaymentLine.findMany({ where: { organizationId, paymentId: { in: [...links.paymentIds] } }, select: { documentId: true } })).map((l) => l.documentId) : [];
   const or = [
     ...(links.receivableIds.length ? [{ receivableId: { in: [...links.receivableIds] } }] : []),

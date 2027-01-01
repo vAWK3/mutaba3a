@@ -153,7 +153,7 @@ async function outputFactsOf(store: LedgerStore, organizationId: string, owed: r
         const credited = unowned.get(d.id)?.credited;
         // MUT-2835 (ADR-830): a receipt's rest counts on the date of the tax invoice issued for it, as a whole receipt's does.
         const restInvoice = d.docType === 'RECEIPT' ? rows.find((i) => i.docType === 'TAX_INVOICE' && i.receivableId === r.id && i.originalId === d.id) : undefined;
-        return row ? [{ docType: d.docType, documentDate: restInvoice && restInvoice.documentDate > row.documentDate ? restInvoice.documentDate : row.documentDate, paymentIds: [...(row.paymentId ? [row.paymentId] : []), ...row.paymentLineIds], billsOwed, ...(credited ? { credited: { invoiceId: d.id, ...credited } } : {}) }] : [];
+        return row ? [{ docType: d.docType, documentDate: restInvoice && restInvoice.documentDate > row.documentDate ? restInvoice.documentDate : row.documentDate, issuedAt: row.issuedAt, paymentIds: [...(row.paymentId ? [row.paymentId] : []), ...row.paymentLineIds], billsOwed, ...(credited ? { credited: { invoiceId: d.id, ...credited } } : {}) }] : [];
       }),
       money: money.get(r.id) ?? [],
       credits: creditsOf.get(r.id) ?? [],

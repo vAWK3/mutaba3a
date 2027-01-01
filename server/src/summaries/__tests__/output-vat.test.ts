@@ -82,8 +82,13 @@ describe('outputVatRowsOf, later changes', () => {
 
   it('money freed from a credited tax invoice/receipt counts on another Owed as a receipt\'s: a return takes it off', () => {
     const paid = doc({ docType: 'TAX_INVOICE_RECEIPT', billsOwed: false, documentDate: '2026-10-12', paymentIds: ['p1'] });
-    expect(events([paid], money({ from: '2026-11-02', bouncedOn: '2026-11-06' }))).toEqual([['2026-11-02', 9000n], ['2026-11-06', -9000n]]);
+    expect(events([paid], money({ from: '2026-11-02', freedAt: new Date('2026-11-01T10:00:00Z'), bouncedOn: '2026-11-06' }))).toEqual([['2026-11-02', 9000n], ['2026-11-06', -9000n]]);
     expect(events([paid], bounced)).toEqual([['2026-10-12', 9000n]]);
+    // One issued after the money was freed is the money's own: its VAT stands until a credit note.
+    const freed = money({ from: '2026-11-02', freedAt: new Date('2026-11-01T10:00:00Z'), bouncedOn: '2026-11-06' });
+    const issued = (at: string) => events([{ ...paid, documentDate: '2026-11-03', issuedAt: new Date(at) }], freed);
+    expect(issued('2026-11-03T10:00:00Z')).toEqual([['2026-11-03', 9000n]]);
+    expect(issued('2026-10-12T10:00:00Z')).toEqual([['2026-11-03', 9000n], ['2026-11-06', -9000n]]);
   });
 
   it('a terms correction moves the money with the day it was first put there', () => {

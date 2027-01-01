@@ -10597,6 +10597,7 @@ export interface LinkedDocumentRow {
   grossMinor: bigint;
   /** MUT-2076: the date the document carries (a tax event's date). */
   documentDate: IsoDate;
+  issuedAt: Date;
 }
 
 export interface IncomeContextRecord {

@@ -14382,9 +14382,10 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 
 **Decision**:
 1. A receipt used in part is offered a tax invoice for exactly what is free: paid, less what is on an entry or given back.
-2. That invoice posts an Owed, and in the same transaction the free money pays it, so each part of the receipt counts through its own Owed. A receipt nothing was used of keeps ADR-642's invoice, which posts nothing.
+2. That invoice posts an Owed, and in the same transaction the free money pays it, so each part of the receipt counts through its own Owed. So does the invoice for all of a receipt whose money was on an entry before and a credit note freed: the ledger holds that money as the client's. A receipt whose money was never on an entry, or only until an Undo, keeps ADR-642's invoice, which posts nothing.
 3. Its VAT counts once, on the invoice's date, as a whole receipt's does. So the receipt's own month may be closed.
 4. A credit note on it works as on any tax invoice. Money it frees is a rest again.
+5. Not covered: a receipt that names an invoice. Its free money is offered no tax invoice.
 
 **Rejected**: an invoice that posts nothing for a part too (the VAT, the ledger and the credit note would each need to know which part of a payment a document stands for); refusing to use a receipt in part (one receipt may cover two invoices).
 
