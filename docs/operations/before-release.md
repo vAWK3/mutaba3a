@@ -1659,5 +1659,6 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
   2. 12.00 with a card that is refused: voided, 0.10 still owed.
   3. 12.00 with a good card: charged 12.10, balance 0.
   4. 12.00 again: charged 12.00.
+  5. Add 5.00 to the balance by hand, then 12.00: held, nothing charged.
 
-  Write down the account's payout currency, the status each finalize returns, and the type and sign of every balance transaction. Any type besides `invoice_too_small`, `applied_to_invoice` and `unapplied_from_invoice` must be added to `CARRIED` in `stripe-collector.ts` first, or step 3 is held.
+  Write down the account's payout currency, the status each finalize returns, and the type, sign, invoice and ending balance of every balance transaction. The engine needs the invoice on `applied_to_invoice` and `unapplied_from_invoice`. Any type besides `invoice_too_small`, `applied_to_invoice` and `unapplied_from_invoice` must be added to `CARRIED` in `stripe-collector.ts` first, or step 3 is held.

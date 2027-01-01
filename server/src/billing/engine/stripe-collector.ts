@@ -87,23 +87,27 @@ export function createStripeCollector(o: StripeCollectorOptions): Collector {
    * invoice asks for. Ours may ask for that much more; for what somebody else put on the balance, it waits.
    */
   const ours = async (bill: Bill, invoice: Stripe.Invoice): Promise<boolean> =>
-    invoice.total === bill.totalMinor && (invoice.starting_balance === 0 || (invoice.starting_balance > 0 && await onlyCarried(bill.customer, invoice.id!)));
+    invoice.total === bill.totalMinor && (invoice.starting_balance === 0 || (invoice.starting_balance > 0 && await onlyCarried(bill.customer, invoice.status === 'draft' ? null : invoice.id!)));
 
-  /** What made the balance `invoiceId` started with: newest first, back to when nothing was owed. */
-  async function onlyCarried(customer: string, invoiceId: string): Promise<boolean> {
-    // An invoice's use of the balance that is being looked at, or was given back, settled nothing.
-    const undone = new Set([invoiceId]);
+  /**
+   * What the customer owed, now or when `usedBy` took it: newest first, back to when nothing was owed. While an invoice that was
+   * voided later held the balance, a zero says nothing.
+   */
+  async function onlyCarried(customer: string, usedBy: string | null): Promise<boolean> {
+    let started = usedBy === null;
+    const givenBack = new Set<string>();
     for (let after: string | undefined; ;) {
       const page = await ask(() => stripe.customers.listBalanceTransactions(customer, { limit: 100, ...(after !== undefined ? { starting_after: after } : {}) }));
       for (const t of page.data) {
         const of = typeof t.invoice === 'string' ? t.invoice : t.invoice?.id;
-        if (t.type === 'unapplied_from_invoice' && of !== undefined) undone.add(of);
-        else if (t.type === 'applied_to_invoice' && of !== undefined && undone.has(of)) continue;
-        else if (t.ending_balance === 0) return true;
-        if (!CARRIED.has(t.type)) return false;
+        if (!started) { started = t.type === 'applied_to_invoice' && of === usedBy; continue; }
+        if (!CARRIED.has(t.type) && !(t.ending_balance === 0 && givenBack.size === 0)) return false;
+        if (t.type === 'unapplied_from_invoice') { if (of === undefined) return false; givenBack.add(of); }
+        else if (t.type === 'applied_to_invoice' && of !== undefined && givenBack.delete(of)) continue;
+        else if (t.ending_balance === 0 && givenBack.size === 0) return true;
       }
       after = page.data.at(-1)?.id;
-      if (!page.has_more || after === undefined) return true;
+      if (!page.has_more || after === undefined) return started;
     }
   }
   const held = (bill: Bill, i: Stripe.Invoice) => new BillHeld(`Stripe's total for ${i.id} is ${i.total} with ${i.amount_due} due and ${i.starting_balance} from before, ours ${bill.totalMinor}`);
@@ -111,7 +115,11 @@ export function createStripeCollector(o: StripeCollectorOptions): Collector {
   async function collect(bill: Bill): Promise<Collected> {
     let invoice = await begun(bill);
     if (invoice?.status === 'paid') return { paid: true, stripeInvoiceId: invoice.id! };
-    if (invoice?.status === 'void') return { paid: false };
+    if (invoice?.status === 'void') {
+      // Refused by the card, or voided by us before it was asked and the answer was lost.
+      if (!(await ours(bill, invoice))) throw held(bill, invoice);
+      return { paid: false };
+    }
     if (!invoice) {
       await ask(() => stripe.customers.update(bill.customer, describe(bill.billTo)));
       invoice = await make(bill);
