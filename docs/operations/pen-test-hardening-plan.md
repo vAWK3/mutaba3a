@@ -12,7 +12,7 @@ Infoguard's proposal (16 December 2026, for Sader Law) is a Gray-Box test of the
 - A Black-Box scan of exposed components.
 - Rules: no DoS, no phishing, no more than 1,000 requests a second. Retests are unlimited; the final report and certificate close it.
 
-The firm window opens 2027-01-11 (see `mtb3a-epic-order`): the report arrives about two weeks later and High/Critical findings must be fixed within 30 business days.
+The firm window of 2027-01-11 no longer holds: the test starts at 10 active paying clients in a month (ADR-804). The report arrives about two weeks later and High/Critical findings must be fixed within 30 business days.
 
 Readiness audit on 2026-12-18 (code read of auth, access control, MCP, uploads, LLM, SSRF, infrastructure, plus live header checks): no critical or high issue and no cross-tenant path. The tickets below close what a tester would still find.
 
