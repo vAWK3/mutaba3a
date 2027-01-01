@@ -4122,7 +4122,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-2510 (epic MUT-2509, contract 2.276.0): a row of the Business page was opened (MUT-2518). Replaces `more_item_opened` for these.",
       "properties": {
-        "row": { "type": "enum", "values": ["books", "people", "reports", "events_projects", "invoicing", "business_details", "import_export"] }
+        "row": { "type": "enum", "values": ["books", "people", "reports", "events_projects", "invoicing", "business_details", "import_export", "accountant", "employees", "branding", "papers", "price_list", "categories"] }
       }
     },
     "books_year_opened": {
