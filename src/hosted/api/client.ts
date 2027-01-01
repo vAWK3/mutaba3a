@@ -558,6 +558,8 @@ export type IncomeCaptureResponse = Schemas['IncomeCaptureResponse'];
 export type NextStep = Schemas['NextStep'];
 export type PaymentMethod = Schemas['PaymentMethod'];
 export type SettleReceivableRequest = Schemas['SettleReceivableRequest'];
+/** The generated type loses the `null` of a nullable reference; null removes what was withheld. */
+export type SetPaymentWithholdingRequest = Omit<Schemas['SetPaymentWithholdingRequest'], 'withholding'> & { withholding: Schemas['WithholdingInput'] | null };
 export type ReversePaymentRequest = Schemas['ReversePaymentRequest'];
 export type CreditRequest = Schemas['CreditRequest'];
 export type CreditResponse = Schemas['CreditResponse'];
@@ -2133,6 +2135,9 @@ export const api = {
   // MUT-453: correcting money a person recorded. Both carry the attempt's Idempotency-Key.
   reversePayment: (profileId: string, paymentId: string, body: ReversePaymentRequest, idempotencyKey: string) =>
     request<Payment>('POST', `/v1/payments/${encodeURIComponent(paymentId)}/reverse`, { profileId, body, idempotencyKey }),
+  /** MUT-2763: what was withheld at source, on a payment already recorded; at the version the drawer loaded. */
+  setPaymentWithholding: (profileId: string, paymentId: string, body: SetPaymentWithholdingRequest, version: string, idempotencyKey: string) =>
+    request<Schemas['CorrectPaymentResponse']>('PUT', `/v1/payments/${encodeURIComponent(paymentId)}/withholding`, { profileId, body, ifMatchVersion: version, idempotencyKey }),
   /** MUT-1662: the unpaid rest of an Owed will not be paid; the date and reason are optional. */
   writeOffReceivable: (profileId: string, receivableId: string, body: Schemas['WriteOffRequest'], idempotencyKey: string) =>
     request<WriteOffResponse>('POST', `/v1/receivables/${encodeURIComponent(receivableId)}/write-off`, { profileId, body, idempotencyKey }),

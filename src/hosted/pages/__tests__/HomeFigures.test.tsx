@@ -98,6 +98,48 @@ describe('This month, the reveal (MUT-2146)', () => {
     expect(spent).toMatch(/currency=ILS/);
   });
 
+  const WITHHELD = 'GET /v1/summaries/withholding';
+  const withheld = (rows: number) => ok({ from: '2026-01-01', to: '2026-12-31', rows: rows ? [{ customerId: 'c', customerName: 'Nour', currency: 'ILS', withheld: '1494.70', settled: '29894.00', payments: 3 }] : [], totals: rows ? [{ currency: 'ILS', withheld: '1494.70', settled: '29894.00' }] : [] });
+  const withTax = (rows: number) => ready({ features: ['business_home', 'issue_first', 'review_inbox', 'withholding_tax'], routes: { [KEY]: () => ok(ACTIVITY), [WITHHELD]: () => withheld(rows) } });
+
+  it('MUT-2763: a line for what was withheld this year, covered until Show, in no cache before it, and it opens the report', async () => {
+    const { user, queryClient } = withTax(1);
+    const block = await screen.findByRole('region', { name: 'This month' });
+    const line = await within(block).findByRole('group', { name: /^Withholding tax · \d{4}$/, hidden: true });
+    expect(within(line).queryByRole('link')).toBeNull();
+    expect(JSON.stringify(queryClient.getQueryCache().getAll().map((q) => q.state.data))).not.toContain('1494.70');
+    await user.click(within(block).getByRole('button', { name: /Show/ }));
+    const link = await within(line).findByRole('link');
+    expect(link.textContent).toMatch(/1,494\.70/);
+    expect(link.getAttribute('href')).toMatch(/\/reports\?period=year#withholding$/);
+  });
+
+  it('MUT-2763: pressed before the year is known to have any, Show still uncovers the line', async () => {
+    let free: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (free = resolve));
+    const { user } = ready({ features: ['business_home', 'issue_first', 'review_inbox', 'withholding_tax'], routes: { [KEY]: () => ok(ACTIVITY), [WITHHELD]: async () => (await gate, withheld(1)) } as never });
+    const block = await screen.findByRole('region', { name: 'This month' });
+    await user.click(within(block).getByRole('button', { name: /Show/ }));
+    free();
+    const line = await within(block).findByRole('group', { name: /^Withholding tax/, hidden: true });
+    expect((await within(line).findByRole('link')).textContent).toMatch(/1,494\.70/);
+  });
+
+  it('MUT-2763: what was withheld can\'t be read: the other figures still show', async () => {
+    const { user } = ready({ features: ['business_home', 'issue_first', 'review_inbox', 'withholding_tax'], routes: { [KEY]: () => ok(ACTIVITY), [WITHHELD]: () => ({ status: 500, body: {} }) } as never });
+    const block = await screen.findByRole('region', { name: 'This month' });
+    await user.click(within(block).getByRole('button', { name: /Show/ }));
+    expect((await within(block).findAllByRole('link')).length).toBeGreaterThan(0);
+    expect(within(block).queryByRole('group', { name: /Withholding tax/, hidden: true })).toBeNull();
+  });
+
+  it('MUT-2763: nothing withheld this year: no line', async () => {
+    const { api } = withTax(0);
+    const block = await screen.findByRole('region', { name: 'This month' });
+    await waitFor(() => expect(api.count(WITHHELD)).toBe(1));
+    expect(within(block).queryByRole('group', { name: /Withholding tax/, hidden: true })).toBeNull();
+  });
+
   it('Hide takes the digits out of the page and out of the cache', async () => {
     const { user, queryClient } = ready();
     const block = await screen.findByRole('region', { name: 'This month' });

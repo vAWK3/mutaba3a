@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useIsMutating } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -62,10 +63,11 @@ import { useOnline } from '../../data/useOnline';
 import { useStatementUpload } from '../../data/useStatementUpload';
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
-import { useProfile, useWriteGate } from '../../session/me';
+import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader } from '../views/shared';
 import { canWriteStatements } from './rules';
+import { ShortInvoice, type HeldPayment } from './ShortInvoice';
 import { StatementRows } from './StatementRows';
 import { statementsPath, useStatementsPlace } from './statementsPlace';
 import './statements.css';
@@ -391,6 +393,18 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
     if (items.length === 0 || !editable) return;
     save.mutate(items, { onError: () => showToast(t('hosted.statements.confirmFailed')) });
   };
+  // MUT-2763: a row's answer that recorded its payment but not the link, or that got no reply. Confirm waits for it: the row would be written as a second income.
+  const [held, setHeld] = useState<Readonly<Record<string, HeldPayment>>>({});
+  const hold = (row: ReviewRow, value: HeldPayment | null) => setHeld((old) => ({ ...Object.fromEntries(Object.entries(old).filter(([key]) => key !== row.rowKey)), ...(value ? { [row.rowKey]: value } : {}) }));
+  const settling = useIsMutating({ predicate: (m) => m.options.mutationKey?.includes('settle') === true }) > 0;
+  const paid = (row: ReviewRow, paymentId: string) => {
+    hold(row, { kind: 'paid', paymentId });
+    save.mutateAsync([{ ...itemFor(row, 'LINK'), linkTo: { kind: 'payment', id: paymentId } }]).then(
+      () => hold(row, null),
+      () => showToast(t('hosted.income.errors.saveFailed')),
+    );
+  };
+  const waitsForLink = settling || rows.some((r) => stillHeld(r, held[r.rowKey]));
   const setChoice = (row: ReviewRow, choice: StatementChoiceKind) => send([itemFor(row, choice)]);
 
   const doConfirm = () =>
@@ -611,7 +625,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
     {
       key: 'detail', phone: 'detail',
       header: '',
-      cell: (row) => <RowDetail row={row} targetId={targetOf(row, profile.id)} editable={editable} send={send} />,
+      cell: (row) => <RowDetail row={row} read={read} targetId={targetOf(row, profile.id)} editable={editable} send={send} held={held[row.rowKey] ?? null} hold={hold} paid={paid} />,
     },
   ];
 
@@ -709,7 +723,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
             : t('hosted.statements.counts', { e: counts.expenses, i: counts.income, l: counts.linked, s: counts.skipped })}
         </span>
         {canWrite && (
-          <Button variant="primary" onClick={doConfirm} disabled={!online || confirm.isPending || rows.some(lacksProfile)} aria-busy={confirm.isPending} data-testid="statement-confirm">
+          <Button variant="primary" onClick={doConfirm} disabled={!online || confirm.isPending || waitsForLink || rows.some(lacksProfile)} aria-busy={confirm.isPending} data-testid="statement-confirm">
             {confirmLabel}
           </Button>
         )}
@@ -785,14 +799,28 @@ function VendorLine({ row }: { row: ReviewRow }) {
   );
 }
 
+/** Whether an unfinished answer still decides the row: not once the person skipped it or linked it to something else. */
+function stillHeld(row: ReviewRow, held: HeldPayment | null | undefined): boolean {
+  const choice = effectiveChoice(row);
+  return Boolean(held) && (choice === 'INCOME' || (held?.kind === 'paid' && choice === 'LINK' && effectiveLink(row) === held.paymentId));
+}
+
 /** The category, client or entry a row's choice carries. Each belongs to the profile the row goes to (MUT-1358), so its lists are that profile's. */
-function RowDetail({ row, targetId, editable, send }: { row: ReviewRow; targetId: string; editable: boolean; send: (items: ReturnType<typeof itemFor>[]) => void }) {
+function RowDetail({ row, read, targetId, editable, send, held, hold, paid }: { row: ReviewRow; read: StatementRead; targetId: string; editable: boolean; send: (items: ReturnType<typeof itemFor>[]) => void; held: HeldPayment | null; hold: (row: ReviewRow, value: HeldPayment | null) => void; paid: (row: ReviewRow, paymentId: string) => void }) {
   const { t, language } = useLanguage();
   const categories = useExpenseCategories(targetId);
   const categorySetup = useCategorySetup();
+  const target = useMe().profiles.find((p) => p.id === targetId);
   const customers = useCustomerDirectory(targetId);
   const choice = effectiveChoice(row);
   const customerList = useMemo(() => [...(customers.data?.values() ?? [])].sort((a, b) => a.name.localeCompare(b.name, language)), [customers.data, language]);
+  if (held && target && stillHeld(row, held)) {
+    return (
+      <div className="hp-stmt-detail">
+        <ShortInvoice row={row} profile={target} customerId={effectiveClient(row) ?? ''} read={read} held={held} onHeld={(next) => hold(row, next)} onPaid={(paymentId) => paid(row, paymentId)} />
+      </div>
+    );
+  }
   if (choice === 'EXPENSE') {
     const value = effectiveCategory(row) ?? '';
     return (
@@ -816,6 +844,7 @@ function RowDetail({ row, targetId, editable, send }: { row: ReviewRow; targetId
   if (choice === 'INCOME') {
     const value = effectiveClient(row) ?? '';
     return (
+      <div className="hp-stmt-detail">
       <Select aria-label={t('hosted.statements.clientLabel')} value={value} disabled={!editable} onChange={(e) => e.target.value && send([patchItem(row, { customerId: e.target.value })])}>
         {!value && <option value="">{t('hosted.statements.noClient')}</option>}
         {customerList.map((c) => (
@@ -824,6 +853,8 @@ function RowDetail({ row, targetId, editable, send }: { row: ReviewRow; targetId
           </option>
         ))}
       </Select>
+      {editable && value && row.moneyIn && target && <ShortInvoice row={row} profile={target} customerId={value} read={read} held={null} onHeld={(next) => hold(row, next)} onPaid={(paymentId) => paid(row, paymentId)} />}
+      </div>
     );
   }
   // MUT-2558: money in that several payments fit lists them before any is chosen; choosing one is the Link.

@@ -603,6 +603,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-821 | The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31 | Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31). | 2026-12-31 |
 | ADR-823 | What happens to a document after it is issued is a jurisdiction rule: a late allocation number and which copy goes out (MUT-2799, MUT-2800; amends ADR-261), 2026-12-31 | Built, not released. | 2026-12-31 |
 | ADR-826 | The client's side of a document request on the website (MUT-2690; extends ADR-817), 2026-12-31 |  | 2026-12-31 |
+| ADR-827 | a statement row short of what is owed is paid when the question is answered, not at Confirm (MUT-2763; extends ADR-705), 2027-01-01 | Built, not released. | 2027-01-01 |
 <!-- index:end -->
 
 ---
@@ -14353,3 +14354,9 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 - **Already elsewhere, uploaded statements:** linked there by default only for the same vendor and in one other profile; found in two, nothing is chosen.
 - `vendorFilingsBy` stays for the inbox's matching (`unassigned/`).
 
+## ADR-827: a statement row short of what is owed is paid when the question is answered, not at Confirm (MUT-2763; extends ADR-705), 2027-01-01
+
+- **One way to settle.** The answer calls the settle every other screen uses, then links the row to that payment. Confirm only marks the link, so nothing is written twice and no second settle path lives in the statement's transaction. The cost: Undo of the statement leaves the payment, which is the person's own and can be reversed like any other.
+- **If the link is not saved** after the payment, the row offers the link again and Confirm waits, so the row is never written as a second income.
+- **When it asks:** the row's client has an open amount above the row's. None when one equals the row; with several above, only the one short by 5% or 10%. An amount a tax invoice posted is left out: its receipt records the payment (ADR-280).
+- **Neither answer is preselected** anywhere: one counts tax, the other leaves money owed.

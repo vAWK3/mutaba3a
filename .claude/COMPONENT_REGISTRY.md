@@ -3222,6 +3222,7 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 - No new component: the step is `IssueDocumentDrawer`'s client field (Skip, folded «Private sale», Add the client to the income row). Rules and analytics values in `src/hosted/data/customerStep.ts` (`customerSkipAllowed`, `customerStepDocType`, `buyerStepOf`). `ClientPicker` gains `onTyped(hasText)` (analytics only, never the text). `api.linkPaymentClient` writes the chosen client to a no-client Received.
 ## WithholdingField, WithholdingCard (MUT-1322)
 - `src/hosted/components/WithholdingField.tsx`: Withholding tax on a payment (None, 5%, 10%, Other %) with the Collected line; rules in `components/withholding.ts`. `pages/views/WithholdingCard.tsx`: Reports' withholding per client (`data/withholdingQueries.ts`).
+- MUT-2763: `components/ShortfallQuestion.tsx` (withheld or still owed, nothing preselected), `components/WithholdingPane.tsx` (set it on a recorded payment, from `RedateDrawer`), `pages/statements/ShortInvoice.tsx` (the same question on a statement row). `SegmentedControl` takes `value: null` for a choice not made yet.
 
 
 - **AgentExpenses** (`src/hosted/pages/review/AgentExpenses.tsx`, MUT-2236, ADR-708): To review's «Expenses from {app}» group: title · count with Confirm all, bare rows (name opens the expense drawer, date · category, amount) with Confirm and Delete (InPlaceConfirm row). Page-specific; reuse only for another before-the-books group with its own actions.

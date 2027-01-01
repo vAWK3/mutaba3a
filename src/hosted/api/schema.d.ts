@@ -21567,6 +21567,8 @@ export interface paths {
                     /** @description Opaque `nextCursor` from the previous page. */
                     cursor?: string;
                     customerId?: string;
+                    /** @description MAL-1935: only payments with no client yet. */
+                    noClient?: "true";
                     /** @description Payments with an allocation on this project, or captured against it while they have no allocations at all (a captured matter is a hint until Malafat allocates). */
                     projectId?: string;
                     /** @description Payments with a live allocation on this receivable (an Owed entry). Another profile’s id, or an unknown one, gives an empty page. */
@@ -21750,6 +21752,8 @@ export interface paths {
                     /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                     receivedOn: string;
                     customerId?: string;
+                    /** @description MAL-1935: only payments with no client, for a client MTB3A does not have yet. */
+                    noClient?: "true";
                     chequeNumber?: string;
                     /** @description `true`: the money is a row of a bank statement, so a payment another row already names is not it. */
                     onStatement?: "true" | "false";
@@ -22096,7 +22100,7 @@ export interface paths {
         get?: never;
         /**
          * Link a payment saved with no client to a client (optimistic, If-Match)
-         * @description MUT-1956 (ADR-558): on the person's own profile, an owner or a Bookkeeper sets the client of a Received recorded with no client (the issue form's «Update the income too»; a document for the entry must name the entry's client, 409 ENTRY_MISMATCH otherwise); any client of the profile. For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. Malafat reaches it as the person with its delegated token.
+         * @description MUT-1956 (ADR-558): on the person's own profile, an owner or a Bookkeeper sets the client of a Received recorded with no client (the issue form's «Update the income too»; a document for the entry must name the entry's client, 409 ENTRY_MISMATCH otherwise); any client of the profile. For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. MAL-1935: `projectId` also sets the client's matter, in the payment's currency (422 PROJECT_CUSTOMER_MISMATCH, CURRENCY_MISMATCH); left out, the payment keeps what it has. Malafat reaches it as the person with its delegated token.
          */
         put: {
             parameters: {
@@ -22862,7 +22866,7 @@ export interface paths {
         };
         /**
          * Withholding tax (ניכוי במקור) per client over a period
-         * @description MUT-1322 (ADR-705): what each client withheld at source from its payments, per currency (never summed across currencies), with the gross those payments settled; POSTED payments dated in the range. Defaults to this calendar year. For the annual return: withheld tax is a credit against income tax.
+         * @description MUT-1322 (ADR-705): what each client withheld at source from its payments, per currency (never summed across currencies), with the gross those payments settled, the payments behind each row and a total per currency; POSTED payments dated in the range. Defaults to this calendar year. For the annual return: withheld tax is a credit against income tax.
          */
         get: {
             parameters: {
@@ -105006,6 +105010,11 @@ export interface components {
         LinkPaymentClientRequest: {
             /** Format: uuid */
             customerId: string;
+            /**
+             * Format: uuid
+             * @description MAL-1935: the client's matter it is for, kept until it is applied. Left out keeps what the payment has.
+             */
+            projectId?: string;
         };
         AllocatePaymentRequest: {
             allocations: components["schemas"]["AllocationRequest"][];
@@ -105199,6 +105208,27 @@ export interface components {
                 /** @description The gross those payments settled (withheld included). */
                 settled: string;
                 payments: number;
+                /** @description MUT-2763: the payments behind the row, newest first; `amount` is the whole payment, withheld included. Always sent since 1.690.0-mut2763. */
+                items?: {
+                    /** Format: uuid */
+                    paymentId: string;
+                    number: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    receivedOn: string;
+                    method: components["schemas"]["PaymentMethod"];
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    amount: string;
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    withheld: string;
+                }[];
+            }[];
+            /** @description MUT-2763: each currency's total, the sum of its rows; never added across currencies. Always sent since 1.690.0-mut2763. */
+            totals?: {
+                currency: components["schemas"]["Currency"];
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                withheld: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                settled: string;
             }[];
         };
         CustomerSummary: {

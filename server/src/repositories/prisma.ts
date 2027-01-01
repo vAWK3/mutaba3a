@@ -6143,6 +6143,7 @@ export class PrismaLedgerStore implements LedgerStore {
             // MUT-883: live rows only, like the project filter above.
             ...(filter.receivableId ? [{ allocations: { some: { organizationId, receivableId: filter.receivableId, releasedAt: null } } }] : []),
             ...(filter.allocationState ? [this.allocationStateWhere(filter.allocationState)] : []),
+            ...(filter.noClient ? [{ customerId: null }] : []),
             cursorWhere(page),
           ],
         },
@@ -6345,11 +6346,11 @@ export class PrismaLedgerStore implements LedgerStore {
           return record ? { kind: 'stale', record } : { kind: 'not_found' };
         }),
       ),
-    linkCustomer: (organizationId, paymentId, expectedVersion, customerId, at) =>
+    linkCustomer: (organizationId, paymentId, expectedVersion, customerId, at, projectId) =>
       this.prisma.$transaction(async (tx): Promise<UpdateResult<PaymentRecord>> => {
         await lockPaymentPeriodTx(tx, organizationId, paymentId);
         // MUT-1956: a client chosen later ends a private sale.
-        const { count } = await tx.payment.updateMany({ where: { id: paymentId, organizationId, status: 'POSTED', customerId: null, allocatedMinor: 0n, version: expectedVersion }, data: { customerId, privateSale: false, version: { increment: 1 }, updatedAt: at } });
+        const { count } = await tx.payment.updateMany({ where: { id: paymentId, organizationId, status: 'POSTED', customerId: null, allocatedMinor: 0n, version: expectedVersion }, data: { customerId, ...(projectId ? { projectId } : {}), privateSale: false, version: { increment: 1 }, updatedAt: at } });
         const record = await tx.payment.findFirst({ where: { id: paymentId, organizationId } });
         if (!record) return { kind: 'not_found' };
         return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };

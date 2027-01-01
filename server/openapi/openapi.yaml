@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.689.0-bar219
+  version: 1.691.0-mut2763
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -18292,6 +18292,10 @@ components:
         customerId:
           type: string
           format: uuid
+        projectId:
+          type: string
+          format: uuid
+          description: "MAL-1935: the client's matter it is for, kept until it is applied. Left out keeps what the payment has."
       required:
         - customerId
     AllocatePaymentRequest:
@@ -18804,6 +18808,38 @@ components:
                 description: The gross those payments settled (withheld included).
               payments:
                 type: integer
+              items:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    paymentId:
+                      type: string
+                      format: uuid
+                    number:
+                      type: string
+                    receivedOn:
+                      type: string
+                      pattern: ^\d{4}-\d{2}-\d{2}$
+                      description: Calendar date in the organization timezone, YYYY-MM-DD
+                    method:
+                      $ref: "#/components/schemas/PaymentMethod"
+                    amount:
+                      type: string
+                      pattern: ^-?\d+(\.\d+)?$
+                      description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                    withheld:
+                      type: string
+                      pattern: ^-?\d+(\.\d+)?$
+                      description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                  required:
+                    - paymentId
+                    - number
+                    - receivedOn
+                    - method
+                    - amount
+                    - withheld
+                description: "MUT-2763: the payments behind the row, newest first; `amount` is the whole payment, withheld included. Always sent since 1.690.0-mut2763."
             required:
               - customerId
               - customerName
@@ -18811,6 +18847,26 @@ components:
               - withheld
               - settled
               - payments
+        totals:
+          type: array
+          items:
+            type: object
+            properties:
+              currency:
+                $ref: "#/components/schemas/Currency"
+              withheld:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              settled:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            required:
+              - currency
+              - withheld
+              - settled
+          description: "MUT-2763: each currency's total, the sum of its rows; never added across currencies. Always sent since 1.690.0-mut2763."
       required:
         - from
         - to
@@ -76238,6 +76294,14 @@ paths:
           in: query
         - schema:
             type: string
+            enum:
+              - "true"
+          required: false
+          description: "MAL-1935: only payments with no client yet."
+          name: noClient
+          in: query
+        - schema:
+            type: string
             format: uuid
           required: false
           description: Payments with an allocation on this project, or captured against it while they have no allocations at all (a captured matter is a hint until Malafat allocates).
@@ -76366,6 +76430,14 @@ paths:
             format: uuid
           required: false
           name: customerId
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+          required: false
+          description: "MAL-1935: only payments with no client, for a client MTB3A does not have yet."
+          name: noClient
           in: query
         - schema:
             type: string
@@ -76614,7 +76686,7 @@ paths:
       tags:
         - Payments
       summary: Link a payment saved with no client to a client (optimistic, If-Match)
-      description: "MUT-1956 (ADR-558): on the person's own profile, an owner or a Bookkeeper sets the client of a Received recorded with no client (the issue form's «Update the income too»; a document for the entry must name the entry's client, 409 ENTRY_MISMATCH otherwise); any client of the profile. For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. Malafat reaches it as the person with its delegated token."
+      description: "MUT-1956 (ADR-558): on the person's own profile, an owner or a Bookkeeper sets the client of a Received recorded with no client (the issue form's «Update the income too»; a document for the entry must name the entry's client, 409 ENTRY_MISMATCH otherwise); any client of the profile. For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. MAL-1935: `projectId` also sets the client's matter, in the payment's currency (422 PROJECT_CUSTOMER_MISMATCH, CURRENCY_MISMATCH); left out, the payment keeps what it has. Malafat reaches it as the person with its delegated token."
       security:
         - session: []
         - deviceSession: []
@@ -77172,7 +77244,7 @@ paths:
       tags:
         - Summaries
       summary: Withholding tax (ניכוי במקור) per client over a period
-      description: "MUT-1322 (ADR-705): what each client withheld at source from its payments, per currency (never summed across currencies), with the gross those payments settled; POSTED payments dated in the range. Defaults to this calendar year. For the annual return: withheld tax is a credit against income tax."
+      description: "MUT-1322 (ADR-705): what each client withheld at source from its payments, per currency (never summed across currencies), with the gross those payments settled, the payments behind each row and a total per currency; POSTED payments dated in the range. Defaults to this calendar year. For the annual return: withheld tax is a credit against income tax."
       security:
         - apiKey: []
         - session: []

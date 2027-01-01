@@ -5841,6 +5841,7 @@ export const PaymentPageSchema = z.object({ items: z.array(PaymentSchema), nextC
 export const ListPaymentsQuerySchema = z.object({
   ...pageQuery,
   customerId: uuid.optional(),
+  noClient: z.literal('true').optional().openapi({ param: { description: 'MAL-1935: only payments with no client yet.' } }),
   /** Payments with at least one allocation on the project, or captured against it and not allocated yet (MUT-61). */
   projectId: uuid.optional().openapi({ param: { description: 'Payments with an allocation on this project, or captured against it while they have no allocations at all (a captured matter is a hint until Malafat allocates).' } }),
   /** MUT-883. */
@@ -5865,6 +5866,7 @@ export const LookalikesQuerySchema = z.object({
   currency: CurrencySchema,
   receivedOn: IsoDateSchema,
   customerId: uuid.optional(),
+  noClient: z.literal('true').optional().openapi({ param: { description: 'MAL-1935: only payments with no client, for a client MTB3A does not have yet.' } }),
   chequeNumber: z.string().trim().max(40).optional(),
   onStatement: z.enum(['true', 'false']).optional().openapi({ param: { description: '`true`: the money is a row of a bank statement, so a payment another row already names is not it.' } }),
 });
@@ -5898,7 +5900,12 @@ export const SetReceiptNumberRequestSchema = z
   .openapi('SetReceiptNumberRequest');
 
 /** MUT-712: link an unsorted payment (saved with no client) to a client Malafat has linked. */
-export const LinkPaymentClientRequestSchema = z.object({ customerId: z.string().uuid() }).openapi('LinkPaymentClientRequest');
+export const LinkPaymentClientRequestSchema = z
+  .object({
+    customerId: z.string().uuid(),
+    projectId: z.string().uuid().optional().openapi({ description: "MAL-1935: the client's matter it is for, kept until it is applied. Left out keeps what the payment has." }),
+  })
+  .openapi('LinkPaymentClientRequest');
 
 export const AllocatePaymentRequestSchema = z
   .object({ allocations: z.array(AllocationRequestSchema).min(1).max(200), previewToken: z.string().length(64) })
@@ -7613,8 +7620,16 @@ export const WithholdingSummarySchema = z
         withheld: AmountSchema.openapi({ description: 'What the client withheld at source over the range.' }),
         settled: AmountSchema.openapi({ description: 'The gross those payments settled (withheld included).' }),
         payments: z.number().int(),
+        items: z
+          .array(z.object({ paymentId: uuid, number: z.string(), receivedOn: IsoDateSchema, method: PaymentMethodSchema, amount: AmountSchema, withheld: AmountSchema }))
+          .optional()
+          .openapi({ description: 'MUT-2763: the payments behind the row, newest first; `amount` is the whole payment, withheld included. Always sent since 1.690.0-mut2763.' }),
       }),
     ),
+    totals: z
+      .array(z.object({ currency: CurrencySchema, withheld: AmountSchema, settled: AmountSchema }))
+      .optional()
+      .openapi({ description: 'MUT-2763: each currency\'s total, the sum of its rows; never added across currencies. Always sent since 1.690.0-mut2763.' }),
   })
   .openapi('WithholdingSummary', { description: 'MUT-1322 (ADR-705): withholding tax (ניכוי במקור) per client and currency, from the POSTED payments dated in the range; for the annual return. Since 1.501.0-mut1322.' });
 

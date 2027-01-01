@@ -1,3 +1,8 @@
+## MUT-2763 (2027-01-01): tax withheld at source
+- `WithholdingPane.test.tsx`, `RecordPaymentDrawer.withholding.test.tsx`, `ShortInvoice.test.tsx`, `statementReview.test.ts` (`shortEntryFor`), `WithholdingCard.test.tsx`, `HomeFigures.test.tsx` (covered until Show, and in no cache).
+- `server/src/__tests__/routes-withholding.test.ts`: totals equal the client rows and their payments, per currency.
+- Flows `portal.withholding.{report,short-question,home-line}`; `set-on-payment` and `statement-short` by hand for now.
+
 ## MUT-2809 (2027-01-01): one ticked bank account
 - `pages/invoicing/__tests__/BankDetailsSwitch.test.tsx`: choose the other, press the printed one again, Cancel; exactly one is checked each time.
 

@@ -7,12 +7,14 @@ import { useLanguage } from '../../../../lib/i18n/core';
 import { usePrefersReducedMotion } from '../../../../lib/motion/mediaQuery';
 import { trackPortal } from '../../../analytics/portalAnalytics';
 import { api, type ActivitySummary, type HostedProfile } from '../../../api/client';
+import { useAnythingWithheld, useTakesWithholding } from '../../../data/withholdingQueries';
+import { WITHHOLDING_ANCHOR } from '../../views/WithholdingCard';
 import { periodRange } from '../../../data/reports';
 import { DecimalAmount } from '../../../format/DecimalAmount';
 import { todayInZone } from '../../../format/dates';
 import { usePortalNav } from '../../../session/features';
 import { profileKey } from '../../../session/me';
-import { figureLines, isNewBusiness, canSeeFigures, type FigureLine, type HideHow } from './figuresRules';
+import { figureLines, withheldLines, type WithheldTotals, isNewBusiness, canSeeFigures, type FigureLine, type HideHow } from './figuresRules';
 import type { HomeRead } from './useHomeViewed';
 
 /**
@@ -44,16 +46,35 @@ export function FiguresReveal({ profile, home }: { profile: HostedProfile; home:
   return <BusinessFigures profile={profile} />;
 }
 
+interface BusinessFiguresRead {
+  currencies: ActivitySummary['currencies'];
+  /** Null: not read, so its line is left out and the others stay. */
+  withheld: WithheldTotals | null;
+}
+
 function BusinessFigures({ profile }: { profile: HostedProfile }) {
   const { t, language } = useLanguage();
   const today = todayInZone(profile.timezone);
   const range = useMemo(() => periodRange('month', today, language), [today, language]);
+  const year = useMemo(() => periodRange('year', today, language), [today, language]);
+  // MUT-2763 (wireframe C): a line for what was withheld at source this year, once there is any. Its amount is covered and
+  // read with the others; before Show only whether there is one is known.
+  const takes = useTakesWithholding(profile);
+  const withheld = useAnythingWithheld(profile.id, year, takes);
   const key = useMemo(() => profileKey(profile.id, 'summary', 'home-figures', range.from, range.to), [profile.id, range.from, range.to]);
-  const slots = (data: ActivitySummary | null): FigureSlot[] => [
+  const read = async (): Promise<BusinessFiguresRead> => {
+    const [activity, withholding] = await Promise.all([
+      api.activitySummary(profile.id, { from: range.from, to: range.to, bucket: 'day' }),
+      takes ? api.withholdingSummary(profile.id, { from: year.from, to: year.to }).catch(() => null) : null,
+    ]);
+    return { currencies: activity.currencies, withheld: withholding?.totals ?? null };
+  };
+  const slots = (data: BusinessFiguresRead | null): FigureSlot[] => [
     { label: t('hosted.destinations.income'), lines: data && figureLines(data.currencies, 'received', profile.defaultCurrency), link: (line) => <IncomeLink profileId={profile.id} range={range} line={line} /> },
     { label: t('hosted.destinations.expenses'), lines: data && figureLines(data.currencies, 'spent', profile.defaultCurrency), link: (line) => <ExpensesLink profileId={profile.id} range={range} line={line} /> },
+    ...((data ? data.withheld?.length : withheld) ? [{ label: `${t('hosted.withholding.report.title')} · ${year.from.slice(0, 4)}`, lines: data && withheldLines(data.withheld ?? [], profile.defaultCurrency), link: (line: FigureLine) => <WithheldLink profileId={profile.id} line={line} /> }] : []),
   ];
-  return <Reveal queryKey={key} read={() => api.activitySummary(profile.id, { from: range.from, to: range.to, bucket: 'day' })} slots={slots} />;
+  return <Reveal queryKey={key} read={read} slots={slots} />;
 }
 
 /** One figure's place: its label, and its lines once read (null while covered). */
@@ -349,6 +370,15 @@ type Range = { from: string; to: string };
 function IncomeLink({ profileId, range, line }: { profileId: string; range: Range; line: FigureLine }) {
   return (
     <Link to={`/p/${profileId}/owed`} search={{ view: 'received', receivedFrom: range.from, receivedTo: range.to }} className="hp-fig-link">
+      <DecimalAmount value={line.value} currency={line.currency} />
+    </Link>
+  );
+}
+
+/** MUT-2763: the year's report, at its withholding card. */
+function WithheldLink({ profileId, line }: { profileId: string; line: FigureLine }) {
+  return (
+    <Link to={`/p/${profileId}/reports`} search={{ period: 'year' } as never} hash={WITHHOLDING_ANCHOR} className="hp-fig-link">
       <DecimalAmount value={line.value} currency={line.currency} />
     </Link>
   );

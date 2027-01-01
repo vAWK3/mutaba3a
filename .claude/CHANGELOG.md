@@ -1,3 +1,14 @@
+## 2027-01-01 - A payment can get its matter with its client (MAL-1935)
+- Why: Malafat's "Choose client" for a payment recorded with no client also names the matter.
+- Changed (server): `PUT /v1/payments/{paymentId}/client` takes an optional `projectId`, the client's own and in the payment's currency (`PROJECT_CUSTOMER_MISMATCH`, `CURRENCY_MISMATCH` otherwise), whoever owns the firm's money. Left out, the payment keeps what it has, as before. `GET /v1/payments` and `/v1/payments/lookalikes` take `noClient=true`: only payments with no client (1.691.0-mut2763). No migration, and no portal or phone change.
+- Files: server/src/schemas.ts, routes/payments.ts, repositories/{ports,prisma,memory}.ts.
+
+## 2027-01-01 - Tax withheld at source: the year's total, and wherever a payment is short (MUT-2763)
+- Why: withheld tax could only be set while recording a payment, as a percent, and nothing showed the year's total with its payments.
+- Changed (website): Reports' card has the total per currency and each client's payments; the business Home shows a line for this year once something was withheld (amount covered until Show), which opens the card. A recorded payment without a document can have withheld tax set, changed or removed. Record payment asks where the rest is when the amount is less than owed, and so does a statement's money-in row: its answer records the payment on the owed amount at once and links the row to it. An answer that got no reply holds Confirm and is sent again as it was, so the payment is never recorded twice.
+- Changed (server): `GET /v1/summaries/withholding` also answers `totals` and each row's `items` (1.690.0-mut2763). No migration.
+- Files: server/src/summaries/withholding.ts, routes/summaries.ts, schemas.ts; src/hosted/components/{WithholdingPane,ShortfallQuestion,WithholdingField,RedateDrawer,RecordPaymentDrawer}.tsx, pages/statements/ShortInvoice.tsx, pages/views/WithholdingCard.tsx, pages/home/business/FiguresReveal.tsx.
+
 ## 2027-01-01 - Invoicing setup: the chosen bank account shows as chosen (MUT-2809)
 - Why: while another account was being chosen both radios said checked, so the browser kept the printed one ticked, and pressing it to go back did nothing.
 - Changed (website): exactly one is ticked, the account being chosen, else the printed one. Files: src/hosted/pages/invoicing/BankDetailsSwitch.tsx and its test.

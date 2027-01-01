@@ -1,5 +1,5 @@
 {
-  "version": "2.310.0",
+  "version": "2.311.0",
   "currencies": ["EGP", "EUR", "GBP", "ILS", "JOD", "KWD", "LBP", "USD"],
   "sharedProperties": {
     "surface": {
@@ -328,6 +328,13 @@
         "place": { "type": "enum", "values": ["details_sheet", "expense_form", "expense_drawer"], "description": "Where, as in suggestion_shown." },
         "rank": { "type": "integer", "description": "The accepted suggestion's position, 1 for the first." },
         "field": { "type": "enum", "values": ["vendor", "category", "amount"], "description": "What was accepted: the vendor (with whatever it filled), or a category or amount suggested on its own." }
+      }
+    },
+    "payment_withholding_saved": {
+      "emitters": ["portal"],
+      "description": "MUT-2763 (contract 2.311.0): what was withheld at source was saved on a payment already recorded. Sent when the server confirms; a save that changed nothing sends neither. Never the amounts, the rate or the client.",
+      "properties": {
+        "change": { "type": "enum", "values": ["added", "changed", "removed"], "description": "What the save did to the withheld part." }
       }
     },
     "payment_recorded": {

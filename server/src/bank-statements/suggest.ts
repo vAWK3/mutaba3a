@@ -104,6 +104,8 @@ export interface ConfirmedStatementRow {
 export interface DecidedRow {
   choice: SuggestedChoice | null;
   link: EntryLink | null;
+  /** The client the person gave the row. */
+  customerId?: string | null;
   updatedAt: Date;
 }
 
@@ -451,8 +453,8 @@ function suggestRow(row: RowInput, kind: StatementKind, accountTail: string | nu
   return { rowKey: row.rowKey, description: row.description, fits };
 }
 
-/** A payment that fits was recorded after the person chose Income: they never saw it, so the row asks again. */
-const paidSince = (fits: readonly PaymentFit[], d: DecidedRow | undefined) => d?.choice === 'INCOME' && fits.some((f) => !f.other && f.item.createdAt > d.updatedAt);
+/** A payment that fits was recorded after the person chose Income: they never saw it, so the row asks again. One of the client they chose fits, whoever the row names. */
+const paidSince = (fits: readonly PaymentFit[], d: DecidedRow | undefined) => d?.choice === 'INCOME' && fits.some((f) => (!f.other || (d.customerId != null && f.item.customerId === d.customerId)) && f.item.createdAt > d.updatedAt);
 
 /**
  * MUT-2558: money in against the payments already recorded. A payment is one row's: the person's own link takes it first,

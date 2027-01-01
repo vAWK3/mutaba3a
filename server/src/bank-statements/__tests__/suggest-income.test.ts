@@ -113,6 +113,12 @@ describe('several fit', () => {
     expect(at(T(6))).toEqual([row.rowKey]);
     expect(at(T(4))).toEqual([]);
   });
+  it('a payment of the client they chose asks again too, when the row names another client', () => {
+    const named = tx('OLIVE HOUSE transfer', '50000');
+    const at = (customerId: string | null) => suggest(reading([named]), context({ recorded: [paid('p1', { ...cedar, createdAt: T(6) })] }), decided(named.rowKey, { choice: 'INCOME', customerId })).outdated;
+    expect(at('c-cedar')).toEqual([named.rowKey]);
+    expect(at('c-olive')).toEqual([]);
+  });
 });
 
 describe('a row whose sign was not read', () => {

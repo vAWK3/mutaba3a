@@ -7293,6 +7293,7 @@ export class MemoryLedgerStore implements LedgerStore {
           (p) =>
             p.organizationId === organizationId &&
             (!filter.customerId || p.customerId === filter.customerId) &&
+            (!filter.noClient || p.customerId === null) &&
             (!filter.status || p.status === filter.status) &&
             (!filter.receivedBefore || p.receivedOn <= filter.receivedBefore) &&
             (!filter.receivedAfter || p.receivedOn >= filter.receivedAfter) &&
@@ -7478,13 +7479,13 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(p, { paymentAccountId, version: p.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...p } };
     },
-    linkCustomer: async (organizationId, paymentId, expectedVersion, customerId, at) => {
+    linkCustomer: async (organizationId, paymentId, expectedVersion, customerId, at, projectId) => {
       const p = this.pays.get(paymentId);
       if (!p || p.organizationId !== organizationId) return { kind: 'not_found' };
       if (p.status !== 'POSTED' || p.customerId !== null || p.allocatedMinor > 0n || p.version !== expectedVersion) return { kind: 'stale', record: { ...p } };
       this.assertOpenMonths(organizationId, [p.receivedOn]);
       // MUT-1956: a client chosen later ends a private sale.
-      Object.assign(p, { customerId, privateSale: false, version: p.version + 1, updatedAt: at });
+      Object.assign(p, { customerId, ...(projectId ? { projectId } : {}), privateSale: false, version: p.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...p } };
     },
     // MUT-2560: synchronous from the first check to the last write, as `correct`.

@@ -2420,6 +2420,8 @@ export type AllocationState = 'unallocated' | 'partial' | 'allocated';
 
 export interface PaymentFilter {
   customerId?: string;
+  /** MAL-1935: only payments with no client; `customerId` beside it matches nothing. */
+  noClient?: boolean;
   /**
    * A payment with at least one allocation on this project, OR (MUT-65) one whose own `projectId` names it — the
    * latter only while it has no allocations at all (MUT-61 D2): a captured matter is a hint until Malafat allocates.
@@ -2582,8 +2584,9 @@ export interface PaymentRepository {
   /**
    * MUT-712: sets the client of a POSTED payment saved with none (an unsorted Received on a Malafat firm), unallocated.
    * `stale` also covers a payment that already has a client or an allocation, so the route re-reads to tell them apart.
+   * `projectId` (MAL-1935): that client's matter; none keeps what the payment has.
    */
-  linkCustomer(organizationId: string, paymentId: string, expectedVersion: number, customerId: string, at: Date): Promise<UpdateResult<PaymentRecord>>;
+  linkCustomer(organizationId: string, paymentId: string, expectedVersion: number, customerId: string, at: Date, projectId?: string | null): Promise<UpdateResult<PaymentRecord>>;
   /**
    * MUT-2560 (ADR-815 d8): two payments that are the same money become one, in one transaction. The one that goes is
    * reversed (`SAME_PAYMENT_REASON`); the one that stays takes what it lacks: client, matter, bank account, receipt
