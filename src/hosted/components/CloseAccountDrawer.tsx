@@ -4,6 +4,8 @@ import { Button } from '../../components/ui/Button';
 import { getLocale, useLanguage, useT } from '../../lib/i18n/core';
 import { api, ApiError } from '../api/client';
 import { closeAccountImpactOf } from '../data/closeAccount';
+import { goToIdentityPage, identityPageAnswers } from '../pages/auth/identity/identityPage';
+import { barmajiyatConfirmProblem, dropBarmajiyatConfirm, isBarmajiyatConfirmed, type ConfirmProblem } from '../session/barmajiyatConfirm';
 import { ME_KEY, useMe } from '../session/me';
 import { ErrorIcon } from '../../components/icons/generated';
 import { SUPPORT_EMAIL } from '../terms';
@@ -17,7 +19,8 @@ import { Drawer } from './Drawer';
  */
 
 const FORM_ID = 'hosted-close-account-form';
-type Banner = { kind: 'wrongPassword' | 'stripeDown' | 'billingMissing' | 'unreachable' } | { kind: 'blocked'; profiles: string[] } | { kind: 'blockedPayer'; accounts: string[] };
+/** MUT-2586: `confirm` is what went wrong on the Barmajiyat page, for a person who has no password here. */
+type Banner = { kind: 'confirm'; problem: ConfirmProblem } | { kind: 'wrongPassword' | 'stripeDown' | 'billingMissing' | 'unreachable' } | { kind: 'blocked'; profiles: string[] } | { kind: 'blockedPayer'; accounts: string[] };
 
 export function CloseAccountDrawer({ onClose, onDownload, atDoor = false }: { onClose: () => void; onDownload: () => void; /** Opened from the compulsory Barmajiyat screen: what blocks closing can't be settled from there. */ atDoor?: boolean }) {
   const t = useT();
@@ -31,25 +34,44 @@ export function CloseAccountDrawer({ onClose, onDownload, atDoor = false }: { on
   const passwordRef = useRef<HTMLInputElement>(null);
   const [password, setPassword] = useState('');
   const [shown, setShown] = useState(false);
-  const [banner, setBanner] = useState<Banner | null>(null);
+  // MUT-2586: with a Barmajiyat account and no password of their own here, they confirm on the Barmajiyat page instead.
+  const byBarmajiyat = me.user.ownPassword === false && me.user.identity !== undefined;
+  const [confirmed, setConfirmed] = useState(() => isBarmajiyatConfirmed());
+  const [leaving, setLeaving] = useState(false);
+  const [banner, setBanner] = useState<Banner | null>(() => {
+    const problem = byBarmajiyat ? barmajiyatConfirmProblem() : null;
+    return problem ? { kind: 'confirm', problem } : null;
+  });
   const [pending, setPending] = useState(false);
   const impact = closeAccountImpactOf(me);
 
+  async function onConfirm() {
+    setLeaving(true);
+    dropBarmajiyatConfirm();
+    if (await identityPageAnswers()) return goToIdentityPage({ mode: 'confirm', locale: language, next: `${window.location.pathname}${window.location.search}` });
+    setLeaving(false);
+    setBanner({ kind: 'confirm', problem: 'failed' });
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (pending || password === '') {
+    if (pending || (byBarmajiyat ? !confirmed : password === '')) {
       passwordRef.current?.focus();
       return;
     }
     setBanner(null);
     setPending(true);
     try {
-      await api.closeAccount({ password });
+      await api.closeAccount(byBarmajiyat ? {} : { password });
       // The closing page takes over from here (AuthGate reads `user.closure`).
       await queryClient.invalidateQueries({ queryKey: ME_KEY });
     } catch (error) {
       setPending(false);
-      if (error instanceof ApiError && error.code === 'CURRENT_PASSWORD_WRONG') {
+      if (byBarmajiyat && error instanceof ApiError && error.code === 'RECENT_SIGN_IN_REQUIRED') {
+        // The 10 minutes are over: the button is back.
+        dropBarmajiyatConfirm();
+        setConfirmed(false);
+      } else if (error instanceof ApiError && error.code === 'CURRENT_PASSWORD_WRONG') {
         setBanner({ kind: 'wrongPassword' });
         passwordRef.current?.focus();
       } else if (error instanceof ApiError && error.code === 'ACCOUNT_CLOSE_BLOCKED') {
@@ -81,7 +103,7 @@ export function CloseAccountDrawer({ onClose, onDownload, atDoor = false }: { on
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button type="submit" form={FORM_ID} variant="danger" aria-disabled={pending || undefined}>
+          <Button type="submit" form={FORM_ID} variant="danger" disabled={byBarmajiyat && !confirmed} aria-disabled={pending || undefined}>
             {pending ? t('hosted.closeAccount.submitting') : t('hosted.closeAccount.submit')}
           </Button>
         </div>
@@ -94,6 +116,8 @@ export function CloseAccountDrawer({ onClose, onDownload, atDoor = false }: { on
             <span>
               {atDoor && (banner.kind === 'blocked' || banner.kind === 'blockedPayer')
                 ? t('hosted.closeAccount.blockedAtDoor', { names: list(banner.kind === 'blocked' ? banner.profiles : banner.accounts), email: isolate(SUPPORT_EMAIL) })
+                : banner.kind === 'confirm'
+                ? t(`hosted.barmajiyat.error.${banner.problem}`)
                 : banner.kind === 'blocked'
                 ? t('hosted.closeAccount.blocked', { profiles: list(banner.profiles) })
                 : banner.kind === 'blockedPayer'
@@ -146,6 +170,14 @@ export function CloseAccountDrawer({ onClose, onDownload, atDoor = false }: { on
             <bdi dir="ltr">{me.user.email}</bdi>
             {afterEmail}
           </p>
+          {byBarmajiyat ? (
+            !confirmed && (
+              <Button type="button" variant="primary" disabled={leaving} aria-busy={leaving} onClick={() => void onConfirm()}>
+                {t('hosted.asked.confirmTitle')}
+              </Button>
+            )
+          ) : (
+          <>
           <label className="form-label" htmlFor={`${ids}-password`}>
             {t('hosted.closeAccount.password')}
           </label>
@@ -166,6 +198,8 @@ export function CloseAccountDrawer({ onClose, onDownload, atDoor = false }: { on
               {t(shown ? 'hosted.auth.hide' : 'hosted.auth.show')}
             </button>
           </div>
+          </>
+          )}
         </div>
       </form>
     </Drawer>

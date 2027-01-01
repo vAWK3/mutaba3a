@@ -3,6 +3,7 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { setCookie } from 'hono/cookie';
 import type { AuthEventKind } from '../observability/auth-log.js';
+import { BARMAJIYAT_CONFIRM_ENDPOINT, BARMAJIYAT_CONFIRM_WINDOW_MS } from '../auth/barmajiyat-confirm.js';
 import { BARMAJIYAT_LINK_ENDPOINT } from '../auth/barmajiyat-door.js';
 import { verifyCurrentPassword } from '../auth/current-password.js';
 import { personSession, type AppEnv, type SessionSettings } from '../auth/middleware.js';
@@ -38,6 +39,7 @@ import { emailNotAccepted, signupClosed } from './self-service.js';
  *   POST /v1/auth/identity        token → signed_in (the uid is linked) or needs_link
  *   POST /v1/auth/identity/link   token + the old account's password (or a fresh verified mailbox) → linked and signed in
  *   POST /v1/me/barmajiyat-link   token + an open session, plus its own proof → THIS account is linked (BARMAJIYAT_REQUIRED's screen)
+ *   POST /v1/sessions/current/confirm   token of the connected account → this session counts as confirmed for 10 minutes (MUT-2586)
  *
  * Linking is proof of control, never email alone (ADR-711 d5). Two accounts never merge: a uid belongs to one person and
  * a person has one uid. The account's own second step still runs.
@@ -57,6 +59,7 @@ export const IDENTITY_SIGN_IN_ENDPOINTS: ReadonlySet<string> = new Set([
   'POST /v1/auth/identity/signup',
   'POST /v1/auth/identity/passkey-ceremony',
   BARMAJIYAT_LINK_ENDPOINT,
+  BARMAJIYAT_CONFIRM_ENDPOINT,
 ]);
 
 export interface IdentitySignInRouteOptions {
@@ -131,6 +134,8 @@ const OwnLinkRequestSchema = z
   })
   .strict()
   .openapi('BarmajiyatLinkRequest');
+const ConfirmRequestSchema = z.object({ idToken: IdTokenSchema }).strict().openapi('BarmajiyatConfirmRequest');
+const ConfirmedSchema = z.object({ confirmedUntil: z.string().datetime() }).openapi('BarmajiyatConfirmed');
 const StateSchema = z
   .object({
     state: z.enum(['signed_in', 'needs_link']),
@@ -384,6 +389,58 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
           await c.get('moveOwnedTeams')?.({ userId: user.id, uid: claims.uid });
         }
         return me();
+      });
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/sessions/current/confirm',
+      tags: ['Sign in with Barmajiyat'],
+      summary: 'Confirm it’s you on the Barmajiyat page, in place of the MTB3A password (MUT-2586)',
+      description: 'Takes the token the Barmajiyat page returns from `mode=confirm`. Only for the Barmajiyat account this person is connected to, signed in there at most 10 minutes ago. For 10 minutes after it, this session may close the account, add a passkey and change two-step sign-in without the current password; the password goes on working. It is never the second step, never an operator’s step-up, and a password change ends it. Additive since 1.697.0-mut2586.',
+      security: [{ session: [] }, { deviceSession: [] }],
+      request: { body: { required: true, content: { 'application/json': { schema: ConfirmRequestSchema } } } },
+      responses: {
+        200: { description: 'Confirmed', content: { 'application/json': { schema: ConfirmedSchema } } },
+        401: errorResponse('No valid session'),
+        403: errorResponse('PRINCIPAL_NOT_ACCEPTED (also an operator), CROSS_SITE_REQUEST or ACCOUNT_CLOSING'),
+        404: errorResponse('NOT_FOUND: Sign in with Barmajiyat is off on this server'),
+        409: errorResponse('CONFLICT reason NOT_LINKED (this person has no Barmajiyat account connected) or OTHER_ACCOUNT (the token is another Barmajiyat account’s)'),
+        422: errorResponse('VALIDATION_FAILED reason TOKEN_INVALID or TOKEN_STALE (sign in to Barmajiyat again)'),
+        429: errorResponse('RATE_LIMITED'),
+        503: errorResponse('SERVICE_UNAVAILABLE: the token could not be checked; try again'),
+      },
+    }),
+    async (c) => {
+      const { idToken } = c.req.valid('json');
+      const { user, session } = personSession(c);
+      const client = session.kind === 'device' ? 'app' : 'web';
+      return logged(c, 'identity.confirm_refused', client, async (attempt) => {
+        attempt.userId = user.id;
+        const now = c.get('now')();
+        await guard(c, client);
+        if (user.operatorAt !== null) {
+          attempt.refused = 'operator';
+          throw new ApiError('PRINCIPAL_NOT_ACCEPTED', 'An operator confirms with a passkey', { reason: 'OPERATOR' });
+        }
+        let claims: IdentityClaims;
+        try {
+          claims = await claimsOf(idToken, now, FRESH_SIGN_IN_MS);
+        } catch (e) {
+          throw aboutTheBody(e);
+        }
+        const link = await store.barmajiyatIdentities.findByUser(user.id);
+        if (!link) throw new ApiError('CONFLICT', 'Connect your Barmajiyat account first', { reason: 'NOT_LINKED' });
+        if (link.uid !== claims.uid) throw new ApiError('CONFLICT', 'This is another Barmajiyat account', { reason: 'OTHER_ACCOUNT' });
+        const audit = (await store.memberships.listByUser(user.id)).map((m) => ({
+          organizationId: m.organizationId, actorType: 'USER' as const, actorId: user.id, action: 'user.confirmed', entityType: 'user', entityId: user.id, requestId: c.get('requestId'), metadata: { method: 'barmajiyat' },
+        }));
+        // Conditional on the session still being live: a password change that commits first wins.
+        if (!(await store.sessions.markConfirmed(session.id, now, audit))) throw new ApiError('UNAUTHENTICATED', 'This session has ended; sign in again');
+        options.twoFactor.log(c, 'identity.confirmed', user.id, { method: 'identity', sessionKind: session.kind });
+        return c.json({ confirmedUntil: new Date(now.getTime() + BARMAJIYAT_CONFIRM_WINDOW_MS).toISOString() }, 200);
       });
     },
   );

@@ -3844,7 +3844,7 @@ export const PasswordChangedTokenSchema = z
 // ---- MUT-333: close my account (ADR-188) -------------------------------------------
 
 export const CloseAccountRequestSchema = z
-  .object({ password: z.string().min(1).max(PRESENTED_PASSWORD_MAX_LENGTH).openapi({ description: 'The account password, typed again' }) })
+  .object({ password: z.string().min(1).max(PRESENTED_PASSWORD_MAX_LENGTH).optional().openapi({ description: 'The account password, typed again. Left out only within 10 minutes of POST /v1/sessions/current/confirm (1.697.0-mut2586)' }) })
   .strict()
   .openapi('CloseAccountRequest');
 

@@ -1,6 +1,7 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { RegistrationResponseJSON } from '@simplewebauthn/server';
+import { isBarmajiyatConfirmed } from '../auth/barmajiyat-confirm.js';
 import { verifyCurrentPassword } from '../auth/current-password.js';
 import { personSession, type AppEnv, type SessionSettings } from '../auth/middleware.js';
 import { passkeyNameFor } from '../auth/passkey-names.js';
@@ -96,6 +97,7 @@ export function passkeyRoutes(options: PasskeyRouteOptions): OpenAPIHono<AppEnv>
     if (user.operatorAt) return assertOperatorStepUp(session, now);
     if (now.getTime() - session.credentialsVerifiedAt.getTime() <= STEP_UP_WINDOW_MS) return;
     if (currentPassword === undefined) {
+      if (await isBarmajiyatConfirmed(store, user, session, now)) return;
       throw new ApiError('RECENT_SIGN_IN_REQUIRED', 'Enter your password to add a passkey', { windowMinutes: STEP_UP_WINDOW_MS / 60_000 });
     }
     await verifyCurrentPassword({ store, passwordHasher, throttle }, user, currentPassword, now, c.get('requestId'));

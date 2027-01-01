@@ -44,6 +44,7 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'POST /v1/me/signup-choice': 'open',
   'POST /v1/me/password': 'open',
   'DELETE /v1/sessions/current': 'open',
+  'POST /v1/sessions/current/confirm': 'open',
   'DELETE /v1/device-sessions/current': 'open',
   // MUT-2456 (ADR-750 d7): everything on You is free, so a lapse on a business never closes a person's goals.
   'GET /v1/savings-goals': 'open',

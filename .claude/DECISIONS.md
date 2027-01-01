@@ -614,6 +614,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-833 | MTB3A is the money engine behind every Barmajiyat app, and an app can be replaced without touching its money code (MUT-2499; builds on ADR-514, ADR-543 and ADR-604; amends ADR-611 d4), 2027-01-01 | Accepted (Basel, 2026-12-24 and 2026-12-31). The source of truth for how the apps relate is https://barmajiyat.atlassian.net/wiki/spaces/PM/pages/48431106. | 2027-01-01 |
 | ADR-834 | A charge with a receipt or an invoice is locked when its agreement is corrected (MUT-2845; amends MUT-444's rule that every billed line is replaced), 2027-01-01 | Accepted (Basel, 2027-01-01). | 2027-01-01 |
 | ADR-835 | someone invited again gets the new role only, and the inviter is told first (MUT-2781), 2027-01-01 |  | 2027-01-01 |
+| ADR-836 | a fresh Barmajiyat sign-in confirms the open session in place of MTB3A's password (MUT-2586), 2027-01-01 |  | 2027-01-01 |
 <!-- index:end -->
 
 ---
@@ -14406,6 +14407,17 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 - **Already elsewhere, uploaded statements:** linked there by default only for the same vendor and in one other profile; found in two, nothing is chosen.
 - `vendorFilingsBy` stays for the inbox's matching (`unassigned/`).
 
+## ADR-836: a fresh Barmajiyat sign-in confirms the open session in place of MTB3A's password (MUT-2586), 2027-01-01
+
+**Context.** An account started from Barmajiyat holds a random password nobody knows. Closing it always asked for that password, and each wrong try counted toward the lockout.
+
+**Decision.**
+1. `sessions.confirmedAt` is its own stamp, set only by `POST /v1/sessions/current/confirm` with a token of the Barmajiyat account connected to the person, signed in at most 10 minutes ago. It counts for 10 minutes, on that session only, and only while that same connection stands.
+2. It is not `stepUpAt` (an operator's passkey, ADR-212), not `twoFactorAt` (issuing, ADR-274) and not `credentialsVerifiedAt` (what a password change revokes by). Operators are refused, a password change clears it, and it cannot mark a session already ended.
+3. Routes take it only when no password was sent. A password that is sent is checked as before, lockout included.
+4. A refused token is a 4xx about the body, never 401: the open session stays.
+
+**Consequences.** One additive nullable column. Setting a first password still asks for nothing (MUT-596). Until the phone has the button, its person closes the account on the website.
 ## ADR-835: someone invited again gets the new role only, and the inviter is told first (MUT-2781), 2027-01-01
 
 **Context.** A person removed from a business can be invited again as staff, co-owner or accountant. Earlier records are not hidden from people who work in the whole business. Basel, 2027-01-01: the old role never comes back by itself; the inviter is told; nothing else returns unless they say so; an accountant's own notes, client number and assigned staff member (`AccountantClientRecord`) belong to the office, stay, and are never mentioned to the business.
