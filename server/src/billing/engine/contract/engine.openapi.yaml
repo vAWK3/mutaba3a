@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Barmajiyat billing engine port
-  version: 0.19.0
+  version: 0.20.0
   description: |
     What a billing engine serves and the billing door (`services/billing`) calls (BAR-143, docs/bar-123/plan.md §4.2). MTB3A's
     server serves it; `src/engine/reference.ts` is a stand-in for tests. An engine must pass `src/engine/conformance.ts`.
@@ -28,7 +28,8 @@ info:
       for by whoever pays now, also when its owner ended it, before or after the new payer said yes (0.19.0). If the new one is called off, the
       owner's last day holds again, or the end of what is charged since. So it does when that payer never comes, because another is
       chosen or the one before stays: what they said yes to goes with them, also behind a plan that was given, and a plan nobody had ended
-      goes on (0.19.0). A trial still on when the new payer
+      goes on (0.19.0). Once they pay, it is theirs like anything else they bought. More of a pack is on from their first day, and a plan
+      behind a given one starts no earlier than it, also when the given one is made to end sooner (0.20.0). A trial still on when the new payer
       starts, ended by its owner or not, goes on as the new plan's, which is charged the day after it; called off before its first
       day, the trial is the first plan's again, to its last day. A trial over before that day is charged for the days until it, by
       the month also when it was bought by the year. Kept after all, it goes by the year again, from the next month when this one
@@ -1664,14 +1665,14 @@ paths:
       - $ref: '#/components/parameters/OrgId'
     post:
       summary: Records that an organization has used an app's trial (0.17.0, BAR-350)
-      description: "It gets no second trial when it buys (`trialsUsed`). An organization that never had one still gets it. Said twice: the same answer. An app with no trial: `404 LINE_UNKNOWN`"
+      description: "It gets no second trial when it buys (`trialsUsed`). An organization that never had one still gets it. Said twice: the same answer. `endsOn`, today or later (0.20.0): the trial still runs elsewhere through that day, so a plan bought by then, and its add-ons, are free through it and charged the day after. Said again with another day, it moves; lines already bought keep theirs. An app with no trial: `404 LINE_UNKNOWN`"
       security:
         - operatorKey: []
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: false, required: [app], properties: { app: { type: string } } }
+            schema: { type: object, additionalProperties: false, required: [app], properties: { app: { type: string }, endsOn: { type: string, format: date } } }
       responses:
         '200':
           description: OK

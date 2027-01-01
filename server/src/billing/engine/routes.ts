@@ -136,7 +136,7 @@ export function engineRoutes(o: EngineRoutesOptions): Hono {
   ofOrg('post', '/cover/move/undo', false, refBody, ({ body }, id) => ({ op: 'undoMove', args: [id, body] }));
   ofOrg('post', '/gift', false, giftBody, ({ body }, id) => ({ op: 'givePlan', args: [id, body] }));
   ofOrg('put', '/gift/:app', false, giftChange, ({ p, body }, id) => ({ op: 'changeGift', args: [id, p.app, body] }));
-  ofOrg('post', '/trials', false, z.strictObject({ app: z.string().min(1) }), ({ body }, id) => ({ op: 'markTrialUsed', args: [id, body.app] }));
+  ofOrg('post', '/trials', false, z.strictObject({ app: z.string().min(1), endsOn: day.optional() }), ({ body }, id) => ({ op: 'markTrialUsed', args: [id, body.app, body.endsOn] }));
   ofOrg('post', '', true, newOrg, ({ who, body }, id) => ({ op: 'createOrg', args: [id, who.uid, firm(body)], accountId: body.accountId, status: 201 }));
   read('/orgs/:orgId/sold-to', false, orgScope, (l, call) => l.orgDetails(org(call)));
   ofOrg('put', '/sold-to', false, editSoldTo, ({ body }, id) => ({ op: 'setSoldTo', args: [id, body.soldTo] }));

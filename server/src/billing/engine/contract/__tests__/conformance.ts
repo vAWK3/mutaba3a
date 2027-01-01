@@ -915,6 +915,43 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
           await ok(pay(b, owner.uid, mine));
           expect((await line(b, STARTER)).endsAt).toBe(endsAt);
         });
+        it('a plan that went on because of a payer who came, and paid, doesn\'t end when that one is asked again and doesn\'t come (BAR-360)', async () => {
+          const b = await e.seedOrg(owner.uid), other = await e.seedPerson();
+          await ok(pay(b, owner.uid, await account(owner.uid))); await ok(add(b, STARTER)); await ok(end(b, STARTER));
+          const who = await approve(b, { line: STARTER });
+          await e.advanceTo('2027-03-10');
+          const theirs = await account(other.uid);
+          await ok(pay(b, other.uid, theirs));
+          await e.advanceTo('2027-04-10');
+          await approveAs(who, b, { line: GUESTS });
+          await ok(pay(b, other.uid, theirs));
+          expect(await line(b, STARTER)).not.toHaveProperty('endsAt');
+          expect(await line(b, GUESTS)).toBeUndefined();
+        });
+        it('the payer who was to come said yes twice and doesn\'t: the plan its owner had ended still ends (BAR-360)', async () => {
+          const b = await e.seedOrg(owner.uid), mine = await account(owner.uid);
+          await ok(pay(b, owner.uid, mine)); await ok(add(b, STARTER)); await ok(end(b, STARTER));
+          const { endsAt } = await line(b, STARTER);
+          const who = await approve(b, { line: STARTER });
+          await approveAs(who, b, { line: FIRM });
+          await ok(pay(b, owner.uid, mine));
+          expect(await line(b, FIRM)).toBeUndefined();
+          expect((await line(b, STARTER)).endsAt).toBe(endsAt);
+          await e.advanceTo('2027-02-04');
+          expect(await charges(b, '2027-01', '2027-02')).toEqual([]);
+        });
+        it('a plan behind a given one starts no earlier than the payer who said yes to it, also when the given one ends sooner (BAR-360)', async () => {
+          const b = await e.seedOrg(owner.uid);
+          await give(b, 'starter', '2027-03-15'); await ok(pay(b, owner.uid, await account(owner.uid)));
+          await approve(b, { line: FIRM });
+          await ok(e.call('PUT', `${at(b)}/gift/malafat`, { operator: true, body: { until: '2027-01-20', reason: 'pilot', by: 'basel' } }));
+          await e.advanceTo('2027-01-25');
+          expect(await charges(b, '2027-01')).toEqual([]);
+          await e.advanceTo('2027-02-04');
+          expect(await charges(b, '2027-01')).toEqual([]);
+          expect(await paid(b, '2027-02')).toEqual([FIRM]);
+          expect((await line(b, FIRM)).since).toBe('2027-02-01');
+        });
         it('a new owner takes over before the payer who was to come does: nobody is charged for what that one said yes to', async () => {
           const b = await biz();
           await ok(add(b, STARTER)); await approve(b, { line: FIRM });
@@ -1993,6 +2030,22 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         expect(gone.trialEndsOn).toBeUndefined();
         expect(first.trialEndsOn).toBe('2027-01-14');
         await refused(e.call('POST', `${at(org)}/trials`, { operator: true, body: { app: 'nope' } }), 404, 'LINE_UNKNOWN');
+      });
+      it('a trial that still runs elsewhere: a plan and add-ons bought by its last day are free through it, and charged the day after (MAL-1943)', async () => {
+        const [early, late] = [org, await e.seedOrg(owner.uid)], a = await account(owner.uid), HR = 'malafat.hr_compliance';
+        const until = (orgId: string, endsOn: string) => e.call('POST', `${at(orgId)}/trials`, { operator: true, body: { app: 'malafat', endsOn } });
+        for (const b of [early, late]) { await ok(pay(b, owner.uid, a)); await ok(until(b, '2027-02-10')); expect(await ok(until(b, '2027-02-20'))).toEqual({ orgId: b, app: 'malafat' }); }
+        await e.advanceTo('2027-02-12');
+        await ok(add(early, STARTER)); await ok(add(early, HR));
+        expect((await bill(early)).lines.filter((l: any) => l.kind === 'flat').map((l: any) => l.trialEndsOn)).toEqual(['2027-02-20', '2027-02-20']);
+        await e.advanceTo('2027-02-20');
+        expect(await charges(early, '2027-02')).toEqual([]);
+        await e.advanceTo('2027-02-21');
+        expect((await charges(early, '2027-02')).map((c) => c.line).sort()).toEqual([HR, STARTER].sort());
+        await ok(add(late, STARTER));
+        expect((await bill(late)).lines[0].trialEndsOn).toBeUndefined();
+        expect((await charges(late, '2027-02')).map((c) => c.line)).toEqual([STARTER]);
+        await refused(until(late, '2027-01-31'), 400, 'VALIDATION_FAILED');
       });
 
       /** Port 0.18.0. */
