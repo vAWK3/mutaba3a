@@ -243,10 +243,10 @@ const afterWholeMonth = (d: { from: Day; to: Day }): Day | undefined => {
 };
 const monthsIn = (from: Month, to: Month): number => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5)) - Number(from.slice(5)) + 1;
 export const alive = (l: OwnLine, day: Day) => l.since <= day && (l.endsAt === undefined || l.endsAt >= day);
-/** Its last day comes from a given plan's, not from somebody ending it (BAR-350). */
 /** Days ahead a trial elsewhere may still run: a mistyped year would be free for ever. */
 const MAX_TRIAL_LEFT = 90;
 const boughtBy = (l: OwnLine): Interval => (l.yearly ? 'year' : l.interval);
+/** Its last day comes from a given plan's, not from somebody ending it (BAR-350). */
 const byGift = (l: OwnLine): boolean => l.endedWith?.startsWith('gift:') ?? false;
 const trialing = (l: OwnLine, day: Day) => l.trialEndsOn !== undefined && day <= l.trialEndsOn;
 
