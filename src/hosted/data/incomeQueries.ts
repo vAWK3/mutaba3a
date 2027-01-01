@@ -1,6 +1,6 @@
 import { CAPTURE_UNDO_REASON } from './incomeAffordances';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type CreateIncomeRequest, type CreditRequest, type Currency, type Payment, type ApplyPaymentRequest, type Receivable, type SettleAndIssueRequest, type SettleBatchRequest, type SettleReceivableRequest } from '../api/client';
+import { api, type CreateIncomeRequest, type CreditRequest, type Currency, type Payment, type ApplyPaymentRequest, type Receivable, type SetPaymentWithholdingRequest, type SettleAndIssueRequest, type SettleBatchRequest, type SettleReceivableRequest } from '../api/client';
 import { isZeroDecimal } from '../format/DecimalAmount';
 import { profileKey } from '../session/me';
 import { everyPage } from './queries';
@@ -15,7 +15,7 @@ import { useDrawerEntrySaved } from './projectQueries';
  */
 
 export function invalidateIncome(queryClient: ReturnType<typeof useQueryClient>, profileId: string) {
-  for (const key of ['receivables', 'payments', 'receivable', 'payment', 'paymentsForEntry', 'credits', 'summary'] as const) {
+  for (const key of ['receivables', 'payments', 'receivable', 'payment', 'paymentsForEntry', 'credits', 'summary', 'withholding'] as const) {
     void queryClient.invalidateQueries({ queryKey: profileKey(profileId, key) });
   }
   // MUT-2387: the Income list with undocumented amounts.
@@ -84,6 +84,16 @@ export function useReversePayment(profileId: string) {
   return useMutation({
     mutationFn: ({ paymentId, reason, idempotencyKey }: { paymentId: string; reason: string; idempotencyKey: string }) =>
       api.reversePayment(profileId, paymentId, { reason }, idempotencyKey),
+    onSuccess: () => invalidateIncome(queryClient, profileId),
+  });
+}
+
+/** MUT-2763: set, change or remove what was withheld at source on a recorded payment. */
+export function useSetPaymentWithholding(profileId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ paymentId, body, version, idempotencyKey }: { paymentId: string; body: SetPaymentWithholdingRequest; version: number; idempotencyKey: string }) =>
+      api.setPaymentWithholding(profileId, paymentId, body, String(version), idempotencyKey),
     onSuccess: () => invalidateIncome(queryClient, profileId),
   });
 }

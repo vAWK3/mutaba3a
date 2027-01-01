@@ -15,7 +15,7 @@ import type { IdempotencyClaim, IntegrationProvider, LedgerStore, UserIdempotenc
  *   mismatch    → 422 IDEMPOTENCY_KEY_REUSED (same key, different request)
  *   in_progress → 409 OPERATION_IN_PROGRESS (a concurrent request owns it)
  *
- * A 5xx releases the key so the client may retry; 2xx and 4xx are final.
+ * A 5xx releases the key so the client may retry; 2xx and 4xx are final, but for the refusals `runIdempotent` lists.
  * The fingerprint covers method, path and body, so the same key cannot be
  * replayed against a different operation. The body counts by meaning, not
  * bytes (MUT-199): see `requestFingerprint`.
@@ -34,6 +34,12 @@ export function requireKey(c: Context<AppEnv>, operation: string): string {
   return key;
 }
 
+/**
+ * A claim with no answer for this long belongs to a request that died. An issue waits at most about 130 s (its turn for
+ * the Tax Authority's token, then ISSUE_WITH_ALLOCATION_TX_OPTIONS), and one still alive after this can't write twice: the document's key is unique.
+ */
+export const ABANDONED_AFTER_MS = 5 * 60_000;
+
 export interface ClaimOps {
   claim(args: { key: string; operation: string; fingerprint: string; at: Date }): Promise<IdempotencyClaim | UserIdempotencyClaim>;
   complete(args: { key: string; responseStatus: number; responseBody: unknown; at: Date }): Promise<void>;
@@ -50,7 +56,7 @@ export interface IdempotentOutcome {
  * The claim → run → complete-or-fail state machine, free of any framework (MUT-436, review R4/OV4): the Hono
  * middlewares below and the MCP write tools both run it. `fingerprints` are tried in order, the first being the
  * current one; a later one only matches a key stored under it (the pre-MUT-199 byte fingerprint).
- *   new         → run; a 5xx, a 429 or a 409 PLAN_LIMIT releases the key (nothing was done), any other status is stored and replays
+ *   new         → run; a 5xx, a 429, a 409 PLAN_LIMIT or a 409 PERIOD_CLOSED releases the key (nothing was done), any other status is stored and replays
  *   replay      → the stored outcome, `replayed: true`
  *   mismatch    → 422 IDEMPOTENCY_KEY_REUSED
  *   in_progress → 409 OPERATION_IN_PROGRESS
@@ -93,13 +99,19 @@ export async function runIdempotent(
   // upgrade or the monthly reset instead of replaying the refusal for ever.
   // MUT-2824: a refusal because an earlier attempt recorded other details is about the key, not this request's answer.
   // MUT-2591: Makhzan's monthly limit is the same: nothing was made, and a bigger plan opens it.
-  if (outcome.status >= 500 || outcome.status === 429 || (outcome.status === 409 && (isPlanLimitBody(outcome.body) || isMonthlyLimitBody(outcome.body))) || (outcome.status === 422 && isKeyReusedBody(outcome.body))) {
+  // MUT-2832: a closed month saved nothing, and the person may reopen it from the form and press Save again.
+  if (outcome.status >= 500 || outcome.status === 429 || (outcome.status === 409 && (isPlanLimitBody(outcome.body) || isMonthlyLimitBody(outcome.body) || isPeriodClosedBody(outcome.body) || isEarlierAccessBody(outcome.body))) || (outcome.status === 422 && isKeyReusedBody(outcome.body))) {
     await ops.fail({ key, at: now });
   } else {
     await ops.complete({ key, responseStatus: outcome.status, responseBody: outcome.body, at: (input.completedAt ?? (() => now))() });
   }
   return { ...outcome, replayed: false };
 }
+
+/** MUT-2781: "this person was here before" sent nothing; the confirmed send carries the same key with another body. */
+const isEarlierAccessBody = (body: unknown): boolean => (body as { error?: { details?: { reason?: unknown } | null } } | null)?.error?.details?.reason === 'EARLIER_ACCESS';
+
+const isPeriodClosedBody = (body: unknown): boolean => (body as { error?: { code?: unknown } } | null)?.error?.code === 'PERIOD_CLOSED';
 
 const isKeyReusedBody = (body: unknown): boolean => (body as { error?: { code?: unknown } } | null)?.error?.code === 'IDEMPOTENCY_KEY_REUSED';
 
@@ -175,19 +187,20 @@ function canonicalJson(value: unknown): string {
 }
 
 /** The claims of one profile's writes. */
-function organizationClaims(store: LedgerStore, organizationId: string): ClaimOps {
+function organizationClaims(store: LedgerStore, organizationId: string, takesOver = false): ClaimOps {
   return {
-    claim: (args) => store.idempotency.claim({ organizationId, ...args }),
+    claim: (args) => store.idempotency.claim({ organizationId, ...args, ...(takesOver ? { staleBefore: new Date(args.at.getTime() - ABANDONED_AFTER_MS) } : {}) }),
     complete: (args) => store.idempotency.complete({ organizationId, ...args }),
     fail: (args) => store.idempotency.fail({ organizationId, ...args }),
   };
 }
 
-export function idempotent(store: LedgerStore, operation: string): MiddlewareHandler<AppEnv> {
+/** `takesOver` (MUT-2829): a request that died without an answer is run again under its key. Only for a route that finds what the first run wrote. */
+export function idempotent(store: LedgerStore, operation: string, { takesOver = false }: { takesOver?: boolean } = {}): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const key = requireKey(c, operation);
     const auth = c.get('auth');
-    return withIdempotency(c, next, operation, claimKeyFor(auth, key), organizationClaims(store, auth.organization.id));
+    return withIdempotency(c, next, operation, claimKeyFor(auth, key), organizationClaims(store, auth.organization.id, takesOver));
   };
 }
 

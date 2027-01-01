@@ -7,6 +7,8 @@ import { trackPortal } from '../../analytics/portalAnalytics';
 import { AccessScopeList } from '../../components/AccessScopeList';
 import { Drawer, ReadOnlyFields } from '../../components/Drawer';
 import { ErrorIcon } from '../../../components/icons/generated';
+import { EarlierAccessNotice } from '../../components/EarlierAccessNotice';
+import { earlierAccessOf, type EarlierAccess } from '../../data/earlierAccess';
 import { accountantsKey, refetchAfterRefusal, useInviteAccountant } from '../../data/sharingQueries';
 import { useWritableFor } from '../../session/me';
 import { inviteErrorOf, type Line } from './sharingRules';
@@ -28,16 +30,20 @@ export interface InviteAccountantDrawerProps {
   listLimit?: number;
   onClose: () => void;
   onInvited: (grant: AccountantGrant) => void;
+  /** MUT-2781: "Invite again" on a former accountant opens here, the notice already showing. */
+  before?: { email: string; earlier: EarlierAccess };
 }
 
-export function InviteAccountantDrawer({ profile, listLimit, onClose, onInvited }: InviteAccountantDrawerProps) {
+export function InviteAccountantDrawer({ profile, listLimit, onClose, onInvited, before }: InviteAccountantDrawerProps) {
   const { t, language } = useLanguage();
   const ids = useId();
   const queryClient = useQueryClient();
   const writable = useWritableFor(profile);
   const invite = useInviteAccountant(profile.id);
   const fieldRef = useRef<HTMLInputElement>(null);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(before?.email ?? '');
+  // MUT-2781: set by the server's answer to the first send; the next send confirms it.
+  const [earlier, setEarlier] = useState<EarlierAccess | null>(before?.earlier ?? null);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [banner, setBanner] = useState<Line | null>(null);
 
@@ -53,10 +59,15 @@ export function InviteAccountantDrawer({ profile, listLimit, onClose, onInvited 
     }
     setFieldError(null);
     try {
-      const grant = await invite.mutateAsync({ email: address, locale: language });
+      const grant = await invite.mutateAsync({ email: address, locale: language, earlierAccess: earlier ? 'NEW_ONLY' : 'ASK' });
       void trackPortal('accountant_invited', {});
       onInvited(grant);
     } catch (error) {
+      const had = earlierAccessOf(error);
+      if (had) {
+        setEarlier(had);
+        return;
+      }
       const mapped = inviteErrorOf(error, address, listLimit);
       if (mapped.refetch) refetchAfterRefusal(queryClient, accountantsKey(profile.id));
       setFieldError(mapped.field ?? null);
@@ -113,7 +124,10 @@ export function InviteAccountantDrawer({ profile, listLimit, onClose, onInvited 
               value={email}
               aria-invalid={Boolean(fieldError)}
               aria-describedby={fieldError ? errorId : hintId}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setEarlier(null);
+              }}
             />
             {fieldError && (
               <p className="form-error" id={errorId}>
@@ -123,6 +137,7 @@ export function InviteAccountantDrawer({ profile, listLimit, onClose, onInvited 
           </div>
         </form>
       </ReadOnlyFields>
+      {earlier && <EarlierAccessNotice earlier={earlier} invitedAs="ACCOUNTANT" />}
       <AccessScopeList />
     </Drawer>
   );

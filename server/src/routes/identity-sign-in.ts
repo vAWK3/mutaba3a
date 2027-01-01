@@ -3,12 +3,13 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { setCookie } from 'hono/cookie';
 import type { AuthEventKind } from '../observability/auth-log.js';
+import { BARMAJIYAT_CONFIRM_ENDPOINT, BARMAJIYAT_CONFIRM_WINDOW_MS } from '../auth/barmajiyat-confirm.js';
 import { BARMAJIYAT_LINK_ENDPOINT } from '../auth/barmajiyat-door.js';
 import { verifyCurrentPassword } from '../auth/current-password.js';
 import { personSession, type AppEnv, type SessionSettings } from '../auth/middleware.js';
 import { isSamePortalOrigin, requestClientIp, sessionCookieName, sessionLifetime } from '../auth/sessions.js';
 import type { SignInLockout } from '../auth/sign-in-lockout.js';
-import { browserFamilyOf } from '../analytics/sign-in-events.js';
+import { passkeyReportFrom } from '../analytics/sign-in-events.js';
 import { beginOrIssue, identityLinkConflict, identityLinkedAudit, invalidCredentials, isLinkRefusalLogged, linkOutcomeOf, underReview, verifyPassword } from '../auth/sign-in.js';
 import type { TwoFactorFlow } from '../auth/two-factor-flow.js';
 import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
@@ -38,6 +39,7 @@ import { emailNotAccepted, signupClosed } from './self-service.js';
  *   POST /v1/auth/identity        token → signed_in (the uid is linked) or needs_link
  *   POST /v1/auth/identity/link   token + the old account's password (or a fresh verified mailbox) → linked and signed in
  *   POST /v1/me/barmajiyat-link   token + an open session, plus its own proof → THIS account is linked (BARMAJIYAT_REQUIRED's screen)
+ *   POST /v1/sessions/current/confirm   token of the connected account → this session counts as confirmed for 10 minutes (MUT-2586)
  *
  * Linking is proof of control, never email alone (ADR-711 d5). Two accounts never merge: a uid belongs to one person and
  * a person has one uid. The account's own second step still runs.
@@ -57,6 +59,7 @@ export const IDENTITY_SIGN_IN_ENDPOINTS: ReadonlySet<string> = new Set([
   'POST /v1/auth/identity/signup',
   'POST /v1/auth/identity/passkey-ceremony',
   BARMAJIYAT_LINK_ENDPOINT,
+  BARMAJIYAT_CONFIRM_ENDPOINT,
 ]);
 
 export interface IdentitySignInRouteOptions {
@@ -86,12 +89,14 @@ const confirmAddress = (address: string | null): ApiError =>
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const ClientSchema = z.enum(['web', 'app']).default('web');
-/** BAR-77: a passkey sign-in the portal could not finish, reported so PostHog can count it (the service sees only the ends it handles). */
+// Optional, not defaulted: the generated web type would call a defaulted field required.
+const ReportClientSchema = z.enum(['web', 'app']).optional();
+/** BAR-77: a passkey sign-in the portal or the phone (BAR-55, `client: app`) could not finish, reported so PostHog can count it (the service sees only the ends it handles). */
 const CeremonyReportSchema = z
   .discriminatedUnion('outcome', [
-    z.object({ outcome: z.literal('cancelled') }).strict(),
-    z.object({ outcome: z.literal('failed'), reason: z.enum(['refused', 'network', 'timeout', 'other']) }).strict(),
-    z.object({ outcome: z.literal('fallback_used'), reason: z.enum(['related_origins', 'older_passkey']) }).strict(),
+    z.object({ outcome: z.literal('cancelled'), client: ReportClientSchema }).strict(),
+    z.object({ outcome: z.literal('failed'), reason: z.enum(['refused', 'network', 'timeout', 'other']), client: ReportClientSchema }).strict(),
+    z.object({ outcome: z.literal('fallback_used'), reason: z.enum(['related_origins', 'older_passkey']), client: ReportClientSchema }).strict(),
   ])
   .openapi('PasskeyCeremonyReport');
 const IdTokenSchema = z.string().min(20).max(8192).openapi({ description: 'The Barmajiyat Identity (Firebase Auth) ID token' });
@@ -129,6 +134,8 @@ const OwnLinkRequestSchema = z
   })
   .strict()
   .openapi('BarmajiyatLinkRequest');
+const ConfirmRequestSchema = z.object({ idToken: IdTokenSchema }).strict().openapi('BarmajiyatConfirmRequest');
+const ConfirmedSchema = z.object({ confirmedUntil: z.string().datetime() }).openapi('BarmajiyatConfirmed');
 const StateSchema = z
   .object({
     state: z.enum(['signed_in', 'needs_link']),
@@ -147,9 +154,9 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
   const cookieOptions = { path: '/', httpOnly: true, secure: settings.secureCookie, sameSite: 'Strict' } as const;
   const signInDeps = { store, passwordHasher: options.passwordHasher, throttle: options.throttle, pepper: settings.pepper, twoFactor: options.twoFactor };
 
-  async function guard(c: Context<AppEnv>, kind: 'web' | 'app'): Promise<void> {
+  async function guard(c: Context<AppEnv>, kind: 'web' | 'app', bucket = 'sign-in'): Promise<void> {
     const ip = requestClientIp((h) => c.req.header(h), settings);
-    const decision = await options.ipLimiter.check(`sign-in:${ip}`, c.get('now')());
+    const decision = await options.ipLimiter.check(`${bucket}:${ip}`, c.get('now')());
     if (!decision.allowed) {
       c.header('Retry-After', String(decision.retryAfterSeconds));
       throw new ApiError('RATE_LIMITED', 'Too many sign-in attempts from this address', { retryAfterSeconds: decision.retryAfterSeconds });
@@ -386,6 +393,58 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
     },
   );
 
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/sessions/current/confirm',
+      tags: ['Sign in with Barmajiyat'],
+      summary: 'Confirm it’s you on the Barmajiyat page, in place of the MTB3A password (MUT-2586)',
+      description: 'Takes the token the Barmajiyat page returns from `mode=confirm`. Only for the Barmajiyat account this person is connected to, signed in there at most 10 minutes ago. For 10 minutes after it, this session may close the account, add a passkey and change two-step sign-in without the current password; the password goes on working. It is never the second step, never an operator’s step-up, and a password change ends it. Additive since 1.697.0-mut2586.',
+      security: [{ session: [] }, { deviceSession: [] }],
+      request: { body: { required: true, content: { 'application/json': { schema: ConfirmRequestSchema } } } },
+      responses: {
+        200: { description: 'Confirmed', content: { 'application/json': { schema: ConfirmedSchema } } },
+        401: errorResponse('No valid session'),
+        403: errorResponse('PRINCIPAL_NOT_ACCEPTED (also an operator), CROSS_SITE_REQUEST or ACCOUNT_CLOSING'),
+        404: errorResponse('NOT_FOUND: Sign in with Barmajiyat is off on this server'),
+        409: errorResponse('CONFLICT reason NOT_LINKED (this person has no Barmajiyat account connected) or OTHER_ACCOUNT (the token is another Barmajiyat account’s)'),
+        422: errorResponse('VALIDATION_FAILED reason TOKEN_INVALID or TOKEN_STALE (sign in to Barmajiyat again)'),
+        429: errorResponse('RATE_LIMITED'),
+        503: errorResponse('SERVICE_UNAVAILABLE: the token could not be checked; try again'),
+      },
+    }),
+    async (c) => {
+      const { idToken } = c.req.valid('json');
+      const { user, session } = personSession(c);
+      const client = session.kind === 'device' ? 'app' : 'web';
+      return logged(c, 'identity.confirm_refused', client, async (attempt) => {
+        attempt.userId = user.id;
+        const now = c.get('now')();
+        await guard(c, client);
+        if (user.operatorAt !== null) {
+          attempt.refused = 'operator';
+          throw new ApiError('PRINCIPAL_NOT_ACCEPTED', 'An operator confirms with a passkey', { reason: 'OPERATOR' });
+        }
+        let claims: IdentityClaims;
+        try {
+          claims = await claimsOf(idToken, now, FRESH_SIGN_IN_MS);
+        } catch (e) {
+          throw aboutTheBody(e);
+        }
+        const link = await store.barmajiyatIdentities.findByUser(user.id);
+        if (!link) throw new ApiError('CONFLICT', 'Connect your Barmajiyat account first', { reason: 'NOT_LINKED' });
+        if (link.uid !== claims.uid) throw new ApiError('CONFLICT', 'This is another Barmajiyat account', { reason: 'OTHER_ACCOUNT' });
+        const audit = (await store.memberships.listByUser(user.id)).map((m) => ({
+          organizationId: m.organizationId, actorType: 'USER' as const, actorId: user.id, action: 'user.confirmed', entityType: 'user', entityId: user.id, requestId: c.get('requestId'), metadata: { method: 'barmajiyat' },
+        }));
+        // Conditional on the session still being live: a password change that commits first wins.
+        if (!(await store.sessions.markConfirmed(session.id, now, audit))) throw new ApiError('UNAUTHENTICATED', 'This session has ended; sign in again');
+        options.twoFactor.log(c, 'identity.confirmed', user.id, { method: 'identity', sessionKind: session.kind });
+        return c.json({ confirmedUntil: new Date(now.getTime() + BARMAJIYAT_CONFIRM_WINDOW_MS).toISOString() }, 200);
+      });
+    },
+  );
+
   /** AC11: per Barmajiyat account. Its id is never a limiter key as it is: the shared limiter's store is another company's. */
   async function linkBudget(c: Context<AppEnv>, uid: string, now: Date): Promise<void> {
     const decision = await options.linkLimiter.check(createHmac('sha256', settings.pepper).update(`identity-link:${uid}`).digest('hex').slice(0, 32), now);
@@ -534,20 +593,22 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
       method: 'post',
       path: '/v1/auth/identity/passkey-ceremony',
       tags: ['Sign in with Barmajiyat'],
-      summary: 'The portal reports a passkey sign-in that did not finish (BAR-77)',
-      description: 'Sends passkey_sign_in_cancelled, passkey_sign_in_unfinished or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. Same-site portal calls only. 204 always, whether or not analytics is on.',
+      summary: 'A passkey sign-in that did not finish (BAR-77)',
+      description: 'Sends passkey_sign_in_cancelled, passkey_sign_in_unfinished or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. The portal calls it same-site; the phone sends `client: app` (BAR-55). Limited per address, apart from sign-in. 204 always, whether or not analytics is on.',
       security: [],
       request: { body: { required: true, content: { 'application/json': { schema: CeremonyReportSchema } } } },
       responses: { 204: { description: 'Noted' }, 403: errorResponse('CROSS_SITE_REQUEST'), 429: errorResponse('RATE_LIMITED') },
     }),
     async (c) => {
       const body = c.req.valid('json');
-      await guard(c, 'web');
-      const browser_family = browserFamilyOf(c.req.header('user-agent'));
+      // BAR-55: reports have their own count, so they never use up real sign-ins.
+      const client = body.client ?? 'web';
+      await guard(c, client, 'passkey-report');
+      const from = passkeyReportFrom(c, client);
       const events = c.get('serverEventSink');
       try {
-        if (body.outcome === 'cancelled') events.emit('passkey_sign_in_cancelled', { browser_family });
-        else events.emit(body.outcome === 'failed' ? 'passkey_sign_in_unfinished' : 'passkey_fallback_used', { reason: body.reason, browser_family });
+        if (body.outcome === 'cancelled') events.emit('passkey_sign_in_cancelled', from);
+        else events.emit(body.outcome === 'failed' ? 'passkey_sign_in_unfinished' : 'passkey_fallback_used', { reason: body.reason, ...from });
       } catch {
         // Analytics never fails the portal.
       }

@@ -147,6 +147,45 @@ export function describeLedgerStoreAccountantGrantsContract(name: string, makeSt
       expect(await store.accountantGrants.accept({ tokenDigest: again.grant.tokenDigest!, accountantUserId: a.id, at: at(9), auditFor: audit(o.profileId, 'accountant.accepted') })).toMatchObject({ kind: 'accepted', grant: { status: 'ACTIVE' } });
     });
 
+    it('MUT-2781: lastEnded is the accepted grant this address lost here, never a cancelled invite or another profile’s', async () => {
+      const store = await makeStore();
+      const o = await owner(store);
+      const other = await owner(store);
+      const a = (await store.users.create(userInput('acc'))).user;
+      const created = await invite(store, o, a.email);
+      if (created.kind !== 'created') throw new Error('invite failed');
+      await store.accountantGrants.accept({ tokenDigest: created.grant.tokenDigest!, accountantUserId: a.id, at: at(2), auditFor: audit(o.profileId, 'accountant.accepted') });
+      expect(await store.accountantGrants.lastEnded(o.profileId, a.email, null)).toBeNull();
+      await store.accountantGrants.revoke({ organizationId: o.profileId, grantId: created.grant.id, at: at(3), auditFor: audit(o.profileId, 'accountant.revoked') });
+      const again = await invite(store, o, a.email, 4);
+      if (again.kind !== 'created') throw new Error('invite failed');
+      await store.accountantGrants.revoke({ organizationId: o.profileId, grantId: again.grant.id, at: at(5), auditFor: audit(o.profileId, 'accountant.revoked') });
+      expect(await store.accountantGrants.lastEnded(o.profileId, a.email, null)).toMatchObject({ id: created.grant.id, status: 'REVOKED', revokedAt: at(3) });
+      expect(await store.accountantGrants.lastEnded(other.profileId, a.email, null)).toBeNull();
+      // The same person under another address is still them; someone else under another address is not.
+      expect(await store.accountantGrants.lastEnded(o.profileId, 'new-address@books.ps', a.id)).toMatchObject({ id: created.grant.id });
+      expect(await store.accountantGrants.lastEnded(o.profileId, 'new-address@books.ps', o.userId)).toBeNull();
+    });
+
+    it('MUT-2781: an accountant back after losing access starts as anyone new: their address waits and no default names the business', async () => {
+      const store = await makeStore();
+      const o = await owner(store);
+      const a = (await store.users.create(userInput('acc'))).user;
+      const accept = async (minute: number) => {
+        const sent = await invite(store, o, a.email, minute);
+        if (sent.kind !== 'created') throw new Error('invite failed');
+        await store.accountantGrants.accept({ tokenDigest: sent.grant.tokenDigest!, accountantUserId: a.id, at: at(minute + 1), auditFor: () => [] });
+        return sent.grant.id;
+      };
+      const grantId = await accept(1);
+      await store.receiptEmailSenders.add({ userId: a.id, organizationId: o.profileId, email: a.email, emailKey: a.email, tokenDigest: null, tokenExpiresAt: null, at: at(3), max: 5, locale: 'en', verified: true, isAccountEmail: false });
+      await store.users.setProfilePreferences(a.id, { defaultProfileId: o.profileId }, at(3));
+      await store.accountantGrants.revoke({ organizationId: o.profileId, grantId, at: at(4), auditFor: () => [] });
+      await accept(5);
+      expect(await store.receiptEmailSenders.listForUser(a.id)).toMatchObject([{ status: 'DISABLED', disabledReason: 'REMOVED' }]);
+      expect((await store.users.getById(a.id))?.defaultProfileId).toBeNull();
+    });
+
     it('stamps lastViewedAt with its audit row on an ACTIVE grant only', async () => {
       const store = await makeStore();
       const o = await owner(store);

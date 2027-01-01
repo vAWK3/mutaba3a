@@ -7,6 +7,7 @@ import { isListedDomain, loadDomainList } from '../email/domains/lists.js';
 import { domainOf } from '../email/domains/screen.js';
 import type { Mailer } from '../email/ports.js';
 import { ApiError } from '../errors.js';
+import { invitedAgain, withAuditMetadata, type EarlierAccessChoice } from '../invited-again.js';
 import type { Logger } from '../logger.js';
 import type { RateLimiter } from '../rate-limit.js';
 import type { AccountantGrantRecord, LedgerStore, Organization, UserRecord } from '../repositories/ports.js';
@@ -38,7 +39,7 @@ export interface InviteAccountantDeps {
 export async function inviteAccountant(
   c: Context<AppEnv>,
   deps: InviteAccountantDeps,
-  input: { owner: UserRecord; organization: Organization; email: string; locale?: UserRecord['locale'] | undefined; canWrite?: boolean | undefined; now: Date },
+  input: { owner: UserRecord; organization: Organization; email: string; locale?: UserRecord['locale'] | undefined; canWrite?: boolean | undefined; earlierAccess?: EarlierAccessChoice | undefined; now: Date },
 ): Promise<AccountantGrantRecord> {
   const { store, settings, inviteLimiter, maxPerProfile, mailer, logger } = deps;
   const { owner, organization, now } = input;
@@ -53,6 +54,7 @@ export async function inviteAccountant(
   if (isRefusedInviteDomain(domainOf(email))) throw new ApiError('VALIDATION_FAILED', 'Invite your accountant’s own address, not a throwaway or forwarding one', { reason: 'INVITE_ADDRESS_REFUSED' });
   const token = generateSetupToken();
   const requestId = c.get('requestId');
+  const again = await invitedAgain(store, { organizationId: organization.id, email, choice: input.earlierAccess, actorId: owner.id, requestId, at: now });
   const result = await store.accountantGrants.invite({
     organizationId: organization.id,
     inviteEmail: email,
@@ -64,7 +66,7 @@ export async function inviteAccountant(
     max: maxPerProfile,
     // MUT-1725 (ADR-512 d5): the owner's write switch on the invite, on unless they turn it off.
     canWrite: input.canWrite ?? true,
-    auditFor: (grant) => [grantAudit(grant, 'accountant.invited', owner.id, requestId)],
+    auditFor: (grant) => [withAuditMetadata(grantAudit(grant, 'accountant.invited', owner.id, requestId), again)],
   });
   if (result.kind === 'already_invited') throw new ApiError('CONFLICT', 'This address is already invited to this profile', { reason: 'ALREADY_INVITED' });
   if (result.kind === 'limit') throw new ApiError('CONFLICT', `This profile already has ${result.count} accountants or invites, the most it can`, { reason: 'ACCOUNTANT_LIMIT', limit: maxPerProfile });

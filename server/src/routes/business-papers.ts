@@ -2,23 +2,23 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { featureOn } from '../feature-grants.js';
 import { randomUUID } from 'node:crypto';
 import type { Context } from 'hono';
-import { todayFor, validationError } from '../agreements/compose.js';
+import { validationError } from '../agreements/compose.js';
 import { setupLinkOrigin } from '../auth/account-setup.js';
 import { requireScope, sessionAuth, type AppEnv, type SessionSettings } from '../auth/middleware.js';
 import { sessionDigest } from '../auth/sessions.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { verifyUploadedObject } from '../attachments/verify.js';
-import { cleanTypeName, copiedTypeName, CUSTOM_KIND_PATTERN, customKindOf, isCustomKind, makhzanOn, MAX_CUSTOM_TYPES, offeredTypes, TYPE_NAME_MAX } from '../business-papers/custom-types.js';
+import { cleanTypeName, copiedTypeName, CUSTOM_KIND_PATTERN, customKindOf, isCustomKind, makhzanOn, MAX_CUSTOM_TYPES, TYPE_NAME_MAX } from '../business-papers/custom-types.js';
 import { manageUrlFor, readOfficeTypes, savesNewTypes, withOfficeType } from '../business-papers/office-types.js';
 import { DocumentTypeRefused, type DocumentTypeLibrary } from '../business-papers/type-library.js';
 import type { Logger } from '../logger.js';
-import { businessPaperStorageKey, checkPaperFile, DEFAULT_LINK_EXPIRY_DAYS, KEEP_OLD_VERSIONS_DAYS, LINK_EXPIRY_DAYS, MAX_LIVE_LINKS, PAPER_DOWNLOAD_TTL_SECONDS, PAPER_KIND_IDS, PAPER_KINDS, paperKindOffered, paperKindSpec, paperState } from '../business-papers/papers.js';
+import { businessPaperStorageKey, checkPaperFile, DEFAULT_LINK_EXPIRY_DAYS, KEEP_OLD_VERSIONS_DAYS, LINK_EXPIRY_DAYS, MAX_LIVE_LINKS, PAPER_DOWNLOAD_TTL_SECONDS, PAPER_KIND_IDS, paperKindSpec } from '../business-papers/papers.js';
+import { assertPaperDates, assertPaperFillable, paperRows, paperTypeOf, paperVersionView, serializeFile, signedFile } from '../business-papers/shelf.js';
 import { ApiError } from '../errors.js';
 import { MakhzanUnavailable } from '../makhzan/client.js';
-import { rulesOf } from '../jurisdictions/index.js';
 import { linkToken, linkUrl } from '../links/token.js';
 import { notOwner, ownsProfile, profileTypeOf } from '../personal-profile.js';
-import type { AttachmentRecord, BusinessPaperLinkRecord, BusinessPaperRecord, LedgerStore } from '../repositories/ports.js';
+import type { BusinessPaperLinkRecord, BusinessPaperRecord, LedgerStore } from '../repositories/ports.js';
 import { IsoDateSchema } from '../schemas.js';
 import { PERSON } from './security.js';
 import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
@@ -105,7 +105,7 @@ const LinkRequestSchema = z
   .openapi('BusinessPaperLinkRequest');
 const SignedUrlSchema = z.object({ url: z.string(), expiresAt: z.string().datetime() }).openapi('BusinessPaperDownload');
 
-export const serializeFile = (f: AttachmentRecord | null) => (f ? { name: f.filename, mimeType: f.mimeType, sizeBytes: f.sizeBytes, ready: f.status === 'READY' && f.scanStatus === 'CLEAN' } : null);
+export { serializeFile, signedFile };
 
 export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPIHono<AppEnv> {
   const { store, settings } = options;
@@ -130,31 +130,9 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
   const audit = (c: Context<AppEnv>, organizationId: string, action: string, entityId: string, kind: string) =>
     store.audit.append({ organizationId, actorType: 'USER', actorId: sessionAuth(c).user.id, action, entityType: 'business_paper', entityId, metadata: { kind }, requestId: c.get('requestId') ?? null });
 
-  const version = async (organizationId: string, p: BusinessPaperRecord) => ({
-    id: p.id,
-    issuedOn: p.issuedOn,
-    expiresOn: p.expiresOn,
-    savedAt: p.createdAt.toISOString(),
-    endedAt: (p.replacedAt ?? p.deletedAt)?.toISOString() ?? null,
-    file: serializeFile(await store.businessPapers.fileOf(organizationId, p.attachmentId)),
-  });
-
-  /** MUT-2400: the profile's copy of a custom kind; null for a fixed one, 404 for a kind the profile doesn't use. */
-  async function typeOf(organizationId: string, kind: string) {
-    if (!isCustomKind(kind)) return null;
-    const type = (await store.businessPapers.types(organizationId)).find((t) => t.kind === kind);
-    if (!type) throw new ApiError('NOT_FOUND', 'No paper of this kind');
-    return type;
-  }
-
-  /** MUT-2400: a type no longer offered takes a new file only while it still holds one; so does a kind the country doesn't have (MUT-2754). */
-  async function assertFillable(c: Context<AppEnv>, organizationId: string, kind: string) {
-    const type = await typeOf(organizationId, kind);
-    const spec = paperKindSpec(kind);
-    if (spec && spec.needs === undefined) return;
-    if ((await store.businessPapers.current(organizationId)).some((p) => p.kind === kind)) return;
-    if (spec ? !paperKindOffered(spec, (await rulesOf(store, organizationId)).offers) : type && !(await offeredTypes({ store: options.baseStore, library: options.library }, [type], c.get('now')())).has(kind)) throw new ApiError('NOT_FOUND', 'No paper of this kind');
-  }
+  const version = (p: BusinessPaperRecord) => paperVersionView(store, p);
+  const typeOf = (organizationId: string, kind: string) => paperTypeOf(store, organizationId, kind);
+  const shelf = { store, baseStore: options.baseStore, library: options.library };
 
   /**
    * MUT-2400: the types of the business that asks exist only for an accountant who may write in this client's books, when
@@ -182,10 +160,6 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
     lastOpenedAt: l.lastOpenedAt?.toISOString() ?? null,
   });
 
-  const datesValid = (issuedOn: string | null | undefined, expiresOn: string | null | undefined) => {
-    if (issuedOn && expiresOn && expiresOn < issuedOn) throw validationError('EXPIRES_BEFORE_ISSUED', 'The expiry is before the issue date', { field: 'expiresOn' });
-  };
-
   app.openapi(
     createRoute({
       method: 'get',
@@ -199,22 +173,8 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
     }),
     async (c) => {
       const { organization } = await profileOf(c, 'read');
-      const now = c.get('now')();
-      const today = todayFor(organization, now);
-      const current = new Map((await store.businessPapers.current(organization.id)).map((p) => [p.kind, p]));
-      const row = async (kind: string) => {
-        const p = current.get(kind) ?? null;
-        return { state: paperState(p, today), paper: p ? await version(organization.id, p) : null };
-      };
-      const { offers } = await rulesOf(store, organization.id);
-      const kinds = PAPER_KINDS.filter((spec) => current.has(spec.kind) || paperKindOffered(spec, offers));
-      const items = await Promise.all(kinds.map(async (spec) => ({ kind: spec.kind, labels: spec.labels, expires: spec.expires, ...(await row(spec.kind)) })));
-      // MUT-2400: a type shows while it holds a paper; empty, only while offered, and to an accountant only their own office's.
-      const types = await store.businessPapers.types(organization.id);
-      const offered = await offeredTypes({ store: options.baseStore, library: options.library }, types, now);
       const { access: door, writingFor } = sessionAuth(c);
-      const shown = types.filter((t) => current.has(t.kind) || (offered.has(t.kind) && (door !== 'accountant' || t.askingOrganizationId === writingFor?.officeId)));
-      const custom = await Promise.all(shown.map(async (t) => ({ kind: t.kind, name: t.name, labels: { he: t.name, ar: t.name, en: t.name }, expires: 'typical' as const, ...(await row(t.kind)) })));
+      const { items, custom } = await paperRows(shelf, organization, c.get('now')(), (t) => door !== 'accountant' || t.askingOrganizationId === writingFor?.officeId);
       return c.json({ items, ...(custom.length > 0 ? { custom } : {}) }, 200);
     },
   );
@@ -296,7 +256,7 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
     }),
     async (c) => {
       const { organization } = await profileOf(c, 'write');
-      await assertFillable(c, organization.id, c.req.valid('param').kind);
+      await assertPaperFillable(shelf, organization.id, c.req.valid('param').kind, c.get('now')());
       const s = storage();
       const body = c.req.valid('json');
       const check = checkPaperFile(body);
@@ -347,12 +307,12 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
       const { organization, user } = await profileOf(c, 'write');
       const { kind } = c.req.valid('param');
       const body = c.req.valid('json');
-      datesValid(body.issuedOn, body.expiresOn);
-      await assertFillable(c, organization.id, kind);
+      assertPaperDates(body.issuedOn, body.expiresOn);
+      await assertPaperFillable(shelf, organization.id, kind, c.get('now')());
       const result = await store.businessPapers.put({ id: randomUUID(), organizationId: organization.id, kind, attachmentId: body.attachmentId, issuedOn: body.issuedOn ?? null, expiresOn: body.expiresOn ?? null, userId: user.id, at: c.get('now')() });
       if (result.kind === 'file_not_found') throw validationError('FILE_NOT_FOUND', 'Upload the file first', { field: 'attachmentId' });
       await audit(c, organization.id, 'business_paper.saved', result.paper.id, kind);
-      return c.json(await version(organization.id, result.paper), result.replaced ? 200 : 201);
+      return c.json(await version(result.paper), result.replaced ? 200 : 201);
     },
   );
 
@@ -374,10 +334,10 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
       await typeOf(organization.id, kind);
       const current = (await store.businessPapers.current(organization.id)).find((p) => p.kind === kind);
       if (!current) throw new ApiError('NOT_FOUND', 'No paper of this kind');
-      datesValid(body.issuedOn === undefined ? current.issuedOn : body.issuedOn, body.expiresOn === undefined ? current.expiresOn : body.expiresOn);
+      assertPaperDates(body.issuedOn === undefined ? current.issuedOn : body.issuedOn, body.expiresOn === undefined ? current.expiresOn : body.expiresOn);
       const paper = await store.businessPapers.patch({ organizationId: organization.id, kind, ...(body.issuedOn !== undefined ? { issuedOn: body.issuedOn } : {}), ...(body.expiresOn !== undefined ? { expiresOn: body.expiresOn } : {}), at: c.get('now')() });
       if (!paper) throw new ApiError('NOT_FOUND', 'No paper of this kind');
-      return c.json(await version(organization.id, paper), 200);
+      return c.json(await version(paper), 200);
     },
   );
 
@@ -399,7 +359,7 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
       const paper = await store.businessPapers.remove({ organizationId: organization.id, kind, at: c.get('now')() });
       if (!paper) throw new ApiError('NOT_FOUND', 'No paper of this kind');
       await audit(c, organization.id, 'business_paper.removed', paper.id, kind);
-      return c.json(await version(organization.id, paper), 200);
+      return c.json(await version(paper), 200);
     },
   );
 
@@ -422,7 +382,7 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
       const result = await store.businessPapers.restore({ organizationId: organization.id, kind, since: new Date(now.getTime() - KEEP_OLD_VERSIONS_DAYS * DAY_MS), at: now });
       if (result.kind === 'conflict') throw new ApiError('CONFLICT', 'This kind already has a paper', { reason: 'PAPER_EXISTS' });
       if (result.kind === 'gone') throw new ApiError('NOT_FOUND', 'Nothing to restore');
-      return c.json(await version(organization.id, result.paper), 200);
+      return c.json(await version(result.paper), 200);
     },
   );
 
@@ -441,7 +401,7 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
     async (c) => {
       const { organization } = await profileOf(c, 'read');
       await typeOf(organization.id, c.req.valid('param').kind);
-      const items = await Promise.all((await store.businessPapers.history(organization.id, c.req.valid('param').kind)).map((p) => version(organization.id, p)));
+      const items = await Promise.all((await store.businessPapers.history(organization.id, c.req.valid('param').kind)).map((p) => version(p)));
       return c.json({ items }, 200);
     },
   );
@@ -553,14 +513,6 @@ export async function fromLibrary<T>(logger: Pick<Logger, 'warn'>, call: Promise
     logger.warn({ event: 'document_types_unavailable', error: err instanceof MakhzanUnavailable ? err.reason : err instanceof Error ? err.name : 'error' }, 'document types unavailable');
     throw new ApiError('SERVICE_UNAVAILABLE', "Document types can't be reached right now", { reason: 'DOCUMENT_TYPES_UNAVAILABLE' });
   }
-}
-
-/** A signed download of a paper file, only when READY and CLEAN. */
-export async function signedFile(storage: AttachmentStorage, file: AttachmentRecord | null, now: Date): Promise<{ url: string; expiresAt: string }> {
-  if (!file) throw new ApiError('NOT_FOUND', 'No such file');
-  if (file.status !== 'READY' || file.scanStatus !== 'CLEAN') throw new ApiError('CONFLICT', 'The file is not ready yet', { reason: 'FILE_NOT_READY' });
-  const signed = await storage.signDownload(file.storageKey, { filename: file.filename, mimeType: file.mimeType, ttlSeconds: PAPER_DOWNLOAD_TTL_SECONDS, now, disposition: 'inline', generation: file.objectGeneration ?? null });
-  return { url: signed.url, expiresAt: signed.expiresAt.toISOString() };
 }
 
 export { paperKindSpec };

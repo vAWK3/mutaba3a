@@ -41,6 +41,9 @@ export const AUTH_EVENT_KINDS = [
   'identity.unlinked',
   'identity.link_refused',
   'identity.signup_refused',
+  // MUT-2586: "Confirm it's you" on the Barmajiyat page, passed or refused.
+  'identity.confirmed',
+  'identity.confirm_refused',
 ] as const;
 
 export type AuthEventKind = (typeof AUTH_EVENT_KINDS)[number];

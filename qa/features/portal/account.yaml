@@ -65,6 +65,22 @@ features:
       - It lists the profiles that are deleted, the shared one that passes to its co-owner and the firm that keeps the records
       - A wrong password shows "That password is wrong." and closes nothing
       - The right password closes the account and the closing page names the day it will be deleted, with Keep my account and Sign out
+  - id: close-with-barmajiyat
+    title: A person with no MTB3A password confirms on the Barmajiyat page and closes the account (MUT-2586)
+    tier: secondary
+    manual: true # needs a sign-in on the Barmajiyat page
+    paths:
+      - src/hosted/session/barmajiyatConfirm.ts
+      - src/hosted/pages/auth/identity/identityPage.ts
+      - src/hosted/pages/auth/identity/IdentityReturnPage.tsx
+      - server/src/auth/barmajiyat-confirm.ts
+    steps:
+      - With an account started from Barmajiyat, open Close my account
+      - Press Confirm it's you and sign in on the Barmajiyat page
+      - Press Close my account
+    expect:
+      - No password is asked for; Close my account waits until the person has confirmed
+      - The same drawer is open on return, and closing shows the closing page with its day
   - id: close-cancel
     title: Signing in while the account is closing shows only the closing page; Keep my account brings everything back
     tier: secondary

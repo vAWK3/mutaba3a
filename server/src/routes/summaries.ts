@@ -18,7 +18,7 @@ import type { AgreementRecord, ExpenseCursor, ExpensePage, ExpenseRecord, FeePro
 import { latestTerms, termsTimeline } from '../retainers/terms.js';
 import { ACTIVITY_RANGE_MAX_MONTHS, ActivitySummaryQuerySchema, ActivitySummarySchema, VerdictQuerySchema, VerdictSchema, CustomerIdParamSchema, CustomerSummarySchema, OrganizationSummarySchema, PeriodSummaryQuerySchema, PeriodSummarySchema, ProjectIdParamSchema, ProjectSummaryResponseSchema, SummaryCurrencyQuerySchema, WithholdingSummaryQuerySchema, WithholdingSummarySchema } from '../schemas.js';
 import { offersWithholding } from '../jurisdictions/offered.js';
-import { withholdingByClient } from '../summaries/withholding.js';
+import { withholdingByClient, withholdingTotals } from '../summaries/withholding.js';
 import type { Logger } from '../logger.js';
 import { ledgerEntries } from '../statements/lines.js';
 import { summarizePeriod } from '../statements/period.js';
@@ -166,9 +166,9 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
       path: '/v1/summaries/withholding',
       tags: ['Summaries'],
       summary: 'Withholding tax (ניכוי במקור) per client over a period',
-      description: 'MUT-1322 (ADR-705): what each client withheld at source from its payments, per currency (never summed across currencies), with the gross those payments settled; POSTED payments dated in the range. Defaults to this calendar year. For the annual return: withheld tax is a credit against income tax.',
+      description: 'MUT-1322 (ADR-705): what each client withheld at source from its payments, per currency (never summed across currencies), with the gross those payments settled, the payments behind each row and a total per currency; POSTED payments dated in the range. Defaults to this calendar year. For the annual return: withheld tax is a credit against income tax. Needs `payments:read` beside `summaries:read` since it lists single payments (MUT-2763).',
       security: [{ apiKey: [] }, ...PERSON_OR_MALAFAT],
-      middleware: [requireScope('summaries:read')] as const,
+      middleware: [requireScope('summaries:read'), requireScope('payments:read')] as const,
       request: { query: WithholdingSummaryQuerySchema },
       responses: { 200: { description: 'Withholding per client', content: { 'application/json': { schema: WithholdingSummarySchema } } }, ...notFoundResponse, ...validationResponse, ...errorResponses },
     }),
@@ -190,8 +190,9 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
           to,
           rows: rows.map((r) => {
             const fmt = (minor: bigint) => formatMoney({ minor, currency: r.currency as Currency });
-            return { customerId: r.customerId, customerName: r.customerId ? (names.get(r.customerId) ?? null) : null, currency: r.currency as Currency, withheld: fmt(r.withheldMinor), settled: fmt(r.settledMinor), payments: r.payments };
+            return { customerId: r.customerId, customerName: r.customerId ? (names.get(r.customerId) ?? null) : null, currency: r.currency as Currency, withheld: fmt(r.withheldMinor), settled: fmt(r.settledMinor), payments: r.payments, items: r.items.map((p) => ({ paymentId: p.id, number: p.number, receivedOn: p.receivedOn, method: p.method, amount: fmt(p.amountMinor), withheld: fmt(p.withheldMinor ?? 0n) })) };
           }),
+          totals: withholdingTotals(rows).map((t) => ({ currency: t.currency as Currency, withheld: formatMoney({ minor: t.withheldMinor, currency: t.currency as Currency }), settled: formatMoney({ minor: t.settledMinor, currency: t.currency as Currency }) })),
         },
         200,
       );

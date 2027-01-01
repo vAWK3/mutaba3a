@@ -5,6 +5,7 @@ import { ledgerPrincipalRefusal } from '../general-ledger/access.js';
 import { savingsGoalRefusal } from '../savings-goals/access.js';
 import type { PasskeyServiceClient } from '../identity/passkey-client.js';
 import type { TeamProfilesView } from '../identity/team-profiles.js';
+import type { AddOwnedTeamBusinesses } from '../identity/team-businesses.js';
 import type { UsagePlan } from '../usage/kinds.js';
 import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie } from 'hono/cookie';
@@ -229,6 +230,8 @@ export type AppEnv = {
     withholdingTax: boolean;
     /** BAR-69 (app-shell.ts, from TEAM_PROFILE_LIST): /v1/me's profile list merged with the Team service; null = off. */
     teamProfiles: TeamProfilesView | null;
+    /** BAR-131 (same switch): makes the record of a business the person owns that started in another app; null = off. */
+    addOwnedTeamBusinesses: AddOwnedTeamBusinesses | null;
     /** MUT-2305 (app-shell.ts, from CUSTOMER_FIRST_STRICT, ADR-712): the S4 refusal is on. */
     customerFirstStrict: boolean;
     /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): /v1/me names `business_home`; the Home payload route answers. */

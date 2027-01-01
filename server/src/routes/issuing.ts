@@ -29,6 +29,7 @@ import { copyKindOf } from '../issuing/copies.js';
 import type { CopyMark } from '../issuing/pdf/model.js';
 import { familyOf } from '../business-brand/page-layout.js';
 import { ISSUER_LOGO_MAX_BYTES, logoTypeOf, saveBusinessLogo } from '../business-brand/logo.js';
+import { removeSignImage, saveSignImage, signImageTooLarge } from '../business-brand/sign-image.js';
 import { billsDeliveryNote } from '../issuing/delivery-note-invoice.js';
 import { ApiError, signingFailureCause } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
@@ -43,7 +44,7 @@ import { collectBytes } from '../http/collect-bytes.js';
 import { pullStream } from '../http/pull-stream.js';
 import { uniformFileBooksOf } from '../issuing/uniform-file-books.js';
 import { EARLIEST_ISSUING_DATE, storeUniformFileSource } from '../issuing/uniform-file-source.js';
-import { claimKeyFor, idempotent } from '../idempotency.js';
+import { ABANDONED_AFTER_MS, claimKeyFor, idempotent } from '../idempotency.js';
 import { pastMoneyDate } from '../income/compose.js';
 import { composeDocument, parseQuantity, type ComposeInput } from '../issuing/compose.js';
 import { docTypeName, documentNumberLabel } from '../issuing/labels.js';
@@ -71,6 +72,7 @@ import { formatMoney, isSupportedCurrency, type Currency } from '../money.js';
 import type { Logger } from '../logger.js';
 import { creditCap } from '../issuing/credit-split.js';
 import { registerDocumentsDueRoutes } from './documents-due.js';
+import { registerRecordedMoneyRoutes } from './recorded-money.js';
 import { consentInputOf, contactOf, registerDocumentConsentRoutes } from './document-consents.js';
 import { rulesFor } from '../issuing/rules.js';
 import { fxColumnsOf, legalAmountsOfComposed, lineBaseOf } from '../issuing/legal-amounts.js';
@@ -137,6 +139,8 @@ import {
   IssuedDocumentEventsSchema,
   ListIssuedDocumentsQuerySchema,
   StartingNumberRequestSchema,
+  IssueRequestOutcomeSchema,
+  OperationKeyParamSchema,
 } from '../schemas.js';
 import { actorNamesOf } from '../issuing/actor-names.js';
 import { withAcceptedEvent } from '../issuing/quote-accept.js';
@@ -789,6 +793,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
 
   /** One issue, from a request (POST /v1/issued-documents, and each item of MUT-660's Issue all). Throws the route's errors. */
   async function issueOne(c: Context<AppEnv>, organization: Organization, request: IssueRequest, requestKey: string): Promise<{ document: IssuedDocumentRecord; created: boolean; warnings: CashLimitWarning[] }> {
+      // MUT-2829: this request issued already and its answer was lost. Before any check: what it changed would refuse it now.
+      const earlier = await store.issuing.issuedByKey(organization.id, requestKey);
+      if (earlier) {
+        if (request.quoteDraftId) await store.quoteDrafts.remove(organization.id, request.quoteDraftId);
+        return { document: earlier, created: false, warnings: [] };
+      }
       const body = splitBundle(request);
       // MUT-1956 (S4, ADR-705, Basel 2026-12-19; behind CUSTOMER_FIRST_STRICT, ADR-712, off until the phone floors are 50): money received issued to nobody (a receipt; an invoice-receipt from a
       // Received) needs a customer or an explicit Skip; the bare request older clients sent is refused. A receipt that pays
@@ -1781,7 +1791,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
 
   const imageContent = { 'image/png': { schema: z.string().openapi({ format: 'binary' }) }, 'image/jpeg': { schema: z.string().openapi({ format: 'binary' }) } };
   for (const { kind, path, name } of SIGN_IMAGE_ROUTES) {
-    const tooLarge = () => new ApiError('PAYLOAD_TOO_LARGE', `A ${name} is at most ${ISSUER_LOGO_MAX_BYTES / 1024} KB`);
+    const tooLarge = () => signImageTooLarge(kind);
     app.use(path, bodyLimit({ maxSize: ISSUER_LOGO_MAX_BYTES, onError: (c) => c.json(tooLarge().toEnvelope(c.get('requestId')), tooLarge().status) }));
 
     app.openapi(
@@ -1800,12 +1810,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const organization = await brandImageProfile(c, kind);
         await assertDetailsVersion(c, organization.id);
         const bytes = new Uint8Array(await c.req.arrayBuffer());
-        if (bytes.length > ISSUER_LOGO_MAX_BYTES) throw tooLarge();
-        const contentType = logoTypeOf(bytes);
-        if (!contentType || (issuedPdf && !(await issuedPdf.logoPrints(bytes)))) throw new ApiError('VALIDATION_FAILED', `A ${name} is a PNG or a JPEG file`, { field: 'body', reason: 'NOT_AN_IMAGE' });
-        const image = await store.issuing.addSignImage(organization.id, kind, { contentType, bytes, sha256: createHash('sha256').update(bytes).digest('hex') }, c.get('now')());
+        const image = await saveSignImage(store, { organizationId: organization.id, kind, bytes, at: c.get('now')(), prints: issuedPdf ? (b) => issuedPdf.logoPrints(b) : null });
         await audit(c, `issuer_${kind}.saved`, 'issuer_details', organization.id, { [`${kind}Id`]: image.id, bytes: bytes.length });
-        await store.businessBrand.changed(organization.id, c.get('now')());
         return c.body(null, 204);
       },
     );
@@ -1843,9 +1849,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       async (c) => {
         const organization = await brandImageProfile(c, kind);
         await assertDetailsVersion(c, organization.id);
-        await store.issuing.clearSignImage(organization.id, kind, c.get('now')());
+        await removeSignImage(store, { organizationId: organization.id, kind, at: c.get('now')() });
         await audit(c, `issuer_${kind}.removed`, 'issuer_details', organization.id);
-        await store.businessBrand.changed(organization.id, c.get('now')());
         return c.body(null, 204);
       },
     );
@@ -2232,7 +2237,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       description:
         'Irreversible: the document takes the next number of its type and is never changed or removed (a credit note corrects a tax invoice). It posts its money: a tax invoice an Owed, an invoice-receipt an Owed paid in full, a receipt a Received (paying appliesToDocumentId when given), a credit note a credit on its tax invoice up to what is still owed (422 ORIGINAL_PAID beyond). The date may not be in the future nor before the last document of its type (422 DATE_BEFORE_LAST_DOCUMENT). Sending the same Idempotency-Key again returns the same document. MUT-646: 409 ISSUING_SETUP_INCOMPLETE (`details.missing`, and `details.fields` for what the details still lack: address, city, phone|email) until the business details and the numbering answer are in. MUT-1853 (ADR-541, since 1.419.0-mut1853, with `tax_details_required`): `missing` may hold TAX_IDENTITY with `details.taxIdentityFields`; and a tax invoice, invoice-receipt or credit note to a BUSINESS customer at home without its number is 409 CONFLICT `details.reason` CUSTOMER_TAX_ID_REQUIRED with `details.customerId` (no number is used; receipts and payment requests are never refused for it). Owner or bookkeeper.',
       security: PERSON_OR_MALAFAT,
-      middleware: [requireScope('issuing:write'), requireTwoFactor(store), idempotent(store, 'issued_document.issue')] as const,
+      middleware: [requireScope('issuing:write'), requireTwoFactor(store), idempotent(store, 'issued_document.issue', { takesOver: true })] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(IssueDocumentRequestSchema) },
       responses: { 201: json('Issued', IssuedDocumentSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
@@ -2406,6 +2411,30 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     profileFor: (c, access) => issuingProfile(c, access),
     audit: (c, action, documentId) => audit(c, action, 'issued_document', documentId),
   });
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/issuing/requests/{idempotencyKey}',
+      tags: ['Issuing'],
+      summary: 'What became of an issue whose answer was lost (MUT-2829)',
+      description: 'ISSUED carries the document. RUNNING: the request is still being worked on; ask again. NONE: it issued nothing. Found by the Idempotency-Key it was sent with, even when the server failed after the document was written. Since 1.692.0-mut2829.',
+      security: PERSON_OR_MALAFAT,
+      middleware: [requireScope('issuing:read')] as const,
+      request: { params: OperationKeyParamSchema },
+      responses: { 200: json('What became of it', IssueRequestOutcomeSchema), ...notFoundResponse, ...validationResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const organization = await issuingProfile(c, 'read');
+      const key = c.req.valid('param').idempotencyKey;
+      // The claim first: one that ends between the two reads has its document by the second.
+      const claim = await store.idempotency.get(organization.id, claimKeyFor(c.get('auth'), key));
+      const document = await store.issuing.issuedByKey(organization.id, key);
+      if (document) return c.json({ status: 'ISSUED' as const, document: (await withState(c, organization, [document]))[0]! }, 200);
+      const running = claim?.status === 'PENDING' && c.get('now')().getTime() - claim.createdAt.getTime() < ABANDONED_AFTER_MS;
+      return c.json({ status: running ? ('RUNNING' as const) : ('NONE' as const) }, 200);
+    },
+  );
 
   app.openapi(
     createRoute({
@@ -3135,6 +3164,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
 
   // MUT-660: documents due, Issue all and not for invoice, behind the same gate and through the same single issue.
   registerDocumentsDueRoutes(app, { store, issuingProfile, issueOne, audit });
+  // MUT-2829 (ADR-828): what to ask before a receipt is issued, and a payment put on its invoice.
+  registerRecordedMoneyRoutes(app, store, issuingProfile, audit);
   // MUT-2008 (ADR-657): repeat schedules, under the same gate.
   registerRepeatRoutes(app, { store, issuingProfile, audit });
   registerDocumentConsentRoutes(app, { store, issuingProfile: (c, access) => issuingProfile(c, access) });

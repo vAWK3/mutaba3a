@@ -187,7 +187,7 @@ describe('the Accountants column (B1)', () => {
     const { user, stub } = portal(`/p/${ORG_B}/you/sharing`, { [`POST /v1/profiles/${ORG_B}/accountants`]: () => ok(fresh, 201) });
     await user.click(await screen.findByRole('button', { name: 'Invite h.audit@firm.com again' }));
     expect(await screen.findByText(`Invite sent to ${iso('h.audit@firm.com')}`)).toBeInTheDocument();
-    expect(stub.calls.find((call) => call.method === 'POST')?.body).toEqual({ email: 'h.audit@firm.com', locale: 'en' });
+    expect(stub.calls.find((call) => call.method === 'POST')?.body).toEqual({ email: 'h.audit@firm.com', locale: 'en', earlierAccess: 'ASK' });
     expect(track).toHaveBeenCalledWith('accountant_invited', {});
   });
 

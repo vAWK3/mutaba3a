@@ -18,7 +18,7 @@ export function identityPageOrigin(): string {
   return (set || DEFAULT_IDENTITY_PAGE_ORIGIN).replace(/\/+$/, '');
 }
 
-export type IdentityMode = 'signin' | 'manage';
+export type IdentityMode = 'signin' | 'manage' | 'confirm';
 export type IdentityLocale = 'ar' | 'en' | 'he';
 
 interface Pending {
@@ -26,6 +26,8 @@ interface Pending {
   next?: string;
   /** Asked with a session open (the Barmajiyat door): the answer links that account and never starts one. */
   door?: true;
+  /** MUT-2586: "Confirm it's you": the answer confirms the open session and signs nobody in. */
+  confirm?: true;
   at: number;
 }
 
@@ -48,9 +50,9 @@ export function identityPageUrl(opts: { mode: IdentityMode; locale: IdentityLoca
 }
 
 /** Remember what we asked for (one answer per state). */
-function rememberState(next?: string, door?: boolean): string {
+function rememberState(next?: string, door?: boolean, confirm?: boolean): string {
   const state = newState();
-  const pending: Pending = { state, at: Date.now(), ...(next ? { next } : {}), ...(door ? { door: true } : {}) };
+  const pending: Pending = { state, at: Date.now(), ...(next ? { next } : {}), ...(door ? { door: true } : {}), ...(confirm ? { confirm: true } : {}) };
   sessionStorage.setItem(STATE_KEY, JSON.stringify(pending));
   return state;
 }
@@ -66,7 +68,7 @@ export function handOffIdToken(idToken: string, next?: string): string {
 
 /** Remember what we asked for, then go. `next` is where the person was headed (a safe in-app path). */
 export function goToIdentityPage(opts: { mode: IdentityMode; locale: IdentityLocale; next?: string | undefined; add?: 'passkey'; door?: boolean }): void {
-  const state = rememberState(opts.next, opts.door);
+  const state = rememberState(opts.next, opts.door, opts.mode === 'confirm');
   window.location.assign(identityPageUrl({ mode: opts.mode, locale: opts.locale, state, ...(opts.add ? { add: opts.add } : {}) }));
 }
 
@@ -82,9 +84,9 @@ export async function identityPageAnswers(): Promise<boolean> {
 }
 
 export type IdentityReturn =
-  | { kind: 'token'; idToken: string; next?: string; door?: true }
+  | { kind: 'token'; idToken: string; next?: string; door?: true; confirm?: true }
   | { kind: 'done'; what: 'passkey'; next?: string }
-  | { kind: 'error'; error: 'cancelled' | 'failed' | 'state_invalid'; next?: string; door?: true };
+  | { kind: 'error'; error: 'cancelled' | 'failed' | 'state_invalid'; next?: string; door?: true; confirm?: true };
 
 /**
  * Read the fragment the page sent back. The pending record is consumed either way: a state answers once. A missing,
@@ -104,11 +106,11 @@ export function identityReturnOf(hash: string, now: number = Date.now()): Identi
   const valid = pending !== null && state !== null && state.length >= STATE_MIN_LENGTH && state === pending.state && now - pending.at <= PENDING_TTL_MS;
   if (!valid || pending === null) return { kind: 'error', error: 'state_invalid' };
   const next = pending.next;
-  const door = pending.door ? { door: true as const } : {};
+  const door = { ...(pending.door ? { door: true as const } : {}), ...(pending.confirm ? { confirm: true as const } : {}) };
   const idToken = params.get('idToken');
   if (idToken) return { kind: 'token', idToken, ...(next ? { next } : {}), ...door };
   if (params.get('done') === 'passkey') return { kind: 'done', what: 'passkey', ...(next ? { next } : {}) };
-  return { kind: 'error', error: params.get('error') === 'cancelled' ? 'cancelled' : 'failed', ...(pending.door && next ? { next } : {}), ...door };
+  return { kind: 'error', error: params.get('error') === 'cancelled' ? 'cancelled' : 'failed', ...((pending.door || pending.confirm) && next ? { next } : {}), ...door };
 }
 
 /** `a•••@studio.ps`: enough to recognise the address, not to read it out. */

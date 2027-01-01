@@ -1,6 +1,7 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { renderSVG } from 'uqr';
+import { isBarmajiyatConfirmed } from '../auth/barmajiyat-confirm.js';
 import { verifyCurrentPassword } from '../auth/current-password.js';
 import { personSession, type AppEnv, type SessionSettings } from '../auth/middleware.js';
 import { isSamePortalOrigin, requestClientIp } from '../auth/sessions.js';
@@ -68,7 +69,9 @@ export function twoFactorRoutes(options: TwoFactorRouteOptions): OpenAPIHono<App
    * sign-in is on, the current second step through a `manage` challenge (counted and locked like sign-in's).
    */
   async function prove(c: Context<AppEnv>, user: UserRecord, body: ManageBody, on: boolean): Promise<void> {
-    if (user.passwordChosen) await verifyCurrentPassword({ store, passwordHasher, throttle }, user, body.currentPassword ?? '', c.get('now')(), c.get('requestId'));
+    // MUT-2586: a confirmation on the Barmajiyat page stands in for a password that wasn't sent, never for the second step below.
+    const confirmed = body.currentPassword === undefined && (await isBarmajiyatConfirmed(store, user, personSession(c).session, c.get('now')()));
+    if (user.passwordChosen && !confirmed) await verifyCurrentPassword({ store, passwordHasher, throttle }, user, body.currentPassword ?? '', c.get('now')(), c.get('requestId'));
     if (!on) return;
     if (!body.challengeToken) throw new ApiError('TWO_FACTOR_REQUIRED', 'Confirm with your current second step first', { manage: true });
     await twoFactor.verify(c, store, { challengeToken: body.challengeToken, code: body.code, recoveryCode: body.recoveryCode }, { purpose: 'manage', userId: user.id });

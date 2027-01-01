@@ -62,7 +62,9 @@
 
 /* MUT-1829: the AI's vendor under the bank text, and the Check badge beside a value the AI chose. */
 .hp-stmt-vendor { display: inline-flex; align-items: center; gap: var(--space-1-5); flex-basis: 100%; }
-.hp-stmt-detail { display: inline-flex; align-items: center; gap: var(--space-1-5); }
+.hp-stmt-detail { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); }
+.hp-stmt-short { display: grid; gap: var(--space-1); flex-basis: 100%; padding: var(--space-3); background: var(--warning-subtle); border-radius: var(--radius-md); }
+.hp-stmt-short-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-1); }
 
 /* MUT-1796: the VAT line on Needs receipt. Butter is a warning, never rose; logical properties only. It opens and closes on a height spring (grid rows), reduced motion cross-fades. */
 .hp-vat-wrap { display: grid; grid-template-rows: 1fr; animation: hp-vat-open 300ms var(--ease-spring, cubic-bezier(0.2, 0.9, 0.3, 1)) both; }

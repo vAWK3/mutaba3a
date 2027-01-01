@@ -67,6 +67,11 @@ export class MemoryPaperCopies implements PaperCopyRepository {
     for (const r of requests) owe(r.makhzanId, r.askingOrganizationId, r.makhzanId);
   }
 
+  /** Whether Makhzan has still to erase something of this business. */
+  owesErasure(organizationId: string): boolean {
+    return [...this.#erasures.values()].some((row) => row.organizationId === organizationId);
+  }
+
   dropOrganizations(ids: ReadonlySet<string>): void {
     for (const id of ids) this.#on.delete(id);
     for (const [id, row] of this.#rows) if (ids.has(row.organizationId)) this.#rows.delete(id);

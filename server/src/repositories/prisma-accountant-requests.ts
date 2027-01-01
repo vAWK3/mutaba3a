@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { startAccess } from './prisma-receipt-email-senders.js';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { ACCOUNTANT_REQUEST_LIMIT_WINDOW_MS, ACCOUNTANT_REQUEST_RESEND_GAP_MS, requestRetryAfterSeconds } from '../accountants/requests.js';
 import type { AccountantClientRequestRecord, AccountantGrantRecord, AccountantRequestRepository, UserLocale } from './ports.js';
@@ -145,6 +146,7 @@ export function prismaAccountantRequests(db: () => PrismaClient): AccountantRequ
             const office = await accountantOfficeIdOf(tx, accountantUserId);
             const granted: AccountantGrantRecord[] = [];
             for (const p of plan) {
+              if (p.kind === 'invite' || p.kind === 'new') await startAccess(tx, { organizationId: p.organizationId, userId: accountantUserId, at: input.at });
               if (p.kind === 'invite') {
                 granted.push(
                   toAccountantGrant(

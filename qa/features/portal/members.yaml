@@ -80,3 +80,19 @@ features:
     expect:
       - The Team page opens, with no Members tab or card
       - It says the team is managed in Malafat; each seat shows its role, one says it hasn't signed in yet, and nothing can be changed
+  - id: invite-again
+    title: Inviting a former member says what they had; sending again gives the new role only (MUT-2781)
+    tier: secondary
+    tickets: [MUT-2781]
+    paths:
+      - src/hosted/components/EarlierAccessNotice.tsx
+      - src/hosted/data/earlierAccess.ts
+      - src/hosted/pages/members/InviteDrawer.tsx
+    steps:
+      - As a firm owner, invite an address that was a bookkeeper before
+      - Pick Bookkeeper, then send again
+      - Do it in Arabic at 375 px
+    expect:
+      - The drawer reads "Here before as Bookkeeper" with the dates, and what the picked role sees
+      - The second press sends with earlierAccess NEW_ONLY
+      - Arabic has no horizontal overflow
