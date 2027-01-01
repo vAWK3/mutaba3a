@@ -14428,7 +14428,7 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 1. A role is given only here, by an owner, one person at a time. The team's own role (admin or member) never becomes an MTB3A role.
 2. The route takes an MTB3A user id and asks the Team service now, never the cache. Anybody not on the team is 404, whether or not they have an account.
 3. It is open only with TEAM_ACCESS on, so a role given from the team ends when the person leaves it.
-4. A person who hasn't signed in to MTB3A is listed and can take no role: a membership needs an account.
+4. A person who hasn't signed in to MTB3A is listed and can take no role: a membership needs an account. One whose name isn't known is left out.
 5. `include=team` is asked for by name, so an older app is never sent a person with no role.
 6. Somebody removed and added again starts from nothing (ADR-835), and is listed without a role. Somebody who left and stayed out keeps their row, since it still holds a seat; Remove frees it.
 7. Giving the role ends the person's own open invitation.

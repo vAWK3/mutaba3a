@@ -23,6 +23,11 @@ describe('a rejected expense (MUT-2822)', () => {
     expect(expenseRow(expense({ approval: 'REJECTED' })).mark).toBe('REJECTED');
   });
 
+  it('says an expense waits for approval, with a document or without', () => {
+    expect(expenseRow(expense({ approval: 'PENDING', backing: backing([doc('RECEIPT')]) })).mark).toBe('WAITING_APPROVAL');
+    expect(expenseRow(expense({ approval: 'PENDING', backing: backing([], 'NEEDS_RECEIPT') }), true)).toMatchObject({ mark: 'WAITING_APPROVAL', name: 'Toner' });
+  });
+
   it('marks nothing else', () => {
     expect(expenseRow(expense({ approval: 'APPROVED', backing: backing([doc('RECEIPT')]) })).mark).toBeUndefined();
     expect(expenseRow(expense({ backing: backing([], 'NEEDS_RECEIPT') })).mark).toBeUndefined();

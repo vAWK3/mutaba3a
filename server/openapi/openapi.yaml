@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.697.0-mut2586
+  version: 1.698.0-mut1893
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -4126,6 +4126,21 @@ components:
         - email
         - role
     MemberRole:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum:
+            - OWNER
+            - BOOKKEEPER
+            - SUBMITTER
+      required:
+        - userId
+        - role
+    AddTeamMemberRequest:
       type: object
       properties:
         userId:
@@ -31269,6 +31284,10 @@ components:
           type: boolean
         clientPayroll:
           type: boolean
+        onTeam:
+          type: boolean
+          enum:
+            - true
       required:
         - name
         - role
@@ -65111,6 +65130,99 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/members:
+    post:
+      tags:
+        - Profiles
+      summary: Give somebody on the business’s team a role (MUT-1893)
+      description: "The firm’s OWNER only, for a person GET /v1/members?include=team lists with `onTeam` and a `userId`. The Team service is asked now whether they are on the team: 404 NOT_FOUND for anybody else, with an account or not. Staff seats as for an invitation (409 PLAN_LIMIT { limit: members }). Someone who was here before gets this role and nothing of what they had (MUT-2781). Audited as `membership.granted` { role, via: team }. Since 1.698.0-mut1893."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddTeamMemberRequest"
+      responses:
+        "201":
+          description: The member’s role now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberRole"
+        "403":
+          description: "ROLE_NOT_PERMITTED { domain: members }; TEAM_ACCESS_REQUIRED: the owner lacks team access"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not on this business’s team
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "PLAN_LIMIT { limit: members }; CONFLICT reason ALREADY_MEMBER (change the role with PATCH), NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "SERVICE_UNAVAILABLE: the team could not be read; nothing was changed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Profiles
+      summary: Who is on this profile (MUT-596); a firm owner also sees pending invitations (MUT-306)
+      description: "On a firm, not for a SUBMITTER: 403 ROLE_NOT_PERMITTED { domain: members } (MUT-305). MUT-306: members carry `userId`; for the firm’s OWNER, pending invitations follow the members (`kind: invitation`, expired ones included). MUT-1893: with `include=team`, for the OWNER of a business whose team Barmajiyat keeps, the people on that team with no MTB3A role are listed too (`onTeam`), and somebody removed from it and added again is there without their old role."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - team
+          required: false
+          name: include
+          in: query
+      responses:
+        "200":
+          description: Members
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileMembers"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/members/{userId}:
     patch:
       tags:
@@ -91747,40 +91859,6 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: Conflict; `details.reason` says which (see the API description)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "429":
-          description: Rate limited
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-  /v1/members:
-    get:
-      tags:
-        - Profiles
-      summary: Who is on this profile (MUT-596); a firm owner also sees pending invitations (MUT-306)
-      description: "On a firm, not for a SUBMITTER: 403 ROLE_NOT_PERMITTED { domain: members } (MUT-305). MUT-306: members carry `userId`; for the firm’s OWNER, pending invitations follow the members (`kind: invitation`, expired ones included)."
-      security:
-        - session: []
-        - deviceSession: []
-      responses:
-        "200":
-          description: Members
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ProfileMembers"
-        "401":
-          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "403":
-          description: Key lacks the required scope
           content:
             application/json:
               schema:
