@@ -10274,6 +10274,7 @@ export class MemoryLedgerStore implements LedgerStore {
     hasLiveKey: (organizationId) => [...this.keys.values()].some((k) => k.organizationId === organizationId && !k.revokedAt),
     hasLeftovers: (organizationId) => this.storagePurges.has(organizationId) || this.paperCopies.owesErasure(organizationId) || this.holdsIssuing(organizationId) || this.issuingRetentionLog.some((e) => e.organizationId === organizationId),
     recordTeam: (organizationId, at) => void this.businessTeamRows.set(organizationId, { organizationId, source: 'TEAM', mirroredMemberIds: [], updatedAt: at }),
+    startAccess: (userId, organizationId, at) => this.startAccess(userId, organizationId, at),
     audit: (events, at) => this.pushEvents(events, at),
   });
 

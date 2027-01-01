@@ -462,7 +462,9 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
       const emailKey = senderEmailKey(email);
       const verified = emailKey === senderEmailKey(user.email) && user.emailVerifiedAt !== null;
       // Typed in again, an address of theirs that is paused is the person choosing this profile for it, as the PATCH is.
-      const paused = (await store.receiptEmailSenders.listForUser(user.id)).find((s) => s.emailKey === emailKey && s.status === 'DISABLED' && s.verifiedAt !== null);
+      // One of theirs that is live already is answered as it is, below.
+      const mine = (await store.receiptEmailSenders.listForUser(user.id)).filter((s) => s.emailKey === emailKey);
+      const paused = mine.every((s) => s.status === 'DISABLED') ? mine.find((s) => s.verifiedAt !== null) : undefined;
       if (paused) {
         const back = await store.receiptEmailSenders.setProfile({ id: paused.id, organizationId: organization.id, at: now });
         if (back === 'taken') throw new ApiError('SENDER_TAKEN', 'This address already sends receipts to another account');

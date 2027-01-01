@@ -379,6 +379,21 @@ describe('MUT-1072 the accountant path', () => {
     expect((await view(h, accountant.token)).senders.filter((s: Loose) => s.email === 'hadi@books.ps')).toHaveLength(1);
   });
 
+  it('an address paused for one business and live for another is answered as it is, not as taken (MUT-2781)', async () => {
+    const { h, owner, accountant, grant } = await setUp();
+    await add(h, accountant.token, { email: 'hadi@books.ps', profileId: owner.organizationId });
+    await verify(h, linkTokenFor(h, 'hadi@books.ps'));
+    await h.store.accountantGrants.revoke({ organizationId: owner.organizationId, grantId: grant.id, at: h.clock.now, auditFor: () => [] });
+    await view(h, accountant.token);
+    const own = await h.store.receiptEmailSenders.add({ userId: accountant.id, organizationId: accountant.organizationId, email: 'hadi@books.ps', emailKey: 'hadi@books.ps', tokenDigest: null, tokenExpiresAt: null, at: h.clock.now, max: 10, locale: 'en', verified: true, isAccountEmail: false });
+    if (own.kind !== 'created') throw new Error(own.kind);
+
+    await grantAccountant(h, owner.organizationId, owner.id, accountant);
+    const again = await add(h, accountant.token, { email: 'hadi@books.ps', profileId: owner.organizationId });
+    expect(again.status).toBe(200);
+    expect(await read(again)).toMatchObject({ id: own.sender.id, status: 'verified' });
+  });
+
   it('with ACCOUNTANT_ACCESS off, no grant counts', async () => {
     const h = harness({ emailReceipts: ON });
     const owner = await signedIn(h, 'SOLO');

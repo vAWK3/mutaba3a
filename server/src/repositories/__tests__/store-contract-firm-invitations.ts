@@ -297,32 +297,36 @@ export function describeLedgerStoreFirmInvitationsContract(name: string, makeSto
         const store = await makeStore();
         const { org, rana } = await firm(store);
         const { user: lina } = await store.users.create(userInput());
-        const audit = { organizationId: org.id, actorType: 'SYSTEM' as const, actorId: null, action: 'membership.granted', entityType: 'user', entityId: lina.id, metadata: { role: 'OWNER' }, requestId: null };
-        const ways: Record<string, () => Promise<unknown>> = {
-          'a staff invitation': async () => {
+        // An operator can add an owner only to a business that has one.
+        const owned = await store.organizations.createOwned(rana.id, { name: 'Studio', slug: `studio-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: at(0) }, 6, { actorId: rana.id, requestId: null });
+        if (owned.kind !== 'created') throw new Error(owned.kind);
+        const studioId = owned.organization.id;
+        const audit = { organizationId: studioId, actorType: 'SYSTEM' as const, actorId: null, action: 'membership.granted', entityType: 'user', entityId: lina.id, metadata: { role: 'OWNER' }, requestId: null };
+        const ways: Record<string, { organizationId: string; giveAccess: () => Promise<unknown> }> = {
+          'a staff invitation': { organizationId: org.id, giveAccess: async () => {
             const sent = await invite(store, org.id, rana.id, { email: lina.email, tokenDigest: digest() });
             if (sent.kind !== 'created') throw new Error(sent.kind);
             expect((await decide(store, sent.invitation.id, lina.id, 'accept')).kind).toBe('accepted');
-          },
-          'an operator': () => store.memberships.grant(lina.id, org.id, at(8)),
-          'an operator, as owner': () => store.memberships.grantOwner(lina.id, org.id, at(8), 5, audit),
+          } },
+          'an operator': { organizationId: org.id, giveAccess: () => store.memberships.grant(lina.id, org.id, at(8)) },
+          'an operator, as owner': { organizationId: studioId, giveAccess: async () => expect((await store.memberships.grantOwner(lina.id, studioId, at(8), 5, audit)).kind).toBe('granted') },
         };
-        for (const [way, giveAccess] of Object.entries(ways)) {
+        for (const [way, { organizationId, giveAccess }] of Object.entries(ways)) {
           const email = `lina-${unique()}@home.ps`;
           // Left behind by a removal made before MUT-2781: nothing has read it since, so it still says VERIFIED.
-          const added = await store.receiptEmailSenders.add({ userId: lina.id, organizationId: org.id, email, emailKey: email, tokenDigest: null, tokenExpiresAt: null, at: at(7), max: 50, locale: 'en', verified: true, isAccountEmail: false });
+          const added = await store.receiptEmailSenders.add({ userId: lina.id, organizationId, email, emailKey: email, tokenDigest: null, tokenExpiresAt: null, at: at(7), max: 50, locale: 'en', verified: true, isAccountEmail: false });
           if (added.kind !== 'created') throw new Error(added.kind);
-          await store.users.setProfilePreferences(lina.id, { defaultProfileId: org.id }, at(7));
+          await store.users.setProfilePreferences(lina.id, { defaultProfileId: organizationId }, at(7));
           await giveAccess();
           expect(await store.receiptEmailSenders.getById(added.sender.id), way).toMatchObject({ status: 'DISABLED', disabledReason: 'REMOVED' });
           expect((await store.users.getById(lina.id))?.defaultProfileId, way).toBeNull();
 
-          await store.receiptEmailSenders.setProfile({ id: added.sender.id, organizationId: org.id, at: at(9) });
-          await store.users.setProfilePreferences(lina.id, { defaultProfileId: org.id }, at(9));
-          await store.memberships.grant(lina.id, org.id, at(10));
+          await store.receiptEmailSenders.setProfile({ id: added.sender.id, organizationId, at: at(9) });
+          await store.users.setProfilePreferences(lina.id, { defaultProfileId: organizationId }, at(9));
+          await store.memberships.grant(lina.id, organizationId, at(10));
           expect(await store.receiptEmailSenders.getById(added.sender.id), way).toMatchObject({ status: 'VERIFIED' });
-          expect((await store.users.getById(lina.id))?.defaultProfileId, way).toBe(org.id);
-          expect(await store.memberships.revoke(lina.id, org.id), way).toBe(true);
+          expect((await store.users.getById(lina.id))?.defaultProfileId, way).toBe(organizationId);
+          expect(await store.memberships.revoke(lina.id, organizationId), way).toBe(true);
         }
       });
 

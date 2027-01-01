@@ -1590,6 +1590,8 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     revoke: ({ organizationId, grantId, at, auditFor }) =>
       this.prisma.$transaction(async (tx) => {
+        // MUT-2781: queues with the accepts, so an invitation ended below can't be taken up in between.
+        await lockOrganization(tx, organizationId);
         const { count } = await tx.accountantGrant.updateMany({ where: { id: grantId, organizationId, status: { in: ['PENDING', 'ACTIVE'] } }, data: { status: 'REVOKED', revokedAt: at, tokenDigest: null } });
         if (count === 0) return null;
         const grant = toAccountantGrant(await tx.accountantGrant.findUniqueOrThrow({ where: { id: grantId } }));
