@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.689.0-bar219
+  version: 1.693.0-bar131
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -44244,6 +44244,10 @@ components:
           type: string
           minLength: 1
           default: Asia/Jerusalem
+        organizationId:
+          type: string
+          format: uuid
+          description: "BAR-131: the organization’s id in the Team service, when the business started in an app other than MTB3A. Its MTB3A record gets this id and the Team service’s name (`displayName` only when it has none). The person must be its owner. When MTB3A has the record already, it is connected to the tenant instead. Not with `profileId`. Since 1.693.0-bar131."
         businessIdentity:
           $ref: "#/components/schemas/BusinessIdentityInput"
       required:

@@ -115496,6 +115496,11 @@ export interface components {
             defaultCurrency?: components["schemas"]["Currency"];
             /** @default Asia/Jerusalem */
             timezone: string;
+            /**
+             * Format: uuid
+             * @description BAR-131: the organization’s id in the Team service, when the business started in an app other than MTB3A. Its MTB3A record gets this id and the Team service’s name (`displayName` only when it has none). The person must be its owner. When MTB3A has the record already, it is connected to the tenant instead. Not with `profileId`. Since 1.693.0-bar131.
+             */
+            organizationId?: string;
             businessIdentity?: components["schemas"]["BusinessIdentityInput"];
         };
         /** @description The business details the owner entered in the app. Used only when this call creates the profile, through Business details’ validation (a refusal creates nothing); a tenant that already has a profile keeps its details (`businessIdentityApplied` false): read them instead. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970. 422 FEATURE_OFF while it is off. */
