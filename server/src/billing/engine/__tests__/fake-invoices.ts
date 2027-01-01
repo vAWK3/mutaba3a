@@ -11,21 +11,22 @@ export const MINIMUM = 50;
 /** Enough of Stripe to hold invoices. `on` answers a call instead, or runs it and then loses the answer (`lost`). */
 export function stripe(o: { on?: (r: SeenRequest) => Reply | 'lost' | undefined; total?: number; taxes?: BillingTaxes; /** The customer's balance before, and what made it. */ balance?: { amount: number; type: string }; /** What a draft says is due: Stripe doesn't document whether the balance, or the minimum, is in it yet. */ draftDue?: 'with balance' | 'without balance' | 'zero when small' } = {}) {
   const invoices = new Map<string, { id: string; currency: string; status: string; total: number; amount_due: number; amount_paid: number; starting_balance: number; metadata: Record<string, string>; lines: { id: string; metadata: { n: string } }[] }>();
-  const moves: { id: string; type: string; amount: number; invoice: string | null; ending_balance: number }[] = [];
+  const moves: { id: string; type: string; amount: number; invoice: string | null; description: string | null; ending_balance: number }[] = [];
   const balance = () => moves[0]?.ending_balance ?? 0;
-  const move = (type: string, amount: number, invoice: string | null = null) => { if (amount !== 0) moves.unshift({ id: `cbtxn_${moves.length + 1}`, type, amount, invoice, ending_balance: balance() + amount }); };
+  const move = (type: string, amount: number, invoice: string | null = null, description: string | null = null) => { if (amount !== 0) moves.unshift({ id: `cbtxn_${moves.length + 1}`, type, amount, invoice, description, ending_balance: balance() + amount }); };
   /** Whoever the customer is when an invoice is finalized is on it for good. */
   const customer = { customer_name: null as string | null, customer_address: null as { country: string | null } | null };
   const charged: number[] = [];
   /** By invoice: what the operator gave back by hand, and what the payer disputes. */
-  const refunds = new Map<string, number>(), disputed = new Set<string>();
+  const refunds = new Map<string, number>(), disputed = new Map<string, string>();
   if (o.balance) move(o.balance.type, o.balance.amount);
   const real = (r: SeenRequest): Reply => {
     const [, , kind, id = '', action] = r.path.split('/');
     if (kind === 'customers' && action === 'balance_transactions') return { status: 200, body: { object: 'list', data: moves, has_more: false } };
     if (kind === 'customers' && r.form.has('name')) Object.assign(customer, { customer_name: r.form.get('name'), customer_address: { country: r.form.get('address[country]') } });
     if (kind === 'customers') return { status: 200, body: { id: id || 'cus_new', balance: balance() } };
-    if (kind === 'payment_intents') return { status: 200, body: { id, latest_charge: { id: 'ch_1', amount_captured: invoices.get(id.slice(3))!.amount_paid, amount_refunded: refunds.get(id.slice(3)) ?? 0, disputed: disputed.has(id.slice(3)) } } };
+    if (kind === 'disputes') return { status: 200, body: { object: 'list', has_more: false, data: [...disputed].filter(([i]) => `ch_${i}` === r.query.get('charge')).map(([i, status]) => ({ id: 'dp_1', status, amount: invoices.get(i)!.amount_paid })) } };
+    if (kind === 'payment_intents') return { status: 200, body: { id, latest_charge: { id: `ch_${id.slice(3)}`, amount_captured: invoices.get(id.slice(3))!.amount_paid, amount_refunded: refunds.get(id.slice(3)) ?? 0, disputed: disputed.has(id.slice(3)) } } };
     if (r.method === 'GET' && !id) return { status: 200, body: { object: 'list', data: [...invoices.values()], has_more: false } };
     if (!id) {
       const made = { id: `in_${invoices.size + 1}`, currency: r.form.get('currency')!, status: 'draft', total: 0, amount_due: 0, amount_paid: 0, starting_balance: balance(), metadata: { barmajiyat_payment: r.form.get('metadata[barmajiyat_payment]')! }, lines: [] };

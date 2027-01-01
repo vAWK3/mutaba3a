@@ -2,6 +2,7 @@ import Stripe from 'stripe';
 import { STRIPE_API_VERSION, StripeGatewayError, toGatewayError } from '../stripe/gateway.js';
 import { ENGINE_ACCOUNT_KEY, ENGINE_PAYMENT_KEY } from '../stripe/engine-keys.js';
 import { INVOICE_TAX_NUMBER_FIELD } from '../stripe/checkout-gateway.js';
+import { invoiceMoney, notKept } from './held.js';
 import { BillHeld, type Bill, type Collected, type Collector } from './collector.js';
 import type { BillingTaxes } from '../jurisdictions/index.js';
 import type { BillTo } from './contract/engine/types.js';
@@ -104,6 +105,9 @@ export function createStripeCollector(o: StripeCollectorOptions): Collector {
       const found = await ask(() => stripe.invoices.retrieve(bill.paidBy!));
       // Whose name is on it, the operator has seen.
       if (found.status !== 'paid' || found.metadata?.[ENGINE_PAYMENT_KEY] !== bill.id || found.total !== bill.totalMinor) throw held(bill, found);
+      // It may have waited for days: what was given back meanwhile buys nothing.
+      const gone = notKept(await invoiceMoney(stripe, ask, found));
+      if (gone !== null) throw new BillHeld(`${found.id}: ${gone}`);
       return paid(found);
     }
     let invoice = await begun(bill);

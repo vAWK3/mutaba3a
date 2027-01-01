@@ -85,18 +85,22 @@ DATABASE_URL=… STRIPE_SECRET_KEY=… npm run billing:held -- --live     # with
 … npm run billing:held -- --live --close <id> --apply --reason "<why>"
 ```
 
-- It only reads Stripe: use a restricted key with read access to invoices, customers, payment intents and charges. It never
+- It only reads Stripe: use a restricted key with read access to invoices, customers, payment intents, charges and disputes. It never
   charges, refunds or voids. Every `--apply` against production needs Basel's own yes for that payment, after he has seen the
   run without it. The reason goes in the business's audit log: no names in it.
 - **Retry**, when Stripe has the money: the server's next billing job turns on what was bought. That job reads the named invoice
-  and never asks the card. While payments are closed it waits. List again afterwards: a purchase that no longer fits, such as
-  one written at a price that has changed since, is held again. Refund that one in Stripe, then close it.
+  and never asks the card, also while payments are closed. Money given back before that job holds it again. List again
+  afterwards: a purchase that no longer fits is held again. When the business has another unpaid bill, have that one paid
+  first, then retry. When the price has changed since, refund it in Stripe, then close it.
 - **Close**, when Stripe has none of it: no invoice, a void one, or one refunded in full by hand. A draft is deleted, and an open
   one voided, in Stripe first. The business can buy again. A closed **monthly bill** stays unpaid and the server asks the card
   for it again from the next day, also after a refund.
 - An invoice made out to another name or country is refused. Give the business a right one first, then retry with
   `--other-name`; or refund it and close.
-- A bill too small to charge can only be retried: Stripe took nothing and keeps it owed on the customer's balance.
+- A bill too small to charge: Stripe took nothing and keeps it owed on the customer's balance. Retry it. If it is held again,
+  take the bill's total off the balance in Stripe, with the payment's id in the note, then close it.
+- Closing a monthly bill also needs `MALAFAT_PAYS`, `STARTER_PLAN`, `PILOT_END` and `PAID_BUSINESS_CAPS`, as the server has them.
+- Use `--apply` only once every server runs the version that has this command: an older one doesn't make its checks.
 - Retried after the 4th of a later month, what was bought is on, and the months that began while it was held are not charged.
 
 A change of this setting no longer causes one: a payment is finished with the tax it was written with.

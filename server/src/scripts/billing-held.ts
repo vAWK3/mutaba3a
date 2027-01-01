@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { closeRefusal, retryOf, stripeHeldReader, type HeldReader, type StripeFacts } from '../billing/engine/held.js';
+import { closeRefusal, owedNow, retryOf, STRANGE_BALANCE, stripeHeldReader, type HeldReader, type StripeFacts } from '../billing/engine/held.js';
 import { EngineBusy, NotHeld, type BillingEngine } from '../billing/engine/service.js';
 import type { Account } from '../billing/engine/ledger.js';
 import type { EngineStore, OperatorNote, Payment } from '../billing/engine/store.js';
@@ -15,7 +15,8 @@ import { StripeGatewayError } from '../billing/stripe/gateway.js';
  *   … --close <id> --apply --reason "<why>"     # Stripe has none of it: the business can buy again
  *
  * It asks Stripe with GET alone, so it can't charge, refund or void anything. A live key needs --live. Every settling goes in
- * the organization's audit log with its reason. It prints ids and amounts, never a name or an email.
+ * the organization's audit log with its reason. Closing a monthly bill also needs MALAFAT_PAYS, STARTER_PLAN, PILOT_END and
+ * PAID_BUSINESS_CAPS as the server has them. It prints ids and amounts, never a name or an email.
  * Exit 0: listed, shown or settled. 1: refused, nothing written. 2: bad arguments or settings.
  */
 export interface HeldDeps {
@@ -23,6 +24,8 @@ export interface HeldDeps {
   engine: Pick<BillingEngine, 'retryHeld' | 'closeHeld'>;
   /** Null without a key: only our records are listed. */
   stripe: HeldReader | null;
+  /** Why what the server knows of plans isn't known here; null when it is. A monthly bill is closed only then: it writes what is on. */
+  settings: string | null;
   now: () => Date;
   out: (line: string) => void;
 }
@@ -44,7 +47,7 @@ export async function runHeld(deps: HeldDeps, o: HeldOptions): Promise<0 | 1> {
   };
   const theirs = (p: Payment, s: StripeFacts) => {
     if (!s.invoices.length) out('  Stripe: no invoice');
-    for (const i of s.invoices) out(`  Stripe: ${i.id} is ${i.status}, total ${money(i.totalMinor, i.currency)}, from before ${money(i.startingMinor, i.currency)}, paid ${money(i.paidMinor, i.currency)}, refunded ${money(i.refundedMinor, i.currency)}${i.disputed ? ', disputed' : ''}${i.named || i.status === 'draft' ? '' : ', made out to another name or country'}`);
+    for (const i of s.invoices) out(`  Stripe: ${i.id} is ${i.status}, total ${money(i.totalMinor, i.currency)}, from before ${money(i.startingMinor, i.currency)}, paid ${money(i.paidMinor, i.currency)}, returned ${money(i.refundedMinor + i.creditedMinor, i.currency)}${i.offStripeMinor > 0 ? ', marked as paid outside Stripe' : ''}${i.forgiven ? ', taken off the balance' : ''}${i.disputed ? ', disputed' : ''}${i.named || i.status === 'draft' ? '' : ', made out to another name or country'}`);
     if (s.balanceMinor !== null) out(`  Stripe: the customer's balance is ${money(s.balanceMinor, p.currency)}`);
   };
 
@@ -72,7 +75,9 @@ export async function runHeld(deps: HeldDeps, o: HeldOptions): Promise<0 | 1> {
   ours(p, account);
   theirs(p, s);
 
-  const facts = { status: s.invoices.map((i) => `${i.id} ${i.status}`).join(', ') || 'no invoice', totalMinor: p.totalMinor, currency: p.currency, paidMinor: s.invoices.reduce((n, i) => n + i.paidMinor, 0), refundedMinor: s.invoices.reduce((n, i) => n + i.refundedMinor, 0) };
+  const status = s.invoices.map((i) => `${i.id} ${i.status}`).join(', ') || 'no invoice';
+  // Each organization reads its own log: a bill for several is not for one of them to see.
+  const facts: OperatorNote['facts'] = p.orgIds.length > 1 ? { status } : { status, totalMinor: p.totalMinor, currency: p.currency, paidMinor: s.invoices.reduce((n, i) => n + i.paidMinor, 0), refundedMinor: s.invoices.reduce((n, i) => n + i.refundedMinor + i.creditedMinor, 0) };
   const settle = async (does: string, write: (note: Pick<OperatorNote, 'reason' | 'facts'>) => Promise<void>, done: string): Promise<0 | 1> => {
     out(`${TAG} ${o.apply ? 'doing' : 'would do'}: ${does}`);
     if (!o.apply) { out(`${TAG} dry run: nothing written. Add --apply --reason "<why>".`); return 0; }
@@ -88,13 +93,18 @@ export async function runHeld(deps: HeldDeps, o: HeldOptions): Promise<0 | 1> {
   if (o.retry !== undefined) {
     const retry = retryOf(p, account, s, { now: deps.now(), otherName: o.otherName ?? false });
     if ('refused' in retry) return refuse(retry.refused);
-    return settle(`put it back to waiting, paid by ${retry.stripeInvoiceId}. No card is asked`, (note) => deps.engine.retryHeld(id, retry, { ...note, facts: { ...note.facts, otherName: !s.invoices.find((i) => i.id === retry.stripeInvoiceId)!.named } }), 'The server\'s next billing job finishes it, once payments are open. List again after it.');
+    return settle(`put it back to waiting, paid by ${retry.stripeInvoiceId}. No card is asked`, (note) => deps.engine.retryHeld(id, retry, { ...note, facts: { ...note.facts, otherName: !s.invoices.find((i) => i.id === retry.stripeInvoiceId)!.named } }), 'The server\'s next billing job finishes it, within about 5 minutes. List again after it: one that no longer fits is held again.');
   }
   const why = closeRefusal(p, s, deps.now());
   if (why !== null) return refuse(why);
-  return settle(p.kind === 'step' ? 'end it as declined. Nothing it asked for is turned on' : `end it as declined. The bill ${p.documentId} stays unpaid, and THE SERVER ASKS THE CARD FOR IT AGAIN from tomorrow`, (note) => deps.engine.closeHeld(id, note), 'The business can buy again.');
+  if (p.kind === 'document' && o.apply && deps.settings !== null) return refuse(deps.settings);
+  const owed = owedNow(account, s);
+  if (!owed && s.balanceMinor !== null) out(`${TAG} WARNING: ${STRANGE_BALANCE}. The account's next bill is held for it too, until it is put right in Stripe`);
+  return settle(p.kind === 'step' ? 'end it as declined. Nothing it asked for is turned on' : `end it as declined. The bill ${p.documentId} stays unpaid, and THE SERVER ASKS THE CARD FOR IT AGAIN from tomorrow`, (note) => deps.engine.closeHeld(id, note, owed ?? undefined), owed || s.balanceMinor === null ? 'The business can buy again.' : '');
 }
 
+/** The server's switches that say what a business has. */
+const SETTINGS = ['MALAFAT_PAYS', 'STARTER_PLAN', 'PILOT_END', 'PAID_BUSINESS_CAPS'] as const;
 const USAGE = 'usage: npm run billing:held -- [--retry <id> [--other-name] | --close <id>] [--apply --reason "<why, 5 to 500 characters>"] [--live]';
 
 /** What is wrong with the arguments; null for nothing. */
@@ -126,15 +136,16 @@ async function main(argv: string[]): Promise<number> {
   const [{ PrismaClient }, { PrismaLedgerStore }, { PrismaEngineStore }, { BillingEngine: Engine }, { personFacts }, { SUITE_CATALOG }] = await Promise.all([
     import('@prisma/client'), import('../repositories/prisma.js'), import('../billing/engine/prisma-store.js'), import('../billing/engine/service.js'), import('../billing/engine/facts.js'), import('../billing/engine/catalog.js')]);
   const prisma = new PrismaClient({ datasources: { db: { url: url! } }, errorFormat: 'minimal' });
+  const unset = SETTINGS.filter((n) => !/^(true|false)$/.test(process.env[n] ?? '')), on = (n: (typeof SETTINGS)[number]) => process.env[n] === 'true';
   const never = async (): Promise<never> => { throw new Error('this command never asks for money'); };
   try {
     const store = new PrismaEngineStore(prisma);
     const engine = new Engine({
       store, catalog: SUITE_CATALOG, collector: { customer: never, collect: never, cardPage: never, savedCard: never, invoiceFile: never },
-      facts: personFacts({ store: new PrismaLedgerStore(prisma, { billingEngine: true, pilotEnd: true }), catalog: SUITE_CATALOG, idsAfter: (cursor, limit) => store.planOrgIdsAfter(cursor, limit) }),
+      facts: personFacts({ store: new PrismaLedgerStore(prisma, { billingEngine: true, malafatPays: on('MALAFAT_PAYS'), starterPlan: on('STARTER_PLAN'), pilotEnd: on('PILOT_END'), paidBusinessCaps: on('PAID_BUSINESS_CAPS') }), catalog: SUITE_CATALOG, idsAfter: (cursor, limit) => store.planOrgIdsAfter(cursor, limit) }),
       logger: { info: () => undefined, warn: (...a: unknown[]) => console.error(...a), error: (...a: unknown[]) => console.error(...a) } as never,
     });
-    return await runHeld({ store, engine, stripe: key ? stripeHeldReader({ secretKey: key }) : null, now: () => new Date(), out: (line) => console.log(line) }, o);
+    return await runHeld({ store, engine, stripe: key ? stripeHeldReader({ secretKey: key }) : null, settings: unset.length ? `a monthly bill is closed with the server's own settings: give ${unset.join(', ')} as true or false` : null, now: () => new Date(), out: (line) => console.log(line) }, o);
   } finally {
     await prisma.$disconnect();
   }

@@ -22,10 +22,11 @@ async function office(s: Stripe = stripe(), start = '2027-03-10') {
   const held = () => store.allPayments.filter((p) => p.status === 'held');
   let clock = noon(start).getTime() + 3_600_000;
   const lines: string[] = [];
+  let lacking = false;
   const run = async (o: HeldOptions = {}, keyed = true) => {
     lines.length = 0;
     const before = s.seen.length;
-    const code = await runHeld({ store, engine: h.engine, stripe: keyed ? stripeHeldReader({ secretKey: 'rk_test_x', httpClient: s.httpClient }) : null, now: () => new Date(clock), out: (l) => { lines.push(l); } }, o);
+    const code = await runHeld({ store, engine: h.engine, stripe: keyed ? stripeHeldReader({ secretKey: 'rk_test_x', httpClient: s.httpClient }) : null, settings: o.close !== undefined && lacking ? 'settings' : null, now: () => new Date(clock), out: (l) => { lines.push(l); } }, o);
     // Whatever it was asked, it only ever reads.
     expect(s.seen.slice(before).map((r) => r.method).filter((m) => m !== 'GET')).toEqual([]);
     expect(lines.join('\n')).not.toMatch(/Secret Name|@/);
@@ -34,13 +35,14 @@ async function office(s: Stripe = stripe(), start = '2027-03-10') {
   const text = () => lines.join('\n');
   const carried = async () => (await store.read()).accounts[accountId]!.carriedMinor ?? 0;
   const advance = async (day: string) => { await h.adapter.advanceTo(day); clock = noon(day).getTime() + 3_600_000; };
-  return { h, s, store, accountId, uid, org, buy, on, held, run, text, carried, advance };
+  const lack = (x: boolean) => { lacking = x; };
+  return { h, s, lack, store, accountId, uid, org, buy, on, held, run, text, carried, advance };
 }
 type Office = Awaited<ReturnType<typeof office>>;
 
 /** A purchase whose money was taken, and the server then couldn't finish it. */
-async function takenAndHeld(o: Office, line?: string): Promise<{ orgId: string; p: Payment }> {
-  const orgId = await o.org();
+async function takenAndHeld(o: Office, line?: string, of?: string): Promise<{ orgId: string; p: Payment }> {
+  const orgId = of ?? await o.org();
   const collect = o.s.collector.collect, write = o.store.write.bind(o.store);
   let taken = false;
   o.s.collector.collect = async (bill) => { const r = await collect(bill); taken = true; return r; };
@@ -82,7 +84,7 @@ describe('MUT-2748: retry', () => {
   it('shows, then finishes what was paid: the plan is on, no money is taken again, and the business can buy', async () => {
     const o = await office(), { orgId, p } = await takenAndHeld(o);
     expect(await o.on(orgId)).toBe(false);
-    expect(await o.buy(orgId, 'mthool.seats')).toBe(503);
+    expect(await o.buy(orgId, 'mtb3a.solo')).toBe(503);
     expect(await o.run({ retry: p.id })).toBe(0);
     expect(o.text()).toContain('dry run: nothing written');
     expect(o.held()).toHaveLength(1);
@@ -95,14 +97,17 @@ describe('MUT-2748: retry', () => {
     expect(o.s.seen.filter((r) => r.method === 'POST')).toHaveLength(posts);
     expect(o.s.charged).toEqual([p.totalMinor]);
     expect(await o.on(orgId)).toBe(true);
-    expect(o.h.collector.bills).toEqual([]);
+    expect(await o.buy(orgId, 'mtb3a.solo')).toBeLessThan(300);
     expect(await o.run({ retry: p.id, ...WHY })).toBe(1);
     expect(o.text()).toContain('it is paid, not held');
   });
 
   it.each([
     ['money given back', (o: Office) => o.s.refunds.set('in_1', 1), 'some of it was given back'],
-    ['a dispute', (o: Office) => o.s.disputed.add('in_1'), 'disputes'],
+    ['a dispute', (o: Office) => o.s.disputed.set('in_1', 'under_review'), 'disputes'],
+    ['a lost dispute', (o: Office) => o.s.disputed.set('in_1', 'lost'), 'some of it was given back'],
+    ['a credit note', (o: Office) => Object.assign(o.s.invoices.get('in_1')!, { post_payment_credit_notes_amount: 1 }), 'some of it was given back'],
+    ['money that came outside Stripe', (o: Office) => Object.assign(o.s.invoices.get('in_1')!, { amount_paid: 0, amount_paid_off_stripe: 5 }), 'outside Stripe'],
     ['another total', (o: Office) => { o.s.invoices.get('in_1')!.total += 1; }, "Stripe's total is not ours"],
     ['another currency', (o: Office) => { o.s.invoices.get('in_1')!.currency = 'usd'; }, "Stripe's total is not ours"],
     ['more from before than was shown', (o: Office) => { o.s.invoices.get('in_1')!.starting_balance = 5; }, 'beside the total'],
@@ -162,6 +167,66 @@ describe('MUT-2748: retry', () => {
     expect(await o.carried()).toBe(10);
   });
 
+  it('a small bill an older server held: what it left is on the account, and the next purchase is not held', async () => {
+    const o = await office(), { orgId, p } = await takenAndHeld(o);
+    Object.assign(o.s.invoices.get('in_1')!, { amount_paid: 0, amount_due: 0 });
+    o.s.move('invoice_too_small', p.totalMinor, 'in_1');
+    expect(await o.run({ retry: p.id, ...WHY })).toBe(0);
+    await o.advance('2027-03-11');
+    await o.h.engine.job();
+    expect((await o.store.payment(p.id))!.status).toBe('paid');
+    expect(await o.carried()).toBe(p.totalMinor);
+    expect(await o.buy(orgId, 'mtb3a.solo')).toBeLessThan(300);
+  });
+
+  it('a dispute that was won is no reason to refuse', async () => {
+    const o = await office(), { p } = await takenAndHeld(o);
+    o.s.disputed.set('in_1', 'won');
+    expect(await o.run({ retry: p.id })).toBe(0);
+  });
+
+  it.each([['given back', (s: Stripe) => s.refunds.set('in_1', 5)], ['no longer paid', (s: Stripe) => { s.invoices.get('in_1')!.status = 'void'; }]])('%s before the job: held again, nothing on, and nothing asked of the card', async (_, change) => {
+    const o = await office(), { orgId, p } = await takenAndHeld(o);
+    await o.run({ retry: p.id, ...WHY });
+    change(o.s);
+    const posts = o.s.seen.filter((r) => r.method === 'POST').length;
+    await o.h.engine.job();
+    await o.advance('2027-03-11');
+    await o.h.engine.job();
+    expect(o.held().map((x) => x.id)).toEqual([p.id]);
+    expect(await o.on(orgId)).toBe(false);
+    expect(o.s.seen.filter((r) => r.method === 'POST')).toHaveLength(posts);
+  });
+
+  it('is finished while payments are closed, and asks no card', async () => {
+    const o = await office(), { orgId, p } = await takenAndHeld(o);
+    await o.run({ retry: p.id, ...WHY });
+    (o.h.options as { paymentsOpen: boolean }).paymentsOpen = false;
+    await o.advance('2027-03-11');
+    await o.h.engine.job();
+    expect((await o.store.payment(p.id))!.status).toBe('paid');
+    expect(await o.on(orgId)).toBe(true);
+  });
+
+  it('another bill of the organization is unpaid: held again and listed, and the job ends', async () => {
+    const o = await office(), orgId = await o.org();
+    expect(await o.buy(orgId)).toBeLessThan(300);
+    const { p } = await takenAndHeld(o, 'mtb3a.solo', orgId);
+    const good = o.s.collector.collect;
+    o.s.collector.collect = async (bill) => (bill.paidBy !== undefined ? good(bill) : { paid: false });
+    await o.advance('2027-04-05');
+    expect(await o.run({ retry: p.id, ...WHY })).toBe(0);
+    await o.h.engine.job();
+    expect(o.held().map((x) => x.id)).toEqual([p.id]);
+    // Put right, it goes through.
+    o.s.collector.collect = good;
+    await o.h.engine.saveCard(o.accountId, CARD);
+    await o.advance('2027-04-06');
+    expect(await o.run({ retry: p.id, ...WHY })).toBe(0);
+    await o.h.engine.job();
+    expect((await o.store.payment(p.id))!.status).toBe('paid');
+  });
+
   it('weeks later: finished as it was paid, and no month is charged twice', async () => {
     const o = await office(), { orgId, p } = await takenAndHeld(o);
     await o.advance('2027-04-10');
@@ -216,9 +281,15 @@ describe('MUT-2748: close', () => {
 
   it('too small to charge: owed on the balance, so it is retried and not closed', async () => {
     const o = await office(), { p } = await takenAndHeld(o);
-    Object.assign(o.s.invoices.get('in_1')!, { amount_paid: 0 });
+    Object.assign(o.s.invoices.get('in_1')!, { amount_paid: 0, amount_due: 0 });
+    o.s.move('invoice_too_small', p.totalMinor, 'in_1');
     expect(await o.run({ close: p.id, ...WHY })).toBe(1);
-    expect(o.text()).toContain('retry it instead');
+    expect(o.text()).toContain('was too small to charge');
+    // Taken off the balance by hand, naming it.
+    o.s.move('adjustment', -p.totalMinor, null, `for ${p.id}`);
+    expect(await o.run({ retry: p.id, ...WHY })).toBe(1);
+    expect(await o.run({ close: p.id, ...WHY })).toBe(0);
+    expect(await o.carried()).toBe(0);
   });
 
   it('a month’s bill: it is open again and unpaid, and says the card is asked again', async () => {
@@ -229,6 +300,9 @@ describe('MUT-2748: close', () => {
     await o.advance('2027-04-05');
     const [p] = o.held();
     expect(p).toMatchObject({ kind: 'document' });
+    o.lack(true);
+    expect(await o.run({ close: p!.id, ...WHY })).toBe(1);
+    o.lack(false);
     expect(await o.run({ close: p!.id, ...WHY })).toBe(0);
     expect(o.text()).toContain('ASKS THE CARD FOR IT AGAIN');
     const doc = (await o.store.read()).invoices[p!.documentId!]!;
