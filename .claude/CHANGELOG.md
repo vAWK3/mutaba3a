@@ -1,3 +1,9 @@
+## 2027-01-01 - Money for an invoice that is still owed is counted once: the parts that ask nothing (MUT-2828, MUT-2829)
+- Why: a payment recorded beside an owed tax invoice was offered a second tax document (its VAT reported twice), and a receipt linked to it left the invoice owed, which invited a second payment.
+- Changed (server): "To issue" offers such a payment its receipt on the oldest owed tax invoice that covers it, whatever the client's documents preference. Money more than the invoice owes is listed but not issued by itself. A receipt linked to a payment that paid nothing yet (money Malafat recorded) pays the invoice it names, and is refused (EXCEEDS_OUTSTANDING) above what is owed. Nothing recorded before changes by itself; a receipt on its own, an advance, is unchanged.
+- Not here: the question before a receipt or an invoice-receipt is issued on its own, or beside an unapplied payment. It waits for Basel's pick.
+- No migration, no visible text. Contract 1.692.0-mut2829 (descriptions only). Files: server/src/issuing/{documents-due,ledger-plan}.ts, repositories/{memory,prisma}.ts; tests documents-due, store-contract-issuing, routes-issuing-api-payment, invoice-money-once. ADR-827.
+
 ## 2027-01-01 - Invoicing setup: the chosen bank account shows as chosen (MUT-2809)
 - Why: while another account was being chosen both radios said checked, so the browser kept the printed one ticked, and pressing it to go back did nothing.
 - Changed (website): exactly one is ticked, the account being chosen, else the printed one. Files: src/hosted/pages/invoicing/BankDetailsSwitch.tsx and its test.

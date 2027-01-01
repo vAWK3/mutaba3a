@@ -599,10 +599,12 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-818 | A side-by-side comparison is saved by one store transaction (MUT-2819), 2026-12-31 |  | 2026-12-31 |
 | ADR-819 | the books month is computed from the lists that already exist (MUT-2817, 2026-12-31) |  | 2026-12-31 |
 | ADR-821 | The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31 | Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31). | 2026-12-31 |
-| ADR-822 | Business papers are copied to Makhzan by a job; MTB3A keeps the original (MUT-2496; extends ADR-656 d2), 2026-12-31 | Built, not released; off for every business. | 2026-12-31 |
-| ADR-821 | The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31 | Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31). | 2026-12-31 |
+| ADR-822 | Business papers are copied to Makhzan by a job; MTB3A keeps the original (MUT-2496; extends ADR-656 d2), 2026-12-31 |  | 2026-12-31 |
 | ADR-823 | What happens to a document after it is issued is a jurisdiction rule: a late allocation number and which copy goes out (MUT-2799, MUT-2800; amends ADR-261), 2026-12-31 | Built, not released. | 2026-12-31 |
+| ADR-824 | a document's numbers speak before the amount and the date (MUT-2764), 2026-12-31 |  | 2026-12-31 |
+| ADR-825 | the vendor behind a bank card name, and whose history picks the profile (MUT-2768), 2027-01-01 |  | 2027-01-01 |
 | ADR-826 | The client's side of a document request on the website (MUT-2690; extends ADR-817), 2026-12-31 |  | 2026-12-31 |
+| ADR-827 | Unapplied money beside an owed tax invoice belongs to that invoice until a person says otherwise (MUT-2828, MUT-2829; amends ADR-270), 2027-01-01 | Active. | 2027-01-01 |
 <!-- index:end -->
 
 ---
@@ -14352,4 +14354,18 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 - **One person's history.** Only expenses they added, in profiles they write to now. Their names for vendors are keyed by the person (`person_vendor_aliases`), never `vendor_names`, which co-owners share.
 - **Already elsewhere, uploaded statements:** linked there by default only for the same vendor and in one other profile; found in two, nothing is chosen.
 - `vendorFilingsBy` stays for the inbox's matching (`unassigned/`).
+
+## ADR-827: Unapplied money beside an owed tax invoice belongs to that invoice until a person says otherwise (MUT-2828, MUT-2829; amends ADR-270), 2027-01-01
+
+- **Status**: Active.
+
+**Context**: ADR-270 looked for an owed tax invoice only for a client on "tax invoice first", and only one that covers the whole payment; anything else was offered an invoice-receipt, a second tax document for a sale already invoiced. A linked receipt (money an app recorded) named the invoice without paying it.
+
+**Decision**:
+1. Whatever the client's preference, a payment that paid nothing yet is due a receipt on the oldest owed tax invoice that covers it. Payments take the invoices in date order, each counting what those before it take.
+2. A payment larger than what any owed invoice has left is listed with MIXED_ALLOCATION and not issued by itself: part of it may be invoiced already.
+3. A linked receipt pays the document it names when its payment paid nothing yet, up to what is owed. A payment that already paid something is only linked, as before.
+4. These are offers. A person may still issue another document, and an advance is recorded and receipted as before.
+
+**Replaces**: ADR-270's "the open tax invoice must cover the payment, else an invoice-receipt is due", and "linked allocates nothing" for a payment that paid nothing yet.
 

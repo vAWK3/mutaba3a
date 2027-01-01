@@ -492,7 +492,7 @@ import { postingFor } from '../bills/posting.js';
 import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state.js';
 import { COPY_REPLAY_MS, type CopyKind } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, owedPaidBy, paidByOf, standsForAmount, type MoneyDocument } from '../issuing/billing-documents.js';
-import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
+import { creditNoteRefusal, entryAmount, fromEntryMode, linkedPays, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
 import { deliveryNoteRefusal, isLiveNoteInvoice, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
 import { billsRequestShare, hasNoOwnOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, receiptPaymentIds, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
@@ -3800,7 +3800,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const event of issueUsageEvents(input.usage, input, id, document.allocationSource, at)) this.usage.recordNow(event, event.kind === 'DOCUMENT_ISSUED' ? cap : null);
   }
 
-  private issueLinked(input: IssueDocumentInput, at: Date, entry: EntryState): IssueResult {
+  private issueLinked(input: IssueDocumentInput, at: Date, entry: EntryState, paysReceivableId: string | null = null): IssueResult {
     const refusal = fromEntryRefusal({ ok: true, customerId: entry.customerId, currency: entry.currency, amountMinor: entryAmount(entry) }, input);
     if (refusal) return refusal;
     const capped = this.documentCapRefusal(input, at);
@@ -3809,6 +3809,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const record = from.kind === 'receivable' ? this.recs.get(from.id)! : this.pays.get(from.id)!;
     record.version += 1;
     if ('updatedAt' in record) record.updatedAt = at;
+    if (paysReceivableId) this.applyAllocations(this.pays.get(from.id)!, [{ receivableId: paysReceivableId, amountMinor: entry.grossMinor }], at, true);
     const number = this.takeIssuedNumber(input);
     const id = randomUUID();
     const document = this.writeIssued(input, at, id, number, { receivableId: from.kind === 'receivable' ? from.id : null, paymentId: from.kind === 'payment' ? from.id : null, creditId: null, shareReceivableId: from.kind === 'payment' ? (from.shareOf ?? null) : null });
@@ -3894,9 +3895,13 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       // MUT-2194: a request's 305 that a credit note covers in full takes no receipt: the money goes to the 300 again.
       if (input.docType !== 'CREDIT_NOTE' && billsRequestShare(original) && this.creditedOn(original) >= original.grossMinor) return { kind: 'exceeds_outstanding', outstandingMinor: 0n };
-      // MUT-660: a linked receipt names the invoice its payment already paid; nothing is allocated, so no outstanding check.
-      if (linked) return this.issueLinked(input, at, entry!);
       const outstandingMinor = r.status === 'OPEN' ? outstanding(r) : 0n;
+      if (linked) {
+        // MUT-660: a payment that already paid something is only linked. MUT-2828: one that paid nothing yet pays what it names.
+        const pays = linkedPays(entry);
+        if (pays && input.composed.grossMinor > outstandingMinor) return { kind: 'exceeds_outstanding', outstandingMinor };
+        return this.issueLinked(input, at, entry!, pays ? r.id : null);
+      }
       if (input.docType === 'CREDIT_NOTE') {
         const notes = docs.filter((c) => c.docType === 'CREDIT_NOTE' && c.originalId === original.id);
         const noted = notes.reduce((sum, c) => sum + c.grossMinor, 0n);

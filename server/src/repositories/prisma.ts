@@ -497,7 +497,7 @@ import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierC
 import { COPY_REPLAY_MS, type CopyKind } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, paidByOf, type MoneyDocument } from '../issuing/billing-documents.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
-import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
+import { creditNoteRefusal, entryAmount, fromEntryMode, linkedPays, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
 import { billsDeliveryNote, deliveryNoteRefusal, isLiveNoteInvoice, NOTE_INVOICE_TYPES, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
 import { billsRequestShare, hasNoOwnOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
@@ -12170,7 +12170,7 @@ async function entryStateTx(tx: Tx, organizationId: string, from: NonNullable<Is
  * Locks the entry and checks it can take this document the way the unlocked read said (`expected`): a change in
  * between (another document, an allocation) refuses it rather than posting the wrong way.
  */
-async function lockFromEntryTx(tx: Tx, input: IssueDocumentInput, expected: 'take' | 'link' | null): Promise<{ kind: 'receivable' | 'payment'; id: string; shareOf?: string; mode: 'take' | 'link' } | null> {
+async function lockFromEntryTx(tx: Tx, input: IssueDocumentInput, expected: 'take' | 'link' | null): Promise<{ kind: 'receivable' | 'payment'; id: string; shareOf?: string; mode: 'take' | 'link'; paysWhatItNames: boolean } | null> {
   const from = input.fromEntry;
   if (!from) return null;
   const table = from.kind === 'receivable' ? Prisma.sql`"receivables"` : Prisma.sql`"payments"`;
@@ -12180,7 +12180,7 @@ async function lockFromEntryTx(tx: Tx, input: IssueDocumentInput, expected: 'tak
   const mode = fromEntryMode(entry, input.docType);
   const refusal = fromEntryRefusal({ ok: mode !== null && mode === expected, customerId: entry?.customerId ?? null, currency: entry?.currency ?? '', amountMinor: entry ? entryAmount(entry) : 0n }, input);
   if (refusal || !mode) throw new IssueRefused(refusal ?? { kind: 'entry_not_found' });
-  return { ...from, mode };
+  return { ...from, mode, paysWhatItNames: linkedPays(entry) };
 }
 
 /**
@@ -12445,8 +12445,11 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   if (confirmedCountry) throw new IssueRefused({ kind: 'country_changed', country: confirmedCountry });
   // MUT-660: an unlocked read says whether the document takes its entry over or is linked to it (posting nothing); the
   // locked read below must agree, so a linked document never takes a ledger number.
-  const expected = input.fromEntry ? fromEntryMode(await entryStateTx(tx, organizationId, input.fromEntry), input.docType) : null;
+  const seen = input.fromEntry ? await entryStateTx(tx, organizationId, input.fromEntry) : null;
+  const expected = input.fromEntry ? fromEntryMode(seen, input.docType) : null;
   const linked = expected === 'link';
+  // MUT-2828: a payment that paid nothing yet pays the document its linked one names.
+  const linkPays = linked && linkedPays(seen);
   // Review fix 7: the year counters before any receivable lock, the order every other posting writer takes (MUT-443).
   const postsOwed = !linked && postsNewOwed(input);
   // MUT-1481: one Received per payment line, each numbered before any lock; a bundle's are taken over, not posted.
@@ -12493,8 +12496,8 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       const refusal = requestCoverRefusal(original.grossMinor, covered, input.composed.grossMinor);
       if (refusal) throw new IssueRefused(refusal);
     }
-    // MUT-660: a linked receipt names the invoice its payment already paid; it allocates nothing, so no outstanding check.
-    if (!linked) {
+    // MUT-660: a receipt linked to a payment that already paid something allocates nothing, so no outstanding check.
+    if (!linked || linkPays) {
       const r = await lockReceivable(tx, owedId);
       const outstandingMinor = r.status === 'OPEN' ? r.grossMinor - r.paidMinor - r.creditedMinor : 0n;
       if (input.composed.grossMinor > outstandingMinor) throw new IssueRefused({ kind: 'exceeds_outstanding', outstandingMinor });
@@ -12506,6 +12509,8 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   // MUT-2539 (ADR-763): the invoice made from a delivery note: the note is locked, so two of them can't both bill it.
   if (input.deliveryNoteId) await lockDeliveryNoteTx(tx, input, input.deliveryNoteId);
   const from = await lockFromEntryTx(tx, input, expected);
+  // Applied somewhere since it was read: nothing is issued.
+  if (linkPays && !from?.paysWhatItNames) throw new IssueRefused({ kind: 'entry_not_found' });
   if (input.fromBundle) await lockBundleTx(tx, input, paymentLines);
   // MUT-1975 (ADR-627): a conversion locks its quote (after the counter, the order cancelling takes) and re-derives its
   // share from the quote's live conversions now, so two racing conversions can't both take what remains.
@@ -12539,7 +12544,10 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   if (linked && from) {
     // MUT-660: linked only: the entry keeps its money; its version moves so a stale edit of it is caught.
     if (from.kind === 'receivable') await tx.receivable.update({ where: { id: from.id }, data: { version: { increment: 1 } } });
-    else await tx.payment.update({ where: { id: from.id }, data: { version: { increment: 1 }, updatedAt: at } });
+    else {
+      const payment = await tx.payment.update({ where: { id: from.id }, data: { version: { increment: 1 }, updatedAt: at } });
+      if (linkPays && originalReceivableId) await applyAllocations(tx, payment, [{ receivableId: originalReceivableId, amountMinor: payment.amountMinor }], at, true);
+    }
     receivableId = from.kind === 'receivable' ? from.id : null;
     paymentId = from.kind === 'payment' ? from.id : null;
     shareReceivableId = from.kind === 'payment' ? (from.shareOf ?? null) : null;

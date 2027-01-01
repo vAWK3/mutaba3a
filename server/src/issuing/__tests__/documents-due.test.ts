@@ -188,9 +188,31 @@ describe('documentsDue: payments (Received)', () => {
     expect(item).toMatchObject({ kind: 'RECEIPT', appliesToDocumentId: 'd305', linkOnly: false, issuable: true });
   });
 
-  it('tax invoice first: the open tax invoice must cover the payment, else an invoice-receipt is due', () => {
+  it.each([['rami', 'tax invoice first'], ['nour', 'on payment'], ['quds', 'payment request first']])('MUT-2828: an owed tax invoice that covers the payment is due its receipt (%s, %s)', (customerId) => {
+    const r = owed({ customerId, documented: true, taxInvoiceId: 'd305' });
+    const due = (over: Partial<DuePaymentInput>) => documentsDue(input({ receivables: [r], payments: [paid({ customerId, ...over })] }), IL_PACK);
+    expect(due({})).toEqual([expect.objectContaining({ kind: 'RECEIPT', appliesToDocumentId: 'd305', issuable: true })]);
+    expect(due({ receiptNumber: '77' })).toEqual([]);
+    // Another currency is another sale.
+    expect(due({ currency: 'USD' })[0]?.kind).toBe('TAX_INVOICE_RECEIPT');
+  });
+
+  it('MUT-2828: more than the tax invoice still owes is never due an invoice-receipt, and is not issued by itself', () => {
     const r = owed({ documented: true, taxInvoiceId: 'd305', grossMinor: ils(500) });
-    expect(documentsDue(input({ receivables: [r], payments: [paid()] }), IL_PACK)[0]?.kind).toBe('TAX_INVOICE_RECEIPT');
+    expect(documentsDue(input({ receivables: [r], payments: [paid()] }), IL_PACK)).toEqual([expect.objectContaining({ kind: 'RECEIPT', issuable: false, reason: 'MIXED_ALLOCATION' })]);
+  });
+
+  it('MUT-2828: each payment counts what the ones before it take; once the invoice is covered the next is its own sale', () => {
+    const r = owed({ documented: true, taxInvoiceId: 'd305', grossMinor: ils(1000) });
+    const items = documentsDue(input({ receivables: [r], payments: [paid({ id: 'later', receivedOn: '2026-11-20' }), paid({ id: 'first', receivedOn: '2026-11-10' })] }), IL_PACK);
+    expect(items.map((i) => [i.entry.id, i.kind])).toEqual([['first', 'RECEIPT'], ['later', 'TAX_INVOICE_RECEIPT']]);
+  });
+
+  it('MUT-2828: a paid, written-off or deleted invoice, or another client’s, leaves the payment its own invoice-receipt', () => {
+    for (const over of [{ paidMinor: ils(3400) }, { writtenOffMinor: ils(3400) }, { deleted: true }, { customerId: 'nour' }]) {
+      const r = owed({ documented: true, taxInvoiceId: 'd305', ...over });
+      expect(documentsDue(input({ receivables: [r], payments: [paid()] }), IL_PACK).map((i) => i.kind)).toEqual(['TAX_INVOICE_RECEIPT']);
+    }
   });
 
   it('AC3: on payment, each payment, partial ones included, is due an invoice-receipt for its own amount', () => {
