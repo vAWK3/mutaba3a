@@ -1,5 +1,6 @@
 import { addDays, startOfDay } from '../contract/calendar.js';
 import type { App } from '../contract/catalog.schema.js';
+import type { JurisdictionTable } from '../contract/jurisdictions.js';
 import type { EngineAdapter } from '../contract/__tests__/conformance.js';
 import { NO_BILLING_TAXES } from '../../jurisdictions/index.js';
 import { SUITE_CATALOG } from '../catalog.js';
@@ -42,7 +43,7 @@ export class FakeCollector implements Collector {
 export const CARD = { brand: 'visa', last4: '4242', expMonth: 12, expYear: 2030 };
 
 /** MUT-2740: the contract's suite expects Israel's 18%, so its tax is on unless a test gives other rates. */
-export function harness(start: string, o: { store?: EngineStore; newOrg?: () => string; vat?: Record<string, number>; paymentsOpen?: boolean } = {}) {
+export function harness(start: string, o: { store?: EngineStore; newOrg?: () => string; vat?: Record<string, number>; paymentsOpen?: boolean; jurisdictions?: JurisdictionTable } = {}) {
   let now = noon(start);
   let n = 0;
   const people = new Map<string, { uid: string; email: string }>();
@@ -68,7 +69,7 @@ export function harness(start: string, o: { store?: EngineStore; newOrg?: () => 
   const options = {
     store, collector, catalog: SUITE_CATALOG, logger, now: () => now,
     facts, rules: { vat: o.vat ?? { IL: 18 } }, knownVat: engineTaxes(NO_BILLING_TAXES).knownVat,
-    paymentsOpen: o.paymentsOpen ?? true,
+    paymentsOpen: o.paymentsOpen ?? true, ...(o.jurisdictions ? { jurisdictions: o.jurisdictions } : {}),
   };
   const engine = new BillingEngine(options);
   const verifier = { verify: async (t: string) => { const p = people.get(t); return p ? { uid: p.uid, email: p.email, emailVerified: true, authTime: null } : null; } };

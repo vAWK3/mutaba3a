@@ -120,20 +120,20 @@ export function createStripeCollector(o: StripeCollectorOptions): Collector {
       if (!(await ours(bill, invoice))) throw held(bill, invoice);
       return { paid: false };
     }
-    if (!invoice) {
-      await ask(() => stripe.customers.update(bill.customer, describe(bill.billTo)));
-      invoice = await make(bill);
-    }
+    if (!invoice) invoice = await make(bill);
     const id = invoice.id!;
     if (invoice.status === 'draft') {
       invoice = await fill(bill, invoice);
       if (!(await ours(bill, invoice))) throw held(bill, invoice);
+      // An account's bills can be made out to different organizations, and Stripe takes the customer's details as it finalizes.
+      await ask(() => stripe.customers.update(bill.customer, describe(bill.billTo)));
       invoice = await ask(() => stripe.invoices.finalizeInvoice(id, { auto_advance: false }, again(bill.id, 'finalize')));
       // Too small to charge: Stripe has called it paid already.
       if (invoice.status === 'paid') return { paid: true, stripeInvoiceId: id };
     }
-    // What the card is about to be asked for. The balance can have changed since the draft.
-    if (invoice.amount_due !== invoice.total + invoice.starting_balance || !(await ours(bill, invoice))) {
+    // What the card is about to be asked for. The balance can have changed since the draft, and the customer's details under another bill.
+    if ((invoice.customer_name ?? '') !== bill.billTo.legalName || (invoice.customer_address?.country ?? '') !== bill.billTo.address.country ||
+      invoice.amount_due !== invoice.total + invoice.starting_balance || !(await ours(bill, invoice))) {
       await ask(() => stripe.invoices.voidInvoice(id, {}, again(bill.id, 'void')));
       throw held(bill, invoice);
     }

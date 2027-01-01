@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { dayOf, type Day } from './contract/calendar.js';
-import type { BillTo, PayerLink, WantedLine } from './contract/engine/types.js';
-import { anonymousBillTo, decideSuiteClosure, linksWithout, nothingKept, type SuiteClosure, type SuiteFootprint } from './closure.js';
+import type { BillTo, PayerLink, SoldTo, WantedLine } from './contract/engine/types.js';
+import { anonymousBillTo, anonymousParty, decideSuiteClosure, detailsWithout, linksWithout, namesNobody, nothingKept, type SuiteClosure, type SuiteFootprint } from './closure.js';
 import type { OrgState } from './ledger.js';
 import { ENGINE_LOCK } from './prisma-store.js';
 
@@ -10,7 +10,7 @@ type Db = Prisma.TransactionClient;
 
 const uniq = <T>(xs: Iterable<T>): T[] => [...new Set(xs)];
 const json = (v: unknown): Prisma.InputJsonValue => JSON.parse(JSON.stringify(v)) as Prisma.InputJsonValue;
-const state = (o: { state: Prisma.JsonValue }) => o.state as unknown as Pick<OrgState, 'links' | 'lines' | 'counted'>;
+const state = (o: { state: Prisma.JsonValue }) => o.state as unknown as Pick<OrgState, 'links' | 'lines' | 'counted' | 'soldTo' | 'billed'>;
 
 export async function suiteFootprint(db: Db, userId: string): Promise<SuiteFootprint | null> {
   const user = await db.user.findUnique({ where: { id: userId }, select: { email: true, emailVerifiedAt: true } });
@@ -71,10 +71,17 @@ export async function closeOutSuite(db: Db, userId: string, deletedOrgIds: reado
 
 async function apply(db: Db, d: SuiteClosure, deletedOrgIds: readonly string[], today: Day): Promise<void> {
   const touched = [...d.anonymize, ...d.remove];
-  for (const o of touched.length ? await db.suiteOrg.findMany({ where: { accountIds: { hasSome: touched } } }) : []) {
+  const gone = [...deletedOrgIds];
+  const clients = gone.length ? (await db.$queryRaw<Array<{ id: string }>>`
+    SELECT o."orgId"::text AS "id" FROM "suite_orgs" o WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(o."state"->'links') l WHERE l->>'group' = ANY(${gone}::text[]))`).map((o) => o.id) : [];
+  for (const o of touched.length || gone.length ? await db.suiteOrg.findMany({ where: { OR: [{ accountIds: { hasSome: touched } }, { orgId: { in: [...gone, ...clients] } }] } }) : []) {
     const links: PayerLink[] = linksWithout(state(o).links, d, today);
-    await db.suiteOrg.update({ where: { orgId: o.orgId }, data: { state: json({ ...state(o), links }), accountIds: uniq(links.map((l) => l.accountId)) } });
+    await db.suiteOrg.update({ where: { orgId: o.orgId }, data: { state: json({ ...detailsWithout(state(o), gone.includes(o.orgId), d, gone), links }), accountIds: uniq(links.map((l) => l.accountId)) } });
   }
+  // Who a bill was made out to. Their charges find a deleted profile's documents.
+  const theirs = gone.length ? (await db.suiteCharge.findMany({ where: { orgId: { in: gone }, invoiceId: { not: null } }, select: { invoiceId: true }, distinct: ['invoiceId'] })).flatMap((c) => c.invoiceId ?? []) : [];
+  for (const i of await db.suiteDocument.findMany({ where: { OR: [{ accountId: { in: d.anonymize } }, { group: { in: gone } }, { id: { in: theirs } }] }, select: { id: true, accountId: true, group: true, lines: true, billTo: true } }))
+    if (i.billTo !== null && namesNobody({ ...i, lines: i.lines as unknown as { orgId: string }[] }, d, gone)) await db.suiteDocument.update({ where: { id: i.id }, data: { billTo: json(anonymousParty(i.billTo as unknown as SoldTo)) } });
   if (d.inviteIds.length) await db.suiteManagerInvite.deleteMany({ where: { id: { in: d.inviteIds } } });
   if (d.requestIds.length) await db.suitePayerRequest.deleteMany({ where: { id: { in: d.requestIds } } });
   if (d.remove.length) await db.suiteAccount.deleteMany({ where: { id: { in: d.remove } } });
@@ -92,7 +99,7 @@ async function apply(db: Db, d: SuiteClosure, deletedOrgIds: readonly string[], 
     UPDATE "suite_payments" SET "command" = NULL
     WHERE "status" IN ('paid', 'declined') AND ("command"->'person'->>'uid' = ANY(${d.uids}::text[]) OR lower("command"->'person'->>'email') = ${d.email})`;
   // Replayed answers: a cache of 30 days that can hold the person's accounts and address.
-  for (const needle of [...d.uids, ...(d.email ? [d.email] : [])]) await db.$executeRaw`DELETE FROM "suite_answers" WHERE strpos(lower("body"::text), lower(${needle})) > 0`;
+  for (const needle of [...d.uids, ...(d.email ? [d.email] : []), ...deletedOrgIds]) await db.$executeRaw`DELETE FROM "suite_answers" WHERE strpos(lower("body"::text), lower(${needle})) > 0`;
   if (deletedOrgIds.length) {
     const orgIds = [...deletedOrgIds];
     await db.suitePayerRequest.deleteMany({ where: { orgId: { in: orgIds } } });

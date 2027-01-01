@@ -45,6 +45,12 @@ describe('taking money through Stripe', () => {
     expect(s.invoices.get('in_1')).toMatchObject({ total: 6962 });
   });
 
+  it('BAR-219: an invoice that came out in somebody else’s name is voided, and no card is asked', async () => {
+    const mixed = stripe({ on: (r) => (r.path.endsWith('/customers/cus_1') && r.form.get('name') === 'Olive Studio' ? { status: 200, body: { id: 'cus_1' } } : undefined) });
+    await expect(mixed.collector.collect(BILL)).rejects.toBeInstanceOf(BillHeld);
+    expect(mixed.asked('/pay')).toHaveLength(0);
+    expect(mixed.invoices.get('in_1')!.status).toBe('void');
+  });
   it('a refused card leaves no open invoice, and the same payment stays refused', async () => {
     const s = stripe({ on: (r) => (r.path.endsWith('/pay') ? declined : undefined) });
     expect(await s.collector.collect(BILL)).toEqual({ paid: false });

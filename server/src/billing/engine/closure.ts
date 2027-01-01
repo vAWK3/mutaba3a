@@ -1,5 +1,5 @@
 import { addDays, type Day } from './contract/calendar.js';
-import type { BillTo, PayerLink } from './contract/engine/types.js';
+import type { BillTo, PayerLink, SoldTo } from './contract/engine/types.js';
 import type { Payment } from './store.js';
 import type { Account, OrgState, State } from './ledger.js';
 
@@ -13,8 +13,9 @@ import type { Account, OrgState, State } from './ledger.js';
  *                                                           closure may delete there is Basel's open decision
  *   someone else's MTB3A-only account ────────────────────► the person stops managing it; their address leaves its bill-to
  *
- * Bills (charges and documents) are never deleted: they name accounts and organizations by id, not people, and Stripe
- * keeps each invoice with its bill-to, as with `billing_invoices` (MUT-581).
+ * Bills (charges and documents) are never deleted: they name accounts and organizations by id. Who a document was made out to
+ * (BAR-219) goes with an anonymized account or a deleted profile, its country kept; Stripe keeps each invoice with its bill-to,
+ * as with `billing_invoices` (MUT-581). A deleted profile's own details go the same way.
  *
  * A paying account is handed over first (Basel, 2026-12-26): closing is refused while the person owns an account that
  * pays for an MTB3A line with no end arranged, and the purge waits while a stopped one still has days to run.
@@ -108,6 +109,24 @@ export function decideSuiteClosure(f: SuiteFootprint, today: Day): SuiteClosure 
 /** What an anonymized account's bill-to keeps: the country, which its bills' VAT and issuer come from. */
 export const anonymousBillTo = (billTo: BillTo): BillTo => ({ legalName: '', email: '', address: { country: billTo.address.country } });
 
+export const anonymousParty = (to: SoldTo): SoldTo => ({ legalName: '', address: { country: to.address.country } });
+
+/** A document whose bill-to goes: of an anonymized account, or made out to a deleted profile. */
+export const namesNobody = (doc: { accountId: string; group?: string | null | undefined; lines: readonly { orgId: string }[] }, d: Pick<SuiteClosure, 'anonymize'>, deletedOrgIds: readonly string[]): boolean =>
+  d.anonymize.includes(doc.accountId) || (doc.group != null ? deletedOrgIds.includes(doc.group) : doc.lines.some((l) => deletedOrgIds.includes(l.orgId)));
+
+/** An organization's details and the bill-tos it keeps by month, without the names of who goes. The same object when nothing does. */
+export function detailsWithout<T extends Pick<OrgState, 'soldTo' | 'billed' | 'links'>>(org: T, deleted: boolean, d: Pick<SuiteClosure, 'anonymize' | 'remove'>, deletedOrgIds: readonly string[]): T {
+  const goes = (key: string) => {
+    const accountId = key.slice(0, key.indexOf('|'));
+    return deleted || d.anonymize.includes(accountId) || d.remove.includes(accountId) || org.links.some((l) => l.accountId === accountId && l.group !== undefined && deletedOrgIds.includes(l.group));
+  };
+  return {
+    ...org, ...(org.soldTo && deleted ? { soldTo: anonymousParty(org.soldTo) } : {}),
+    ...(org.billed ? { billed: Object.fromEntries(Object.entries(org.billed).map(([k, to]) => [k, goes(k) ? anonymousParty(to) : to])) } : {}),
+  };
+}
+
 /**
  * An organization's payer links without the accounts that go: a removed account never paid, so all of its links go; an
  * anonymized one keeps its past links, and the current one ends yesterday, so nothing more is charged to it.
@@ -163,7 +182,11 @@ export function closeOutState(s: State, payments: Payment[], d: SuiteClosure, de
     a.managers = a.managers.filter((m) => !uids.has(m));
     if (a.billTo.email.toLowerCase() === d.email) a.billTo = { ...a.billTo, email: '' };
   }
-  for (const org of Object.values(s.orgs)) org.links = linksWithout(org.links, d, today);
+  for (const [id, org] of Object.entries(s.orgs)) {
+    Object.assign(org, detailsWithout(org, deletedOrgIds.includes(id), d, deletedOrgIds));
+    org.links = linksWithout(org.links, d, today);
+  }
+  for (const i of Object.values(s.invoices)) if (namesNobody(i, d, deletedOrgIds)) i.billTo = anonymousParty(i.billTo);
   for (const id of d.inviteIds) delete s.invites[id];
   for (const id of d.requestIds) delete s.requests[id];
   if (!d.keepPerson) for (const uid of d.uids) delete s.emails[uid];

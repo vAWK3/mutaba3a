@@ -1,8 +1,8 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { SENTRY_RULES } from '../../observability/sentry-rules.js';
 import type { Month } from './contract/calendar.js';
-import type { BillTo, PaymentMethod, WantedLine } from './contract/engine/types.js';
-import { chargeKey, discountOn, emptyOrg, emptyState, type Account, type DueStatus, type OrgState, type OwnCharge, type OwnDocument, type State } from './ledger.js';
+import type { BillTo, EngineEvent, PaymentMethod, SoldTo, WantedLine } from './contract/engine/types.js';
+import { addressOf, chargeKey, discountOn, emptyOrg, emptyState, type Account, type DueStatus, type OrgState, type OwnCharge, type OwnDocument, type State } from './ledger.js';
 import type { Answer, EngineStore, EngineTx, Payment, PaymentLine, QueuedEvent, Scope, StoredCommand } from './store.js';
 
 /** One lock for every write of the engine: it writes a few rows, and never while Stripe is asked. */
@@ -11,6 +11,7 @@ const WRITE = { maxWait: 10_000, timeout: 30_000 } as const;
 type Db = Prisma.TransactionClient;
 
 const json = (v: unknown): Prisma.InputJsonValue => JSON.parse(JSON.stringify(v)) as Prisma.InputJsonValue;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const uniq = <T>(xs: Iterable<T>): T[] => [...new Set(xs)];
 
 export class PrismaEngineStore implements EngineStore {
@@ -71,7 +72,7 @@ export class PrismaEngineStore implements EngineStore {
   async countedOrgIds() { return (await this.prisma.suiteOrg.findMany({ where: { counted: true }, select: { orgId: true }, orderBy: { orgId: 'asc' } })).map((o) => o.orgId); }
   async unsentEvents(now: Date, limit: number): Promise<QueuedEvent[]> {
     const rows = await this.prisma.suiteEvent.findMany({ where: { sentAt: null, nextAt: { lte: now } }, orderBy: [{ at: 'asc' }, { orgId: 'asc' }, { version: 'asc' }], take: limit });
-    return rows.map((e) => ({ id: e.id, type: 'entitlements.changed', orgId: e.orgId, version: e.version, at: e.at.toISOString(), tries: e.tries }));
+    return rows.map((e) => ({ id: e.id, type: e.type as EngineEvent['type'], orgId: e.orgId, version: e.version, at: e.at.toISOString(), tries: e.tries }));
   }
   async eventSent(id: string, at: Date) { await this.prisma.suiteEvent.update({ where: { id }, data: { sentAt: at, tries: { increment: 1 } } }); }
   async eventFailed(id: string, nextAt: Date) { await this.prisma.suiteEvent.update({ where: { id }, data: { nextAt, tries: { increment: 1 } } }); }
@@ -92,7 +93,7 @@ const txOf = (db: Db): EngineTx => ({
   payment: async (id) => paymentOf(await db.suitePayment.findUnique({ where: { id } })),
   putPayment: async (p) => {
     const { id, ...rest } = p;
-    const data = { ...rest, command: p.command === null ? Prisma.DbNull : json(p.command), lines: json(p.lines) };
+    const data = { ...rest, command: p.command === null ? Prisma.DbNull : json(p.command), lines: json(p.lines), billTo: p.billTo ? json(p.billTo) : Prisma.DbNull };
     await db.suitePayment.upsert({ where: { id }, create: { id, ...data }, update: data });
   },
   waiting: async ({ orgIds, accountIds }) =>
@@ -100,7 +101,7 @@ const txOf = (db: Db): EngineTx => ({
 });
 
 function paymentOf(p: Prisma.SuitePaymentGetPayload<object> | null): Payment | null {
-  return p && { ...p, kind: p.kind as Payment['kind'], status: p.status as Payment['status'], command: p.command as unknown as StoredCommand | null, lines: p.lines as unknown as PaymentLine[] };
+  return p && { ...p, kind: p.kind as Payment['kind'], status: p.status as Payment['status'], command: p.command as unknown as StoredCommand | null, lines: p.lines as unknown as PaymentLine[], billTo: p.billTo as unknown as SoldTo | null };
 }
 
 /**
@@ -136,6 +137,16 @@ async function load(db: Db, scope: Scope): Promise<State> {
     s.orgs[o.orgId] = orgOf(o);
     for (const id of o.accountIds) accountIds.add(id);
   }
+  // Who a bill is made out to: the paying firm's own organization, and for a firm's own change, every client it pays for.
+  const firms = uniq([...(scope.groupIds ?? []), ...orgs.flatMap((o) => s.orgs[o.orgId]!.links.flatMap((l) => l.group ?? []))].map((id) => id.toLowerCase())).filter((id) => UUID.test(id) && !s.orgs[id]);
+  const others = [
+    ...(firms.length ? await db.suiteOrg.findMany({ where: { orgId: { in: firms } }, orderBy: { orgId: 'asc' } }) : []),
+    ...(scope.clientsOf !== undefined ? await db.suiteOrg.findMany({ where: { state: { path: ['links'], array_contains: [{ group: scope.clientsOf }] } }, orderBy: { orgId: 'asc' } }) : []),
+  ];
+  for (const o of others) {
+    s.orgs[o.orgId] ??= orgOf(o);
+    for (const id of o.accountIds) accountIds.add(id);
+  }
 
   const accounts = await db.suiteAccount.findMany({ where: { id: { in: [...accountIds] } }, orderBy: { seq: 'asc' } });
   for (const { createdAt: _, seq: _seq, ...a } of accounts) s.accounts[a.id] = { ...a, billTo: a.billTo as unknown as BillTo, paymentMethod: a.paymentMethod as unknown as PaymentMethod | null } satisfies Account;
@@ -157,7 +168,7 @@ async function load(db: Db, scope: Scope): Promise<State> {
     },
     orderBy: [{ issuedOn: 'asc' }, { id: 'asc' }],
   });
-  for (const d of documents) s.invoices[d.id] = documentOf(d);
+  for (const d of documents) s.invoices[d.id] = documentOf(d, s.accounts[d.accountId]);
   // A list of every document shows the lines kept on it; anything else may add a document up again.
   const whole = scope.documents === 'all' ? documents.filter((d) => d.status === 'due' || live.includes(d.id)) : documents;
   const rest = whole.length ? await db.suiteCharge.findMany({ where: { invoiceId: { in: whole.map((d) => d.id) } } }) : [];
@@ -179,16 +190,18 @@ const chargeRow = (c: OwnCharge) => ({
   accountId: c.accountId, currency: c.currency, amountMinor: c.amountMinor, taxMinor: c.taxMinor, totalMinor: c.totalMinor,
   quantity: c.quantity ?? null, unitMinor: c.unitMinor ?? null, minimumMinor: c.minimumMinor ?? null, fromDay: c.from ?? null, toDay: c.to ?? null, through: c.through ?? null, discountPercent: c.discount?.percent ?? null, discountMinor: c.discount?.amountMinor ?? null, status: c.status, invoiceId: c.invoiceId,
 });
-function documentOf({ group, paymentId, tryOn, stripeInvoiceId, status, issuer, lines, ...d }: Prisma.SuiteDocumentGetPayload<object>): OwnDocument {
+/** `account`: whose address a document written by a server before port 0.15.0 was made out to. */
+function documentOf({ group, paymentId, tryOn, stripeInvoiceId, status, issuer, billTo, provider, seller, issuedBy, lines, ...d }: Prisma.SuiteDocumentGetPayload<object>, account: Account | undefined): OwnDocument {
   // Not a column: the lines kept on it say it.
   const discountMinor = discountOn(lines as unknown as OwnDocument['lines']);
   return {
-    ...d, ...(group !== null ? { group } : {}), status: status as OwnDocument['status'], issuer: issuer as OwnDocument['issuer'], lines: lines as unknown as OwnDocument['lines'],
+    ...d, ...(group !== null ? { group } : {}), status: status as OwnDocument['status'], issuer, billTo: (billTo as unknown as SoldTo | null) ?? (account ? addressOf(account.billTo) : { legalName: '', address: { country: '' } }),
+    provider: provider ?? 'stripe', seller: seller ?? 'Barmajiyat Ltd', issuedBy: (issuedBy as OwnDocument['issuedBy'] | null) ?? (issuer === 'mtb3a' ? 'mtb3a' : 'provider'), lines: lines as unknown as OwnDocument['lines'],
     ...(discountMinor > 0 ? { discountMinor } : {}), ...(paymentId !== null ? { paymentId } : {}), ...(tryOn !== null ? { tryOn } : {}), ...(stripeInvoiceId !== null ? { stripeInvoiceId } : {}),
   };
 }
-const documentRow = ({ id: _, discountMinor: _off, group, paymentId, tryOn, stripeInvoiceId, lines, ...d }: OwnDocument) =>
-  ({ ...d, group: group ?? null, paymentId: paymentId ?? null, tryOn: tryOn ?? null, stripeInvoiceId: stripeInvoiceId ?? null, lines: json(lines) });
+const documentRow = ({ id: _, discountMinor: _off, group, paymentId, tryOn, stripeInvoiceId, billTo, lines, ...d }: OwnDocument) =>
+  ({ ...d, billTo: json(billTo), group: group ?? null, paymentId: paymentId ?? null, tryOn: tryOn ?? null, stripeInvoiceId: stripeInvoiceId ?? null, lines: json(lines) });
 
 /** What a call changed, row by row. */
 function changes<T>(before: Record<string, T>, after: Record<string, T>): { made: [string, T][]; changed: [string, T][]; gone: string[] } {

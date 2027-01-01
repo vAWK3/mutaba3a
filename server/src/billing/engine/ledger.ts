@@ -1,6 +1,8 @@
 import { addDays, addMonths, dayOf, daysBetween, firstOf, firstOfNextMonth, lastOf, monthOf, periodOf, startOfDay, type Day, type Month } from './contract/calendar.js';
+import { SUITE_JURISDICTIONS } from './catalog.js';
+import { rowFor, type JurisdictionTable } from './contract/jurisdictions.js';
 import { setupFeeLine, UNITS, type App, type Catalog, type CatalogLine, type Interval, type Price } from './contract/catalog.schema.js';
-import type { AccountCharges, AccountRole, AccountView, BillingAccount, BillTo, Charge, Claim, ComingFee, ComingLine, CountedLine, Covered, Discount, DiscountTaken, EngineEvent, EntitlementItem, Entitlements, EntitlementSource, Handover, Invoice, LastRequest, Line, LinePreview, LineStart, ManagerInvite, Money, MovedGrant, NewSetupFee, OrgToday, Page, PaidOrg, PayerAnswer, PayerChange, PayerLink, PayerPreview, PayerRequest, PayerRequestView, PersonCover, PersonMovePlan, PlanGrant, SetupFee, StatementMonths, Subscription, SubscriptionStatus, WantedLine } from './contract/engine/types.js';
+import type { AccountCharges, AccountRole, AccountView, BillingAccount, BillTo, Charge, Claim, ComingFee, ComingLine, CountedLine, Covered, Discount, DiscountTaken, EngineEvent, EntitlementItem, Entitlements, EntitlementSource, Handover, Invoice, LastRequest, Line, LinePreview, LineStart, ManagerInvite, Money, MovedGrant, NewOrg, NewSetupFee, OrgDetails, OrgJurisdiction, OrgToday, Page, PaidOrg, PayerAnswer, PayerChange, PayerLink, PayerPreview, PayerRequest, PayerRequestView, PersonCover, PersonMovePlan, PlanGrant, SetupFee, SoldTo, StatementMonths, Subscription, SubscriptionStatus, WantedLine } from './contract/engine/types.js';
 
 /**
  * MUT-2571: the billing rules (barmajiyat-platform docs/bar-123/plan.md §3 and §10), ported from the platform's reference
@@ -18,7 +20,7 @@ export const ENGINE_ERRORS = {
   ACCOUNT_NOT_FOUND: 404, REQUEST_NOT_FOUND: 404, GRANT_NOT_FOUND: 404, FEE_NOT_FOUND: 404, DISCOUNT_NOT_FOUND: 404, PAYER_NOT_FOUND: 404, LINE_UNKNOWN: 404, LINE_NOT_FOUND: 404, INVOICE_NOT_FOUND: 404,
   NO_PAYER: 409, NO_PAYMENT_METHOD: 409, NO_PRICE: 409, LINE_REQUIRES: 409, LINE_COVERED: 409, INTERVAL_KEPT: 409, PAUSED: 409,
   PAYMENT_FAILED: 409, PAYER_ENDING: 409, PAYER_NOT_PREVIOUS_OWNER: 409, NOTHING_TO_KEEP: 409, NOT_A_MANAGER: 409, PERIOD_OPEN: 409, ALREADY_CHARGED: 409,
-  HAS_PAID_PLAN: 409, ALREADY_MOVED: 409, IDEMPOTENCY_CONFLICT: 409,
+  ORG_EXISTS: 409, SOLD_TO_MISSING: 409, JURISDICTION_LOCKED: 409, HAS_PAID_PLAN: 409, ALREADY_MOVED: 409, IDEMPOTENCY_CONFLICT: 409,
 } as const;
 export type EngineCode = keyof typeof ENGINE_ERRORS;
 export class EngineError extends Error {
@@ -37,10 +39,12 @@ export interface EngineRules {
   /** Days a person asked by email to be a manager has to sign in. */
   inviteDays: number;
   stopNoticeDays: number;
-  /** Percent by bill-to country: the taxes that are live (MUT-2740: `startBillingEngine` gives them). None by default. */
+  /** Percent by bill-to country: the taxes that are live (MUT-2740: `startBillingEngine` gives them). None by default. Only a country whose row says we add the tax gets it. */
   vat: Record<string, number>;
+  /** What a price is said in while nobody pays and the organization has no sold-to. */
+  currency: string;
 }
-export const RULES: EngineRules = { chargeDay: 4, retryDays: 14, graceDays: 14, requestDays: 14, inviteDays: 14, stopNoticeDays: 30, vat: {} };
+export const RULES: EngineRules = { chargeDay: 4, retryDays: 14, graceDays: 14, requestDays: 14, inviteDays: 14, stopNoticeDays: 30, vat: {}, currency: 'ILS' };
 const PAGE = 24;
 
 export interface OwnLine {
@@ -109,6 +113,14 @@ export interface OrgState {
   pastDue?: { since: Day; readOnlyFrom: Day };
   /** BAR-338: the operator's. Kept after its last day until it is taken back or replaced. */
   discount?: Discount;
+  /** BAR-219: whose country is its jurisdiction, and who it is invoiced as unless a firm pays for it. Absent: from before. */
+  soldTo?: SoldTo;
+  /** Its first document was issued: the country can't change. */
+  lockedOn?: Day;
+  /** Changes of the jurisdiction so far. */
+  jurisdiction?: number;
+  /** By account and month (`billedKey`): who a bill of that month is made out to, where the country changed inside it. */
+  billed?: Record<string, SoldTo>;
   /** By app: the plan that ended while a bill was open. Until it is paid, ending a plan doesn't leave a free one. */
   unpaidPlans?: Record<string, string>;
   /** The last request was denied. One that ran out is still among the requests. */
@@ -124,7 +136,7 @@ export interface OrgState {
 export type DueStatus = 'due' | 'open' | 'paid';
 /** `part`: 2 and up for a pack bought again in a month it was charged in. Every other line has one charge a month. */
 export type OwnCharge = Omit<Charge, 'status'> & { status: DueStatus; part?: number };
-export type OwnDocument = Omit<Invoice, 'status'> & {
+export type OwnDocument = Omit<Invoice, 'status' | 'providerRef'> & {
   status: DueStatus | 'void';
   /** The payment that is trying it: nothing is added to it any more. */
   paymentId?: string;
@@ -160,10 +172,13 @@ export const appOf = (line: string): App => line.slice(0, line.indexOf('.')) as 
 /** The price on offer on `day`, or null: the line isn't sold in that currency and interval. */
 const priceAt = (c: Catalog, line: string, currency: string, interval: Interval, day: Day): Price | null =>
   lineOf(c, line)?.prices.find((p) => p.currency === currency && p.interval === interval && p.from <= day && day <= (p.to ?? '9999')) ?? null;
+export const billedKey = (accountId: string, month: Month): string => `${accountId}|${month}`;
+/** An account's own address without where the mail goes. */
+export const addressOf = ({ email: _, ...to }: BillTo): SoldTo => to;
 /** Nothing is owed on it, so it is paid whatever the card says: `due` only until its document is closed. */
 const nothingOwed = (x: { totalMinor: number; status: string }) => x.status === 'due' && x.totalMinor === 0;
 const portCharge = ({ part: _part, ...c }: OwnCharge): Charge => ({ ...c, status: c.status === 'paid' || nothingOwed(c) ? 'paid' : 'open' });
-const portInvoice = ({ paymentId: _p, tryOn: _t, stripeInvoiceId: _s, ...i }: OwnDocument): Invoice => ({ ...i, status: nothingOwed(i) ? 'paid' : i.status === 'due' ? 'open' : i.status });
+const portInvoice = ({ paymentId: _p, tryOn: _t, stripeInvoiceId, ...i }: OwnDocument): Invoice => ({ ...i, ...(stripeInvoiceId !== undefined ? { providerRef: stripeInvoiceId } : {}), status: nothingOwed(i) ? 'paid' : i.status === 'due' ? 'open' : i.status });
 /** The only place an amount and its VAT are added. */
 const withTotal = (amountMinor: number, taxMinor: number): Money => ({ amountMinor, taxMinor, totalMinor: amountMinor + taxMinor });
 const sumOf = (xs: readonly { amountMinor: number; taxMinor: number }[]): Money => withTotal(sum(xs.map((x) => x.amountMinor)), sum(xs.map((x) => x.taxMinor)));
@@ -201,7 +216,7 @@ export function unpaidPlan(org: OrgState, app: App, day: Day): string | null {
   return org.unpaidPlans?.[app] ?? null;
 }
 
-export interface LedgerOptions { state: State; now: Date; catalog: Catalog; newId: (prefix: string) => string; rules?: Partial<EngineRules>;
+export interface LedgerOptions { state: State; now: Date; catalog: Catalog; newId: (prefix: string) => string; rules?: Partial<EngineRules>; jurisdictions?: JurisdictionTable;
   /** The organizations whose person plans and grants are in the state: only they can be compared with what was told last. */
   known?: ReadonlySet<string> }
 
@@ -211,6 +226,7 @@ export class Ledger {
   private readonly catalog: Catalog;
   private readonly newId: (prefix: string) => string;
   private readonly rules: EngineRules;
+  private readonly table: JurisdictionTable;
   private readonly known: ReadonlySet<string>;
   mode: 'schedule' | 'step' = 'schedule';
   /** Payments are closed: a month's count is kept and nothing is charged for it, then or later. */
@@ -226,6 +242,7 @@ export class Ledger {
     this.catalog = o.catalog;
     this.newId = o.newId;
     this.rules = { ...RULES, ...o.rules };
+    this.table = o.jurisdictions ?? SUITE_JURISDICTIONS;
     this.known = o.known ?? new Set();
   }
   get state(): State { return this.s; }
@@ -246,6 +263,7 @@ export class Ledger {
   }
 
   private runDay(id: string, org: OrgState, day: Day): void {
+    for (const key of Object.keys(org.billed ?? {})) if (key.slice(key.indexOf('|') + 1) < monthOf(day)) delete org.billed![key];
     const started = Object.entries(org.planned).filter(([, p]) => p.from <= day).map(([app, p]) => this.startPlanned(org, app, p));
     org.counted.push(...org.lines.filter((l) => l.kind === 'per_unit' && l.endsAt !== undefined && l.endsAt < day));
     if (org.pastDue) for (const l of org.lines) if (l.plan !== undefined && l.endsAt !== undefined && l.endsAt < day) (org.unpaidPlans ??= {})[appOf(l.line)] = l.plan;
@@ -312,12 +330,35 @@ export class Ledger {
     const from = l.interval === 'month' ? this.fullFrom(org, l) : firstOf(addMonths(monthOf((l.paid ?? this.coverage(l, on).period).to), 1));
     return l.endsAt !== undefined && l.endsAt < from ? null : { on: this.chargeDayOf(monthOf(from)), amountMinor: p.amountMinor };
   }
-  private taxOf(amountMinor: number, account: BillingAccount | undefined): number {
-    return Math.round((amountMinor * (this.rules.vat[account?.billTo.address.country ?? ''] ?? 0)) / 100);
+  /** The tax we add ourselves, where the bill-to country's row says so and that tax is live. */
+  private taxOf(amountMinor: number, to: SoldTo | undefined, day: Day): number {
+    const row = to && rowFor(this.table, to.address.country, day);
+    return row?.tax.addedBy === 'us' ? Math.round((amountMinor * (this.rules.vat[row.country] ?? 0)) / 100) : 0;
   }
   private currencyOf(org: OrgState): string {
     const link = org.links.at(-1);
-    return (link && this.s.accounts[link.accountId]?.currency) ?? 'ILS';
+    return (link && this.s.accounts[link.accountId]?.currency) ?? this.ownCurrency(org);
+  }
+  private ownCurrency(org: OrgState): string { return org.soldTo ? rowFor(this.table, org.soldTo.address.country, this.today()).currency : this.rules.currency; }
+
+  // ─── Who is invoiced (port 0.15.0, BAR-219) ───────────────────────────────
+
+  /** The organization itself; the paying firm while it pays for a client. One from before, with no sold-to: the account's address. */
+  private billsTo(org: OrgState, link: PayerLink): SoldTo | undefined {
+    const named = link.group !== undefined ? this.s.orgs[link.group.toLowerCase()] : org, account = this.s.accounts[link.accountId];
+    return named?.soldTo ?? (account && addressOf(account.billTo));
+  }
+  /** Who a bill made in `month` is for. */
+  private billTo(org: OrgState, link: PayerLink | undefined, month: Month): SoldTo | undefined {
+    return link && (org.billed?.[billedKey(link.accountId, month)] ?? this.billsTo(org, link));
+  }
+  /** A change of bill-to country, whatever causes it, holds from next month: what is still billed this month is billed as it was. */
+  private fromNextMonth<T>(change: () => T): T {
+    const month = monthOf(this.today());
+    const was = Object.values(this.s.orgs).flatMap((org) => org.links.flatMap((link) => { const to = this.billTo(org, link, month); return to ? [{ org, link, to }] : []; }));
+    const out = change();
+    for (const { org, link, to } of was) if (this.billTo(org, link, month)?.address.country !== to.address.country) (org.billed ??= {})[billedKey(link.accountId, month)] = to;
+    return out;
   }
 
   /** BAR-338: an amount charged on `day`, less the organization's discount when that day is within it. */
@@ -338,11 +379,12 @@ export class Ledger {
     const link = this.payerFor(org, c.month);
     const account = link && this.s.accounts[link.accountId];
     const { amountMinor, discount } = this.less(org, c.amountMinor, day);
+    const to = this.billTo(org, link, monthOf(day));
     // What a discount leaves nothing of needs no card, and nobody to pay it.
     const status: DueStatus = discount && amountMinor === 0 && (account === undefined || this.mode === 'step') ? 'paid' : account === undefined ? 'open' : this.mode === 'schedule' ? 'due' : account.paymentMethod !== null ? 'paid' : 'open';
     const made: OwnCharge = {
       orgId, line: c.line.line, month: c.month, accountId: account?.id ?? null, currency: c.currency,
-      ...withTotal(amountMinor, this.taxOf(amountMinor, account)),
+      ...withTotal(amountMinor, this.taxOf(amountMinor, to, day)),
       ...(c.quantity !== undefined ? { quantity: c.quantity } : {}), ...c.counted, ...(discount ? { discount } : {}), status, invoiceId: null, ...(part > 1 ? { part } : {}),
     };
     this.s.charges[key] = made;
@@ -398,14 +440,15 @@ export class Ledger {
     }
   }
 
-  /** One document for each account and day; a firm's clients share the firm's. A step has its own: it is paid at once. */
+  /** One document for each account and day; a firm's clients share the firm's, unless one is still billed in another country this month. A step has its own: it is paid at once. */
   private invoice(c: OwnCharge, link: PayerLink, day: Day): void {
     const account = this.s.accounts[link.accountId]!;
-    const joins = (i: OwnDocument) => i.accountId === account.id && i.issuedOn === day && i.status === 'due' && i.paymentId === undefined && i.currency === c.currency && (link.group !== undefined ? i.group === link.group : i.group === undefined && i.lines.some((l) => l.orgId === c.orgId));
+    const to = this.billTo(this.org(c.orgId), link, monthOf(day))!, row = rowFor(this.table, to.address.country, day);
+    const joins = (i: OwnDocument) => i.accountId === account.id && i.issuedOn === day && i.status === 'due' && i.paymentId === undefined && i.currency === c.currency && i.billTo.address.country === to.address.country && (link.group !== undefined ? i.group === link.group : i.group === undefined && i.lines.some((l) => l.orgId === c.orgId));
     let inv = this.mode === 'step' ? this.s.invoices[this.stepDocument ?? ''] : Object.values(this.s.invoices).find(joins);
     if (!inv) {
       const id = this.id('inv');
-      inv = this.s.invoices[id] = { id, accountId: account.id, ...(link.group !== undefined ? { group: link.group } : {}), period: monthOf(day), issuedOn: day, currency: c.currency, amountMinor: 0, taxMinor: 0, totalMinor: 0, status: 'due', issuer: account.billTo.address.country === 'IL' ? 'mtb3a' : 'stripe', lines: [] };
+      inv = this.s.invoices[id] = { id, accountId: account.id, ...(link.group !== undefined ? { group: link.group } : {}), period: monthOf(day), issuedOn: day, currency: c.currency, amountMinor: 0, taxMinor: 0, totalMinor: 0, status: 'due', issuer: row.issuedBy === 'mtb3a' ? 'mtb3a' : row.provider, billTo: to, provider: row.provider, seller: row.seller, issuedBy: row.issuedBy, lines: [] };
       if (this.mode === 'step') this.stepDocument = id;
     }
     c.invoiceId = inv.id;
@@ -481,7 +524,7 @@ export class Ledger {
         c.currency = account.currency;
       }
       c.accountId = account.id;
-      Object.assign(c, withTotal(c.amountMinor, this.taxOf(c.amountMinor, account)));
+      Object.assign(c, withTotal(c.amountMinor, this.taxOf(c.amountMinor, this.billTo(this.org(orgId), link, monthOf(day)), day)));
       this.invoice(c, link, day);
       if (old) this.total(old);
     }
@@ -545,7 +588,7 @@ export class Ledger {
     return this.write(() => {
       const a = this.account(id, uid, 'owner');
       if (b.name !== undefined) a.name = b.name;
-      if (b.billTo !== undefined) a.billTo = b.billTo;
+      if (b.billTo !== undefined) this.fromNextMonth(() => { a.billTo = b.billTo!; });
       return this.view(a, uid);
     });
   }
@@ -608,6 +651,54 @@ export class Ledger {
   /** The account, for somebody who may save a card on it. */
   forCard(id: string, uid: string): Account { return this.read(() => this.account(id, uid)); }
 
+  // ─── An organization's own details (port 0.15.0, BAR-219) ─────────────────
+
+  /** The one way an organization starts: with who it is and who pays. */
+  createOrg(orgId: string, uid: string, b: NewOrg): OrgDetails {
+    return this.write(() => {
+      const org = this.org(orgId);
+      if (org.soldTo || org.links.length) throw new EngineError('ORG_EXISTS');
+      // A firm may have paid for clients before it had details of its own: their bills change with it.
+      this.fromNextMonth(() => this.keepSoldTo(orgId, org, b.soldTo));
+      this.changePayer(orgId, uid, b.accountId, b.group);
+      return this.details(orgId);
+    });
+  }
+  /** Its owner's correction, or the first confirmation for an organization from before. */
+  setSoldTo(orgId: string, soldTo: SoldTo): OrgDetails {
+    return this.write(() => {
+      const org = this.org(orgId);
+      if (org.lockedOn && org.soldTo?.address.country !== soldTo.address.country) throw new EngineError('JURISDICTION_LOCKED');
+      this.fromNextMonth(() => this.keepSoldTo(orgId, org, soldTo));
+      return this.details(orgId);
+    });
+  }
+  private keepSoldTo(orgId: string, org: OrgState, soldTo: SoldTo): void {
+    const was = org.soldTo?.address.country;
+    org.soldTo = soldTo;
+    if (was === soldTo.address.country) return;
+    org.jurisdiction = (org.jurisdiction ?? 0) + 1;
+    this.s.events.push({ id: this.id('ev'), type: 'jurisdiction.changed', orgId, version: org.jurisdiction, at: this.now().toISOString() });
+  }
+  /** The app that issued the organization's first document says so. Said again, nothing changes. */
+  documentIssued(orgId: string): OrgDetails {
+    return this.write(() => {
+      const org = this.org(orgId);
+      if (!org.soldTo) throw new EngineError('SOLD_TO_MISSING');
+      org.lockedOn ??= this.today();
+      return this.details(orgId);
+    });
+  }
+  orgDetails(orgId: string): OrgDetails { return this.read(() => this.details(orgId)); }
+  private details(orgId: string): OrgDetails {
+    const org = this.s.orgs[orgId];
+    return { orgId, soldTo: org?.soldTo ?? null, ...(org?.lockedOn ? { lockedOn: org.lockedOn } : {}) };
+  }
+  /** The country of its own address. Whoever pays, or is invoiced, is not in it. */
+  jurisdiction(orgId: string): OrgJurisdiction {
+    return this.read(() => { const org = this.s.orgs[orgId]; return { orgId, version: org?.jurisdiction ?? 0, country: org?.soldTo?.address.country ?? null, confirmed: org?.soldTo !== undefined }; });
+  }
+
   // ─── Who pays ─────────────────────────────────────────────────────────────
 
   payer(orgId: string): PayerAnswer {
@@ -641,8 +732,7 @@ export class Ledger {
       org.links = org.links.filter((l) => l.from <= today);
       delete current.to;
       delete current.ending;
-      if (group !== undefined) current.group = group;
-      else delete current.group;
+      this.fromNextMonth(() => { if (group !== undefined) current.group = group; else delete current.group; });
       delete org.handover;
       return { effectiveFrom: current.from };
     }
@@ -1020,7 +1110,7 @@ export class Ledger {
     const amountMinor = this.price(org, { line: p.line, interval: 'month', since: p.from }, currency, p.from);
     return {
       line: p.line, plan: this.cat(p.line).plan!, amountMinor, currency, from: p.from,
-      ...(account ? { taxMinor: this.taxOf(amountMinor, account), payer: { accountId: account.id, name: account.name } } : {}),
+      ...(account ? { taxMinor: this.taxOf(amountMinor, this.billTo(org, link, monthOf(p.from)), p.from), payer: { accountId: account.id, name: account.name } } : {}),
     };
   }
 
@@ -1062,7 +1152,8 @@ export class Ledger {
         const c = this.cat(w.line);
         const line = org.lines.find((l) => l.line === w.line)!;
         const price = this.price(org, line, account.currency, line.since);
-        const money = (amountMinor: number) => (nobody ? { amountMinor } : withTotal(amountMinor, this.taxOf(amountMinor, account)));
+        const to = this.billTo(org, this.linkOn(org, today), monthOf(today));
+        const money = (amountMinor: number) => (nobody ? { amountMinor } : withTotal(amountMinor, this.taxOf(amountMinor, to, today)));
         const made = Object.entries(this.s.charges).find(([k]) => !had.has(k))?.[1], minimum = this.row(line, account.currency).minimumMinor;
         if (line.kind === 'per_unit') return { currency: account.currency, chargedOn: this.chargeDayOf(addMonths(monthOf(line.since), 1)), ...money(0), nextFull: { on: this.chargeDayOf(addMonths(monthOf(line.since), 1)), ...money(price) }, ...(minimum !== undefined ? { minimum: money(minimum) } : {}) };
         if (c.pack) {
@@ -1183,7 +1274,7 @@ export class Ledger {
   private setupFee(orgId: string, org: OrgState, app: App): SetupFee {
     const f = org.fees[app]!, line = setupFeeLine(app), made = f.charged ? this.s.charges[chargeKey({ orgId, line, month: f.month })] : undefined;
     const link = this.payerFor(org, f.month);
-    return { app, line, month: f.month, ...withTotal(f.amountMinor, made?.taxMinor ?? this.taxOf(f.amountMinor, link && this.s.accounts[link.accountId])), currency: f.currency, charged: f.charged };
+    return { app, line, month: f.month, ...withTotal(f.amountMinor, made?.taxMinor ?? this.taxOf(f.amountMinor, this.billTo(org, link, f.month), this.chargeDayOf(f.month))), currency: f.currency, charged: f.charged };
   }
   /** Those still to be charged, with the day, while the engine knows it. */
   private comingFees(org: OrgState, today: Day): ComingFee[] {
@@ -1192,7 +1283,7 @@ export class Ledger {
     return Object.entries(org.fees).flatMap(([app, f]): ComingFee[] => {
       const on = [this.chargeDayOf(f.month), next].sort().at(-1)!, link = this.payerFor(org, monthOf(on));
       if (f.charged || !link) return [];
-      return [{ app: app as App, line: setupFeeLine(app as App), on, ...withTotal(f.amountMinor, this.taxOf(f.amountMinor, this.s.accounts[link.accountId])), currency: f.currency }];
+      return [{ app: app as App, line: setupFeeLine(app as App), on, ...withTotal(f.amountMinor, this.taxOf(f.amountMinor, this.billTo(org, link, monthOf(on)), on)), currency: f.currency }];
     });
   }
 
@@ -1283,11 +1374,11 @@ export class Ledger {
     const today = this.today();
     const link = this.linkOn(org, today);
     const next = this.nextLink(org, today);
-    const account = this.s.accounts[(link ?? next ?? org.links.at(-1))?.accountId ?? ''];
+    const shown = link ?? next ?? org.links.at(-1), account = this.s.accounts[shown?.accountId ?? ''], to = this.billTo(org, shown, monthOf(today));
     const named = (l: PayerLink) => ({ accountId: l.accountId, name: this.s.accounts[l.accountId]!.name });
     const last = this.lastRequest(orgId, org);
     const open = this.openCharges(orgId);
-    const currency = account?.currency ?? 'ILS';
+    const currency = account?.currency ?? this.ownCurrency(org);
     const grace = this.inGrace(org, today);
     const lines = org.lines.map((l): Line => {
       const c = this.cat(l.line);
@@ -1298,9 +1389,9 @@ export class Ledger {
         line: l.line, app: appOf(l.line), ...(l.plan ? { plan: l.plan } : {}), kind: l.kind, ...(c.unit ? { unit: c.unit } : {}), interval: l.interval,
         status: l.since > today ? 'scheduled' : trialing(l, today) ? 'trialing' : 'active', since: l.since,
         ...(l.trialEndsOn && trialing(l, today) ? { trialEndsOn: l.trialEndsOn } : {}), ...(l.endsAt ? { endsAt: l.endsAt } : l.since <= today ? { canEndOn: this.periodEnd(l, today) } : {}), ...(n !== undefined ? { quantity: n } : {}), ...(l.lower ? { next: l.lower } : {}),
-        ...withTotal(amountMinor, this.taxOf(amountMinor, account)), currency,
-        ...(minimum !== undefined ? { minimum: withTotal(minimum, this.taxOf(minimum, account)) } : {}),
-        ...(later ? { later: { on: later.on, ...withTotal(later.amountMinor, this.taxOf(later.amountMinor, account)) } } : {}),
+        ...withTotal(amountMinor, this.taxOf(amountMinor, to, today)), currency,
+        ...(minimum !== undefined ? { minimum: withTotal(minimum, this.taxOf(minimum, to, today)) } : {}),
+        ...(later ? { later: { on: later.on, ...withTotal(later.amountMinor, this.taxOf(later.amountMinor, to, later.on)) } } : {}),
       };
     });
     const request = Object.values(this.s.requests).find((r) => r.orgId === orgId && this.pending(r));
@@ -1351,11 +1442,11 @@ export class Ledger {
     const same = due.filter((d) => d.on === on);
     const link = this.payerFor(org, same[0]!.month) ?? org.links.at(-1);
     const account = this.s.accounts[link?.accountId ?? ''];
-    const currency = account?.currency ?? 'ILS';
+    const currency = account?.currency ?? this.ownCurrency(org);
     const amounts = same.flatMap((d) => (d.fee ? [d.fee.amountMinor] : d.line && d.from ? [Math.round(this.price(org, d.line, currency, d.from) * d.amount)] : []));
     const left = amounts.map((a) => this.less(org, a, on)), off = sum(left.map((x) => x.discount?.amountMinor ?? 0));
     return {
-      on, currency, ...withTotal(sum(left.map((x) => x.amountMinor)), sum(left.map((x) => this.taxOf(x.amountMinor, account)))), countedLines: same.some((d) => d.counted),
+      on, currency, ...withTotal(sum(left.map((x) => x.amountMinor)), sum(left.map((x) => this.taxOf(x.amountMinor, this.billTo(org, link, monthOf(on)), on)))), countedLines: same.some((d) => d.counted),
       ...(off > 0 && org.discount ? { discount: { percent: org.discount.percent, amountMinor: off } } : {}),
     };
   }

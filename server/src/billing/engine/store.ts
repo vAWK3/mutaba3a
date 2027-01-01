@@ -1,12 +1,16 @@
 import type { Month } from './contract/calendar.js';
 import { chargeKey, emptyState, type EnginePerson, type OrgState, type State } from './ledger.js';
-import type { DiscountTaken, EngineEvent } from './contract/engine/types.js';
+import type { DiscountTaken, EngineEvent, SoldTo } from './contract/engine/types.js';
 
 /** Which part of the state a call needs. An organization brings its payers; an account, the organizations it pays for. */
 export interface Scope {
   /** With every charge of theirs. */
   orgIds?: readonly string[];
   accountIds?: readonly string[];
+  /** Firms' own organizations, for who they are on a bill. Every organization's present one comes with it. */
+  groupIds?: readonly string[];
+  /** The organizations this one pays for as a firm. */
+  clientsOf?: string;
   /** Every account this person is on. */
   uid?: string;
   /** What waits for this address: requests to pay, invites. */
@@ -26,6 +30,8 @@ export interface Payment {
   documentId: string | null;
   /** `step`: what the person asked, to run again once it is paid. Gone after that. */
   command: StoredCommand | null;
+  /** Who the bill is made out to, until it is finished. Not there on one written before port 0.15.0: then the account's address. */
+  billTo?: SoldTo | null;
   currency: string;
   lines: PaymentLine[];
   taxMinor: number;

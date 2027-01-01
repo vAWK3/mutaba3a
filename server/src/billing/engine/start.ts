@@ -4,7 +4,8 @@ import type { Logger } from '../../logger.js';
 import type { ErrorReporter } from '../../observability/reporter.js';
 import { CHECKOUT_BUDGET } from '../stripe/checkout-gateway.js';
 import type { BillingTaxes } from '../jurisdictions/index.js';
-import { SUITE_CATALOG } from './catalog.js';
+import { SUITE_CATALOG, SUITE_JURISDICTIONS } from './catalog.js';
+import type { JurisdictionTable } from './contract/jurisdictions.js';
 import type { Collector } from './collector.js';
 import { eventSender } from './events.js';
 import { personFacts, type FactsStore } from './facts.js';
@@ -28,6 +29,14 @@ export function lineName(line: string): string {
 /** The percent the engine adds for each country that is on. Every app's lines are taxed by this one table. */
 export function engineVat(taxes: BillingTaxes): Record<string, number> {
   return Object.fromEntries(taxes.list().map((l) => [l.country, l.percent]));
+}
+
+/** A tax that is on must be in the table, as ours and at the same percent: a bill would silently miss it, or ask for another. */
+export function taxesInTable(taxes: BillingTaxes, table: JurisdictionTable = SUITE_JURISDICTIONS): void {
+  for (const l of taxes.list()) {
+    const rows = table.rows.filter((r) => r.country === l.country);
+    if (!rows.length || rows.some((r) => r.tax.addedBy !== 'us' || r.tax.percent !== l.percent)) throw new Error(`the jurisdiction table doesn't add ${l.country}'s ${l.percent}%`);
+  }
 }
 
 /** What the engine is told of taxes: the live ones for what it writes now, and every known one to finish what another server wrote. */
@@ -64,6 +73,7 @@ export function startBillingEngine(o: {
   collector?: Collector;
   fetch?: typeof globalThis.fetch;
 }): RunningBillingEngine {
+  taxesInTable(o.taxes);
   const send = eventSender({ store: o.engineStore, url: o.serviceUrl, secret: o.eventsSecret, logger: o.logger, ...(o.fetch ? { fetch: o.fetch } : {}) });
   // One round at a time here, and one more when something was written meanwhile. What this misses, the job sends.
   let sending: Promise<unknown> | null = null, more = false;

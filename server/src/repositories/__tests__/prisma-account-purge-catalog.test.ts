@@ -209,9 +209,12 @@ if (!url) {
       await db.suiteManagerInvite.create({ data: { id: `mi-${unique}`, accountId: `ba2-${unique}`, email: user.email, expiresOn: '2026-11-07' } });
       await db.suitePayerRequest.create({ data: { id: `pr-${unique}`, orgId: firm.id, email: user.email, lines: [], askedBy: uid, expiresAt: DUE } });
       await db.suitePerson.create({ data: { uid, email: user.email } });
-      await db.suiteOrg.create({ data: { orgId: personalOrganization.id, day: '2026-10-24', state: { links: [{ accountId: billed, from: '2026-10-01' }], lines: [], counted: [] }, accountIds: [billed] } });
+      await db.suiteOrg.create({ data: { orgId: personalOrganization.id, day: '2026-10-24', state: { links: [{ accountId: billed, from: '2026-10-01' }], lines: [], counted: [], soldTo: { legalName: displayName, address: { country: 'IL' } } }, accountIds: [billed] } });
+      // BAR-219: another's organization paid from their account, with this month's bill-to kept in their name.
+      const client = randomUUID();
+      await db.suiteOrg.create({ data: { orgId: client, day: '2026-10-24', state: { links: [{ accountId: billed, from: '2026-10-01' }], lines: [], counted: [], soldTo: { legalName: 'Client', address: { country: 'IL' } }, billed: { [`${billed}|2026-10`]: { legalName: displayName, address: { country: 'IL' } } } }, accountIds: [billed] } });
       await db.suiteCharge.create({ data: { orgId: firm.id, line: 'mtb3a.solo', month: '2026-10', accountId: billed, currency: 'ILS', amountMinor: 100, taxMinor: 18, totalMinor: 118, status: 'paid', invoiceId: `inv-${unique}` } });
-      await db.suiteDocument.create({ data: { id: `inv-${unique}`, accountId: billed, period: '2026-10', issuedOn: '2026-10-04', currency: 'ILS', amountMinor: 100, taxMinor: 18, totalMinor: 118, status: 'paid', issuer: 'mtb3a', lines: [{ orgId: firm.id, line: 'mtb3a.solo', month: '2026-10' }] } });
+      await db.suiteDocument.create({ data: { id: `inv-${unique}`, accountId: billed, period: '2026-10', issuedOn: '2026-10-04', currency: 'ILS', amountMinor: 100, taxMinor: 18, totalMinor: 118, status: 'paid', issuer: 'mtb3a', billTo: { legalName: displayName, address: { country: 'IL' } }, lines: [{ orgId: firm.id, line: 'mtb3a.solo', month: '2026-10' }] } });
       await db.suitePayment.create({ data: { id: `pay-${unique}`, kind: 'step', accountId: billed, orgIds: [firm.id], command: { op: 'putLine', args: [], person: { uid, email: user.email }, key: 'k', hash: 'h', status: 200 }, currency: 'ILS', lines: [], taxMinor: 0, totalMinor: 0, status: 'declined', createdAt: T0 } });
       await db.suiteAnswer.create({ data: { key: `answer-${unique}`, hash: 'h', status: 200, body: { id: billed, ownerUid: uid, billTo }, createdAt: T0 } });
       await db.suiteEvent.create({ data: { id: `ev-${unique}`, orgId: personalOrganization.id, type: 'entitlements.changed', version: 1, at: T0, nextAt: T0 } });
@@ -241,7 +244,8 @@ if (!url) {
       expect(await store.organizations.getById(firm.id)).not.toBeNull();
       // MUT-2653: the bill stays; the account it was on names no one, and the one with no bill is gone.
       expect(await db.suiteCharge.count({ where: { invoiceId: `inv-${unique}` } })).toBe(1);
-      expect(await db.suiteDocument.count({ where: { id: `inv-${unique}` } })).toBe(1);
+      expect(await db.suiteDocument.findUnique({ where: { id: `inv-${unique}` } })).toMatchObject({ billTo: { legalName: '', address: { country: 'IL' } } });
+      expect((await db.suiteOrg.findUniqueOrThrow({ where: { orgId: client } })).state).toMatchObject({ soldTo: { legalName: 'Client' } });
       expect(await db.suiteAccount.findUnique({ where: { id: billed } })).toMatchObject({ name: '', ownerUid: '', billTo: { legalName: '', email: '', address: { country: 'IL' } } });
       expect(await db.suiteAccount.findUnique({ where: { id: `ba2-${unique}` } })).toBeNull();
       expect(PURGE_UNKEYED_USER_COLUMNS).toContain('receivables.createdByUserId');

@@ -3,6 +3,8 @@ import type { Logger } from '../../logger.js';
 import type { Catalog } from './contract/catalog.schema.js';
 import { dayOf, startOfDay, type Month } from './contract/calendar.js';
 import type { PaymentMethod, PersonMovePlan } from './contract/engine/types.js';
+import type { SoldTo } from './contract/engine/types.js';
+import type { JurisdictionTable } from './contract/jurisdictions.js';
 import { BillHeld, type Collected, type Collector } from './collector.js';
 import { emptyOrg, EngineError, Ledger, RULES, type EnginePerson, type EngineRules, type GivenGrant, type OrgState, type OwnDocument, type State } from './ledger.js';
 import type { Answer, EngineStore, EngineTx, Payment, PaymentLine, Scope, StoredCommand } from './store.js';
@@ -28,6 +30,8 @@ export interface EngineServiceOptions {
   logger: Pick<Logger, 'info' | 'warn' | 'error'>;
   now?: () => Date;
   rules?: Partial<EngineRules>;
+  /** The vendored table unless a test has its own. */
+  jurisdictions?: JurisdictionTable;
   /** PAYMENTS_OPEN (ADR-811). Only `true` sells: absent, nothing is sold and no card is asked. */
   paymentsOpen?: boolean;
   /** MUT-2740: a country's tax in percent, switched on or off: for a taxed payment that doesn't say its own. */
@@ -64,9 +68,11 @@ export interface Write {
   accountId?: string;
   status?: number;
 }
-const STEP_OPS = ['createAccount', 'editAccount', 'setManager', 'inviteManager', 'withdrawManagerInvite', 'takeUpManagerInvites', 'giveAccount', 'setPayer', 'askPayer', 'approve', 'deny', 'withdraw', 'stopPaying', 'keepPaying', 'handover', 'putLine', 'endLine', 'endPlanned', 'moveCover', 'undoMove', 'putSetupFee', 'dropSetupFee', 'putDiscount', 'dropDiscount'] as const;
+const STEP_OPS = ['createAccount', 'editAccount', 'setManager', 'inviteManager', 'withdrawManagerInvite', 'takeUpManagerInvites', 'giveAccount', 'setPayer', 'askPayer', 'approve', 'deny', 'withdraw', 'stopPaying', 'keepPaying', 'handover', 'putLine', 'endLine', 'endPlanned', 'moveCover', 'undoMove', 'putSetupFee', 'dropSetupFee', 'putDiscount', 'dropDiscount', 'createOrg', 'setSoldTo', 'documentIssued'] as const;
 /** Steps that sell, or bring a payer or a price. Closed, they are refused as a price that doesn't exist: the live door knows it. */
-const SELLING: ReadonlySet<string> = new Set<(typeof STEP_OPS)[number]>(['createAccount', 'setPayer', 'askPayer', 'keepPaying', 'approve', 'putLine', 'putSetupFee']);
+const SELLING: ReadonlySet<string> = new Set<(typeof STEP_OPS)[number]>(['createAccount', 'setPayer', 'askPayer', 'keepPaying', 'approve', 'putLine', 'putSetupFee', 'createOrg']);
+/** An organization's own details: they can change who its clients' bills are made out to. */
+const DETAILS: ReadonlySet<string> = new Set<(typeof STEP_OPS)[number]>(['createOrg', 'setSoldTo']);
 type StepOp = (typeof STEP_OPS)[number] | 'setQuantity';
 
 const hashOf = (request: unknown) => createHash('sha256').update(canonical(request)).digest('hex');
@@ -115,7 +121,7 @@ export class BillingEngine {
         if (!org.planGrants.some((x) => x.grantRef === grantRef)) given.orgs.push(id);
       }
     }
-    return new Ledger({ state, now, catalog: this.o.catalog, newId: (prefix) => `${prefix}_${randomUUID().replaceAll('-', '')}`, known: new Set(facts.keys()), rules });
+    return new Ledger({ state, now, catalog: this.o.catalog, newId: (prefix) => `${prefix}_${randomUUID().replaceAll('-', '')}`, known: new Set(facts.keys()), rules, ...(this.o.jurisdictions ? { jurisdictions: this.o.jurisdictions } : {}) });
   }
 
   /** What one call sees. It changes nothing. */
@@ -189,7 +195,7 @@ export class BillingEngine {
       if (kept) return { answer: { status: kept.status, body: kept.body } };
       if (SELLING.has(w.op)) this.selling();
       const before = await tx.load({ ...this.scopeOf(w), ...(w.op === 'moveCover' ? this.giverOf(w, facts) : {}) });
-      const waiting = w.op === 'setQuantity' ? [] : await tx.waiting({ orgIds, accountIds: w.accountId !== undefined ? [w.accountId] : [] });
+      const waiting = w.op === 'setQuantity' ? [] : await tx.waiting({ orgIds, accountIds: DETAILS.has(w.op) ? Object.keys(before.accounts) : w.accountId !== undefined ? [w.accountId] : [] });
       // Money may have been taken for a held one: nothing more is charged here until the operator has looked.
       if (waiting.some((p) => p.status === 'held')) throw new EngineBusy();
       if (waiting.length) return { finish: waiting };
@@ -201,6 +207,9 @@ export class BillingEngine {
       const bill = this.billOf(ledger);
       if (bill) {
         this.selling();
+        // Stripe prints the customer's details as they are at that moment, and two bills of one account can be for different organizations.
+        const others = await tx.waiting({ orgIds: [], accountIds: [bill.accountId] });
+        if (others.length) return { finish: others };
         const payment: Payment = { id: `pay_${randomUUID().replaceAll('-', '')}`, kind: 'step', orgIds, documentId: null, command, ...bill, status: 'pending', stripeInvoiceId: null, createdAt: now, finishedAt: null };
         await tx.putPayment(payment);
         return { finish: [payment] };
@@ -211,8 +220,9 @@ export class BillingEngine {
     });
   }
   /** The person's address always: it is kept with them, and may have been somebody else's. */
-  private scopeOf({ orgId, accountId, person }: Pick<Write, 'orgId' | 'accountId' | 'person'>): Scope {
-    return { ...(orgId !== undefined ? { orgIds: [orgId] } : {}), ...(accountId !== undefined ? { accountIds: [accountId] } : {}), ...(person.email !== undefined ? { email: person.email } : {}) };
+  private scopeOf({ op, args, orgId, accountId, person }: Pick<Write, 'op' | 'args' | 'orgId' | 'accountId' | 'person'>): Scope {
+    const group = op === 'setPayer' || op === 'createOrg' ? (args[2] as { group?: string }).group : undefined;
+    return { ...(group !== undefined ? { groupIds: [group] } : {}), ...(DETAILS.has(op) && orgId !== undefined ? { clientsOf: orgId } : {}), ...(orgId !== undefined ? { orgIds: [orgId] } : {}), ...(accountId !== undefined ? { accountIds: [accountId] } : {}), ...(person.email !== undefined ? { email: person.email } : {}) };
   }
   /** A grant isn't moved when the person it was given to was ever charged: that needs their accounts and every document. */
   private giverOf(w: Write, facts: ReadonlyMap<string, PersonFacts>): Scope {
@@ -229,17 +239,24 @@ export class BillingEngine {
   }
 
   /** What the card must pay for the step that just ran; null for nothing. */
-  private billOf(ledger: Ledger): Pick<Payment, 'accountId' | 'currency' | 'lines' | 'taxMinor' | 'totalMinor'> | null {
+  private billOf(ledger: Ledger): Pick<Payment, 'accountId' | 'billTo' | 'currency' | 'lines' | 'taxMinor' | 'totalMinor'> | null {
     const rows = [...ledger.taken].map((k) => ledger.state.charges[k]!);
     const totalMinor = rows.reduce((n, c) => n + c.totalMinor, 0);
     if (totalMinor === 0) return null;
-    return { accountId: rows[0]!.accountId!, currency: rows[0]!.currency, lines: rows.map(lineOf), taxMinor: rows.reduce((n, c) => n + c.taxMinor, 0), totalMinor };
+    return { accountId: rows[0]!.accountId!, billTo: ledger.state.invoices[rows[0]!.invoiceId!]!.billTo, currency: rows[0]!.currency, lines: rows.map(lineOf), taxMinor: rows.reduce((n, c) => n + c.taxMinor, 0), totalMinor };
   }
 
   // ─── The card ─────────────────────────────────────────────────────────────
 
   /** Asks the card and writes how it went. A step's answer; null for a document, or when another call got there first. */
-  private async finish(p: Payment): Promise<Answer | null> {
+  private finish(p: Payment): Promise<Answer | null> {
+    // Calls that wait for the same payment wait for one ask: a second could put its customer's details back under the next bill.
+    const asked = this.finishing.get(p.id) ?? this.finishOnce(p).finally(() => { this.finishing.delete(p.id); });
+    this.finishing.set(p.id, asked);
+    return asked;
+  }
+  private readonly finishing = new Map<string, Promise<Answer | null>>();
+  private async finishOnce(p: Payment): Promise<Answer | null> {
     let result: Collected;
     try {
       result = p.totalMinor === 0 ? { paid: true, stripeInvoiceId: '' } : await this.ask(p);
@@ -260,7 +277,7 @@ export class BillingEngine {
   private async ask(p: Payment): Promise<Collected> {
     const customer = await this.customerOf(p.accountId);
     const { billTo } = (await this.o.store.read({ accountIds: [p.accountId] })).accounts[p.accountId]!;
-    return this.o.collector.collect({ id: p.id, customer, billTo, currency: p.currency, lines: p.lines, taxMinor: p.taxMinor, totalMinor: p.totalMinor, since: p.createdAt });
+    return this.o.collector.collect({ id: p.id, customer, billTo: { ...(p.billTo as SoldTo | null | undefined ?? billTo), email: billTo.email }, currency: p.currency, lines: p.lines, taxMinor: p.taxMinor, totalMinor: p.totalMinor, since: p.createdAt });
   }
   private async hold(p: Payment, err: Error, stripeInvoiceId: string | null = null): Promise<void> {
     await this.commit((tx) => tx.putPayment({ ...p, status: 'held', stripeInvoiceId, finishedAt: this.now() }));
@@ -268,7 +285,7 @@ export class BillingEngine {
     this.o.alert?.(p.id);
   }
   private done(p: Payment, result: Collected): Payment {
-    return { ...p, command: null, status: result.paid ? 'paid' : 'declined', stripeInvoiceId: result.paid ? result.stripeInvoiceId || null : null, finishedAt: this.now() };
+    return { ...p, command: null, billTo: null, status: result.paid ? 'paid' : 'declined', stripeInvoiceId: result.paid ? result.stripeInvoiceId || null : null, finishedAt: this.now() };
   }
 
   private async finishStep(p: Payment, result: Collected): Promise<Answer | null> {
@@ -279,7 +296,7 @@ export class BillingEngine {
       await tx.putPayment(this.done(p, result));
       if (!result.paid) return 'declined';
       const [orgId] = p.orgIds;
-      const before = await tx.load(this.scopeOf({ ...(orgId !== undefined ? { orgId } : {}), accountId: p.accountId, person: c.person }));
+      const before = await tx.load(this.scopeOf({ op: c.op as StepOp, args: c.args, ...(orgId !== undefined ? { orgId } : {}), accountId: p.accountId, person: c.person }));
       const state = structuredClone(before);
       // The same moment and the same taxes as the first time, so the same rules give the same amounts.
       const ledger = this.ledger(state, facts, p.createdAt, { ...this.o.rules, vat: this.vatOf(p, state) });
@@ -318,14 +335,19 @@ export class BillingEngine {
   /** Tries the account's card for one document. */
   private async collectDocument(id: string): Promise<void> {
     if (this.closed) return;
+    const { accountId } = (await this.o.store.read({ documentIds: [id] })).invoices[id] ?? {};
+    if (accountId === undefined) return;
     const payment = await this.commit(async (tx) => {
+      // One bill of an account at a time (see tryWrite).
+      const others = await tx.waiting({ orgIds: [], accountIds: [accountId] });
+      if (others.length) return { others };
       const before = await tx.load({ documentIds: [id] });
       const state = structuredClone(before);
       const doc = state.invoices[id];
       if (!doc || doc.paymentId !== undefined || (doc.status !== 'due' && doc.status !== 'open')) return null;
       const rows = Object.values(state.charges).filter((c) => c.invoiceId === id);
       const p: Payment = {
-        id: `pay_${randomUUID().replaceAll('-', '')}`, kind: 'document', accountId: doc.accountId, orgIds: [...new Set(rows.map((c) => c.orgId))], documentId: id, command: null,
+        id: `pay_${randomUUID().replaceAll('-', '')}`, kind: 'document', accountId: doc.accountId, orgIds: [...new Set(rows.map((c) => c.orgId))], documentId: id, command: null, billTo: doc.billTo,
         currency: doc.currency, lines: rows.map(lineOf), taxMinor: doc.taxMinor, totalMinor: doc.totalMinor, status: 'pending', stripeInvoiceId: null, createdAt: this.now(), finishedAt: null,
       };
       doc.paymentId = p.id;
@@ -334,6 +356,10 @@ export class BillingEngine {
       return { p, card: state.accounts[doc.accountId]!.paymentMethod !== null };
     });
     if (!payment) return;
+    if ('others' in payment) {
+      for (const p of payment.others) await this.finish(p).catch((err: unknown) => { if (!(err instanceof EngineError)) throw err; });
+      return this.collectDocument(id);
+    }
     // BAR-338: nothing to pay, so no card is asked and none is needed.
     if (payment.p.totalMinor === 0) await this.finishDocument(payment.p, { paid: true, stripeInvoiceId: '' });
     else if (payment.card) await this.finish(payment.p);

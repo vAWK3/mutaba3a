@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Barmajiyat billing engine port
-  version: 0.14.0
+  version: 0.15.0
   description: |
     What a billing engine serves and the billing door (`services/billing`) calls (BAR-143, docs/bar-123/plan.md §4.2). MTB3A's
     server serves it; `src/engine/reference.ts` is a stand-in for tests. An engine must pass `src/engine/conformance.ts`.
@@ -37,6 +37,15 @@ info:
       the discount leaves nothing of is `paid` whatever the account's card says, and never makes the business unpaid; adding a
       line needs a card as it does for anyone. The prices of
       the lines stay the full ones. There is none unless the operator gives it.
+    - Three roles (0.15.0, BAR-219). The **sold-to** is the organization with its own address: its country is the organization's
+      jurisdiction, and it is locked at its first issued document. The **bill-to** is who a bill is made out to: the
+      organization, or the paying firm (`group`) while it pays for a client. The **payer** is the account, and its address decides
+      nothing, but for an organization from before with no sold-to, which is billed under it.
+    - The bill-to country picks a row of `catalog/jurisdictions.json`, vendored with the catalog: the provider that collects, the
+      company that sells, who issues the invoice, the currency offered and the tax. A country with no row gets `default`. A row
+      says the rate of a tax we add; whether that tax is on is the engine's own setting. A bill keeps the row it was made under.
+      A change of bill-to country, whatever caused it, holds from the next month.
+    - An account keeps its one currency, whichever organizations it pays for. A row's currency is what a new account is offered.
     - After it commits a change, the engine posts an `EngineEvent` to the door's `/internal/engine-events`, with
       `x-engine-timestamp` (Unix seconds) and `x-engine-signature`: hex HMAC-SHA256 of `<timestamp>.<raw body>` with the shared
       secret. Anything but a 200 is sent again with the same `id`, a new timestamp and a new signature.
@@ -683,6 +692,165 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    post:
+      summary: Starts an organization with who it is and who pays (owner or manager of the account)
+      description: |
+        The only way one starts (0.15.0): without a sold-to with a country, and an account, there is none. `group` is the paying
+        firm's own organization, as in `payer`. One the engine already has details or a payer for is `ORG_EXISTS`.
+      security:
+        - doorKey: []
+          person: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewOrg'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgDetails'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: ORG_EXISTS, IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/sold-to:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    get:
+      summary: Who the organization is on a bill; null for one from before 0.15.0 whose owner hasn't confirmed it
+      security:
+        - doorKey: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgDetails'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      summary: The owner's correction, or the first confirmation for an organization from before 0.15.0
+      description: |
+        The door vouches that the owner asked. The jurisdiction follows at once; a bill made this month keeps the country it had,
+        and the next month's has the new one. The country is refused once a document was issued; the rest can still change.
+      security:
+        - doorKey: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditSoldTo'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgDetails'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: JURISDICTION_LOCKED, IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/document-issued:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    post:
+      summary: An app issued a document of the organization. The first one locks its country
+      security:
+        - doorKey: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgDetails'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: SOLD_TO_MISSING, IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/jurisdiction:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    get:
+      summary: The country of the organization's own sold-to address. Whoever pays or is invoiced is not in it
+      description: One never heard of is version 0, null and not confirmed. Unknown is null, never a country
+      security:
+        - doorKey: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgJurisdiction'
+        '401':
+          description: UNAUTHENTICATED
           content:
             application/json:
               schema:
@@ -1791,7 +1959,30 @@ components:
         address:
           type: object
           required: [country]
-          properties: { country: { type: string, pattern: '^[A-Z]{2}$', description: Decides the VAT and who issues the invoice }, line1: { type: string }, city: { type: string }, postalCode: { type: string } }
+          properties: { country: { type: string, pattern: '^[A-Z]{2}$', description: Picks the jurisdiction row only of a bill for an organization with no sold-to (0.15.0) }, line1: { type: string }, city: { type: string }, postalCode: { type: string } }
+    SoldTo:
+      type: object
+      additionalProperties: false
+      description: Who an organization is on a bill (0.15.0)
+      required: [legalName, address]
+      properties:
+        legalName: { type: string }
+        taxNumber: { type: string }
+        address:
+          type: object
+          required: [country]
+          properties: { country: { type: string, pattern: '^[A-Z]{2}$', description: Of a sold-to the organization's jurisdiction. Of a bill-to what picks the jurisdiction row }, line1: { type: string }, city: { type: string }, postalCode: { type: string } }
+    NewOrg: { type: object, additionalProperties: false, required: [soldTo, accountId], properties: { soldTo: { $ref: '#/components/schemas/SoldTo' }, accountId: { type: string }, group: { type: string } } }
+    EditSoldTo: { type: object, additionalProperties: false, required: [soldTo], properties: { soldTo: { $ref: '#/components/schemas/SoldTo' } } }
+    OrgDetails: { type: object, required: [orgId, soldTo], properties: { orgId: { type: string }, soldTo: { oneOf: [{ $ref: '#/components/schemas/SoldTo' }, { type: 'null' }] }, lockedOn: { $ref: '#/components/schemas/Day', description: The day its first document was issued } } }
+    OrgJurisdiction:
+      type: object
+      required: [orgId, version, country, confirmed]
+      properties:
+        orgId: { type: string }
+        version: { type: integer, minimum: 0, description: Grows with every change of `country` or `confirmed`. Not the entitlements' version }
+        country: { type: [string, 'null'], pattern: '^[A-Z]{2}$', description: ISO 3166-1 alpha-2, whether or not it has a row or a layer }
+        confirmed: { type: boolean, description: True exactly when `country` is not null }
     NewAccount:
       type: object
       required: [name, currency, billTo]
@@ -2178,7 +2369,12 @@ components:
         taxMinor: { $ref: '#/components/schemas/Minor' }
         totalMinor: { $ref: '#/components/schemas/Minor', description: With VAT }
         status: { type: string, enum: [paid, open, void] }
-        issuer: { type: string, enum: [stripe, mtb3a] }
+        issuer: { type: string, enum: [stripe, mtb3a], deprecated: true, description: "Use `issuedBy` and `provider` (0.15.0)" }
+        billTo: { $ref: '#/components/schemas/SoldTo', description: Who it is made out to (0.15.0) }
+        provider: { type: string, description: "What collects it, by its name in the jurisdiction table (0.15.0)" }
+        providerRef: { type: string, description: "The provider's own id for the payment, once there is one (0.15.0)" }
+        seller: { type: string, description: The company that sells (0.15.0) }
+        issuedBy: { type: string, enum: [provider, mtb3a], description: Whose document it is (0.15.0) }
         discountMinor: { $ref: '#/components/schemas/Minor', description: "All that discounts took off its lines, before VAT. Left out when none did (0.14.0)" }
         lines: { type: array, items: { type: object, required: [orgId, line, month, amountMinor, taxMinor, totalMinor], properties: { orgId: { type: string }, line: { type: string }, month: { $ref: '#/components/schemas/Month' }, quantity: { type: integer }, discount: { $ref: '#/components/schemas/DiscountTaken' }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } } }
     InvoicePage: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Invoice' } }, nextCursor: { type: string } } }
@@ -2186,7 +2382,7 @@ components:
       type: object
       description: Posted to the door after a commit. A repeat has the same id
       required: [id, type, orgId, version, at]
-      properties: { id: { type: string }, type: { const: entitlements.changed }, orgId: { type: string }, version: { type: integer }, at: { type: string, format: date-time } }
+      properties: { id: { type: string }, type: { type: string, enum: [entitlements.changed, jurisdiction.changed], description: "`jurisdiction.changed` (0.15.0) has the version of the jurisdiction" }, orgId: { type: string }, version: { type: integer }, at: { type: string, format: date-time } }
     Error:
       type: object
       required: [error]
