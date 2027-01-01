@@ -1601,13 +1601,13 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
      ```
      - No rows: go on at once.
      - `pending`: wait and look again. The engine's job tries it again every 5 minutes. Still there after 30 minutes: stop and tell Basel.
-     - `held`: stop. It doesn't clear by itself (MUT-2748).
+     - `held`: stop. It doesn't clear by itself: "A held payment" in `billing-tax.md` (MUT-2748).
      - Why: Makhzan's prices change on 2027-01-01 and api 0.44.7 doesn't have the new ones. A Makhzan purchase it writes from that day and leaves unfinished is charged the old price, and this server then holds it: the money is taken and the plan isn't turned on. In shekels before VAT, old (first year, then after) → new: Basic 39.20, then 49 a month → 39; 470, then 490 a year → 429. Plus 76, then 95 → 79; 912, then 950 → 869. Pro 151.20, then 189 → 149; 1,814, then 1,890 → 1,639.
   6. The server with the portal (`make release server` deploys both). `billing_tax_jurisdictions` stays empty.
      - From then on, until MUT-2751: an accountant can't take a card for a customer who hasn't claimed their account. Anyone not connected to Barmajiyat connects first, then buys Pro.
   7. Barmajiyat's billing service, the same day (barmajiyat-platform).
   8. Then Makhzan. This server doesn't need the new Makhzan while `CLIENT_ANSWERS` is off (step 1).
-  9. After the server, look for `billing_engine_payment_held` in Sentry, and again the next day: a purchase can still start while the server is being replaced. No command settles one yet (MUT-2748): "A held payment" in that file.
+  9. After the server, look for `billing_engine_payment_held` in Sentry, and again the next day: a purchase can still start while the server is being replaced. `npm run billing:held` lists and settles them (MUT-2748): "A held payment" in that file.
   10. The same day, an hour or more after the server: the dry run of `billing:tax-remove` (the exact command is in that file). The count and the list are for Basel, with the ids on its `automatic tax on` line.
   11. On Basel's own go for that list: the same with `--yes --list=…` as printed, then the dry run again. Nobody runs `--yes` without having shown him the list.
   - **The pack charges migration.** `20261229130000_mut2634_pack_charges` adds a column and makes the primary key of `suite_charges` again. It has no guard, so it runs once only: `make release server` does it, and nobody runs its SQL by hand. To see whether it already ran, on Basel's own yes (it reads production and changes nothing):

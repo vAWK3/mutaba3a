@@ -15,6 +15,8 @@ export interface Bill {
   carriedMinor: number;
   /** When it was first asked for. */
   since: Date;
+  /** MUT-2748: the operator found this invoice paid for it. It is read, and the card is never asked. */
+  paidBy?: string;
 }
 /** `carriedMinor`: what was charged beside the total. `leftMinor`: what is owed after it: all of it when it was too small to charge. */
 export type Collected = { paid: true; stripeInvoiceId: string; carriedMinor?: number; leftMinor?: number } | { paid: false };

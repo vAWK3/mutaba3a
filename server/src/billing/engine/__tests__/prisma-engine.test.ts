@@ -75,6 +75,32 @@ if (!url) {
     });
   });
 
+  describe('MUT-2748: a held payment settled by the operator', () => {
+    it('is listed, settled once and in the audit log; with no organization to log it on, nothing is written', async () => {
+      await empty();
+      last = harness('2027-03-10', { store, newOrg: randomUUID });
+      const { engine } = last, at = new Date('2027-03-10T10:00:00Z'), orgId = randomUUID();
+      await prisma.suiteAccount.create({ data: { id: 'acc_held', name: 'Held', billTo: {}, currency: 'ILS', ownerUid: 'u' } });
+      const payment = (id: string, orgIds: string[]) => ({ id, kind: 'step' as const, accountId: 'acc_held', orgIds, documentId: null, command: null, billTo: null, currency: 'ILS', lines: [], taxMinor: 0, totalMinor: 100, carriedMinor: 0, status: 'held' as const, stripeInvoiceId: null, createdAt: at, finishedAt: at });
+      await prisma.organization.create({ data: { id: orgId, name: 'Held', slug: `held-${orgId}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' } });
+      await store.write(async (tx) => { for (const p of [payment('pay_a', [orgId]), payment('pay_b', [orgId]), payment('pay_c', [randomUUID()])]) await tx.putPayment(p); });
+      const note = { reason: 'seen in Stripe', facts: { totalMinor: 100 } };
+      await engine.closeHeld('pay_a', note);
+      await engine.retryHeld('pay_b', { stripeInvoiceId: 'in_1', owed: { from: 0, to: 30 } }, note);
+      await expect(engine.closeHeld('pay_a', note)).rejects.toThrow('not held');
+      await expect(engine.retryHeld('pay_b', { stripeInvoiceId: 'in_1' }, note)).rejects.toThrow('not held');
+      await expect(engine.closeHeld('pay_c', note)).rejects.toThrow('audit log');
+      expect((await store.heldPayments()).map((p) => p.id)).toEqual(['pay_c']);
+      expect(await store.payment('pay_a')).toMatchObject({ status: 'declined' });
+      expect(await store.payment('pay_b')).toMatchObject({ status: 'pending', stripeInvoiceId: 'in_1', finishedAt: null });
+      expect(await prisma.suiteAccount.findUnique({ where: { id: 'acc_held' } })).toMatchObject({ carriedMinor: 30 });
+      const log = await prisma.auditEvent.findMany({ where: { organizationId: orgId }, orderBy: { action: 'asc' } });
+      expect(log.map((e) => [e.action, e.entityId, e.metadata])).toEqual([['billing.payment_closed', 'pay_a', { totalMinor: 100, reason: 'seen in Stripe' }], ['billing.payment_retried', 'pay_b', { totalMinor: 100, reason: 'seen in Stripe' }]]);
+      await prisma.auditEvent.deleteMany({ where: { organizationId: orgId } });
+      await prisma.organization.delete({ where: { id: orgId } });
+    });
+  });
+
   describe('what the 0.7.0 engine wrote', () => {
     it('is read as it is: the same bill, no event, nothing charged again', async () => {
       await empty();

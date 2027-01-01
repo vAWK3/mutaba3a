@@ -74,9 +74,32 @@ Don't turn automatic tax off by hand for a UK payer before MUT-2742: it is the o
 ## A held payment
 
 `billing_engine_payment_held` in Sentry names a payment the billing engine can't finish: Stripe may have the money, nothing was
-turned on, and every purchase for that business answers 503 until it is settled. **There is no command to settle one yet
-(MUT-2748).** Don't edit the database. Look the payment up in Stripe by its metadata `barmajiyat_payment`, tell Basel what was paid, and ask for the
-fix. A change of this setting no longer causes one: a payment is finished with the tax it was written with.
+turned on, and every purchase for that business answers 503 until it is settled. Don't edit the database. `npm run billing:held`
+in `server/` (MUT-2748) lists them and settles one:
+
+```
+DATABASE_URL=… npm run billing:held                                   # our records only
+DATABASE_URL=… STRIPE_SECRET_KEY=… npm run billing:held -- --live     # with what Stripe says, and which of the two below it allows
+… npm run billing:held -- --live --retry <id>                         # shows both sides, writes nothing
+… npm run billing:held -- --live --retry <id> --apply --reason "<why>"
+… npm run billing:held -- --live --close <id> --apply --reason "<why>"
+```
+
+- It only reads Stripe: use a restricted key with read access to invoices, customers, payment intents and charges. It never
+  charges, refunds or voids. Every `--apply` against production needs Basel's own yes for that payment, after he has seen the
+  run without it. The reason goes in the business's audit log: no names in it.
+- **Retry**, when Stripe has the money: the server's next billing job turns on what was bought. That job reads the named invoice
+  and never asks the card. While payments are closed it waits. List again afterwards: a purchase that no longer fits, such as
+  one written at a price that has changed since, is held again. Refund that one in Stripe, then close it.
+- **Close**, when Stripe has none of it: no invoice, a void one, or one refunded in full by hand. A draft is deleted, and an open
+  one voided, in Stripe first. The business can buy again. A closed **monthly bill** stays unpaid and the server asks the card
+  for it again from the next day, also after a refund.
+- An invoice made out to another name or country is refused. Give the business a right one first, then retry with
+  `--other-name`; or refund it and close.
+- A bill too small to charge can only be retried: Stripe took nothing and keeps it owed on the customer's balance.
+- Retried after the 4th of a later month, what was bought is on, and the months that began while it was held are not charged.
+
+A change of this setting no longer causes one: a payment is finished with the tax it was written with.
 
 **Rolling the server back to `api-v0.44.7`:** new Israeli sales get 18% again, on Checkout and in the engine. That server also
 holds an Israeli engine payment the new server wrote without VAT and left unfinished. The same can happen during the rollout,

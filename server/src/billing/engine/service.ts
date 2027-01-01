@@ -6,7 +6,7 @@ import type { PaymentMethod, PersonMovePlan } from './contract/engine/types.js';
 import type { JurisdictionTable } from './contract/jurisdictions.js';
 import { BillHeld, type Collected, type Collector } from './collector.js';
 import { emptyOrg, EngineError, Ledger, RULES, sameParty, type EnginePerson, type EngineRules, type GivenGrant, type OrgState, type OwnDocument, type State } from './ledger.js';
-import { groupOf, type Answer, type EngineStore, type EngineTx, type Payment, type PaymentLine, type Scope, type StoredCommand } from './store.js';
+import { groupOf, type Answer, type EngineStore, type EngineTx, type OperatorNote, type Payment, type PaymentLine, type Scope, type StoredCommand } from './store.js';
 
 /** What a person's own plan and MTB3A's grants already give an organization, read from today's facts. */
 export type PersonFacts = Pick<OrgState, 'covered' | 'granted'> & {
@@ -44,6 +44,11 @@ export interface EngineServiceOptions {
 /** The answer isn't known yet: the door says so, and asks again with the same key. */
 export class EngineBusy extends Error {
   constructor() { super('a payment is still being made'); }
+}
+
+/** MUT-2748: only a held payment is settled by hand, and only once. */
+export class NotHeld extends Error {
+  constructor() { super('the payment is not held'); }
 }
 
 /** More is owed from small bills than the buyer was shown: nothing was charged, and the price is shown again. */
@@ -268,6 +273,8 @@ export class BillingEngine {
     let result: Collected;
     try {
       result = p.totalMinor === 0 ? { paid: true, stripeInvoiceId: '' } : await this.ask(p);
+      // MUT-2748: what it left owing was written when it was held or retried. Other bills may have changed it since.
+      if (p.stripeInvoiceId !== null && result.paid) { const { leftMinor: _known, ...rest } = result; result = rest; }
     } catch (err) {
       if (err instanceof BillHeld) await this.hold(p, err, err.taken);
       else this.o.logger.warn({ paymentId: p.id, code: (err as { code?: unknown }).code ?? null, name: (err as Error).name }, 'billing engine: the card could not be asked; it is asked again');
@@ -285,13 +292,13 @@ export class BillingEngine {
   private async ask(p: Payment): Promise<Collected> {
     const customer = await this.customerOf(p.accountId);
     const { billTo } = (await this.o.store.read({ accountIds: [p.accountId] })).accounts[p.accountId]!;
-    return this.o.collector.collect({ id: p.id, customer, billTo: { ...(p.billTo ?? billTo), email: billTo.email }, currency: p.currency, lines: p.lines, taxMinor: p.taxMinor, totalMinor: p.totalMinor, carriedMinor: p.carriedMinor, since: p.createdAt });
+    return this.o.collector.collect({ id: p.id, customer, billTo: { ...(p.billTo ?? billTo), email: billTo.email }, currency: p.currency, lines: p.lines, taxMinor: p.taxMinor, totalMinor: p.totalMinor, carriedMinor: p.carriedMinor, since: p.createdAt, ...(p.stripeInvoiceId !== null ? { paidBy: p.stripeInvoiceId } : {}) });
   }
   private async hold(p: Payment, err: Error, asked?: Extract<Collected, { paid: true }>): Promise<void> {
     const held = await this.commit(async (tx) => {
       // Another server finished it: what it wrote stands, and so does what it says is owed.
       if ((await tx.payment(p.id))?.status !== 'pending') return false;
-      await tx.putPayment({ ...p, status: 'held', stripeInvoiceId: asked?.stripeInvoiceId ?? null, finishedAt: this.now() });
+      await tx.putPayment({ ...p, status: 'held', stripeInvoiceId: asked?.stripeInvoiceId ?? p.stripeInvoiceId, finishedAt: this.now() });
       if (asked?.leftMinor === undefined) return true;
       // What Stripe says is owed now is so whatever became of the step: without it every later bill of the account is held too.
       const before = await tx.load({ accountIds: [p.accountId] }), after = structuredClone(before);
@@ -302,6 +309,43 @@ export class BillingEngine {
     if (!held) return;
     this.o.logger.error({ paymentId: p.id, accountId: p.accountId, reason: err.message }, 'billing engine: a payment needs the operator');
     this.o.alert?.(p.id);
+  }
+
+  /**
+   * MUT-2748: the operator saw in Stripe that this held payment was paid by this invoice. The job finishes it and reads that
+   * invoice: no card is asked. `owed`: what the account owes from small bills by what Stripe says, when nothing wrote it as it was held.
+   */
+  async retryHeld(id: string, by: { stripeInvoiceId: string; owed?: { from: number; to: number } }, note: Pick<OperatorNote, 'reason' | 'facts'>): Promise<void> {
+    await this.commit(async (tx) => {
+      const p = await this.heldOne(tx, id);
+      // Its bill would change what is owed while this is written.
+      if ((await tx.waiting({ orgIds: [], accountIds: [p.accountId] })).length) throw new EngineBusy();
+      if (by.owed) {
+        const before = await tx.load({ accountIds: [p.accountId] }), after = structuredClone(before), account = after.accounts[p.accountId]!;
+        if ((account.carriedMinor ?? 0) !== by.owed.from) throw new EngineBusy();
+        account.carriedMinor = by.owed.to;
+        await tx.save(before, after, this.now());
+      }
+      await tx.putPayment({ ...p, status: 'pending', stripeInvoiceId: by.stripeInvoiceId, finishedAt: null });
+      await tx.note({ ...note, orgIds: p.orgIds, action: 'billing.payment_retried', paymentId: id }, this.now());
+    });
+  }
+  /** MUT-2748: the operator saw in Stripe that nothing is kept for this held payment. It ends as a refused card does. */
+  async closeHeld(id: string, note: Pick<OperatorNote, 'reason' | 'facts'>): Promise<void> {
+    const seen = await this.o.store.payment(id);
+    if (!seen) throw new NotHeld();
+    await this.change(seen.orgIds, this.now(), (l) => {
+      if (seen.documentId !== null && l.state.invoices[seen.documentId]?.paymentId === id) l.collected(seen.documentId, false);
+    }, seen.documentId !== null ? { documentIds: [seen.documentId] } : {}, async (tx) => {
+      const p = await this.heldOne(tx, id);
+      await tx.putPayment(this.done(p, { paid: false }));
+      await tx.note({ ...note, orgIds: p.orgIds, action: 'billing.payment_closed', paymentId: id }, this.now());
+    });
+  }
+  private async heldOne(tx: EngineTx, id: string): Promise<Payment> {
+    const p = await tx.payment(id);
+    if (p?.status !== 'held') throw new NotHeld();
+    return p;
   }
   private done(p: Payment, result: Collected): Payment {
     return { ...p, command: null, billTo: null, status: result.paid ? 'paid' : 'declined', stripeInvoiceId: result.paid ? result.stripeInvoiceId || null : null, finishedAt: this.now() };

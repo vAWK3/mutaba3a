@@ -100,6 +100,12 @@ export function createStripeCollector(o: StripeCollectorOptions): Collector {
   const settled = (bill: Bill, i: Stripe.Invoice): Collected => { if (!named(bill, i)) throw held(bill, i, paid(i)); return paid(i); };
 
   async function collect(bill: Bill): Promise<Collected> {
+    if (bill.paidBy !== undefined) {
+      const found = await ask(() => stripe.invoices.retrieve(bill.paidBy!));
+      // Whose name is on it, the operator has seen.
+      if (found.status !== 'paid' || found.metadata?.[ENGINE_PAYMENT_KEY] !== bill.id || found.total !== bill.totalMinor) throw held(bill, found);
+      return paid(found);
+    }
     let invoice = await begun(bill);
     if (invoice?.status === 'paid') return settled(bill, invoice);
     if (invoice?.status === 'void') {
