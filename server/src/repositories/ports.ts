@@ -2122,12 +2122,6 @@ export interface CreditInPeriod {
   receivable: Pick<ReceivableRecord, 'id' | 'currency' | 'title' | 'customerId' | 'projectId' | 'pricesIncludeVat'>;
 }
 
-/** MUT-2845: an agreement whose terms were corrected after posting: its charges by line position, and each correction's instant. Its new charges are created a millisecond after it (`agreements.correct`). */
-export interface CorrectedAgreementCharges {
-  correctedAt: Date[];
-  charges: Array<{ receivable: ReceivableRecord; position: number }>;
-}
-
 export interface ReceivableRepository {
   getById(organizationId: string, id: string): Promise<ReceivableRecord | null>;
   /** In the order of `ids`; unknown or foreign ids are skipped. */
@@ -2155,8 +2149,6 @@ export interface ReceivableRepository {
   listCredits(organizationId: string, receivableId: string): Promise<CreditRecord[]>;
   /** MUT-2837: every credit on these receivables, in one read, by effective date. */
   creditsOn(organizationId: string, receivableIds: readonly string[]): Promise<CreditRecord[]>;
-  /** MUT-2845: for those of these receivables on an agreement whose terms were corrected, every charge of that agreement and when it was corrected. Commission lines are never corrected. */
-  correctedCharges(organizationId: string, receivableIds: readonly string[]): Promise<CorrectedAgreementCharges[]>;
   /**
    * MUT-1662: writes off the unpaid rest of a live Owed (outstanding becomes 0, status SETTLED), one conditional write
    * under the row lock. An Owed with nothing outstanding answers `nothing_outstanding`. `auditFor`'s rows commit with it.

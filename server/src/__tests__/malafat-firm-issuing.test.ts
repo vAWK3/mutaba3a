@@ -29,7 +29,7 @@ function recordingLogger() {
 
 async function firmFor(options: { on?: boolean; twoStep?: boolean } = {}) {
   const log = recordingLogger();
-  const h = await delegatedHarness({ app: { cheques: true, malafatFirmIssuing: options.on ?? true, invoicingForAll: true, twoFactorIssuingGate: options.twoStep ?? false }, logger: log.logger });
+  const h = await delegatedHarness({ app: { malafatFirmIssuing: options.on ?? true, invoicingForAll: true, twoFactorIssuingGate: options.twoStep ?? false }, logger: log.logger });
   const firm = await malafatFirm(h);
   const partner = await lawyer(h, firm, 'PARTNER');
   const key = { authorization: `Bearer ${firm.orgKey}` };
@@ -109,70 +109,6 @@ describe('output VAT after an agreement’s terms are corrected (MUT-2841)', () 
     const corrected = await post(`/v1/agreements/${made.agreement.id}/correct`, { ...changed, reasonCode: 'ENTERED_BY_MISTAKE', previewToken: plan.previewToken }, f.key, 200);
     expect(corrected.allocations).toMatchObject([{ paymentId: payment.id, amount: stays }]);
     expect(await reported()).toEqual({ before: '0.00', issued: '90.00' });
-  });
-});
-
-describe('output VAT when an agreement is corrected after another change (MUT-2845)', () => {
-  // By the months of the charge, the invoice-receipt (590.00, 90.00 of it VAT) and the change.
-  it.each([
-    ['a cheque was returned', 'cheque', '590.00'],
-    ['a cheque was returned, to a lower amount', 'cheque', '295.00'],
-    ['the fee was lowered', 'fee', '590.00'],
-  ])('moves no VAT after %s, corrected twice', async (_what, which, corrected) => {
-    const f = await firmFor();
-    await setUp(f);
-    const as = on(f.partner, f.firm);
-    const post = async (path: string, body: unknown, headers: Record<string, string>, status: number) => {
-      const res = await f.h.app.request(path, json(body, { ...headers, ...idem() }));
-      expect(res.status, `${path} ${await res.clone().text()}`).toBe(status);
-      return read(res);
-    };
-    const D = 86_400_000;
-    const day = (at: Date) => at.toISOString().slice(0, 10);
-    const t1 = f.h.now();
-    const t0 = new Date(t1.getTime() - 40 * D);
-    const t2 = new Date(t1.getTime() + 40 * D);
-    const months = [t0, t1, t2].map((d) => day(d).slice(0, 7));
-    const fee = which === 'cheque' ? '590.00' : '1180.00';
-    const termsOf = (amount: string, paymentTerms: string) => ({ amount, pricingBasis: 'VAT_INCLUSIVE', installments: [{ label: 'Fee', amount, trigger: { type: 'IMMEDIATE' } }], paymentTerms });
-    f.h.setNow(t0);
-    await f.h.app.request('/v1/settings/vat', json({ rateBasisPoints: 1800, effectiveFrom: '2025-01-01' }, f.key, 'PUT'));
-    const agreed = { ...termsOf(fee, 'EOM'), projectId: f.project.id, agreementDate: day(t0) };
-    const made = await post('/v1/agreements', { ...agreed, previewToken: (await post('/v1/agreements/preview', agreed, f.key, 200)).previewToken }, f.key, 201);
-    f.h.setNow(t1);
-    const payment = await post('/v1/income', { kind: 'received', amount: '590.00', currency: 'ILS', occurredOn: day(t1), customerId: f.customer.id, projectId: f.project.id, ...(which === 'cheque' ? { method: 'CHEQUE', cheque: { number: '1001', bankCode: '12', branch: '345', account: '123456', maturityOn: day(t1) } } : {}) }, as, 201);
-    const allocations = [{ receivableId: made.installments[0].receivableId, amount: '590.00' }];
-    await post(`/v1/payments/${payment.id}/allocations`, { allocations, previewToken: (await post('/v1/allocations/preview', { paymentId: payment.id, allocations }, f.key, 200)).previewToken }, f.key, 200);
-    f.h.setNow(new Date(t1.getTime() + 60_000));
-    await post('/v1/issued-documents', { docType: 'TAX_INVOICE_RECEIPT', documentDate: day(t1), currency: 'ILS', language: 'en', customerId: f.customer.id, fromEntry: { kind: 'received', id: payment.id }, pricesIncludeVat: true, lines: line('590.00') }, as, 201);
-    const byMonth = async () => Promise.all(months.map(async (m) => {
-        const to = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5)), 0)).toISOString().slice(0, 10);
-        return ((await read(await f.h.app.request(`/v1/summaries/vat?from=${m}-01&to=${to}`, { headers: as }))).currencies as Array<{ outputVat: string }>)[0]?.outputVat ?? '0.00';
-      }));
-    const STAYS = ['0.00', '90.00', '0.00'];
-    expect(await byMonth()).toEqual(STAYS);
-    f.h.setNow(t2);
-    if (which === 'cheque') {
-      const act = async (action: string, body?: unknown) => {
-        const { items } = await read(await f.h.app.request('/v1/cheques', { headers: as }));
-        const headers = { ...as, ...idem(), 'if-match': String(items[0].version) };
-        const res = await f.h.app.request(`/v1/cheques/${items[0].id}/${action}`, body === undefined ? { method: 'POST', headers } : json(body, headers));
-        expect(res.status, `${action} ${await res.clone().text()}`).toBe(200);
-      };
-      await act('deposit');
-      await act('bounce', { returnedOn: day(t2), returnReasonCode: '2' });
-    } else {
-      const plan = await post(`/v1/agreements/${made.agreement.id}/reduce/preview`, { by: '590.00' }, f.key, 200);
-      await post(`/v1/agreements/${made.agreement.id}/reduce`, { by: '590.00', reasonCode: 'OTHER', note: 'x', previewToken: plan.previewToken }, f.key, 200);
-    }
-    expect(await byMonth()).toEqual(STAYS);
-    for (const [hours, paymentTerms] of [[1, 'EOM_30'], [2, 'EOM_60']] as const) {
-      f.h.setNow(new Date(t2.getTime() + hours * 3_600_000));
-      const changed = termsOf(corrected, paymentTerms);
-      const plan = await post(`/v1/agreements/${made.agreement.id}/correct/preview`, changed, f.key, 200);
-      await post(`/v1/agreements/${made.agreement.id}/correct`, { ...changed, reasonCode: 'ENTERED_BY_MISTAKE', previewToken: plan.previewToken }, f.key, 200);
-      expect(await byMonth()).toEqual(STAYS);
-    }
   });
 });
 
