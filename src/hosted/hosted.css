@@ -2309,6 +2309,10 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-issued-facts dd { margin: 0; }
 .hp-issued-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .hp-issue-form { display: grid; gap: var(--space-4); }
+/* One lock for every field; it takes no part in the layout. */
+.hp-issue-fields { display: contents; }
+/* Empty, it takes no row (and no gap) of the form. */
+.hp-issue-sent-before:empty { position: absolute; }
 .hp-issue-field { display: grid; gap: var(--space-1); }
 .hp-issue-label { font-size: var(--text-label); font-weight: var(--weight-medium); }
 /* MUT-1967 (MUT-1951 option C): the issue drawer's second view (Add client) pushes in from the reading end; back returns. */
@@ -2658,6 +2662,18 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-split-currency dt .hp-muted { font-size: var(--text-label); }
 .hp-split-currency dd { margin: 0; font-family: var(--font-mono); }
 .hp-split-sum { font-weight: var(--weight-semibold); }
+
+/* MUT-2763: tax withheld at source: totals, then clients that open to their payments */
+.hp-withholding-totals { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: 0 0 var(--space-3); font-weight: var(--weight-semibold); }
+.hp-withholding ul { list-style: none; margin: 0; padding: 0; }
+.hp-withholding ul.hp-withholding-clients { padding-inline: var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.hp-withholding-clients > li { padding-block: var(--space-3); }
+.hp-withholding-clients > li + li { border-block-start: 1px solid var(--divider); }
+.hp-withholding-client, .hp-withholding-payment { display: flex; justify-content: space-between; gap: var(--space-3); overflow-wrap: anywhere; }
+.hp-withholding summary { cursor: pointer; width: fit-content; padding-block: var(--space-1); font-size: var(--text-label); color: var(--muted); }
+.hp-withholding-payment { padding-block: var(--space-2); padding-inline-start: var(--space-4); }
+.hp-withholding-payment > span { display: flex; flex-direction: column; }
+.hp-withholding-payment .hp-muted { font-size: var(--text-label); }
 
 /* MUT-664: the client's ledger card (layout A) */
 .hp-ledger { display: grid; gap: var(--space-3); }

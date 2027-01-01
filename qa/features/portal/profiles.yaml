@@ -192,6 +192,20 @@ features:
     expect:
       - The free business reads "Only you own this profile." and "1 of 1 owners", with no Invite a partner
       - The paid business offers Invite a partner, still offers it after two invitations, and shows no number of owners
+  - id: co-owner-invite-again
+    title: Inviting a former co-owner says what they had; sending again invites them (MUT-2781)
+    tier: secondary
+    tickets: [MUT-2781]
+    paths:
+      - src/hosted/components/EarlierAccessNotice.tsx
+      - src/hosted/data/earlierAccess.ts
+      - src/hosted/components/ProfileOwnersSection.tsx
+    steps:
+      - On the shared profile's Team page, invite an address that co-owned it before
+      - Send again
+    expect:
+      - The form reads "Here before as Owner" with the dates, and no invitation shows yet
+      - The second press sends it
   - id: co-owner-invite-cancel
     title: The main owner cancels a pending invitation after an in-place confirm, and dismisses a declined one (MUT-1099)
     tier: secondary

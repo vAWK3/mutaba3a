@@ -300,6 +300,7 @@
           "payroll": "Payroll: employees' details, ID or passport numbers, hours, sick days, payslips and Form 101, including the details of children listed in it.",
           "device": "What you let the app use: camera, photos, files and notifications.",
           "technical": "Technical records: sign-in and security logs, which include the IP address and browser, error reports, usage events and when you usually open the app.",
+          "errors": "Error reports: when something breaks, Sentry receives what failed and what happened just before it, your device or browser, the system and app version, your language, an internal ID, and your approximate location (city, region and country) worked out from your IP address.",
           "contact": "Messages, sign-up and contact forms: what you write, your details, IP address and browser.",
           "links": "Links and emails you send from MTB3A: the recipient's details and whether the link was opened."
         }

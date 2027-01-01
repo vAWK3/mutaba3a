@@ -206,12 +206,18 @@ export function describeLedgerStoreChequeContract(name: string, makeStore: () =>
       expect(bounced.owed).toMatchObject({ grossMinor: 4_000n, customerId: p.customerId, bouncedChequeId: c.id, origin: 'ADJUSTMENT' });
       expect(bounced.record).toMatchObject({ state: 'BOUNCED', previousState: 'IN_HAND', version: 2 });
       expect(await store.receivables.getById(p.organizationId, o.id)).toMatchObject({ paidMinor: 0n, status: 'OPEN' });
+      // MUT-2836: what it had paid, and the day it was returned.
+      const history = [{ paymentId: paid.id, receivableId: o.id, amountMinor: 6_000n, createdAt: at(1), releasedAt: null, byCreditNote: false, bouncedOn: '2026-12-08' }];
+      for (const filter of [{ paymentIds: [paid.id] }, { receivableIds: [o.id] }, { bounced: { from: '2026-12-08', to: '2026-12-08' } }]) expect(await store.payments.allocationHistory(p.organizationId, filter)).toEqual(history);
+      expect(await store.payments.allocationHistory(p.organizationId, { bounced: { from: '2026-12-09', to: '2026-12-31' } })).toEqual([]);
+      expect(await store.payments.allocationHistory(p.organizationId, {})).toEqual([]);
 
       const undone = await store.cheques.undoBounce(p.organizationId, c.id, 2, '2026-12-08', at(6));
       if (undone.kind !== 'restored') throw new Error(undone.kind);
       expect(undone.payment).toMatchObject({ status: 'POSTED', reversalReasonCode: null, allocatedMinor: 6_000n });
       expect(undone.record).toMatchObject({ state: 'IN_HAND', previousState: null });
       expect(undone.removedOwedId).toBe(bounced.owed!.id);
+      expect(await store.payments.allocationHistory(p.organizationId, { paymentIds: [paid.id] })).toEqual([{ ...history[0], bouncedOn: null }]);
       expect(await store.receivables.getById(p.organizationId, o.id)).toMatchObject({ paidMinor: 6_000n, status: 'SETTLED' });
     });
 

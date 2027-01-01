@@ -29,6 +29,13 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+    "earlierAccess": {
+      "accountant": "רואה חשבון",
+      "hadBetween": "הצטרפות קודמת בתפקיד {role}: {from} – {until}.",
+      "had": "הצטרפות קודמת בתפקיד {role}.",
+      "seesAll": "התפקיד הזה רואה את כל העסק, כולל רישומים קודמים.",
+      "seesOwn": "בתפקיד הזה רואים רק את ההוצאות של אותו אדם, כולל הקודמות."
+    },
     "copies": {
       "lackOf": "בלי מספר הקצאה · {m} מתוך {n}",
       "downloadAnyway": "להוריד בכל זאת",
@@ -2493,9 +2500,22 @@
       "percent": "אחוז ניכוי במקור",
       "received": "התקבל {amount}",
       "invalid": "יש להזין אחוז גדול מ-0 וקטן מ-100",
+      "amount": "סכום",
+      "amountLabel": "הסכום שנוכה במקור",
+      "amountInvalid": "יש להזין סכום גדול מ-0 וקטן מהסכום המלא",
+      "full": "הסכום המלא ({currency})",
+      "short": "חסרים {amount}",
+      "withheld": "נוכה במקור",
+      "still": "עדיין לגבייה",
       "report": {
         "title": "ניכוי במקור",
-        "noClient": "ללא לקוח"
+        "noClient": "ללא לקוח",
+        "payments": {
+          "zero": "אין תשלומים",
+          "one": "תשלום אחד",
+          "two": "שני תשלומים",
+          "other": "{count} תשלומים"
+        }
       }
     },
     "settle": {
@@ -8571,6 +8591,12 @@
     "madeIn": {
       "malafat": "מ-Malafat",
       "mtb3a": "מ-MTB3A"
+    },
+    "recordedMoney": {
+      "one": "האם התשלום הזה עבור החשבונית הזו?",
+      "several": "האם התשלום הזה עבור אחת מהחשבוניות האלה?",
+      "thisInvoice": "החשבונית הזו",
+      "somethingElse": "משהו אחר"
     },
     "lookalike": {
       "title": "כבר נרשם?",

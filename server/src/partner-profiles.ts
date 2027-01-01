@@ -1,4 +1,4 @@
-import type { AssignProfileOwnerRefusal, AuditEventInput, IntegrationProvider, MembershipRole, Organization, UserStatus } from './repositories/ports.js';
+import type { AddTeamBusinessInput, AssignProfileOwnerRefusal, AuditEventInput, IntegrationProvider, MembershipRole, Organization, UserStatus } from './repositories/ports.js';
 import { ownedProfileCreatedAudit } from './personal-profile.js';
 
 /**
@@ -15,6 +15,17 @@ export function mayOwn(person: { status: UserStatus; closing: boolean } | null |
 export function provisionedAudit(organization: Organization, integrationId: string, input: { ownerUserId: string; provider: IntegrationProvider; requestId: string | null }): AuditEventInput[] {
   return [
     { organizationId: organization.id, actorType: 'SYSTEM', actorId: null, action: PROVISIONED_FOR_PARTNER_ACTION, entityType: 'integration', entityId: integrationId, metadata: { provider: input.provider }, requestId: input.requestId },
+    ...ownedProfileCreatedAudit(organization, { actorId: input.ownerUserId, requestId: input.requestId }),
+  ];
+}
+
+/** BAR-131 (ADR-832): a business that started in another app gets its MTB3A record under the organization's id. `home` is the app it started in. */
+export const ADDED_FROM_TEAM_ACTION = 'organization.added_from_team';
+export function addedFromTeamAudit(organization: Organization, integrationId: string | null, input: Pick<AddTeamBusinessInput, 'ownerUserId' | 'home' | 'connection' | 'requestId'>): AuditEventInput[] {
+  const by = { organizationId: organization.id, actorType: 'SYSTEM' as const, actorId: null, requestId: input.requestId };
+  return [
+    { ...by, action: ADDED_FROM_TEAM_ACTION, entityType: 'organization', entityId: organization.id, metadata: { home: input.home, askedBy: input.connection?.provider ?? 'MTB3A' } },
+    ...(integrationId && input.connection ? [{ ...by, action: PROVISIONED_FOR_PARTNER_ACTION, entityType: 'integration', entityId: integrationId, metadata: { provider: input.connection.provider } }] : []),
     ...ownedProfileCreatedAudit(organization, { actorId: input.ownerUserId, requestId: input.requestId }),
   ];
 }

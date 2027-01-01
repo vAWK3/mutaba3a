@@ -152,6 +152,30 @@ describe('asking whether the money is recorded already (MUT-2560)', () => {
     expect((await w.must(await ask(w), 200)).items).toEqual([]);
   });
 
+  it('MAL-1935: for a client MTB3A does not have, only the ones with no client, however many others fit; the list filters the same', async () => {
+    const w = await world('Bookkeeper', 'malafat');
+    const open = await w.must(await w.send('/v1/income', { kind: 'received', amount: '400.00', currency: 'ILS', occurredOn: w.today }, w.partnerHeaders), 201);
+    for (let n = 0; n < 6; n += 1) await w.must(await w.pay(w.key, [], '400.00'), 201);
+    expect((await w.must(await ask(w, { noClient: 'true' }), 200)).items).toMatchObject([{ id: open.id, customer: null }]);
+    expect((await w.must(await w.get('/v1/payments?noClient=true&status=POSTED', w.key), 200)).items).toMatchObject([{ id: open.id, customerId: null }]);
+  });
+
+  it('MAL-1935: a matter named with the client is theirs and in the payment’s currency, when MTB3A owns the money too', async () => {
+    const w = await world('Bookkeeper', 'malafat');
+    const other = await w.must(await w.h.app.request('/v1/customers', json({ name: 'Other', externalReference: { provider: 'MALAFAT', externalId: 'client-other' } }, { ...w.key, 'idempotency-key': 'other-client-01' })), 201);
+    const matter = async (customerId: string, currency: string, n: number) =>
+      w.must(await w.h.app.request('/v1/projects', json({ customerId, name: `Case ${n}`, currency, externalReference: { provider: 'MALAFAT', externalId: `matter-mal1935-${n}` } }, { ...w.key, 'idempotency-key': `matter-mal1935-${n}` })), 201);
+    const saved = await w.must(await w.send('/v1/income', { kind: 'received', amount: '55.00', currency: 'ILS', occurredOn: w.today }, w.partnerHeaders), 201);
+    const give = (projectId: string) => w.h.app.request(`/v1/payments/${saved.id}/client`, json({ customerId: w.customer.id, projectId }, { ...w.as, 'if-match': String(saved.version) }, 'PUT'));
+    for (const [project, reason] of [[await matter(other.id, 'ILS', 1), 'PROJECT_CUSTOMER_MISMATCH'], [await matter(w.customer.id, 'USD', 2), 'CURRENCY_MISMATCH']] as const) {
+      const res = await give(project.id);
+      expect(res.status).toBe(422);
+      expect((await read(res)).error.details).toMatchObject({ reason });
+    }
+    const mine = await matter(w.customer.id, 'ILS', 3);
+    expect(await w.must(await give(mine.id), 200)).toMatchObject({ customerId: w.customer.id, projectId: mine.id });
+  });
+
   it('asks nothing while the switch is off', async () => {
     const w = await matrixWorld({ door: 'portal', role: 'Partner', on: false });
     await w.must(await w.pay(w.key, [], '400.00'), 201);

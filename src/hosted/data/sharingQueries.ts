@@ -60,7 +60,7 @@ export function withGrant(list: AccountantGrantList | undefined, grant: Accounta
 export function useInviteAccountant(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: { email: string; locale: Language }) => api.inviteAccountant(profileId, body),
+    mutationFn: (body: { email: string; locale: Language; earlierAccess: 'ASK' | 'NEW_ONLY' }) => api.inviteAccountant(profileId, body),
     onSuccess: (grant) => {
       queryClient.setQueryData<AccountantGrantList>(accountantsKey(profileId), (current) => withGrant(current, grant));
       void queryClient.invalidateQueries({ queryKey: accountantsKey(profileId) });

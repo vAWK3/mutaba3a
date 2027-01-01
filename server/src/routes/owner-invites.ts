@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
+import { invitedAgain, withAuditMetadata } from '../invited-again.js';
 import type { Context } from 'hono';
 import { randomUUID } from 'node:crypto';
 import { maskEmail } from '../accountants/grants.js';
@@ -313,7 +314,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
         201: { description: 'Invited (pending)', content: { 'application/json': { schema: OwnerInviteSchema } } },
         403: errorResponse('READ_ONLY_PROFILE, details.reason NOT_OWNER, NOT_CREATOR or MANAGED_IN_MALAFAT'),
         404: errorResponse('No such profile for you, or owner invites are off on this server'),
-        409: errorResponse('CONFLICT: details.reason OWNER_LIMIT, ALREADY_OWNER, ALREADY_INVITED, ROLE_CHANGE_NOT_SUPPORTED, USER_DISABLED, PERSONAL_PROFILE, NOT_BUSINESS or NOT_CO_OWNABLE'),
+        409: errorResponse('CONFLICT: details.reason EARLIER_ACCESS { role, from, until } (earlierAccess ASK), OWNER_LIMIT, ALREADY_OWNER, ALREADY_INVITED, ROLE_CHANGE_NOT_SUPPORTED, USER_DISABLED, PERSONAL_PROFILE, NOT_BUSINESS or NOT_CO_OWNABLE'),
         422: errorResponse('VALIDATION_FAILED: not an address, or details.reason SELF_INVITE or INVITE_ADDRESS_REFUSED'),
         429: errorResponse('RATE_LIMITED: too many invites this hour'),
       },
@@ -333,6 +334,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
       if (isRefusedInviteDomain(domainOf(email))) throw new ApiError('VALIDATION_FAILED', 'Invite your partner’s own address, not a throwaway or forwarding one', { reason: 'INVITE_ADDRESS_REFUSED' });
       const token = generateSetupToken();
       const requestId = c.get('requestId');
+      const again = await invitedAgain(store, { organizationId: organization.id, email, choice: body.earlierAccess, actorId: user.id, requestId, at: now });
       // MUT-704: the seats follow the creator's plan (the main owner is the creator): Starter none, a paid plan has no number (MUT-2634).
       // MUT-1722: a Malafat-covered profile takes Firm's.
       const { cap: planCap, plan } = await profileOwnerCap(store, organization, user.id, now);
@@ -346,7 +348,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
         at: now,
         expiresAt: new Date(now.getTime() + OWNER_INVITE_TTL_MS),
         planCap,
-        auditFor: (invite) => [ownerInviteAudit(invite, 'owner_invite.invited', user.id, requestId)],
+        auditFor: (invite) => [withAuditMetadata(ownerInviteAudit(invite, 'owner_invite.invited', user.id, requestId), again)],
       });
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Profile not found');
       if (result.kind !== 'created') throw ownerInviteRefusalError(result, planCap !== null ? { plan, nextPlan: nextPlanFor(plan) } : null);

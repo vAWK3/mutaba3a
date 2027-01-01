@@ -299,10 +299,10 @@ describe('project scrubbing rules (MUT-935)', () => {
   const selectors = expectedProjectSelectors(rules.projectRules);
   const flutter = selectors.get('mutaba3a-flutter') ?? [];
 
-  it('expects the geo rule on every project and the phone project\'s own four besides', () => {
+  it('expects no rule on every project and the phone project\'s own four (MUT-2315: location stays)', () => {
     expect([...selectors.keys()]).toEqual(['mutaba3a-api', 'mutaba3a-web', 'mutaba3a-landing', 'mutaba3a-flutter']);
-    expect(selectors.get('mutaba3a-api')).toEqual(['$user.geo.**']);
-    expect(flutter).toEqual(['$user.geo.**', 'contexts.device.name', '$user.email', '$user.username', '$user.ip_address']);
+    expect(selectors.get('mutaba3a-api')).toEqual([]);
+    expect(flutter).toEqual(['contexts.device.name', '$user.email', '$user.username', '$user.ip_address']);
   });
 
   it('finds no drift when every selector has a remove rule, however the UI stored it', () => {
@@ -315,7 +315,7 @@ describe('project scrubbing rules (MUT-935)', () => {
   it('flags a missing rule, a project with none, and a rule that masks instead of removing', () => {
     const geo = ['$user.geo.**'];
     expect(projectRuleDrift('mutaba3a-api', { relayPiiConfig: null }, geo)).toEqual([{ field: 'mutaba3a-api scrubbing rule', expected: 'Remove · Anything · from $user.geo.**', actual: 'missing' }]);
-    expect(projectRuleDrift('mutaba3a-flutter', { relayPiiConfig: piiConfig(flutter.slice(1)) }, flutter).map((d) => d.expected)).toEqual(['Remove · Anything · from $user.geo.**']);
+    expect(projectRuleDrift('mutaba3a-flutter', { relayPiiConfig: piiConfig(flutter.slice(1)) }, flutter).map((d) => d.expected)).toEqual(['Remove · Anything · from contexts.device.name']);
     expect(projectRuleDrift('mutaba3a-api', { relayPiiConfig: piiConfig(geo, { method: 'mask', maskChar: '*' }) }, geo)).toHaveLength(1);
     expect(projectRuleDrift('mutaba3a-api', { relayPiiConfig: 'not json' }, geo)).toHaveLength(1);
   });

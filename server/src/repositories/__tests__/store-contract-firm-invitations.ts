@@ -293,6 +293,87 @@ export function describeLedgerStoreFirmInvitationsContract(name: string, makeSto
         expect(await remove(store, org.id, lina.id, rana.id)).toEqual({ kind: 'not_found' });
       });
 
+      it('MUT-2781: every way back in pauses an address still here and clears a default naming it; having access already keeps both', async () => {
+        const store = await makeStore();
+        const { org, rana } = await firm(store);
+        const { user: lina } = await store.users.create(userInput());
+        // An operator can add an owner only to a business that has one.
+        const owned = await store.organizations.createOwned(rana.id, { name: 'Studio', slug: `studio-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: at(0) }, 6, { actorId: rana.id, requestId: null });
+        if (owned.kind !== 'created') throw new Error(owned.kind);
+        const studioId = owned.organization.id;
+        const audit = { organizationId: studioId, actorType: 'SYSTEM' as const, actorId: null, action: 'membership.granted', entityType: 'user', entityId: lina.id, metadata: { role: 'OWNER' }, requestId: null };
+        const ways: Record<string, { organizationId: string; giveAccess: () => Promise<unknown> }> = {
+          'a staff invitation': { organizationId: org.id, giveAccess: async () => {
+            const sent = await invite(store, org.id, rana.id, { email: lina.email, tokenDigest: digest() });
+            if (sent.kind !== 'created') throw new Error(sent.kind);
+            expect((await decide(store, sent.invitation.id, lina.id, 'accept')).kind).toBe('accepted');
+          } },
+          'an operator': { organizationId: org.id, giveAccess: () => store.memberships.grant(lina.id, org.id, at(8)) },
+          'an operator, as owner': { organizationId: studioId, giveAccess: async () => expect((await store.memberships.grantOwner(lina.id, studioId, at(8), 5, audit)).kind).toBe('granted') },
+        };
+        for (const [way, { organizationId, giveAccess }] of Object.entries(ways)) {
+          const email = `lina-${unique()}@home.ps`;
+          // Left behind by a removal made before MUT-2781: nothing has read it since, so it still says VERIFIED.
+          const added = await store.receiptEmailSenders.add({ userId: lina.id, organizationId, email, emailKey: email, tokenDigest: null, tokenExpiresAt: null, at: at(7), max: 50, locale: 'en', verified: true, isAccountEmail: false });
+          if (added.kind !== 'created') throw new Error(added.kind);
+          await store.users.setProfilePreferences(lina.id, { defaultProfileId: organizationId }, at(7));
+          await giveAccess();
+          expect(await store.receiptEmailSenders.getById(added.sender.id), way).toMatchObject({ status: 'DISABLED', disabledReason: 'REMOVED' });
+          expect((await store.users.getById(lina.id))?.defaultProfileId, way).toBeNull();
+
+          await store.receiptEmailSenders.setProfile({ id: added.sender.id, organizationId, at: at(9) });
+          await store.users.setProfilePreferences(lina.id, { defaultProfileId: organizationId }, at(9));
+          await store.memberships.grant(lina.id, organizationId, at(10));
+          expect(await store.receiptEmailSenders.getById(added.sender.id), way).toMatchObject({ status: 'VERIFIED' });
+          expect((await store.users.getById(lina.id))?.defaultProfileId, way).toBe(organizationId);
+          expect(await store.memberships.revoke(lina.id, organizationId), way).toBe(true);
+        }
+      });
+
+      it('MUT-2781: leaving by yourself keeps your addresses, paused; removing someone never touches another person’s', async () => {
+        const store = await makeStore();
+        const { org, rana } = await firm(store);
+        const { user: lina } = await store.users.create(userInput());
+        const add = (userId: string, email: string) => store.receiptEmailSenders.add({ userId, organizationId: org.id, email, emailKey: email, tokenDigest: null, tokenExpiresAt: null, at: at(7), max: 50, locale: 'en', verified: true, isAccountEmail: false });
+        await add(rana.id, `rana-${unique()}@home.ps`);
+        await store.memberships.grant(lina.id, org.id, at(6));
+        await add(lina.id, `lina-${unique()}@home.ps`);
+        expect((await remove(store, org.id, lina.id, lina.id)).kind).toBe('removed');
+        expect(await store.receiptEmailSenders.listForUser(lina.id)).toMatchObject([{ status: 'DISABLED', disabledReason: 'REMOVED' }]);
+        await store.memberships.grant(lina.id, org.id, at(8));
+        expect((await remove(store, org.id, lina.id, rana.id)).kind).toBe('removed');
+        expect(await store.receiptEmailSenders.listForUser(lina.id)).toEqual([]);
+        expect(await store.receiptEmailSenders.listForUser(rana.id)).toMatchObject([{ status: 'VERIFIED' }]);
+      });
+
+      it('MUT-2781: ends the person’s open invitations and deletes their receipts addresses with the membership', async () => {
+        const store = await makeStore();
+        const { org, rana } = await firm(store);
+        const { user: lina } = await store.users.create(userInput());
+        const first = await invite(store, org.id, rana.id, { email: lina.email });
+        if (first.kind !== 'created') throw new Error(first.kind);
+        await decide(store, first.invitation.id, lina.id, 'accept');
+        // An operator's grant can leave an invitation open to someone who is already a member.
+        await store.memberships.revoke(lina.id, org.id);
+        const open = await invite(store, org.id, rana.id, { email: lina.email, role: 'SUBMITTER', tokenDigest: D.b });
+        if (open.kind !== 'created') throw new Error(open.kind);
+        await store.memberships.grant(lina.id, org.id, at(6));
+        await store.receiptEmailSenders.add({ userId: lina.id, organizationId: org.id, email: lina.email, emailKey: lina.email, tokenDigest: digest(), tokenExpiresAt: at(60), at: at(7), max: 5, locale: 'en', verified: false, isAccountEmail: false });
+        expect(await store.receiptEmailSenders.listForUser(lina.id)).toHaveLength(1);
+
+        expect((await remove(store, org.id, lina.id, rana.id)).kind).toBe('removed');
+        expect(await store.firmInvitations.findById(open.invitation.id)).toMatchObject({ status: 'REVOKED' });
+        expect(await store.receiptEmailSenders.listForUser(lina.id)).toEqual([]);
+
+        // The team removed her earlier and MTB3A only copies it: kept, paused.
+        await store.memberships.grant(lina.id, org.id, at(20));
+        await store.receiptEmailSenders.add({ userId: lina.id, organizationId: org.id, email: lina.email, emailKey: lina.email, tokenDigest: digest(), tokenExpiresAt: at(60), at: at(21), max: 5, locale: 'en', verified: false, isAccountEmail: false });
+        const copied = await store.memberships.removeMember({ organizationId: org.id, userId: lina.id, at: at(22), byTeam: true, audit: { organizationId: org.id, actorType: 'USER', actorId: rana.id, action: 'member.removed', entityType: 'user', entityId: lina.id, metadata: {}, requestId: null } });
+        expect(copied.kind).toBe('removed');
+        expect(await store.receiptEmailSenders.listForUser(lina.id)).toMatchObject([{ status: 'DISABLED', disabledReason: 'REMOVED' }]);
+        expect((await audits(store, org.id, 'invitation.revoked')).map((e) => e.actorId)).toEqual([rana.id]);
+      });
+
       it('never removes the last OWNER or an owned profile’s creator, and refuses where team features are off', async () => {
         const store = await makeStore();
         const { org, rana } = await firm(store);

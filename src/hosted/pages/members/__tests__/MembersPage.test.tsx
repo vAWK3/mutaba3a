@@ -125,7 +125,7 @@ describe('invite (AC1, AC2)', () => {
     set([person({}), SAMI, PENDING]);
     await user.click(within(drawer).getByRole('button', { name: 'Send invitation' }));
     expect(await within(drawer).findByText(/Invitation sent to .*maya@ledger\.co.* · Expires .*10/)).toBeInTheDocument();
-    expect(stub.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/members/invitations')?.body).toEqual({ email: 'maya@ledger.co', role: 'SUBMITTER', locale: 'en' });
+    expect(stub.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/members/invitations')?.body).toEqual({ email: 'maya@ledger.co', role: 'SUBMITTER', locale: 'en', earlierAccess: 'ASK' });
     expect(track).toHaveBeenCalledWith('member_invited', { role: 'submitter' });
     await user.click(within(drawer).getByRole('button', { name: 'Done' }));
     const pending = await waitFor(() => row('maya@ledger.co'));

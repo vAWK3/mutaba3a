@@ -1,17 +1,20 @@
-import type { IssueDocumentInput, IssueResult, IssuedDocumentRecord, ReceivableRecord } from '../repositories/ports.js';
+import type { AllocationRecord, IssueDocumentInput, IssueResult, IssuedDocumentRecord, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
 import { creditCap } from './credit-split.js';
 import { paymentIdsOf } from '../summaries/output-vat.js';
+import { wasUndone } from './recorded-money.js';
 
 /**
  * MUT-2167 (ADR-642, flow-map question 1, Basel 2026-12-17): a registered business's receipt (400) that no tax document
  * stands behind gets a tax invoice (305) for its amount. The money is already in: the receipt posted its Received, which
  * is the income. So the 305 posts nothing (no Owed, no Received); it is linked to the receipt (`originalId`) and to the
- * receipt's Received (`paymentId`), and its VAT counts once, from the 305, on the 305's date (`hasNoOwed`; the receipt is
+ * receipt's Received (`paymentId`), and its VAT counts once, from the 305, on the 305's date (`countedByItself`; the receipt is
  * not VAT-bearing). The VAT period is the accountant's to confirm; the 305's date is the default.
  *
- * Offered only while the receipt's money stands on its own: a receipt that pays a tax invoice or a transaction invoice
- * (its Received pays an Owed, whose VAT already counts through that Owed) is refused, as is one whose money was
- * reversed. One live 305 per receipt (MUT-2194: one a credit note covers in full no longer counts). Both stores ask `receiptInvoiceRefusal` under the receipt's lock. Pure.
+ * MUT-2835 (ADR-830): a receipt partly used for an invoice takes a 305 for the rest of it. That one posts an Owed of its
+ * own and the free money pays it in the same transaction, so each part counts through its own Owed (`receiptMoneyOf`).
+ *
+ * A receipt whose money is all on an invoice or a transaction invoice (its VAT already counts through that Owed) is
+ * refused, as is one whose money was reversed. One live 305 per receipt (MUT-2194: one a credit note covers in full no longer counts). Both stores ask `receiptInvoiceRefusal` under the receipt's lock. Pure.
  */
 
 /** What a store reads of the receipt a 305 documents, under its lock. */
@@ -19,9 +22,8 @@ export interface ReceiptInvoiceFacts {
   receipt: Pick<IssuedDocumentRecord, 'docType' | 'customerId' | 'currency' | 'grossMinor' | 'originalId'> | null;
   /** Every Received the receipt posted is still POSTED. */
   moneyStands: boolean;
-  /** A Received of the receipt has a live allocation on an Owed (it pays something). */
-  paysOwed: boolean;
-  /** A live tax invoice (not covered in full by credit notes) already documents the receipt. */
+  money: ReceiptMoney;
+  /** A live tax invoice with no Owed of its own (not covered in full by credit notes) already documents the whole receipt. */
   documented: boolean;
 }
 
@@ -33,17 +35,38 @@ export function invoicesEarlierDocument(input: Pick<IssueDocumentInput, 'docType
 /** The Received a receipt posted (its payment and its payment lines'). */
 export const receiptPaymentIds = (receipt: Pick<IssuedDocumentRecord, 'paymentId' | 'paymentLines'>): string[] => paymentIdsOf(receipt);
 
+/** What of a receipt's money is used (on an Owed, or given back) and what is free, over its Received. */
+export interface ReceiptMoney {
+  usedMinor: bigint;
+  freeMinor: bigint;
+}
+
+export function receiptMoneyOf(payments: ReadonlyArray<Pick<PaymentRecord, 'amountMinor' | 'allocatedMinor'>>): ReceiptMoney {
+  const usedMinor = payments.reduce((sum, p) => sum + p.allocatedMinor, 0n);
+  return { usedMinor, freeMinor: payments.reduce((sum, p) => sum + p.amountMinor, 0n) - usedMinor };
+}
+
+/**
+ * MUT-2835: its tax invoice posts an Owed that the free money pays: part of the money is used, or was ever on an Owed (a
+ * credit note freed it), since the ledger then holds it as the client's money and not as income. An Undo never counted.
+ */
+export const invoicePostsOwed = (money: ReceiptMoney, allocations: ReadonlyArray<Pick<AllocationRecord, 'clientRequestKey'>>): boolean =>
+  money.freeMinor > 0n && (money.usedMinor > 0n || allocations.some((a) => !wasUndone(a)));
+
+/** What a tax invoice for the receipt must be for: all of it, or the free rest; 0 when nothing is free. */
+export const invoiceableMinor = (receipt: Pick<IssuedDocumentRecord, 'grossMinor'>, money: ReceiptMoney): bigint => (money.usedMinor > 0n ? money.freeMinor : receipt.grossMinor);
+
 export function receiptInvoiceRefusal(
   facts: ReceiptInvoiceFacts,
   input: Pick<IssueDocumentInput, 'customerId' | 'currency' | 'composed'>,
 ): Extract<IssueResult, { kind: 'original_not_found' | 'original_refused' }> | null {
   const { receipt } = facts;
   if (!receipt || receipt.docType !== 'RECEIPT' || !receipt.customerId || receipt.customerId !== input.customerId) return { kind: 'original_not_found' };
-  if (receipt.originalId || facts.paysOwed) return { kind: 'original_refused', reason: 'RECEIPT_PAYS_INVOICE' };
+  if (receipt.originalId || invoiceableMinor(receipt, facts.money) <= 0n) return { kind: 'original_refused', reason: 'RECEIPT_PAYS_INVOICE' };
   if (!facts.moneyStands) return { kind: 'original_refused', reason: 'RECEIPT_REVERSED' };
   if (facts.documented) return { kind: 'original_refused', reason: 'RECEIPT_ALREADY_DOCUMENTED' };
   if (receipt.currency !== input.currency) return { kind: 'original_refused', reason: 'CURRENCY_MISMATCH' };
-  if (receipt.grossMinor !== input.composed.grossMinor) return { kind: 'original_refused', reason: 'AMOUNT_MISMATCH' };
+  if (invoiceableMinor(receipt, facts.money) !== input.composed.grossMinor) return { kind: 'original_refused', reason: 'AMOUNT_MISMATCH' };
   return null;
 }
 

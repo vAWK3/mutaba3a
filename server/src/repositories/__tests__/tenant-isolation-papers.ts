@@ -173,6 +173,13 @@ export async function seedPapers(store: LedgerStore, a: { org: string; user: str
   if (invited.kind !== 'created') throw new Error('seed: grant');
   const { user: accountant } = await store.users.create({ email: `${randomUUID()}@office.ps`, displayName: 'Accountant', passwordHash: null, locale: 'ar', personal: { name: 'Personal', slug: `p-${randomUUID()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(1) });
   await store.accountantGrants.accept({ tokenDigest: invited.grant.tokenDigest!, accountantUserId: accountant.id, at: at(2), auditFor: noAudit });
+  // MUT-2781: an accountant who was here and was removed.
+  const endedEmail = `${randomUUID()}@office.ps`;
+  const former = await store.accountantGrants.invite({ organizationId: org, inviteEmail: endedEmail, locale: 'ar', invitedByUserId: user, tokenDigest: digest(), at: at(1), expiresAt: at(9_999), max: 5, auditFor: noAudit });
+  if (former.kind !== 'created') throw new Error('seed: former grant');
+  const { user: gone } = await store.users.create({ email: endedEmail, displayName: 'Former', passwordHash: null, locale: 'ar', personal: { name: 'Personal', slug: `p-${randomUUID()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(1) });
+  await store.accountantGrants.accept({ tokenDigest: former.grant.tokenDigest!, accountantUserId: gone.id, at: at(2), auditFor: noAudit });
+  await store.accountantGrants.revoke({ organizationId: org, grantId: former.grant.id, at: at(3), auditFor: noAudit });
   const hours = await store.payrollHours.file(hoursCall(org, invited.grant.id, staff.id, '2026-11'));
   if (hours.kind !== 'ok') throw new Error(`seed: hours ${hours.kind}`);
   const malafat = await store.integrations.connect({ organizationId: org, provider: 'MALAFAT', externalTenantId: `tenant-${org}`, displayName: MARK, connectedByApiKeyId: null, at: at(1) });
@@ -209,6 +216,6 @@ export async function seedPapers(store: LedgerStore, a: { org: string; user: str
   return {
     uniform, logoId, signatureId, linked, pendingLinked, fixAll, dayClose: closed.close, device: paired, ownerInvite: coOwner.invite,
     staff, document, pendingSlip, payslip: slip.payslip, method: method!, statementLink: statementLink.link, revokedLink: revokedLink.link, shareLink: shareLink.link, quoteDraft: draft, repeat, note, sequence: started.record, reminder, evidence,
-    accountant: accountant.id, dailyReceivableId: daily.made.outcome.receivableId!, readyPaper, paper: put.paper, paperUpload, paperLink: paperLink.link, pendingPaper, requested, contacts, incomeInvoice, incomingPending: incomingPending!, proposal, grant: invited.grant, hoursFilingId: hours.filed[0]!.filingId,
+    accountant: accountant.id, dailyReceivableId: daily.made.outcome.receivableId!, readyPaper, paper: put.paper, paperUpload, paperLink: paperLink.link, pendingPaper, requested, contacts, incomeInvoice, incomingPending: incomingPending!, proposal, grant: invited.grant, endedEmail, hoursFilingId: hours.filed[0]!.filingId,
   };
 }

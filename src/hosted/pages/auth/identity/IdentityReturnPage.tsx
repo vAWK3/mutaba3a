@@ -8,6 +8,7 @@ import { DEFAULT_HOSTED_CURRENCY } from '../../../format/currencies';
 import { browserTimezone } from '../../../format/timezones';
 import { useAdoptAccountLocale } from '../../../i18n/HostedLanguageProvider';
 import { passkeySupport } from '../../../passkeys/webauthn';
+import { barmajiyatConfirmed, barmajiyatConfirmFailed, confirmProblemOf, dropBarmajiyatConfirm } from '../../../session/barmajiyatConfirm';
 import { firstRunPath } from '../../../session/firstRun';
 import { ME_KEY } from '../../../session/me';
 import { safeNext } from '../../../session/safeNext';
@@ -166,6 +167,17 @@ export function IdentityReturnPage() {
     }
   }
 
+  /** MUT-2586: the open session is confirmed and the person goes back to what asked. Nobody is signed in by this answer, whoever's it is. */
+  async function confirmHere(idToken: string) {
+    try {
+      await api.confirmBarmajiyat(idToken);
+      barmajiyatConfirmed();
+    } catch (error) {
+      barmajiyatConfirmFailed(confirmProblemOf(error));
+    }
+    go(next);
+  }
+
   /** Back to the Barmajiyat page: to choose who comes back, or to verify the address there. */
   async function anotherBarmajiyat() {
     if (await identityPageAnswers()) goToIdentityPage({ mode: 'signin', locale: language, next, ...(door ? { door: true } : {}) });
@@ -175,6 +187,12 @@ export function IdentityReturnPage() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+    if (incoming.kind !== 'done' && incoming.confirm) {
+      if (incoming.kind === 'token') return void confirmHere(incoming.idToken);
+      if (incoming.error === 'cancelled') dropBarmajiyatConfirm();
+      else barmajiyatConfirmFailed('failed');
+      return go(next);
+    }
     if (incoming.kind === 'error') {
       if (door) return incoming.error === 'cancelled' ? go(next) : setStep({ kind: 'door', problem: 'failed' });
       // Back from the page's own manage screens: already signed in; only a failed sign-in shows an error.

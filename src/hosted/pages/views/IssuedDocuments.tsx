@@ -15,6 +15,7 @@ import { LEDGER_PERIODS, type DocumentsListSearch, type LedgerPeriod } from '../
 import { IssuedDocumentsTable } from './IssuedDocumentsTable';
 import { lastDocumentsList } from '../../data/documentsListMemory';
 import { periodRange } from '../../data/statementQueries';
+import { PaymentsOnInvoice } from '../../components/PaymentsOnInvoice';
 import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocumentDrawer';
 import { RecordPaymentDrawer } from '../../components/RecordPaymentDrawer';
 import { Skeleton } from '../../components/QueryView';
@@ -681,6 +682,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
                 )}
               </dl>
               <AddedLine at={d.issuedAt} date={d.documentDate} timeZone={profile.timezone} />
+              <PaymentsOnInvoice profileId={profile.id} doc={d} canIssue={writable} />
               {steps?.main && <NextStep meta={stepLabelOf(steps.main).meta} />}
               {wideRail && linked}
       {d.paymentRequest && (
@@ -859,6 +861,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
         {d.fromQuote && <FromQuoteFact profileId={profile.id} fromQuote={d.fromQuote} />}
       </dl>
       <AddedLine at={d.issuedAt} date={d.documentDate} timeZone={profile.timezone} />
+      <PaymentsOnInvoice profileId={profile.id} doc={d} canIssue={writable} />
       {d.paymentRequest && (
         <section className="hp-issued-request" aria-labelledby="hp-issued-request-title" data-testid="payment-request-block">
           <progress className="hp-issued-request-bar" max={100} value={coveredPercent(d.paymentRequest.covered, d.gross)} aria-label={t('hosted.issue.colStatus')} />

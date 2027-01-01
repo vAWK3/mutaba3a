@@ -9,6 +9,10 @@ paths:
   - src/hosted/components/WithholdingField.tsx
   - src/hosted/components/withholding.ts
   - src/hosted/components/RecordPaymentDrawer.tsx
+  - src/hosted/components/ShortfallQuestion.tsx
+  - src/hosted/components/WithholdingPane.tsx
+  - src/hosted/pages/statements/ShortInvoice.tsx
+  - src/hosted/pages/home/business/FiguresReveal.tsx
   - src/hosted/pages/views/WithholdingCard.tsx
   - src/hosted/pages/views/ReportsPage.tsx
   - src/hosted/data/withholdingQueries.ts
@@ -27,12 +31,55 @@ features:
   - id: report
     title: Reports lists what each client withheld in the period
     tier: secondary
-    tickets: [MUT-1322]
+    tickets: [MUT-1322, MUT-2763]
     steps:
       - Record a payment with 5% withheld from Client 1
       - Open Reports for this year
+      - Open Client 1 in the card
     expect:
-      - The Withholding tax card lists Client 1 with 500
+      - The Withholding tax card lists Client 1 with 500, and the payment under it
+  - id: short-question
+    title: A payment short of what was owed asks where the rest is, and withheld settles it
+    tier: secondary
+    tickets: [MUT-2763]
+    steps:
+      - Open Record payment on a 10,000 entry and type 9,500
+      - Press Record payment with no answer
+      - Choose Withheld at source and record
+    expect:
+      - Nothing is recorded until an answer is chosen
+      - The 10,000 is settled with 500 withheld
+  - id: home-line
+    title: The home page shows what was withheld this year and opens the report
+    tier: secondary
+    tickets: [MUT-2763]
+    steps:
+      - Open the home page
+      - Press Show, then the amount
+    expect:
+      - The amount is covered until Show
+      - The Withholding tax card in Reports opens
+  - id: set-on-payment
+    title: Tax withheld is set on a payment already recorded
+    tier: secondary
+    manual: true
+    tickets: [MUT-2763]
+    steps:
+      - Open a recorded 3,699.30 payment and choose Withholding tax
+      - Set the full amount to 3,894.00 and the withheld amount to 194.70, then save
+    expect:
+      - The payment shows 194.70 withheld, and a payment with a receipt has no such button
+  - id: statement-short
+    title: A bank statement row short of what the client owes asks where the rest is
+    tier: secondary
+    manual: true
+    tickets: [MUT-2763]
+    steps:
+      - Open a statement with 3,699.30 in from a client who owes 3,894.00
+      - Choose Withheld at source
+      - Confirm the statement
+    expect:
+      - The amount owed is settled with 194.70 withheld, and the row is linked to that payment, recorded once
   - id: hidden-off
     title: Withholding tax stays hidden while the API does not name it
     tier: secondary

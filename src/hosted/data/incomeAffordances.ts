@@ -140,6 +140,15 @@ export function canReversePayment(profile: HostedProfile, payment: Payment, writ
   return correctable(profile, writable) && (isMalafatFirm(profile) || payment.origin === 'capture') && payment.status === 'POSTED';
 }
 
+/**
+ * MUT-2763: whether what was withheld at source can be set on a recorded payment: one the person may reverse, with no
+ * receipt standing on it. A cheque, a "not for invoice" mark and a payment with no client are reversed and recorded
+ * again instead (the server's `captureCorrectable`).
+ */
+export function canSetWithholding(profile: HostedProfile, payment: Payment, writable = true): boolean {
+  return canReversePayment(profile, payment, writable) && payment.origin === 'capture' && !payment.hasDocument && !payment.cheque && !payment.notForInvoice && payment.customerId !== null;
+}
+
 /** Whether an Owed entry offers Reduce amount owed and Cancel: one a person recorded with something still left. */
 export function canCreditOwed(profile: HostedProfile, receivable: Receivable, writable = true): boolean {
   return correctable(profile, writable, 'owed') && isWorkableCharge(receivable, profile) && !CLOSED_STATUSES.has(receivable.status) && minorOf(receivable.outstanding, receivable) > 0;

@@ -33,6 +33,23 @@ describe('/v1/me with the Team profile list (BAR-69)', () => {
     expect(Object.keys(after).sort()).toEqual([...Object.keys(before), 'teamNoAccess'].sort());
   });
 
+  it('BAR-131: a business the person owns elsewhere is added before the list is read, so the first visit shows it', async () => {
+    const store = new MemoryLedgerStore();
+    const off = accountantHarness({ store });
+    const who = await person(off, { sharing: false });
+    const organizationId = '0b9f6a52-6c0e-4c8b-9d3e-5a1f2c7d8e90';
+    const ownerUserId = (await read(await off.app.request('/v1/me', { headers: who.auth }))).user.id;
+    const h = accountantHarness({
+      store,
+      addOwnedTeamBusinesses: async (userId) => {
+        expect(userId).toBe(ownerUserId);
+        await store.partnerProfiles.addFromTeam({ organizationId, ownerUserId, name: 'Olive Press', slug: 'olive-press', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', freeBusinessCap: 1, home: 'makhzan', connection: null, requestId: null, at: new Date() });
+      },
+    });
+    const me = await read(await h.app.request('/v1/me', { headers: who.auth }));
+    expect(me.profiles).toEqual(expect.arrayContaining([expect.objectContaining({ id: organizationId, name: 'Olive Press', type: 'BUSINESS' })]));
+  });
+
   it('never asks about the personal profile', async () => {
     const store = new MemoryLedgerStore();
     const view = viewThat(() => null);

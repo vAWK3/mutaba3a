@@ -11,6 +11,23 @@ import { translate } from './prisma.js';
 
 type Tx = Prisma.TransactionClient;
 
+/** MUT-2781: the person's addresses for this profile wait, paused, for them to choose it again. Runs in the removal's transaction. */
+export async function pauseRemovedSenders(db: Pick<Tx, 'receiptEmailSender'>, { organizationId, userId, at }: { organizationId: string; userId: string; at: Date }): Promise<void> {
+  await db.receiptEmailSender.updateMany({ where: { organizationId, userId }, data: { status: 'DISABLED', disabledReason: 'REMOVED', updatedAt: at } });
+}
+
+/**
+ * MUT-2781 (ADR-835): run in the transaction that gives a person access to a profile, before it does. Without access now,
+ * they start as anyone new would: an address still here from before is paused and a default still naming it is cleared, so
+ * nothing comes back by itself. Someone who has access (an accountant becoming a co-owner) keeps both.
+ */
+export async function startAccess(tx: Tx, { organizationId, userId, at }: { organizationId: string; userId: string; at: Date }): Promise<void> {
+  if (await tx.membership.count({ where: { organizationId, userId } })) return;
+  if (await tx.accountantGrant.count({ where: { organizationId, accountantUserId: userId, status: 'ACTIVE' } })) return;
+  await pauseRemovedSenders(tx, { organizationId, userId, at });
+  await tx.user.updateMany({ where: { id: userId, defaultProfileId: organizationId }, data: { defaultProfileId: null } });
+}
+
 export function toReceiptEmailSender(row: ReceiptEmailSender): ReceiptEmailSenderRecord {
   return {
     id: row.id,
@@ -179,7 +196,7 @@ export function prismaReceiptEmailSenders(client: () => PrismaClient): ReceiptEm
     restore: async ({ id, at }) => {
       try {
         const updated = await client().receiptEmailSender.updateMany({
-          where: { id, status: 'DISABLED', NOT: [{ disabledReason: null }, { verifiedAt: null }] },
+          where: { id, status: 'DISABLED', NOT: [{ disabledReason: null }, { disabledReason: 'REMOVED' }, { verifiedAt: null }] },
           data: { status: 'VERIFIED', disabledReason: null, updatedAt: at },
         });
         if (updated.count === 0) return null;

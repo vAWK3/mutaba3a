@@ -1,4 +1,6 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { invitedAgain, withAuditMetadata } from '../invited-again.js';
+import { EarlierAccessSchema } from '../schemas.js';
 import type { Context } from 'hono';
 import { maskEmail } from '../accountants/grants.js';
 import { generateSetupToken, setupLinkOrigin, SETUP_TOKEN_PATTERN } from '../auth/account-setup.js';
@@ -87,6 +89,7 @@ const InviteRequestSchema = z
     role: ROLE,
     /** The mail's language; the inviter's when omitted. */
     locale: UserLocaleSchema.optional(),
+    earlierAccess: EarlierAccessSchema.optional(),
   })
   .openapi('FirmInviteRequest');
 
@@ -269,7 +272,7 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
       responses: {
         202: { description: 'Sent (or nothing to send)', content: { 'application/json': { schema: InviteSentSchema } } },
         403: errorResponse('ROLE_NOT_PERMITTED { domain: members }: not the firm’s OWNER; TEAM_ACCESS_REQUIRED: the owner lacks team access'),
-        409: errorResponse('PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT'),
+        409: errorResponse('CONFLICT reason EARLIER_ACCESS { role, from, until } (earlierAccess ASK); PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT'),
         422: errorResponse('Validation failed'),
         429: errorResponse('RATE_LIMITED'),
       },
@@ -277,9 +280,11 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
     async (c) => {
       const { organization, user } = ownerOf(c);
       const now = c.get('now')();
-      await spendInviteBudget(c, user.id, organization.id, now);
       const body = c.req.valid('json');
       const email = normalizeEmail(body.email);
+      // MUT-2781: asked before the budget, so reading the notice costs no invite.
+      const again = await invitedAgain(store, { organizationId: organization.id, email, choice: body.earlierAccess, actorId: user.id, requestId: c.get('requestId'), at: now });
+      await spendInviteBudget(c, user.id, organization.id, now);
       const expiresAt = new Date(now.getTime() + FIRM_INVITATION_TTL_MS);
       const { cap, plan } = await seatsOf(organization, now);
       const token = generateSetupToken();
@@ -294,7 +299,7 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
         at: now,
         expiresAt,
         maxStaff: cap,
-        auditFor: (invitation) => [invitationAudit(invitation, 'invitation.sent', user.id, requestId)],
+        auditFor: (invitation) => [withAuditMetadata(invitationAudit(invitation, 'invitation.sent', user.id, requestId), again)],
       });
       // D3: a member's address answers exactly as any other; there is simply nothing to send.
       if (result.kind === 'already_member') return c.json({ status: 'sent' as const, expiresAt: expiresAt.toISOString() }, 202);

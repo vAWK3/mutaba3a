@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { keepOpenChoice } from '../billing/business-cap.js';
 import { addressColumnsFor } from '../organization-address.js';
-import { assignRefusal, connectedAudit, keptOpenAudit, mayConnect, mayOwn, ownerAssignedAudit, provisionedAudit } from '../partner-profiles.js';
+import { addedFromTeamAudit, assignRefusal, connectedAudit, keptOpenAudit, mayConnect, mayOwn, ownerAssignedAudit, provisionedAudit } from '../partner-profiles.js';
 import { UniqueViolation } from './memory.js';
-import type { AuditEventInput, IntegrationProvider, IntegrationRecord, MembershipRecord, Organization, PartnerProfileRepository, UserRecord } from './ports.js';
+import type { AuditEventInput, IntegrationProvider, IntegrationRecord, MembershipRecord, Organization, PartnerProfileRepository, ProvisionPartnerProfileInput, UserRecord } from './ports.js';
 
 export interface PartnerProfileRows {
   orgs: Map<string, Organization>;
@@ -14,6 +14,11 @@ export interface PartnerProfileRows {
   /** MUT-2812: whether a business connected to Malafat is covered by it. */
   malafatCovers: (organizationId: string, at: Date) => boolean;
   hasLiveKey: (organizationId: string) => boolean;
+  /** What an erased business left under its id. */
+  hasLeftovers: (organizationId: string) => boolean;
+  recordTeam: (organizationId: string, at: Date) => void;
+  /** MUT-2781: run before a person is given access. */
+  startAccess: (userId: string, organizationId: string, at: Date) => void;
   audit: (events: AuditEventInput[], at: Date) => void;
 }
 
@@ -50,22 +55,43 @@ export function memoryPartnerProfiles(rows: PartnerProfileRows): PartnerProfileR
   };
   const connectable = (o: Organization, userId: string) => mayConnect(o, userId, rows.memberships.get(`${userId}:${o.id}`)?.role ?? null);
 
+  const newBusiness = (id: string, input: Pick<ProvisionPartnerProfileInput, 'name' | 'slug' | 'defaultCurrency' | 'timezone' | 'ownerUserId' | 'at'>): Organization => {
+    const organization: Organization = {
+      id, name: input.name, slug: input.slug, defaultCurrency: input.defaultCurrency, timezone: input.timezone, profileType: 'BUSINESS', ownerUserId: input.ownerUserId, personalOwnerUserId: null,
+      version: 1, memberSyncAt: null, moneyOwnerMtb3aAt: null, ...addressColumnsFor(null), createdAt: input.at,
+    };
+    rows.orgs.set(id, organization);
+    return organization;
+  };
+
   return {
     provision: async (input) => {
       if (!usable(input.ownerUserId)) return { kind: 'owner_unavailable' };
       assertTenantFree(input.provider, input.externalTenantId);
       if ([...rows.orgs.values()].some((o) => o.slug === input.slug)) throw new UniqueViolation('organizations.slug');
       keepOpen(input.ownerUserId, null, input.freeBusinessCap, input.requestId, input.at);
-      const organization: Organization = {
-        id: randomUUID(), name: input.name, slug: input.slug, defaultCurrency: input.defaultCurrency, timezone: input.timezone, profileType: 'BUSINESS', ownerUserId: input.ownerUserId, personalOwnerUserId: null,
-        version: 1, memberSyncAt: null, moneyOwnerMtb3aAt: null, ...addressColumnsFor(null), createdAt: input.at,
-      };
-      rows.orgs.set(organization.id, organization);
+      const organization = newBusiness(randomUUID(), input);
       makeOwnerMember(input.ownerUserId, organization.id, input.at);
       giveBusinessRole(input.ownerUserId, input.at);
       const integration = connect(organization.id, input.provider, input.externalTenantId, input.name, input.at);
       rows.audit(provisionedAudit(organization, integration.id, input), input.at);
       return { kind: 'created', organization: { ...organization }, integration: { ...integration } };
+    },
+    hasLeftovers: async (organizationId) => rows.hasLeftovers(organizationId),
+    addFromTeam: async (input) => {
+      if (!usable(input.ownerUserId)) return { kind: 'owner_unavailable' };
+      if (rows.orgs.has(input.organizationId)) return { kind: 'exists' };
+      if (rows.hasLeftovers(input.organizationId)) return { kind: 'kept_records' };
+      if (input.connection) assertTenantFree(input.connection.provider, input.connection.externalTenantId);
+      if ([...rows.orgs.values()].some((o) => o.slug === input.slug)) throw new UniqueViolation('organizations.slug');
+      keepOpen(input.ownerUserId, null, input.freeBusinessCap, input.requestId, input.at);
+      const organization = newBusiness(input.organizationId, input);
+      makeOwnerMember(input.ownerUserId, organization.id, input.at);
+      rows.recordTeam(organization.id, input.at);
+      giveBusinessRole(input.ownerUserId, input.at);
+      const integration = input.connection ? connect(organization.id, input.connection.provider, input.connection.externalTenantId, input.name, input.at) : null;
+      rows.audit(addedFromTeamAudit(organization, integration?.id ?? null, input), input.at);
+      return { kind: 'created', organization: { ...organization }, integration: integration && { ...integration } };
     },
     listConnectable: async (userId) =>
       [...rows.orgs.values()]
@@ -102,6 +128,7 @@ export function memoryPartnerProfiles(rows: PartnerProfileRows): PartnerProfileR
       if (input.dryRun) return { kind: 'would_assign', organization: { ...organization } };
       keepOpen(input.ownerUserId, organization.id, input.freeBusinessCap, null, input.at);
       Object.assign(organization, { ownerUserId: input.ownerUserId, profileType: 'BUSINESS', firmOwnerUserId: null, version: organization.version + 1 });
+      rows.startAccess(input.ownerUserId, organization.id, input.at);
       makeOwnerMember(input.ownerUserId, organization.id, input.at);
       giveBusinessRole(input.ownerUserId, input.at);
       rows.audit(ownerAssignedAudit(organization.id, input.ownerUserId), input.at);

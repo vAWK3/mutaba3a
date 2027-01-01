@@ -8,6 +8,8 @@ import { trackPortal } from '../../analytics/portalAnalytics';
 import { trackOfficeMemberInvited } from '../../analytics/clientManagerAnalytics';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { Drawer } from '../../components/Drawer';
+import { EarlierAccessNotice } from '../../components/EarlierAccessNotice';
+import { earlierAccessOf, type EarlierAccess } from '../../data/earlierAccess';
 import { PlanLimitNotice } from '../../components/PlanLimitNotice';
 import { useInviteMember, useResendInvite } from '../../data/memberQueries';
 import { inviteEnds } from '../accountant-invite/inviteState';
@@ -45,6 +47,8 @@ export function InviteDrawer({ profileId, office, items, onRevokeOne, onClose }:
   const [problem, setProblem] = useState(false);
   const [failure, setFailure] = useState<MemberFailure | null>(null);
   const [sent, setSent] = useState<{ email: string; expiresAt: string } | null>(null);
+  // MUT-2781: set by the server's answer to the first send; the next send confirms it.
+  const [earlier, setEarlier] = useState<EarlierAccess | null>(null);
 
   const existing = pendingFor(items, email);
   const limit = failure?.kind === 'planLimit' ? failure.limit : null;
@@ -65,12 +69,14 @@ export function InviteDrawer({ profileId, office, items, onRevokeOne, onClose }:
     try {
       const answer = existing?.invitationId
         ? await resend.mutateAsync(existing.invitationId)
-        : await invite.mutateAsync({ email: address, role, locale: language });
+        : await invite.mutateAsync({ email: address, role, locale: language, earlierAccess: earlier ? 'NEW_ONLY' : 'ASK' });
       if (office) trackOfficeMemberInvited((existing?.role ?? role).toLowerCase());
       else void trackPortal('member_invited', { role: (existing?.role ?? role).toLowerCase() });
       setSent({ email: address, expiresAt: answer.expiresAt });
     } catch (error) {
-      setFailure(memberFailure(error));
+      const had = earlierAccessOf(error);
+      if (had) setEarlier(had);
+      else setFailure(memberFailure(error));
     }
   }
 
@@ -141,7 +147,10 @@ export function InviteDrawer({ profileId, office, items, onRevokeOne, onClose }:
                   value={email}
                   aria-invalid={problem}
                   aria-describedby={problem ? `${ids}-error` : undefined}
-                  onChange={(event) => setEmail(event.target.value)}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    setEarlier(null);
+                  }}
                 />
                 {problem && (
                   <p className="form-error" id={`${ids}-error`}>
@@ -160,6 +169,7 @@ export function InviteDrawer({ profileId, office, items, onRevokeOne, onClose }:
                   options={FIRM_ROLES.map((value) => ({ value, label: t(`hosted.members.firmRole.${value}`) }))}
                 />
               </div>
+              {earlier && <EarlierAccessNotice earlier={earlier} invitedAs={role} />}
             </form>
         </>
       )}

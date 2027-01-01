@@ -113,6 +113,55 @@ describe('several fit', () => {
     expect(at(T(6))).toEqual([row.rowKey]);
     expect(at(T(4))).toEqual([]);
   });
+  it('a payment of the client they chose asks again too, when the row names another client', () => {
+    const named = tx('OLIVE HOUSE transfer', '50000');
+    const at = (customerId: string | null) => suggest(reading([named]), context({ recorded: [paid('p1', { ...cedar, createdAt: T(6) })] }), decided(named.rowKey, { choice: 'INCOME', customerId })).outdated;
+    expect(at('c-cedar')).toEqual([named.rowKey]);
+    expect(at('c-olive')).toEqual([]);
+  });
+  it('and the row is then that payment, never income for the client it names (MUT-2763)', () => {
+    const named = tx('OLIVE HOUSE transfer', '50000');
+    const ask = (recorded: PaymentCandidate[]) => suggest(reading([named]), context({ recorded }), decided(named.rowKey, { choice: 'INCOME', customerId: 'c-cedar' })).transactions[0]!;
+    const late = paid('p1', { ...cedar, createdAt: T(6) });
+    expect(ask([late]).suggestion).toEqual(link('p1'));
+    expect(ask([late, paid('p2', { ...cedar, createdAt: T(6) })]).suggestion).toEqual({ choice: 'SKIP', reason: 'choose' });
+    expect(ask([late, paid('p3', { ...olive, createdAt: T(6) })]).suggestion).toEqual({ choice: 'SKIP', reason: 'choose' });
+  });
+  it('two rows and one payment of that client: one takes it, and the other keeps what the person chose (MUT-2763)', () => {
+    const two = [tx('OLIVE HOUSE transfer', '50000'), tx('OLIVE HOUSE transfer', '50000', { occurrence: 1 })];
+    const both = new Map(two.map((r): [string, DecidedRow] => [r.rowKey, { choice: 'INCOME', link: null, customerId: 'c-cedar', updatedAt: T(5) }]));
+    const { transactions, outdated } = suggest(reading(two), context({ recorded: [paid('p1', { ...cedar, createdAt: T(6) })] }), both);
+    expect(transactions[0]!.suggestion).toEqual(link('p1'));
+    expect(outdated).toEqual([two[0]!.rowKey]);
+  });
+  it('a payment the person saw and left is never linked by itself when another comes in (MUT-2763)', () => {
+    const ask = (customerId: string | null, seen: PaymentCandidate, description = 'Transfer in') => {
+      const r = tx(description, '50000');
+      const out = suggest(reading([r]), context({ recorded: [seen, paid('p2', { createdAt: T(6) })] }), decided(r.rowKey, { choice: 'INCOME', customerId }));
+      return [out.outdated.length, out.transactions[0]!.suggestion];
+    };
+    const choose = [1, { choice: 'SKIP', reason: 'choose' }];
+    expect(ask('c-cedar', paid('p1', { ...cedar, createdAt: T(4) }))).toEqual(choose);
+    expect(ask(null, paid('p1', { ...cedar, createdAt: T(4) }), 'CEDAR STUDIO transfer')).toEqual(choose);
+  });
+  it('two that came in since: linking one to another row still asks about the other (MUT-2763)', () => {
+    for (const customerId of [null, 'c-cedar']) {
+      const two = [paid('p1', { ...cedar, createdAt: T(6) }), paid('p2', { ...cedar, createdAt: T(6) })];
+      const choices = new Map<string, DecidedRow>([[rows[0]!.rowKey, { choice: 'INCOME', link: null, customerId, updatedAt: T(5) }], [rows[1]!.rowKey, { choice: 'LINK', link: { kind: 'payment', id: 'p1' }, updatedAt: T(7) }]]);
+      const out = suggest(reading(rows), context({ recorded: two }), choices);
+      expect(out.outdated).toEqual([rows[0]!.rowKey]);
+      expect(out.transactions[0]).toMatchObject({ suggestion: { choice: 'SKIP', reason: 'choose' }, matches: [{ id: 'p2' }] });
+    }
+  });
+  it('a payment of a client nobody named leaves the income as chosen; of the one the bank names, it asks (MUT-2763)', () => {
+    const at = (description: string) => {
+      const r = tx(description, '50000');
+      return suggest(reading([r]), context({ recorded: [paid('p1', { ...olive, createdAt: T(6) })] }), decided(r.rowKey, { choice: 'INCOME', customerId: 'c-cedar' }));
+    };
+    expect(at('Transfer in').outdated).toEqual([]);
+    expect(at('OLIVE HOUSE transfer').outdated).toHaveLength(1);
+    expect(at('OLIVE HOUSE transfer').transactions[0]!.suggestion).toEqual({ choice: 'SKIP', reason: 'choose' });
+  });
 });
 
 describe('a row whose sign was not read', () => {

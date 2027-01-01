@@ -64,6 +64,7 @@ export const PartnerEventPageSchema = z.object({ items: z.array(PartnerEventSche
 
 /** The provisioning body (MUT-1881) with the business identity a new profile starts with (MUT-1970). */
 export const ProvisionPartnerProfileRequestSchema = ProvisionPartnerProfileBaseSchema.extend({
+  organizationId: z.string().uuid().toLowerCase().optional().openapi({ description: 'BAR-131: the organization’s id in the Team service, when the business started in an app other than MTB3A. Its MTB3A record gets this id and the Team service’s name (`displayName` only when it has none). The person must be its owner. When MTB3A has the record already, it is connected to the tenant instead. Not with `profileId`. Since 1.693.0-bar131.' }),
   businessIdentity: BusinessIdentityInputSchema.optional().openapi({
     description: `The business details the owner entered in the app. Used only when this call creates the profile, through Business details’ validation (a refusal creates nothing); a tenant that already has a profile keeps its details (\`businessIdentityApplied\` false): read them instead.${SINCE} 422 FEATURE_OFF while it is off.`,
   }),

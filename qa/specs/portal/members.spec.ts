@@ -178,3 +178,41 @@ test('A Malafat business has one Team page, which says it is managed there', { t
     await expectNoHorizontalOverflow(page, 'Team managed in Malafat, Arabic, 375');
   });
 });
+
+// MUT-2781 (ADR-835): a former member is announced in the same drawer; only the role picked now is given.
+test('Inviting a former bookkeeper says what they had, and sends on the second press', { tag: '@portal.members.invite-again' }, async ({ page, step }) => {
+  const api = new MembersApi({ rows: [RANA, SAMI], former: { 'maya@ledger.co': { role: 'BOOKKEEPER', from: '2026-03-02T09:00:00.000Z', until: '2026-09-14T09:00:00.000Z' } } });
+  const drawer = page.getByRole('dialog', { name: 'Invite' });
+
+  await step('Invite the former bookkeeper as a submitter: the drawer says what they had, and nothing is sent', async () => {
+    await api.open(page, `/p/${FIRM}/firm`);
+    await page.getByRole('button', { name: 'Invite' }).click();
+    await drawer.getByLabel('Email').fill('maya@ledger.co');
+    await drawer.getByRole('button', { name: 'Send invitation' }).click();
+    const notice = drawer.getByTestId('earlier-access');
+    await expect(notice).toContainText('Here before as Bookkeeper: ');
+    await expect(notice).toContainText('This role sees only their own expenses, earlier ones included.');
+  });
+
+  await step('Pick Bookkeeper: the notice follows the role being given', async () => {
+    await drawer.getByRole('radio', { name: 'Bookkeeper' }).click();
+    await expect(drawer.getByTestId('earlier-access')).toContainText('This role sees the whole business, earlier records included.');
+  });
+
+  await step('Send again: the invitation goes with the new role only', async () => {
+    await drawer.getByRole('button', { name: 'Send invitation' }).click();
+    await expect(drawer.getByText(/Invitation sent to .*maya@ledger\.co/)).toBeVisible();
+    expect(api.calls('POST', '/v1/members/invitations').map((c) => c.body)).toMatchObject([{ earlierAccess: 'ASK' }, { role: 'BOOKKEEPER', earlierAccess: 'NEW_ONLY' }]);
+  });
+
+  await step('In Arabic at 375 px the notice reads right to left', async () => {
+    await page.setViewportSize(PHONE);
+    await api.open(page, `/p/${FIRM}/firm`, 'ar');
+    await page.getByRole('button', { name: 'دعوة' }).click();
+    const arabic = page.getByRole('dialog');
+    await arabic.getByRole('textbox').fill('maya@ledger.co');
+    await arabic.getByRole('button', { name: 'إرسال الدعوة' }).click();
+    await expect(arabic.getByTestId('earlier-access')).toContainText('انضمام سابق بدور');
+    await expectNoHorizontalOverflow(page, 'Former member notice, Arabic, 375');
+  });
+});

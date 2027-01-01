@@ -585,7 +585,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-801 | A client's owners read, hear of and sign an office's document requests in MTB3A (MUT-2687, epic MUT-1840; amends ADR-774 d1), 2026-12-27 | Accepted (layout A, Basel, 2026-12-27). Server part built. Number re-checked at merge. | 2026-12-27 |
 | ADR-802 | An office's saved document lists, and one ask sent to many clients (MUT-2689, epic MUT-1840; extends ADR-774, ADR-742), 2026-12-27 | Accepted. Server part built; no screen calls it until MUT-2402. Number re-checked at merge. | 2026-12-27 |
 | ADR-803 | An accountant asks a client to sign one PDF through Makhzan (MUT-2688, epic MUT-1840; extends ADR-774, ADR-801), 2026-12-27 | Accepted. Server part built; `docs.signatures` is off for every office until MAKH-9 (the lawyer's answer) and MAKH-57. Number re-checked at merge. | 2026-12-27 |
-| ADR-804 | The outside security test waits for 10 active paying clients in a month (MUT-710, MUT-2468; ends the 2027-01-11 window), 2026-12-27 | Accepted (Basel, 2026-12-27). | 2026-12-27 |
+| ADR-804 | The outside security test waits for 10 active paying clients in a month (MUT-710, MUT-2468; ends the 2027-01-11 window), 2026-12-27 | Accepted (Basel, 2026-12-27). Number re-checked at merge. | 2026-12-27 |
 | ADR-806 | One business setup, edited on Barmajiyat's page through MTB3A (MUT-2505, MUT-2506, epic MUT-2503; extends ADR-518, ADR-557), 2026-12-28 | Accepted. Contract declared; dark behind `BUSINESS_SETUP`. Number re-checked at merge. | 2026-12-28 |
 | ADR-807 | One paid plan, sold per business; closed plans stay readable (MUT-2630), 2026-12-29 | Accepted (Basel, 2026-12-29). | 2026-12-29 |
 | ADR-808 | Only Israeli businesses move to Tel Aviv; everyone else stays in europe-west1 (MUT-2739; amends ADR-433 option A), 2026-12-29 | Accepted (Basel, 2026-12-29). Nothing is built or applied. | 2026-12-29 |
@@ -600,10 +600,21 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-818 | A side-by-side comparison is saved by one store transaction (MUT-2819), 2026-12-31 |  | 2026-12-31 |
 | ADR-819 | the books month is computed from the lists that already exist (MUT-2817, 2026-12-31) |  | 2026-12-31 |
 | ADR-821 | The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31 | Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31). | 2026-12-31 |
-| ADR-822 | Business papers are copied to Makhzan by a job; MTB3A keeps the original (MUT-2496; extends ADR-656 d2), 2026-12-31 | Built, not released; off for every business. | 2026-12-31 |
-| ADR-821 | The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31 | Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31). | 2026-12-31 |
+| ADR-822 | Business papers are copied to Makhzan by a job; MTB3A keeps the original (MUT-2496; extends ADR-656 d2), 2026-12-31 |  | 2026-12-31 |
 | ADR-823 | What happens to a document after it is issued is a jurisdiction rule: a late allocation number and which copy goes out (MUT-2799, MUT-2800; amends ADR-261), 2026-12-31 | Built, not released. | 2026-12-31 |
+| ADR-824 | a document's numbers speak before the amount and the date (MUT-2764), 2026-12-31 |  | 2026-12-31 |
+| ADR-825 | the vendor behind a bank card name, and whose history picks the profile (MUT-2768), 2027-01-01 |  | 2027-01-01 |
 | ADR-826 | The client's side of a document request on the website (MUT-2690; extends ADR-817), 2026-12-31 |  | 2026-12-31 |
+| ADR-827 | a statement row short of what is owed is paid when the question is answered, not at Confirm (MUT-2763; extends ADR-705), 2027-01-01 |  | 2027-01-01 |
+| ADR-828 | Unapplied money beside an owed tax invoice belongs to that invoice until a person says otherwise (MUT-2828, MUT-2829; amends ADR-270), 2027-01-01 | Active. | 2027-01-01 |
+| ADR-829 | What a document counted as output VAT stays in its month; a later change counts on its own day (MUT-2836; amends ADR-642, MUT-2076), 2027-01-01 | Active. Basel chose it on 2027-01-01 from three options; he can have an accountant confirm it before the release. | 2027-01-01 |
+| ADR-830 | The unused rest of a receipt takes a tax invoice with an entry of its own, which that money pays (MUT-2835; amends ADR-642), 2027-01-01 | Active. | 2027-01-01 |
+| ADR-831 | A credit takes off only VAT that was counted, and a tax document with no Owed of its own counts by itself (MUT-2837; amends ADR-829, MUT-1278, MUT-2167), 2027-01-01 | Active. | 2027-01-01 |
+| ADR-832 | A business that started in another app gets its MTB3A record under the organization's id, on its owner's first visit (BAR-131; amends ADR-543 d1, ADR-711 d1 and ADR-755; extends ADR-799), 2027-01-01 | Accepted for the first visit (Basel, 2026-12-27, for Makhzan: a business is added when its owner first opens the app). Point 6 waits for Basel. | 2027-01-01 |
+| ADR-833 | MTB3A is the money engine behind every Barmajiyat app, and an app can be replaced without touching its money code (MUT-2499; builds on ADR-514, ADR-543 and ADR-604; amends ADR-611 d4), 2027-01-01 | Accepted (Basel, 2026-12-24 and 2026-12-31). The source of truth for how the apps relate is https://barmajiyat.atlassian.net/wiki/spaces/PM/pages/48431106. | 2027-01-01 |
+| ADR-834 | A charge with a receipt or an invoice is locked when its agreement is corrected (MUT-2845; amends MUT-444's rule that every billed line is replaced), 2027-01-01 | Accepted (Basel, 2027-01-01). | 2027-01-01 |
+| ADR-835 | someone invited again gets the new role only, and the inviter is told first (MUT-2781), 2027-01-01 |  | 2027-01-01 |
+| ADR-836 | a fresh Barmajiyat sign-in confirms the open session in place of MTB3A's password (MUT-2586), 2027-01-01 |  | 2027-01-01 |
 <!-- index:end -->
 
 ---
@@ -11682,6 +11693,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 2. v1 extracts storage with versions and sharing, document requests, and signature requests. Drafting and templates stay in Malafat.
 3. Recipients use a link plus a one-time code, no account (a Barmajiyat account is optional).
 4. MTB3A money documents (receipts, issued documents, payslips) stay in MTB3A. Uploads made against an accountant's request are filed into the books.
+   > **Amended 2027-01-01 by ADR-833:** now MTB3A keeps the original and Makhzan gets a copy; later Makhzan may hold the only original, under the conditions on the suite page.
 5. Signatures: an electronic signature with an audit trail and a platform PAdES seal; certified-CA signing later.
 6. Sold as add-ons (`docs.requests`, `docs.signatures`) through suite billing (MUT-1748).
 
@@ -14004,6 +14016,33 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** The apps send the token before this API ships (today's API ignores it); after that a call without a person can't make a business. A business made first in Mthool uses the free plan's one place.
 
+## ADR-834: A charge with a receipt or an invoice is locked when its agreement is corrected (MUT-2845; amends MUT-444's rule that every billed line is replaced), 2027-01-01
+
+**Status:** Accepted (Basel, 2027-01-01).
+
+**Decision (Basel, 2027-01-01: "yes lock charges that already have a receipt or invoice"; transaction invoices and attached outside invoices: "Yes, lock them too").**
+1. A correction keeps a billed line whose charge has a document: same charge, payments, credits and id. Only its position may change.
+2. A document is a receipt, a tax invoice, a combined document, a transaction invoice until it's cancelled, or an invoice issued elsewhere and attached. It counts on the charge itself and on any payment that ever paid it, a returned cheque included.
+3. Changing such a line's label, amount, VAT, terms or due date is 422 `DOCUMENTED_INSTALLMENT_CHANGED`. Changing only the agreement's payment terms is allowed and leaves that line's due date. What it owes changes with a credit note; cancelling a transaction invoice, or removing an attached one, frees the line.
+4. The write checks again, so a document issued after the preview makes the correction stale.
+
+**Why:** the VAT faults found in MUT-2845 all came from replacing a charge that already had a document. Making the VAT report follow each replacement needed a rule per case; keeping the charge needs none.
+
+## ADR-833: MTB3A is the money engine behind every Barmajiyat app, and an app can be replaced without touching its money code (MUT-2499; builds on ADR-514, ADR-543 and ADR-604; amends ADR-611 d4), 2027-01-01
+
+**Status:** Accepted (Basel, 2026-12-24 and 2026-12-31). The source of truth for how the apps relate is https://barmajiyat.atlassian.net/wiki/spaces/PM/pages/48431106.
+
+**Context.** The rule was on Confluence and on the epics, not in the repos, and some decision files said otherwise. Agents build from these files.
+
+**Decision.**
+1. **Money lives here only:** tax, document types, numbering, issuing, amounts owed and the ledger. Another app says what happened, and MTB3A decides what it means. No other app picks an account or a VAT rate, or keeps a ledger.
+2. **Each app's own screens are enough.** Nobody has to open MTB3A to get another app's full benefit. A step MTB3A needs must be possible inside that app. MTB3A stays in the background of every business that uses Mthool or Malafat (ADR-543 stands). Only Makhzan can be used without a record here, because it involves no money.
+3. **A record is not a subscription.** For Malafat, money is a paid add-on (MAL-1946). Without it there is no money anywhere in Malafat, and clients, matters, documents, tasks and time work in full. The firm's record here then holds its business details only.
+4. **Money documents, in two steps.** Now: MTB3A keeps the original and Makhzan gets a copy. Later: Makhzan may hold the only original, once the conditions on the suite page are met. This amends ADR-611 d4, which kept them in MTB3A for good.
+5. **The test:** an app can be replaced, or a new one added, without changing MTB3A's money code. A rule that needs to know which app is calling belongs in that app or in its connection, not in the money code.
+
+**Consequences.** Sign-in is Barmajiyat Identity (ADR-541), never MTB3A. Some code doesn't pass the test yet: `memberSyncAt` marks a firm as Malafat's in issuing and money rules, until MUT-1893 replaces it.
+
 ## ADR-800: With Barmajiyat-only signup on, a new person is made on a Barmajiyat proof; accounts that sign in are untouched (MUT-2598, MUT-2599, MUT-2600, 2026-12-26)
 
 **Status:** Accepted. The switch is off until Basel turns it on.
@@ -14368,3 +14407,116 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 - **Already elsewhere, uploaded statements:** linked there by default only for the same vendor and in one other profile; found in two, nothing is chosen.
 - `vendorFilingsBy` stays for the inbox's matching (`unassigned/`).
 
+## ADR-836: a fresh Barmajiyat sign-in confirms the open session in place of MTB3A's password (MUT-2586), 2027-01-01
+
+**Context.** An account started from Barmajiyat holds a random password nobody knows. Closing it always asked for that password, and each wrong try counted toward the lockout.
+
+**Decision.**
+1. `sessions.confirmedAt` is its own stamp, set only by `POST /v1/sessions/current/confirm` with a token of the Barmajiyat account connected to the person, signed in at most 10 minutes ago. It counts for 10 minutes, on that session only, and only while that same connection stands.
+2. It is not `stepUpAt` (an operator's passkey, ADR-212), not `twoFactorAt` (issuing, ADR-274) and not `credentialsVerifiedAt` (what a password change revokes by). Operators are refused, a password change clears it, and it cannot mark a session already ended.
+3. Routes take it only when no password was sent. A password that is sent is checked as before, lockout included.
+4. A refused token is a 4xx about the body, never 401: the open session stays.
+
+**Consequences.** One additive nullable column. Setting a first password does not take this stamp: it keeps its own rule, a sign-in at most 10 minutes old. Website and phone both have the button.
+## ADR-835: someone invited again gets the new role only, and the inviter is told first (MUT-2781), 2027-01-01
+
+**Context.** A person removed from a business can be invited again as staff, co-owner or accountant. Earlier records are not hidden from people who work in the whole business. Basel, 2027-01-01: the old role never comes back by itself; the inviter is told; nothing else returns unless they say so; an accountant's own notes, client number and assigned staff member (`AccountantClientRecord`) belong to the office, stay, and are never mentioned to the business.
+
+**Decision.**
+1. The three invite routes take `earlierAccess` (ASK, KEEP, NEW_ONLY), as the Team service does (0.30.0). ASK on a former member or accountant answers 409 CONFLICT, `details.reason` EARLIER_ACCESS with `role`, `from`, `until`, and sends nothing. Left out means NEW_ONLY, so older apps are never stopped. KEEP is accepted and keeps nothing: MTB3A has no narrower scope a person could get back.
+2. It is asked only after the inviter is authorized and reads this business's own records (removal audit rows, ended grants), so it says nothing about whether an address has an account.
+3. The choice is recorded on the invite's audit row (`earlierAccess`, `earlierRole`, dates, `kept: []`); who and when are the row's own.
+4. Removal (an accountant's and a Malafat seat's too) ends the person's open invitations to this business, whatever their kind, and, when someone else removes them, deletes the addresses they sent this business's receipts from (Basel, 2027-01-01); receipts and expenses recorded stay. Addresses still here (removed before this, left by themselves, removed in the team, an accountant whose access ended) are kept. Whoever is given access without having any starts as anyone new would: `startAccess` runs in that same transaction, on every path (the three invitations, an accountant's request, a Malafat seat, an operator), pauses them (`REMOVED`) and clears a default profile still naming the business. Only the person switches one on: by choosing its profile, or by adding the address again. Their sign-in address follows the rule for any new member. No bulk clean-up.
+5. On a Barmajiyat team, a membership the team ended is ended in MTB3A when the person is invited again; a membership older than the team's `rejoined.at` opens nothing. A Team service without `rejoined` changes nothing here.
+
+**Consequences.** No migration. An accountant is recognised under another address once they have accepted; staff and co-owners who changed their email are not.
+## ADR-827: a statement row short of what is owed is paid when the question is answered, not at Confirm (MUT-2763; extends ADR-705), 2027-01-01
+
+- **One way to settle.** The answer calls the settle every other screen uses, then links the row to that payment. Confirm only marks the link, so nothing is written twice and no second settle path lives in the statement's transaction. The cost: Undo of the statement leaves the payment, which is the person's own and can be reversed like any other.
+- **If the link is not saved** after the payment, the row offers the link again and Confirm waits, so the row is never written as a second income.
+- **When it asks:** the row's client has an open amount above the row's. None when one equals the row; with several above, only the one short by 5% or 10%. An amount a tax invoice posted is left out: its receipt records the payment (ADR-280).
+- **Neither answer is preselected** anywhere: one counts tax, the other leaves money owed.
+## ADR-828: Unapplied money beside an owed tax invoice belongs to that invoice until a person says otherwise (MUT-2828, MUT-2829; amends ADR-270), 2027-01-01
+
+- **Status**: Active.
+
+**Context**: ADR-270 looked for an owed tax invoice only for a client on "tax invoice first", and only one that covers the whole payment; anything else was offered an invoice-receipt, a second tax document for a sale already invoiced. A linked receipt (money an app recorded) named the invoice without paying it.
+
+**Decision**:
+1. Whatever the client's preference, a payment that paid nothing yet is due a receipt on an owed tax invoice of the same client and currency: the one that owes exactly that, else the oldest that covers it. Payments are placed in date order, each counting what those before it take.
+2. Money no owed invoice covers stays its own sale, as before. Only a person can say it is partly invoiced.
+3. A linked receipt pays the document it names when its payment paid nothing yet, the currency is the same and the document owes that much. Otherwise it is only linked, as before, and never refused for it.
+4. Whether money is the same money is asked, never decided or refused: `GET /v1/issuing/recorded-money` says what to ask, and a caller that does not ask issues as before. An advance stays possible.
+5. "Same payment" issues the receipt from the payment when it has none. For another amount, the form opens from the payment first and nothing is issued until Issue is pressed again. When it has one, its money is put on the invoice (`putPaymentOnInvoice`) and nothing is issued. That can be undone while the allocation stands whole (`onInvoiceMark`). A payment with a tax document of its own is never offered.
+6. Undo leaves the payment as if it was never put there: the released row is marked (`undoneMark`) and the general ledger's "ever settled an Owed" leaves it out, so a receipt on its own is income again and a tax invoice for it still posts its VAT. A repeated Undo answers the same.
+7. A receipt dated in a month before the invoice's is the tax event for what it covers (MUT-2076), so putting it on the invoice, or taking it off, is refused (PERIOD_CLOSED) when either month is closed. Otherwise money in a closed month stays free to settle.
+
+**Replaces**: ADR-270's rule that only a client on "tax invoice first" gets the receipt, and "linked allocates nothing" for a payment that paid nothing yet.
+
+**A lost answer (2027-01-01).** A request to issue, or to put a payment on an invoice, whose answer never came is asked about by its key before the form sends anything else (`GET /v1/issuing/requests/{key}`). The browser keeps the key and time only, and for a put the two ids, per person. A request with no answer is taken over after 5 minutes; the longest living one is about 160 s.
+
+## ADR-831: A credit takes off only VAT that was counted, and a tax document with no Owed of its own counts by itself (MUT-2837; amends ADR-829, MUT-1278, MUT-2167), 2027-01-01
+
+- **Status**: Active.
+
+**Context**: A credit took its whole VAT off once anything of the Owed had been counted. A receipt's own tax invoice, and a tax invoice/receipt with no Owed, were read through whatever Owed their money was put on, even long after they were issued, so that Owed's amount replaced theirs.
+
+**Decision**:
+1. Credits are events of the Owed's walk (ADR-829). What counts is never more than the credits leave, with the VAT they leave: under a tax invoice a credit takes its own VAT off (none when it has none), otherwise only what receipts cover beyond what is left. This replaces the last sentence of ADR-829 point 4.
+2. A tax invoice or tax invoice/receipt with no Owed of its own or shared counts by itself, on its date, less what its money had already put on an Owed when it was issued. That part counts through the Owed, unless the Owed was recorded without VAT: then the document counts that too (MUT-2841). After a terms correction it is the corrected charge that decides, by its VAT and its amount, so the document's figure for the month stays whatever is corrected.
+3. Money put on an Owed after its tax document counted it adds nothing there, however often a credit note frees it. Only what was already on an Owed when that document was issued counts through an Owed again once freed.
+4. A returned tax invoice/receipt's VAT stands until a credit note. What replaces the money adds nothing while it is there, and takes nothing off if it is returned too.
+5. Two tax invoices that both stand for one payment both count (a receipt's own, then one on the charge its money was put on): one of them has to be credited.
+
+**Open, for the accountant**: on which day VAT counts on money received before it was for any Owed. Today it goes to the receipt's date once it is put on one (three skipped tests in `output-vat-later-changes.test.ts`).
+
+**Rejected**: refusing to put such money on an Owed (the money is still the client's to use, only its VAT has been counted).
+
+## ADR-830: The unused rest of a receipt takes a tax invoice with an entry of its own, which that money pays (MUT-2835; amends ADR-642), 2027-01-01
+
+- **Status**: Active.
+
+**Context**: A tax invoice for a receipt (ADR-642) was for the whole receipt and posted nothing. Once part of the receipt's money was on an invoice ("Same payment", ADR-828), nothing asked for a tax invoice for the rest, and its VAT could be missed.
+
+**Decision**:
+1. A receipt used in part is offered a tax invoice for exactly what is free: paid, less what is on an entry or given back.
+2. That invoice posts an Owed, and in the same transaction the free money pays it, so each part of the receipt counts through its own Owed. So does the invoice for all of a receipt whose money was on an entry before and a credit note freed: the ledger holds that money as the client's. A receipt whose money was never on an entry, or only until an Undo, keeps ADR-642's invoice, which posts nothing.
+3. Its VAT counts once, on the invoice's date, as a whole receipt's does. So the receipt's own month may be closed.
+4. A credit note on it works as on any tax invoice. Money it frees is a rest again.
+5. Not covered: a receipt that names an invoice. Its free money is offered no tax invoice.
+
+**Rejected**: an invoice that posts nothing for a part too (the VAT, the ledger and the credit note would each need to know which part of a payment a document stands for); refusing to use a receipt in part (one receipt may cover two invoices).
+
+## ADR-829: What a document counted as output VAT stays in its month; a later change counts on its own day (MUT-2836; amends ADR-642, MUT-2076), 2027-01-01
+
+- **Status**: Active. Basel chose it on 2027-01-01 from three options; he can have an accountant confirm it before the release.
+
+**Context**: Output VAT is worked out on every read (`outputVatRowsOf`) and followed the live allocations only. A returned cheque or a credit note that released the money therefore rewrote the month of the receipt, whether or not it was closed.
+
+**Decision**:
+1. The VAT events of an Owed are walked in date order, each adding the difference it makes: the whole Owed while a tax invoice stands, otherwise what receipts cover.
+2. A returned cheque takes its receipt's VAT off on the day of the return (`cheque.stateOn`, the day the closed-month check uses). With a tax invoice standing, nothing comes off: the VAT is owed on the invoice. The same for a tax invoice/receipt: its VAT stands until a credit note.
+3. A credit note takes VAT off on its own date and nowhere else: the money it released stays counted on the receipt's date. Put on another Owed later, that money counts there from that day, as a receipt's (a tax invoice/receipt's own VAT came off with the note), so the closed-month check of ADR-828 doesn't ask about the receipt's month.
+4. Undo of "Same payment" is a correction: it counts as never done, and its own closed-month check refuses it when VAT would move (ADR-828). A terms correction moves the money to the corrected charge with the day it was first put there. A later return takes off only what the correction's credit left.
+5. The rule never looks at whether a month is closed, so closing or reopening one changes no figure.
+6. The general ledger posts an entry that stands again after its month was closed as today's adjustment.
+
+**Rejected**: applying it only once a month is closed (figures would depend on when someone pressed Close); refusing the return or the credit note until the month is reopened (the bank has already returned the cheque, and ADR-564 checks the event's own date).
+## ADR-832: A business that started in another app gets its MTB3A record under the organization's id, on its owner's first visit (BAR-131; amends ADR-543 d1, ADR-711 d1 and ADR-755; extends ADR-799), 2027-01-01
+
+**Status:** Accepted for the first visit (Basel, 2026-12-27, for Makhzan: a business is added when its owner first opens the app). Point 6 waits for Basel.
+
+**Context.** Since Team contract 0.7.0 an organization can exist before MTB3A knows it. The apps share one id for a business, which until now MTB3A always gave.
+
+**Decision**
+
+1. **The shared id is the organization's id.** It equals the MTB3A record's id whenever there is a record (amends ADR-543 d1, ADR-711 d1). Makhzan knows a business by the organization's id (amends ADR-755).
+2. **The record is made on the owner's first visit** (`/v1/me`, before the list is read), for every business the Team service says they own, is TEAM, and has MTB3A connected. No extra sign-in: the connection was made with the owner's fresh token. An app that only connects MTB3A never calls it. At most 3 seconds, and no write starts after that; a failure never stops the visit, and one from 15 seconds on tries again. A business with no name in the Team service waits for one.
+3. **The partner call can name the organization** (`organizationId`). MTB3A's own refusals come first, then it connects itself with the owner's own fresh token (the Team service refuses an unknown business, another person or an old sign-in), then it writes: a refusal known by then makes no account and leaves no connection behind. Only a race (another call for the tenant, or the owner's first visit at the same moment) can leave the connection, and the next visit then makes the record. A record already there is connected like a picked business. Malafat can't name one: the operator connects it, as for a pick.
+4. **The Team service decides who the owner is**, by Barmajiyat uid, asked again for each business. Nothing is matched by name or email, and an id that has a record is never touched.
+5. **Never made:** a business whose home app is MTB3A (it was here and was erased), and one under whose id an erased business left something: documents, details and the retention log kept by law, or files and papers still to be erased (the clean-up goes by id, so it would take the new record's too). Once that is gone, the id can be used again; a purge run that still holds the id empties nothing once a record has it.
+6. Businesses started in MTB3A, Mthool or Malafat keep getting their id from MTB3A (today's behaviour; waits for Basel).
+7. **The team is recorded TEAM with no rows of MTB3A's**, in the same transaction, so nothing is seeded or mirrored over it. The name starts as the Team service's; from then on MTB3A is the only app that renames (contract 0.7.0), so the reconciler keeps sending it.
+8. Currency and time zone are the owner's own in MTB3A; the free plan's open business stays as in ADR-799 d4.
+
+**Consequences.** `/v1/me` may write, once per business. The switch is TEAM_PROFILE_LIST, for the visit and the partner call alike.

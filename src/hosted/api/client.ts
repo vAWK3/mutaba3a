@@ -558,6 +558,8 @@ export type IncomeCaptureResponse = Schemas['IncomeCaptureResponse'];
 export type NextStep = Schemas['NextStep'];
 export type PaymentMethod = Schemas['PaymentMethod'];
 export type SettleReceivableRequest = Schemas['SettleReceivableRequest'];
+/** The generated type loses the `null` of a nullable reference; null removes what was withheld. */
+export type SetPaymentWithholdingRequest = Omit<Schemas['SetPaymentWithholdingRequest'], 'withholding'> & { withholding: Schemas['WithholdingInput'] | null };
 export type ReversePaymentRequest = Schemas['ReversePaymentRequest'];
 export type CreditRequest = Schemas['CreditRequest'];
 export type CreditResponse = Schemas['CreditResponse'];
@@ -571,6 +573,9 @@ export type SettleAndIssueRequest = Schemas['SettleAndIssueRequest'];
 export type LookalikePayment = Schemas['LookalikePayment'];
 export type LookalikePayments = Schemas['LookalikePayments'];
 export type LookalikesQuery = Query<'/v1/payments/lookalikes'>;
+/** MUT-2829: what to ask before a receipt or an invoice-receipt is issued. */
+export type RecordedMoney = Schemas['RecordedMoney'];
+export type RecordedMoneyQuery = Query<'/v1/issuing/recorded-money'>;
 export type SettleBatchRequest = Schemas['SettleBatchRequest'];
 export type SettleBatchResponse = Schemas['SettleBatchResponse'];
 /** MUT-1015 (ADR-373): apply money logged as Received to Owed entries (an allocation of that payment). */
@@ -1193,6 +1198,8 @@ export const api = {
   identityLinkCode: (idToken: string, email: string) => request<{ sent: true; resendAfterSeconds: number }>('POST', '/v1/auth/identity/link/code', { body: { idToken, email, client: 'web' } }),
   /** The Barmajiyat door: links the account whose session is open. 403 RECENT_SIGN_IN_REQUIRED (PASSWORD_NEEDED) asks for its password. */
   barmajiyatLink: (body: Schemas['BarmajiyatLinkRequest']) => request<Me>('POST', '/v1/me/barmajiyat-link', { body }),
+  /** MUT-2586: the token of the Barmajiyat page's `mode=confirm`; for 10 minutes this session needs no password to close the account. */
+  confirmBarmajiyat: (idToken: string) => request<Schemas['BarmajiyatConfirmed']>('POST', '/v1/sessions/current/confirm', { body: { idToken } }),
   identitySignup: (body: Omit<Schemas['IdentitySignupRequest'], 'client'>) => request<IdentityState>('POST', '/v1/auth/identity/signup', { body: { ...body, client: 'web' } }),
   malafatExchange: (result: string) => request<MalafatSignInState>('POST', '/v1/auth/malafat/exchange', { body: { result } }),
   /** MUT-596: prove the MTB3A account that has the email, with its password or a passkey assertion. */
@@ -1544,6 +1551,17 @@ export const api = {
   /** Irreversible: the document takes the next number. A retry with the same key returns the same document. */
   issueDocument: (profileId: string, body: IssueDocumentRequest, idempotencyKey: string) =>
     request<IssuedDocument>('POST', '/v1/issued-documents', { profileId, body, idempotencyKey }),
+  /** MUT-2829: the client's recorded payments a receipt may be for, and the owed tax invoices it may pay. */
+  recordedMoney: (profileId: string, query: RecordedMoneyQuery, signal?: AbortSignal) =>
+    request<RecordedMoney>('GET', '/v1/issuing/recorded-money', { profileId, query, signal }),
+  /** MUT-2829: what became of an issue whose answer was lost, by the key it was sent with. */
+  issueRequest: (profileId: string, key: string) => request<Schemas['IssueRequestOutcome']>('GET', `/v1/issuing/requests/${encodeURIComponent(key)}`, { profileId }),
+  /** MUT-2829: "Same payment" for one that has its receipt: its money pays the invoice; nothing is issued. */
+  putPaymentOnInvoice: (profileId: string, documentId: string, body: Schemas['PutPaymentOnInvoice'], idempotencyKey: string) =>
+    request<IssuedDocument>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/recorded-payment`, { profileId, body, idempotencyKey }),
+  /** MUT-2829: its Undo. Sent again it answers the same. */
+  takePaymentOffInvoice: (profileId: string, documentId: string, paymentId: string) =>
+    request<IssuedDocument>('DELETE', `/v1/issued-documents/${encodeURIComponent(documentId)}/recorded-payment/${encodeURIComponent(paymentId)}`, { profileId }),
   /** MUT-660: what each income entry is due, grouped by client (or the entries marked not for invoice). */
   documentsDue: (profileId: string, query: { view: 'to-issue' | 'not-for-invoice'; olderThanMonths: number }, signal?: AbortSignal) =>
     request<DocumentsDue>('GET', '/v1/documents-due', { profileId, query, signal }),
@@ -2133,6 +2151,9 @@ export const api = {
   // MUT-453: correcting money a person recorded. Both carry the attempt's Idempotency-Key.
   reversePayment: (profileId: string, paymentId: string, body: ReversePaymentRequest, idempotencyKey: string) =>
     request<Payment>('POST', `/v1/payments/${encodeURIComponent(paymentId)}/reverse`, { profileId, body, idempotencyKey }),
+  /** MUT-2763: what was withheld at source, on a payment already recorded; at the version the drawer loaded. */
+  setPaymentWithholding: (profileId: string, paymentId: string, body: SetPaymentWithholdingRequest, version: string, idempotencyKey: string) =>
+    request<Schemas['CorrectPaymentResponse']>('PUT', `/v1/payments/${encodeURIComponent(paymentId)}/withholding`, { profileId, body, ifMatchVersion: version, idempotencyKey }),
   /** MUT-1662: the unpaid rest of an Owed will not be paid; the date and reason are optional. */
   writeOffReceivable: (profileId: string, receivableId: string, body: Schemas['WriteOffRequest'], idempotencyKey: string) =>
     request<WriteOffResponse>('POST', `/v1/receivables/${encodeURIComponent(receivableId)}/write-off`, { profileId, body, idempotencyKey }),
@@ -2201,8 +2222,8 @@ export const api = {
     request<RemoveProfileOwnerResponse>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/owners/${encodeURIComponent(userId)}`, { idempotencyKey }),
   // MUT-1099 (MUT-1098, ADR-387): the main owner invites a partner, and cancels a pending invite or dismisses a declined
   // or ended one (the same DELETE). Session routes, attempt-scoped keys; 404 while OWNER_INVITES is off.
-  inviteOwner: (profileId: string, email: string, idempotencyKey: string) =>
-    request<OwnerInvite>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/owner-invites`, { body: { email }, idempotencyKey }),
+  inviteOwner: (profileId: string, email: string, idempotencyKey: string, earlierAccess?: Schemas['EarlierAccessChoice']) =>
+    request<OwnerInvite>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/owner-invites`, { body: { email, earlierAccess }, idempotencyKey }),
   endOwnerInvite: (profileId: string, inviteId: string, idempotencyKey: string) =>
     request<Schemas['EndOwnerInviteResult']>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/owner-invites/${encodeURIComponent(inviteId)}`, { idempotencyKey }),
   // MUT-834 (Q2 = B): the main owner asks a co-owner to take over, or cancels; the co-owner answers in the app.
