@@ -14382,11 +14382,11 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 **Context**: A credit took its whole VAT off once anything of the Owed had been counted. A receipt's own tax invoice, and a tax invoice/receipt with no Owed, were read through whatever Owed their money was put on, even long after they were issued, so that Owed's amount replaced theirs.
 
 **Decision**:
-1. Credits are events of the Owed's walk (ADR-829). What counts is never more than the credits leave: under a tax invoice a credit takes its own VAT off, otherwise only what receipts cover beyond what is left. This replaces the last sentence of ADR-829 point 4.
-2. A credit note on a tax invoice/receipt that only paid a part takes that document's money out of the count.
-3. A tax invoice or tax invoice/receipt with no Owed of its own or shared counts by itself, on its date, less what its money had already put on an Owed when it was issued. That part counts through the Owed.
-4. Money put on an Owed after its tax document counted it adds nothing there, unless a credit note has freed it since.
-5. A returned tax invoice/receipt's VAT stands until a credit note or until the debt is paid again, whatever other receipts are on the Owed.
+1. Credits are events of the Owed's walk (ADR-829). What counts is never more than the credits leave, with the VAT they leave: under a tax invoice a credit takes its own VAT off (none when it has none), otherwise only what receipts cover beyond what is left. This replaces the last sentence of ADR-829 point 4.
+2. A tax invoice or tax invoice/receipt with no Owed of its own or shared counts by itself, on its date, less what its money had already put on an Owed when it was issued. That part counts through the Owed.
+3. Money put on an Owed after its tax document counted it adds nothing there, however often a credit note frees it. Only what was already on an Owed when that document was issued counts through an Owed again once freed.
+4. A returned tax invoice/receipt's VAT stands until a credit note. What replaces the money adds nothing while it is there, and takes nothing off if it is returned too.
+5. Two tax invoices that both stand for one payment both count (a receipt's own, then one on the charge its money was put on): one of them has to be credited.
 
 **Open, for the accountant**: on which day VAT counts on money received before it was for any Owed. Today it goes to the receipt's date once it is put on one (three skipped tests in `output-vat-later-changes.test.ts`).
 

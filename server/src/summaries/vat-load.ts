@@ -6,7 +6,7 @@ import { amountBackingOfReceivable, type IncomeBackingFacts } from '../income/am
 import { listAll } from '../repositories/list-all.js';
 import type { BillCursor, ExpenseCursor, LedgerStore, PageCursor, ReceivableRecord } from '../repositories/ports.js';
 import { billsRequestShare, documentsReceipt } from '../issuing/receipt-invoice.js';
-import { countedByItself, outputVatRowOfCreditNote, outputVatRowOfDocument, outputVatRowsOf, paidMoneyOf, paidOwedBy, paymentIdsOf, type OutputFacts, type OwedCredit } from './output-vat.js';
+import { countsThroughOwed, countedByItself, outputVatRowOfCreditNote, outputVatRowOfDocument, outputVatRowsOf, paidMoneyOf, paidOwedBy, paymentIdsOf, type OutputFacts, type OwedCredit, type PaidMoney } from './output-vat.js';
 import { vatRowsOf, type VatRow, type VatSources } from './vat-summary.js';
 
 /**
@@ -68,7 +68,7 @@ export async function vatSourcesOf(store: LedgerStore, organizationId: string, f
   }
   outputRows.push(...receiptNotes.map(outputVatRowOfCreditNote));
   // A credit on an Owed a document stands behind is one of its events; any other comes off on its date.
-  const ownCredits = credits.filter((c) => !facts.has(c.receivable.id));
+  const ownCredits = credits.filter((c) => !facts.has(c.receivable.id) && c.credit.vatMinor > 0n);
 
   const all: VatSources = { receivables: ungoverned, credits: ownCredits, bills, expenses, taxInvoiceIds, outputRows };
   return { rows: vatRowsOf(all), sources: all };
@@ -125,10 +125,11 @@ async function outputFactsOf(store: LedgerStore, organizationId: string, owed: r
   const requestFacts = requests.length ? await store.issuing.paymentRequestFacts(organizationId, requests) : new Map();
   const dateOf = new Map(rows.map((d) => [d.id, d]));
   const unowned = await creditedInvoicesOf(store, organizationId, rows.filter((d) => d.docType === 'TAX_INVOICE' && d.receivableId === null).map((d) => d.id));
-  const notes = new Set(rows.flatMap((d) => (d.docType === 'CREDIT_NOTE' && d.creditId ? [d.creditId] : [])));
+  const usesOf = new Map<string, PaidMoney[]>();
+  for (const m of [...money.values()].flat()) usesOf.set(m.paymentId, [...(usesOf.get(m.paymentId) ?? []), m]);
   const creditsOf = new Map<string, OwedCredit[]>();
   for (const c of await store.receivables.creditsOn(organizationId, receivables.filter((r) => r.creditedMinor > 0n).map((r) => r.id))) {
-    creditsOf.set(c.receivableId, [...(creditsOf.get(c.receivableId) ?? []), { id: c.id, on: c.effectiveDate, minor: c.amountMinor, netMinor: c.netMinor, vatMinor: c.vatMinor, byNote: notes.has(c.id) }]);
+    creditsOf.set(c.receivableId, [...(creditsOf.get(c.receivableId) ?? []), { id: c.id, on: c.effectiveDate, minor: c.amountMinor, vatMinor: c.vatMinor }]);
   }
   const base: IncomeBackingFacts = {
     documents: rows.map((d) => ({ ...d, cancelled: requestFacts.get(d.id)?.status === 'CANCELLED' })),
@@ -151,9 +152,10 @@ async function outputFactsOf(store: LedgerStore, organizationId: string, owed: r
         const own = d.docType === 'TAX_INVOICE_RECEIPT' && countedByItself(row) ? row : d.docType === 'RECEIPT' ? rows.find((i) => documentsReceipt(i) && i.originalId === d.id && !unowned.get(i.id)?.credited) : undefined;
         const billsOwed = d.docType === 'TAX_INVOICE' || (d.docType === 'TAX_INVOICE_RECEIPT' && (row.receivableId === r.id || row.shareReceivableId === r.id || (r.origin === 'ISSUED_DOCUMENT' && r.originId === d.id)));
         const credited = unowned.get(d.id)?.credited;
+        const paymentIds = [...new Set([...(row.paymentId ? [row.paymentId] : []), ...row.paymentLineIds])];
         // MUT-2835 (ADR-830): a receipt's rest counts on the date of the tax invoice issued for it, as a whole receipt's does.
         const restInvoice = d.docType === 'RECEIPT' ? rows.find((i) => i.docType === 'TAX_INVOICE' && i.receivableId === r.id && i.originalId === d.id) : undefined;
-        return [{ docType: d.docType, documentDate: restInvoice && restInvoice.documentDate > row.documentDate ? restInvoice.documentDate : row.documentDate, issuedAt: row.issuedAt, ...(own ? { countsItselfFrom: own.issuedAt } : {}), paymentIds: [...(row.paymentId ? [row.paymentId] : []), ...row.paymentLineIds], billsOwed, ...(credited ? { credited: { invoiceId: d.id, ...credited } } : {}) }];
+        return [{ docType: d.docType, documentDate: restInvoice && restInvoice.documentDate > row.documentDate ? restInvoice.documentDate : row.documentDate, issuedAt: row.issuedAt, ...(own ? { counts: new Map(paymentIds.flatMap((id) => [...countsThroughOwed(usesOf.get(id) ?? [], own.issuedAt)])) } : {}), paymentIds, billsOwed, ...(credited ? { credited: { invoiceId: d.id, ...credited } } : {}) }];
       }),
       money: money.get(r.id) ?? [],
       credits: creditsOf.get(r.id) ?? [],

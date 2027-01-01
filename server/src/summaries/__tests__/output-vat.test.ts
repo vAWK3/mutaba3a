@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AllocationHistoryRow, ReceivableRecord } from '../../repositories/ports.js';
-import { countedByItself, outputVatRowOfDocument, outputVatRowsOf, paidMoneyOf, paidOwedBy, type OutputDocument, type OutputFacts, type PaidMoney, type UnbackedDocument } from '../output-vat.js';
+import { countedByItself, countsThroughOwed, outputVatRowOfDocument, outputVatRowsOf, paidMoneyOf, paidOwedBy, type OutputDocument, type OutputFacts, type PaidMoney, type UnbackedDocument } from '../output-vat.js';
 import { vatBlocks, vatRowsOf } from '../vat-summary.js';
 
 /** MUT-2076 (Basel 2026-12-15): output VAT counts from the tax invoice, or from the receipt when payment comes first; never from a transaction invoice. */
@@ -72,7 +72,7 @@ describe('outputVatRowsOf, later changes', () => {
   const events = (documents: OutputDocument[], ...paid: PaidMoney[]) => outputVatRowsOf(owed, { documents, money: paid })!.map((r) => [r.date, r.vatMinor]);
   const bounced = money({ bouncedOn: '2026-11-06' });
 
-  const credit = (on: string, minor: bigint, byNote = false) => ({ id: 'k1', on, minor, netMinor: (minor * 100n) / 118n, vatMinor: minor - (minor * 100n) / 118n, byNote });
+  const credit = (on: string, minor: bigint) => ({ id: 'k1', on, minor, vatMinor: minor - (minor * 100n) / 118n });
   const withCredit = (documents: OutputDocument[], paid: PaidMoney[], c: ReturnType<typeof credit>) => outputVatRowsOf(owed, { documents, money: paid, credits: [c] })!.map((r) => [r.kind, r.date, r.vatMinor]);
 
   it('MUT-2837: a credit takes off only VAT that was counted, and a returned cheque only what the credit left', () => {
@@ -91,24 +91,41 @@ describe('outputVatRowsOf, later changes', () => {
     expect(withCredit([doc({})], [], credit('2026-10-01', 29500n))).toEqual([['receivable', '2026-10-20', 13500n]]);
   });
 
-  it('a credit note on a tax invoice/receipt that only paid a part takes that part\'s VAT off, and a receipt\'s beside it stays', () => {
-    const paid = doc({ docType: 'TAX_INVOICE_RECEIPT', billsOwed: false, documentDate: '2026-10-12', paymentIds: ['p1'] });
-    expect(withCredit([paid], [money()], credit('2026-11-05', 59000n, true))).toEqual([['receivable', '2026-10-12', 9000n], ['credit', '2026-11-05', -9000n]]);
-    const both = [receipt('2026-10-10', 'p2'), paid];
-    for (const over of [{}, { bouncedOn: '2026-11-01' }]) expect(withCredit(both, [money({ paymentId: 'p2' }), money(over)], credit('2026-11-05', 59000n, true)).at(-1)).toEqual(['credit', '2026-11-05', -9000n]);
+  it('MUT-2837: a credit takes off its own VAT, and none when it has none', () => {
+    const c = { id: 'k1', on: '2026-11-05', minor: 50000n, vatMinor: 0n };
+    const mixed = { ...owed, netMinor: 150000n, grossMinor: 168000n };
+    const rows = (documents: OutputDocument[], minor: bigint, on = c.on) => outputVatRowsOf(mixed, { documents, money: [money({ minor })], credits: [{ ...c, on }] })!.map((r) => [r.kind, r.date, r.vatMinor]);
+    expect(rows([doc({})], 0n)).toEqual([['receivable', '2026-10-20', 18000n], ['credit', '2026-11-05', 0n]]);
+    expect(rows([receipt('2026-10-12')], 168000n)).toEqual([['receivable', '2026-10-12', 18000n], ['credit', '2026-11-05', 0n]]);
+    expect(rows([receipt('2026-10-12')], 118000n, '2026-10-01')).toEqual([['receivable', '2026-10-12', 18000n]]);
   });
 
   it('a returned cheque paid again by a receipt counts once', () => {
     const paid = doc({ docType: 'TAX_INVOICE_RECEIPT', billsOwed: false, documentDate: '2026-10-12', paymentIds: ['p1'] });
     expect(events([paid, receipt('2026-11-10', 'p2')], bounced, money({ paymentId: 'p2' }))).toEqual([['2026-10-12', 9000n]]);
+    // The second one returned too: the tax invoice/receipt's stands all the same, and a third one adds nothing.
+    const again = money({ paymentId: 'p2', bouncedOn: '2026-11-20' });
+    expect(events([paid, receipt('2026-11-10', 'p2')], bounced, again)).toEqual([['2026-10-12', 9000n]]);
+    expect(events([paid, { ...paid, documentDate: '2026-11-10', paymentIds: ['p2'] }, receipt('2026-12-01', 'p3')], bounced, again, money({ paymentId: 'p3' }))).toEqual([['2026-10-12', 9000n]]);
+    // A receipt beside it is its own money: it counts, and comes off when returned.
+    expect(events([paid, receipt('2026-10-15', 'p2')], bounced, again)).toEqual([['2026-10-12', 9000n], ['2026-10-15', 9000n], ['2026-11-20', -9000n]]);
   });
 
-  it('MUT-2837: money put on the Owed after its own tax document counted it adds nothing, unless a credit note freed it since', () => {
-    const at = (day: string) => new Date(`${day}T10:00:00Z`);
-    const own = { ...doc({ docType: 'TAX_INVOICE_RECEIPT', billsOwed: false, documentDate: '2026-10-12', paymentIds: ['p1'] }), countsItselfFrom: at('2026-10-12') };
-    expect(events([own], money({ putAt: at('2026-10-12') }))).toEqual([['2026-10-12', 9000n]]);
-    expect(events([own], money({ putAt: at('2026-11-02') }))).toEqual([]);
-    expect(events([own], money({ putAt: at('2026-11-02'), from: '2026-11-02', freedAt: at('2026-11-01') }))).toEqual([['2026-11-02', 9000n]]);
+  it('MUT-2837: a payment whose tax document counts by itself counts here only for what was on an Owed by then, freed or not', () => {
+    const at = (day: string) => new Date(`2026-${day}T10:00:00Z`);
+    const use = (putAt: string, minor: bigint, ...freed: Array<[string, bigint]>) => money({ putAt: at(putAt), minor, freed: freed.map(([day, m]) => ({ at: at(day), minor: m })) });
+    const counts = (...uses: PaidMoney[]) => [...countsThroughOwed(uses, at('10-12')).values()];
+    expect(counts(use('10-12', 59000n))).toEqual([59000n]);
+    expect(counts(use('11-02', 59000n))).toEqual([0n]);
+    // Counted by itself, and freed by a credit note on the first Owed it was put on: never here.
+    expect(counts(use('11-02', 59000n, ['11-03', 59000n]), use('11-04', 59000n))).toEqual([0n, 0n]);
+    // On an Owed by then: counts again on each next one, once freed.
+    expect(counts(use('10-01', 59000n, ['11-03', 59000n]), use('11-04', 59000n, ['11-05', 59000n]), use('11-06', 59000n))).toEqual([59000n, 59000n, 59000n]);
+    // Part of it was: no more than that part.
+    expect(counts(use('10-01', 40000n, ['11-03', 40000n]), use('11-04', 59000n))).toEqual([40000n, 40000n]);
+    const own = (m: PaidMoney) => events([{ ...doc({ docType: 'TAX_INVOICE_RECEIPT', billsOwed: false, documentDate: '2026-10-12', paymentIds: ['p1'] }), counts: countsThroughOwed([m], at('10-12')) }], m);
+    expect(own(use('10-12', 59000n))).toEqual([['2026-10-12', 9000n]]);
+    expect(own(use('11-02', 59000n))).toEqual([]);
   });
 
   it('money freed from a credited tax invoice/receipt counts on another Owed as a receipt\'s: a return takes it off', () => {
