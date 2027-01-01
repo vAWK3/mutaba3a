@@ -123,7 +123,7 @@ test('Income opens on Documents, All, on every business profile, with its states
     await expect(stateTab(page, 'All')).toHaveAttribute('aria-selected', 'true');
   });
   await step('Read the states', async () => {
-    await expect(page.getByRole('tablist', { name: 'Income' }).getByRole('tab')).toHaveText(['All', 'To collect', 'Collected', 'To attach', 'Written off']);
+    await expect(page.getByRole('tablist', { name: 'Income' }).getByRole('tab')).toHaveText(['All', 'To collect', 'Collected', 'To attach', 'Written off', 'Reversed']);
   });
 });
 
