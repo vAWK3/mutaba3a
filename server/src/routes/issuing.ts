@@ -1,4 +1,5 @@
 import { withOpenInquiries } from './inquiries.js';
+import { picturesThatFit, UnreadablePicture } from '../pdf/readable-images.js';
 import { grantedAllocator } from '../issuing/allocation-grant.js';
 import { assertWithholdingAvailable, withholdingAllowedOn, withholdingFields, withholdingFromBody, withholdingInvalid, type Withholding } from '../issuing/withholding.js';
 import { featureOn, requireFeature } from '../feature-grants.js';
@@ -28,6 +29,7 @@ import { copyKindOf } from '../issuing/copies.js';
 import type { CopyMark } from '../issuing/pdf/model.js';
 import { familyOf } from '../business-brand/page-layout.js';
 import { ISSUER_LOGO_MAX_BYTES, logoTypeOf, saveBusinessLogo } from '../business-brand/logo.js';
+import { removeSignImage, saveSignImage, signImageTooLarge } from '../business-brand/sign-image.js';
 import { billsDeliveryNote } from '../issuing/delivery-note-invoice.js';
 import { ApiError, signingFailureCause } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
@@ -243,6 +245,17 @@ export async function renderIssuedWithLogo(store: LedgerStore, issuedPdf: Issued
     return await render(doc, { ...options, logo, signatureImage, stampImage });
   } catch (error) {
     issuedPdf?.logoFailed?.({ organizationId: doc.organizationId, documentId: doc.id, error });
+    if (error instanceof UnreadablePicture) {
+      // MUT-2838: only what can't be read, or no longer fits beside the others, is left out.
+      const [sign, stamp, mark] = picturesThatFit([signatureImage, stampImage, logo]);
+      if (sign || stamp || mark) {
+        try {
+          return await render(doc, { ...options, logo: mark ?? null, signatureImage: sign ?? null, stampImage: stamp ?? null });
+        } catch (again) {
+          issuedPdf?.logoFailed?.({ organizationId: doc.organizationId, documentId: doc.id, error: again });
+        }
+      }
+    }
     return render(doc, { ...options, logo: null, signatureImage: null, stampImage: null });
   }
 }
@@ -1769,7 +1782,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
 
   const imageContent = { 'image/png': { schema: z.string().openapi({ format: 'binary' }) }, 'image/jpeg': { schema: z.string().openapi({ format: 'binary' }) } };
   for (const { kind, path, name } of SIGN_IMAGE_ROUTES) {
-    const tooLarge = () => new ApiError('PAYLOAD_TOO_LARGE', `A ${name} is at most ${ISSUER_LOGO_MAX_BYTES / 1024} KB`);
+    const tooLarge = () => signImageTooLarge(kind);
     app.use(path, bodyLimit({ maxSize: ISSUER_LOGO_MAX_BYTES, onError: (c) => c.json(tooLarge().toEnvelope(c.get('requestId')), tooLarge().status) }));
 
     app.openapi(
@@ -1788,12 +1801,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const organization = await brandImageProfile(c, kind);
         await assertDetailsVersion(c, organization.id);
         const bytes = new Uint8Array(await c.req.arrayBuffer());
-        if (bytes.length > ISSUER_LOGO_MAX_BYTES) throw tooLarge();
-        const contentType = logoTypeOf(bytes);
-        if (!contentType || (issuedPdf && !(await issuedPdf.logoPrints(bytes)))) throw new ApiError('VALIDATION_FAILED', `A ${name} is a PNG or a JPEG file`, { field: 'body', reason: 'NOT_AN_IMAGE' });
-        const image = await store.issuing.addSignImage(organization.id, kind, { contentType, bytes, sha256: createHash('sha256').update(bytes).digest('hex') }, c.get('now')());
+        const image = await saveSignImage(store, { organizationId: organization.id, kind, bytes, at: c.get('now')(), prints: issuedPdf ? (b) => issuedPdf.logoPrints(b) : null });
         await audit(c, `issuer_${kind}.saved`, 'issuer_details', organization.id, { [`${kind}Id`]: image.id, bytes: bytes.length });
-        await store.businessBrand.changed(organization.id, c.get('now')());
         return c.body(null, 204);
       },
     );
@@ -1831,9 +1840,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       async (c) => {
         const organization = await brandImageProfile(c, kind);
         await assertDetailsVersion(c, organization.id);
-        await store.issuing.clearSignImage(organization.id, kind, c.get('now')());
+        await removeSignImage(store, { organizationId: organization.id, kind, at: c.get('now')() });
         await audit(c, `issuer_${kind}.removed`, 'issuer_details', organization.id);
-        await store.businessBrand.changed(organization.id, c.get('now')());
         return c.body(null, 204);
       },
     );

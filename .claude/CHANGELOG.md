@@ -5,6 +5,20 @@
 - Bench: new made-up sample `server/ocr/bench/road6` (`run.py --fixtures server/ocr/bench/road6 --no-real`); the bench now scores the document number where a sample states it.
 - Files: server/src/receipts/extract/{other-invoice,dates,docno,keywords}.ts; test mut2797-other-invoice.test.ts.
 
+## 2027-01-01 - Papers, signature and stamp can be changed from the business page (MUT-2790, ADR-806, contract 1.690.0-mut2790)
+- Why: the Barmajiyat business page showed them view only.
+- Added, on the setup routes: `GET …/setup/papers` (one row per kind), `PUT` and `DELETE …/papers/{kind}`, `GET …/papers/{kind}/file`; `PUT` and `DELETE …/images/{signature|stamp}`. Owners and co-owners. Each change carries the version it read (409 when newer) and answers once per Idempotency-Key. Signature and stamp also need a passkey or an emailed code (`confirm.groups` gains `signatureAndStamp`), and wait for a synced firm's brand import.
+- The paper's file comes with its dates in one multipart call: the bucket takes uploads only from MTB3A's own pages.
+- The checks, scan, 30-day history and storage are MTB3A's own, moved to `business-papers/shelf.ts` and `business-brand/sign-image.ts` and used by both. MTB3A's own routes answer as before.
+- History: `business_paper.saved|removed` and `issuer_{signature|stamp}.saved|removed` with the person and `via`; signature and stamp also `setup.money.changed`.
+- Dark with BUSINESS_SETUP; papers also need BUSINESS_PAPERS. No migration. Files: server/src/{app,business-brand/sign-image,business-papers/shelf,platform/setup/{papers,money,declare,schemas,routes,confirm},routes/{business-papers,issuing}}.ts; test routes-partner-setup-papers.test.ts.
+
+## 2027-01-01 - A damaged picture is refused as a logo, signature or stamp (MUT-2838)
+- Why: the PDF engine reads some PNGs in a callback of its own, so what a damaged file threw there was caught nowhere. The upload was never answered, and it could stop the server or keep a print turn for good. Some metadata in a JPEG could keep it busy for minutes.
+- Changed (server): a PNG is read in full before the engine gets it (`plainPng`), so an upload answers 422 as for any file that isn't an image. So does one the engine would open that is over 16 million pixels or 64 MB, and any other over 80 MB once unpacked. PNG and JPEG go to the engine with only what it needs: no text, no metadata, turned as before (`plainJpeg`).
+- Every picture in every PDF goes the same way (`withReadableImages` in `printPdf`), and one document's pictures share one amount of memory. A stored one that can't be read fails to the caller, where an issued document prints again without that picture only, and a statement without its logo. A document nothing happens to for a minute fails alone and gives its turn back, and never more than two are drawn at once.
+- No migration, no contract change, no new text. Files: server/src/pdf/{png,jpeg,readable-images,print}.ts, issuing/pdf/render.ts; tests issuing/pdf/__tests__/logo-prints.test.ts.
+
 ## 2027-01-01 - Invoicing setup: the chosen bank account shows as chosen (MUT-2809)
 - Why: while another account was being chosen both radios said checked, so the browser kept the printed one ticked, and pressing it to go back did nothing.
 - Changed (website): exactly one is ticked, the account being chosen, else the printed one. Files: src/hosted/pages/invoicing/BankDetailsSwitch.tsx and its test.
