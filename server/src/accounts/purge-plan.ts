@@ -66,11 +66,15 @@ export function decidePurge(userId: string, profiles: readonly PurgeProfile[], o
       decision.leaveProfileIds.push(profile.id);
       continue;
     }
+    // MUT-2860: the store reviewers' business is never deleted or passed on; its creator's account waits.
+    if (isReviewers(profile.id)) {
+      decision.blockedProfileIds.push(profile.id);
+      continue;
+    }
     const others = profile.personalOwnerUserId === userId ? [] : othersOf(profile.id);
     const target = canCoOwn(profile) ? transferTargetOf(others) : null;
     if (target) decision.transfers.push({ organizationId: profile.id, toUserId: target });
-    // MUT-2860: the store reviewers' business is never deleted; its creator's account waits, like one with members.
-    else if (others.length > 0 || isReviewers(profile.id)) decision.blockedProfileIds.push(profile.id);
+    else if (others.length > 0) decision.blockedProfileIds.push(profile.id);
     else decision.deleteProfileIds.push(profile.id);
   }
   return decision;

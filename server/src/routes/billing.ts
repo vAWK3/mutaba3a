@@ -59,7 +59,7 @@ import { ownedProfilesOf, profileTypeOf } from '../personal-profile.js';
 import type { RateLimiter } from '../rate-limit.js';
 import type { BillingSubscriptionRecord, JsonObject, LedgerStore, Organization, UserRecord } from '../repositories/ports.js';
 import { ActivationCheckoutRequestSchema, BillingOverviewSchema, BillingRedirectSchema, CardRetryResponseSchema, CheckoutSessionRequestSchema, ErrorEnvelopeSchema, PilotDroppedSeenSchema, PilotWatchConsentSchema, PilotWelcomeSeenSchema, PortalSessionRequestSchema, ProvisionCustomerParamSchema } from '../schemas.js';
-import { isReviewerEmail } from '../reviewers.js';
+import { isReviewers } from '../reviewers.js';
 
 /**
  * MUT-362 (plan §2.4, ADR-170): Settings › Billing. Signed in only, outside PORTAL_ROUTES (the signed-out portal has
@@ -281,8 +281,6 @@ export function billingRoutes(store: LedgerStore, options: BillingRouteOptions):
         // Basel, 2026-12-12: nobody chooses or signs up for the Accountant plan; an operator grants it. Checkout never opens.
         throw new ApiError('NOT_FOUND', 'Not found');
       }
-      // MUT-2860: the store reviewers are never charged.
-      if (isReviewerEmail(user.email)) throw refusalError('PLAN_CHECKOUT_OFF');
       await assertSoldToPerson(store, user.id);
       if (body.plan === 'solo' || body.plan === 'business' || body.plan === 'firm') {
         const url = await planSale(c, store, checkout, user, { ...body, plan: body.plan }, returnUrl, now, options, provider);
@@ -586,6 +584,8 @@ export function assertOpen(open: boolean): void {
 
 /** MUT-2630: with the billing engine on, no Checkout sells a plan for the whole person (`personPlanRefusalOf`). */
 async function assertSoldToPerson(store: LedgerStore, payerId: string): Promise<void> {
+  // MUT-2860: a plan for the whole person would cover the store reviewers' business, so whoever owns it buys none.
+  if ((await ownedProfilesOf(store, payerId)).some((p) => isReviewers(p.id))) throw refusalError('PLAN_CHECKOUT_OFF');
   const refusal = await personPlanRefusalOf(store, payerId);
   if (refusal) throw refusalError(refusal);
 }

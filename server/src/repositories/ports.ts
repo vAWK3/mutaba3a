@@ -6200,7 +6200,7 @@ export type RequestHandoverResult =
   | { kind: 'created'; invite: OwnerInviteRecord }
   | { kind: 'not_found' }
   | { kind: 'handover_pending' }
-  | Extract<HandoverRefusal, { kind: 'managed_in_malafat' | 'not_co_ownable' | 'not_creator' | 'not_co_owner' }>;
+  | Extract<HandoverRefusal, { kind: 'reviewers_business' | 'managed_in_malafat' | 'not_co_ownable' | 'not_creator' | 'not_co_owner' }>;
 
 export interface AnswerHandoverInput {
   by: { inviteId: string } | { tokenDigest: string };
