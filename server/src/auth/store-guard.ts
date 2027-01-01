@@ -985,6 +985,7 @@ export const STORE_ACCESS: StoreAccess = {
     moneyDocumentOn: 'read',
     invoiceDocumentOn: 'read',
     linkedDocuments: 'read',
+    documentedReceivables: 'read',
     paidByOf: { read: 'issuing' },
     list: { read: 'issuing' },
     inRange: { read: 'issuing' },
@@ -1168,6 +1169,8 @@ export const STORE_ACCESS: StoreAccess = {
     invite: 'sessionOnly',
     listByOrganization: 'sessionOnly',
     listLeft: 'sessionOnly',
+    // MUT-2781: asked by the invite routes, after they have checked the owner.
+    lastEnded: 'sessionOnly',
     findByDigest: 'sessionOnly',
     findActive: 'sessionOnly',
     listActiveByAccountant: 'sessionOnly',

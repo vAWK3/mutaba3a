@@ -120,7 +120,10 @@ function useOwnersWrite<TArgs, TResult>(write: (args: TArgs, idempotencyKey: str
 
 /** The main owner invites a partner's address (201 pending). */
 export function useInviteOwner(profileId: string) {
-  return useOwnersWrite((email: string, key) => api.inviteOwner(profileId, email, key), (email) => ({ profileId, email: email.trim().toLowerCase() }));
+  return useOwnersWrite(
+    ({ email, earlierAccess }: { email: string; earlierAccess: 'ASK' | 'NEW_ONLY' }, key) => api.inviteOwner(profileId, email, key, earlierAccess),
+    ({ email }) => ({ profileId, email: email.trim().toLowerCase() }),
+  );
 }
 
 /** Cancels a pending invite or dismisses a declined or ended one: the same DELETE (`result` says which). */

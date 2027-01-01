@@ -403,6 +403,7 @@ read('issuing.dueHistory', ({ s, org, w }) => s.issuing.dueHistory(org, w.custom
 read('issuing.openingTypeHistory', ({ s, org, w }) => s.issuing.openingTypeHistory(org, w.customer.id, 50));
 read('issuing.invoiceDocumentOn', ({ s, org, w }) => s.issuing.invoiceDocumentOn(org, w.invoice.receivableId!));
 read('issuing.moneyDocumentOn', ({ s, org, w }) => s.issuing.moneyDocumentOn(org, w.receiptDoc.paymentId!));
+read('issuing.documentedReceivables', ({ s, org, w }) => s.issuing.documentedReceivables(org, [w.invoice.receivableId!]));
 read('issuing.linkedDocuments', ({ s, org, w }) => s.issuing.linkedDocuments(org, { receivableIds: [w.invoice.receivableId!], paymentIds: [w.receiptDoc.paymentId!], documentIds: [w.invoice.id] }));
 write('issuing.recordCopy', ({ s, org, user, w }) => s.issuing.recordCopy(org, w.invoice.id, { producedByUserId: user, channel: 'DOWNLOAD' }, at(20)));
 read('issuing.copiesOf', ({ s, org, w }) => s.issuing.copiesOf(org, [w.invoice.id]));

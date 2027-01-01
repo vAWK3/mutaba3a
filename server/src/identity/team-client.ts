@@ -15,7 +15,7 @@ export interface SeedMember { id: string; role: TeamRole; status: TeamMemberStat
 /** One row of `/v1/people/{uid}/orgs` (OrgRow): REMOVED is never listed. */
 export interface TeamOrgRow { orgId: string; name: string | null; role: TeamRole; status: 'INVITED' | 'ACTIVE'; source: TeamSource; isOwner: boolean }
 /** `/v1/orgs/{orgId}/members/{id}` (Membership): REMOVED included. */
-export interface TeamMembership { id: string; role: TeamRole; status: TeamMemberStatus; isOwner: boolean; source: TeamSource; cacheTtlSeconds: number; outageGraceSeconds: number }
+export interface TeamMembership { id: string; role: TeamRole; status: TeamMemberStatus; isOwner: boolean; source: TeamSource; cacheTtlSeconds: number; outageGraceSeconds: number; rejoined?: { at: string } | null }
 /** `/v1/orgs/{orgId}` (Org, 0.7.0): `home` is the app the business started in. */
 export interface TeamOrg { orgId: string; name: string | null; ownerId: string; source: TeamSource; home: string; apps: string[] }
 export interface TeamEvent { seq: number; orgId: string; type: string; actor: string; target: string | null; app: string; at: string; detail?: Record<string, unknown> }
@@ -23,7 +23,8 @@ export interface TeamEvent { seq: number; orgId: string; type: string; actor: st
 /** BAR-85: the team changes a person can make (the Team service's person routes; `invite` carries an address). */
 export type TeamChange =
   | { kind: 'add'; id: string; role: TeamRole; status?: 'INVITED' | 'ACTIVE' | undefined }
-  | { kind: 'invite'; email: string; role: TeamRole }
+  /** MUT-2781: `earlierAccess` is read from Team 0.30.0; an older service ignores it. */
+  | { kind: 'invite'; email: string; role: TeamRole; earlierAccess?: 'ASK' | 'KEEP' | 'NEW_ONLY' | undefined }
   | { kind: 'role'; id: string; role: TeamRole }
   | { kind: 'remove'; id: string }
   | { kind: 'approve'; requestId: string }
@@ -161,7 +162,7 @@ export class TeamClient {
     const req = ((): { method: string; path: string; body?: unknown } => {
       switch (change.kind) {
         case 'add': return { method: 'POST', path: `/v1/orgs/${o}/members`, body: { id: change.id, role: change.role, status: change.status ?? 'ACTIVE' } };
-        case 'invite': return { method: 'POST', path: `/v1/orgs/${o}/invites`, body: { email: change.email, role: change.role } };
+        case 'invite': return { method: 'POST', path: `/v1/orgs/${o}/invites`, body: { email: change.email, role: change.role, earlierAccess: change.earlierAccess ?? 'NEW_ONLY' } };
         case 'role': return { method: 'PATCH', path: `/v1/orgs/${o}/members/${encodeURIComponent(change.id)}`, body: { role: change.role } };
         case 'remove': return { method: 'DELETE', path: `/v1/orgs/${o}/members/${encodeURIComponent(change.id)}` };
         case 'approve': return { method: 'POST', path: `/v1/orgs/${o}/requests/${encodeURIComponent(change.requestId)}/approve` };

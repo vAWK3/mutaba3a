@@ -29,6 +29,13 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "earlierAccess": {
+      "accountant": "Accountant",
+      "hadBetween": "Here before as {role}: {from} – {until}.",
+      "had": "Here before as {role}.",
+      "seesAll": "This role sees the whole business, earlier records included.",
+      "seesOwn": "This role sees only their own expenses, earlier ones included."
+    },
     "copies": {
       "lackOf": "No allocation number · {m} of {n}",
       "downloadAnyway": "Download anyway",

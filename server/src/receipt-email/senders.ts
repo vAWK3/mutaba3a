@@ -37,8 +37,9 @@ export const SENDERS_PER_ACCOUNT_MAX = 10;
 export const SENDER_ADD_POLICY = { perUserPerHour: 5 } as const;
 export const SENDER_VERIFY_MAIL_POLICY = { perAddressPerDay: 3 } as const;
 
-/** Why a live sender stopped filing. NO_ACCESS: the owner lost the profile; READ_ONLY: they may only read it now. */
-export const SENDER_DISABLED_REASONS = ['NO_ACCESS', 'READ_ONLY'] as const;
+/** Why a live sender stopped filing. NO_ACCESS: the owner lost the profile; READ_ONLY: they may only read it now.
+ * REMOVED (MUT-2781): they were removed from it, so it waits for them to choose a profile for it, even if invited back. */
+export const SENDER_DISABLED_REASONS = ['NO_ACCESS', 'READ_ONLY', 'REMOVED'] as const;
 export type SenderDisabledReason = (typeof SENDER_DISABLED_REASONS)[number];
 
 export const SENDER_STATUSES = ['PENDING', 'VERIFIED', 'DISABLED'] as const;
@@ -104,9 +105,18 @@ export function senderVerifyUrl(origin: string, token: string): string {
 }
 
 /**
+ * MUT-2781: what ending a membership does to the addresses that person sent the profile's receipts from. Someone else
+ * removing them deletes the addresses. Leaving by themselves, or a removal the team made earlier and MTB3A only copies now,
+ * keeps them paused (REMOVED), and being invited back never switches those on.
+ */
+export function addressesAfterRemoval(input: { userId: string; actorId: string | null; byTeam?: boolean | undefined }): 'delete' | 'pause' {
+  return input.byTeam || input.actorId === input.userId ? 'pause' : 'delete';
+}
+
+/**
  * What a person's access to the sender's profile now means for a live sender: keep it as it is, or pause it. Pausing
  * never deletes: the person sees "Paused" and can point it at another profile (PATCH), or get access back, which a
- * later read restores (`restore`).
+ * later read restores (`restore`), unless they had been removed (REMOVED, MUT-2781).
  */
 export type TargetAccess = 'write' | 'accountant' | 'read_only' | 'none';
 
@@ -114,7 +124,7 @@ export function reconcileOf(sender: { status: SenderStatus; disabledReason: Send
   const writable = access === 'write' || access === 'accountant';
   if (sender.status === 'DISABLED') {
     // Only a pause for access comes back on its own, and only a sender that was verified before it was paused.
-    return writable && sender.disabledReason !== null && sender.verifiedAt !== null ? { kind: 'restore' } : { kind: 'keep' };
+    return writable && sender.disabledReason !== null && sender.disabledReason !== 'REMOVED' && sender.verifiedAt !== null ? { kind: 'restore' } : { kind: 'keep' };
   }
   if (writable) return { kind: 'keep' };
   return { kind: 'pause', reason: access === 'read_only' ? 'READ_ONLY' : 'NO_ACCESS' };

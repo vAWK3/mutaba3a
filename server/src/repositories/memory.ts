@@ -477,7 +477,7 @@ import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMone
 import { allocationStateOf } from '../payments/allocation-state.js';
 import { isBusinessProfile, issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail, currenciesWrite } from '../personal-profile.js';
 import { OWNERS_CEILING, grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
-import { firmAuditRow, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal } from '../firm.js';
+import { firmAuditRow, invitationAudit, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal } from '../firm.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import { memberSyncRoleChangeAudit, membershipRoleOf, SYSTEM_ACTOR } from '../malafat-members.js';
 import { resolveClaim } from './idempotency-claim.js';
@@ -496,6 +496,8 @@ import { allocationHistoryOf, freedByCreditNoteAt } from './allocation-history.j
 import { freeMinor, onInvoiceMark, receiptOf, samePaymentOf, undoneMark, vatMonthsMoved, withCreditNotes } from '../issuing/recorded-money.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, linkedPays, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
 import { deliveryNoteRefusal, isLiveNoteInvoice, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
+import { addressesAfterRemoval } from '../receipt-email/senders.js';
+import { CHARGE_DOC_TYPES, documentedOf } from '../issuing/documented-charge.js';
 import { billsRequestShare, hasNoOwnOwed, invoicePostsOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, receiptMoneyOf, receiptPaymentIds, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { planRelease, splitCredit } from '../issuing/credit-split.js';
@@ -1563,6 +1565,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const team = teamRefusal(organization);
       if (team) return team;
       const key = membershipKey(userId, invitation.organizationId);
+      this.startAccess(userId, invitation.organizationId, at);
       const membership = this.members.get(key) ?? { userId, organizationId: invitation.organizationId, role: invitation.role, createdAt: at };
       this.members.set(key, membership);
       Object.assign(invitation, { status: 'ACCEPTED', decidedAt: at, decidedByUserId: userId });
@@ -1618,6 +1621,12 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((g) => g.organizationId === organizationId && (g.status === 'PENDING' || g.status === 'ACTIVE'))
         .sort(compareByCreatedAtThenId)
         .map((g) => ({ ...g })),
+    lastEnded: async (organizationId, inviteEmail, accountantUserId) => {
+      const ended = [...this.accountantGrantMap.values()]
+        .filter((g) => g.organizationId === organizationId && (g.inviteEmail === inviteEmail || (accountantUserId !== null && g.accountantUserId === accountantUserId)) && g.acceptedAt !== null && (g.status === 'REVOKED' || g.status === 'LEFT'))
+        .sort((a, b) => (b.revokedAt?.getTime() ?? 0) - (a.revokedAt?.getTime() ?? 0))[0];
+      return ended ? { ...ended } : null;
+    },
     listLeft: async (organizationId, since) =>
       [...this.accountantGrantMap.values()]
         .filter((g) => g.organizationId === organizationId && (g.status === 'LEFT' || g.status === 'DECLINED') && g.revokedAt !== null && g.revokedAt >= since)
@@ -1668,6 +1677,7 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-565: one synchronous block, so the count and the claim can't interleave with another accept.
       const active = [...this.accountantGrantMap.values()].filter((g) => this.isLiveClientGrant(g, accountantUserId)).length;
       if (maxActive !== undefined && maxActive !== null && active >= maxActive) return { kind: 'cap_reached', active };
+      this.startAccess(accountantUserId, grant.organizationId, at);
       Object.assign(grant, { status: 'ACTIVE', accountantUserId, acceptedAt: at, tokenDigest: null, officeOrganizationId: this.accountantOfficeIdOf(accountantUserId) });
       this.pushEvents(auditFor({ ...grant }), at);
       return { kind: 'accepted', grant: { ...grant } };
@@ -1706,6 +1716,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const grant = this.accountantGrantMap.get(grantId);
       if (!grant || grant.organizationId !== organizationId || (grant.status !== 'PENDING' && grant.status !== 'ACTIVE')) return null;
       Object.assign(grant, { status: 'REVOKED', revokedAt: at, tokenDigest: null });
+      if (grant.accountantUserId) this.endOpenInvites(organizationId, grant.accountantUserId, at);
       this.pushEvents(auditFor({ ...grant }), at);
       return { ...grant };
     },
@@ -1851,6 +1862,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const office = this.accountantOfficeIdOf(accountantUserId);
       const granted: AccountantGrantRecord[] = [];
       for (const p of plan) {
+        if (p.kind === 'invite' || p.kind === 'new') this.startAccess(accountantUserId, p.organizationId, input.at);
         if (p.kind === 'invite') {
           Object.assign(p.invite, { status: 'ACTIVE', accountantUserId, acceptedAt: input.at, tokenDigest: null, officeOrganizationId: office });
           granted.push({ ...p.invite });
@@ -2105,6 +2117,7 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /** MUT-1098: the writes of an accept (refusals already checked): membership, invite, the accountant grant it ends, audits. */
   private acceptOwnerInvite(invite: OwnerInviteRecord, userId: string, at: Date, requestId: string | null): { membership: MembershipRecord; endedAccountantGrantId: string | null } {
+    this.startAccess(userId, invite.organizationId, at);
     const membership: MembershipRecord = { userId, organizationId: invite.organizationId, role: 'OWNER', createdAt: at };
     this.members.set(membershipKey(userId, invite.organizationId), membership);
     Object.assign(invite, { status: 'ACCEPTED', acceptedUserId: userId, endedAt: at });
@@ -3047,6 +3060,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const hop = docs.filter((d) => !ids.has(d.id) && ((d.originalId !== null && ids.has(d.originalId)) || refers.has(d.id)));
       return [...first, ...hop].map((d) => ({ id: d.id, docType: d.docType, number: d.number, receivableId: d.receivableId, paymentId: d.paymentId, shareReceivableId: d.shareReceivableId, originalId: d.originalId, paymentLineIds: linesOf(d), documentDate: d.documentDate, issuedAt: d.issuedAt, grossMinor: d.grossMinor }));
     },
+    documentedReceivables: async (organizationId, receivableIds) => this.documentedReceivables(organizationId, receivableIds),
     invoiceDocumentOn: async (organizationId, receivableId) => {
       const d = [...this.issuedDocMap.values()]
         .filter((x) => x.organizationId === organizationId && x.receivableId === receivableId && x.docType !== 'CREDIT_NOTE' && x.docType !== 'PAYMENT_REQUEST')
@@ -5399,6 +5413,37 @@ export class MemoryLedgerStore implements LedgerStore {
     },
   };
 
+  /**
+   * MUT-2781 (ADR-835): what would come back by itself if the person removed were invited again: invitations still open to
+   * their address, and the addresses they sent this profile's receipts from (`addressesAfterRemoval`).
+   */
+  private dropPersonalLeftovers(organizationId: string, userId: string, at: Date, addresses: 'delete' | 'pause'): FirmInvitationRecord[] {
+    if (addresses === 'delete') this.receiptEmailSenders.dropMember(organizationId, userId);
+    else this.receiptEmailSenders.pauseRemoved(organizationId, userId, at);
+    return this.endOpenInvites(organizationId, userId, at);
+  }
+
+  /** MUT-2781: every invitation to this profile still open to the person ends. */
+  private endOpenInvites(organizationId: string, userId: string, at: Date): FirmInvitationRecord[] {
+    const email = this.people.get(userId)?.email;
+    if (!email) return [];
+    for (const g of this.accountantGrantMap.values()) if (g.organizationId === organizationId && g.inviteEmail === email && g.status === 'PENDING') Object.assign(g, { status: 'REVOKED', revokedAt: at, tokenDigest: null });
+    for (const invite of this.ownerInvitesOn(organizationId)) {
+      if (invite.inviteEmail === email && invite.status === 'PENDING' && invite.kind === 'CO_OWNER') Object.assign(invite, { status: 'CANCELLED', endedAt: at });
+    }
+    const pending = [...this.firmInvitationMap.values()].filter((i) => i.organizationId === organizationId && i.email === email && i.status === 'PENDING');
+    for (const invitation of pending) Object.assign(invitation, { status: 'REVOKED', decidedAt: at });
+    return pending.map((i) => ({ ...i }));
+  }
+
+  /** MUT-2781: the Prisma store's `startAccess`, run before a person is given access. */
+  private startAccess(userId: string, organizationId: string, at: Date): void {
+    if (this.members.has(membershipKey(userId, organizationId)) || this.hasActiveGrant(userId, organizationId)) return;
+    this.receiptEmailSenders.pauseRemoved(organizationId, userId, at);
+    const person = this.people.get(userId);
+    if (person?.defaultProfileId === organizationId) person.defaultProfileId = null;
+  }
+
   readonly memberships: MembershipRepository = {
     grant: async (userId, organizationId, at) => {
       if (!this.people.has(userId)) throw new ForeignKeyViolation('memberships.userId');
@@ -5406,6 +5451,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const key = membershipKey(userId, organizationId);
       const existing = this.members.get(key);
       if (existing) return { membership: { ...existing }, created: false };
+      this.startAccess(userId, organizationId, at);
       const membership: MembershipRecord = { userId, organizationId, role: this.newMemberRole(organizationId), createdAt: at };
       this.members.set(key, membership);
       return { membership: { ...membership }, created: true };
@@ -5414,6 +5460,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const removed = this.members.delete(membershipKey(userId, organizationId));
       // MUT-1549: a member who leaves an office hands its clients back to the owners.
       if (removed) void this.clientRecords.dropMember(organizationId, userId);
+      if (removed) this.dropPersonalLeftovers(organizationId, userId, new Date(), 'delete');
       return removed;
     },
     grantOwner: async (userId, organizationId, at, maxOwners, audit) => {
@@ -5435,6 +5482,7 @@ export class MemoryLedgerStore implements LedgerStore {
         if (!granted) record();
         return { kind: 'granted', membership: { ...existing }, created: false };
       }
+      this.startAccess(userId, organizationId, at);
       const membership: MembershipRecord = { userId, organizationId, role: 'OWNER', createdAt: at };
       this.members.set(membershipKey(userId, organizationId), membership);
       record();
@@ -5449,6 +5497,7 @@ export class MemoryLedgerStore implements LedgerStore {
       this.members.delete(membershipKey(input.userId, input.organizationId));
       void this.clientRecords.dropMember(input.organizationId, input.userId);
       await this.audit.append(ownerRemovedAudit(input, decision.reason));
+      for (const invitation of this.dropPersonalLeftovers(input.organizationId, input.userId, input.at, addressesAfterRemoval(input))) await this.audit.append(invitationAudit(invitation, 'invitation.revoked', input.actorId, input.requestId));
       // MUT-834 (A4): removing the receiver, or the receiver leaving, ends a pending handover to them.
       const handover = this.ownerInvitesOn(input.organizationId).find((i) => i.kind === 'HANDOVER' && i.status === 'PENDING' && i.targetUserId === input.userId);
       if (handover) {
@@ -5501,6 +5550,8 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       void this.clientRecords.dropMember(input.organizationId, input.userId);
       this.events.push({ id: randomUUID(), createdAt: input.at, ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role: existing!.role } });
+      const revoked = this.dropPersonalLeftovers(input.organizationId, input.userId, input.at, addressesAfterRemoval({ userId: input.userId, actorId: input.audit.actorId, byTeam: input.byTeam }));
+      if (input.audit.actorId) this.pushEvents(revoked.map((i) => invitationAudit(i, 'invitation.revoked', input.audit.actorId!, input.audit.requestId ?? null)), input.at);
       return { kind: 'removed', role: existing!.role };
     },
     listOwnersOf: async (organizationIds) => {
@@ -5650,6 +5701,7 @@ export class MemoryLedgerStore implements LedgerStore {
         result.removed++;
         if (seat.userId) {
           this.members.delete(membershipKey(seat.userId, organizationId));
+          this.dropPersonalLeftovers(organizationId, seat.userId, at, 'pause');
           this.clientRecords.endStaffPayroll(organizationId, seat.userId);
           const userId = seat.userId;
           this.revokeOAuthGrantsWhere((g) => g.userId === userId && g.tenantId === tenantId, 'member_removed', at);
@@ -5811,6 +5863,7 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /** MUT-594: a seat's membership, created or re-roled (the Prisma store's upsert). */
   private seatMembership(userId: string, organizationId: string, role: MembershipRole, at: Date): void {
+    this.startAccess(userId, organizationId, at);
     const key = membershipKey(userId, organizationId);
     const existing = this.members.get(key);
     if (existing) {
@@ -6946,6 +6999,7 @@ export class MemoryLedgerStore implements LedgerStore {
         posted.set(record.id, this.postNow(record, a, { ...post!, at: new Date(at.getTime() + 1) }));
       }
       for (const v of input.voids) Object.assign(this.insts.get(v.id)!, { voidedAt: at, version: v.expectedVersion + 1 });
+      for (const k of input.keeps) Object.assign(this.insts.get(k.id)!, { position: k.position, version: k.expectedVersion + 1 });
       const allocatedDelta = new Map<string, bigint>();
       for (const x of input.releases) {
         this.allocs.get(x.allocationId)!.releasedAt = at;
@@ -7082,8 +7136,18 @@ export class MemoryLedgerStore implements LedgerStore {
    * its old receivables, each void (version and receivable), each payment (POSTED, the `allocatedMinor` read), each
    * release (live, as read), and every capacity after the releases. Pure reads, no writes.
    */
+  /** `issuing.documentedReceivables`, also read inside a correction (MUT-2845). */
+  private documentedReceivables(organizationId: string, receivableIds: readonly string[]): string[] {
+    const paid = [...this.allocs.values()].filter((a) => a.organizationId === organizationId && receivableIds.includes(a.receivableId));
+    const documents = [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId && CHARGE_DOC_TYPES.has(d.docType) && !(d.docType === 'PAYMENT_REQUEST' && this.issuedCancellations.has(d.id)));
+    const external = [...this.externalInvoiceMap.values()].filter((x) => x.organizationId === organizationId && !x.removedAt).map((x) => x.entryId);
+    return documentedOf(receivableIds, paid, documents, [...documents.filter((d) => !d.shareReceivableId).flatMap((d) => (d.paymentLines ?? []).flatMap((l) => (l.paymentId ? [l.paymentId] : []))), ...external]);
+  }
+
   private correctable(a: AgreementRecord, input: CorrectAgreementInput): boolean {
     const org = a.organizationId;
+    if (this.documentedReceivables(org, input.receivables.map((r) => r.id)).length > 0) return false;
+    if (!input.keeps.every((k) => { const i = this.insts.get(k.id); return !!i && i.agreementId === a.id && i.voidedAt === null && i.version === k.expectedVersion; })) return false;
     if (a.version !== input.expectedVersion || a.status !== 'ACTIVE' || a.outcome !== null) return false;
     if (this.receivablesMoved(org, input.receivables)) return false;
     const voidOk = input.voids.every((v) => {
@@ -10223,6 +10287,7 @@ export class MemoryLedgerStore implements LedgerStore {
     hasLiveKey: (organizationId) => [...this.keys.values()].some((k) => k.organizationId === organizationId && !k.revokedAt),
     hasLeftovers: (organizationId) => this.storagePurges.has(organizationId) || this.paperCopies.owesErasure(organizationId) || this.holdsIssuing(organizationId) || this.issuingRetentionLog.some((e) => e.organizationId === organizationId),
     recordTeam: (organizationId, at) => void this.businessTeamRows.set(organizationId, { organizationId, source: 'TEAM', mirroredMemberIds: [], updatedAt: at }),
+    startAccess: (userId, organizationId, at) => this.startAccess(userId, organizationId, at),
     audit: (events, at) => this.pushEvents(events, at),
   });
 
