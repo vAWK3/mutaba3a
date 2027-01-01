@@ -1,3 +1,11 @@
+## 2027-01-01 - Papers, signature and stamp can be changed from the business page (MUT-2790, ADR-806, contract 1.690.0-mut2790)
+- Why: the Barmajiyat business page showed them view only.
+- Added, on the setup routes: `GET …/setup/papers` (one row per kind), `PUT` and `DELETE …/papers/{kind}`, `GET …/papers/{kind}/file`; `PUT` and `DELETE …/images/{signature|stamp}`. Owners and co-owners. Each change carries the version it read (409 when newer) and answers once per Idempotency-Key. Signature and stamp also need a passkey or an emailed code (`confirm.groups` gains `signatureAndStamp`), and wait for a synced firm's brand import.
+- The paper's file comes with its dates in one multipart call: the bucket takes uploads only from MTB3A's own pages.
+- The checks, scan, 30-day history and storage are MTB3A's own, moved to `business-papers/shelf.ts` and `business-brand/sign-image.ts` and used by both. MTB3A's own routes answer as before.
+- History: `business_paper.saved|removed` and `issuer_{signature|stamp}.saved|removed` with the person and `via`; signature and stamp also `setup.money.changed`.
+- Dark with BUSINESS_SETUP; papers also need BUSINESS_PAPERS. No migration. Files: server/src/{app,business-brand/sign-image,business-papers/shelf,platform/setup/{papers,money,declare,schemas,routes,confirm},routes/{business-papers,issuing}}.ts; test routes-partner-setup-papers.test.ts.
+
 ## 2027-01-01 - Invoicing setup: the chosen bank account shows as chosen (MUT-2809)
 - Why: while another account was being chosen both radios said checked, so the browser kept the printed one ticked, and pressing it to go back did nothing.
 - Changed (website): exactly one is ticked, the account being chosen, else the printed one. Files: src/hosted/pages/invoicing/BankDetailsSwitch.tsx and its test.

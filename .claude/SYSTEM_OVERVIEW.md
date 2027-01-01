@@ -1015,6 +1015,7 @@ Barmajiyat's business page reads and writes a business's setup in MTB3A: `server
 - `door.ts`: service token, the person's Barmajiyat token, the app's connection, the person's part in the business; `assertMay`, `assertConfirmed`, `assertWritable` (402 on a lapsed plan).
 - `writes.ts`: a change takes an Idempotency-Key, a lease per business and the group's version (an HMAC of its values).
 - `people.ts`, `business.ts`, `money.ts`: each section through MTB3A’s own services, with the Malafat lock on the business’s legal details, address and contacts (not on bank, terms or VAT: MUT-2735), the pending brand import, the plan and the accountant rules re-applied. An accountant is invited by `accountants/invite.ts`, shared with MTB3A's own screen.
+- `papers.ts` (MUT-2790): the papers, one row per kind, added, replaced, removed and opened by the owners; signature and stamp are in `money.ts`.
 - `money-events.ts`: with the flag on, every write of a Money setup records `money_setup.changed` for the connected apps that read it, with no values.
 
 ### 2026-12-31 addendum: contacts before the invoicing details (MUT-2791, ADR-813)

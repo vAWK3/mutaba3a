@@ -1,4 +1,7 @@
 import { z } from '@hono/zod-openapi';
+import { CUSTOM_KIND_PATTERN } from '../../business-papers/custom-types.js';
+import { PAPER_KIND_IDS } from '../../business-papers/papers.js';
+import { SIGN_IMAGE_KINDS } from '../../issuing/types.js';
 import { BusinessTypeSchema, ErrorEnvelopeSchema } from '../../schemas.js';
 import { INTEGRATION_PROVIDERS } from '../partner-apps.js';
 import { CONFIRM_GROUPS, CONFIRM_METHODS, CONFIRM_WINDOW_SECONDS } from './confirm.js';
@@ -20,6 +23,10 @@ const id = (name: string) => z.string().uuid().openapi({ param: { name, in: 'pat
 export const SetupEmployeeParamsSchema = SetupParamsSchema.extend({ employeeId: id('employeeId') });
 export const SetupGrantParamsSchema = SetupParamsSchema.extend({ grantId: id('grantId') });
 export const SetupImageParamsSchema = SetupParamsSchema.extend({ slot: z.enum(['logo', 'signature', 'stamp']).openapi({ param: { name: 'slot', in: 'path' } }) });
+export const SetupSignImageParamsSchema = SetupParamsSchema.extend({ slot: z.enum(SIGN_IMAGE_KINDS).openapi({ param: { name: 'slot', in: 'path' } }) });
+export const SetupPaperParamsSchema = SetupParamsSchema.extend({
+  kind: z.union([z.enum(PAPER_KIND_IDS), z.string().regex(CUSTOM_KIND_PATTERN)]).openapi({ type: 'string', param: { name: 'kind', in: 'path' }, description: 'A `kind` of the papers read.' }),
+});
 export const SetupEditorParamsSchema = SetupParamsSchema.extend({ uid: z.string().min(1).max(128).openapi({ param: { name: 'uid', in: 'path' }, description: 'The person’s Barmajiyat Identity uid (`sub`).' }) });
 
 const idempotencyKey = z.string().min(8).max(128).openapi({ description: 'One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.' });
@@ -105,7 +112,7 @@ export const SetupBusinessSchema = z
     website: optionalText,
     logo: image.nullable(),
     ownerId: z.object({ last4: optionalText }).optional().openapi({ description: 'Only for the main owner. Never the number.' }),
-    papers: z.array(z.object({ id: z.string(), name: z.string(), validUntil: isoDay.nullable() })).optional().openapi({ description: 'View only.' }),
+    papers: z.array(z.object({ id: z.string(), name: z.string(), validUntil: isoDay.nullable() })).optional().openapi({ description: 'What is kept, in the person’s language. `…/setup/papers` has every kind, and changes them (MUT-2790).' }),
     rights: SetupRightsSchema.shape.business,
     versions: z.object({ name: SetupVersionSchema, legal: SetupVersionSchema, address: SetupVersionSchema, contact: SetupVersionSchema, logo: SetupVersionSchema, ownerId: SetupVersionSchema.optional() }),
   })
@@ -155,11 +162,11 @@ export const SetupMoneySchema = z
     footer: optionalText,
     invoicingReady: z.boolean(),
     taxAuthorityConnected: z.boolean().optional(),
-    signature: image.nullable().optional().openapi({ description: 'The owners’ alone; view only.' }),
-    stamp: image.nullable().optional().openapi({ description: 'The owners’ alone; view only.' }),
+    signature: image.nullable().optional().openapi({ description: 'The owners’ alone.' }),
+    stamp: image.nullable().optional().openapi({ description: 'The owners’ alone.' }),
     accountants: z.array(SetupAccountantSchema).optional().openapi({ description: 'For people who may change Money, and connected apps.' }),
     rights: SetupRightsSchema.shape.money,
-    versions: z.object({ bank: SetupVersionSchema, terms: SetupVersionSchema, accountants: SetupVersionSchema }),
+    versions: z.object({ bank: SetupVersionSchema, terms: SetupVersionSchema, accountants: SetupVersionSchema, signature: SetupVersionSchema.optional(), stamp: SetupVersionSchema.optional() }),
   })
   .openapi('SetupMoney');
 
@@ -173,6 +180,35 @@ export const SetupChangeTermsSchema = z
   .openapi('SetupChangeTerms');
 export const SetupAddAccountantSchema = z.object({ email: z.string().trim().max(254).email(), canWrite: z.boolean().optional(), locale: z.enum(['ar', 'he', 'en']).optional() }).strict().openapi('SetupAddAccountant');
 export const SetupAccountantAccessSchema = z.object({ canWrite: z.boolean() }).strict().openapi('SetupAccountantAccess');
+
+// ---- Papers (MUT-2790) ----------------------------------------------------------------------------------------------
+
+/** A day that exists: the store keeps dates, not text. */
+const realDay = isoDay.refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), 'Not a day');
+const SetupPaperFileSchema = z
+  .object({
+    id: z.string().uuid(),
+    issuedOn: isoDay.nullable(),
+    expiresOn: isoDay.nullable(),
+    savedAt: z.string().datetime(),
+    file: z.object({ name: z.string(), mimeType: z.string(), sizeBytes: z.number().int(), ready: z.boolean().openapi({ description: 'Scanned and clean: it can be opened.' }) }).nullable(),
+  })
+  .openapi('SetupPaperFile');
+export const SetupPaperSchema = z
+  .object({
+    kind: z.string(),
+    labels: z.object({ he: z.string(), ar: z.string(), en: z.string() }),
+    expires: z.enum(['typical', 'never']).openapi({ description: 'typical: it usually carries an expiry, so ask for the date.' }),
+    state: z.enum(['ok', 'expiring', 'expired', 'missing']).openapi({ description: 'expiring: within 30 days of its expiry; expired: from the day after it; missing: no file.' }),
+    paper: SetupPaperFileSchema.nullable(),
+    version: SetupVersionSchema,
+  })
+  .openapi('SetupPaper');
+export const SetupPapersSchema = z.object({ items: z.array(SetupPaperSchema), edit: z.boolean().openapi({ description: 'Whether this person may change them through this caller.' }) }).openapi('SetupPapers');
+export const SetupPaperUploadSchema = z
+  .object({ file: z.any().optional().openapi({ type: 'string', format: 'binary' }), issuedOn: realDay.optional(), expiresOn: realDay.optional() })
+  .openapi('SetupPaperUpload', { required: ['file'] });
+export const SetupPaperLinkSchema = z.object({ url: z.string(), expiresAt: z.string().datetime() }).openapi('SetupPaperLink');
 
 // ---- People editors (connected apps) -------------------------------------------------------------------------------
 
