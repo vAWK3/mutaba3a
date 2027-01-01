@@ -63920,7 +63920,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description ORGANIZATION_MISMATCH: details.reason DISCONNECTED (the operator reconnects it), TENANT_CONNECTED or PROFILE_CONNECTED (a pick that is connected elsewhere), RETRY (the organization’s record was just made) or ORGANIZATION_UNAVAILABLE (MTB3A can’t make it: it was erased here, or its issued documents are kept). CONFLICT: details.reason ACCOUNT_EXISTS (their address has an MTB3A account that is not connected yet), ACCOUNT_UNAVAILABLE (disabled or closing), OPERATOR_ONLY (this app’s picks are the operator’s), TEAM_REFUSED (the Team service did not connect MTB3A to the organization) */
+                /** @description ORGANIZATION_MISMATCH: details.reason DISCONNECTED (the operator reconnects it), TENANT_CONNECTED or PROFILE_CONNECTED (a pick that is connected elsewhere), RETRY (the organization’s record was just made) or ORGANIZATION_UNAVAILABLE (MTB3A can’t make it: it was erased here, or an erased one left documents or files under its id). CONFLICT: details.reason ACCOUNT_EXISTS (their address has an MTB3A account that is not connected yet), ACCOUNT_UNAVAILABLE (disabled or closing), OPERATOR_ONLY (this app’s picks are the operator’s), TEAM_REFUSED (the Team service did not connect MTB3A to the organization) */
                 409: {
                     headers: {
                         [name: string]: unknown;

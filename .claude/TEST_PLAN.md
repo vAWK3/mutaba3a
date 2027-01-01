@@ -1,6 +1,7 @@
 ## BAR-131 (2027-01-01): a business started in another app gets its record here
 - `server/src/__tests__/team-businesses.test.ts`: the owner's visit makes it once; a member's, an invited person's or an unlinked one's does not; erased here or someone else's stays as it is; the partner call with `organizationId` and its refusals make nothing.
 - Store contract (`store-contract-partner-profiles.ts`, both stores), the Team contract calls, and `/v1/me` listing the business on the first visit.
+- An erased business's id waits for its clean-up (store contract, both stores). Refusals come before the connection; two organizations for one tenant; no write after the visit's time is over.
 - Not run: a real Team service or a real Barmajiyat token.
 
 ## MUT-2809 (2027-01-01): one ticked bank account

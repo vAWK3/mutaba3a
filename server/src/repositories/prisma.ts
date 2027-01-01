@@ -12892,7 +12892,7 @@ function retainedProfilesSql(where: Prisma.Sql): Prisma.Sql {
 
 /** Inside a sweep or erasure: the closed profile's retained rows, re-read, or why there is nothing to do. */
 async function closedProfileIn(tx: Prisma.TransactionClient, organizationId: string): Promise<{ kind: 'held'; profile: RetainedIssuingProfile } | { kind: 'not_closed' } | { kind: 'nothing' }> {
-  // The profile row can't come back (ids are never reused), so no lock is needed beyond this transaction's reads.
+  // The profile row can't come back while these rows are here (`addFromTeam` refuses the id, BAR-131), so no lock is needed beyond this transaction's reads.
   const [live] = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM organizations WHERE id = ${organizationId}::uuid`;
   if (live) return { kind: 'not_closed' };
   const [row] = await tx.$queryRaw<RetainedRow[]>`${retainedProfilesSql(Prisma.sql`WHERE "organizationId" = ${organizationId}::uuid`)}`;

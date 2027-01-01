@@ -19,19 +19,19 @@ const ORG_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** Whether MTB3A may make the record of this business for this person. */
 export const mayAdd = (org: TeamOrg, uid: string): boolean => org.ownerId === uid && org.source === 'TEAM' && org.home !== OURS;
 
-/** Makes the record from what the Team service says; `settings` are what it does not know. */
+/** The business's name in the Team service, or null. */
+export const nameOf = (org: TeamOrg): string | null => teamName(org.name ?? undefined) ?? null;
+
+/** Makes the record of this business; `input` is what the Team service does not know. */
 export async function addTeamBusiness(
   store: LedgerStore,
   org: TeamOrg,
-  input: Pick<AddTeamBusinessInput, 'ownerUserId' | 'defaultCurrency' | 'timezone' | 'connection' | 'requestId' | 'at'> & { fallbackName: string },
+  input: Pick<AddTeamBusinessInput, 'ownerUserId' | 'name' | 'defaultCurrency' | 'timezone' | 'connection' | 'requestId' | 'at'>,
 ): Promise<AddTeamBusinessResult> {
-  const { fallbackName, ...rest } = input;
-  const name = teamName(org.name ?? undefined) ?? fallbackName;
   return store.partnerProfiles.addFromTeam({
-    ...rest,
+    ...input,
     organizationId: org.orgId,
-    name,
-    slug: `${slugify(name)}-${randomBytes(3).toString('hex')}`,
+    slug: `${slugify(input.name)}-${randomBytes(3).toString('hex')}`,
     freeBusinessCap: (await highWaterLimitsOf(store, input.at))[FREE_PLAN].businesses,
     home: org.home,
   });
@@ -39,10 +39,12 @@ export async function addTeamBusiness(
 
 export type AddOwnedTeamBusinesses = (userId: string, requestId: string | null) => Promise<void>;
 
-/** The profile list never waits longer than this for it; what is still running lands, and the next visit shows it. */
+/** The profile list never waits longer than this for it. No write starts after it; the next visit goes on. */
 export const ADD_BUSINESSES_BUDGET_MS = 3_000;
 /** A business that may not be made here is not asked about again for this long. */
 const REFUSED_MS = 10 * 60_000;
+/** What may change any minute: a connection just made, an account being closed. */
+const REFUSED_BRIEFLY_MS = 60_000;
 const REFUSED_MAX = 5_000;
 
 /** The first visit: every business the person owns in the Team service that MTB3A has no record of. Never throws. */
@@ -56,12 +58,12 @@ export function createAddOwnedTeamBusinesses(options: {
 }): AddOwnedTeamBusinesses {
   const { store, client, orgsOf, now, logger, budgetMs = ADD_BUSINESSES_BUDGET_MS } = options;
   const refusedUntil = new Map<string, number>();
-  const refuse = (orgId: string) => {
+  const refuse = (orgId: string, ms = REFUSED_MS) => {
     if (refusedUntil.size >= REFUSED_MAX) refusedUntil.clear();
-    refusedUntil.set(orgId, now().getTime() + REFUSED_MS);
+    refusedUntil.set(orgId, now().getTime() + ms);
   };
 
-  async function add(userId: string, requestId: string | null): Promise<void> {
+  async function add(userId: string, requestId: string | null, over: () => boolean): Promise<void> {
     const link = await store.barmajiyatIdentities.findByUser(userId);
     if (!link) return;
     const at = now();
@@ -70,18 +72,23 @@ export function createAddOwnedTeamBusinesses(options: {
     const here = new Set((await store.organizations.getByIds(owned.map((o) => o.orgId))).map((o) => o.id));
     const missing = owned.filter((o) => !here.has(o.orgId));
     if (missing.length === 0) return;
-    const [user, profiles] = await Promise.all([store.users.getById(userId), store.organizations.listOwnedBy(userId)]);
-    const own = profiles.find((p) => p.personalOwnerUserId === userId);
-    if (!user || !own) return;
+    const own = (await store.organizations.listOwnedBy(userId)).find((p) => p.personalOwnerUserId === userId);
+    if (!own) return;
     for (const { orgId } of missing) {
       try {
+        if (over()) return;
         const org = await client.organization(orgId);
-        if (!org || !mayAdd(org, link.uid)) { refuse(orgId); continue; }
-        const made = await addTeamBusiness(store, org, { ownerUserId: userId, defaultCurrency: own.defaultCurrency, timezone: own.timezone, connection: null, fallbackName: user.displayName, requestId, at });
+        if (!org) { refuse(orgId, REFUSED_BRIEFLY_MS); continue; }
+        // One with no name yet waits for it: a person's own name is never given to a business.
+        const name = nameOf(org);
+        if (!mayAdd(org, link.uid) || !name) { refuse(orgId); continue; }
+        if (over()) return;
+        const made = await addTeamBusiness(store, org, { ownerUserId: userId, name, defaultCurrency: own.defaultCurrency, timezone: own.timezone, connection: null, requestId, at });
         if (made.kind === 'kept_records') {
           refuse(orgId);
-          logger.warn({ organizationId: orgId }, 'a business in the Team service was not added: an erased business left documents under its id');
+          logger.warn({ organizationId: orgId }, 'a business in the Team service was not added: an erased business left records under its id');
         }
+        if (made.kind === 'owner_unavailable') refuse(orgId, REFUSED_BRIEFLY_MS);
       } catch (error) {
         logger.warn({ organizationId: orgId, error: error instanceof Error ? error.message : String(error) }, 'a business in the Team service was not added; the next visit tries again');
       }
@@ -90,8 +97,9 @@ export function createAddOwnedTeamBusinesses(options: {
 
   return async (userId, requestId) => {
     let timer: NodeJS.Timeout | undefined;
-    const adding = add(userId, requestId).catch((error: unknown) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'the person’s businesses in the Team service were not checked'));
-    await Promise.race([adding, new Promise<void>((resolve) => { timer = setTimeout(resolve, budgetMs); })]);
+    let over = false;
+    const adding = add(userId, requestId, () => over).catch((error: unknown) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'the person’s businesses in the Team service were not checked'));
+    await Promise.race([adding, new Promise<void>((resolve) => { timer = setTimeout(() => { over = true; resolve(); }, budgetMs); })]);
     clearTimeout(timer);
   };
 }

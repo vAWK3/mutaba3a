@@ -12994,7 +12994,7 @@ export interface AddTeamBusinessInput {
   requestId: string | null;
   at: Date;
 }
-/** `exists`: a record has this id, whoever's. `kept_records`: an erased business left documents under it that MTB3A keeps by law. Neither writes anything. */
+/** `exists`: a record has this id, whoever's. `kept_records`: an erased business left something under it (`hasLeftovers`). Neither writes anything. */
 export type AddTeamBusinessResult = { kind: 'created'; organization: Organization; integration: IntegrationRecord | null } | { kind: 'owner_unavailable' | 'exists' | 'kept_records' };
 
 export interface ConnectOwnedProfileInput {
@@ -13036,6 +13036,8 @@ export interface PartnerProfileRepository {
   provision(input: ProvisionPartnerProfileInput): Promise<ProvisionPartnerProfileResult>;
   /** As `provision`, for a business the Team service has already: its id, and its team recorded as TEAM with nobody put there by MTB3A. */
   addFromTeam(input: AddTeamBusinessInput): Promise<AddTeamBusinessResult>;
+  /** Whether an erased business left something under this id: documents and details kept by law, or files and papers still to be erased. */
+  hasLeftovers(organizationId: string): Promise<boolean>;
   /** MUT-2723: the businesses the person may connect to an app (`mayConnect`), oldest first. */
   listConnectable(userId: string): Promise<Organization[]>;
   /** Connects one of those to the app's tenant, audited. UniqueViolation when the tenant has another. */

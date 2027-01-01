@@ -14,7 +14,8 @@ export interface PartnerProfileRows {
   /** MUT-2812: whether a business connected to Malafat is covered by it. */
   malafatCovers: (organizationId: string, at: Date) => boolean;
   hasLiveKey: (organizationId: string) => boolean;
-  hasIssuedDocuments: (organizationId: string) => boolean;
+  /** What an erased business left under its id. */
+  hasLeftovers: (organizationId: string) => boolean;
   recordTeam: (organizationId: string, at: Date) => void;
   audit: (events: AuditEventInput[], at: Date) => void;
 }
@@ -74,10 +75,11 @@ export function memoryPartnerProfiles(rows: PartnerProfileRows): PartnerProfileR
       rows.audit(provisionedAudit(organization, integration.id, input), input.at);
       return { kind: 'created', organization: { ...organization }, integration: { ...integration } };
     },
+    hasLeftovers: async (organizationId) => rows.hasLeftovers(organizationId),
     addFromTeam: async (input) => {
       if (!usable(input.ownerUserId)) return { kind: 'owner_unavailable' };
       if (rows.orgs.has(input.organizationId)) return { kind: 'exists' };
-      if (rows.hasIssuedDocuments(input.organizationId)) return { kind: 'kept_records' };
+      if (rows.hasLeftovers(input.organizationId)) return { kind: 'kept_records' };
       if (input.connection) assertTenantFree(input.connection.provider, input.connection.externalTenantId);
       if ([...rows.orgs.values()].some((o) => o.slug === input.slug)) throw new UniqueViolation('organizations.slug');
       keepOpen(input.ownerUserId, null, input.freeBusinessCap, input.requestId, input.at);

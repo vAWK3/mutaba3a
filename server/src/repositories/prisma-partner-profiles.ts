@@ -3,9 +3,17 @@ import { keepOpenChoice } from '../billing/business-cap.js';
 import { MALAFAT_GRANTED_BY } from '../billing/entitlement.js';
 import { addedFromTeamAudit, assignRefusal, connectedAudit, keptOpenAudit, mayOwn, ownerAssignedAudit, provisionedAudit } from '../partner-profiles.js';
 import type { PartnerProfileRepository, UserStatus } from './ports.js';
+import { RETAINED_ISSUING_TABLES } from './prisma-purge-tables.js';
 import { auditRows, lockOrganization, translate } from './prisma.js';
 
 type Tx = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0];
+
+/** What an erased business leaves under its id: the clean-up still owed, which would take a new record's files and papers with it, and what the law keeps. */
+const LEFT_BY_ERASED = ['storage_purges', 'makhzan_erasures', ...RETAINED_ISSUING_TABLES];
+async function leftUnder(db: Pick<Tx, '$queryRawUnsafe'>, organizationId: string): Promise<boolean> {
+  const [row] = await db.$queryRawUnsafe<Array<{ left: boolean }>>(`SELECT (${LEFT_BY_ERASED.map((table) => `EXISTS (SELECT 1 FROM "${table}" WHERE "organizationId" = $1::uuid)`).join(' OR ')}) AS "left"`, organizationId);
+  return row!.left;
+}
 
 interface LockedPerson { status: UserStatus; deleteAfter: Date | null; activeBusinessIds: string[] }
 
@@ -62,13 +70,14 @@ export function prismaPartnerProfiles(db: () => PrismaClient, malafatPays: () =>
           return { kind: 'created' as const, organization, integration };
         }),
       ),
+    hasLeftovers: (organizationId) => leftUnder(db(), organizationId),
     addFromTeam: (input) =>
       translate(() =>
         db().$transaction(async (tx) => {
           const person = await lockPerson(tx, input.ownerUserId);
           if (!person || !usable(person)) return { kind: 'owner_unavailable' as const };
           if (await tx.organization.findUnique({ where: { id: input.organizationId }, select: { id: true } })) return { kind: 'exists' as const };
-          if (await tx.issuedDocument.findFirst({ where: { organizationId: input.organizationId }, select: { id: true } })) return { kind: 'kept_records' as const };
+          if (await leftUnder(tx, input.organizationId)) return { kind: 'kept_records' as const };
           await keepOpen(tx, malafatPays(), input.ownerUserId, person, null, input.freeBusinessCap, input.requestId, input.at);
           const organization = await tx.organization.create({
             data: { id: input.organizationId, name: input.name, slug: input.slug, defaultCurrency: input.defaultCurrency, timezone: input.timezone, profileType: 'BUSINESS', ownerUserId: input.ownerUserId, createdAt: input.at },

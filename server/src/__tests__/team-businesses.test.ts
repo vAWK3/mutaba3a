@@ -14,7 +14,7 @@ const UID = 'uid-owner';
 const orgOf = (over: Partial<TeamOrg> = {}): TeamOrg => ({ orgId: randomUUID(), name: 'Olive Press', ownerId: UID, source: 'TEAM', home: 'makhzan', apps: ['makhzan', 'mtb3a'], ...over });
 const rowOf = (o: TeamOrg, over: Partial<TeamOrgRow> = {}): TeamOrgRow => ({ orgId: o.orgId, name: o.name, role: 'ADMIN', status: 'ACTIVE', source: o.source, isOwner: o.ownerId === UID, ...over });
 
-function setup(orgs: TeamOrg[], rows: TeamOrgRow[] = orgs.map((o) => rowOf(o)), refuse?: TeamClientError) {
+function setup(orgs: TeamOrg[], rows: TeamOrgRow[] = orgs.map((o) => rowOf(o)), refuse?: TeamClientError, budgetMs?: number) {
   const organization = vi.fn(async (id: string) => orgs.find((o) => o.orgId === id) ?? null);
   const connectSelf = vi.fn(async (id: string, token: string) => {
     expect(token).toBeTruthy();
@@ -26,14 +26,14 @@ function setup(orgs: TeamOrg[], rows: TeamOrgRow[] = orgs.map((o) => rowOf(o)), 
   const h = identityApp({
     signup: { open: true },
     app: {
-      partnerServiceTokens: { MTHOOL: SERVICE }, registerBusinessTeam: async () => true, teamOrganizations: { organization, connectSelf },
+      partnerServiceTokens: { MTHOOL: SERVICE, MALAFAT: SERVICE }, registerBusinessTeam: async () => true, teamOrganizations: { organization, connectSelf },
     },
   });
-  const add = createAddOwnedTeamBusinesses({ store: h.store, client: { organization }, orgsOf, now: h.now, logger: { warn: () => {} } as unknown as Logger });
+  const add = createAddOwnedTeamBusinesses({ store: h.store, client: { organization }, orgsOf, now: h.now, logger: { warn: () => {} } as unknown as Logger, ...(budgetMs === undefined ? {} : { budgetMs }) });
   const headers = (token?: string) => ({ 'x-service-token': SERVICE, ...(token ? { authorization: `Bearer ${token}` } : {}) });
   return {
     ...h, organization, connectSelf, orgsOf,
-    make: (body: Record<string, unknown>, token: string | undefined = h.token(UID)) => h.app.request('/partner/v1/MTHOOL/profiles', json({ externalTenantId: 't-1', displayName: 'Typed in the app', ...body }, headers(token))),
+    make: (body: Record<string, unknown>, token: string | undefined = h.token(UID, { email: 'nour@firm.ps', emailVerified: true }), provider = 'MTHOOL') => h.app.request(`/partner/v1/${provider}/profiles`, json({ externalTenantId: 't-1', displayName: 'Typed in the app', ...body }, headers(token))),
     async owner(uid = UID) {
       const p = await provisionPerson(h);
       await h.store.barmajiyatIdentities.link({ uid, userId: p.id, proof: 'PASSWORD', at: h.now(), audit: [] });
@@ -108,7 +108,75 @@ describe('the owner opens MTB3A', () => {
   });
 });
 
+describe('what the visit never does', () => {
+  it('writes nothing once its time is over, and the next visit adds it', async () => {
+    const org = orgOf();
+    const s = setup([org], undefined, undefined, 20);
+    const p = await s.owner();
+    let answer: (o: TeamOrg) => void = () => {};
+    s.organization.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    await s.visit(p.id);
+    answer(org);
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    expect(await s.businesses(p.id)).toEqual([]);
+    await s.visit(p.id);
+    expect(await s.businesses(p.id)).toHaveLength(1);
+  });
+
+  it('gives a business with no name the person’s own: it waits for a name', async () => {
+    const s = setup([orgOf({ name: null })]);
+    const p = await s.owner();
+    await s.visit(p.id);
+    expect(await s.businesses(p.id)).toEqual([]);
+  });
+});
+
 describe('POST /partner/v1/{provider}/profiles with organizationId', () => {
+  it('MTB3A’s own refusals come before the connection and make nothing', async () => {
+    const org = orgOf();
+    const s = setup([org]);
+    const left = vi.spyOn(s.store.partnerProfiles, 'hasLeftovers').mockResolvedValueOnce(true);
+    expect(await refusal(await s.make({ organizationId: org.orgId }), 409)).toMatchObject({ reason: 'ORGANIZATION_UNAVAILABLE' });
+    left.mockRestore();
+    expect(await refusal(await s.make({ organizationId: org.orgId }, s.token(UID)), 401)).toMatchObject({ reason: 'EMAIL_NOT_VERIFIED' });
+    const taken = await provisionPerson(s);
+    const { email } = (await s.store.users.getById(taken.id))!;
+    expect(await refusal(await s.make({ organizationId: org.orgId }, s.token(UID, { email, emailVerified: true })), 409)).toMatchObject({ reason: 'ACCOUNT_EXISTS' });
+    expect(s.connectSelf).not.toHaveBeenCalled();
+    expect(await s.store.barmajiyatIdentities.findByUid(UID)).toBeNull();
+    expect(await s.store.organizations.getById(org.orgId)).toBeNull();
+  });
+
+  it('Malafat gets the same answer whether the owner opened MTB3A first or not', async () => {
+    const org = orgOf();
+    const s = setup([org]);
+    const p = await s.owner();
+    expect(await refusal(await s.make({ organizationId: org.orgId }, undefined, 'MALAFAT'), 409)).toMatchObject({ reason: 'OPERATOR_ONLY' });
+    await s.visit(p.id);
+    expect(await refusal(await s.make({ organizationId: org.orgId }, undefined, 'MALAFAT'), 409)).toMatchObject({ reason: 'OPERATOR_ONLY' });
+    expect(s.connectSelf).not.toHaveBeenCalled();
+  });
+
+  it('two organizations at once for one tenant: one is made, the other is told so', async () => {
+    const [a, b] = [orgOf(), orgOf()];
+    const s = setup([a, b]);
+    await s.owner();
+    const answers = await Promise.all([a, b].map(async (o) => { const res = await s.make({ organizationId: o.orgId }); return { asked: o.orgId, status: res.status, body: await read(res) }; }));
+    expect(answers.map((x) => x.status).sort()).toEqual([201, 409]);
+    const won = answers.find((x) => x.status === 201)!;
+    expect(won.body.profileId).toBe(won.asked);
+    expect(answers.find((x) => x.status === 409)!.body.error.details.reason).toBe('TENANT_CONNECTED');
+  });
+
+  it.each([['STRONG_FACTOR_REQUIRED', 401, 401, 'STRONG_FACTOR_REQUIRED'], ['UNAUTHENTICATED', 401, 401, 'TOKEN_INVALID'], ['INTERNAL', 500, 503, undefined]] as const)('the Team service’s %s is told as it is, and nothing is made', async (code, status, answer, reason) => {
+    const org = orgOf();
+    const s = setup([org], [], new TeamClientError(status, code));
+    const res = await s.make({ organizationId: org.orgId });
+    expect(res.status).toBe(answer);
+    expect((await read(res)).error.details?.reason).toBe(reason);
+    expect(await s.store.barmajiyatIdentities.findByUid(UID)).toBeNull();
+  });
+
   it('makes the record under that id, named by the Team service, and answers the same twice', async () => {
     const org = orgOf();
     const s = setup([org]);

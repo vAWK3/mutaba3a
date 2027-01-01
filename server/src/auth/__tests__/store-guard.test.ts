@@ -508,6 +508,7 @@ describe('STORE_ACCESS', () => {
       'partnerProfiles.addFromTeam',
       'partnerProfiles.assignOwner',
       'partnerProfiles.connectOwned',
+      'partnerProfiles.hasLeftovers',
       'partnerProfiles.listConnectable',
       'partnerProfiles.listOwnerless',
       'partnerProfiles.provision',

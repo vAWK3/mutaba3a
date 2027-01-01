@@ -29,29 +29,42 @@ export interface TeamProfilesView {
 }
 
 const ORGS_FRESH_MS = 60_000;
+/** After no answer, nobody waits for that person's list again for this long. */
+const ORGS_FAILED_MS = 15_000;
 const ORGS_MAX_ENTRIES = 5_000;
 
 type WarnLogger = { warn(fields: object, message: string): void };
 
-/** A person's businesses in the Team service, kept a minute in this process; none when it doesn't answer. Shared by the profile list and the first visit (BAR-131), so one request asks once. */
+/** A person's businesses in the Team service, kept a minute in this process; none when it doesn't answer, and for a moment after. Shared by the profile list and the first visit (BAR-131): whoever asks while a call runs waits for that one. */
 export function createTeamOrgsReader(options: { client: Pick<TeamClient, 'orgsOf'>; now?: () => number; logger?: WarnLogger }): (uid: string) => Promise<TeamOrgRow[]> {
   const { client, logger } = options;
   const clock = options.now ?? Date.now;
   // It only feeds the greyed rows and what is missing here, so a short in-process cache is enough (no grace: down = none).
-  const orgsCache = new Map<string, { rows: TeamOrgRow[]; at: number }>();
+  const orgsCache = new Map<string, { rows: TeamOrgRow[]; until: number }>();
+  const asking = new Map<string, Promise<TeamOrgRow[]>>();
+  const keep = (uid: string, rows: TeamOrgRow[], ms: number) => {
+    if (orgsCache.size >= ORGS_MAX_ENTRIES && !orgsCache.has(uid)) orgsCache.delete(orgsCache.keys().next().value!);
+    orgsCache.set(uid, { rows, until: clock() + ms });
+    return rows;
+  };
 
-  return async (uid) => {
-    const hit = orgsCache.get(uid);
-    if (hit && clock() - hit.at < ORGS_FRESH_MS) return hit.rows;
+  const ask = async (uid: string): Promise<TeamOrgRow[]> => {
     try {
-      const rows = await client.orgsOf(uid);
-      if (orgsCache.size >= ORGS_MAX_ENTRIES && !orgsCache.has(uid)) orgsCache.delete(orgsCache.keys().next().value!);
-      orgsCache.set(uid, { rows, at: clock() });
-      return rows;
+      return keep(uid, await client.orgsOf(uid), ORGS_FRESH_MS);
     } catch (error) {
       logger?.warn({ error: error instanceof Error ? error.message : String(error) }, 'team service did not answer the org list');
-      return [];
+      return keep(uid, [], ORGS_FAILED_MS);
     }
+  };
+
+  return (uid) => {
+    const hit = orgsCache.get(uid);
+    if (hit && clock() < hit.until) return Promise.resolve(hit.rows);
+    const running = asking.get(uid);
+    if (running) return running;
+    const call = ask(uid).finally(() => asking.delete(uid));
+    asking.set(uid, call);
+    return call;
   };
 }
 
