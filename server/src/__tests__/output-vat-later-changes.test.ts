@@ -4,14 +4,15 @@ import type { LedgerStore } from '../repositories/ports.js';
 import { PrismaLedgerStore } from '../repositories/prisma.js';
 import { ADMIN, businessOf, idem, issuingHarness, json, person, read, type Loose } from './helpers/accountants.js';
 
-/** MUT-2837: money put on a charge, or a charge credited, after its receipt counted. Prices include 18% VAT: 590.00 holds 90.00. Today is 2026-11-06. */
+/** MUT-2837: money put on a charge, or a charge credited, after its receipt counted. Prices include 18% VAT: 590.00 holds 90.00. Today is 2026-11-06.
+ * The charges carry VAT and no VAT choice of a person's, and the money is a connected app's: issuing takes over neither. */
 const url = process.env.MUTABA3A_TEST_DATABASE_URL;
 const prisma = url ? PrismaLedgerStore.connect(url) : null;
 afterAll(async () => void (await prisma?.disconnect()));
 const STORES: Array<[string, () => LedgerStore]> = [['memory', () => new MemoryLedgerStore()], ...(prisma ? [['Prisma', () => prisma] as [string, () => LedgerStore]] : [])];
 
 async function world(store: LedgerStore) {
-  const h = issuingHarness({ store });
+  const h = issuingHarness({ store, documentFlow: true });
   const owner = await person(h);
   await h.app.request(`/admin/v1/users/${owner.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN });
   const profileId = await businessOf(h, owner, 'Barmajiyat');
@@ -24,15 +25,27 @@ async function world(store: LedgerStore) {
     return read(res);
   };
   const customer = await must('/v1/customers', { name: 'Acme Digital Ltd.' }, 201);
-  const owed = (amount: string, occurredOn: string) => must('/v1/income', { kind: 'owed', amount, currency: 'ILS', occurredOn, customerId: customer.id, pricesIncludeVat: true }, 201);
-  const received = (amount: string, occurredOn: string) => must('/v1/income', { kind: 'received', amount, currency: 'ILS', occurredOn, customerId: customer.id }, 201);
+  const at = new Date('2026-11-06T09:00:00.000Z');
+  const minor = (amount: string) => BigInt(amount.replace('.', ''));
+  const base = { organizationId: profileId, customerId: customer.id as string, projectId: null, currency: 'ILS', createdByUserId: owner.userId, requestId: null };
+  const owed = (amount: string, postingDate: string) => {
+    const grossMinor = minor(amount);
+    const netMinor = (grossMinor * 100n) / 118n;
+    return store.receivables.createAdjustment({ ...base, netMinor, vatMinor: grossMinor - netMinor, grossMinor, vatTreatment: 'STANDARD_RATED', vatRateBasisPoints: 1800, title: null, dueDate: '2026-12-31', postingDate, postedAt: at }, at);
+  };
+  const received = async (amount: string, receivedOn: string) =>
+    (await store.payments.create({ ...base, amountMinor: minor(amount), receivedOn, method: 'BANK', reference: null, receiptNumber: null, notes: null, replacesPaymentId: null, origin: 'INTEGRATION', captureSource: null, allocations: [] }, at)).payment;
+  const captured = (amount: string, occurredOn: string) => must('/v1/income', { kind: 'received', amount, currency: 'ILS', occurredOn, customerId: customer.id }, 201);
   const issue = (docType: string, documentDate: string, amount: string, over: Record<string, unknown>) =>
     must('/v1/issued-documents', { docType, documentDate, currency: 'ILS', language: 'en', customerId: customer.id, pricesIncludeVat: true, lines: [{ description: 'Work', kind: 'SERVICE', quantity: '1', unitPrice: amount, pricesIncludeVat: true }], ...over }, 201);
-  const apply = (paymentId: string, receivableId: string, amount: string) => must(`/v1/payments/${paymentId}/apply`, { allocations: [{ receivableId, amount }], issue: false }, 200);
+  /** What the partner route POST /v1/payments/{id}/allocations writes. */
+  const apply = async (paymentId: string, receivableId: string, amount: string) => expect(await store.payments.allocate(profileId, paymentId, [{ receivableId, amountMinor: minor(amount) }], at)).not.toBeNull();
+  const applyInApp = (paymentId: string, receivableId: string, amount: string) => must(`/v1/payments/${paymentId}/apply`, { allocations: [{ receivableId, amount }], issue: false }, 200);
   const credit = (receivableId: string, amount: string, effectiveDate: string) => must(`/v1/receivables/${receivableId}/credits`, { amount, reason: 'Discount', reasonCode: 'DISCOUNT', effectiveDate }, 201);
   const vat = async (from: string, to: string): Promise<string> => ((await read(await h.app.request(`/v1/summaries/vat?from=${from}&to=${to}`, { headers: on }))).currencies as Loose[])[0]?.outputVat ?? '0.00';
   const months = async () => ({ september: await vat('2026-09-01', '2026-09-30'), october: await vat('2026-10-01', '2026-10-31'), november: await vat('2026-11-01', '2026-11-30'), year: await vat('2026-01-01', '2026-12-31') });
-  return { owed, received, issue, apply, credit, months, close: (month: string) => must('/v1/close', { month }, 200) };
+  const close = async (month: string) => expect((await store.organizations.closeMonth(profileId, month, null, at, { actorId: owner.userId, requestId: null })).kind).toBe('closed');
+  return { owed, received, captured, issue, apply, applyInApp, credit, months, close };
 }
 
 describe.each(STORES)('output VAT after a later change (MUT-2837, %s)', (_name, store) => {
@@ -70,6 +83,18 @@ describe.each(STORES)('output VAT after a later change (MUT-2837, %s)', (_name, 
     const after = await w.months();
     expect(after.september).toBe(reported.september);
     expect(after.year).toBe('90.00');
+  });
+
+  it('3c: the same from the app, for money that had paid part of another charge before its receipt', async () => {
+    const w = await world(store());
+    const payment = await w.captured('1180.00', '2026-09-20');
+    await w.applyInApp(payment.id, (await w.owed('590.00', '2026-09-01')).id, '590.00');
+    await w.issue('RECEIPT', '2026-09-20', '1180.00', { fromEntry: { kind: 'received', id: payment.id } });
+    const reported = await w.months();
+    expect(reported.september).toBe('90.00');
+    await w.close('2026-09');
+    await w.applyInApp(payment.id, (await w.owed('1180.00', '2026-11-01')).id, '590.00');
+    expect(await w.months()).toMatchObject({ september: '90.00', november: '90.00', year: '180.00' });
   });
 
   it("3b: an invoice-receipt keeps its whole VAT when part of its money is put on a charge later", async () => {
