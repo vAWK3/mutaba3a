@@ -611,6 +611,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.309.0': '5f1ee6f78e70b7259e2058f0ad8954b333a53c08522b0dc0535a07f51e397973',
   // MUT-2696 (epic MUT-1840): moments push_document_request_answered, notification_opened document_request_answered. 2.309.0 is MUT-2421's. The phone's fixture is re-synced by the phone ticket.
   '2.310.0': '8a65cee539aec7c533ad6bef2633636752dbb9b5b17518ac14d9b08f1e4f978a',
+  // BAR-55: passkey_offer_* gain the phone; passkey_sign_in_cancelled|unfinished and passkey_fallback_used gain platform and os. 2.311.0 is MUT-2763's.
+  '2.312.0': '52edc2c25e012ee746270af5e47bee9442b6511fa616cd7144ee785f3d1aa30c',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1303,9 +1305,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       partner_link_opened: ['portal'],
       partner_signup_attributed: ['portal', 'ios', 'android'],
       // BAR-77 (ADR-721 P4): the Add a passkey card on Home.
-      passkey_offer_shown: ['portal'],
-      passkey_offer_accepted: ['portal'],
-      passkey_offer_dismissed: ['portal'],
+      passkey_offer_shown: ['portal', 'ios', 'android'],
+      passkey_offer_accepted: ['portal', 'ios', 'android'],
+      passkey_offer_dismissed: ['portal', 'ios', 'android'],
       // MUT-2006, MUT-2274 (epic MUT-2005): reminders and the ways to pay they carry.
       customer_reminder_sent: ['portal', 'ios', 'android'],
       pay_methods_changed: ['portal', 'ios', 'android'],

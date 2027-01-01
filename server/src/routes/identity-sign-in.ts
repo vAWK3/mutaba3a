@@ -8,7 +8,7 @@ import { verifyCurrentPassword } from '../auth/current-password.js';
 import { personSession, type AppEnv, type SessionSettings } from '../auth/middleware.js';
 import { isSamePortalOrigin, requestClientIp, sessionCookieName, sessionLifetime } from '../auth/sessions.js';
 import type { SignInLockout } from '../auth/sign-in-lockout.js';
-import { browserFamilyOf } from '../analytics/sign-in-events.js';
+import { passkeyReportFrom } from '../analytics/sign-in-events.js';
 import { beginOrIssue, identityLinkConflict, identityLinkedAudit, invalidCredentials, isLinkRefusalLogged, linkOutcomeOf, underReview, verifyPassword } from '../auth/sign-in.js';
 import type { TwoFactorFlow } from '../auth/two-factor-flow.js';
 import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
@@ -86,12 +86,12 @@ const confirmAddress = (address: string | null): ApiError =>
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const ClientSchema = z.enum(['web', 'app']).default('web');
-/** BAR-77: a passkey sign-in the portal could not finish, reported so PostHog can count it (the service sees only the ends it handles). */
+/** BAR-77: a passkey sign-in the portal or the phone (BAR-55, `client: app`) could not finish, reported so PostHog can count it (the service sees only the ends it handles). */
 const CeremonyReportSchema = z
   .discriminatedUnion('outcome', [
-    z.object({ outcome: z.literal('cancelled') }).strict(),
-    z.object({ outcome: z.literal('failed'), reason: z.enum(['refused', 'network', 'timeout', 'other']) }).strict(),
-    z.object({ outcome: z.literal('fallback_used'), reason: z.enum(['related_origins', 'older_passkey']) }).strict(),
+    z.object({ outcome: z.literal('cancelled'), client: ClientSchema }).strict(),
+    z.object({ outcome: z.literal('failed'), reason: z.enum(['refused', 'network', 'timeout', 'other']), client: ClientSchema }).strict(),
+    z.object({ outcome: z.literal('fallback_used'), reason: z.enum(['related_origins', 'older_passkey']), client: ClientSchema }).strict(),
   ])
   .openapi('PasskeyCeremonyReport');
 const IdTokenSchema = z.string().min(20).max(8192).openapi({ description: 'The Barmajiyat Identity (Firebase Auth) ID token' });
@@ -147,9 +147,9 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
   const cookieOptions = { path: '/', httpOnly: true, secure: settings.secureCookie, sameSite: 'Strict' } as const;
   const signInDeps = { store, passwordHasher: options.passwordHasher, throttle: options.throttle, pepper: settings.pepper, twoFactor: options.twoFactor };
 
-  async function guard(c: Context<AppEnv>, kind: 'web' | 'app'): Promise<void> {
+  async function guard(c: Context<AppEnv>, kind: 'web' | 'app', bucket = 'sign-in'): Promise<void> {
     const ip = requestClientIp((h) => c.req.header(h), settings);
-    const decision = await options.ipLimiter.check(`sign-in:${ip}`, c.get('now')());
+    const decision = await options.ipLimiter.check(`${bucket}:${ip}`, c.get('now')());
     if (!decision.allowed) {
       c.header('Retry-After', String(decision.retryAfterSeconds));
       throw new ApiError('RATE_LIMITED', 'Too many sign-in attempts from this address', { retryAfterSeconds: decision.retryAfterSeconds });
@@ -534,20 +534,21 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
       method: 'post',
       path: '/v1/auth/identity/passkey-ceremony',
       tags: ['Sign in with Barmajiyat'],
-      summary: 'The portal reports a passkey sign-in that did not finish (BAR-77)',
-      description: 'Sends passkey_sign_in_cancelled, passkey_sign_in_unfinished or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. Same-site portal calls only. 204 always, whether or not analytics is on.',
+      summary: 'A passkey sign-in that did not finish (BAR-77)',
+      description: 'Sends passkey_sign_in_cancelled, passkey_sign_in_unfinished or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. The portal calls it same-site; the phone sends `client: app` (BAR-55). Limited per address, apart from sign-in. 204 always, whether or not analytics is on.',
       security: [],
       request: { body: { required: true, content: { 'application/json': { schema: CeremonyReportSchema } } } },
       responses: { 204: { description: 'Noted' }, 403: errorResponse('CROSS_SITE_REQUEST'), 429: errorResponse('RATE_LIMITED') },
     }),
     async (c) => {
       const body = c.req.valid('json');
-      await guard(c, 'web');
-      const browser_family = browserFamilyOf(c.req.header('user-agent'));
+      // BAR-55: reports have their own count, so they never use up real sign-ins.
+      await guard(c, body.client, 'passkey-report');
+      const from = passkeyReportFrom(c, body.client);
       const events = c.get('serverEventSink');
       try {
-        if (body.outcome === 'cancelled') events.emit('passkey_sign_in_cancelled', { browser_family });
-        else events.emit(body.outcome === 'failed' ? 'passkey_sign_in_unfinished' : 'passkey_fallback_used', { reason: body.reason, browser_family });
+        if (body.outcome === 'cancelled') events.emit('passkey_sign_in_cancelled', from);
+        else events.emit(body.outcome === 'failed' ? 'passkey_sign_in_unfinished' : 'passkey_fallback_used', { reason: body.reason, ...from });
       } catch {
         // Analytics never fails the portal.
       }

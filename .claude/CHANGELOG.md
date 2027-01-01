@@ -1,3 +1,7 @@
+## 2027-01-01 - Passkey counts from the phone (BAR-55)
+- Why: the phone's Add a passkey sheet and a Passkey link that ended without a passkey were counted nowhere.
+- Changed (server): `POST /v1/auth/identity/passkey-ceremony` takes `client` (`web` by default); `app` needs no portal origin and adds `platform`, `os`. Analytics contract 2.312.0, API 1.692.0-bar55 (renumber at merge if taken). The phone sends `passkey_offer_shown|accepted|dismissed`. Files: server/src/routes/identity-sign-in.ts, analytics/sign-in-events.ts, docs/analytics.
+
 ## 2027-01-01 - Invoicing setup: the chosen bank account shows as chosen (MUT-2809)
 - Why: while another account was being chosen both radios said checked, so the browser kept the printed one ticked, and pressing it to go back did nothing.
 - Changed (website): exactly one is ticked, the account being chosen, else the printed one. Files: src/hosted/pages/invoicing/BankDetailsSwitch.tsx and its test.

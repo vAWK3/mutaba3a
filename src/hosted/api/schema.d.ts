@@ -4306,8 +4306,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * The portal reports a passkey sign-in that did not finish (BAR-77)
-         * @description Sends passkey_sign_in_cancelled, passkey_sign_in_unfinished or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. Same-site portal calls only. 204 always, whether or not analytics is on.
+         * A passkey sign-in that did not finish (BAR-77)
+         * @description Sends passkey_sign_in_cancelled, passkey_sign_in_unfinished or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. The portal calls it same-site; the phone sends `client: app` (BAR-55). Limited per address, apart from sign-in. 204 always, whether or not analytics is on.
          */
         post: {
             parameters: {
@@ -99078,16 +99078,31 @@ export interface components {
         PasskeyCeremonyReport: {
             /** @enum {string} */
             outcome: "cancelled";
+            /**
+             * @default web
+             * @enum {string}
+             */
+            client: "web" | "app";
         } | {
             /** @enum {string} */
             outcome: "failed";
             /** @enum {string} */
             reason: "refused" | "network" | "timeout" | "other";
+            /**
+             * @default web
+             * @enum {string}
+             */
+            client: "web" | "app";
         } | {
             /** @enum {string} */
             outcome: "fallback_used";
             /** @enum {string} */
             reason: "related_origins" | "older_passkey";
+            /**
+             * @default web
+             * @enum {string}
+             */
+            client: "web" | "app";
         };
         AccountantGrant: {
             /** Format: uuid */

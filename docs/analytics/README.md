@@ -163,8 +163,8 @@ Four events, epic MUT-579. PostHog carries the top of the funnel only: the hoste
 |---|---|---|
 | `signed_in` | API, where a session is made (`serverEvents`) | `method` (password, passkey_legacy, barmajiyat, barmajiyat_passkey, malafat, email_code), `platform` (web, app) |
 | `passkey_sign_in_success` | API, with `signed_in` when a passkey was the way in | `method`, `platform`, `browser_family` |
-| `passkey_sign_in_cancelled`, `passkey_sign_in_unfinished`, `passkey_fallback_used` | API, from the portal's `POST /v1/auth/identity/passkey-ceremony` (`serverEvents`) | `reason` (failed: refused, network, timeout, other; fallback: related_origins, older_passkey), `browser_family` |
-| `passkey_offer_shown`, `passkey_offer_accepted`, `passkey_offer_dismissed` | portal, the Home card (signed in, consent on) | `offers_left` (three, two, one) on shown |
+| `passkey_sign_in_cancelled`, `passkey_sign_in_unfinished`, `passkey_fallback_used` | API, from `POST /v1/auth/identity/passkey-ceremony`, the portal's or the phone's (`serverEvents`) | `reason` (failed: refused, network, timeout, other; fallback: related_origins, older_passkey), `browser_family`; `platform`, `os` from the phone |
+| `passkey_offer_shown`, `passkey_offer_accepted`, `passkey_offer_dismissed` | portal, the Home card; phone, the suggestion sheet (signed in, consent on) | `offers_left` (three, two, one) on shown |
 
 - The signed-out sign-in page loads no analytics: it reports to the API, which sends the event. Never an account, an address, a uid or a token.
 - PostHog project 304889: dashboard "Barmajiyat sign-in" and the alert "Passkey sign-in success under 85%" are created after the first release sends these events (docs/operations/before-release.md). The R3 gate "no legacy sign-in for 30 days" reads `signed_in` by `method`.
