@@ -46,7 +46,10 @@ async function world(store: LedgerStore) {
   const vat = async (from: string, to: string): Promise<string> => ((await read(await h.app.request(`/v1/summaries/vat?from=${from}&to=${to}`, { headers: on }))).currencies as Loose[])[0]?.outputVat ?? '0.00';
   const months = async () => ({ september: await vat('2026-09-01', '2026-09-30'), october: await vat('2026-10-01', '2026-10-31'), november: await vat('2026-11-01', '2026-11-30'), year: await vat('2026-01-01', '2026-12-31') });
   const close = async (month: string) => expect((await store.organizations.closeMonth(profileId, month, null, at, { actorId: owner.userId, requestId: null })).kind).toBe('closed');
-  return { owed, received, captured, issue, apply, applyInApp, credit, months, close };
+  /** Two hours pass: past what was applied an hour after the documents. */
+  const later = () => h.setNow(hours(2));
+  const typed = (amount: string, occurredOn: string) => must('/v1/income', { kind: 'owed', amount, currency: 'ILS', occurredOn, customerId: customer.id }, 201);
+  return { typed, later, owed, received, captured, issue, apply, applyInApp, credit, months, close };
 }
 
 describe.each(STORES)('output VAT after a later change (MUT-2837, %s)', { timeout: 30_000 }, (_name, store) => {
@@ -119,6 +122,39 @@ describe.each(STORES)('output VAT after a later change (MUT-2837, %s)', { timeou
     expect(reported).toEqual({ september: '180.00', october: '0.00', november: '0.00', year: '180.00' });
     await w.apply(payment.id, (await w.owed('590.00', '2026-11-01')).id, '590.00');
     expect(await w.months()).toEqual(reported);
+  });
+
+  it('3f: money with its own tax invoice stays counted once, also after another invoice it paid is credited and it pays a third charge', async () => {
+    const w = await world(store());
+    const payment = await w.received('590.00', '2026-09-20');
+    const receipt = await w.issue('RECEIPT', '2026-09-20', '590.00', { fromEntry: { kind: 'received', id: payment.id } });
+    await w.issue('TAX_INVOICE', '2026-10-10', '590.00', { appliesToDocumentId: receipt.id });
+    const first = await w.owed('590.00', '2026-11-01');
+    await w.apply(payment.id, first.id, '590.00');
+    w.later();
+    const invoice = await w.issue('TAX_INVOICE', '2026-11-02', '590.00', { fromEntry: { kind: 'owed', id: first.id } });
+    expect(await w.months()).toMatchObject({ october: '90.00', november: '90.00', year: '180.00' });
+    await w.issue('CREDIT_NOTE', '2026-11-03', '590.00', { originalId: invoice.id, paidPart: { mode: 'KEEP' } });
+    expect(await w.months()).toMatchObject({ october: '90.00', november: '0.00', year: '90.00' });
+    await w.apply(payment.id, (await w.owed('590.00', '2026-11-04')).id, '590.00');
+    expect(await w.months()).toEqual({ september: '0.00', october: '90.00', november: '0.00', year: '90.00' });
+  });
+
+  it('MUT-2841: an invoice-receipt keeps its VAT when its money had paid a charge typed without VAT, all or part of it', async () => {
+    const w = await world(store());
+    const payment = await w.captured('1180.00', '2026-10-05');
+    await w.applyInApp(payment.id, (await w.typed('590.00', '2026-10-01')).id, '590.00');
+    await w.applyInApp(payment.id, (await w.owed('590.00', '2026-10-01')).id, '590.00');
+    await w.issue('TAX_INVOICE_RECEIPT', '2026-10-05', '1180.00', { fromEntry: { kind: 'received', id: payment.id } });
+    expect(await w.months()).toEqual({ september: '0.00', october: '180.00', november: '0.00', year: '180.00' });
+  });
+
+  it('MUT-2841: a tax invoice for a partly paid charge typed without VAT counts its VAT', async () => {
+    const w = await world(store());
+    const charge = await w.typed('1180.00', '2026-10-01');
+    await w.applyInApp((await w.captured('590.00', '2026-10-05')).id, charge.id, '590.00');
+    await w.issue('TAX_INVOICE', '2026-10-06', '1180.00', { fromEntry: { kind: 'owed', id: charge.id } });
+    expect(await w.months()).toMatchObject({ october: '180.00', year: '180.00' });
   });
 
   // Waits for the accountant too, as 3 and 3c: with its tax invoice gone, which day does the receipt's VAT count on?

@@ -89,7 +89,7 @@ export function describeLedgerStoreMut483Contract(name: string, makeStore: () =>
       expect(Object.keys(all.payments[0]!).sort()).toEqual(PAYMENT_FIELDS);
     });
 
-    it('creditsIn reads the credits that take VAT off a live receivable by their effective date, with the receivable fields (MUT-1199)', async () => {
+    it('creditsIn reads the credits on a live receivable with VAT by their effective date, with the receivable fields (MUT-1199)', async () => {
       const store = await makeStore();
       const make = async () => {
         const o = await store.organizations.create({ name: 'Firm', slug: `firm-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
@@ -103,11 +103,11 @@ export function describeLedgerStoreMut483Contract(name: string, makeStore: () =>
       const a = await make();
       const b = await make();
       const inside = (await credit(a.o.id, a.owed.id, '2026-10-20', 340n))!.credit;
-      await credit(a.o.id, a.owed.id, '2026-10-31', 0n);
+      const noVat = (await credit(a.o.id, a.owed.id, '2026-10-31', 0n))!.credit;
       await credit(a.o.id, a.owed.id, '2026-11-05', 340n);
       await credit(b.o.id, b.owed.id, '2026-10-20', 340n);
       const got = await store.receivables.creditsIn(a.o.id, '2026-10-01', '2026-10-31');
-      expect(got).toHaveLength(1);
+      expect(got.map((x) => x.credit.id)).toEqual([inside.id, noVat.id]);
       expect(got[0]!.credit).toMatchObject({ id: inside.id, netMinor: 2_000n, vatMinor: 340n, amountMinor: 2_340n, effectiveDate: '2026-10-20' });
       expect(got[0]!.receivable).toEqual({ id: a.owed.id, currency: 'ILS', title: 'Fee', customerId: a.c.id, projectId: null, pricesIncludeVat: null });
       expect((await store.receivables.creditsIn(a.o.id, '2026-11-01', '2026-11-30')).map((x) => x.credit.effectiveDate)).toEqual(['2026-11-05']);
