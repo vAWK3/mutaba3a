@@ -25,13 +25,20 @@ info:
       The plan on the month's last day decides the included units.
     - An organization has one plan of an app at a time, and one that waits at most: a later purchase takes the place of the one that
       waits. A plan that comes with a new payer starts no earlier than they do; the plan before it stays until then, unless its
-      owner ended it: then it ends on the day it had. A trial still on that day goes on as the new plan's, which is charged the
-      day after it. A trial over before that day is charged for the days until it, by the month also when it was bought by the
-      year; kept after all, it goes by the year again (0.18.0).
+      owner ended it: then it ends on the day it had, and what comes with it ends the same day. A trial still on when the new payer
+      starts, ended by its owner or not, goes on as the new plan's, which is charged the day after it; called off before its first
+      day, the trial is the first plan's again, to its last day. A trial over before that day is charged for the days until it, by
+      the month also when it was bought by the year. Kept after all, it goes by the year again, from the next month when this one
+      is already charged. Another plan bought in those days is charged for the rest of the month at the month's prices, less what
+      is paid, and by the year from the next month; a smaller one starts the next month (0.18.0).
+    - A yearly line is never charged for a year it won't run (0.18.0): ended, or changed for a smaller plan, before its renewal is
+      charged, it is charged by the month to its last day. A bigger plan bought then is charged for its year once, from that day.
     - An add-on bought alone that a plan `includes` isn't paid for twice (0.18.0): when that plan is bought, the add-on ends with what
-      is charged for it, or the day before the plan starts if that is later. It goes on again only when that plan is called off
+      is charged for it (the same day when this month isn't charged yet), or the day before the plan starts if that is later. One
+      that was to end later than that ends then too. It goes on again only when that plan is called off
       before its first day, or another plan of the app that doesn't include it takes its place. When that plan runs and ends, the
-      add-on isn't brought back. One its owner ended stays ended. An add-on whose plan is ending can't be kept alone: `LINE_REQUIRES`.
+      add-on isn't brought back. One its owner ended stays ended. An add-on that hasn't started is
+      dropped when no plan would carry it on its first day. An add-on whose plan is ending can't be kept alone: `LINE_REQUIRES`.
       While a plan that includes it runs, also one with a last day, it isn't sold: `LINE_COVERED`.
     - An organization is charged once a month, on the 4th: this month's flat lines and last month's counts, on one invoice.
       `(orgId, line, month)` is charged at most once, whoever pays; a pack line is the one exception.

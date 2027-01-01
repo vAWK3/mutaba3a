@@ -738,6 +738,136 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
           await e.advanceTo('2027-03-04');
           expect(await paid(biz, '2027-03')).toHaveLength(1);
         });
+        it('another plan bought in the days charged by the month: the rest of the month at the month\'s price, and by the year after it', async () => {
+          const PRO = 'malafat.professional';
+          const [monthly, yearly, down] = [await sold(), await sold({ interval: 'year' }), await sold({ interval: 'year' })];
+          await e.advanceTo('2027-01-16');
+          const shown = await ok(e.call('POST', `${at(yearly)}/lines/${PRO}/preview`, { uid: owner.uid, body: {} }));
+          await ok(add(monthly, PRO)); await ok(add(yearly, PRO)); await ok(add(down, PRO)); await ok(add(down, STARTER));
+          expect(await paid(yearly, '2027-01')).toEqual(await paid(monthly, '2027-01'));
+          expect((await paid(yearly, '2027-01')).find(([, l]) => l === PRO)![2]).toBe(shown.amountMinor);
+          expect((await bill(yearly)).lines.find((l: any) => l.line === PRO)).toMatchObject({ interval: 'year' });
+          await e.advanceTo('2027-02-04');
+          expect(await paid(yearly, '2027-02')).toEqual([['2027-02', PRO, shown.nextFull.amountMinor]]);
+          expect((await paid(down, '2027-02')).map(([, l]) => l)).toEqual([STARTER]);
+        });
+        it('ended by its owner after the new payer said yes: its users end with it, and none is counted after', async () => {
+          const biz = await sold();
+          await ok(end(biz, STARTER));
+          expect((await bill(biz)).lines.map((l: any) => [l.line, l.since, l.endsAt])).toEqual([[STARTER, '2027-01-01', '2027-01-14'], [FIRM, '2027-02-01', undefined], ['malafat.extra_users_firm', '2027-02-01', undefined]]);
+          await e.advanceTo('2027-02-04');
+          await refused(e.call('PUT', `${at(biz)}/lines/malafat.extra_users_starter/quantity/2027-01`, { body: { quantity: 12, digest: 'd' } }), 404, 'LINE_NOT_FOUND');
+          expect((await paid(biz, '2027-01', '2027-02')).map(([m, l]) => [m, l])).toEqual([['2027-02', FIRM]]);
+        });
+        it('called off while the trial it was to take over is on: the trial is whole again, ended by its owner or not', async () => {
+          await e.advanceTo('2027-01-25');
+          for (const ended of [false, true]) {
+            const biz = await sold({ ended });
+            expect((await plans(biz))[0]).toEqual([STARTER, '2027-01-25', '2027-01-31', '2027-02-07']);
+            await ok(end(biz, FIRM));
+            expect(await plans(biz)).toEqual([[STARTER, '2027-01-25', '2027-02-07', '2027-02-07']]);
+          }
+        });
+      });
+      describe('nothing is charged past what it runs', () => {
+        const FIRM = 'malafat.firm', GUESTS = 'malafat.guest_collaborate_upgrade', HR = 'malafat.hr_compliance', LIT = 'malafat.litigation_tracking', API = 'malafat.custom_integration';
+        const biz = async () => { const b = await e.seedOrg(owner.uid); await ok(pay(b, owner.uid, await account(owner.uid))); return b; };
+        const give = (b: string, plan: string, until: string) => ok(e.call('POST', `${at(b)}/gift`, { operator: true, body: { app: 'malafat', plan, until, reason: 'pilot', by: 'basel' } }));
+        const approve = async (b: string, ...lines: object[]) => {
+          const who = await e.seedPerson(), a = await account(who.uid);
+          const { request } = await ok(e.call('PUT', `${at(b)}/payer`, { uid: owner.uid, body: { email: who.email, lines } }), 202);
+          await ok(e.call('POST', `${at(b)}/payer/requests/${request.id}/approve`, { uid: who.uid, body: { accountId: a } }));
+        };
+        const line = async (b: string, id: string) => (await bill(b)).lines.find((l: any) => l.line === id);
+        const paid = async (b: string, ...months: string[]) => (await charges(b, ...months)).map((c) => c.line).sort();
+        const preview = (b: string, id: string) => ok(e.call('POST', `${at(b)}/lines/${id}/preview`, { uid: owner.uid, body: {} }));
+        it('an add-on beside a given plan that ends with a month, when the plan after it includes it: it ends that day', async () => {
+          const [month, year] = [await biz(), await biz()];
+          for (const [b, interval, until] of [[month, 'month', '2027-02-28'], [year, 'year', '2027-12-31']] as const) {
+            await give(b, 'starter', until); await ok(add(b, GUESTS, { interval })); await ok(add(b, FIRM));
+            expect((await line(b, GUESTS)).endsAt).toBe(until);
+          }
+          for (const [b, day] of [[month, '2027-03-04'], [year, '2028-01-04']] as const) {
+            await e.advanceTo(day);
+            expect(await line(b, GUESTS)).toBeUndefined();
+            expect(await paid(b, day.slice(0, 7))).toEqual([FIRM]);
+          }
+        });
+        it('an add-on that hasn\'t started when nothing carries it any more: it never starts', async () => {
+          const [included, alone] = [await biz(), await biz()];
+          await give(included, 'firm', '2027-01-18'); await approve(included, { line: PROFESSIONAL }, { line: LIT }); await ok(add(included, FIRM));
+          expect(await line(included, LIT)).toBeUndefined();
+          await give(alone, 'starter', '2027-01-05'); await approve(alone, { line: STARTER, interval: 'year' }, { line: API, interval: 'year' }); await ok(end(alone, STARTER));
+          expect((await bill(alone)).lines).toEqual([]);
+          await e.advanceTo('2027-02-04');
+          expect(await paid(included, '2027-02')).toEqual([FIRM]);
+          expect(await paid(alone, '2027-01', '2027-02')).toEqual([]);
+        });
+        it('a plan called off and another bought: an add-on paid for the year goes on, and the first plan\'s users don\'t', async () => {
+          for (const second of [false, true]) {
+            const b = await biz();
+            await ok(add(b, STARTER)); await ok(add(b, HR, { interval: 'year' })); await approve(b, { line: FIRM });
+            if (!second) await ok(end(b, FIRM));
+            await ok(add(b, PROFESSIONAL));
+            expect(await line(b, HR)).not.toHaveProperty('endsAt');
+            expect((await bill(b)).lines.map((l: any) => l.line).sort()).toEqual(['malafat.extra_users_professional', HR, PROFESSIONAL].sort());
+          }
+          const ended = await biz();
+          await ok(add(ended, PROFESSIONAL)); await approve(ended, { line: FIRM }); await ok(add(ended, STARTER)); await ok(end(ended, STARTER));
+          expect((await bill(ended)).lines.map((l: any) => l.line)).toEqual([STARTER]);
+        });
+        it('by the year, ended or made smaller before its renewal is charged: a month is charged, never the year', async () => {
+          const [stopped, smaller, kept, monthly] = [await biz(), await biz(), await biz(), await biz()];
+          for (const b of [stopped, smaller, kept]) await ok(add(b, FIRM, { interval: 'year' }));
+          await e.advanceTo('2028-01-02');
+          const month = (await preview(monthly, FIRM)).nextFull.amountMinor;
+          await ok(end(stopped, FIRM)); await ok(add(smaller, STARTER)); await ok(end(kept, FIRM)); await ok(add(kept, FIRM));
+          expect((await bill(stopped)).nextCharge).toMatchObject({ on: '2028-01-04', amountMinor: month });
+          expect(await line(kept, FIRM)).toMatchObject({ interval: 'year' });
+          await e.advanceTo('2028-02-04');
+          for (const b of [stopped, smaller]) expect((await charges(b, '2028-01')).map((c) => [c.line, c.amountMinor])).toEqual([[FIRM, month]]);
+          expect(await paid(stopped, '2028-02')).toEqual([]);
+          expect(await paid(smaller, '2028-02')).toEqual([STARTER]);
+          expect((await charges(kept, '2028-01'))[0].amountMinor).toBeGreaterThan(month * 5);
+          expect(await paid(kept, '2028-02')).toEqual([]);
+        });
+        it('by the year, made bigger before its renewal is charged: one year is charged, as the preview said', async () => {
+          const b = await biz();
+          await ok(add(b, STARTER, { interval: 'year' }));
+          await e.advanceTo('2028-01-02');
+          const shown = await preview(b, FIRM);
+          expect(shown.nextFull.on).toBe('2029-01-04');
+          await ok(add(b, FIRM));
+          await e.advanceTo('2028-03-04');
+          expect((await charges(b, '2028-01', '2028-02', '2028-03')).map((c) => [c.line, c.amountMinor])).toEqual([[FIRM, shown.amountMinor]]);
+        });
+        it('a new payer\'s plan from a day it has no price on is refused', async () => {
+          e = await make('2026-12-20'); owner = await e.seedPerson(); org = await e.seedOrg(owner.uid);
+          const ask = async (line: string, yes: boolean) => {
+            const who = await e.seedPerson(), a = await account(who.uid);
+            const { request } = await ok(e.call('PUT', `${at(org)}/payer`, { uid: owner.uid, body: { email: who.email, lines: [{ line }] } }), 202);
+            const r = e.call('POST', `${at(org)}/payer/requests/${request.id}/approve`, { uid: who.uid, body: { accountId: a } });
+            return yes ? ok(r) : refused(r, 409, 'NO_PRICE');
+          };
+          await ask('mtb3a.firm', true); await ask('mtb3a.business', false);
+          await e.advanceTo('2027-01-04');
+          expect((await bill(org)).lines.map((l: any) => l.line)).toEqual(['mtb3a.firm']);
+        });
+        it('an add-on the new plan includes: not charged again, also when it was to end later or this month isn\'t charged yet', async () => {
+          const [later, early] = [await biz(), await biz()];
+          await ok(add(later, STARTER, { interval: 'year' })); await ok(add(later, LIT)); await ok(add(early, STARTER)); await ok(add(early, LIT));
+          await e.advanceTo('2027-01-20');
+          await ok(end(later, STARTER));
+          expect((await line(later, LIT)).endsAt).toBe('2027-12-31');
+          await ok(add(later, FIRM));
+          expect((await line(later, LIT)).endsAt).toBe('2027-01-31');
+          await e.advanceTo('2027-02-02');
+          await ok(add(early, FIRM));
+          // Only January's users are still to come that day.
+          expect((await bill(early)).nextCharge).toMatchObject({ on: '2027-02-04', amountMinor: 0, countedLines: true });
+          await e.advanceTo('2027-02-04');
+          for (const b of [later, early]) expect((await paid(b, '2027-02')).filter((l) => l === LIT)).toEqual([]);
+        });
       });
       it('an add-on isn\'t sold while a plan that includes it runs, also when a smaller one is booked', async () => {
         await ok(pay(org, owner.uid, await account(owner.uid)));
