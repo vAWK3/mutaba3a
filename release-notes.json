@@ -1,4 +1,26 @@
 {
+  "0.28.0": {
+    "en": [
+      "Books month by month: each month has its steps, up to closing it.",
+      "Books check shows both records side by side: choose the amount, date, supplier and pictures to keep.",
+      "Documents without an allocation number are in one list, and the number can be added later.",
+      "Sharing a document: a copy or a certified copy.",
+      "Walk-in receipts of the same day go into one daily total.",
+      "No limit on the number of partners and staff on paid plans and for connected firms.",
+      "To record payment of an invoice issued on its own, open the invoice in MTB3A and press Record payment.",
+      "Improvements and fixes."
+    ],
+    "ar": [
+      "الدفاتر شهرًا بشهر: لكل شهر خطواته حتى إغلاقه.",
+      "فحص الدفاتر يعرض السجلّين جنبًا إلى جنب: اختر المبلغ والتاريخ والمورّد والصور التي تبقى.",
+      "المستندات بلا رقم تخصيص في قائمة واحدة، ويمكن إضافة الرقم لاحقًا.",
+      "عند مشاركة مستند: نسخة أو نسخة طبق الأصل.",
+      "إيصالات الزبائن العابرين في اليوم نفسه تُجمع في مجموع يومي واحد.",
+      "لا حدّ لعدد الشركاء والموظفين في الباقات المدفوعة والمكاتب المرتبطة.",
+      "لتسجيل دفعة لفاتورة صدرت وحدها، افتح الفاتورة في MTB3A واضغط «تسجيل دفعة».",
+      "تحسينات وإصلاحات."
+    ]
+  },
   "0.27.0": {
     "en": [
       "New terms of service: prices don't include VAT. Where VAT applies, it is added on its own line.",
