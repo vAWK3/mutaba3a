@@ -48,7 +48,7 @@ async function world(app: Record<string, unknown> = {}, on = true) {
   const made = await h.store.organizations.createOwned(owner.userId, { name: 'Atelier', slug: `atelier-${randomUUID()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', profileType: 'BUSINESS', at: h.now() }, 10, { actorId: owner.userId, requestId: null });
   if (made.kind !== 'created') throw new Error('not created');
   const id = made.organization.id;
-  const call = (path: string, options: { uid?: string; method?: string; age?: number; verb?: string; version?: string; idempotency?: string; body?: BodyInit; provider?: 'SETUP' | 'MALAFAT' } = {}) => {
+  const call = (path: string, options: { uid?: string; method?: string; age?: number; verb?: string; version?: string; idempotency?: string; body?: FormData | string; provider?: 'SETUP' | 'MALAFAT' } = {}) => {
     const { uid = owner.uid, method = 'passkey', age = 1, verb = 'GET', version, idempotency = randomUUID(), body, provider = 'SETUP' } = options;
     return h.app.request(`/partner/v1/${provider}/profiles/${id}/setup${path}`, {
       method: verb,
@@ -71,7 +71,7 @@ describe('papers on the setup page (MUT-2790)', () => {
     const w = await world(app, on);
     const list = async () => (await read(await w.call('/papers'))).items as Loose[];
     const row = async (kind = 'books_approval') => (await list()).find((r) => r.kind === kind)!;
-    const put = (version: string | undefined, body: BodyInit, options: Parameters<typeof w.call>[1] = {}, kind = 'books_approval') => w.call(`/papers/${kind}`, { verb: 'PUT', ...(version ? { version } : {}), body, ...options });
+    const put = (version: string | undefined, body: FormData | string, options: Parameters<typeof w.call>[1] = {}, kind = 'books_approval') => w.call(`/papers/${kind}`, { verb: 'PUT', ...(version ? { version } : {}), body, ...options });
     return { ...w, list, row, put };
   }
 
@@ -159,7 +159,7 @@ describe('papers on the setup page (MUT-2790)', () => {
   it('applies MTB3A’s own file checks, and keeps nothing of a refused file', async () => {
     const w = await shelf();
     const { version } = await w.row();
-    const reasonOf = async (body: BodyInit, kind?: string) => (await code(await w.put(version, body, {}, kind)))[2];
+    const reasonOf = async (body: FormData | string, kind?: string) => (await code(await w.put(version, body, {}, kind)))[2];
     expect(await reasonOf(form(null))).toBe('FILE_REQUIRED');
     expect(await reasonOf(form(PDF, {}, { type: 'image/svg+xml' }))).toBe('MIME_TYPE_UNSUPPORTED');
     expect(await reasonOf(form(new Uint8Array()))).toBe('FILE_TOO_LARGE');
