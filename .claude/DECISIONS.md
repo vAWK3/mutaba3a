@@ -14368,6 +14368,6 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 4. Whether money is the same money is asked, never decided or refused: `GET /v1/issuing/recorded-money` says what to ask, and a caller that does not ask issues as before. An advance stays possible.
 5. "Same payment" issues the receipt from the payment when it has none. When it has one, its money is put on the invoice (`putPaymentOnInvoice`) and nothing is issued. That can be undone while the allocation stands whole (`onInvoiceMark`). A payment with a tax document of its own is never offered.
 6. Undo leaves the payment as if it was never put there: the released row is marked (`undoneMark`) and the general ledger's "ever settled an Owed" leaves it out, so a receipt on its own is income again and a tax invoice for it still posts its VAT. A repeated Undo answers the same.
-7. A receipt dated before the invoice is the tax event for what it covers (MUT-2076), so putting it on the invoice, or taking it off, is refused (PERIOD_CLOSED) when either month is closed. Otherwise money in a closed month stays free to settle.
+7. A receipt dated in a month before the invoice's is the tax event for what it covers (MUT-2076), so putting it on the invoice, or taking it off, is refused (PERIOD_CLOSED) when either month is closed. Otherwise money in a closed month stays free to settle.
 
 **Replaces**: ADR-270's rule that only a client on "tax invoice first" gets the receipt, and "linked allocates nothing" for a payment that paid nothing yet.

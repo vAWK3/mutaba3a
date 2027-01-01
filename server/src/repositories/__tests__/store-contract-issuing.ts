@@ -1008,13 +1008,33 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       const store = await makeStore();
       const w = await world(store);
       const receiptIn = (documentDate: string) => w.issued(store, w.issue({ docType: 'RECEIPT', amount: 1_180, documentDate, payment: { method: 'BANK', reference: null, receivedOn: documentDate } }), 1);
-      const [early, late] = [await receiptIn('2026-10-20'), await receiptIn('2026-11-28')];
+      const early = await receiptIn('2026-10-20');
+      const theirs = await w.issued(store, w.issue({ docType: 'RECEIPT', amount: 1_180, customerId: w.other.id, documentDate: '2026-10-20', payment: { method: 'BANK', reference: null, receivedOn: '2026-10-20' } }), 1);
+      const late = await receiptIn('2026-11-10');
       const invoice = await w.issued(store, w.issue({ documentDate: '2026-11-22' }), 2);
       const on = (paymentId: string) => ({ documentId: invoice.id, receivableId: invoice.receivableId!, paymentId });
       await store.organizations.closeMonth(w.a.id, '2026-10', null, at(3), { actorId: w.user.id, requestId: null });
       await expect(store.issuing.putPaymentOnInvoice(w.a.id, { ...on(early.paymentId!), expectedVersion: 1 }, at(4))).rejects.toMatchObject({ name: 'PeriodClosed', month: '2026-10' });
       expect(await store.receivables.getById(w.a.id, invoice.receivableId!)).toMatchObject({ paidMinor: 0n });
-      expect((await store.issuing.putPaymentOnInvoice(w.a.id, { ...on(late.paymentId!), expectedVersion: 1 }, at(5))).kind).toBe('done');
+      expect(await store.issuing.putPaymentOnInvoice(w.a.id, { ...on(theirs.paymentId!), expectedVersion: 1 }, at(4))).toEqual({ kind: 'not_found' });
+      // In the invoice's own month nothing moves, closed or not.
+      await store.organizations.closeMonth(w.a.id, '2026-11', null, at(5), { actorId: w.user.id, requestId: null });
+      expect((await store.issuing.putPaymentOnInvoice(w.a.id, { ...on(late.paymentId!), expectedVersion: 1 }, at(6))).kind).toBe('done');
+    });
+
+    it('MUT-2829: Undo answers nothing to undo once a credit note split what was put back on the invoice', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const invoice = await w.issued(store, w.issue());
+      const receipt = await w.issued(store, w.issue({ docType: 'RECEIPT', amount: 1_180 }), 2);
+      const on = { documentId: invoice.id, receivableId: invoice.receivableId!, paymentId: receipt.paymentId! };
+      const put = async (ms: number) => store.issuing.putPaymentOnInvoice(w.a.id, { ...on, expectedVersion: (await store.payments.getById(w.a.id, on.paymentId))!.version }, at(ms));
+      expect((await put(3)).kind).toBe('done');
+      expect((await store.issuing.takePaymentOffInvoice(w.a.id, on, at(4))).kind).toBe('done');
+      expect((await put(5)).kind).toBe('done');
+      await w.issued(store, w.issue({ docType: 'CREDIT_NOTE', amount: 200, originalId: invoice.id, payment: null, paidPart: { mode: 'KEEP' } }), 6);
+      expect((await store.payments.listAllocations(w.a.id, on.paymentId)).length).toBe(1);
+      expect(await store.issuing.takePaymentOffInvoice(w.a.id, on, at(7))).toEqual({ kind: 'not_found' });
     });
 
     it('MUT-660: money received with no client takes a linked invoice-receipt (no Owed without a client)', async () => {

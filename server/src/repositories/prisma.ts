@@ -3226,7 +3226,9 @@ export class PrismaLedgerStore implements LedgerStore {
         await lockReceivable(tx, owed.id);
         const row = await rowWith(onInvoiceMark(on.documentId), true);
         if (!row) {
-          const undone = await rowWith(undoneMark(on.documentId), false);
+          // Money of it still here in another row (a credit note split the one that was put): nothing was undone.
+          const still = await tx.paymentAllocation.count({ where: { organizationId, paymentId: on.paymentId, receivableId: owed.id, releasedAt: null } });
+          const undone = still === 0 ? await rowWith(undoneMark(on.documentId), false) : null;
           return undone ? { kind: 'done', changed: false, payment: await tx.payment.findUniqueOrThrow({ where: { id: on.paymentId } }), receivable: await tx.receivable.findUniqueOrThrow({ where: { id: owed.id } }), amountMinor: undone.amountMinor } : { kind: 'not_found' };
         }
         await tx.paymentAllocation.update({ where: { id: row.id }, data: { releasedAt: at, clientRequestKey: undoneMark(on.documentId) } });
@@ -10228,7 +10230,8 @@ function liveClientGrantWhere(accountantUserId: string): Prisma.AccountantGrantW
 
 /** MUT-2829: the months `vatMonthsMoved` names, read before the locks (issued dates never change). */
 async function vatMonthsMovedTx(tx: Tx, organizationId: string, on: { documentId: string; paymentId: string }): Promise<string[]> {
-  const invoice = await tx.issuedDocument.findFirst({ where: { id: on.documentId, organizationId }, select: { documentDate: true } });
+  const invoice = await tx.issuedDocument.findFirst({ where: { id: on.documentId, organizationId }, select: { documentDate: true, customerId: true, currency: true } });
+  if (!invoice?.customerId || !(await tx.payment.findFirst({ where: { id: on.paymentId, organizationId, customerId: invoice.customerId, currency: invoice.currency }, select: { id: true } }))) return [];
   return vatMonthsMoved(receiptOf(on.paymentId, await linkedDocumentsOf(tx, organizationId, { receivableIds: [], paymentIds: [on.paymentId], documentIds: [] })), invoice);
 }
 

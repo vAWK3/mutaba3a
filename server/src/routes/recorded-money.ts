@@ -166,7 +166,7 @@ export function registerRecordedMoneyRoutes(app: OpenAPIHono<AppEnv>, store: Led
       path: '/v1/issued-documents/{documentId}/recorded-payment',
       tags: ['Issuing'],
       summary: 'Put a payment that has its receipt on the tax invoice it was for (MUT-2829)',
-      description: `"Same payment", when GET /v1/issuing/recorded-money says PUT_ON_INVOICE: the payment's free money pays the invoice, up to what it owes. Nothing is issued or recorded. 409 VERSION_MISMATCH when the payment changed since it was read; 422 PAYMENT_NOT_USABLE (it has no receipt yet, or a tax document stands on it) and INVOICE_NOT_OWED; 409 PERIOD_CLOSED when its receipt is dated before the invoice, so the VAT would move between their months, and one of those is closed. Owner or bookkeeper. ${SINCE}`,
+      description: `"Same payment", when GET /v1/issuing/recorded-money says PUT_ON_INVOICE: the payment's free money pays the invoice, up to what it owes. Nothing is issued or recorded. 409 VERSION_MISMATCH when the payment changed since it was read; 422 PAYMENT_NOT_USABLE (it has no receipt yet, or a tax document stands on it) and INVOICE_NOT_OWED; 409 PERIOD_CLOSED when its receipt is dated in a month before the invoice's, so the VAT would move between their months, and one of those is closed. Owner or bookkeeper. ${SINCE}`,
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:write'), idempotent(store, 'issued_document.put_payment')] as const,
       request: { headers: IdempotencyHeaderSchema, params: IssuedDocumentIdParamSchema, body: { required: true as const, content: { 'application/json': { schema: PutPaymentOnInvoiceSchema } } } },

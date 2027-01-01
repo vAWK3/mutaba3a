@@ -3338,7 +3338,9 @@ export class MemoryLedgerStore implements LedgerStore {
       const marked = this.allocationKeys.get(key) ?? [];
       const ofPayment = (a: AllocationRecord | undefined) => a?.organizationId === organizationId && a.paymentId === on.paymentId && a.receivableId === on.receivableId;
       const row = marked.map((id) => this.allocs.get(id)).find((a) => ofPayment(a) && !a!.releasedAt);
-      const undone = row ? undefined : [...this.allocs.values()].find((a) => ofPayment(a) && a.clientRequestKey === undoneMark(on.documentId));
+      // Money of it still here in another row (a credit note split the one that was put): nothing was undone.
+      const all = [...this.allocs.values()].filter(ofPayment);
+      const undone = all.some((a) => !a.releasedAt) ? undefined : all.find((a) => a.clientRequestKey === undoneMark(on.documentId));
       const found = row ?? undone;
       const payment = found ? this.pays.get(found.paymentId) : undefined;
       if (!found || payment?.status !== 'POSTED') return { kind: 'not_found' };

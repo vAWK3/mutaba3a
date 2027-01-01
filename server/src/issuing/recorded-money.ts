@@ -50,11 +50,11 @@ export const wasUndone = (a: Pick<AllocationRecord, 'clientRequestKey'>): boolea
 
 /**
  * The months whose VAT moves when the receipt's money goes on the invoice or comes off it: a receipt dated before the
- * invoice is the tax event for what it covers (MUT-2076, `outputVatRowsOf`). Any other moves none: money in a closed
+ * invoice's month is the tax event for what it covers (MUT-2076, `outputVatRowsOf`). Any other moves none: money in a closed
  * month is free to settle.
  */
 export function vatMonthsMoved(receipt: Pick<LinkedDocumentRow, 'documentDate'> | null, invoice: Pick<LinkedDocumentRow, 'documentDate'> | null): string[] {
-  return receipt && invoice && receipt.documentDate < invoice.documentDate ? [receipt.documentDate, invoice.documentDate] : [];
+  return receipt && invoice && receipt.documentDate.slice(0, 7) < invoice.documentDate.slice(0, 7) ? [receipt.documentDate, invoice.documentDate] : [];
 }
 
 type LinksOf = (links: { receivableIds: string[]; paymentIds: string[]; documentIds: string[] }) => Promise<LinkedDocumentRow[]>;
