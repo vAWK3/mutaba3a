@@ -1,3 +1,4 @@
+import { currencyExponent, type Currency } from '../../lib/utils';
 import type { IssuedDocType, IssuingRules } from '../api/client';
 
 /**
@@ -66,9 +67,12 @@ export const entryCurrencyRefused = (details: unknown): boolean => {
 
 /**
  * MUT-1955 follow-up (Basel, 2026-12-19, Q5): a price picked from the other-currencies list keeps its own number. The
- * decimals a currency holds: JOD and KWD three, the rest two (the server's parseMoney reads the same exponent).
+ * decimals a currency holds are its minor units (JOD and KWD three, the rest two; the server's parseMoney reads the same).
  */
-export const priceDecimalsOf = (currency: string): number => (currency === 'JOD' || currency === 'KWD' ? 3 : 2);
+export const priceDecimalsOf = (currency: string): number => currencyExponent(currency as Currency) ?? 2;
+
+/** MUT-2821: a typed price or discount the currency holds: digits, then at most its decimals. */
+export const validPrice = (raw: string, currency: string): boolean => new RegExp(`^\\d{1,13}(\\.\\d{1,${priceDecimalsOf(currency)}})?$`).test(raw.trim());
 
 /** A number that has more decimals than the document's currency holds (a JOD price on a USD or ILS document). */
 export function priceTooPrecise(raw: string, currency: string): boolean {

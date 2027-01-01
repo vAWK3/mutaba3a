@@ -44,7 +44,7 @@ import { countryName } from '../data/countries';
 import { useBillingDetails } from '../data/billingDetailsQueries';
 import { offers } from '../data/jurisdiction';
 import { TAX_RATE_MAX_LENGTH, basisPointsOf, lineRateText, lineTaxOf, rateText, taxSetByBusiness, taxTotalsOf } from '../data/ownTax';
-import { baseCurrencyOf, currencyControlShown, currencyKind, currencyLockOf, entryCurrencyRefused, issuingCurrenciesOf, offeredCurrency, priceDecimalsOf, priceTooPrecise } from '../data/documentCurrency';
+import { baseCurrencyOf, currencyControlShown, currencyKind, currencyLockOf, entryCurrencyRefused, issuingCurrenciesOf, offeredCurrency, priceDecimalsOf, priceTooPrecise, validPrice } from '../data/documentCurrency';
 import type { RateReference } from './issuing/RateOverridePopover';
 import { useCreatePaymentAccount, usePaymentAccounts, useUpdatePaymentAccount } from '../data/paymentAccountQueries';
 import { useUpdateProfile } from '../data/profileQueries';
@@ -183,10 +183,12 @@ const EMPTY_LINE: Line = { description: '', kind: 'SERVICE', quantity: '1', unit
 const QUANTITY = /^\d{1,9}(\.\d{1,3})?$/;
 const positiveQuantity = (q: string) => QUANTITY.test(q.trim()) && /[1-9]/.test(q);
 const DESCRIPTION_MAX = 300;
-/** A price or discount as the API takes it: two decimals, three for JOD (the document's currency, MUT-1955). */
-const money = (v: string, decimals = 2) => {
+/** A price or discount as the API takes it, in the document currency's decimals (MUT-1955, MUT-2821); null when it isn't one. */
+const money = (v: string, currency: string) => {
   const text = v.trim();
-  return new RegExp(`^\\d{1,13}(\\.\\d{1,${decimals}})?$`).test(text) ? (text.includes('.') ? text.padEnd(text.indexOf('.') + 3, '0') : `${text}.00`) : null;
+  if (!validPrice(text, currency)) return null;
+  const [whole, fraction = ''] = text.split('.');
+  return `${whole}.${fraction.padEnd(priceDecimalsOf(currency), '0')}`;
 };
 
 /** MUT-2539: the types that bill a delivery note (the server's NOTE_INVOICE_TYPES). */
@@ -417,7 +419,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const noteLines: NoteLine[] = noteEdited ?? (prefill ? linesFromPrefill(prefill) : [{ ...EMPTY_NOTE_LINE, quantity: '' }]);
   const pricesShown = notePrices ?? prefill?.pricesShown ?? false;
   const noteValid =
-    noteLines.length > 0 && noteLines.every((l) => l.description.trim() && positiveNoteQuantity(l.quantity) && (!pricesShown || validNotePrice(l.unitPrice))) && (exitTime === '' || EXIT_TIME.test(exitTime)) && (firstNumber === null || /^[1-9]\d{0,8}$/.test(firstNumber));
+    noteLines.length > 0 && noteLines.every((l) => l.description.trim() && positiveNoteQuantity(l.quantity) && (!pricesShown || validNotePrice(l.unitPrice, currency))) && (exitTime === '' || EXIT_TIME.test(exitTime)) && (firstNumber === null || /^[1-9]\d{0,8}$/.test(firstNumber));
   const validUntil = validOverride ?? addDays(documentDate, start.validDays ?? QUOTE_VALID_DAYS);
   const validInvalid = isQuote && validUntilError(documentDate, validUntil);
   const share = quote ? shareOf(shareInput, exponent) : null;
@@ -499,7 +501,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const updateAccount = useUpdatePaymentAccount(profile.id);
   const answerProfile = useUpdateProfile(profile.id);
 
-  const moneyIn = (v: string) => money(v, priceDecimalsOf(currency));
+  const moneyIn = (v: string) => money(v, currency);
   const discountInvalid = (l: Line) => !!l.discount.trim() && moneyIn(l.discount) === null;
   const rateInvalid = (l: Line) => ratesOnLines && basisPointsOf(rateShownOf(l)) === null;
   const taxOfLine = (l: Line) => lineTaxOf(l, ownRules, ratesOnLines);
@@ -543,7 +545,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                 kind: 'GOODS' as const,
                 quantity: l.quantity.trim(),
                 ...(l.unit.trim() ? { unit: l.unit.trim() } : {}),
-                ...(pricesShown ? { unitPrice: money(l.unitPrice)! } : {}),
+                ...(pricesShown ? { unitPrice: moneyIn(l.unitPrice)! } : {}),
               }))
             : lines.map((l) => ({
                 description: l.description.trim(),
@@ -848,7 +850,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const repeatRowShown = repeatOn(me?.user.features) && (REPEATABLE as readonly string[]).includes(docType) && customerId !== '' && !start.fromRepeat;
   // MUT-2217: the typed lines offered for the price list once the document is issued (and its repeat saved); none → done.
   const finishIssue = (doc: IssuedDocument) => {
-    const offer = priceList && writable && !linked ? saveCandidates(ownRules ? lines.map((l) => ({ ...l, vatExempt: basisPointsOf(lineRateText(l) ?? '') === 0 })) : lines, fromList, pricesIncludeVat) : [];
+    const offer = priceList && writable && !linked ? saveCandidates(ownRules ? lines.map((l) => ({ ...l, vatExempt: basisPointsOf(lineRateText(l) ?? '') === 0 })) : lines, fromList, pricesIncludeVat, currency) : [];
     if (offer.length > 0) setSaveOffer({ doc, candidates: offer });
     else onIssued(doc);
   };
@@ -1507,7 +1509,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               fromLast={prefill !== null}
               units={[...new Set([t('hosted.deliveryNote.unitHead'), t('hosted.deliveryNote.unitKg'), ...noteLines.map((l) => l.unit.trim()).filter(Boolean)])]}
               currency={currency}
-              total={preview.data?.gross ?? notesTotal(noteLines)}
+              total={preview.data?.gross ?? notesTotal(noteLines, currency)}
               tried={tried}
               onClearEmpty={() => ({ ...EMPTY_NOTE_LINE })}
             />
@@ -1577,7 +1579,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                   </span>
                 </div>
                 <div className="hp-issue-line-actions">
-                  {startLines && lineChanged(line, startLines[i]) && (
+                  {startLines && lineChanged(line, startLines[i], currency) && (
                     <span className="hp-issue-line-edited" role="img" aria-label={t('hosted.issue.quote.edited')} data-testid={`issue-line-edited-${i}`}>
                       <EditIcon />
                     </span>
@@ -1918,10 +1920,10 @@ function NoteNumberMeta({ next, changeable, value, onChange, tried }: { next: nu
   );
 }
 
-function lineChanged(line: Line, from: Line | undefined): boolean {
+function lineChanged(line: Line, from: Line | undefined, currency: string): boolean {
   if (!from) return true;
   const same = (a: string, b: string) => a.trim() === b.trim();
-  return !same(line.description, from.description) || !same(line.quantity, from.quantity) || money(line.unitPrice) !== money(from.unitPrice) || (money(line.discount || '0') ?? line.discount) !== (money(from.discount || '0') ?? from.discount) || line.kind !== from.kind || (line.pricesIncludeVat ?? null) !== (from.pricesIncludeVat ?? null) || (line.vatExempt ?? false) !== (from.vatExempt ?? false) || basisPointsOf(lineRateText(line) ?? '') !== basisPointsOf(lineRateText(from) ?? '');
+  return !same(line.description, from.description) || !same(line.quantity, from.quantity) || money(line.unitPrice, currency) !== money(from.unitPrice, currency) || (money(line.discount || '0', currency) ?? line.discount) !== (money(from.discount || '0', currency) ?? from.discount) || line.kind !== from.kind || (line.pricesIncludeVat ?? null) !== (from.pricesIncludeVat ?? null) || (line.vatExempt ?? false) !== (from.vatExempt ?? false) || basisPointsOf(lineRateText(line) ?? '') !== basisPointsOf(lineRateText(from) ?? '');
 }
 
 /** The preview's one-decimal change as a signed whole percent ("−3%"), the minus a real minus sign. */

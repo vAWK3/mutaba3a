@@ -1,3 +1,8 @@
+## MUT-2821 (2027-01-01): dinar prices
+- `data/__tests__/priceDecimals.test.ts`, `PriceListPage.test.tsx`, `DeliveryNote.test.tsx`: JOD and KWD three decimals, ILS refuses a third, JOD to ILS with three typed.
+- `server/src/__tests__/routes-mut2821-price-decimals.test.ts`: price list to note, invoice and paper (JOD, Israel); price list to quote, invoice and paper (Jordan, Kuwait core rules).
+- Not covered: Postgres, a recorded flow.
+
 ## MUT-2690 (2026-12-31): the client's side of a document request
 - `components/asked/__tests__/asked.test.tsx`: the drawer, the code, a failed sending under one key, read-only, decline, signer, Arabic, Home's section.
 - Flow `portal.document-requests.answer` (`qa/specs/portal/document-requests-answer.spec.ts`, stub `AskedStub`). Not covered: a real PNG/HEIC conversion, a real signing tab.
