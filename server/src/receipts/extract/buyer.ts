@@ -1,4 +1,5 @@
 import { amountsIn } from './amounts.js';
+import { isLetterhead } from './company.js';
 import { foldForMatch } from './normalize.js';
 import { CUSTOMER, CUSTOMER_NUMBER, DATE_LABEL, EMAIL_LABEL, hasKeyword, NOT_CUSTOMER, PHONE, TABLE_COLUMN, TOTAL } from './keywords.js';
 import type { Row } from './types.js';
@@ -47,8 +48,8 @@ export function isTableHeader(row: Row): boolean {
   return TABLE_COLUMN.filter((pattern) => pattern.test(row.folded)).length >= TABLE_HEADER_COLUMNS;
 }
 
-function endsBlock(row: Row): boolean {
-  return startsBody(row) || hasKeyword(row.folded, TOTAL) || hasKeyword(row.folded, DATE_LABEL);
+export function endsBlock(row: Row): boolean {
+  return isLetterhead(row) || startsBody(row) || hasKeyword(row.folded, TOTAL) || hasKeyword(row.folded, DATE_LABEL);
 }
 
 /** MUT-630: a row that is only an email or a phone number, with at most its label (`דוא"ל:`, `טל:`). */

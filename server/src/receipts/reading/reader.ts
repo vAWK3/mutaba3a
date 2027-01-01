@@ -103,10 +103,12 @@ export interface ReceiptReaderOptions {
  * MUT-514: the server reader's generation. 2: no confidently wrong VAT, totals, bill-to numbers or dates. 3 (MUT-540):
  * pages turned upright, PDF pages sized by area, card slips under their label. 4 (MUT-590): a PDF's text layer read by
  * position, visual-order Hebrew put in logical order. 5 (MUT-630/631): no buyer email or billed line as the vendor's
- * contact, no item line or garbled name as the vendor. One constant for the stamp and for
+ * contact, no item line or garbled name as the vendor. 6
+ * (MUT-591): on vendor-made invoices the issuer's legal name and number, the issue date among several, three-amount
+ * summary lines and zero VAT. One constant for the stamp and for
  * `receipts:reread --reader-below`, so they can't drift.
  */
-export const SERVER_READER_GENERATION = 5;
+export const SERVER_READER_GENERATION = 6;
 
 /**
  * MUT-514 (D6, D10): the organization's learned buyer numbers (MUT-630: and emails), from the reads of its latest

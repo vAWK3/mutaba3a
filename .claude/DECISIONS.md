@@ -7239,6 +7239,12 @@ than main: the two-column registration row (a known buyer number is now passed o
 after it, but an unlearned one still wins). Basel landed it as is; the rest is MUT-591 (TD-307).
 
 
+**Amendment (MUT-591, 2027-01-01): the issuer on a vendor-made invoice.** On a text-layer PDF the vendor is the legal
+issuer, read box by box: the company under an issuer's label; else a company heading the document; else the only company
+named outside the bill-to column and the bank or software lines, and only when no unrelated name heads the document (it
+could be a courier's or a customer's). Photos and scans keep the shop's heading. Replaces "an unlearned buyer number
+first on a two-column row still wins": the issuer's line, then a number not also labelled as a person's ID.
+
 ## ADR-253: Arabic Dates Name the Levantine Months Everywhere, Through getLocale (MUT-587)
 
 **Status:** Accepted (2026-11-11; plan `.claude/designs/mut-587-levantine-dates.md`, eng review D1–D5 by Basel, R5 by default). Numbered 253 at build (252 is MUT-590's); the number stands.

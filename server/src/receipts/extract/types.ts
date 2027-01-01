@@ -21,6 +21,8 @@ export interface RowPart {
   text: string;
   folded: string;
   conf: number;
+  /** MUT-591: its left and right edges on the page, when the reader placed it: which column it is in. */
+  x?: readonly [number, number];
 }
 
 /** One row of the receipt in reading order, normalised, with the least confidence among its segments. */
