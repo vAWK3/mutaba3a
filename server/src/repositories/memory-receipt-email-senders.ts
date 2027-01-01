@@ -115,9 +115,13 @@ export class MemoryReceiptEmailSenders implements ReceiptEmailSenderRepository {
     return { ...row };
   };
 
+  pauseRemoved: ReceiptEmailSenderRepository['pauseRemoved'] = async ({ organizationId, userId, at }) => {
+    for (const row of this.#rows.values()) if (row.userId === userId && row.organizationId === organizationId) Object.assign(row, { status: 'DISABLED', disabledReason: 'REMOVED', updatedAt: at });
+  };
+
   restore: ReceiptEmailSenderRepository['restore'] = async ({ id, at }) => {
     const row = this.#rows.get(id);
-    if (!row || row.status !== 'DISABLED' || row.disabledReason === null || row.verifiedAt === null) return null;
+    if (!row || row.status !== 'DISABLED' || row.disabledReason === null || row.disabledReason === 'REMOVED' || row.verifiedAt === null) return null;
     if (this.#verifiedHolder(row.emailKey, row.id)) return 'taken';
     Object.assign(row, { status: 'VERIFIED', disabledReason: null, updatedAt: at });
     return { ...row };
@@ -151,11 +155,6 @@ export class MemoryReceiptEmailSenders implements ReceiptEmailSenderRepository {
     this.#firstApproved.add(userId);
     return true;
   };
-
-  /** MUT-2781: a person removed from a profile takes their sending addresses for it with them. */
-  dropMember(organizationId: string, userId: string): void {
-    for (const [id, row] of this.#rows) if (row.userId === userId && row.organizationId === organizationId) this.#rows.delete(id);
-  }
 
   remove: ReceiptEmailSenderRepository['remove'] = async (id) => this.#rows.delete(id);
 

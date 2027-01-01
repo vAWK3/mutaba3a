@@ -5407,10 +5407,10 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /**
    * MUT-2781 (ADR-835): what would come back by itself if the person removed were invited again: invitations still open to
-   * their address, and the addresses they sent this profile's receipts from (paused on removal, resumed on return).
+   * their address, and the addresses they sent this profile's receipts from (kept, paused until they choose a profile for them).
    */
   private dropPersonalLeftovers(organizationId: string, userId: string, at: Date): FirmInvitationRecord[] {
-    this.receiptEmailSenders.dropMember(organizationId, userId);
+    void this.receiptEmailSenders.pauseRemoved({ organizationId, userId, at });
     const email = this.people.get(userId)?.email;
     if (!email) return [];
     for (const invite of this.ownerInvitesOn(organizationId)) {

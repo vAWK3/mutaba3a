@@ -293,7 +293,7 @@ export function describeLedgerStoreFirmInvitationsContract(name: string, makeSto
         expect(await remove(store, org.id, lina.id, rana.id)).toEqual({ kind: 'not_found' });
       });
 
-      it('MUT-2781: ends the person’s open invitations and receipts addresses with the membership', async () => {
+      it('MUT-2781: ends the person’s open invitations with the membership and pauses their receipts addresses', async () => {
         const store = await makeStore();
         const { org, rana } = await firm(store);
         const { user: lina } = await store.users.create(userInput());
@@ -310,7 +310,7 @@ export function describeLedgerStoreFirmInvitationsContract(name: string, makeSto
 
         expect((await remove(store, org.id, lina.id, rana.id)).kind).toBe('removed');
         expect(await store.firmInvitations.findById(open.invitation.id)).toMatchObject({ status: 'REVOKED' });
-        expect(await store.receiptEmailSenders.listForUser(lina.id)).toEqual([]);
+        expect(await store.receiptEmailSenders.listForUser(lina.id)).toMatchObject([{ email: lina.email, status: 'DISABLED', disabledReason: 'REMOVED' }]);
         expect((await audits(store, org.id, 'invitation.revoked')).map((e) => e.actorId)).toEqual([rana.id]);
       });
 

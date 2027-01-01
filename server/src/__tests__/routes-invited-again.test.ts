@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { reconcileSender } from '../receipt-email/access.js';
 import { createTeamAccessGate, type TeamAccessGate } from '../identity/team-access.js';
 import { TeamClient } from '../identity/team-client.js';
 import {
@@ -135,14 +136,21 @@ describe('a team member invited again', () => {
     const { h, owner, firmId } = await firm();
     const omar = await person(h, { displayName: 'Omar Haddad' });
     await joinAs(h, owner, firmId, omar, 'BOOKKEEPER');
-    await h.store.receiptEmailSenders.add({ userId: omar.userId, organizationId: firmId, email: 'omar@home.ps', emailKey: 'omar@home.ps', tokenDigest: 'd'.repeat(64), tokenExpiresAt: new Date(h.now().getTime() + 1000), at: h.now(), max: 5 } as never);
+    await h.store.receiptEmailSenders.add({ userId: omar.userId, organizationId: firmId, email: 'omar@home.ps', emailKey: 'omar@home.ps', tokenDigest: 'd'.repeat(64), tokenExpiresAt: new Date(h.now().getTime() + 1000), at: h.now(), max: 5, verified: true } as never);
     expect(await h.store.receiptEmailSenders.listForUser(omar.userId)).toHaveLength(1);
     // The invite routes send a member nothing, so the open invitation is put in the store directly.
     const pending = (h.store as unknown as { firmInvitationMap: Map<string, Loose> }).firmInvitationMap;
     pending.set('open', { id: 'open', organizationId: firmId, email: omar.email, role: 'OWNER', status: 'PENDING', createdAt: h.now(), expiresAt: new Date(h.now().getTime() + 60_000), tokenDigest: 'f'.repeat(64) });
     await removeMember(h, owner, firmId, omar);
     expect(pending.get('open').status).toBe('REVOKED');
-    expect(await h.store.receiptEmailSenders.listForUser(omar.userId)).toEqual([]);
+    const paused = { email: 'omar@home.ps', status: 'DISABLED', disabledReason: 'REMOVED' };
+    expect(await h.store.receiptEmailSenders.listForUser(omar.userId)).toMatchObject([paused]);
+    // Invited back: still paused, until he chooses a profile for it himself.
+    await joinAs(h, owner, firmId, omar, 'BOOKKEEPER');
+    const again = async () => reconcileSender(h.store, (await h.store.receiptEmailSenders.listForUser(omar.userId))[0]!, h.now(), { accountantAccess: true });
+    expect(await again()).toMatchObject(paused);
+    await h.store.receiptEmailSenders.setProfile({ id: (await again()).id, organizationId: firmId, at: h.now() });
+    expect(await again()).toMatchObject({ status: 'VERIFIED', disabledReason: null });
   });
 });
 
@@ -169,6 +177,7 @@ describe('an accountant invited again', () => {
   it('is announced with the role and the dates, and nothing about the office’s own notes', async () => {
     const { h, owner, firmId } = await firm();
     const hadi = await shared(h, owner, firmId);
+    await h.store.receiptEmailSenders.add({ userId: hadi.userId, organizationId: firmId, email: 'hadi@office.ps', emailKey: 'hadi@office.ps', tokenDigest: 'e'.repeat(64), tokenExpiresAt: null, at: h.now(), max: 5, verified: true } as never);
     const [grant] = await grantsOf(h, owner, firmId);
     expect((await h.app.request(`/v1/profiles/${firmId}/accountants/${grant.id}`, { method: 'DELETE', headers: owner.auth })).status).toBeLessThan(300);
 
@@ -181,6 +190,9 @@ describe('an accountant invited again', () => {
     expect((await inviteReader(h, owner, firmId, hadi.email)).status).toBe(201);
     expect((await auditOf(h, firmId, 'accountant.invited')).find((e) => e.metadata?.earlierAccess)!.metadata).toMatchObject({ earlierAccess: 'NEW_ONLY', earlierRole: 'ACCOUNTANT', kept: [] });
     expect((await acceptInvite(h, hadi, inviteTokenFor(h, hadi.email))).status).toBe(200);
+    // An address they sent this business's receipts from stays paused.
+    const sender = (await h.store.receiptEmailSenders.listForUser(hadi.userId)).find((s) => s.email === 'hadi@office.ps')!;
+    expect(await reconcileSender(h.store, sender, h.now(), { accountantAccess: true })).toMatchObject({ status: 'DISABLED', disabledReason: 'REMOVED' });
   });
 
   it('is not announced to another business they never read', async () => {

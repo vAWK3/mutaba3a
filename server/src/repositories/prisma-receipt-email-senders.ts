@@ -11,6 +11,11 @@ import { translate } from './prisma.js';
 
 type Tx = Prisma.TransactionClient;
 
+/** `receiptEmailSenders.pauseRemoved`, also run inside a removal's transaction (MUT-2781). */
+export async function pauseRemovedSenders(db: Pick<Tx, 'receiptEmailSender'>, { organizationId, userId, at }: { organizationId: string; userId: string; at: Date }): Promise<void> {
+  await db.receiptEmailSender.updateMany({ where: { organizationId, userId }, data: { status: 'DISABLED', disabledReason: 'REMOVED', updatedAt: at } });
+}
+
 export function toReceiptEmailSender(row: ReceiptEmailSender): ReceiptEmailSenderRecord {
   return {
     id: row.id,
@@ -176,10 +181,12 @@ export function prismaReceiptEmailSenders(client: () => PrismaClient): ReceiptEm
       return row ? toReceiptEmailSender(row) : null;
     },
 
+    pauseRemoved: async (input) => pauseRemovedSenders(client(), input),
+
     restore: async ({ id, at }) => {
       try {
         const updated = await client().receiptEmailSender.updateMany({
-          where: { id, status: 'DISABLED', NOT: [{ disabledReason: null }, { verifiedAt: null }] },
+          where: { id, status: 'DISABLED', NOT: [{ disabledReason: null }, { disabledReason: 'REMOVED' }, { verifiedAt: null }] },
           data: { status: 'VERIFIED', disabledReason: null, updatedAt: at },
         });
         if (updated.count === 0) return null;

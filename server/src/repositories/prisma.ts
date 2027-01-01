@@ -36,7 +36,7 @@ import { usageEvent } from '../usage/event.js';
 import { readerKindOf } from '../receipts/document-kind-field.js';
 import { prismaUsage, recordUsageTx, UsageCapReached } from './prisma-usage.js';
 import { insertReferralTx, prismaPartners } from './prisma-partners.js';
-import { prismaReceiptEmailSenders } from './prisma-receipt-email-senders.js';
+import { pauseRemovedSenders, prismaReceiptEmailSenders } from './prisma-receipt-email-senders.js';
 import { prismaAccountantMessageTemplates } from './prisma-accountant-message-templates.js';
 import { prismaAccountantMessages } from './prisma-accountant-messages.js';
 import { prismaAccountantRequests } from './prisma-accountant-requests.js';
@@ -13780,10 +13780,10 @@ function chequesByOwner(rows: readonly ChequeRecord[], key: 'paymentId' | 'billP
 
 /**
  * MUT-2781 (ADR-835): what would come back by itself if the person removed were invited again: invitations still open to
- * their address, and the addresses they sent this profile's receipts from (paused on removal, resumed on return).
+ * their address, and the addresses they sent this profile's receipts from (kept, paused until they choose a profile for them).
  */
 async function dropPersonalLeftovers(tx: Prisma.TransactionClient, organizationId: string, userId: string, at: Date) {
-  await tx.receiptEmailSender.deleteMany({ where: { organizationId, userId } });
+  await pauseRemovedSenders(tx, { organizationId, userId, at });
   const person = await tx.user.findUnique({ where: { id: userId }, select: { email: true } });
   if (!person?.email) return [];
   await tx.ownerInvite.updateMany({ where: { organizationId, inviteEmail: person.email, status: 'PENDING', kind: 'CO_OWNER' }, data: { status: 'CANCELLED', endedAt: at } });

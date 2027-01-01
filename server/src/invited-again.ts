@@ -16,6 +16,8 @@ export interface EarlierAccess {
   role: MembershipRole | 'ACCOUNTANT';
   from: Date | null;
   until: Date | null;
+  /** Whose access it was; an accountant may have accepted with another account than the address invited. */
+  userId: string | null;
 }
 
 /** The invite's audit row, with what was chosen when the person had been here before. */
@@ -37,12 +39,12 @@ async function earlierAccessOf(store: LedgerStore, { organizationId, email }: As
     if (membership) return null;
     // A row the Team gate hides (team-access.ts): removed in the team, still here.
     const kept = (await store.memberships.listByOrganization(organizationId)).find((m) => m.userId === user.id);
-    if (kept) return { role: kept.role, from: kept.createdAt, until: null };
+    if (kept) return { role: kept.role, from: kept.createdAt, until: null, userId: user.id };
     left = await removedMember(store, organizationId, user.id);
   }
   if ((await store.accountantGrants.listByOrganization(organizationId)).some((g) => g.inviteEmail === email)) return null;
   const grant = await store.accountantGrants.lastEnded(organizationId, email);
-  const accountant: EarlierAccess | null = grant ? { role: 'ACCOUNTANT', from: grant.acceptedAt, until: grant.revokedAt } : null;
+  const accountant: EarlierAccess | null = grant ? { role: 'ACCOUNTANT', from: grant.acceptedAt, until: grant.revokedAt, userId: grant.accountantUserId } : null;
   if (!left || !accountant) return left ?? accountant;
   return (accountant.until?.getTime() ?? 0) > (left.until?.getTime() ?? 0) ? accountant : left;
 }
@@ -55,7 +57,7 @@ async function removedMember(store: LedgerStore, organizationId: string, userId:
   if (!removal || (role !== 'OWNER' && role !== 'BOOKKEEPER' && role !== 'SUBMITTER')) return null;
   const accepted = (await store.audit.list(organizationId, { action: 'invitation.accepted' }, page)).items.filter((e) => e.actorId === userId);
   const joined = [...accepted, ...own.filter((e) => e.action === 'membership.granted')].map((e) => e.createdAt.getTime());
-  return { role, from: joined.length ? new Date(Math.min(...joined)) : null, until: removal.createdAt };
+  return { role, from: joined.length ? new Date(Math.min(...joined)) : null, until: removal.createdAt, userId };
 }
 
 /**
@@ -83,5 +85,7 @@ export async function invitedAgain(
       audit: { organizationId: input.organizationId, actorType: 'USER', actorId: input.actorId, action: MEMBER_REMOVED_ACTION, entityType: 'user', entityId: user.id, metadata: { reason: 'team_removed' }, requestId: input.requestId },
     });
   }
+  // A receipts address paused when the access ended stays paused: a removal marks it, an accountant's ended grant does not.
+  if (earlier.userId) await store.receiptEmailSenders.pauseRemoved({ organizationId: input.organizationId, userId: earlier.userId, at: input.at });
   return { earlierAccess: input.choice ?? 'NEW_ONLY', earlierRole: earlier.role, earlierFrom: dates.from, earlierUntil: dates.until, kept: [] };
 }

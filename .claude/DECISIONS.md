@@ -14401,7 +14401,7 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 1. The three invite routes take `earlierAccess` (ASK, KEEP, NEW_ONLY), as the Team service does (0.30.0). ASK on a former member or accountant answers 409 CONFLICT, `details.reason` EARLIER_ACCESS with `role`, `from`, `until`, and sends nothing. Left out means NEW_ONLY, so older apps are never stopped. KEEP is accepted and keeps nothing: MTB3A has no narrower scope a person could get back.
 2. It is asked only after the inviter is authorized and reads this business's own records (removal audit rows, ended grants), so it says nothing about whether an address has an account.
 3. The choice is recorded on the invite's audit row (`earlierAccess`, `earlierRole`, dates, `kept: []`); who and when are the row's own.
-4. Removal now ends the person's open staff and co-owner invitations to this business and deletes the addresses they sent its receipts from, which used to resume by themselves.
+4. Removal now ends the person's open staff and co-owner invitations to this business and keeps the addresses they sent its receipts from paused (`REMOVED`): they used to resume by themselves, and now wait until the person chooses a profile for them. Nothing is deleted. An accountant's are marked when they are invited again.
 5. On a Barmajiyat team, a membership the team ended is ended in MTB3A when the person is invited again; a membership older than the team's `rejoined.at` opens nothing. A Team service without `rejoined` changes nothing here.
 
 **Consequences.** No migration. Someone who changed their email is not recognised as having been there.
