@@ -146,6 +146,22 @@ features:
     expect:
       - Billing has Continue with Barmajiyat and no Subscribe or See plans
       - The Barmajiyat page opens for MTB3A
+  - id: extra-business-past-a-pilot
+    title: Past a pilot's business count, one more is made to be bought and waits read-only
+    tier: core
+    manual: true
+    tickets: [MUT-2855]
+    paths:
+      - server/src/billing/coverage.ts
+      - server/src/billing/per-business.ts
+      - server/src/billing/engine/facts.ts
+    steps:
+      - As a person billed per business, on a pilot with every business used, add a business
+      - Open it, and go to its bill page
+      - Buy Pro for it
+    expect:
+      - The new business is read-only with the way to its bill page; the others still take entries
+      - After buying, it takes entries, and its card in Billing shows Pro with its own numbers
   - id: per-business-bill
     title: Billed per business, Billing has a card per business and a pack is charged only after its amount is confirmed
     tier: core

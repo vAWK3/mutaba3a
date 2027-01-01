@@ -394,6 +394,8 @@ function paramsOf(input: CheckoutInput, currency: BillingCurrency, price: Catalo
   const ownRate = plan !== null ? (taxRatesFor(input.tax ?? null)?.taxRates[0] ?? null) : null;
   return {
     mode: 'subscription',
+    // MUT-2631: the Stripe account is the seller's, Barmajiyat; the page says which app the plan is for.
+    branding_settings: { display_name: 'MTB3A' },
     line_items: [{ price: price.id, quantity: 1, ...(ownRate ? { tax_rates: [ownRate] } : {}) }],
     client_reference_id: input.userId,
     ...(planMetadata ? { metadata: planMetadata } : {}),

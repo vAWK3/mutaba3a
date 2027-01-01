@@ -49,6 +49,12 @@ Never two on the same evening without a check between them.
 
 Back: set it to `false` and apply.
 
+### The team kept by Barmajiyat: turning on `TEAM_ACCESS` (MUT-1893, MUT-2851; not on; Basel says when)
+
+- [ ] First check the deployed Team service is 0.30.0 or newer (MTB3A reads `rejoined` from it).
+- [ ] MUT-2851's cases are settled.
+- [ ] Then the switch.
+
 ### Issuing outside Israel: turning on CORE_INVOICING (ADR-785, MUT-2743; not on; Basel says when)
 
 **Before any API deploy that has MUT-2743 in it**, also while this stays off:
@@ -449,6 +455,11 @@ Wording draft in `landing.privacyPolicy.support` (en, ar; the website policy has
 
 ## server
 
+- [ ] **2027-01-02, MUT-1784 and MUT-2855 (API 1.700.0-mut2855, ADR-838 and ADR-839): which email signs a person in, and another business bought past the count.** ⚠️ MIGRATIONS `20270101170000_mut1784_identity_email` and `20270101180000_mut2855_billed_separately` (additive: one nullable column each, on `barmajiyat_identities` and `organizations`; the running server ignores them): before the API. No flag of their own.
+  - MUT-2855 makes nothing read-only until `PAID_BUSINESS_CAPS` or payments are on, and then only a business made from this release on to be bought. Before turning either on: count the businesses with `billedSeparatelyAt` set (none at the release). **That reads production, so it needs Basel's own yes.**
+- [ ] **MUT-2857 (ADR-840): before this API is released (and before MAL-1803 goes on),** list the OWNER members of Malafat firms (`memberSyncAt` set) who aren't the creator and have no live Malafat seat (read-only, lead with Basel's yes). `role` was added with OWNER as its default, so an old row can name somebody who was never a Partner; they would pass as an owner on the setup page. No migration, no switch.
+  - The setup page now asks the team by TEAM_ACCESS's rule while that switch is still off. In the same read, list the businesses in `business_teams` with source TEAM whose owner has no active team row, or joined the team again after their MTB3A membership was made: that owner would be refused on the setup page (MUT-2851).
+- [ ] **MUT-2631: before archiving Business and Firm in Stripe (Basel's step),** check that both products carry the `mtb3a_plan` metadata and not only `tier`. Without it the script can't find an archived one, says every coupon differs and changes nothing.
 - [ ] **2026-12-31, MUT-2496 (API 1.684.0-mut2496, ADR-822): business papers are also kept in Makhzan. OFF for every business.** ⚠️ MIGRATION `20261231220000_mut2496_paper_copies` (three new tables, nothing else; the running server ignores them): before the API, or saving a paper fails. Then the API, then Terraform (the job `mutaba3a-makhzan-papers`, every 5 minutes). No new setting. **To turn it on for a business** (`POST /v1/operator/organizations/{id}/paper-copies`): Makhzan 0.30.0 or later is live with this business in its `KEPT_FILES_FOR`. **Test businesses only until the privacy part of MAKH-9 is answered.** `GET /v1/operator/paper-copies` shows what is behind. Deleted businesses are erased at Makhzan from this release on, whatever the switch says: release Makhzan 0.30.0 first, or those erasures wait and are tried again.
 - [ ] **2026-12-31, MUT-2696 (API 1.673.0-mut2694, ADR-817): the person who asked a client for documents hears once that they arrived or were declined.** ⚠️ MIGRATION `20261231211000_mut2696_notification_kind` (widens `notification_events.kind` to 40, no rewrite): before the API, or the new row and its push are lost. No env var or flag; the moment `push.document_request_answered` can be switched off by the operator. The phone's catalog (1.25.0) and analytics (2.310.0) copies follow in the phone ticket.
 - [ ] **2026-12-31, MUT-2694 (API 1.673.0-mut2694, ADR-817): Waiting for you across clients says what an office's document requests need.** ⚠️ MIGRATION `20261231210000_mut2694_request_waiting` (additive: two nullable columns, filled for the files and declined requests already there; the running server ignores them). Migration first, then the API. No env var or flag.
@@ -1588,7 +1599,7 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
        ```
        `production.tfvars` must not say `client_answers = true` either, or this deploy turns it on.
      - The migration `20261229130000_mut2634_pack_charges` runs once only: the check is under "The pack charges migration" below.
-  2. `STRIPE_SECRET_KEY=<rk_live_…> npm --prefix server run billing:plans -- --live`: a dry run. Basel sees the amounts (`solo` yearly becomes ₪429 / $132) and the rename: `rename product "MTB3A Solo …" to "MTB3A Pro · متابعة احترافي"` (MUT-2631). Business and Firm are listed too if their live names differ.
+  2. `STRIPE_SECRET_KEY=<rk_live_…> npm --prefix server run billing:plans -- --live`: a dry run. Basel sees the amounts (`solo` yearly becomes ₪429 / $132) and the rename: `rename product "MTB3A Solo …" to "MTB3A Pro · متابعة احترافي"` (MUT-2631). Business and Firm are not listed: the script leaves them alone. Once this release is live, the account itself takes Barmajiyat's name, logo and colour, before payments open.
   3. The website with the terms (`make release web`). On another day than 2026-12-30, rename the terms version first: step 0 of the terms item below.
   4. On Basel's go: step 2's command with `--apply --live`, then the dry run again says nothing to do. ⚠️ From this moment the server still running sells at ₪429 too, with 18% on top for Israel, so go straight on.
   5. Right before the server: no billing engine payment may be waiting or unfinished. **This reads production, so it needs Basel's own yes.** It changes nothing:

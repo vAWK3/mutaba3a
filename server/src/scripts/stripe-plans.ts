@@ -5,7 +5,7 @@ import { BILLING_TAX_LAYERS, isRateOf, type BillingTaxLayer } from '../billing/j
 import { listLookupKey, PLAN_NAMES, type ListCurrency, type ListInterval, type PlanName } from '../billing/plans.js';
 
 /**
- * MUT-702 Part B (ADR-288): makes Stripe's catalog match the plans on sale: one product per plan (`metadata.tier` and
+ * MUT-702 Part B (ADR-288): makes Stripe's catalog match the plans on sale: one product per plan sold (`metadata.tier` and
  * `metadata.mtb3a_plan` = the plan, the SaaS tax code) and its four list prices (ILS and USD, monthly and yearly, VAT
  * exclusive), each under its lookup key. **The only place the plans' amounts are written.** A key on a wrong price
  * (another amount, product or tax behaviour) gets a new price and the key moves to it; subscriptions already on the
@@ -37,12 +37,12 @@ export interface PlanSpecRow {
   prices: Record<ListCurrency, Record<ListInterval, number>>;
 }
 
-const yearOf = (month: number) => month * 10;
-/** Basel, 2026-11-22 (₪39 / ₪89 / ₪249) and 2026-11-26 Q6 ($12 / $27 / $75); a year costs ten months, `solo` eleven (MUT-2630, 2026-12-25: ₪429 / $132). */
+/**
+ * Basel, 2026-12-25 (MUT-2630): one plan, Pro (`solo`), at ₪39 / $12 a month and ₪429 / $132 a year. Business and Firm
+ * are no longer sold (MUT-2631): their products and prices are left as they are, and never made again once archived.
+ */
 export const PLAN_SPEC: readonly PlanSpecRow[] = [
   { plan: 'solo', name: 'MTB3A Pro · متابعة احترافي', prices: { ILS: { month: 3900, year: 42900 }, USD: { month: 1200, year: 13200 } } },
-  { plan: 'business', name: 'MTB3A Business · متابعة تجاري', prices: { ILS: { month: 8900, year: yearOf(8900) }, USD: { month: 2700, year: yearOf(2700) } } },
-  { plan: 'firm', name: 'MTB3A Firm · متابعة مؤسسة', prices: { ILS: { month: 24900, year: yearOf(24900) }, USD: { month: 7500, year: yearOf(7500) } } },
 ];
 
 export type OfferCouponKind = 'launch' | 'stay' | 'comeback' | 'pilot';
@@ -153,10 +153,13 @@ export function planActions(state: CatalogState, spec: readonly PlanSpecRow[] = 
   return actions;
 }
 
-/** The products of `plans`, or null while one of them has no product yet. */
+/**
+ * The products of `plans`, or null while one on sale has no product yet. A plan no longer sold counts only where its
+ * product exists: the live coupons carry all three, and a new account gets its coupons without them (MUT-2631).
+ */
 function productIdsFor(state: CatalogState, plans: readonly PlanName[]): string[] | null {
-  const ids = plans.map((plan) => productOf(state, plan)?.id ?? null);
-  return ids.every((id): id is string => id !== null) ? ids : null;
+  const ids = plans.map((plan) => ({ id: productOf(state, plan)?.id ?? null, sold: PLAN_SPEC.some((row) => row.plan === plan) }));
+  return ids.some((p) => p.id === null && p.sold) ? null : ids.flatMap((p) => (p.id === null ? [] : [p.id]));
 }
 
 const redeemSeconds = (row: CouponSpecRow) => (row.redeemBy ? Math.floor(Date.parse(row.redeemBy) / 1000) : null);
@@ -285,7 +288,7 @@ async function apply(stripe: Stripe, state: CatalogState, actions: readonly Cata
     } else if (action.kind === 'create-coupon') {
       const { row } = action;
       // Products made earlier in this run are known only now.
-      const products = action.products ?? row.plans.map((plan) => productIds.get(plan)!);
+      const products = action.products ?? row.plans.flatMap((plan) => productIds.get(plan) ?? []);
       const redeemBy = redeemSeconds(row);
       await stripe.coupons.create(
         {

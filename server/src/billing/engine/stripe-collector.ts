@@ -8,6 +8,11 @@ import type { BillingTaxes } from '../jurisdictions/index.js';
 import type { BillTo } from './contract/engine/types.js';
 
 const LINES_A_CALL = 100;
+/**
+ * MUT-2631: one card page serves every app, so it is headed by the seller. Stripe changes only the page's heading with
+ * it: the receipts, the statement and the logo are the Stripe account's own.
+ */
+const CARD_PAGE_BRAND = { display_name: 'Barmajiyat', button_color: '#0e3b43' } as const;
 
 export interface StripeCollectorOptions {
   secretKey: string;
@@ -164,7 +169,7 @@ export function createStripeCollector(o: StripeCollectorOptions): Collector {
       return id;
     },
     async cardPage({ accountId, customer, returnTo }) {
-      const s = await ask(() => stripe.checkout.sessions.create({ mode: 'setup', customer, allowed_payment_method_types: ['card'], success_url: returnTo, cancel_url: returnTo, metadata: { [ENGINE_ACCOUNT_KEY]: accountId } }));
+      const s = await ask(() => stripe.checkout.sessions.create({ mode: 'setup', customer, allowed_payment_method_types: ['card'], success_url: returnTo, cancel_url: returnTo, branding_settings: CARD_PAGE_BRAND, metadata: { [ENGINE_ACCOUNT_KEY]: accountId } }));
       if (!s.url) throw new StripeGatewayError({ code: null, type: 'StripeAPIError', requestId: null, transient: true });
       return { url: s.url, expiresAt: new Date(s.expires_at * 1000).toISOString() };
     },

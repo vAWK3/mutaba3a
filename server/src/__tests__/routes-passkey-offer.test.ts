@@ -49,6 +49,17 @@ describe('/v1/me: the passkey offer and the door', () => {
     expect(t.asked).toEqual([]);
   });
 
+  it('MUT-1784: names the verified Barmajiyat address once a sign-in showed it, and never an unverified one', async () => {
+    const t = setup();
+    const p = await linkedPerson(t);
+    const signIn = (extra: Partial<IdentityClaims>) => t.h.app.request('/v1/auth/identity', json({ idToken: t.token('uid-1', extra), client: 'app' }));
+    expect((await meOf(t, p)).identity.email).toBeUndefined();
+    await signIn({ email: 'other@example.com', emailVerified: false });
+    expect((await meOf(t, p)).identity.email).toBeUndefined();
+    await signIn({ email: 'Me@Example.com', emailVerified: true });
+    expect((await meOf(t, p)).identity.email).toBe('me@example.com');
+  });
+
   it('a linked person with no Barmajiyat passkey keeps the offer and sees the count and the door', async () => {
     const t = setup({ count: 0, door: true });
     const p = await linkedPerson(t);

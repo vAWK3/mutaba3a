@@ -99258,6 +99258,8 @@ export interface components {
                 identity?: {
                     passkeys: number | null;
                     passkeyDoor: boolean;
+                    /** @description MUT-1784: the Barmajiyat account’s verified address, as last seen at a sign-in here. Absent until one is seen, and never under a delegated token. Since 1.699.0-mut1784. */
+                    email?: string;
                 };
                 status: components["schemas"]["UserStatus"];
                 closure: components["schemas"]["AccountClosure"];
@@ -99546,7 +99548,7 @@ export interface components {
                 /** @description The plan whose count it is (starter, solo, business, firm). */
                 plan: string;
                 /**
-                 * @description MUT-2630: at the cap, one more business may be made with `billedSeparately` and bought on its bill page. Additive since 1.653.0.
+                 * @description MUT-2630: at the cap (MUT-2855: or past it, on a plan, pilot or trial), one more business may be made with `billedSeparately` and bought on its bill page. Absent while one waits to be bought. Additive since 1.653.0.
                  * @enum {boolean}
                  */
                 payPerBusiness?: true;

@@ -1,3 +1,25 @@
+## 2027-01-02 - Every owner can change a Malafat firm's registered details on the setup page (MUT-2857, ADR-840)
+- Why: Malafat is about to show them read-only and send people to the shared setup page, which took the change from the main owner only.
+- Changed (server): on the setup page any owner of the business in MTB3A may save them, freshly confirmed. MTB3A's own screens and an app calling the same routes keep the lock. The owner's ID number stays the main owner's. No contract or migration change.
+- Changed (server): the setup page asks the business's team by TEAM_ACCESS's rule even while that switch is off, so somebody removed has no role there. A person an app named to manage employees keeps that part.
+- Files: server/src/platform/setup/{business,door}.ts; test server/src/__tests__/routes-partner-setup.test.ts.
+
+## 2027-01-01 - Another business can be bought past a plan's, pilot's or trial's count (MUT-2855, ADR-839)
+- Why: with the paid plans' business counts on, only a person on Starter could add and buy one more; everybody else was refused.
+- Changed (server): `billedSeparately` works at or past the count on any plan. The new business is read-only until its own plan is bought; the ones the person has stay open. One waits at a time. A bought business has what was bought for it, with its own meters and packs, also under a bigger plan. The bill page can sell it while its owner has a pilot. Contract 1.700.0-mut2855. Migration 20270101180000 (one nullable column); every existing business stays as it is.
+- Files: server/src/billing/{per-business,business-cap,coverage,entitlement}.ts, billing/engine/facts.ts, routes/{profiles,me,billing-businesses}.ts, repositories/{ports,prisma,memory}.ts; test server/src/__tests__/per-business-billing.test.ts.
+
+## 2027-01-01 - Stripe's pages say who is selling (MUT-2631)
+- Why: one Stripe account, Barmajiyat's, serves every app, so a Makhzan customer adding a card read "MTB3A".
+- Changed (server): the shared card page is headed Barmajiyat, in its colour; MTB3A's own payment page is headed MTB3A whatever the account is called. The logo, the receipts and the statement are the Stripe account's own. `billing:plans` sells Pro only: it leaves Business and Firm as they are and never makes them again. Nothing was run against Stripe.
+- Files: server/src/billing/{checkout.ts,engine/stripe-collector.ts}, server/src/scripts/stripe-plans.ts; tests.
+
+## 2027-01-01 - Which email is which, and one row per connected app and business (MUT-1784, MUT-2649, ADR-838)
+- Why: a person with a Barmajiyat account couldn't see which address signs them in, and Connected apps named only Malafat in its texts.
+- Changed (website): Sign-in & security shows the sign-in email with Manage (the Barmajiyat account page), where MTB3A's mail goes, and each business's own email. Connected apps has one row per app and business, with Manage to that business's Apps on its Barmajiyat page.
+- Changed (server): `Me.user.identity.email`, the connected Barmajiyat account's verified address as last seen at a sign-in. Never under a delegated token. Contract 1.699.0-mut1784. Migration 20270101170000 (one nullable column).
+- Files: server/src/routes/{identity-sign-in,me}.ts, repositories/{ports,prisma,memory}.ts; src/hosted/components/{EmailRows,ConnectedAppsDrawer,YouRows}.tsx, pages/settings/*; tests.
+
 ## 2027-01-01 - A role for somebody already on the Barmajiyat team (MUT-1893, ADR-837)
 - Why: a person added to the business on Barmajiyat was not on the Team page, so the owner had to invite them again.
 - Changed (server): for the owner of a business whose team Barmajiyat keeps, `GET /v1/members?include=team` also lists who is on the team with no MTB3A role (`onTeam`); who was removed there keeps their row until the owner removes it. `POST /v1/members {userId, role}` gives the role, after asking the Team service whether the person is on the team now. Plan seats as for an invitation; the person's own open invitation ends. Only with TEAM_ACCESS on. API 1.698.0-mut1893. No migration.
@@ -14,6 +36,11 @@
 - Why: an expense nobody had approved yet read Paid. Basel approved the older list's text and badge.
 - Changed (website): the row reads Waiting for approval, with or without a document. Totals unchanged.
 - Files: src/hosted/pages/expenses/expenseDocumentRows.ts, pages/views/ExpenseDocumentRow.tsx; tests.
+
+## 2027-01-01 - "To issue" ran out of time on Home and Waiting for you (MUT-2844)
+- Why: opening the portal or the phone app sends about 20 reads at once to a pool of 5 database connections; To issue takes the most steps, so it passed the 1.5 s source limit first. The queries themselves were not slow.
+- Changed (server): customer names are one read instead of one per customer; the due inputs are read in two steps instead of three; Home reads the repeat dates alongside the list. Same answers. Files: server/src/home/sources/issuing.ts, server/src/repositories/prisma.ts; test server/src/__tests__/routes-to-issue-pin.test.ts.
+- No migration, no contract change. The pool (`db_pool_size` 5) and the database tier are unchanged.
 
 ## 2027-01-01 - Confirm it's you with Barmajiyat, in place of the MTB3A password (MUT-2586, ADR-836)
 - Why: an account that started from Barmajiyat has no password its person knows, so they could not close it.

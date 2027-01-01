@@ -224,7 +224,8 @@ async function aloneFacts(options: TrialMailRunOptions, userId: string): Promise
 
 async function skipReason(options: TrialMailRunOptions, facts: PageFacts, userId: string, email: string): Promise<TrialMailSkip | null> {
   const { store } = options;
-  const profiles = facts.profilesOf.get(userId) ?? [];
+  // MUT-2855: a business that waits to be bought says nothing about its owner's trial.
+  const profiles = (facts.profilesOf.get(userId) ?? []).filter((p) => !facts.entitlements.get(p.organization.id)?.waits);
   const own = profiles.filter((p) => profileOwnerOf(p.organization) === userId).map((p) => facts.entitlements.get(p.organization.id)!);
   if (own.some((e) => e.source === 'STRIPE' || e.source === 'ORGANIZATION')) return 'paying';
   // MUT-1102: a pilot in its grace is covered like the grant it came from.

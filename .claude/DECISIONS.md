@@ -616,6 +616,9 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-835 | someone invited again gets the new role only, and the inviter is told first (MUT-2781), 2027-01-01 |  | 2027-01-01 |
 | ADR-836 | a fresh Barmajiyat sign-in confirms the open session in place of MTB3A's password (MUT-2586), 2027-01-01 |  | 2027-01-01 |
 | ADR-837 | Barmajiyat says who is on the team, MTB3A says what they may do (MUT-1893), 2027-01-01 |  | 2027-01-01 |
+| ADR-838 | the Barmajiyat address is remembered at sign-in, and business apps are managed on the business's page (MUT-1784), 2027-01-01 |  | 2027-01-01 |
+| ADR-839 | a business made to be bought waits for its own plan, whatever its owner is on (MUT-2855), 2027-01-01 |  | 2027-01-01 |
+| ADR-840 | every owner changes a Malafat firm's registered details on the shared setup page (MUT-2857; amends ADR-798), 2027-01-02 |  | 2027-01-02 |
 <!-- index:end -->
 
 ---
@@ -14408,6 +14411,41 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 - **Already elsewhere, uploaded statements:** linked there by default only for the same vendor and in one other profile; found in two, nothing is chosen.
 - `vendorFilingsBy` stays for the inbox's matching (`unassigned/`).
 
+## ADR-840: every owner changes a Malafat firm's registered details on the shared setup page (MUT-2857; amends ADR-798), 2027-01-02
+
+**Context.** ADR-798 let only a managed firm's creator (or named owner) change what documents print, and sent every other owner to Malafat. Malafat now shows those details read-only and sends people to the setup page (MAL-1803), so a second Partner had nowhere to change them.
+
+**Decision.**
+1. On the setup page every owner of the business in MTB3A changes the legal name, trade name, type and tax numbers, with the page's fresh confirmation. The change names the person's MTB3A account and Barmajiyat uid.
+2. An owner is who `ownsProfile` says, from MTB3A's own membership. An Admin of the business's team who isn't an owner here reads and changes nothing. This page asks the team by the rule of `TEAM_ACCESS` (ADR-835 included) even while that switch is off: somebody removed has no role here, and a team that doesn't answer is a 503.
+3. The owner's own ID number stays the main owner's alone.
+4. Everywhere else ADR-798 stands: MTB3A's own screens, and an app calling the setup routes, keep the lock.
+
+## ADR-839: a business made to be bought waits for its own plan, whatever its owner is on (MUT-2855), 2027-01-01
+
+**Context.** BAR-76 says a paid plan never turns a business read-only for its count, so a business made past the count to be bought would have been free. Nothing told such a business from one the person already had.
+
+**Decision.**
+1. `organizations.billedSeparatelyAt` marks a business made with `billedSeparately`. Every existing one is null and never waits: BAR-76 stands for them.
+2. Under a plan, pilot or trial whose count is enforced, a marked business is read-only while the businesses that count are more than the count, the latest made first. They are counted as `POST /v1/profiles` counts them: a business with a grant of its own still counts; one Malafat covers or with a line of its own does not. It reads as on its bill (`onBill`, as MUT-2813), not as Starter's pick of an active business.
+3. Its own paid line, a grant given or moved to it, or Malafat's cover keeps it open. When that ends it waits again, only while past the count; under the count it opens under its owner's plan.
+4. A marked business with a line of its own has that line's plan, meters and packs. Its owner's plan, pilot or trial does not count for it, above the count or under it; while the line is unpaid it is read-only.
+5. To the billing engine its owner's plan and grants do not reach it while it waits or has its line, so its plan can be sold, keeps being billed, and no grant of theirs is moved to it. A grant on the business itself still counts, and every other business under a grant still can't be charged.
+6. One waits at a time. Starter is unchanged: a person past its count picks their active business first.
+
+**Consequences.** The mark stays when a business is handed over. A grant moved to a marked business leaves it on the free plan when it ends, as for any other. An operator who gives a grant to a business with a running line ends the line by hand: the engine charges on. While a marked business past the count is kept open by a grant of its own, its owner's higher plan applies to it too, as it does for any open business. The lock uses the highest count a plan ever had, as Starter's does, so after a count is lowered one more business may open unpaid. PAID_BUSINESS_CAPS on is what starts all of this.
+
+## ADR-838: the Barmajiyat address is remembered at sign-in, and business apps are managed on the business's page (MUT-1784), 2027-01-01
+
+**Context.** A connected person's Barmajiyat address can differ from MTB3A's, and MTB3A kept only the account's id. Basel picked the three email rows and Manage for connected apps (drawing A).
+
+**Decision.**
+1. `barmajiyat_identities.email` holds the address Identity verified, written each time its token is checked here for the connected account. It is for the person to read: it never finds an account, never links one, and mail still goes to MTB3A's own address.
+2. Until one is seen, the row says Barmajiyat with no address. MTB3A's own is never shown in its place.
+3. A delegated token's `/v1/me` leaves it out.
+4. An app connected to a business is connected and disconnected on the business's Barmajiyat page, so MTB3A links there and has no Disconnect of its own.
+
+**Consequences.** After a change of address on Barmajiyat, the row is right from the next sign-in.
 ## ADR-837: Barmajiyat says who is on the team, MTB3A says what they may do (MUT-1893), 2027-01-01
 
 **Context.** A business's people are kept in the Team service, and a person removed there is already refused here within a minute. Nothing here showed a person who was on the team with no MTB3A role. Basel picked the role list in the Team page (wireframe A).

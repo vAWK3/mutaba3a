@@ -6,7 +6,9 @@ import { unusableAccount } from '../../identity/start-account.js';
 import { IdentityUnavailable, type IdentityClaims } from '../../identity/token.js';
 import { mainOwnerOf } from '../../co-owners.js';
 import { isBusinessProfile, ownsProfile } from '../../personal-profile.js';
-import type { IntegrationProvider, LedgerStore, Organization } from '../../repositories/ports.js';
+import { createTeamAccessGate } from '../../identity/team-access.js';
+import type { MembershipCheck } from '../../identity/team-membership.js';
+import type { IntegrationProvider, LedgerStore, MembershipRecord, Organization } from '../../repositories/ports.js';
 import type { PartnerServiceTokens } from '../../routes/partner-provisioning.js';
 import { normalizeEmail } from '../../auth/users.js';
 import { entitlementsFor } from '../../billing/coverage.js';
@@ -119,12 +121,27 @@ async function namedPeopleEditor(options: SetupDoorOptions, organizationId: stri
   return false;
 }
 
+const unchecked = () => new ApiError('SERVICE_UNAVAILABLE', 'Your access to this business could not be checked; try again shortly');
+
+/**
+ * MUT-2857: whether the business's own team still has this member, by the rule of every other route (team-access.ts), asked
+ * here whatever TEAM_ACCESS says: this page lets an owner change what documents print.
+ */
+async function teamAllows(options: SetupDoorOptions, held: MembershipRecord, known: MembershipCheck | null): Promise<boolean> {
+  const { store, team } = options;
+  if (!team) return true;
+  const listTeamSourced = async () => (known?.source === 'TEAM' ? [held.organizationId] : store.businessTeams.listTeamSourced());
+  const verdict = await createTeamAccessGate({ teams: { listTeamSourced }, identities: store.barmajiyatIdentities, checker: team }).verdict(held.userId, held.organizationId, async () => held.createdAt);
+  if (verdict === 'unavailable') throw unchecked();
+  return verdict === 'allowed';
+}
+
 async function rightsOf(options: SetupDoorOptions, organization: Organization, claims: IdentityClaims, userId: string | null): Promise<SetupRights> {
-  // The store's membership read asks the business's team first: someone removed there has no role here.
-  const membership = userId ? await options.store.memberships.find(userId, organization.id) : null;
+  const held = userId ? await options.store.memberships.find(userId, organization.id) : null;
+  const team = await options.team?.check(organization.id, claims.uid);
+  const membership = held && (await teamAllows(options, held, team ?? null)) ? held : null;
   const owner = membership !== null && ownsProfile(organization, userId!, membership.role);
   const peopleEditor = await namedPeopleEditor(options, organization.id, claims.uid);
-  const team = owner ? null : await options.team?.check(organization.id, claims.uid);
   const own = personRights({
     owner,
     mainOwner: owner && mainOwnerOf(organization) === userId,
@@ -134,7 +151,7 @@ async function rightsOf(options: SetupDoorOptions, organization: Organization, c
   });
   if (own) return own;
   // Nothing else gives them a part, and the team didn't say: that is not a "no".
-  if (team?.verdict === 'UNAVAILABLE') throw new ApiError('SERVICE_UNAVAILABLE', 'Your access to this business could not be checked; try again shortly');
+  if (team?.verdict === 'UNAVAILABLE') throw unchecked();
   throw notFound('NOT_A_MEMBER');
 }
 

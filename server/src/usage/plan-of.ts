@@ -33,7 +33,8 @@ export async function payerPlanOf(store: PlanStore, organization: Organization, 
   const its = entitlements.get(organization.id);
   if (its?.source === 'MALAFAT') return 'malafat';
   // MUT-2630: a business with its own line has that line's plan, and lends it to nothing else of its owner's.
-  if (its?.source === 'ORGANIZATION') return planOfTier(its.tier!);
+  // MUT-2855: one that waits has none of its own: its owner's, read below.
+  if (its?.source === 'ORGANIZATION' && !its.waits) return planOfTier(its.tier!);
   for (const [id, e] of entitlements) if (e.source === 'ORGANIZATION') entitlements.delete(id);
   const payerOwn = owner ? owned.map((p) => entitlements.get(p.id)!) : [its!];
   // MUT-1060 (D9): `paidOnly` reads a running trial as no plan (a trial sees the books check's counts, not its findings).

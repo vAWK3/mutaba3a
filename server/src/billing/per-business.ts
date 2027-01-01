@@ -1,6 +1,9 @@
 import { malafatCovered } from './malafat-cover.js';
 import type { PlanBusinessCount } from './owner-cap.js';
-import { keepOpenChoice } from './business-cap.js';
+import { keepOpenChoice, waitsForItsBill } from './business-cap.js';
+import { entitlementsFor } from './coverage.js';
+import type { OrganizationLineFact } from './entitlement.js';
+import { FREE_PLAN } from './plans.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { ownedProfilesOf } from '../personal-profile.js';
 
@@ -30,18 +33,30 @@ export async function personPlanRefusalOf(store: LedgerStore, userId: string): P
 export async function businessesWithOwnLine(store: Pick<LedgerStore, 'billing'>, userId: string, organizationIds: readonly string[], now: Date): Promise<Set<string>> {
   if (organizationIds.length === 0) return new Set();
   const { lines } = await store.billing.factsFor({ ownerUserIds: [userId], organizationIds: [...organizationIds] });
-  return new Set((lines ?? []).filter((l) => l.movedFrom === undefined && (l.until === null || l.until > now)).map((l) => l.organizationId));
+  return ownLinesOf(lines, now);
 }
 
+export const ownLinesOf = (lines: readonly OrganizationLineFact[] | undefined, now: Date): Set<string> =>
+  new Set((lines ?? []).filter((l) => l.movedFrom === undefined && (l.until === null || l.until > now)).map((l) => l.organizationId));
+
 /**
- * Whether one business past the free one may be made now, to be bought on the bill page: one waits at a time, so
- * nobody collects read-only businesses.
+ * Whether one business past the count may be made now, to be bought on the bill page: one waits at a time, so nobody
+ * collects read-only businesses. On Starter a person past the count picks their active one first. On a plan, pilot or
+ * trial (MUT-2855) the ones past it stay open and another can be bought; `waiting`: one of theirs already waits.
  */
-export const maySellAnother = (count: PlanBusinessCount): boolean => count.plan === 'starter' && count.owned === count.cap;
+export const maySellAnother = (count: PlanBusinessCount, waiting: boolean): boolean => (count.plan === FREE_PLAN ? count.owned === count.cap : count.owned >= count.cap && !waiting);
+
+/** MUT-2855: whether one of the businesses they created waits for its own bill. */
+export async function oneWaits(store: LedgerStore, userId: string, now: Date): Promise<boolean> {
+  const owned = (await ownedProfilesOf(store, userId)).filter((p) => p.personalOwnerUserId === null);
+  const connected = new Set((await store.integrations.listByOrganizationsAndProvider(owned.map((o) => o.id), 'MALAFAT')).filter((i) => i.status === 'CONNECTED').map((i) => i.organizationId));
+  return [...(await entitlementsFor(store, owned.map((organization) => ({ organization, malafatConnected: connected.has(organization.id) })), now)).values()].some(waitsForItsBill);
+}
 
 /**
  * Before that business is made: the ones the person already uses are stored as their choice, so the new one is the one
  * that waits (read-only, `planLimit`) and theirs stay open (`keepOpenChoice`, as for an app's business, ADR-799).
+ * `cap` is the free plan's count whatever the person is on: the choice is read only on Starter.
  */
 export async function keepBusinessesOpen(store: LedgerStore, userId: string, cap: number, requestId: string, now: Date): Promise<void> {
   const owned = (await ownedProfilesOf(store, userId)).filter((p): p is Organization => p.personalOwnerUserId === null);

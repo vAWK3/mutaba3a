@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { profileOwnerOf } from '../../personal-profile.js';
 import type { ProfileEntitlementRecord } from '../../platform/entitlements/resolve.js';
 import type { BillingFactsRecord, LedgerStore, Organization } from '../../repositories/ports.js';
+import { waitsForItsBill } from '../business-cap.js';
 import { entitlementsWithFactsFor } from '../coverage.js';
 import { liveGrantsOver, malafatGrantOf, NEVER_PAID_STATUSES, type Entitlement } from '../entitlement.js';
 import { intervalOfLookupKey, type ProfilePlanTier } from '../plans.js';
@@ -25,7 +26,7 @@ const NOTHING: PersonFacts = { covered: [], granted: [] };
 export function personFacts(o: { store: FactsStore; catalog: Catalog; idsAfter: FactsReader['idsAfter'] }): FactsReader {
   const { store } = o;
   const billing: LedgerStore['billing'] = Object.create(store.billing, {
-    factsFor: { value: async (input: Parameters<LedgerStore['billing']['factsFor']>[0]): Promise<BillingFactsRecord> => { const { lines, ...facts } = await store.billing.factsFor(input); return { ...facts, ...(lines ? { lines: lines.filter((l) => l.movedFrom !== undefined) } : {}) }; } },
+    factsFor: { value: async (input: Parameters<LedgerStore['billing']['factsFor']>[0]): Promise<BillingFactsRecord> => { const { lines, ...facts } = await store.billing.factsFor(input); return { ...facts, ...(lines ? { lines: lines.filter((l) => l.movedFrom !== undefined), linesLeftOut: new Set(lines.filter((l) => l.movedFrom === undefined).map((l) => l.organizationId)) } : {}) }; } },
   });
   /** Without what only a bought or given plan adds to another app (BAR-347). */
   const grantsOf = (plan: string) => (o.catalog.apps.flatMap((a) => a.lines).find((l) => l.line === `mtb3a.${plan}`)?.grants ?? []).filter((g) => !g.add);
@@ -37,6 +38,7 @@ export function personFacts(o: { store: FactsStore; catalog: Catalog; idsAfter: 
     const { source, state, tier } = entitlement;
     const on = (state === 'ACTIVE' || state === 'GRACE') && tier !== null && tier !== 'STARTER' ? PLAN[tier] : null;
     const sub = source === 'STRIPE' && on !== null ? facts.subscriptions.find((s) => s.tier === tier && s.currentPeriodEnd.getTime() === entitlement.until?.getTime() && (s.userId === owner || s.organizationId === organization.id)) : undefined;
+    const onItsOwn = waitsForItsBill(entitlement) || (!!organization.billedSeparatelyAt && facts.linesLeftOut?.has(organization.id) === true);
     const live = rows.filter((r) => r.revokedAt === null && r.startsAt <= now && (r.endsAt === null || r.endsAt > now));
     return {
       covered: source === 'STRIPE' && on !== null ? [{
@@ -54,7 +56,9 @@ export function personFacts(o: { store: FactsStore; catalog: Catalog; idsAfter: 
         ...live.map((r) => ({ key: r.key, ...(r.limits ? { limits: Object.fromEntries(Object.entries(r.limits).map(([k, v]) => [k, v ?? NO_LIMIT])) } : {}) })),
       ],
       // While Malafat covers the organization, no operator's grant is what turns MTB3A on.
-      given: source === 'MALAFAT' ? [] : grantsOver(organization, facts, now).map((g) => {
+      // MUT-2855: a business that waits for a plan of its own, or has bought it, has none of its owner's: that plan can be sold, runs on,
+      // and no grant of theirs is moved to it. What was given to the business itself stays.
+      given: source === 'MALAFAT' ? [] : grantsOver(organization, facts, now).filter((g) => g.userId === null || !onItsOwn).map((g) => {
         const uid = g.userId === null ? undefined : uids.get(g.userId);
         return {
           grantRef: g.id, app: 'mtb3a', plan: PLAN[g.tier], ...(g.expiresAt ? { until: dayOf(new Date(g.expiresAt.getTime() - 1)) } : {}),

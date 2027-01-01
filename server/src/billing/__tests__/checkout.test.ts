@@ -157,6 +157,7 @@ describe('planCheckout parameters (MUT-362 §2.3)', () => {
     if (!result.ok) throw new Error('expected a plan');
     expect(result.params).toMatchObject({
       mode: 'subscription',
+      branding_settings: { display_name: 'MTB3A' },
       line_items: [{ price: 'price_ils_m', quantity: 1 }],
       client_reference_id: USER,
       subscription_data: { metadata: { mutaba3a_user_id: USER } },

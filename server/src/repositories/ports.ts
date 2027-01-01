@@ -157,6 +157,11 @@ export interface Organization {
    */
   categoriesReviewedAt?: Date | null;
   /**
+   * MUT-2855 (ADR-839): when it was made to be bought on its own bill page (`billedSeparately`). Past its owner's business
+   * count it waits, read-only, for a plan of its own. Optional: absent reads null, which never waits.
+   */
+  billedSeparatelyAt?: Date | null;
+  /**
    * MUT-959 (ADR-512): the profile owner holds the `team_access` feature. Not a column: read where the team gate is asked
    * (`withOwnerTeamAccess`) and carried on the record for the request. Absent reads false (firm.ts `teamFeaturesOn`).
    */
@@ -318,6 +323,8 @@ export interface CreateOwnedOrganizationInput {
   billingDetails?: BillingDetailsInput | null;
   /** MUT-2773: the chosen currencies, already normalised; BUSINESS only. */
   currencies?: string[];
+  /** MUT-2855: made to be bought on its own bill page; kept as `billedSeparatelyAt`. */
+  billedSeparately?: boolean;
   at: Date;
 }
 
@@ -938,6 +945,8 @@ export interface BarmajiyatIdentityRecord {
   userId: string;
   proof: IdentityProof;
   linkedAt: Date;
+  /** MUT-1784: that account's verified address at its last sign-in here; null until one is seen. */
+  email: string | null;
 }
 /** MUT-1753 (ADR-782): a proved connection not written yet. It is saved with the session or the account it belongs to. */
 export type PendingIdentityLink = {
@@ -969,6 +978,8 @@ export interface BarmajiyatIdentityRepository {
   /** One conditional write: refused when the uid belongs to another person or the person already has another uid. Same pair again = linked, nothing changed. `audit` is written only on a new link, and `created` says it was one.
    * `session`: linked from an open session. In the same transaction the session must still be live, and its person ACTIVE, no operator and with this password hash; else StateConflict('user', 'CREDENTIAL_CHANGED'). */
   link(input: { uid: string; userId: string; proof: IdentityProof; at: Date; audit: AuditEventInput[]; session?: { id: string; passwordHash: string | null } }): Promise<LinkIdentityOutcome>;
+  /** MUT-1784: what Identity verified as this account's address, kept for the person to read. Nothing when the uid is connected to nobody. */
+  noteEmail(uid: string, email: string): Promise<void>;
   /** MUT-2584: the operator's way to remove a person's connection, `audit` in the same transaction. Null when there is none. */
   unlink(input: { userId: string; at: Date; audit: AuditEventInput[] }): Promise<BarmajiyatIdentityRecord | null>;
 }
@@ -3773,11 +3784,13 @@ export interface BillingFactsRecord {
   activeBusinesses?: Map<string, string[]>;
   /** MUT-2571: the plans the profiles have by their own line (billing/engine). Absent: BILLING_ENGINE is off. */
   lines?: OrganizationLineFact[];
+  /** MUT-2855: businesses with a line of their own that `lines` leaves out: the engine's view of what others give them (billing/engine/facts.ts). */
+  linesLeftOut?: ReadonlySet<string>;
 }
 
 /** MUT-731 (ADR-284): one business profile a person created (never their built-in personal one), for the business cap. */
 export interface OwnedBusinessRecord {
-  organization: Pick<Organization, 'id' | 'ownerUserId' | 'personalOwnerUserId'>;
+  organization: Pick<Organization, 'id' | 'ownerUserId' | 'personalOwnerUserId' | 'billedSeparatelyAt'>;
   ownerUserId: string;
   malafatConnected: boolean;
 }

@@ -24,6 +24,7 @@ import * as R from './declare.js';
 import { assertConfirmed, assertMay, assertWritable, setupCaller, type SetupCaller, type SetupDoorOptions } from './door.js';
 import { assertVersion, setupVersion, setupWrite } from './writes.js';
 import { rulesOf } from '../../jurisdictions/index.js';
+import { SETUP_PAGE_PROVIDER } from './rights.js';
 
 export interface SetupBusinessOptions extends SetupDoorOptions {
   pepper: string;
@@ -182,9 +183,14 @@ export function setupBusinessRoutes(app: OpenAPIHono<AppEnv>, options: SetupBusi
     if (current.pack && managedByOf(current.organization, c.get('malafatFirmIssuing'))) throw brandImportPending();
   };
 
-  /** MUT-2647: on a managed firm only its creator (or named owner) changes what documents print of the registration. */
-  async function writeRegistration(c: Context<AppEnv>, organization: Organization, userId: string, patch: TaxIdentityPatch, now: Date) {
-    const locked = managedByOf(organization, c.get('malafatFirmIssuing')) !== null && userId !== mainOwnerOf(organization);
+  /**
+   * MUT-2857 (amends ADR-798): on a managed firm every owner changes what documents print of the registration from the shared
+   * setup page: Malafat shows it read-only and sends them here. Who owns it is the door's answer (`rights.business.edit`), never
+   * the team's Admin. Through an app, only the firm's creator (or named owner) still does (MUT-2647).
+   */
+  async function writeRegistration(c: Context<AppEnv>, caller: SetupCaller, organization: Organization, patch: TaxIdentityPatch, now: Date) {
+    const userId = caller.person.userId!;
+    const locked = caller.provider !== SETUP_PAGE_PROVIDER && managedByOf(organization, c.get('malafatFirmIssuing')) !== null && userId !== mainOwnerOf(organization);
     const record = await store.taxIdentities.get(organization.id);
     await writeTaxIdentity(store, identityVault, {
       organization,
@@ -255,7 +261,7 @@ export function setupBusinessRoutes(app: OpenAPIHono<AppEnv>, options: SetupBusi
       provider, profileId, group: 'legal', headers: c.req.valid('header'), body, confirm: true,
       write: async (caller, current, now) => {
         const patch = Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined).map(([k, v]) => [k, k === 'businessType' ? v : blank(v as string | null)])) as TaxIdentityPatch;
-        await writeRegistration(c, current.organization, caller.person.userId!, patch, now);
+        await writeRegistration(c, caller, current.organization, patch, now);
       },
     });
     return c.json(answer, status as 200);
@@ -266,7 +272,7 @@ export function setupBusinessRoutes(app: OpenAPIHono<AppEnv>, options: SetupBusi
     const body = c.req.valid('json');
     const { status, body: answer } = await change(c, {
       provider, profileId, group: 'ownerId', headers: c.req.valid('header'), body, confirm: true,
-      write: async (caller, current, now) => writeRegistration(c, current.organization, caller.person.userId!, { idNumber: blank(body.idNumber) }, now),
+      write: async (caller, current, now) => writeRegistration(c, caller, current.organization, { idNumber: blank(body.idNumber) }, now),
     });
     const last4 = (await store.taxIdentities.get(profileId))?.idNumberLast4 ?? null;
     return c.json({ ...answer, last4 }, status as 200);

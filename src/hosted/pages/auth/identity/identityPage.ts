@@ -28,6 +28,8 @@ interface Pending {
   door?: true;
   /** MUT-2586: "Confirm it's you": the answer confirms the open session and signs nobody in. */
   confirm?: true;
+  /** The account page (MUT-1784): the person goes back to where they were, whatever it answers. */
+  manage?: true;
   at: number;
 }
 
@@ -50,9 +52,9 @@ export function identityPageUrl(opts: { mode: IdentityMode; locale: IdentityLoca
 }
 
 /** Remember what we asked for (one answer per state). */
-function rememberState(next?: string, door?: boolean, confirm?: boolean): string {
+function rememberState(next?: string, door?: boolean, mode?: IdentityMode): string {
   const state = newState();
-  const pending: Pending = { state, at: Date.now(), ...(next ? { next } : {}), ...(door ? { door: true } : {}), ...(confirm ? { confirm: true } : {}) };
+  const pending: Pending = { state, at: Date.now(), ...(next ? { next } : {}), ...(door ? { door: true } : {}), ...(mode === 'confirm' ? { confirm: true } : {}), ...(mode === 'manage' ? { manage: true } : {}) };
   sessionStorage.setItem(STATE_KEY, JSON.stringify(pending));
   return state;
 }
@@ -68,7 +70,7 @@ export function handOffIdToken(idToken: string, next?: string): string {
 
 /** Remember what we asked for, then go. `next` is where the person was headed (a safe in-app path). */
 export function goToIdentityPage(opts: { mode: IdentityMode; locale: IdentityLocale; next?: string | undefined; add?: 'passkey'; door?: boolean }): void {
-  const state = rememberState(opts.next, opts.door, opts.mode === 'confirm');
+  const state = rememberState(opts.mode === 'manage' ? (opts.next ?? `${window.location.pathname}${window.location.search}`) : opts.next, opts.door, opts.mode);
   window.location.assign(identityPageUrl({ mode: opts.mode, locale: opts.locale, state, ...(opts.add ? { add: opts.add } : {}) }));
 }
 
@@ -86,6 +88,8 @@ export async function identityPageAnswers(): Promise<boolean> {
 export type IdentityReturn =
   | { kind: 'token'; idToken: string; next?: string; door?: true; confirm?: true }
   | { kind: 'done'; what: 'passkey'; next?: string }
+  /** Back from the account page with nothing to do here: a token in it may be another account's and is never returned. */
+  | { kind: 'managed'; next?: string }
   | { kind: 'error'; error: 'cancelled' | 'failed' | 'state_invalid'; next?: string; door?: true; confirm?: true };
 
 /**
@@ -104,6 +108,8 @@ export function identityReturnOf(hash: string, now: number = Date.now()): Identi
   const params = new URLSearchParams(hash.replace(/^#/, ''));
   const state = params.get('state');
   const valid = pending !== null && state !== null && state.length >= STATE_MIN_LENGTH && state === pending.state && now - pending.at <= PENDING_TTL_MS;
+  // However long the account page stayed open: nothing it returns is used here.
+  if (pending?.manage && !(valid && params.get('done') === 'passkey')) return { kind: 'managed', ...(pending.next ? { next: pending.next } : {}) };
   if (!valid || pending === null) return { kind: 'error', error: 'state_invalid' };
   const next = pending.next;
   const door = { ...(pending.door ? { door: true as const } : {}), ...(pending.confirm ? { confirm: true as const } : {}) };

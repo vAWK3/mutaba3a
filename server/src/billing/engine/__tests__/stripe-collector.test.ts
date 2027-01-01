@@ -255,6 +255,11 @@ describe('taking money through Stripe', () => {
 describe('the card page', () => {
   const session = (o: object = {}) => ({ id: 'cs_1', mode: 'setup', status: 'complete', customer: 'cus_1', metadata: { barmajiyat_account: 'acc_1' }, setup_intent: { status: 'succeeded', payment_method: { id: 'pm_1', card: { brand: 'visa', last4: '4242', exp_month: 4, exp_year: 2030 } } }, ...o });
   const reading = (body: object) => stripe({ on: (r) => (r.path.includes('/checkout/sessions/') ? { status: 200, body } : undefined) });
+  it('MUT-2631: is headed by Barmajiyat, whichever app sent the person', async () => {
+    const s = stripe({ on: (r) => (r.path.endsWith('/checkout/sessions') ? { status: 200, body: { id: 'cs_1', url: 'https://pay.example.test', expires_at: 1_800_000_000 } } : undefined) });
+    await s.collector.cardPage({ accountId: 'acc_1', customer: 'cus_1', currency: 'ILS', returnTo: 'https://business.example.test' });
+    expect(s.asked('/checkout/sessions')[0]!.form.get('branding_settings[display_name]')).toBe('Barmajiyat');
+  });
   it('gives the card of a finished page, and makes it the one that pays', async () => {
     const s = reading(session());
     expect(await s.collector.savedCard('cs_1')).toEqual({ accountId: 'acc_1', customer: 'cus_1', method: { brand: 'visa', last4: '4242', expMonth: 4, expYear: 2030 } });

@@ -547,8 +547,9 @@ describe('MTB3A’s own rules on the setup routes (MUT-2506)', () => {
   });
 
   /** A firm Malafat syncs, with invoicing set up. */
-  async function synced() {
+  async function synced(before: (made: Awaited<ReturnType<typeof owned>>) => Promise<void> = async () => {}) {
     const made = await owned({ malafatFirmIssuing: true, invoicingForAll: true });
+    await before(made);
     await made.h.store.issuing.putIssuer(made.id, issuer as never, null, made.h.now());
     (made.h.store as unknown as { orgs: Map<string, { memberSyncAt: Date | null }> }).orgs.get(made.id)!.memberSyncAt = made.h.now();
     return made;
@@ -564,6 +565,42 @@ describe('MTB3A’s own rules on the setup routes (MUT-2506)', () => {
     const terms = await send('/money/terms', 'PATCH', { paymentTermsDays: 30, pricesIncludeVat: true }, versions.terms);
     expect((await read(terms)).changed).toEqual(['paymentTermsDays', 'pricesIncludeVat']);
     expect(await get('/money')).toMatchObject({ bankAccount: { accountLast4: '6789' }, paymentTermsDays: 30, pricesIncludeVat: true });
+  });
+
+  it('MUT-2857: lets every owner of a firm Malafat syncs change its registered details here, and nobody below owner', async () => {
+    let second = { uid: '', userId: '' };
+    const { h, id, get } = await synced(async (made) => {
+      second = await made.h.person();
+      const audit = { organizationId: made.id, actorType: 'ADMIN' as const, actorId: null, action: 'membership.owner_granted', entityType: 'membership', entityId: second.userId, requestId: 'test' };
+      expect((await made.h.store.memberships.grantOwner(second.userId, made.id, made.h.now(), 3, audit)).kind).toBe('granted');
+    });
+    h.teamRows.set(`${id}:admin`, { verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'ADMIN' });
+    const version = async () => (await get('/business')).versions.legal;
+    const save = async (uid: string, legalName: string, method?: string) =>
+      h.call('SETUP', id, '/business/legal', { uid, ...(method ? { method } : {}), verb: 'PATCH', body: { legalName }, headers: { ...key(), 'if-match': await version() } });
+
+    expect(await code(await save(second.uid, 'Atelier Two'))).toEqual([401, 'UNAUTHENTICATED', 'CONFIRM_REQUIRED']);
+    expect((await save(second.uid, 'Atelier Two', 'passkey')).status).toBe(200);
+    expect((await get('/business')).legalName).toBe('Atelier Two');
+    expect((await save('admin', 'Atelier Three', 'passkey')).status).toBe(403);
+
+    // The owner's own ID number stays the main owner's, and through an app the firm's lock stays (MUT-2647).
+    const asSecond = (provider: 'SETUP' | 'MALAFAT', path: string, verb: string, body: unknown, ifMatch: string) =>
+      h.call(provider, id, path, { uid: second.uid, method: 'passkey', verb, body, headers: { ...key(), 'if-match': ifMatch } });
+    expect((await asSecond('SETUP', '/business/owner-id', 'PUT', { idNumber: '123456782' }, 'any')).status).toBe(403);
+    await h.connect(id, 'MALAFAT');
+    expect(await code(await asSecond('MALAFAT', '/business/legal', 'PATCH', { legalName: 'Atelier Three' }, await version()))).toEqual([409, 'CONFLICT', 'MANAGED_IN_MALAFAT']);
+
+    // Removed from the firm's team on Barmajiyat: no owner here, though MTB3A's own row is still there.
+    h.teamRows.set(`${id}:${second.uid}`, { verdict: 'REMOVED', stale: false, source: 'TEAM', role: 'MEMBER' });
+    expect(await code(await asSecond('SETUP', '/business/legal', 'PATCH', { legalName: 'Atelier Three' }, 'any'))).toEqual([404, 'NOT_FOUND', 'NOT_A_MEMBER']);
+    // Added again as a plain member: the role from before doesn't come back (MUT-2781).
+    h.teamRows.set(`${id}:${second.uid}`, { verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'MEMBER', rejoinedAt: new Date(h.now().getTime() + 60_000).toISOString() });
+    expect((await asSecond('SETUP', '/business/legal', 'PATCH', { legalName: 'Atelier Three' }, 'any')).status).toBe(404);
+    // The team doesn't answer: not a yes.
+    h.teamRows.set(`${id}:${second.uid}`, { verdict: 'UNAVAILABLE', stale: false, source: 'TEAM' });
+    expect((await asSecond('SETUP', '/business/legal', 'PATCH', { legalName: 'Atelier Three' }, 'any')).status).toBe(503);
+    expect((await get('/business')).legalName).toBe('Atelier Two');
   });
 
   it('keeps that firm’s lock on MTB3A’s own screens', async () => {

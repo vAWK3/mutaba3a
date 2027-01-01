@@ -36,7 +36,53 @@ function malafatMade(): Me {
 beforeEach(() => localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en'));
 afterEach(() => localStorage.clear());
 
+describe('which email is which (MUT-1784)', () => {
+  const row = async (label: string) => (await screen.findByText(label)).closest('.hp-you-row') as HTMLElement;
+
+  it('signs in with the Barmajiyat address, managed there, while mail goes to MTB3A’s', async () => {
+    portal(`/p/${ORG_A}/settings/security`, {}, linked('me@barmajiyat.test'));
+    const signIn = await row('Sign-in email');
+    expect(signIn).toHaveTextContent('me@barmajiyat.test · Barmajiyat');
+    expect(within(signIn).getByRole('button', { name: 'Manage: Sign-in email' })).toBeInTheDocument();
+    expect(await row('Mail from MTB3A goes to')).toHaveTextContent(me([profile()]).user.email);
+  });
+
+  it('never shows MTB3A’s address as the Barmajiyat one when that isn’t known', async () => {
+    portal(`/p/${ORG_A}/settings/security`, {}, linked());
+    expect(await row('Sign-in email')).not.toHaveTextContent('@');
+  });
+
+  it('is MTB3A’s own address, with nothing to manage, for a person with no Barmajiyat account', async () => {
+    portal(`/p/${ORG_A}/settings/security`);
+    const signIn = await row('Sign-in email');
+    expect(signIn).toHaveTextContent(me([profile()]).user.email);
+    expect(within(signIn).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('lists each business’s own address, opening its branding', async () => {
+    const shop = profile({ business: true, owned: true });
+    portal(`/p/${ORG_A}/settings/security`, { 'GET /v1/business-brand': () => ok({ contacts: { phone: null, email: 'shop@olive.test', website: null }, tiers: { essential: [], recommended: [] } }) }, me([shop]));
+    const list = await screen.findByRole('region', { name: 'Business emails' });
+    await waitFor(() => expect(within(list).getByRole('link')).toHaveTextContent('shop@olive.test'));
+    expect(within(list).getByRole('link')).toHaveAttribute('href', `/p/${ORG_A}/profiles/${ORG_A}/brand?tab=identity`);
+  });
+});
+
+const linked = (email?: string): Me => {
+  const person = me([profile()]);
+  return { ...person, user: { ...person.user, identity: { passkeys: 1, passkeyDoor: true, ...(email ? { email } : {}) } } };
+};
+
 describe('Connected apps', () => {
+  it('has one row per app and business, each with Manage to that business’s apps (MUT-1784)', async () => {
+    const at = '2026-11-10T09:00:00.000Z';
+    const items = [{ app: 'DOCS', businesses: [{ profileId: 'b-1', name: 'Haddad Studio', connectedAt: at }, { profileId: 'b-2', name: 'Olive Shop', connectedAt: at }], access: [{ area: 'plan', write: false }] }];
+    portal(`/p/${ORG_A}/settings/security?connectedApps=true`, { 'GET /v1/me/business-apps': () => ok({ items }) }, linked());
+    const connected = await screen.findByRole('region', { name: 'Connected to a business' });
+    expect(within(connected).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(connected).getByRole('link', { name: 'Manage: Makhzan · Olive Shop' })).toHaveAttribute('href', 'https://business.brmajiyat.com/?business=b-2&section=apps&from=mtb3a');
+  });
+
   it('says nothing is connected only when both lists are empty (Malafat access off: that list answers 404)', async () => {
     const { user } = portal(`/p/${ORG_A}/settings/security`, { 'GET /v1/me/business-apps': () => ok({ items: [] }) });
     await user.click(await screen.findByRole('button', { name: /^Connected apps/ }));
@@ -55,11 +101,13 @@ describe('Connected apps', () => {
     portal(`/p/${ORG_A}/settings/security?connectedApps=true`, { 'GET /v1/me/business-apps': () => ok({ items }), 'GET /v1/me/connected-apps': () => ok({ items: [CONNECTION] }) });
     const drawer = await screen.findByRole('dialog', { name: 'Connected apps' });
     const connected = await within(drawer).findByRole('region', { name: 'Connected to a business' });
-    for (const name of ['Malafat', 'Mthool', 'Makhzan']) expect(within(connected).getByText(name)).toBeInTheDocument();
+    for (const name of ['Malafat', 'Mthool', 'Makhzan']) expect(within(connected).getByText(new RegExp(`^${name} ·`))).toBeInTheDocument();
     expect(within(connected).getAllByText('Sader')).toHaveLength(3);
     expect(within(connected).getByText('Sees: reports')).toBeInTheDocument();
     expect(within(connected).getByText('Changes: clients')).toBeInTheDocument();
     expect(within(connected).queryByRole('button', { name: /Disconnect/ })).not.toBeInTheDocument();
+    // The business page needs a Barmajiyat account, and this person has none.
+    expect(within(connected).queryByRole('link')).not.toBeInTheDocument();
     const acting = within(drawer).getByRole('region', { name: 'Acting in your name' });
     expect(within(acting).getByText('Reads and changes')).toBeInTheDocument();
     expect(within(acting).getByRole('button', { name: 'Disconnect: Sader Law Office' })).toBeInTheDocument();

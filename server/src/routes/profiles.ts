@@ -4,7 +4,9 @@ import { assertTwoFactor } from '../auth/two-factor-flow.js';
 import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
 import { addressColumnsFor } from '../organization-address.js';
 import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
-import { billedPerBusiness, keepBusinessesOpen, maySellAnother } from '../billing/per-business.js';
+import { limitsOf } from '../billing/plan-limits-store.js';
+import { FREE_PLAN } from '../billing/plans.js';
+import { billedPerBusiness, keepBusinessesOpen, maySellAnother, oneWaits } from '../billing/per-business.js';
 import type { RegisterBusinessTeam } from '../identity/team-register.js';
 import { randomUUID } from 'node:crypto';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
@@ -167,11 +169,12 @@ export function profileRoutes(store: LedgerStore, options: { registerTeam?: Regi
       const planCount = body.carriedOver ? null : await planBusinessCountOf(store, user.id, now);
       const refusePlan = (used: number, count: PlanBusinessCount) =>
         planLimitError({ limit: 'businesses', plan: count.plan, nextPlan: nextPlanFor(count.plan), canUpgrade: c.get('planCheckout'), used, cap: count.cap });
-      // MUT-2630: past the free one, a business can be made to be bought on its own bill page.
-      const buyer = c.get('paymentsOpen') && body.billedSeparately && body.type === 'BUSINESS' && planCount && maySellAnother(planCount) ? await billedPerBusiness(store, user.id) : null;
+      // MUT-2630, MUT-2855: past the count, a business can be made to be bought on its own bill page.
+      const buyer = c.get('paymentsOpen') && body.billedSeparately && body.type === 'BUSINESS' && planCount && planCount.owned >= planCount.cap && maySellAnother(planCount, planCount.plan !== FREE_PLAN && (await oneWaits(store, user.id, now))) ? await billedPerBusiness(store, user.id) : null;
       if (planCount && planCount.owned >= planCount.cap && !buyer) throw refusePlan(planCount.owned, planCount);
-      if (buyer) await keepBusinessesOpen(store, user.id, planCount!.cap, c.get('requestId'), now);
-      const cap = planCount ? planCount.storeCap + (buyer ? 1 : 0) : ownedProfileCap(c);
+      if (buyer) await keepBusinessesOpen(store, user.id, (await limitsOf(store, now)).starter.businesses, c.get('requestId'), now);
+      // MUT-2855: one more than they have now, which on a plan may already be past the count.
+      const cap = planCount ? planCount.storeCap + (buyer ? planCount.owned - planCount.cap + 1 : 0) : ownedProfileCap(c);
       const result = await store.organizations.createOwned(
         user.id,
         {
@@ -187,6 +190,7 @@ export function profileRoutes(store: LedgerStore, options: { registerTeam?: Regi
           ...(body.customersPayByTransfer !== undefined ? { customersPayByTransfer: body.customersPayByTransfer } : {}),
           ...(transferAccount ? { transferAccount } : {}),
           ...(billingDetails ? { billingDetails } : {}),
+          ...(buyer ? { billedSeparately: true } : {}),
           at: c.get('now')(),
         },
         cap,

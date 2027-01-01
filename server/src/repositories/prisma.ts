@@ -704,8 +704,8 @@ export class PrismaLedgerStore implements LedgerStore {
           await tx.$queryRaw`SELECT id FROM users WHERE id = ${ownerUserId}::uuid FOR NO KEY UPDATE`;
           const count = await tx.organization.count({ where: ownedBy(ownerUserId) });
           if (count >= cap) return { kind: 'limit' as const, count };
-          const { at, address, issuesInvoicesElsewhere, customersPayByTransfer, transferAccount, billingDetails, ...fields } = input;
-          const organization = await tx.organization.create({ data: { ...fields, ...addressColumnsFor(address), issuesInvoicesElsewhere: issuesInvoicesElsewhere === true, customersPayByTransfer: customersPayByTransfer ?? null, ownerUserId, createdAt: at } });
+          const { at, address, issuesInvoicesElsewhere, customersPayByTransfer, transferAccount, billingDetails, billedSeparately, ...fields } = input;
+          const organization = await tx.organization.create({ data: { ...fields, ...addressColumnsFor(address), issuesInvoicesElsewhere: issuesInvoicesElsewhere === true, customersPayByTransfer: customersPayByTransfer ?? null, ...(billedSeparately ? { billedSeparatelyAt: at } : {}), ownerUserId, createdAt: at } });
           const membership = toMembership(await tx.membership.create({ data: { userId: ownerUserId, organizationId: organization.id, createdAt: at } }));
           // MUT-2420 (ADR-785): so are the confirmed billing details, which pick its rules.
           if (billingDetails) await tx.organizationBillingDetails.create({ data: confirmedAtCreation(organization.id, billingDetails, ownerUserId, at) });
@@ -3043,7 +3043,8 @@ export class PrismaLedgerStore implements LedgerStore {
       });
     },
     dueInputs: async (organizationId) => {
-      const [issuer, preferences, payments, organization] = await Promise.all([
+      // MUT-2844: two steps, each read at once. Every step waits its turn on the pool, so a third one is felt under load.
+      const [issuer, preferences, payments, organization, billed] = await Promise.all([
         this.prisma.issuerDetails.findUnique({ where: { organizationId }, select: { dealerType: true, defaultDocumentsPreference: true } }),
         preferencesOf(this.prisma, organizationId),
         this.prisma.$queryRaw<DuePaymentRow[]>`
@@ -3060,10 +3061,13 @@ export class PrismaLedgerStore implements LedgerStore {
           ORDER BY p."createdAt", p."id"`,
         // MUT-1296: the switch rides along; documentsDue answers nothing while it is on.
         this.prisma.organization.findUnique({ where: { id: organizationId }, select: { issuesInvoicesElsewhere: true } }),
+        requestInvoicesOf(this.prisma, organizationId),
       ]);
-      const [allocations, shares, billed] = await Promise.all([liveAllocationsOf(this.prisma, organizationId, payments.map((p) => p.id)), documentedSharesOf(this.prisma, organizationId, payments.map((p) => p.id)), requestInvoicesOf(this.prisma, organizationId)]);
-      const reached = [...new Set([...allocations.values()].flat().map((a) => a.receivableId))];
-      const receivables = await this.prisma.$queryRaw<DueReceivableRow[]>`
+      const paymentIds = payments.map((p) => p.id);
+      const [allocations, shares, receivables] = await Promise.all([
+        liveAllocationsOf(this.prisma, organizationId, paymentIds),
+        documentedSharesOf(this.prisma, organizationId, paymentIds),
+        this.prisma.$queryRaw<DueReceivableRow[]>`
         SELECT r."id", r."number", r."customerId", r."origin"::text AS "origin", r."currency", r."grossMinor", r."paidMinor", r."creditedMinor", r."postingDate", r."notForInvoice", r."writtenOffMinor", r."dueDate", r."title", r."projectId",
                (SELECT c."name" FROM "customers" c WHERE c."id" = r."customerId") AS "customerName",
                (r."deletedAt" IS NOT NULL) AS "deleted",
@@ -3074,11 +3078,13 @@ export class PrismaLedgerStore implements LedgerStore {
                EXISTS (SELECT 1 FROM "external_invoices" x WHERE x."organizationId" = r."organizationId" AND x."entryKind" = 'OWED' AND x."entryId" = r."id" AND x."removedAt" IS NULL) AS "externalInvoice"
         FROM "receivables" r
         WHERE r."organizationId" = ${organizationId}::uuid AND r."deletedAt" IS NULL AND (
-          r."id" = ANY(${reached}::uuid[])
+          -- The Owed entries those payments' live allocations reach.
+          r."id" IN (SELECT a."receivableId" FROM "payment_allocations" a WHERE a."organizationId" = ${organizationId}::uuid AND a."releasedAt" IS NULL AND a."paymentId" = ANY(${paymentIds}::uuid[]))
           OR (r."origin" <> 'ISSUED_DOCUMENT' AND NOT EXISTS (SELECT 1 FROM "issued_documents" d WHERE d."organizationId" = r."organizationId" AND d."receivableId" = r."id" AND d."docType" IN ('TAX_INVOICE', 'TAX_INVOICE_RECEIPT')))
           OR (r."status" = 'OPEN' AND EXISTS (SELECT 1 FROM "issued_documents" d WHERE d."organizationId" = r."organizationId" AND d."receivableId" = r."id" AND d."docType" = 'TAX_INVOICE'))
         )
-        ORDER BY r."createdAt", r."id"`;
+        ORDER BY r."createdAt", r."id"`,
+      ]);
       return {
         dealerType: issuer?.dealerType ?? null,
         defaultPreference: issuer?.defaultDocumentsPreference ?? DEFAULT_DOCUMENTS_PREFERENCE,
@@ -4906,6 +4912,9 @@ export class PrismaLedgerStore implements LedgerStore {
         }
         return linkIdentityTx(tx, input);
       })));
+    },
+    noteEmail: async (uid, email) => {
+      await this.prisma.barmajiyatIdentity.updateMany({ where: { uid, OR: [{ email: null }, { email: { not: email } }] }, data: { email } });
     },
     unlink: ({ userId, at, audit }) =>
       this.prisma.$transaction(async (tx) => {
@@ -8988,10 +8997,10 @@ export class PrismaLedgerStore implements LedgerStore {
       if (ownerUserIds.length === 0) return [];
       const rows = await this.prisma.organization.findMany({
         where: { ownerUserId: { in: [...ownerUserIds] }, personalOwnerUserId: null },
-        select: { id: true, ownerUserId: true, personalOwnerUserId: true, integrations: { where: { provider: 'MALAFAT', status: 'CONNECTED' }, select: { id: true } } },
+        select: { id: true, ownerUserId: true, personalOwnerUserId: true, billedSeparatelyAt: true, integrations: { where: { provider: 'MALAFAT', status: 'CONNECTED' }, select: { id: true } } },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
-      return rows.map((o) => ({ organization: { id: o.id, ownerUserId: o.ownerUserId, personalOwnerUserId: o.personalOwnerUserId }, ownerUserId: o.ownerUserId!, malafatConnected: o.integrations.length > 0 }));
+      return rows.map((o) => ({ organization: { id: o.id, ownerUserId: o.ownerUserId, personalOwnerUserId: o.personalOwnerUserId, billedSeparatelyAt: o.billedSeparatelyAt }, ownerUserId: o.ownerUserId!, malafatConnected: o.integrations.length > 0 }));
     },
     chooseStarter: (userId, at, audit) =>
       this.prisma.$transaction(async (tx) => {
@@ -11861,8 +11870,8 @@ function toMembership(row: Prisma.MembershipGetPayload<object>): MembershipRecor
   return { userId: row.userId, organizationId: row.organizationId, role: row.role, createdAt: row.createdAt };
 }
 
-function toBarmajiyatIdentity(row: { id: string; uid: string; userId: string; proof: string; linkedAt: Date }): BarmajiyatIdentityRecord {
-  return { id: row.id, uid: row.uid, userId: row.userId, proof: row.proof as IdentityProof, linkedAt: row.linkedAt };
+function toBarmajiyatIdentity(row: { id: string; uid: string; userId: string; proof: string; linkedAt: Date; email: string | null }): BarmajiyatIdentityRecord {
+  return { id: row.id, uid: row.uid, userId: row.userId, proof: row.proof as IdentityProof, linkedAt: row.linkedAt, email: row.email };
 }
 
 function mapNullable<A, B>(value: A | null, fn: (a: A) => B): B | null {

@@ -239,6 +239,33 @@ test('Close my account says issued invoices and receipts are kept 7 years, in En
   });
 });
 
+// ---- MUT-1784: which email is which -----------------------------------------------------------
+test('Sign-in & security says which email is which, and Manage opens the business’s apps', { tag: '@portal.account.which-email' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });
+
+  await step('As a person with a Barmajiyat account, open Settings, then Sign-in & security', async () => {
+    await page.route('**/v1/me', async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const answer = await route.fetch();
+      const body = await answer.json();
+      return route.fulfill({ response: answer, json: { ...body, user: { ...body.user, identity: { passkeys: 1, passkeyDoor: true, email: 'nour@barmajiyat.test' } } } });
+    });
+    await api.open(page, `/p/${OFFICE_A}/clients`);
+    await page.route('**/v1/me/business-apps', (route) =>
+      route.fulfill({ json: { items: [{ app: 'DOCS', businesses: [{ profileId: OFFICE_A, name: 'Nour Studio', connectedAt: '2026-11-10T09:00:00.000Z' }], access: [{ area: 'plan', write: false }] }] } }),
+    );
+    await openYou(page, 'account');
+    await expect(page.locator('.hp-you-row', { hasText: 'Sign-in email' })).toContainText('nour@barmajiyat.test · Barmajiyat');
+    await expect(page.locator('.hp-you-row', { hasText: 'Mail from MTB3A goes to' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Business emails' })).toContainText('Nour Studio');
+  });
+
+  await step('Open Connected apps', async () => {
+    await youRow(page, 'Connected apps').click();
+    await expect(page.getByRole('link', { name: 'Manage: Makhzan · Nour Studio' })).toHaveAttribute('href', /section=apps/);
+  });
+});
+
 // ---- MUT-2620: the Settings rows --------------------------------------------------------------
 test('Settings rows have icons, Plan opens the subscription, and Connected apps lists a business’s apps', { tag: '@portal.account.settings-rows' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')] });

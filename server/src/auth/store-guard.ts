@@ -398,7 +398,7 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-595: Sign in with Malafat runs on public routes, unguarded, like sign-in.
   // BAR-38: sign-in plumbing on the raw store, like malafatSignIns.
-  barmajiyatIdentities: { findByUid: 'operator', findByUser: 'sessionOnly', link: 'operator', unlink: 'operator' },
+  barmajiyatIdentities: { findByUid: 'operator', findByUser: 'sessionOnly', link: 'operator', noteEmail: 'operator', unlink: 'operator' },
   // BAR-46: written by the reconciler job, read by the access gate (never through a request's own store).
   // MUT-2706: `get` is also read by /v1/me, for a signed-in person's own businesses.
   businessTeams: { get: 'sessionOnly', listTeamSourced: 'operator', record: 'operator', addMirrored: 'operator' },

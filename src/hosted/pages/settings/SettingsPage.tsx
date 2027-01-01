@@ -129,7 +129,7 @@ function titleOf(group: SettingsGroup, t: ReturnType<typeof useT>): string {
 function Pane({ group, profile, profileId }: { group: SettingsGroup; profile: HostedProfile | null; profileId: string | null }) {
   switch (group) {
     case 'security':
-      return <SecurityPane />;
+      return <SecurityPane workId={profileId} />;
     case 'plan':
       // MUT-2620: the subscription has no page of its own: an old address opens it over Settings.
       return <Navigate to={settingsPath(profileId)} search={((prev: Record<string, unknown>) => ({ ...prev, billing: true })) as never} replace />;

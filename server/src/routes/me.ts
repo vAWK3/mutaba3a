@@ -16,11 +16,11 @@ import { entitlementsWithFactsFor, memberProfilesForBilling, serializeEntitlemen
 import type { Entitlement } from '../billing/entitlement.js';
 import { ACCOUNTANT_PLAN_OFF, clientBooksSummaryOf, clientCapOf, resolveAccountantPlan, type AccountantPlan, type AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { personStanding } from '../billing/gate.js';
-import type { BusinessCapState } from '../billing/business-cap.js';
+import { waitsForItsBill, type BusinessCapState } from '../billing/business-cap.js';
 import { currentPlanOf, enforcedBusinessCapsOf, FREE_PLAN, PLAN_FEATURES, planOfTier } from '../billing/plans.js';
 import type { LimitsTable } from '../billing/plan-limits.js';
 import { stockLimitOf } from '../usage/caps.js';
-import { billedPerBusiness, businessesWithOwnLine, maySellAnother } from '../billing/per-business.js';
+import { billedPerBusiness, businessesWithOwnLine, maySellAnother, ownLinesOf } from '../billing/per-business.js';
 import type { UsagePlan } from '../usage/kinds.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import { ownerCapForPlan } from '../billing/owner-cap.js';
@@ -637,10 +637,12 @@ export async function buildMe(
   const countPlan = billingRead ? (currentPlanOf(ownEntitlements.filter((e) => e.source !== 'ORGANIZATION')) ?? (ownEntitlements.some((e) => e.source === 'ORGANIZATION') ? FREE_PLAN : null)) : null;
   const starterCap = countPlan === FREE_PLAN ? (await limitsOf(store, billingAt ?? new Date())).starter.businesses + 1 : null;
   // BAR-76: the plan's business count as POST /v1/profiles applies it, from the same billing read.
+  // As POST counts them: a business with a line of its own, paid or not; one that waits for its first (MUT-2855) counts.
+  const ownLines = ownLinesOf(billingRead?.facts.lines, billingAt ?? new Date());
   const businesses = billingRead && countPlan && enforcedBusinessCapsOf(store.billing.paidBusinessCaps).has(countPlan)
-    ? planBusinessesView(countPlan as UsagePlan, await limitsOf(store, billingAt ?? new Date()), loaded.map(({ organization }) => organization).filter((o) => profileOwnerOf(o) === user.id), (id) => ['MALAFAT', 'ORGANIZATION'].includes(billingRead.entitlements.get(id)?.source ?? ''))
+    ? planBusinessesView(countPlan as UsagePlan, await limitsOf(store, billingAt ?? new Date()), loaded.map(({ organization }) => organization).filter((o) => profileOwnerOf(o) === user.id), (id) => billingRead.entitlements.get(id)?.source === 'MALAFAT' || ownLines.has(id))
     : null;
-  const payPerBusiness = businesses !== null && maySellAnother(businesses) && (await billedPerBusiness(store, user.id)) !== null;
+  const payPerBusiness = businesses !== null && maySellAnother(businesses, ownEntitlements.some(waitsForItsBill)) && (await billedPerBusiness(store, user.id)) !== null;
   // MUT-1013: AI receipt reading, from the same billing read (no query of its own beyond the person's row and meter).
   const receiptAi = billingRead
     ? await receiptAiViewFor(store, user.id, billingAt!, receiptAiOn, loaded.map(({ organization }) => ({ organization, entitlement: billingRead.entitlements.get(organization.id) ?? null })))
@@ -746,7 +748,7 @@ export async function withIdentity(c: Context<AppEnv>, store: LedgerStore, user:
   const [passkeys, passkeyDoor] = service ? await Promise.all([service.count(link.uid), service.door()]) : [null, true];
   const suppressed = passkeys === null || passkeys > 0;
   const { passkeyPrompt } = me.user;
-  return { ...me, user: { ...me.user, ...(passkeyPrompt && suppressed ? { passkeyPrompt: { ...passkeyPrompt, due: false } } : {}), identity: { passkeys, passkeyDoor } } } as MeBody;
+  return { ...me, user: { ...me.user, ...(passkeyPrompt && suppressed ? { passkeyPrompt: { ...passkeyPrompt, due: false } } : {}), identity: { passkeys, passkeyDoor, ...(link.email ? { email: link.email } : {}) } } } as MeBody;
 }
 
 /** MUT-2706: marks the profiles whose bill the person can open (identity/bill-page.ts). */
@@ -867,8 +869,11 @@ export function withInvoicingForAll(granted: readonly string[], invoicingForAll:
  * person's own standing: no accountant client books, no billing standing (their own profiles' bills), no operator flag.
  */
 function delegatedMe(me: Awaited<ReturnType<typeof buildMe>>, via: DelegatedVia): Awaited<ReturnType<typeof buildMe>> {
-  const { operator, ...person } = me.user;
+  // `withIdentity` adds it after Me is built, so the built type doesn't name it.
+  const { operator, identity, ...rest } = me.user as typeof me.user & { identity?: { passkeys: number | null; passkeyDoor: boolean; email?: string } };
   void operator;
+  // MUT-1784: the address they sign in to Barmajiyat with is theirs to read, not a connected app's.
+  const person = identity ? { ...rest, identity: { passkeys: identity.passkeys, passkeyDoor: identity.passkeyDoor } } : rest;
   // MUT-509: the inbox's routes are a person's session only (PERSON), never a delegated token's.
   const user = { ...person, features: person.features.filter((f) => f !== 'invoice_inbox' && f !== 'invoice_copies' && f !== 'accountant_threads' && f !== 'savings_goals' && f !== 'own_withdrawals' && f !== 'phone_nav' && f !== 'approval_notices' && f !== 'document_requests') };
   return { user, profiles: me.profiles.filter((p) => p.id === via.organizationId), limits: me.limits, currencies: me.currencies, terms: me.terms, billingStanding: null };

@@ -219,11 +219,11 @@ Do each step only when the one before it checks out. Nothing changes for anyone 
    off only once the web release is live, or nobody can cancel in between. A founder price runs on a subscription
    schedule, which neither MTB3A nor Stripe's portal can cancel: a founder who asks is cancelled by hand (Stripe ›
    the subscription › Cancel › at the end of the period).
-3b. **List prices (MUT-362, MUT-529; three plans since MUT-701, ADR-275).** Don't make prices by hand. The three plan
-   products (`tier` and `mtb3a_plan` metadata `solo`, `business`, `firm`) and their twelve list Prices,
-   `{solo,business,firm}_list_{monthly,yearly}_{ils,usd}`, are made by the catalog script, the only place the amounts are
-   written (`server/src/scripts/stripe-plans.ts`: Solo ₪39 / $12, Business ₪89 / $27, Firm ₪249 / $75 a month, a year
-   10× the month, VAT-exclusive). Run it against the sandbox first, then live, each time first as a dry run:
+3b. **List prices (MUT-362, MUT-529; one plan since MUT-2631).** Don't make prices by hand. The Pro product (`tier` and
+   `mtb3a_plan` metadata `solo`) and its four list Prices, `solo_list_{monthly,yearly}_{ils,usd}`, are made by the
+   catalog script, the only place the amounts are written (`server/src/scripts/stripe-plans.ts`: ₪39 / $12 a month,
+   ₪429 / $132 a year, VAT-exclusive). Business and Firm are no longer sold: the script leaves them alone and never makes
+   them again. Run it against the sandbox first, then live, each time first as a dry run:
 
    ```bash
    npm --prefix server run billing:plans                         # sandbox key from the Keychain: a dry run (exit 1 = something to do)
