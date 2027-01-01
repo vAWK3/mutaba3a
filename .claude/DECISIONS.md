@@ -617,6 +617,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-836 | a fresh Barmajiyat sign-in confirms the open session in place of MTB3A's password (MUT-2586), 2027-01-01 |  | 2027-01-01 |
 | ADR-837 | Barmajiyat says who is on the team, MTB3A says what they may do (MUT-1893), 2027-01-01 |  | 2027-01-01 |
 | ADR-838 | the Barmajiyat address is remembered at sign-in, and business apps are managed on the business's page (MUT-1784), 2027-01-01 |  | 2027-01-01 |
+| ADR-839 | a business made to be bought waits for its own plan, whatever its owner is on (MUT-2855), 2027-01-01 |  | 2027-01-01 |
 <!-- index:end -->
 
 ---
@@ -14408,6 +14409,20 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 - **One person's history.** Only expenses they added, in profiles they write to now. Their names for vendors are keyed by the person (`person_vendor_aliases`), never `vendor_names`, which co-owners share.
 - **Already elsewhere, uploaded statements:** linked there by default only for the same vendor and in one other profile; found in two, nothing is chosen.
 - `vendorFilingsBy` stays for the inbox's matching (`unassigned/`).
+
+## ADR-839: a business made to be bought waits for its own plan, whatever its owner is on (MUT-2855), 2027-01-01
+
+**Context.** BAR-76 says a paid plan never turns a business read-only for its count, so a business made past the count to be bought would have been free. Nothing told such a business from one the person already had.
+
+**Decision.**
+1. `organizations.billedSeparatelyAt` marks a business made with `billedSeparately`. Every existing one is null and never waits: BAR-76 stands for them.
+2. Under a plan, pilot or trial whose count is enforced, a marked business is read-only while the businesses nothing of their own covers are more than the count, the latest made first. It reads as on its bill (`onBill`, as MUT-2813), not as Starter's pick of an active business.
+3. Its own paid line, a grant given or moved to it, or Malafat's cover keeps it open. When that ends it waits again, only while past the count; under the count it opens under its owner's plan.
+4. A marked business with a paid line has that line's plan, meters and packs, also where its owner's plan gives more.
+5. To the billing engine its owner's grant does not reach it while it waits, so its plan can be sold. Every other business under a grant still can't be charged.
+6. One waits at a time. Starter is unchanged: a person past its count picks their active business first.
+
+**Consequences.** The lock uses the highest count a plan ever had, as Starter's does, so after a count is lowered one more business may open unpaid. PAID_BUSINESS_CAPS on is what starts all of this.
 
 ## ADR-838: the Barmajiyat address is remembered at sign-in, and business apps are managed on the business's page (MUT-1784), 2027-01-01
 

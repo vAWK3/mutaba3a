@@ -269,6 +269,8 @@ model Organization {
   owedPricesIncludeVat    Boolean      @default(false)
   /// MUT-2136 (ADR-648): when the person finished the categories review; null = not yet. A type change clears it.
   categoriesReviewedAt    DateTime?
+  /// MUT-2855 (ADR-839): made to be bought on its own bill page, past its owner's count. Null on every other business.
+  billedSeparatelyAt      DateTime?
   createdAt               DateTime     @default(now())
   updatedAt               DateTime     @updatedAt
 

@@ -2372,7 +2372,7 @@ export const MeSchema = z
             owned: z.number().int().min(0).openapi({ description: 'The businesses the caller created that the plan counts: never a co-owned one, the personal profile or a Malafat-covered business. Past `cap` when the person already had more (kept, none added).' }),
             cap: z.number().int().min(0).openapi({ description: 'The plan’s business count (PLAN_LIMITS.businesses).' }),
             plan: z.string().openapi({ description: 'The plan whose count it is (starter, solo, business, firm).' }),
-            payPerBusiness: z.literal(true).optional().openapi({ description: 'MUT-2630: at the cap, one more business may be made with `billedSeparately` and bought on its bill page. Additive since 1.653.0.' }),
+            payPerBusiness: z.literal(true).optional().openapi({ description: 'MUT-2630: at the cap (MUT-2855: or past it, on a plan, pilot or trial), one more business may be made with `billedSeparately` and bought on its bill page. Absent while one waits to be bought. Additive since 1.653.0.' }),
           })
           .optional()
           .openapi({ description: 'BAR-76: present only where a plan caps the caller’s businesses (Starter; the paid plans with PAID_BUSINESS_CAPS on). Additive since 1.506.0-bar76.' }),
@@ -2601,7 +2601,7 @@ export const CreateProfileRequestSchema = z
      */
     carriedOver: z.boolean().optional(),
     /**
-     * MUT-2630: a business past the free one, paid for on its own bill page. Honoured where `/v1/me`
+     * MUT-2630: a business past the plan's count, paid for on its own bill page. Honoured where `/v1/me`
      * `limits.businesses.payPerBusiness` is true; it starts read-only until its line is bought. Additive since 1.653.0.
      */
     billedSeparately: z.literal(true).optional(),

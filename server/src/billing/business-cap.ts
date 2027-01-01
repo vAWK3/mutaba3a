@@ -99,6 +99,19 @@ function cappedSource(entitlement: Entitlement): boolean {
 }
 
 /**
+ * MUT-2855 (ADR-839): which of one owner's businesses wait for a plan of their own while the owner's plan, pilot or trial
+ * allows `cap`. `counted` are the ones nothing of their own covers. Only a business made to be bought can wait, the
+ * latest made first: one the owner already had is never turned read-only for a paid plan's count (BAR-76).
+ */
+export function waitingForOwnPlan(counted: readonly { organizationId: string; billedSeparatelyAt: Date | null }[], cap: number): string[] {
+  const made = counted.flatMap((b) => (b.billedSeparatelyAt ? [{ id: b.organizationId, at: b.billedSeparatelyAt.getTime() }] : []));
+  return made.sort((a, b) => b.at - a.at || b.id.localeCompare(a.id)).slice(0, Math.max(0, counted.length - cap)).map((b) => b.id);
+}
+
+/** MUT-2855: the business waits for its own bill, never used or not paid. */
+export const waitsForItsBill = (entitlement: Pick<Entitlement, 'unpaid'> | undefined): boolean => entitlement?.unpaid === true;
+
+/**
  * MUT-2554 (ADR-799): a business an app adds must not freeze the ones the person already uses. `existing` are the
  * businesses they had (Starter would count them), `cap` the free plan's count. Answers the choice to store before the
  * new one is added, or null to leave things as they are: they had none, were already past the count (that choice is

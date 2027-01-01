@@ -157,6 +157,11 @@ export interface Organization {
    */
   categoriesReviewedAt?: Date | null;
   /**
+   * MUT-2855 (ADR-839): when it was made to be bought on its own bill page (`billedSeparately`). Past its owner's business
+   * count it waits, read-only, for a plan of its own. Optional: absent reads null, which never waits.
+   */
+  billedSeparatelyAt?: Date | null;
+  /**
    * MUT-959 (ADR-512): the profile owner holds the `team_access` feature. Not a column: read where the team gate is asked
    * (`withOwnerTeamAccess`) and carried on the record for the request. Absent reads false (firm.ts `teamFeaturesOn`).
    */
@@ -318,6 +323,8 @@ export interface CreateOwnedOrganizationInput {
   billingDetails?: BillingDetailsInput | null;
   /** MUT-2773: the chosen currencies, already normalised; BUSINESS only. */
   currencies?: string[];
+  /** MUT-2855: made to be bought on its own bill page; kept as `billedSeparatelyAt`. */
+  billedSeparately?: boolean;
   at: Date;
 }
 
@@ -3781,7 +3788,7 @@ export interface BillingFactsRecord {
 
 /** MUT-731 (ADR-284): one business profile a person created (never their built-in personal one), for the business cap. */
 export interface OwnedBusinessRecord {
-  organization: Pick<Organization, 'id' | 'ownerUserId' | 'personalOwnerUserId'>;
+  organization: Pick<Organization, 'id' | 'ownerUserId' | 'personalOwnerUserId' | 'billedSeparatelyAt'>;
   ownerUserId: string;
   malafatConnected: boolean;
 }

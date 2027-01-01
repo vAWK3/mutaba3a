@@ -704,8 +704,8 @@ export class PrismaLedgerStore implements LedgerStore {
           await tx.$queryRaw`SELECT id FROM users WHERE id = ${ownerUserId}::uuid FOR NO KEY UPDATE`;
           const count = await tx.organization.count({ where: ownedBy(ownerUserId) });
           if (count >= cap) return { kind: 'limit' as const, count };
-          const { at, address, issuesInvoicesElsewhere, customersPayByTransfer, transferAccount, billingDetails, ...fields } = input;
-          const organization = await tx.organization.create({ data: { ...fields, ...addressColumnsFor(address), issuesInvoicesElsewhere: issuesInvoicesElsewhere === true, customersPayByTransfer: customersPayByTransfer ?? null, ownerUserId, createdAt: at } });
+          const { at, address, issuesInvoicesElsewhere, customersPayByTransfer, transferAccount, billingDetails, billedSeparately, ...fields } = input;
+          const organization = await tx.organization.create({ data: { ...fields, ...addressColumnsFor(address), issuesInvoicesElsewhere: issuesInvoicesElsewhere === true, customersPayByTransfer: customersPayByTransfer ?? null, ...(billedSeparately ? { billedSeparatelyAt: at } : {}), ownerUserId, createdAt: at } });
           const membership = toMembership(await tx.membership.create({ data: { userId: ownerUserId, organizationId: organization.id, createdAt: at } }));
           // MUT-2420 (ADR-785): so are the confirmed billing details, which pick its rules.
           if (billingDetails) await tx.organizationBillingDetails.create({ data: confirmedAtCreation(organization.id, billingDetails, ownerUserId, at) });
@@ -8991,10 +8991,10 @@ export class PrismaLedgerStore implements LedgerStore {
       if (ownerUserIds.length === 0) return [];
       const rows = await this.prisma.organization.findMany({
         where: { ownerUserId: { in: [...ownerUserIds] }, personalOwnerUserId: null },
-        select: { id: true, ownerUserId: true, personalOwnerUserId: true, integrations: { where: { provider: 'MALAFAT', status: 'CONNECTED' }, select: { id: true } } },
+        select: { id: true, ownerUserId: true, personalOwnerUserId: true, billedSeparatelyAt: true, integrations: { where: { provider: 'MALAFAT', status: 'CONNECTED' }, select: { id: true } } },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
-      return rows.map((o) => ({ organization: { id: o.id, ownerUserId: o.ownerUserId, personalOwnerUserId: o.personalOwnerUserId }, ownerUserId: o.ownerUserId!, malafatConnected: o.integrations.length > 0 }));
+      return rows.map((o) => ({ organization: { id: o.id, ownerUserId: o.ownerUserId, personalOwnerUserId: o.personalOwnerUserId, billedSeparatelyAt: o.billedSeparatelyAt }, ownerUserId: o.ownerUserId!, malafatConnected: o.integrations.length > 0 }));
     },
     chooseStarter: (userId, at, audit) =>
       this.prisma.$transaction(async (tx) => {

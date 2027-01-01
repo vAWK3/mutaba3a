@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { profileOwnerOf } from '../../personal-profile.js';
 import type { ProfileEntitlementRecord } from '../../platform/entitlements/resolve.js';
 import type { BillingFactsRecord, LedgerStore, Organization } from '../../repositories/ports.js';
+import { waitsForItsBill } from '../business-cap.js';
 import { entitlementsWithFactsFor } from '../coverage.js';
 import { liveGrantsOver, malafatGrantOf, NEVER_PAID_STATUSES, type Entitlement } from '../entitlement.js';
 import { intervalOfLookupKey, type ProfilePlanTier } from '../plans.js';
@@ -53,7 +54,8 @@ export function personFacts(o: { store: FactsStore; catalog: Catalog; idsAfter: 
         ...live.map((r) => ({ key: r.key, ...(r.limits ? { limits: Object.fromEntries(Object.entries(r.limits).map(([k, v]) => [k, v ?? NO_LIMIT])) } : {}) })),
       ],
       // While Malafat covers the organization, no operator's grant is what turns MTB3A on.
-      given: source === 'MALAFAT' ? [] : grantsOver(organization, facts, now).map((g) => {
+      // MUT-2855: nor while the business waits for a plan of its own: its owner's grant doesn't reach it, so its plan can be bought.
+      given: source === 'MALAFAT' || waitsForItsBill(entitlement) ? [] : grantsOver(organization, facts, now).map((g) => {
         const uid = g.userId === null ? undefined : uids.get(g.userId);
         return {
           grantRef: g.id, app: 'mtb3a', plan: PLAN[g.tier], ...(g.expiresAt ? { until: dayOf(new Date(g.expiresAt.getTime() - 1)) } : {}),

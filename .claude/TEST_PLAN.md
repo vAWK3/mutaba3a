@@ -1,3 +1,7 @@
+## MUT-2855 (2027-01-01): another business past a plan's count
+- `server/src/__tests__/per-business-billing.test.ts`, "past a pilot's or a plan's count": waits and opens when bought, one at a time, its line ends or is unpaid, a grant or Malafat's cover, the count drops, businesses already there never lock, the pilot ends.
+- Written and not run (sprint rule). Not covered: Postgres, a paid Stripe plan, two creates at once, a recorded flow.
+
 ## MUT-2763 (2027-01-01): tax withheld at source
 - `WithholdingPane.test.tsx`, `RecordPaymentDrawer.withholding.test.tsx`, `ShortInvoice.test.tsx`, `statementReview.test.ts` (`shortEntryFor`), `WithholdingCard.test.tsx`, `HomeFigures.test.tsx` (covered until Show, and in no cache).
 - `server/src/__tests__/routes-withholding.test.ts`: totals equal the client rows and their payments, per currency.

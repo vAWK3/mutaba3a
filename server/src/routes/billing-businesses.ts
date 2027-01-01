@@ -6,7 +6,9 @@ import { SUITE_CATALOG } from '../billing/engine/catalog.js';
 import { dayOf } from '../billing/engine/contract/calendar.js';
 import { EngineError, ENGINE_ERRORS, type Ledger } from '../billing/engine/ledger.js';
 import { EngineBusy, PriceChanged, type BillingEngine } from '../billing/engine/service.js';
+import { waitsForItsBill } from '../billing/business-cap.js';
 import { billedPerBusiness } from '../billing/per-business.js';
+import { FREE_PLAN } from '../billing/plans.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import { ApiError } from '../errors.js';
 import { billPagesOf } from '../identity/bill-page.js';
@@ -99,7 +101,8 @@ export function billingBusinessesRoutes(store: LedgerStore, options: { engine: B
     const connected = (await store.integrations.findByOrganizationAndProvider(business.id, 'MALAFAT'))?.status === 'CONNECTED';
     const entitlement = (await entitlementsFor(store, [{ organization: business, malafatConnected: connected }], now)).get(business.id)!;
     const meter = await ownLineMeterOf(store, business, now);
-    const plan = meter?.plan ?? (await payerPlanOf(store, business, now));
+    // MUT-2855: one that waits for its plan has none yet, whatever its owner is on.
+    const plan = meter?.plan ?? (waitsForItsBill(entitlement) ? FREE_PLAN : await payerPlanOf(store, business, now));
     const table = meter?.limits ?? (await limitsOf(store, now));
     const counters = await store.usage.countersFor(meter?.subjectKey ?? subjectKeyOf(business), [usageMonthOf(now)]);
     const used = (name: string) => counters.find((c) => c.meter === name)?.count ?? 0;

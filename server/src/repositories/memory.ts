@@ -933,10 +933,10 @@ export class MemoryLedgerStore implements LedgerStore {
       if ([...this.orgs.values()].some((o) => o.slug === input.slug)) throw new UniqueViolation('organizations.slug');
       const count = this.ownedCount(ownerUserId);
       if (count >= cap) return { kind: 'limit', count };
-      const { at, address, issuesInvoicesElsewhere, customersPayByTransfer, transferAccount, billingDetails, ...fields } = input;
+      const { at, address, issuesInvoicesElsewhere, customersPayByTransfer, transferAccount, billingDetails, billedSeparately, ...fields } = input;
       // MUT-1296: written only when on (the requireApproval precedent), so the local snapshot's shape and version stay.
       // MUT-1606: the transfer answer likewise, only once answered (absent reads null).
-      const organization: Organization = { id: randomUUID(), ...fields, ...addressColumnsFor(address), ...(issuesInvoicesElsewhere === true ? { issuesInvoicesElsewhere: true } : {}), ...(typeof customersPayByTransfer === 'boolean' ? { customersPayByTransfer } : {}), personalOwnerUserId: null, ownerUserId, version: 1, memberSyncAt: null, moneyOwnerMtb3aAt: null, createdAt: at };
+      const organization: Organization = { id: randomUUID(), ...fields, ...addressColumnsFor(address), ...(issuesInvoicesElsewhere === true ? { issuesInvoicesElsewhere: true } : {}), ...(typeof customersPayByTransfer === 'boolean' ? { customersPayByTransfer } : {}), ...(billedSeparately ? { billedSeparatelyAt: at } : {}), personalOwnerUserId: null, ownerUserId, version: 1, memberSyncAt: null, moneyOwnerMtb3aAt: null, createdAt: at };
       if (typeof customersPayByTransfer === 'boolean' && fields.profileType !== 'BUSINESS') throw new StateConflict('organizations', 'only a business profile answers how its customers pay');
       const membership: MembershipRecord = { userId: ownerUserId, organizationId: organization.id, role: 'OWNER', createdAt: at };
       this.orgs.set(organization.id, organization);
@@ -11671,7 +11671,7 @@ export class MemoryLedgerStore implements LedgerStore {
       return [...this.orgs.values()]
         .filter((o) => o.ownerUserId !== null && owners.has(o.ownerUserId) && o.personalOwnerUserId === null)
         .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
-        .map((o) => ({ organization: { id: o.id, ownerUserId: o.ownerUserId, personalOwnerUserId: o.personalOwnerUserId }, ownerUserId: o.ownerUserId!, malafatConnected: connected(o.id) }));
+        .map((o) => ({ organization: { id: o.id, ownerUserId: o.ownerUserId, personalOwnerUserId: o.personalOwnerUserId, billedSeparatelyAt: o.billedSeparatelyAt ?? null }, ownerUserId: o.ownerUserId!, malafatConnected: connected(o.id) }));
     },
     chooseStarter: async (userId, at, audit) => {
       if (!this.people.has(userId)) return false;

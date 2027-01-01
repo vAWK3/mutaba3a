@@ -1,6 +1,8 @@
 import { PLAN_LIMITS } from '../billing/plans.js';
 import { describe, expect, it } from 'vitest';
 import { harness as engineHarness, CARD } from '../billing/engine/__tests__/harness.js';
+import { SUITE_CATALOG } from '../billing/engine/catalog.js';
+import { personFacts } from '../billing/engine/facts.js';
 import { organizationLines } from '../billing/engine/lines.js';
 import { MemoryEngineStore } from '../billing/engine/store.js';
 import { buildRouteAccessIndex } from '../auth/middleware.js';
@@ -162,6 +164,121 @@ describe('a second business is paid for on its own line', () => {
     await created(h, p, 'Free studio');
     expect((await create(h, p, 'Second', { billedSeparately: true })).status).toBe(409);
     expect((await me(h, p)).limits.businesses).not.toHaveProperty('payPerBusiness');
+  });
+});
+
+describe('past a pilot’s or a plan’s count (MUT-2855)', () => {
+  /** A Business pilot (three businesses) on the owner, and the engine reading MTB3A's own facts. */
+  async function pilot(businesses = 3) {
+    const h = setup();
+    const p = await owner(h);
+    const give = (o: { userId: string | null; organizationId: string | null; tier?: 'BUSINESS' | 'SOLO' }) =>
+      h.store.billing.createGrant({ id: crypto.randomUUID(), tier: 'BUSINESS', reason: 'pilot', expiresAt: null, grantedBy: 'admin', at: NOW, audit: [], ...o });
+    await give({ userId: p.userId, organizationId: null });
+    h.engine.options.facts.of = personFacts({ store: h.store, catalog: SUITE_CATALOG, idsAfter: async () => [] }).of;
+    const ids: string[] = [];
+    for (let i = 0; i < businesses; i++) ids.push(await created(h, p, `Business ${i + 1}`));
+    const states = async (...of: string[]) => (await entitlements(h, of)).map((e) => (e.unpaid ? 'waits' : e.state));
+    return { h, p, ids, give, states };
+  }
+  const extra = (h: Setup, p: Person) => created(h, p, 'Extra', { billedSeparately: true });
+
+  it('one more is made to be bought: it waits, the others stay open, and it opens when it is bought', async () => {
+    const { h, p, ids, states } = await pilot();
+    expect((await create(h, p, 'Extra')).status).toBe(409);
+    expect((await me(h, p)).limits.businesses).toMatchObject({ owned: 3, cap: 3, plan: 'business', payPerBusiness: true });
+    const id = await extra(h, p);
+    expect(await states(...ids, id)).toEqual(['ACTIVE', 'ACTIVE', 'ACTIVE', 'waits']);
+    const view = await me(h, p);
+    expect(view.profiles.find((x: { id: string }) => x.id === id).billing).toMatchObject({ state: 'READ_ONLY', onBill: true });
+    expect(view.limits.businesses).toMatchObject({ owned: 4, cap: 3 });
+    expect((await read(await h.app.request('/v1/billing/businesses', { headers: p.auth }))).items.find((b: { profileId: string }) => b.profileId === id)).toMatchObject({ readOnly: true, plan: 'starter', billPage: true });
+    // One waits at a time.
+    expect(view.limits.businesses).not.toHaveProperty('payPerBusiness');
+    expect((await create(h, p, 'Another', { billedSeparately: true })).status).toBe(409);
+
+    await buy(h, p, id);
+    expect(h.engine.collector.bills).toHaveLength(1);
+    // What was bought is what it has, with its own meters, though the pilot gives more.
+    expect((await entitlements(h, [id]))[0]).toMatchObject({ state: 'ACTIVE', source: 'ORGANIZATION', tier: 'SOLO' });
+    expect(await usageStampFor(h.store, { organization: (await h.store.organizations.getById(id))!, principal: { kind: 'job' }, actorUserId: null }, NOW)).toMatchObject({ subjectKey: `org:${id}`, plan: 'solo' });
+    expect((await me(h, p)).limits.businesses).toMatchObject({ owned: 3, cap: 3, payPerBusiness: true });
+  });
+
+  it('the plan can’t be bought for a business the pilot already covers', async () => {
+    const { h, p, ids } = await pilot();
+    await expect(buy(h, p, ids[0]!)).rejects.toThrow();
+  });
+
+  it('when its line ends it waits again, and nobody else’s business does', async () => {
+    const { h, p, ids, states } = await pilot();
+    const id = await extra(h, p);
+    h.store.organizationLines = async (of) => (of.includes(id) ? [{ organizationId: id, tier: 'SOLO', until: null }] : []);
+    expect(await states(...ids, id)).toEqual(['ACTIVE', 'ACTIVE', 'ACTIVE', 'ACTIVE']);
+    h.store.organizationLines = async () => [];
+    expect(await states(...ids, id)).toEqual(['ACTIVE', 'ACTIVE', 'ACTIVE', 'waits']);
+    h.store.organizationLines = async (of) => (of.includes(id) ? [{ organizationId: id, tier: 'SOLO', until: null, unpaid: true }] : []);
+    expect(await states(...ids, id)).toEqual(['ACTIVE', 'ACTIVE', 'ACTIVE', 'waits']);
+  });
+
+  it('a plan given to it, or Malafat’s cover, keeps it open', async () => {
+    const given = await pilot();
+    const id = await extra(given.h, given.p);
+    await given.give({ userId: null, organizationId: id, tier: 'SOLO' });
+    expect(await given.states(id)).toEqual(['ACTIVE']);
+
+    const { h, p } = await pilot();
+    const firm = await extra(h, p);
+    await h.store.integrations.connect({ organizationId: firm, provider: 'MALAFAT', externalTenantId: 't', displayName: 'Firm', connectedByApiKeyId: null, at: NOW });
+    const verdict = async () => (await entitlementsFor(h.store, [{ organization: (await h.store.organizations.getById(firm))!, malafatConnected: true }], NOW)).get(firm);
+    expect(await verdict()).toMatchObject({ state: 'ACTIVE', source: 'MALAFAT' });
+    // MALAFAT_PAYS: only while Malafat's grant runs.
+    h.store.setMalafatPays(true);
+    expect(await verdict()).toMatchObject({ state: 'READ_ONLY', unpaid: true });
+    await h.store.billing.createGrant({ id: crypto.randomUUID(), userId: null, organizationId: firm, tier: 'FIRM', reason: 'test', expiresAt: null, grantedBy: MALAFAT_GRANTED_BY, at: NOW, audit: [] });
+    expect(await verdict()).toMatchObject({ state: 'ACTIVE', source: 'MALAFAT' });
+  });
+
+  it('opens under the owner’s own plan once another business leaves the count', async () => {
+    const { h, p, ids, give, states } = await pilot();
+    const id = await extra(h, p);
+    await give({ userId: null, organizationId: ids[0]!, tier: 'BUSINESS' });
+    expect(await states(...ids, id)).toEqual(['ACTIVE', 'ACTIVE', 'ACTIVE', 'ACTIVE']);
+  });
+
+  it('businesses a person already had are never locked, past the count too, and one more can still be bought', async () => {
+    const { h, p, ids, states } = await pilot();
+    // Carried over, as before the count was enforced.
+    for (const name of ['Fourth', 'Fifth']) ids.push(await created(h, p, name, { carriedOver: true }));
+    expect(await states(...ids)).toEqual(ids.map(() => 'ACTIVE'));
+    const id = await extra(h, p);
+    expect(await states(...ids, id)).toEqual([...ids.map(() => 'ACTIVE'), 'waits']);
+  });
+
+  it('asked about alone it gets the same answer', async () => {
+    const { h, p, states } = await pilot();
+    const id = await extra(h, p);
+    expect(await states(id)).toEqual(['waits']);
+  });
+
+  it('when the pilot ends, a single business stays open on Starter without a choice', async () => {
+    const h = setup();
+    const p = await owner(h);
+    const grantId = crypto.randomUUID();
+    await h.store.billing.createGrant({ id: grantId, userId: p.userId, organizationId: null, tier: 'SOLO', reason: 'pilot', expiresAt: new Date('2027-02-01T00:00:00Z'), grantedBy: 'admin', at: NOW, audit: [] });
+    const first = await created(h, p, 'Studio');
+    const id = await extra(h, p);
+    const organizations = await h.store.organizations.getByIds([first, id]);
+    const later = await entitlementsFor(h.store, organizations.map((organization) => ({ organization, malafatConnected: false })), new Date('2027-03-01T00:00:00Z'));
+    expect([later.get(first), later.get(id)]).toMatchObject([{ state: 'ACTIVE', source: 'STARTER' }, { state: 'READ_ONLY', planLimit: true }]);
+  });
+
+  it('nothing is sold while payments are closed to this person: no Barmajiyat account, no extra business', async () => {
+    const h = setup();
+    const p = await owner(h, false);
+    await h.store.billing.createGrant({ id: crypto.randomUUID(), userId: p.userId, organizationId: null, tier: 'SOLO', reason: 'pilot', expiresAt: null, grantedBy: 'admin', at: NOW, audit: [] });
+    await created(h, p, 'Studio');
+    expect((await create(h, p, 'Extra', { billedSeparately: true })).status).toBe(409);
   });
 });
 

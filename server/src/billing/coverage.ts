@@ -1,9 +1,9 @@
 import { profileOwnerOf } from '../personal-profile.js';
 import type { BillingFactsRecord, LedgerStore, MembershipRecord, Organization } from '../repositories/ports.js';
-import { applyBusinessCap, type BusinessCapState } from './business-cap.js';
+import { applyBusinessCap, enforcedBusinessCapOf, waitingForOwnPlan, type BusinessCapState } from './business-cap.js';
 import { enforcedBusinessCapsOf } from './plans.js';
 import { highWaterLimitsOf } from './plan-limits-store.js';
-import { resolveEntitlement, wireSource, type Entitlement, type ResolveOptions } from './entitlement.js';
+import { resolveOnItsOwn, resolveEntitlement, wireSource, type Entitlement, type ProfileFacts, type ResolveOptions } from './entitlement.js';
 import { personStanding, type Standing } from './gate.js';
 
 /**
@@ -13,7 +13,7 @@ import { personStanding, type Standing } from './gate.js';
 export type CoverageStore = Pick<LedgerStore, 'billing'> & Partial<Pick<LedgerStore, 'planLimits'>>;
 
 export interface ProfileForBilling {
-  organization: Pick<Organization, 'id' | 'ownerUserId' | 'personalOwnerUserId'>;
+  organization: Pick<Organization, 'id' | 'ownerUserId' | 'personalOwnerUserId' | 'billedSeparatelyAt'>;
   /** Already known to the caller (buildMe reads the Malafat integration for writerOfRecord). */
   malafatConnected: boolean;
 }
@@ -41,7 +41,7 @@ export async function entitlementsWithFactsFor(
   const options = resolveOptionsOf(store);
   const entitlements = new Map(profiles.map((profile) => [profile.organization.id, resolve(profile, facts, now, options)]));
   const paidCaps = store.billing.paidBusinessCaps === true;
-  const businessCaps = options.starter || paidCaps ? await applyStarterBusinessCap(store, profiles, entitlements, facts, now, enforcedBusinessCapsOf(paidCaps)) : new Map<string, BusinessCapState>();
+  const businessCaps = options.starter || paidCaps ? await applyBusinessCounts(store, profiles, entitlements, facts, now, enforcedBusinessCapsOf(paidCaps)) : new Map<string, BusinessCapState>();
   return { entitlements, facts, businessCaps };
 }
 
@@ -55,13 +55,8 @@ function resolveOptionsOf(store: Pick<LedgerStore, 'billing'>): ResolveOptions {
   return { starter: starterOn(store), pilotEnd: store.billing.pilotEnd === true, malafatPays: store.billing.malafatPays === true };
 }
 
-/**
- * MUT-731 (brief §2 post-pass, eng review #6): an owner on Starter keeps one business active. The owners whose business
- * resolved to Starter here have all their created businesses read (one extra query, Starter owners only), the ones not
- * asked about resolved too (their own grants and subscriptions with them), and the cap applied over the whole set, so a
- * single-profile gate and /v1/me give the same answer. Only the profiles asked about change in `entitlements`.
- */
-async function applyStarterBusinessCap(
+/** MUT-731 (brief §2 post-pass, eng review #6), MUT-2855: both counts, over every business of the owners concerned (one extra query, only for them). */
+async function applyBusinessCounts(
   store: CoverageStore,
   profiles: readonly ProfileForBilling[],
   entitlements: Map<string, Entitlement>,
@@ -69,27 +64,55 @@ async function applyStarterBusinessCap(
   now: Date,
   enforced: ReadonlySet<string>,
 ): Promise<Map<string, BusinessCapState>> {
-  const table = await highWaterLimitsOf(store, now);
-  const owners = new Set<string>();
+  const starters = new Set<string>();
+  const waiters = new Set<string>();
   for (const { organization } of profiles) {
-    const isBusiness = organization.ownerUserId !== null && organization.personalOwnerUserId === null;
+    if (organization.ownerUserId === null || organization.personalOwnerUserId !== null) continue;
     const entitlement = entitlements.get(organization.id);
-    // BAR-76: Starter's only; a paid plan never turns a business read-only for its count (business-cap.ts cappedSource).
-    if (isBusiness && entitlement?.source === 'STARTER') owners.add(organization.ownerUserId!);
+    // BAR-76: a paid plan never turns a business read-only for its count (business-cap.ts cappedSource)...
+    if (entitlement?.source === 'STARTER') starters.add(organization.ownerUserId);
+    // ...except one made to be bought (MUT-2855), until it has a plan of its own.
+    else if (entitlement && organization.billedSeparatelyAt && onPersonsPlan(entitlement)) waiters.add(organization.ownerUserId);
   }
-  if (owners.size === 0) return new Map();
-  const owned = await store.billing.ownedBusinessesOf([...owners]);
+  const owners = [...new Set([...starters, ...waiters])];
+  if (owners.length === 0) return new Map();
+  const [table, owned] = await Promise.all([highWaterLimitsOf(store, now), store.billing.ownedBusinessesOf(owners)]);
+  const options = resolveOptionsOf(store);
   const missing = owned.filter((b) => !entitlements.has(b.organization.id));
   const all = new Map(entitlements);
-  if (missing.length > 0) {
-    const more = await store.billing.factsFor({ ownerUserIds: [...owners], organizationIds: missing.map((b) => b.organization.id) });
-    for (const b of missing) all.set(b.organization.id, resolve({ organization: b.organization, malafatConnected: b.malafatConnected }, more, now, resolveOptionsOf(store)));
+  const more = missing.length > 0 ? await store.billing.factsFor({ ownerUserIds: owners, organizationIds: missing.map((b) => b.organization.id) }) : facts;
+  for (const b of missing) all.set(b.organization.id, resolve({ organization: b.organization, malafatConnected: b.malafatConnected }, more, now, options));
+  const connected = new Map(profiles.map((p) => [p.organization.id, p.malafatConnected]));
+  for (const owner of waiters) {
+    const theirs = owned.filter((b) => b.ownerUserId === owner).map(({ organization, malafatConnected }) => {
+      const known = connected.get(organization.id);
+      return { organization, own: resolveOnItsOwn(factsProfile(organization, known ?? malafatConnected), known === undefined ? more : facts, now, options) };
+    });
+    // One made to be bought has what was bought for it, metered on its own, even where its owner's plan or pilot gives more.
+    for (const { organization, own } of theirs) {
+      if (organization.billedSeparatelyAt && own.state === 'ACTIVE' && own.source === 'ORGANIZATION' && onPersonsPlan(all.get(organization.id)!)) all.set(organization.id, own);
+    }
+    const counted = theirs.filter(({ own }) => own.state !== 'ACTIVE');
+    for (const { organization } of counted) {
+      const entitlement = all.get(organization.id)!;
+      if (!organization.billedSeparatelyAt || !onPersonsPlan(entitlement)) continue;
+      // A late payment keeps the plan's count, so it opens nothing.
+      const cap = enforcedBusinessCapOf({ tier: entitlement.tier, state: 'ACTIVE' }, enforced, table);
+      const waits = cap !== null && waitingForOwnPlan(counted.map((b) => ({ organizationId: b.organization.id, billedSeparatelyAt: b.organization.billedSeparatelyAt ?? null })), cap).includes(organization.id);
+      if (waits) all.set(organization.id, { state: 'READ_ONLY', source: 'ORGANIZATION', tier: entitlement.tier, until: null, unpaid: true });
+    }
   }
-  const states = applyBusinessCap(all, owned.map((b) => ({ organizationId: b.organization.id, ownerUserId: b.ownerUserId })), facts.activeBusinesses ?? new Map(), enforced, table);
+  const states = starters.size > 0
+    ? applyBusinessCap(all, owned.filter((b) => starters.has(b.ownerUserId)).map((b) => ({ organizationId: b.organization.id, ownerUserId: b.ownerUserId })), facts.activeBusinesses ?? new Map(), enforced, table)
+    : new Map<string, BusinessCapState>();
   for (const id of entitlements.keys()) entitlements.set(id, all.get(id)!);
   return states;
 }
 
+/** MUT-2855: open by what its owner has (a plan, a pilot or the trial), or by something of its own that gives as much; Starter has its own count. */
+function onPersonsPlan({ state, source, tier }: Entitlement): boolean {
+  return (state === 'ACTIVE' || state === 'GRACE') && source !== 'STARTER' && source !== 'MALAFAT' && source !== 'ORGANIZATION' && tier !== null;
+}
 
 /** A profile the person belongs to, with what billing needs to resolve it. */
 export interface MemberProfile extends ProfileForBilling {
@@ -174,9 +197,13 @@ async function factsOf(store: Pick<LedgerStore, 'billing'>, profiles: readonly P
 }
 
 function resolve({ organization, malafatConnected }: ProfileForBilling, facts: BillingFactsRecord, now: Date, options: ResolveOptions = { starter: false }): Entitlement {
+  return resolveEntitlement(factsProfile(organization, malafatConnected), facts, now, options);
+}
+
+function factsProfile(organization: ProfileForBilling['organization'], malafatConnected: boolean): ProfileFacts {
   // MUT-1724: a Business profile is one with an owner that isn't a personal profile (the Accountant plan reaches only those).
   const business = organization.ownerUserId !== null && organization.personalOwnerUserId === null;
-  return resolveEntitlement({ organizationId: organization.id, ownerUserId: profileOwnerOf(organization), malafatConnected, business }, facts, now, options);
+  return { organizationId: organization.id, ownerUserId: profileOwnerOf(organization), malafatConnected, business };
 }
 
 /** The wire shape on `/v1/me` (BillingEntitlementSchema): ISO timestamps. MUT-1102: the pilot grace goes out as OPERATOR. */

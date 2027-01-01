@@ -1,3 +1,8 @@
+## 2027-01-01 - Another business can be bought past a plan's, pilot's or trial's count (MUT-2855, ADR-839)
+- Why: with the paid plans' business counts on, only a person on Starter could add and buy one more; everybody else was refused.
+- Changed (server): `billedSeparately` works at or past the count on any plan. The new business is read-only until its own plan is bought; the ones the person has stay open. One waits at a time. A bought business has what was bought for it, with its own meters and packs, also under a bigger plan. The bill page can sell it while its owner has a pilot. Contract 1.700.0-mut2855. Migration 20270101180000 (one nullable column); every existing business stays as it is.
+- Files: server/src/billing/{per-business,business-cap,coverage,entitlement}.ts, billing/engine/facts.ts, routes/{profiles,me,billing-businesses}.ts, repositories/{ports,prisma,memory}.ts; test server/src/__tests__/per-business-billing.test.ts.
+
 ## 2027-01-01 - Stripe's pages say who is selling (MUT-2631)
 - Why: one Stripe account, Barmajiyat's, serves every app, so a Makhzan customer adding a card read "MTB3A".
 - Changed (server): the shared card page is headed Barmajiyat, in its colour; MTB3A's own payment page is headed MTB3A whatever the account is called. The logo, the receipts and the statement are the Stripe account's own. `billing:plans` sells Pro only: it leaves Business and Firm as they are and never makes them again. Nothing was run against Stripe.

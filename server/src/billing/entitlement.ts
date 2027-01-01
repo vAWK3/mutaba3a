@@ -78,7 +78,10 @@ export interface Entitlement {
   planLimit?: boolean;
   /** MUT-2420 (ADR-785): READ_ONLY because the owner has not confirmed its billing details in time. Laid over at the door (billing-details/deadline.ts), never in the resolver. */
   detailsDue?: boolean;
-  /** MUT-2813: READ_ONLY because the organization's bill was not paid in time. Paying it ends this. Absent is false. */
+  /**
+   * MUT-2813: READ_ONLY because the organization's bill was not paid in time, or (MUT-2855) because it waits for the plan
+   * it was made to buy. Paying ends this. Absent is false.
+   */
   unpaid?: boolean;
 }
 
@@ -402,6 +405,16 @@ function withMovedGrants<F extends BillingFacts>(facts: F, organizationId: strin
   const gone = new Set(moved.map((m) => m.movedFrom));
   const own = moved.map((m): GrantFact => ({ userId: null, organizationId, tier: m.tier, expiresAt: m.until, revokedAt: null }));
   return { ...facts, grants: [...facts.grants.filter((g) => g.id === undefined || !gone.has(g.id)), ...own] };
+}
+
+/**
+ * MUT-2855: what the business has of its own (Malafat, a grant given or moved to it, its paid line), with everything its
+ * owner has left out: a plan, a pilot, a trial or Starter. ACTIVE, or nothing covers it.
+ */
+export function resolveOnItsOwn(profile: ProfileFacts, facts: BillingFacts, now: Date, options: ResolveOptions): Entitlement {
+  const grants = withMovedGrants(facts, profile.organizationId).grants.filter((g) => g.organizationId === profile.organizationId);
+  const own: BillingFacts = { subscriptions: [], grants, trialStarts: new Map(), ...(facts.lines ? { lines: facts.lines } : {}) };
+  return resolveEntitlement(profile, own, now, { ...options, starter: false });
 }
 
 /** MUT-2571: the live operator grants over a profile as they were given, before any was moved to it. */
