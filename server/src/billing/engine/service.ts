@@ -211,6 +211,8 @@ export class BillingEngine {
       // Money may have been taken for a held one: nothing more is charged here until the operator has looked.
       if (waiting.some((p) => p.status === 'held')) throw new EngineBusy();
       if (waiting.length) return { finish: waiting };
+      // Its days could not pass: nothing is bought, changed or charged on a day that is over. A count is only kept.
+      if (w.op !== 'setQuantity' && this.behind(before, orgIds)) throw new EngineBusy();
       const state = structuredClone(before);
       const ledger = this.ledger(state, facts, now);
       ledger.free = this.closed;
@@ -427,6 +429,8 @@ export class BillingEngine {
       const doc = state.invoices[id];
       if (!doc || doc.paymentId !== undefined || (doc.status !== 'due' && doc.status !== 'open')) return null;
       const rows = Object.values(state.charges).filter((c) => c.invoiceId === id);
+      // No money is taken for a business that could not then be settled.
+      if (this.behind(before, rows.map((c) => c.orgId))) throw new EngineBusy();
       const p: Payment = {
         id: `pay_${randomUUID().replaceAll('-', '')}`, kind: 'document', accountId: doc.accountId, orgIds: [...new Set(rows.map((c) => c.orgId))], documentId: id, command: null, billTo: doc.billTo,
         currency: doc.currency, lines: rows.map(lineOf), taxMinor: doc.taxMinor, totalMinor: doc.totalMinor, carriedMinor: state.accounts[doc.accountId]!.carriedMinor ?? 0, status: 'pending', stripeInvoiceId: null, createdAt: this.now(), finishedAt: null,
@@ -488,6 +492,7 @@ export class BillingEngine {
 
   // ─── The schedule ─────────────────────────────────────────────────────────
 
+  private behind(state: State, orgIds: readonly string[]): boolean { const today = dayOf(this.now()); return orgIds.some((id) => (state.orgs[id]?.day ?? today) < today); }
   /** The day whose work this instance has seen done for everyone. */
   private passed = '';
   /** Every organization's days up to today: the 4th's charges, ends of trials and graces. Asks no card. */
@@ -582,7 +587,14 @@ export class BillingEngine {
     for (let after = cursor; ;) {
       const ids = await this.idsAfter(after, BATCH);
       if (!ids.length) return { items };
-      const rows = await this.look({ orgIds: ids }, (l) => l.orgsToday());
+      const list = (some: readonly string[]) => this.look({ orgIds: some }, (l) => l.orgsToday(some));
+      const rows = await list(ids).catch(async (err: unknown) => {
+        if (!(err instanceof EngineError)) throw err;
+        // One that can't be read is left out and logged; the operator still sees the rest.
+        const each = [];
+        for (const id of ids) each.push(...await list([id]).catch((e: unknown) => { if (!(e instanceof EngineError)) throw e; this.o.logger.error({ err: e, orgId: id }, 'billing engine: a business could not be listed'); return []; }));
+        return each;
+      });
       for (const o of rows.filter((r) => ids.includes(r.orgId))) {
         if (items.length === PAGE) return { items, nextCursor: items.at(-1)!.orgId };
         items.push(o);

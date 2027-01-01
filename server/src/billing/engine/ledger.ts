@@ -1018,10 +1018,10 @@ export class Ledger {
     this.endBesideGift(org, app);
     this.byMonth(org);
   }
-  /** Whether the line that waits has a price on its day, for whoever pays then. */
+  /** Whether the line that waits has a price for whoever pays on its day, and for a payer already chosen for later. */
   private priced(org: OrgState, p: { line: string; from: Day; interval?: Interval }): boolean {
-    const currency = this.s.accounts[this.linkOn(org, p.from)?.accountId ?? '']?.currency ?? this.currencyOf(org);
-    return Boolean(priceAt(this.catalog, p.line, currency, p.interval ?? 'month', p.from));
+    const payers = this.payersFrom(org, p.from).map((a) => a.currency);
+    return (payers.length ? payers : [this.currencyOf(org)]).every((c) => priceAt(this.catalog, p.line, c, p.interval ?? 'month', p.from));
   }
   /** An operator moved what covers the app: the line that waits must have a price on its new day too. */
   private followPriced(orgId: string, org: OrgState, app: string): void {
@@ -1093,22 +1093,29 @@ export class Ledger {
         if (l.yearly) { l.interval = 'year'; delete l.yearly; }
         continue;
       }
+      // Decided again until a month of it is charged: a discount may have been given or taken back.
+      if (l.yearly && !(l.paid && monthOf(l.paid.from) === monthOf(l.paid.to))) { l.interval = 'year'; delete l.yearly; }
       if (l.interval !== 'year') continue;
       const from = l.paid ? addDays(l.paid.to, 1) : l.trialEndsOn ? addDays(l.trialEndsOn, 1) : [l.since, periodOf(org.day).from].sort().at(-1)!;
       if (from > l.endsAt || this.coverage(l, from).period.to <= l.endsAt) continue;
-      const currency = this.currencyOf(org), month: OwnLine = { ...l, interval: 'month' };
-      if (!priceAt(this.catalog, l.line, currency, 'month', l.since)) continue;
+      const currency = this.s.accounts[this.payerFor(org, monthOf(from))?.accountId ?? '']?.currency ?? this.currencyOf(org), month: OwnLine = { ...l, interval: 'month' };
+      if (![currency, ...this.payersFrom(org, from, l.endsAt).map((a) => a.currency)].every((c) => priceAt(this.catalog, l.line, c, 'month', l.since))) continue;
+      // What each way comes to, each charge less the discount of the day it is made.
+      const cost = (x: OwnLine, d: Day) => this.less(org, Math.round(this.price(org, x, currency, d) * this.coverage(x, d).share), !l.paid && l.trialEndsOn && d === from ? d : [this.chargeDayOf(monthOf(d)), org.day].sort().at(-1)!).amountMinor;
       let months = 0;
-      for (let d = from; d <= l.endsAt; d = firstOf(addMonths(monthOf(d), 1))) months += Math.round(this.price(org, month, currency, d) * this.coverage(month, d).share);
-      if (months < Math.round(this.price(org, l, currency, from) * this.coverage(l, from).share)) Object.assign(l, { interval: 'month', yearly: true });
+      for (let d = from; d <= l.endsAt; d = firstOf(addMonths(monthOf(d), 1))) months += cost(month, d);
+      if (months < cost(l, from)) Object.assign(l, { interval: 'month', yearly: true });
     }
   }
   /** Every line has a price for whoever pays while it runs, a payer already chosen for later too: found out now, not on the day it is charged. */
   private pricedForAll(org: OrgState): void {
-    for (const k of org.links) for (const l of org.lines) {
-      if ((k.to !== undefined && (k.to < l.since || k.to < this.today())) || (l.endsAt !== undefined && l.endsAt < k.from)) continue;
-      this.row(l, this.s.accounts[k.accountId]!.currency);
-    }
+    for (const l of org.lines) for (const a of this.payersFrom(org, l.since, l.endsAt)) this.row(l, a.currency);
+    for (const p of Object.values(org.planned)) if (!this.priced(org, p)) throw new EngineError('NO_PRICE', { line: p.line });
+  }
+  /** Who pays from `from` to `to`, today or later. The stand-in of a price asked for with nobody paying buys nothing else. */
+  private payersFrom(org: OrgState, from: Day, to?: Day): Account[] {
+    const first = [from, this.today()].sort().at(-1)!;
+    return org.links.filter((k) => (k.to === undefined || k.to >= first) && (to === undefined || k.from <= to)).map((k) => this.s.accounts[k.accountId]!).filter((a) => a.ownerUid !== '');
   }
   private payingAccount(org: OrgState, day: Day): Account {
     const link = this.linkOn(org, day);
@@ -1177,6 +1184,8 @@ export class Ledger {
     const mine = org.lines.find((l) => l.line === c.line);
     if (mine && w.interval !== undefined && w.interval !== boughtBy(mine)) throw new EngineError('INTERVAL_KEPT');
     if (mine && mine.endsAt === undefined) return;
+    // A plan that is on and includes it, also one with a last day: it isn't paid for twice.
+    if (!c.plan && org.lines.some((l) => alive(l, day) && this.cat(l.line).includes?.includes(c.line))) throw new EngineError('LINE_COVERED');
     // An add-on whose plan is ending can't be kept past it.
     if (mine && this.missing(org, c)) throw new EngineError('LINE_REQUIRES', { line: c.requires![0]!, lines: c.requires! });
     if (mine) {
@@ -1189,9 +1198,6 @@ export class Ledger {
       if (c.plan) { this.endDependents(org, c.line, today, today); this.attach(org, c, mine, today); }
       return;
     }
-
-    // A plan that is on and includes it, also one with a last day: it isn't paid for twice.
-    if (!c.plan && org.lines.some((l) => alive(l, day) && this.cat(l.line).includes?.includes(c.line))) throw new EngineError('LINE_COVERED');
 
     if (org.paused) throw new EngineError('PAUSED');
     const account = this.payingAccount(org, day);
@@ -1551,9 +1557,9 @@ export class Ledger {
     }));
   }
   /** The organizations of the state with a covered app, a line or a grant, by id. */
-  orgsToday(): OrgToday[] {
+  orgsToday(only?: readonly string[]): OrgToday[] {
     const today = this.today();
-    return this.read(() => Object.entries(this.s.orgs).filter(([id, o]) => o.covered.length || o.lines.length || o.granted.length || this.grantsOn(id, o, today).length).sort(([a], [b]) => (a < b ? -1 : 1)).map(([orgId, org]): OrgToday => {
+    return this.read(() => Object.entries(this.s.orgs).filter(([id]) => !only || only.includes(id)).filter(([id, o]) => o.covered.length || o.lines.length || o.granted.length || this.grantsOn(id, o, today).length).sort(([a], [b]) => (a < b ? -1 : 1)).map(([orgId, org]): OrgToday => {
       const s = this.subscriptionOf(orgId);
       const given = this.grantsOn(orgId, org, today);
       // One entry for each key. A key ends when the last thing that turns it on does, if they all do.
@@ -1621,7 +1627,10 @@ export class Ledger {
   putDiscount(orgId: string, b: Discount): Discount {
     return this.write(() => {
       if (b.until < this.today()) throw new EngineError('VALIDATION_FAILED', { fields: ['/body/until'] });
-      return (this.org(orgId).discount = { percent: b.percent, until: b.until });
+      const org = this.org(orgId);
+      org.discount = { percent: b.percent, until: b.until };
+      this.byMonth(org);
+      return org.discount;
     });
   }
   dropDiscount(orgId: string): void {
@@ -1629,6 +1638,7 @@ export class Ledger {
       const org = this.org(orgId);
       if (!org.discount) throw new EngineError('DISCOUNT_NOT_FOUND');
       delete org.discount;
+      this.byMonth(org);
     });
   }
   /** As the operator gave it, also after its last day. */

@@ -873,6 +873,41 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
           await e.advanceTo('2027-02-04');
           expect(await paid(other, '2027-02')).toEqual([STARTER]);
         });
+        it('the same for a plan that waits for a given one to end', async () => {
+          const b = await biz();
+          await ok(pay(b, owner.uid, await account(owner.uid, 'USD')));
+          await give(b, 'starter', '2027-01-19');
+          await refused(add(b, STARTER), 409, 'NO_PRICE');
+          await e.advanceTo('2027-02-04');
+          expect((await bill(b)).lines).toEqual([]);
+        });
+        it('a discount that ends soon counts: the year at the discount, when the months after it would cost more, also one given later', async () => {
+          for (const first of [true, false]) {
+            e = await make('2027-01-10'); owner = await e.seedPerson(); const b = await biz();
+            const discount = () => ok(e.call('PUT', `${at(b)}/discount`, { operator: true, body: { percent: 50, until: '2028-03-10' } }));
+            await ok(e.call('POST', `${at(b)}/trials`, { operator: true, body: { app: 'malafat' } }));
+            await ok(add(b, STARTER, { interval: 'year' }));
+            await e.advanceTo('2027-03-10'); await ok(add(b, API, { interval: 'year' }));
+            await e.advanceTo('2028-01-10');
+            const year = (await charges(b, '2027-03')).find((c) => c.line === API).amountMinor;
+            if (first) await discount();
+            await ok(end(b, STARTER));
+            if (!first) await discount();
+            await e.advanceTo('2028-05-04');
+            const made = (await charges(b, '2028-03', '2028-04', '2028-05')).filter((c) => c.line === API);
+            expect(made).toHaveLength(1);
+            expect(made[0].amountMinor).toBeLessThan(year * 0.55);
+          }
+        });
+        it('an add-on asked for again while the plan that includes it runs to its last day is refused', async () => {
+          const b = await biz();
+          await ok(e.call('POST', `${at(b)}/trials`, { operator: true, body: { app: 'malafat' } }));
+          await ok(add(b, STARTER, { interval: 'year' })); await ok(add(b, LIT));
+          await e.advanceTo('2027-01-20'); await ok(add(b, FIRM)); await ok(add(b, STARTER));
+          await refused(add(b, LIT), 409, 'LINE_COVERED');
+          await e.advanceTo('2027-02-04');
+          expect(await paid(b, '2027-02')).toEqual([]);
+        });
         it('an add-on that starts before the plan that includes it, with a plan that carries it until then: it runs until then', async () => {
           const b = await biz();
           await ok(add(b, STARTER, { interval: 'year' })); await approve(b, { line: LIT });

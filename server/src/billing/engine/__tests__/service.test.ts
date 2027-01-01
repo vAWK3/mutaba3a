@@ -83,6 +83,9 @@ describe('BAR-350: one business that can’t pass its days', () => {
     expect(april()).toEqual([other]);
     expect(h.errors).toHaveLength(1);
     expect((await h.call('PUT', `/engine/v1/orgs/${other}/payer`, { uid, body: { accountId } })).status).toBe(200);
+    // Nothing is changed or charged there meanwhile, and the operator's list still answers.
+    expect((await h.call('DELETE', `/engine/v1/orgs/${orgId}/lines/mtb3a.solo`, { uid })).status).toBe(503);
+    expect((await h.engine.orgsToday()).items.map((o) => o.orgId)).toContain(other);
     since(was);
     await h.engine.job();
     expect(april()).toEqual([orgId, other].sort());
