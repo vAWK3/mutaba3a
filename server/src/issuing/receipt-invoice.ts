@@ -7,7 +7,7 @@ import { wasUndone } from './recorded-money.js';
  * MUT-2167 (ADR-642, flow-map question 1, Basel 2026-12-17): a registered business's receipt (400) that no tax document
  * stands behind gets a tax invoice (305) for its amount. The money is already in: the receipt posted its Received, which
  * is the income. So the 305 posts nothing (no Owed, no Received); it is linked to the receipt (`originalId`) and to the
- * receipt's Received (`paymentId`), and its VAT counts once, from the 305, on the 305's date (`hasNoOwed`; the receipt is
+ * receipt's Received (`paymentId`), and its VAT counts once, from the 305, on the 305's date (`countedByItself`; the receipt is
  * not VAT-bearing). The VAT period is the accountant's to confirm; the 305's date is the default.
  *
  * MUT-2835 (ADR-830): a receipt partly used for an invoice takes a 305 for the rest of it. That one posts an Owed of its

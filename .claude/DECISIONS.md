@@ -607,6 +607,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-828 | Unapplied money beside an owed tax invoice belongs to that invoice until a person says otherwise (MUT-2828, MUT-2829; amends ADR-270), 2027-01-01 | Active. | 2027-01-01 |
 | ADR-829 | What a document counted as output VAT stays in its month; a later change counts on its own day (MUT-2836; amends ADR-642, MUT-2076), 2027-01-01 | Active. Basel chose it on 2027-01-01 from three options; he can have an accountant confirm it before the release. | 2027-01-01 |
 | ADR-830 | The unused rest of a receipt takes a tax invoice with an entry of its own, which that money pays (MUT-2835; amends ADR-642), 2027-01-01 | Active. | 2027-01-01 |
+| ADR-831 | A credit takes off only VAT that was counted, and a tax document with no Owed of its own counts by itself (MUT-2837; amends ADR-829, MUT-1278, MUT-2167), 2027-01-01 | Active. | 2027-01-01 |
 <!-- index:end -->
 
 ---
@@ -14373,6 +14374,23 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 7. A receipt dated in a month before the invoice's is the tax event for what it covers (MUT-2076), so putting it on the invoice, or taking it off, is refused (PERIOD_CLOSED) when either month is closed. Otherwise money in a closed month stays free to settle.
 
 **Replaces**: ADR-270's rule that only a client on "tax invoice first" gets the receipt, and "linked allocates nothing" for a payment that paid nothing yet.
+
+## ADR-831: A credit takes off only VAT that was counted, and a tax document with no Owed of its own counts by itself (MUT-2837; amends ADR-829, MUT-1278, MUT-2167), 2027-01-01
+
+- **Status**: Active.
+
+**Context**: A credit took its whole VAT off once anything of the Owed had been counted. A receipt's own tax invoice, and a tax invoice/receipt with no Owed, were read through whatever Owed their money was put on, even long after they were issued, so that Owed's amount replaced theirs.
+
+**Decision**:
+1. Credits are events of the Owed's walk (ADR-829). What counts is never more than the credits leave: under a tax invoice a credit takes its own VAT off, otherwise only what receipts cover beyond what is left. This replaces the last sentence of ADR-829 point 4.
+2. A credit note on a tax invoice/receipt that only paid a part takes that document's money out of the count.
+3. A tax invoice or tax invoice/receipt with no Owed of its own or shared counts by itself, on its date, less what its money had already put on an Owed when it was issued. That part counts through the Owed.
+4. Money put on an Owed after its tax document counted it adds nothing there, unless a credit note has freed it since.
+5. A returned tax invoice/receipt's VAT stands until a credit note or until the debt is paid again, whatever other receipts are on the Owed.
+
+**Open, for the accountant**: on which day VAT counts on money received before it was for any Owed. Today it goes to the receipt's date once it is put on one (three skipped tests in `output-vat-later-changes.test.ts`).
+
+**Rejected**: refusing to put such money on an Owed (the money is still the client's to use, only its VAT has been counted).
 
 ## ADR-830: The unused rest of a receipt takes a tax invoice with an entry of its own, which that money pays (MUT-2835; amends ADR-642), 2027-01-01
 

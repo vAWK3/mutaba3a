@@ -6044,6 +6044,7 @@ export class PrismaLedgerStore implements LedgerStore {
       });
     },
     listWrittenOff: (organizationId) => this.prisma.receivable.findMany({ where: { organizationId, deletedAt: null, writtenOffMinor: { gt: 0n } }, orderBy: [{ writtenOffOn: 'desc' }, { id: 'desc' }] }),
+    creditsOn: async (organizationId, receivableIds) => (receivableIds.length ? this.prisma.receivableCredit.findMany({ where: { organizationId, receivableId: { in: [...receivableIds] } } }) : []),
     listCredits: (organizationId, receivableId) => this.prisma.receivableCredit.findMany({ where: { organizationId, receivableId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
     // MUT-478: six queries, each filtered through its parent's (organizationId, customerId) index; never one per row. One
     // REPEATABLE READ snapshot, so a payment and the charge it pays, committed together between two reads, never land on
@@ -12530,7 +12531,7 @@ async function releasePaidPartTx(tx: Tx, input: IssueDocumentInput, target: Cred
 
 /** `issuing.linkedDocuments`, also read under the locks of `putPaymentOnInvoice`. */
 async function linkedDocumentsOf(db: Tx | PrismaClient, organizationId: string, links: LinkedDocumentsQuery): Promise<LinkedDocumentRow[]> {
-  const select = { id: true, docType: true, number: true, receivableId: true, paymentId: true, shareReceivableId: true, originalId: true, documentDate: true, issuedAt: true, grossMinor: true } as const;
+  const select = { id: true, docType: true, number: true, receivableId: true, paymentId: true, shareReceivableId: true, originalId: true, creditId: true, documentDate: true, issuedAt: true, grossMinor: true } as const;
   const viaLines = links.paymentIds.length ? (await db.issuedDocumentPaymentLine.findMany({ where: { organizationId, paymentId: { in: [...links.paymentIds] } }, select: { documentId: true } })).map((l) => l.documentId) : [];
   const or = [
     ...(links.receivableIds.length ? [{ receivableId: { in: [...links.receivableIds] } }] : []),
