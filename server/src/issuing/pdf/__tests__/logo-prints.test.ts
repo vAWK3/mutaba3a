@@ -1,6 +1,7 @@
 import { deflateSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { plainJpeg } from '../../../pdf/jpeg.js';
+import { DOCUMENT_ROOM, plainPng } from '../../../pdf/png.js';
 import { inTurn, printPdf } from '../../../pdf/print.js';
 import { UnreadablePicture } from '../../../pdf/readable-images.js';
 import type { LedgerStore } from '../../../repositories/ports.js';
@@ -25,10 +26,12 @@ interface Shape {
   data?: Buffer;
   /** The picture data in this many chunks. */
   parts?: number;
+  /** How much text stands beside it. */
+  text?: number;
 }
 const CHANNELS = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
 const PASSES = [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]] as const;
-function png({ color, bits = 8, width = 9, height = 9, interlaced = false, clear = false, pixels, data, parts = 1 }: Shape): Buffer {
+function png({ color, bits = 8, width = 9, height = 9, interlaced = false, clear = false, pixels, data, parts = 1, text = 0 }: Shape): Buffer {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width);
   header.writeUInt32BE(height, 4);
@@ -38,6 +41,7 @@ function png({ color, bits = 8, width = 9, height = 9, interlaced = false, clear
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk('IHDR', header),
+    ...(text ? [chunk('tEXt', Buffer.concat([Buffer.from('Comment\0'), Buffer.alloc(text, 65)]))] : []),
     ...(color === 3 ? [chunk('PLTE', Buffer.from([0, 0, 0, 255, 255, 255]))] : []),
     ...(clear ? [chunk('tRNS', Buffer.from(color === 3 ? [0] : color === 0 ? [0, 0] : [0, 0, 0, 0, 0, 0]))] : []),
     ...Array.from({ length: parts }, (_, i) => chunk('IDAT', packed.subarray(Math.floor((i * packed.length) / parts), Math.floor(((i + 1) * packed.length) / parts)))),
@@ -58,6 +62,13 @@ describe('whether a logo, signature or stamp prints', () => {
     ['16-bit colour with transparency', { color: 6, bits: 16 }],
     ['several chunks', { color: 6, parts: 3 }],
     ['interlaced, with transparency', { color: 6, interlaced: true }],
+    ['interlaced, without', { color: 2, interlaced: true }],
+    ['16-bit colour', { color: 2, bits: 16 }],
+    ['one-bit grey', { color: 0, bits: 1 }],
+    ['two-bit grey', { color: 0, bits: 2 }],
+    ['four-bit grey', { color: 0, bits: 4 }],
+    ['a long text beside it', { color: 6, text: 200_000 }],
+    ['a large scan without transparency', { color: 0, bits: 1, width: 4_960, height: 7_016 }],
   ])('a PNG in %s does', async (_name, shape) => {
     expect(await logoPrints(png(shape))).toBe(true);
   });
@@ -73,6 +84,7 @@ describe('whether a logo, signature or stamp prints', () => {
     ['a list of clear colours beside its own transparency', png({ color: 6, clear: true })],
     ['the same in grey', png({ color: 4, clear: true })],
     ['few bits for a great many pixels', png({ color: 3, bits: 1, width: 20_000, height: 20_000, clear: true })],
+    ['two headers', (() => { const file = png({ color: 3, clear: true }); return Buffer.concat([file.subarray(0, 33), file.subarray(8)]); })()],
     ['no picture data', png({ color: 6, data: Buffer.alloc(0) })],
     ['a chunk longer than the file', (() => { const file = png({ color: 6 }); file.writeUInt32BE(0x7fffffff, 33); return file; })()],
   ])('a PNG with %s doesn’t, and the next logo still does', async (_name, file) => {
@@ -103,6 +115,13 @@ describe('a JPEG', () => {
     expect(out.readUInt16BE(30)).toBe(6);
     expect(plainJpeg(out)).toEqual(out);
     expect(plainJpeg(jpeg(exif([[0x010e, 2, 9, 40]]), adobe))).toEqual(jpeg(adobe));
+  });
+  it('is turned as the engine turned it: by the first metadata only, whichever way its number is written', () => {
+    const turnedBy = (...before: Buffer[]) => { const out = plainJpeg(jpeg(...before))!; return out.readUInt16BE(2) === 0xffe1 ? out.readUInt16BE(30) : 1; };
+    const six = exif([[0x0112, 3, 1, 6]]);
+    expect(turnedBy(exif([[0x0112, 4, 1, 6]]))).toBe(6);
+    expect(turnedBy(segment(0xffe1, Buffer.from('http://ns.adobe.com/xap/1.0/\0')), six)).toBe(1);
+    expect(turnedBy(Buffer.from([0xff, 0xff]), six)).toBe(6);
   });
   it('with metadata that would take the engine minutes prints at once', async () => {
     const began = performance.now();
@@ -146,6 +165,37 @@ describe('a document with a damaged picture', () => {
     const out = await renderIssuedWithLogo(store, { logoFailed } as never, renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: null });
     expect(pdf(out)).toBe('%PDF-');
     expect(logoFailed).toHaveBeenCalledWith(expect.objectContaining({ documentId: doc.id, error: expect.any(UnreadablePicture) }));
+  });
+});
+
+describe('what the engine gets of a PNG', () => {
+  it('is the picture itself, without the text beside it', () => {
+    expect(plainPng(png({ color: 6, text: 70_000 }), { ...DOCUMENT_ROOM })).toEqual(png({ color: 6 }));
+    expect(plainPng(png({ color: 3, clear: true }), { ...DOCUMENT_ROOM })).toEqual(png({ color: 3, clear: true }));
+  });
+  it('is no more than the document has room for, however many pictures it is', async () => {
+    const room = { ...DOCUMENT_ROOM };
+    const big = () => png({ color: 4, width: 3_500, height: 3_500 });
+    expect(plainPng(big(), room)).not.toBeNull();
+    expect(plainPng(big(), room)).toBeNull();
+    expect(plainPng(png({ color: 6 }), room)).not.toBeNull();
+    // One that is only copied takes none of it.
+    expect(plainPng(png({ color: 0, width: 5_000, height: 5_000 }), { bytes: 0, pixels: 0 }, true)).not.toBeNull();
+  });
+  it('the same picture on every page is counted once', async () => {
+    const image = `data:image/png;base64,${png({ color: 4, width: 3_500, height: 3_500 }).toString('base64')}`;
+    const footer = () => ({ image, fit: [16, 16] });
+    expect((await printPdf({ content: ['1', { text: '2', pageBreak: 'before' }, { text: '3', pageBreak: 'before' }], footer })).length).toBeGreaterThan(0);
+  });
+});
+
+describe('turns', () => {
+  it('are two at most, also for one who comes as another ends', async () => {
+    let now = 0, most = 0;
+    const draw = () => inTurn(async () => { most = Math.max(most, ++now); await new Promise((r) => setImmediate(r)); now--; });
+    const first = [draw(), draw(), draw(), draw()];
+    await Promise.all([...first, ...first.map((f) => f.then(draw))]);
+    expect(most).toBe(2);
   });
 });
 

@@ -37,13 +37,15 @@ export const printPdf = (definition: DocDefinition): Promise<Buffer> => inTurn((
 
 /** Exported for its test. */
 export async function inTurn<T>(draw: () => Promise<T>): Promise<T> {
+  // A turn is handed straight to whoever waits, so nobody who comes in between takes it too.
   if (rendering >= MAX_CONCURRENT_RENDERS) await new Promise<void>((resolve) => waiting.push(resolve));
-  rendering += 1;
+  else rendering += 1;
   try {
     return await inTime(draw());
   } finally {
-    rendering -= 1;
-    waiting.shift()?.();
+    const next = waiting.shift();
+    if (next) next();
+    else rendering -= 1;
   }
 }
 
