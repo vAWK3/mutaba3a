@@ -129,6 +129,8 @@ export function harness(start: string, o: { store?: EngineStore; newOrg?: () => 
       else collector.declining.delete(`cus_${id}`);
       await engine.saveCard(id, CARD);
     },
+    // Not built here yet (BAR-326); service.test.ts holds that the routes answer 404.
+    pilotInvoices: false,
     async carry(id, minor) {
       await store.write(async (tx) => {
         const before = await tx.load({ accountIds: [id] }), after = structuredClone(before);

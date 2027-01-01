@@ -24,6 +24,8 @@ export interface EngineAdapter {
   carry?(accountId: string, minor: number): Promise<void>;
   /** Opens or closes sales, as the engine's own switch does (BAR-341). Without it those cases are skipped. */
   setSales?(open: boolean): Promise<void>;
+  /** `false`: this engine doesn't issue pilot invoices yet (BAR-326), and those cases are skipped. It tests itself that both routes answer 404. */
+  pilotInvoices?: false;
   /** Every event sent to the door so far, oldest first. */
   events(): Promise<{ id: string; type: string; orgId?: string; version: number; at: string }[]>;
 }
@@ -102,10 +104,16 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
       await e.setSales(false);
       for (const open of await said()) expect(open ?? false).toBe(false);
     });
-    it('only says so: a line is bought the same while it says closed', async ({ skip }) => {
+    it('only says so: while it says closed a line is bought the same, or refused with nothing bought by an engine that is closed itself', async ({ skip }) => {
       if (!e.setSales) return skip();
-      await e.setSales(false);
+      // An engine that is closed itself may refuse a new account too: that comes first.
       await ok(pay(org, owner.uid, await account(owner.uid)));
+      await e.setSales(false);
+      const r = await add(org, SOLO);
+      if (r.status === 200) return expect(r.body.lines.map((l: any) => l.line)).toContain(SOLO);
+      expect([r.status, r.body?.error?.code]).toEqual([409, 'NO_PRICE']);
+      expect((await bill(org)).lines).toEqual([]);
+      await e.setSales(true);
       await ok(add(org, SOLO));
     });
     it('closed is never said as open', async ({ skip }) => {
@@ -1543,11 +1551,12 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
     });
 
     describe('a pilot invoice (0.16.0)', () => {
-      const month = '2027-01';
+      const month = '2027-01', NOT_ISSUED = 'BAR-326: this engine does not issue pilot invoices yet';
       const issue = (key: string, over: object = {}) => e.call('PUT', `${at(org)}/pilot-invoices/${month}`, { operator: true, key, body: { currency: 'ILS', language: 'en', note: 'Pilot, nothing to pay', lines: [{ app: 'mtb3a', line: SOLO, listMinor: 3900 }], ...over } });
       const listed = async () => { const { items } = await ok(e.call('GET', `/engine/v1/pilot-invoices/${month}`, { operator: true })); return items.find((b: any) => b.orgId === org); };
 
-      it('is issued once a month for a business, whatever is asked again, and charges nothing', async () => {
+      it('is issued once a month for a business, whatever is asked again, and charges nothing', async ({ skip }) => {
+        if (e.pilotInvoices === false) return skip(NOT_ISSUED);
         expect(await listed()).toMatchObject({ orgId: org, invoice: null });
         const first = await ok(issue('one'));
         const again = await ok(issue('two', { note: 'Other' }));
@@ -1555,7 +1564,8 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         expect((await listed()).invoice).toMatchObject({ number: first.number });
         expect(await charges(org, month)).toEqual([]);
       });
-      it('is the operator\'s, has a line, and has a link exactly when it has an offer', async () => {
+      it('is the operator\'s, has a line, and has a link exactly when it has an offer', async ({ skip }) => {
+        if (e.pilotInvoices === false) return skip(NOT_ISSUED);
         expect((await e.call('GET', `/engine/v1/pilot-invoices/${month}`)).status).toBe(401);
         expect((await e.call('PUT', `${at(org)}/pilot-invoices/${month}`, { body: {} })).status).toBe(401);
         await refused(issue('a', { lines: [] }), 400, 'VALIDATION_FAILED');
