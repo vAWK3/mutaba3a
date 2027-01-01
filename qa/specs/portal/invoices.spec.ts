@@ -284,7 +284,7 @@ test('While the business issues its invoices elsewhere, its invoice copies wait 
 
   await step('With the inbox granted and «I issue my invoices in another program» on, open Home: the sidebar counts the two waiting invoices and Home asks nothing to issue', async () => {
     await api.open(page, `/p/${PROFILE}`);
-    await page.route('**/v1/waiting', (route) => route.fulfill({ json: waiting }));
+    await page.route(/\/v1\/waiting(\?|$)/, (route) => route.fulfill({ json: waiting }));
     await page.reload();
     await expect(page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Waiting for you, 2' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'To issue' })).toHaveCount(0);
