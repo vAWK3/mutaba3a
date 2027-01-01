@@ -1,3 +1,5 @@
+import { useBooks } from '../../data/booksMonths';
+import { oldestOpen } from '../books/booksRules';
 import { useState } from 'react';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { HostedProfile } from '../../api/client';
@@ -68,9 +70,14 @@ export function useWaiting(profile: HostedProfile, availability: ReceiptsAvailab
   // MUT-307 (DR3): submitters' expenses waiting for an owner or a bookkeeper; never asked of others.
   const toApprove = usePendingExpenses(profile.id, mayApproveExpenses(profile)).data?.length ?? 0;
   // MUT-1062: the books check's findings that need the person; a count, hidden at 0 and where the check is off.
-  const booksCheckCount = useBooksCheckCount(profile.id, useBooksCheckEnabled(profile)) ?? 0;
+  // MUT-2817: where the server answers the months, one line for the oldest open one stands for the check and the close
+  const books = useBooks(profile);
+  const oldest = books ? oldestOpen(books.months) : undefined;
+  const booksMonth = oldest ? { month: oldest.month, left: oldest.left } : null;
+  const checkCount = useBooksCheckCount(profile.id, useBooksCheckEnabled(profile)) ?? 0;
+  const booksCheckCount = books ? 0 : checkCount;
   // MUT-312 (U6): the month waiting to be closed, for the people who close it.
-  const notClosed = mayApproveExpenses(profile) ? monthNotClosed(profile.closedThroughMonth, today) : null;
+  const notClosed = !books && mayApproveExpenses(profile) ? monthNotClosed(profile.closedThroughMonth, today) : null;
 
   // MUT-1899 (ADR-662 d6): clients still without a tax ID, one calm line on a Business profile; never a filter. Israel's layer only.
   const noTaxId = homeClientsWithoutTaxId(profile, names.data?.values());
@@ -88,6 +95,7 @@ export function useWaiting(profile: HostedProfile, availability: ReceiptsAvailab
     !rhythmAsk &&
     toApprove === 0 &&
     !notClosed &&
+    !booksMonth &&
     !statementsShown &&
     booksCheckCount === 0 &&
     noTaxIdCount === 0 &&
@@ -122,6 +130,7 @@ export function useWaiting(profile: HostedProfile, availability: ReceiptsAvailab
     noTaxIdCount,
     noTaxIdFirst,
     notClosed,
+    booksMonth,
     state: summary.isError ? ('error' as const) : pending ? ('pending' as const) : calm ? ('calm' as const) : ('groups' as const),
   };
 }
@@ -147,6 +156,7 @@ export function otherLines(w: Waiting): number {
   return [
     w.toApprove > 0,
     !!w.notClosed,
+    !!w.booksMonth,
     w.reviewing > 0,
     !w.reviewOn && w.statements.toReview.length > 0,
     w.booksCheckCount > 0,

@@ -1,0 +1,68 @@
+/* MUT-2817: the months list and a month's five steps. Logical properties only, so right-to-left mirrors itself. */
+
+.hp-books-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.hp-books-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: 56px;
+  padding-block: var(--space-3);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+li.hp-books-row { cursor: default; }
+.hp-books-row:disabled { cursor: default; opacity: 0.55; }
+.hp-books-row[aria-current='step'] { background: var(--accent-subtle); color: var(--on-accent-subtle); border-color: currentColor; }
+.hp-books-row .btn-content { display: contents; }
+
+.hp-books-row-name { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; }
+.hp-books-row-sub { color: var(--muted); font-size: var(--text-label); }
+.hp-books-count { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-weight: var(--weight-medium); }
+.hp-books-add { color: var(--accent-text); font-weight: 600; }
+.hp-books-missing { border-style: dashed; }
+[dir='rtl'] .hp-books-chevron { transform: scaleX(-1); }
+
+.hp-books-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  font-size: var(--text-label);
+}
+.hp-books-num[data-done='true'] { background: var(--success-subtle); color: var(--success); border-color: transparent; }
+
+.hp-books-month { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.hp-books-side { display: flex; flex-direction: column; gap: var(--space-4); }
+.hp-books-steps { display: flex; flex-direction: column; gap: var(--space-2); }
+.hp-books-pane { min-inline-size: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+
+.hp-books-done { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding-block: var(--space-8); text-align: center; }
+
+.hp-books-dialog { display: flex; flex-direction: column; gap: var(--space-3); }
+.hp-books-earlier, .hp-books-waiting { margin: 0; }
+.hp-books-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+
+@media (max-width: 767px) {
+  .hp-books-month { grid-template-columns: minmax(0, 1fr); }
+}

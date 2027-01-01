@@ -6,6 +6,7 @@ import { DateInput } from '../../../components/ui/DateInput';
 import { Select } from '../../../components/ui/Input';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
 import { getLocale, useLanguage } from '../../../lib/i18n/core';
+import { useTp } from '../../../lib/i18n/plural';
 import { ApiError, apiErrorReason, type StatementConfirmResult, type StatementRead } from '../../api/client';
 import { trackPortal, trackStatementEvent } from '../../analytics/portalAnalytics';
 import { StatementAccountLine } from './StatementAccountLine';
@@ -600,6 +601,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
                       {t('hosted.statements.moveTo', { name: nameOf(suggested) })}
                     </Button>
                   )}
+                  {row.suggestedProfile && editable && <ProfileWhy why={row.suggestedProfile} name={nameOf(row.suggestedProfile.id)} />}
                 </div>
               );
             },
@@ -713,6 +715,24 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
         )}
       </footer>
     </div>
+  );
+}
+
+/** MUT-2768: why a row's profile was suggested. */
+function ProfileWhy({ why, name }: { why: NonNullable<ReviewRow['suggestedProfile']>; name: string }) {
+  const { t } = useLanguage();
+  const tp = useTp();
+  const text = {
+    alreadyIn: t('hosted.statements.profileWhy.alreadyIn', { profile: name }),
+    sameNumber: t('hosted.statements.profileWhy.sameNumber', { no: why.number ?? '' }),
+    monthly: t('hosted.statements.profileWhy.monthly'),
+    card: t('hosted.statements.profileWhy.card'),
+    last: tp('hosted.statements.profileWhy.last', why.count ?? 1),
+  }[why.reason];
+  return (
+    <span className="hp-stmt-sub" data-testid="statement-profile-why">
+      <bdi>{text}</bdi>
+    </span>
   );
 }
 

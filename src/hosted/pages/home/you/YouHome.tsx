@@ -19,6 +19,7 @@ import { Reveal } from '../business/FiguresReveal';
 import { CalmLine, HomeNotices } from '../HomeTodo';
 import { WaitingRow, WaitingStates } from '../../waiting/WaitingParts';
 import { homeRows, monthSlots } from './youHomeRules';
+import { YourAccountant } from '../YourAccountant';
 
 /**
  * MUT-2455 (epic MUT-2445, ADR-775; Home A "The goal", Basel 2026-12-24): You's Home. The main goal's picture with this
@@ -35,6 +36,7 @@ export function YouHome({ profile, heading }: { profile: HostedProfile; heading?
         </div>
         <div className="hp-home-you-col">
           <WaitingArea profile={profile} />
+          <YourAccountant profile={profile} />
           <MonthArea profile={profile} />
         </div>
       </div>

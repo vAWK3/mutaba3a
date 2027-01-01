@@ -279,7 +279,8 @@ export function applyAi(
     const suggestion = { ...result.suggestion };
     let matches = result.matches;
     const vendor = sameProfile && pick.vendorId ? vendorById.get(pick.vendorId) : undefined;
-    const name = vendor?.name ?? pick.vendor;
+    // MUT-2768: a name the rules are certain of stays.
+    const name = suggestion.vendor ? null : (vendor?.name ?? pick.vendor);
     if (name) {
       suggestion.vendor = name;
       marks.add('vendor');

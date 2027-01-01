@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.683.0-mut2813
+  version: 1.687.0-mut2768
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -15228,7 +15228,7 @@ components:
                 items:
                   type: string
               - nullable: true
-          description: Ids and field values the action needs.
+          description: Ids and field values the action needs. Since 1.685.0-mut2764, R2 and R6 may add `sameNumber` and `sameNumberKind` (the number the two documents carry) and `relation` `invoice_receipt` (an invoice and the receipt that pays it).
         receiptIds:
           type: array
           items:
@@ -20543,6 +20543,58 @@ components:
             - source
             - confidence
           description: "MUT-1799: on a credit note, the number of the invoice it corrects, as printed. Used only to suggest a match."
+        orderNumber:
+          type: object
+          properties:
+            value:
+              type: string
+              minLength: 1
+              maxLength: 40
+            source:
+              type: string
+              enum:
+                - qr
+                - pdf-text
+                - ocr
+                - vendor
+                - ai
+                - fingerprint
+                - rules
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+          required:
+            - value
+            - source
+            - confidence
+          description: "MUT-2764: the order's number as printed, apart from the document's own. Since 1.685.0-mut2764."
+        paymentNumber:
+          type: object
+          properties:
+            value:
+              type: string
+              minLength: 1
+              maxLength: 40
+            source:
+              type: string
+              enum:
+                - qr
+                - pdf-text
+                - ocr
+                - vendor
+                - ai
+                - fingerprint
+                - rules
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+          required:
+            - value
+            - source
+            - confidence
+          description: "MUT-2764: the payment's confirmation, reference or transaction number as printed. Since 1.685.0-mut2764."
         documentKind:
           type: object
           properties:
@@ -38220,11 +38272,13 @@ components:
           nullable: true
           format: uuid
           description: "MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358. On an agent’s review (MUT-1391): the profile suggested when the line was sent, whichever it is."
+        suggestedProfile:
+          $ref: "#/components/schemas/StatementSuggestedProfile"
         profileId:
           type: string
           nullable: true
           format: uuid
-          description: "MUT-1391, an agent’s review only (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Absent on an uploaded statement. Since 1.553.0-mut1391."
+          description: "MUT-1391, an agent’s review (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Since 1.553.0-mut1391. On an uploaded statement, since 1.687.0-mut2768, present only on a row with no choice that is already in another profile: Confirm links it there."
       required:
         - page
         - date
@@ -38361,6 +38415,17 @@ components:
         vendor:
           type: string
           nullable: true
+        sameNumber:
+          type: object
+          properties:
+            kind:
+              type: string
+            value:
+              type: string
+          required:
+            - kind
+            - value
+          description: "Since 1.685.0-mut2764: the number the line’s receipt and the entry both carry, with its kind (INVOICE, RECEIPT, CREDIT_NOTE, ORDER, PAYMENT, DOCUMENT)."
       required:
         - kind
         - id
@@ -38442,6 +38507,38 @@ components:
         - targetProfileId
         - updatedAt
       description: "What the person chose; it wins over the suggestion. Null: they have not."
+    StatementSuggestedProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          enum:
+            - alreadyIn
+            - sameNumber
+            - monthly
+            - card
+            - last
+          description: "alreadyIn: the purchase is already in that profile. sameNumber: the number in the bank’s text is on a document there. monthly: the same charge each month. card: this card’s charges from this vendor. last: the vendor’s last charges."
+        count:
+          type: integer
+          nullable: true
+          description: The earlier charges behind monthly, card and last.
+        number:
+          type: string
+          nullable: true
+          description: The number behind sameNumber.
+        sure:
+          type: boolean
+      required:
+        - id
+        - reason
+        - count
+        - number
+        - sure
+      description: "MUT-2768: `suggestedProfileId` with why. Since 1.687.0-mut2768."
     StatementUnreadableRow:
       type: object
       properties:
@@ -38530,11 +38627,13 @@ components:
           nullable: true
           format: uuid
           description: "MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358. On an agent’s review (MUT-1391): the profile suggested when the line was sent, whichever it is."
+        suggestedProfile:
+          $ref: "#/components/schemas/StatementSuggestedProfile"
         profileId:
           type: string
           nullable: true
           format: uuid
-          description: "MUT-1391, an agent’s review only (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Absent on an uploaded statement. Since 1.553.0-mut1391."
+          description: "MUT-1391, an agent’s review (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Since 1.553.0-mut1391. On an uploaded statement, since 1.687.0-mut2768, present only on a row with no choice that is already in another profile: Confirm links it there."
       required:
         - page
         - date
@@ -47175,6 +47274,85 @@ components:
           type: boolean
       required:
         - enabled
+    OperatorPaperCopies:
+      type: object
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+        onSince:
+          type: string
+          nullable: true
+          format: date-time
+          description: Null = off
+      required:
+        - organizationId
+        - onSince
+    OperatorPaperCopiesRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+        - enabled
+    OperatorPaperCopiesOverview:
+      type: object
+      properties:
+        businesses:
+          type: array
+          items:
+            type: object
+            properties:
+              organizationId:
+                type: string
+                format: uuid
+              on:
+                type: boolean
+              wanted:
+                type: integer
+                description: arrived + waiting + failed
+              arrived:
+                type: integer
+              waiting:
+                type: integer
+                description: Not sent or not checked yet; goes by itself
+              failed:
+                type: integer
+                description: Infected, or refused by Makhzan
+              erasing:
+                type: integer
+                description: Deleted here, not yet confirmed there
+              codes:
+                type: object
+                additionalProperties:
+                  type: integer
+                description: How many wait or failed for each reason, by code
+            required:
+              - organizationId
+              - on
+              - wanted
+              - arrived
+              - waiting
+              - failed
+              - erasing
+              - codes
+        erasures:
+          type: object
+          properties:
+            waiting:
+              type: integer
+            codes:
+              type: object
+              additionalProperties:
+                type: integer
+              description: How many wait or failed for each reason, by code
+          required:
+            - waiting
+            - codes
+          description: Deleted businesses’ files and requests not yet confirmed erased
+      required:
+        - businesses
+        - erasures
     OperatorConnectPartnerResponse:
       type: object
       properties:
@@ -53836,6 +54014,22 @@ components:
         - files
         - retried
         - failed
+    MakhzanPapersRun:
+      type: object
+      properties:
+        arrived:
+          type: integer
+        waiting:
+          type: integer
+        failed:
+          type: integer
+        erased:
+          type: integer
+      required:
+        - arrived
+        - waiting
+        - failed
+        - erased
     SmsDlrResponse:
       type: object
       properties:
@@ -76768,7 +76962,7 @@ paths:
       tags:
         - Payments
       summary: Set, change or remove the tax withheld at source on a payment recorded in MTB3A
-      description: "For a person correcting a payment they may reverse: on a profile they own, one recorded here that pays only entries recorded here; on a firm whose money MTB3A owns, by role. In one transaction the original is REVERSED and the same payment is recorded again (replacesPaymentId, a new number) with the whole `amount` and its withheld part. It pays the same entries: more money tops them up to what they owe, less leaves the last one short. Everything else stays, its bank statement row included. 409 HAS_DOCUMENT when an issued receipt or invoice-receipt stands on it, or an invoice was issued for what it paid; 422 PAYMENT_NOT_CORRECTABLE for one by cheque, marked not for invoice, or with no client; 422 NOTHING_TO_CORRECT when nothing changes. Malafat corrects its own through POST /v1/payments/{paymentId}/correct. Since 1.669.0-mut2763."
+      description: "For a person correcting a payment they may reverse: on a profile they own, one recorded here that pays only entries recorded here; on a firm whose money MTB3A owns, by role. In one transaction the original is REVERSED and the same payment is recorded again (replacesPaymentId, a new number) with the whole `amount` and its withheld part. It pays the same entries: more money tops them up to what they owe, less leaves the last one short. Everything else stays, its bank statement row included. 409 HAS_DOCUMENT when an issued receipt or invoice-receipt stands on it, or an invoice took an entry it paid; 422 PAYMENT_NOT_CORRECTABLE for one by cheque, marked not for invoice, or with no client; 422 NOTHING_TO_CORRECT when nothing changes. Malafat corrects its own through POST /v1/payments/{paymentId}/correct. Since 1.669.0-mut2763."
       security:
         - session: []
         - deviceSession: []
@@ -110453,6 +110647,85 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/organizations/{organizationId}/paper-copies:
+    post:
+      tags:
+        - Operator
+      summary: Copy a business’s papers to Makhzan, or stop (MUT-2496, ADR-822)
+      description: The switch `makhzan_paper_copies`, off for every business. On, each paper changed from now on is copied; what is there already is not queued. Off, nothing more is sent and nothing here changes; what is deleted here is still erased there. Audited. Additive since 1.684.0-mut2496.
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: organizationId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorPaperCopiesRequest"
+      responses:
+        "200":
+          description: The switch as it now stands
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorPaperCopies"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator (or, on a decision, no review for this user)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/paper-copies:
+    get:
+      tags:
+        - Operator
+      summary: How many copies of business papers are behind in Makhzan (MUT-2496, ADR-822)
+      description: "Ids, counts and error codes only: never a paper’s kind, name or content. Every business that is on or has a copy. Additive since 1.684.0-mut2496."
+      security:
+        - session: []
+      responses:
+        "200":
+          description: By business, and what deleted businesses still have there
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorPaperCopiesOverview"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator (or, on a decision, no review for this user)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/operator/organizations/{organizationId}/integrations/{provider}:
     put:
       tags:
@@ -116581,6 +116854,33 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: Makhzan is not configured on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/makhzan/papers:
+    post:
+      tags:
+        - Business papers
+      summary: Copy changed business papers to Makhzan, and erase there what was deleted here (Cloud Scheduler, every 5 minutes)
+      description: MUT-2496 (ADR-822). Only papers that passed the malware scan, of businesses the operator switched on; erasing goes on whatever the switch says. What fails is tried again with longer gaps and never given up. Counts only. Additive since 1.684.0-mut2496.
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: What the run did
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MakhzanPapersRun"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Makhzan or the file storage is not configured on this server
           content:
             application/json:
               schema:

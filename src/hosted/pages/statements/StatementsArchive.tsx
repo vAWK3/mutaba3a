@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Badge } from '../../../components/ui/Badge';
@@ -40,7 +41,7 @@ function useSeen<T extends Element>(): [React.RefObject<T | null>, boolean] {
   return [ref, seen];
 }
 
-function useAccountTitle() {
+export function useAccountTitle() {
   const { t } = useLanguage();
   return (item: StatementListItem) =>
     item.kind === 'card' && item.accountTail

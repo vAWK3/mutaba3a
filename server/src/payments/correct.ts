@@ -8,7 +8,7 @@ import { eligibleFor, releaseAllocations, resultingBalances, suggestAllocations,
 import { allocationFailure } from './allocation-error.js';
 import { paymentCorrectTokenParts } from './preview-token.js';
 import { carriedReceiptNumber } from './receipt-number.js';
-import { assertNoInvoicedEntry, assertNoMoneyDocument } from './document-guard.js';
+import { assertNoInvoicedEntry, assertNoMoneyDocument, assertPaysNoInvoicedEntry } from './document-guard.js';
 import { withholdingFromBody, withholdingInvalid, type Withholding, type WithholdingBody } from '../issuing/withholding.js';
 
 /**
@@ -72,10 +72,7 @@ export async function assertCorrectable(store: LedgerStore, organizationId: stri
   if (payment.status !== 'POSTED') throw await paymentNotPosted(store, organizationId, payment);
   // MUT-709: a correction reverses the original, so never one an issued receipt or invoice-receipt stands on.
   await assertNoMoneyDocument(store, organizationId, payment.id);
-  if (payment.origin === 'CAPTURE') {
-    const paid = await store.payments.listAllocations(organizationId, payment.id);
-    assertNoInvoicedEntry(await store.receivables.getByIds(organizationId, [...new Set(paid.map((a) => a.receivableId))]));
-  }
+  await assertPaysNoInvoicedEntry(store, organizationId, payment.id);
 }
 
 /** 409 PAYMENT_NOT_POSTED, with where the money went, so a caller that lost the response can recover under any key (R3). */
@@ -176,15 +173,17 @@ export function sameEntries(amountMinor: bigint, originalMinor: bigint, released
   return [...placed].map(([receivableId, amount]) => ({ receivableId, amountMinor: amount }));
 }
 
-/** Allocation ever only concerns a receivable with a project (the allocation preview's rule). */
-function allocatable(records: readonly ReceivableRecord[]): Allocatable[] {
-  return records.filter((r): r is Allocatable => r.projectId !== null);
+/** Allocation ever only concerns a receivable with a project; one an issued invoice took is paid by its receipt. */
+export function allocatable(records: readonly ReceivableRecord[]): Allocatable[] {
+  return records.filter((r): r is Allocatable => r.projectId !== null && r.origin !== 'ISSUED_DOCUMENT');
 }
 
 /** The named receivables not already in `have`, read by id (as they are now). */
-async function loadMissing(store: LedgerStore, organizationId: string, have: readonly ReceivableRecord[], ids: readonly string[]): Promise<Allocatable[]> {
+export async function loadMissing(store: LedgerStore, organizationId: string, have: readonly ReceivableRecord[], ids: readonly string[]): Promise<Allocatable[]> {
   const missing = [...new Set(ids)].filter((id) => !have.some((r) => r.id === id));
-  return missing.length > 0 ? allocatable(await store.receivables.getByIds(organizationId, missing)) : [];
+  const found = missing.length > 0 ? await store.receivables.getByIds(organizationId, missing) : [];
+  assertNoInvoicedEntry(found);
+  return allocatable(found);
 }
 
 function sorted(allocations: readonly AllocationRequest[]): Array<[string, bigint]> {

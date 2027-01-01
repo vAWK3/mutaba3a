@@ -30,6 +30,8 @@ export interface ReviewRow {
   choice: Decided['choice'];
   /** MUT-1358: another of the person's profiles where this vendor was filed (their own history), or null. */
   suggestedProfileId: string | null;
+  /** MUT-2768: why that profile. */
+  suggestedProfile?: Decided['suggestedProfile'];
   /** MUT-1391: on what Claude sent, the profile the row goes to now; null: the person chooses one. Absent on an uploaded statement. */
   profileId?: string | null;
   /** MUT-2558: on a confirmed statement, the payment a money-in row is. */
@@ -53,6 +55,7 @@ export function rowsOf(read: StatementRead): ReviewRow[] {
     matches: t.matches,
     choice: t.choice,
     suggestedProfileId: t.suggestedProfileId ?? null,
+    ...(t.suggestedProfile ? { suggestedProfile: t.suggestedProfile } : {}),
     ...(t.profileId !== undefined ? { profileId: t.profileId } : {}),
     ...(t.payment ? { payment: t.payment } : {}),
   }));
@@ -70,6 +73,7 @@ export function rowsOf(read: StatementRead): ReviewRow[] {
     matches: u.matches,
     choice: u.choice,
     suggestedProfileId: u.suggestedProfileId ?? null,
+    ...(u.suggestedProfile ? { suggestedProfile: u.suggestedProfile } : {}),
     ...(u.payment ? { payment: u.payment } : {}),
   }));
   return [...unsigned, ...signed];

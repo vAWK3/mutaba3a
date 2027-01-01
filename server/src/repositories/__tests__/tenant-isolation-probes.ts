@@ -106,6 +106,7 @@ read('payments.allocationsByRequestKey', ({ s, org }) => s.payments.allocationsB
 write('payments.reverse', ({ s, org, w }) => s.payments.reverse(org, w.allocated.id, 'x', at(20)));
 write('payments.correct', ({ s, org, make, w }) => s.payments.correct(org, w.allocated.id, { expectedVersion: w.allocated.version, reason: 'x', reasonCode: 'WRONG_AMOUNT', replacement: make.payment({ amountMinor: 900n, origin: 'INTEGRATION' }) }, at(20)));
 read('payments.findByClientRequestKey', ({ s, org }) => s.payments.findByClientRequestKey(org, 'shared-key'));
+read('payments.findStandingReplacement', ({ s, org, w }) => s.payments.findStandingReplacement(org, w.replaced.id));
 read('payments.findReplacedBy', ({ s, org, w }) => s.payments.findReplacedBy(org, w.replaced.id));
 // MUT-2619: takes the profiles the bell's reader may see; another profile's id finds nothing of A's.
 read('payments.recentReceivedFromOthers', ({ s, org, user }) => s.payments.recentReceivedFromOthers([org], user, new Date(0), 100));
@@ -203,6 +204,8 @@ read('expenseReceipts.listByExpense', ({ s, org, w }) => s.expenseReceipts.listB
 write('expenseReceipts.complete', ({ s, org, w }) => s.expenseReceipts.complete(org, w.pendingReceipt.id, at(20)));
 write('expenseReceipts.softDelete', ({ s, org, w }) => s.expenseReceipts.softDelete(org, w.looseReceipt.id, at(20)));
 read('expenseReceipts.profilesHoldingHashes', ({ s, org }) => s.expenseReceipts.profilesHoldingHashes([org], ['a'.repeat(64)]));
+read('expenseReceipts.papersOnExpenses', ({ s, org, w }) => s.expenseReceipts.papersOnExpenses([org], [w.expense.id]));
+read('expenseReceipts.papersCarrying', ({ s, org }) => s.expenseReceipts.papersCarrying([org], ['47820']));
 read('expenseReceipts.countReadyByExpenseIds', ({ s, org, w }) => s.expenseReceipts.countReadyByExpenseIds([org], [w.expense.id]));
 read('expenseReceipts.listReadyByExpenseIds', ({ s, org, w }) => s.expenseReceipts.listReadyByExpenseIds(org, [w.expense.id]));
 read('expenseReceipts.firstReadyByExpenseIds', ({ s, org, w }) => s.expenseReceipts.firstReadyByExpenseIds(org, [w.expense.id]));

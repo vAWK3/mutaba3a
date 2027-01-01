@@ -363,6 +363,8 @@ model Organization {
   businessPaperTypes BusinessPaperType[]
   /// MUT-2398: documents its accountants' offices asked it for through Makhzan.
   documentRequests           DocumentRequest[]
+  /// MUT-2496: on = its papers are copied to Makhzan.
+  makhzanPaperSwitch         MakhzanPaperSwitch?
   /// MUT-2689: an office's saved document lists and batches, and the batches a client is in.
   documentRequestLists        DocumentRequestList[]
   documentRequestBatches      DocumentRequestBatch[]       @relation("BatchOffice")
@@ -879,6 +881,9 @@ model User {
   reviewerProfile              ReviewerProfile?
   supportMessageFiles          SupportMessageFile[]      @relation("SupportMessageFileUploader")
   supportThreadReads           SupportThreadRead[]
+
+  /// MUT-2768 (ADR-825): their names for vendors.
+  personVendorAliases PersonVendorAlias[]
 
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
   @@index([provisionedByUserId, provisionedAt])
@@ -3833,6 +3838,52 @@ model MakhzanEvent {
   @@map("makhzan_events")
 }
 
+/// MUT-2496 (ADR-822): the operator's switch `makhzan_paper_copies`: a row = the business's papers are copied to Makhzan.
+model MakhzanPaperSwitch {
+  organizationId String       @id @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  onSince        DateTime
+
+  @@map("makhzan_paper_switches")
+}
+
+/// MUT-2496: what is owed to Makhzan of one business paper, written with every change of it. Never a name, file name or
+/// kind. No foreign key: it stays, marked `erase`, after its paper is deleted.
+model MakhzanPaperCopy {
+  paperId         String    @id @db.Uuid
+  organizationId  String    @db.Uuid
+  /// Up by one with every change.
+  revision        Int
+  /// The last one Makhzan has, checked clean there.
+  arrivedRevision Int?
+  /// Of the bytes Makhzan took.
+  sha256          String?   @db.VarChar(64)
+  erase           Boolean   @default(false)
+  tries           Int       @default(0)
+  /// Null: nothing is due (arrived, or an infected file).
+  nextTryAt       DateTime?
+  errorCode       String?   @db.VarChar(40)
+
+  @@index([nextTryAt])
+  @@index([organizationId])
+  @@map("makhzan_paper_copies")
+}
+
+/// MUT-2496: what a deleted business still had at Makhzan: all of it (`id` is the business), or one request it asked
+/// (`id` is Makhzan's id of it). Stays until Makhzan confirms.
+model MakhzanErasure {
+  id               String   @id @db.Uuid
+  organizationId   String   @db.Uuid
+  makhzanRequestId String?  @db.Uuid
+  queuedAt         DateTime
+  tries            Int      @default(0)
+  nextTryAt        DateTime
+  errorCode        String?  @db.VarChar(40)
+
+  @@index([nextTryAt])
+  @@map("makhzan_erasures")
+}
+
 /// MUT-2012: a share link to one version of a paper (`/bp#token`), expiring (1, 7 or 30 days) and revocable.
 model BusinessPaperLink {
   id              String       @id @default(uuid()) @db.Uuid
@@ -5870,6 +5921,21 @@ model BankStatementChoice {
 
   @@id([readId, rowKey])
   @@map("bank_statement_choices")
+}
+
+/// MUT-2768 (ADR-825): a name one person gave the vendor behind a bank's text. Theirs alone: no organization, never a
+/// co-owner's. Removed with the account.
+model PersonVendorAlias {
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The key the bank's text reads as (vendors/bank-text.ts).
+  aliasKey   String   @db.VarChar(200)
+  vendorKey  String   @db.VarChar(200)
+  vendorName String   @db.VarChar(200)
+  updatedAt  DateTime
+
+  @@id([userId, aliasKey])
+  @@map("person_vendor_aliases")
 }
 
 /// MUT-792 (epic MUT-790; written by MUT-1135's Confirm): a row this profile already took from a statement, by the

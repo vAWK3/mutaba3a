@@ -22600,7 +22600,7 @@ export interface paths {
         get?: never;
         /**
          * Set, change or remove the tax withheld at source on a payment recorded in MTB3A
-         * @description For a person correcting a payment they may reverse: on a profile they own, one recorded here that pays only entries recorded here; on a firm whose money MTB3A owns, by role. In one transaction the original is REVERSED and the same payment is recorded again (replacesPaymentId, a new number) with the whole `amount` and its withheld part. It pays the same entries: more money tops them up to what they owe, less leaves the last one short. Everything else stays, its bank statement row included. 409 HAS_DOCUMENT when an issued receipt or invoice-receipt stands on it, or an invoice was issued for what it paid; 422 PAYMENT_NOT_CORRECTABLE for one by cheque, marked not for invoice, or with no client; 422 NOTHING_TO_CORRECT when nothing changes. Malafat corrects its own through POST /v1/payments/{paymentId}/correct. Since 1.669.0-mut2763.
+         * @description For a person correcting a payment they may reverse: on a profile they own, one recorded here that pays only entries recorded here; on a firm whose money MTB3A owns, by role. In one transaction the original is REVERSED and the same payment is recorded again (replacesPaymentId, a new number) with the whole `amount` and its withheld part. It pays the same entries: more money tops them up to what they owe, less leaves the last one short. Everything else stays, its bank statement row included. 409 HAS_DOCUMENT when an issued receipt or invoice-receipt stands on it, or an invoice took an entry it paid; 422 PAYMENT_NOT_CORRECTABLE for one by cheque, marked not for invoice, or with no client; 422 NOTHING_TO_CORRECT when nothing changes. Malafat corrects its own through POST /v1/payments/{paymentId}/correct. Since 1.669.0-mut2763.
          */
         put: {
             parameters: {
@@ -70248,6 +70248,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/organizations/{organizationId}/paper-copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a business’s papers to Makhzan, or stop (MUT-2496, ADR-822)
+         * @description The switch `makhzan_paper_copies`, off for every business. On, each paper changed from now on is copied; what is there already is not queued. Off, nothing more is sent and nothing here changes; what is deleted here is still erased there. Audited. Additive since 1.684.0-mut2496.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OperatorPaperCopiesRequest"];
+                };
+            };
+            responses: {
+                /** @description The switch as it now stands */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorPaperCopies"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator (or, on a decision, no review for this user) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/paper-copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many copies of business papers are behind in Makhzan (MUT-2496, ADR-822)
+         * @description Ids, counts and error codes only: never a paper’s kind, name or content. Every business that is on or has a copy. Additive since 1.684.0-mut2496.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description By business, and what deleted businesses still have there */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorPaperCopiesOverview"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator (or, on a decision, no review for this user) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/organizations/{organizationId}/integrations/{provider}": {
         parameters: {
             query?: never;
@@ -80496,6 +80634,63 @@ export interface paths {
                     };
                 };
                 /** @description Makhzan is not configured on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/makhzan/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy changed business papers to Makhzan, and erase there what was deleted here (Cloud Scheduler, every 5 minutes)
+         * @description MUT-2496 (ADR-822). Only papers that passed the malware scan, of businesses the operator switched on; erasing goes on whatever the switch says. What fails is tried again with longer gaps and never given up. Counts only. Additive since 1.684.0-mut2496.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What the run did */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MakhzanPapersRun"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Makhzan or the file storage is not configured on this server */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -103599,7 +103794,7 @@ export interface components {
              */
             confidence: "EXACT" | "SUGGESTED";
             action: components["schemas"]["BooksCheckAction"];
-            /** @description Ids and field values the action needs. */
+            /** @description Ids and field values the action needs. Since 1.685.0-mut2764, R2 and R6 may add `sameNumber` and `sameNumberKind` (the number the two documents carry) and `relation` `invoice_receipt` (an invoice and the receipt that pays it). */
             actionArgs: {
                 [key: string]: string | number | string[] | unknown;
             };
@@ -105631,6 +105826,20 @@ export interface components {
             };
             /** @description MUT-1799: on a credit note, the number of the invoice it corrects, as printed. Used only to suggest a match. */
             referencedNumber?: {
+                value: string;
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
+                confidence: number;
+            };
+            /** @description MUT-2764: the order's number as printed, apart from the document's own. Since 1.685.0-mut2764. */
+            orderNumber?: {
+                value: string;
+                /** @enum {string} */
+                source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
+                confidence: number;
+            };
+            /** @description MUT-2764: the payment's confirmation, reference or transaction number as printed. Since 1.685.0-mut2764. */
+            paymentNumber?: {
                 value: string;
                 /** @enum {string} */
                 source: "qr" | "pdf-text" | "ocr" | "vendor" | "ai" | "fingerprint" | "rules";
@@ -112842,9 +113051,10 @@ export interface components {
              * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358. On an agent’s review (MUT-1391): the profile suggested when the line was sent, whichever it is.
              */
             suggestedProfileId: string | null;
+            suggestedProfile?: components["schemas"]["StatementSuggestedProfile"];
             /**
              * Format: uuid
-             * @description MUT-1391, an agent’s review only (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Absent on an uploaded statement. Since 1.553.0-mut1391.
+             * @description MUT-1391, an agent’s review (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Since 1.553.0-mut1391. On an uploaded statement, since 1.687.0-mut2768, present only on a row with no choice that is already in another profile: Confirm links it there.
              */
             profileId?: string | null;
         };
@@ -112904,6 +113114,11 @@ export interface components {
             /** Format: date */
             occurredOn: string;
             vendor: string | null;
+            /** @description Since 1.685.0-mut2764: the number the line’s receipt and the entry both carry, with its kind (INVOICE, RECEIPT, CREDIT_NOTE, ORDER, PAYMENT, DOCUMENT). */
+            sameNumber?: {
+                kind: string;
+                value: string;
+            };
         };
         /** @description What the person chose; it wins over the suggestion. Null: they have not. */
         StatementChoice: {
@@ -112938,6 +113153,21 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         } | null;
+        /** @description MUT-2768: `suggestedProfileId` with why. Since 1.687.0-mut2768. */
+        StatementSuggestedProfile: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description alreadyIn: the purchase is already in that profile. sameNumber: the number in the bank’s text is on a document there. monthly: the same charge each month. card: this card’s charges from this vendor. last: the vendor’s last charges.
+             * @enum {string}
+             */
+            reason: "alreadyIn" | "sameNumber" | "monthly" | "card" | "last";
+            /** @description The earlier charges behind monthly, card and last. */
+            count: number | null;
+            /** @description The number behind sameNumber. */
+            number: string | null;
+            sure: boolean;
+        };
         StatementUnreadableRow: {
             page: number;
             /** @description The row as printed, for the person to type in. */
@@ -112979,9 +113209,10 @@ export interface components {
              * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358. On an agent’s review (MUT-1391): the profile suggested when the line was sent, whichever it is.
              */
             suggestedProfileId: string | null;
+            suggestedProfile?: components["schemas"]["StatementSuggestedProfile"];
             /**
              * Format: uuid
-             * @description MUT-1391, an agent’s review only (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Absent on an uploaded statement. Since 1.553.0-mut1391.
+             * @description MUT-1391, an agent’s review (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Since 1.553.0-mut1391. On an uploaded statement, since 1.687.0-mut2768, present only on a row with no choice that is already in another profile: Confirm links it there.
              */
             profileId?: string | null;
         };
@@ -116421,6 +116652,46 @@ export interface components {
         OperatorMoneyOwnerRequest: {
             enabled: boolean;
         };
+        OperatorPaperCopies: {
+            /** Format: uuid */
+            organizationId: string;
+            /**
+             * Format: date-time
+             * @description Null = off
+             */
+            onSince: string | null;
+        };
+        OperatorPaperCopiesRequest: {
+            enabled: boolean;
+        };
+        OperatorPaperCopiesOverview: {
+            businesses: {
+                /** Format: uuid */
+                organizationId: string;
+                on: boolean;
+                /** @description arrived + waiting + failed */
+                wanted: number;
+                arrived: number;
+                /** @description Not sent or not checked yet; goes by itself */
+                waiting: number;
+                /** @description Infected, or refused by Makhzan */
+                failed: number;
+                /** @description Deleted here, not yet confirmed there */
+                erasing: number;
+                /** @description How many wait or failed for each reason, by code */
+                codes: {
+                    [key: string]: number;
+                };
+            }[];
+            /** @description Deleted businesses’ files and requests not yet confirmed erased */
+            erasures: {
+                waiting: number;
+                /** @description How many wait or failed for each reason, by code */
+                codes: {
+                    [key: string]: number;
+                };
+            };
+        };
         OperatorConnectPartnerResponse: {
             integration: components["schemas"]["Integration"];
             /** @description False when this tenant was already connected (idempotent). */
@@ -118920,6 +119191,12 @@ export interface components {
             files: number;
             retried: number;
             failed: number;
+        };
+        MakhzanPapersRun: {
+            arrived: number;
+            waiting: number;
+            failed: number;
+            erased: number;
         };
         SmsDlrResponse: {
             /** @enum {boolean} */

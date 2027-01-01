@@ -32,6 +32,23 @@ describe('the same payment twice (MUT-2560)', () => {
     expect(await check(w)).toEqual([]);
   });
 
+  it('the one that paid an entry an invoice was issued for stays, and keeps paying it', async () => {
+    const w = await world();
+    const { mine, theirs } = await twice(w);
+    const [before] = await check(w);
+    const [paid] = await w.h.store.payments.listAllocations(w.firm.organizationId, theirs.id);
+    (w.h.store as unknown as { recs: Map<string, { origin: string }> }).recs.get(paid!.receivableId)!.origin = 'ISSUED_DOCUMENT';
+    // Found before the invoice was issued: which one stays has changed, so nothing is joined.
+    expect((await act(w, before!, 'apply')).status).toBe(409);
+    expect(await payment(w, theirs.id)).toMatchObject({ status: 'POSTED', unallocated: '0.00' });
+
+    const [found] = await check(w);
+    expect(found).toMatchObject({ actionArgs: { keepPaymentId: theirs.id, dropPaymentId: mine.id, blocked: null } });
+    await w.must(await act(w, found!, 'apply'), 200);
+    expect(await payment(w, theirs.id)).toMatchObject({ status: 'POSTED', unallocated: '0.00' });
+    expect(await payment(w, mine.id)).toMatchObject({ status: 'REVERSED' });
+  });
+
   it('is taken back while nothing changed', async () => {
     const w = await world('Bookkeeper');
     const { mine, theirs } = await twice(w);

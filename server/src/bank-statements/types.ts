@@ -1,3 +1,4 @@
+import type { SuggestedProfile } from '../expenses/profile-suggestion.js';
 import type { Currency } from '../money.js';
 import type { OcrLine } from '../receipts/extract/types.js';
 
@@ -41,6 +42,8 @@ export interface StatementTransaction {
   rowKey: string;
   /** MUT-1391 (an agent's lines only): the profile suggested for the row when it was sent; null: the person chooses. */
   suggestedProfileId?: string | null;
+  /** MUT-2768, an agent's review: why that profile was suggested. */
+  suggestedProfile?: SuggestedProfile;
   /** MUT-1391: the To-review receipt the agent uploaded for this line. */
   receiptId?: string | null;
   /** MUT-1391: what the agent wrote beside the vendor; Confirm keeps it as the entry's note. */

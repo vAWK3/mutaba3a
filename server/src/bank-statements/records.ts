@@ -70,12 +70,25 @@ export async function statementRows(
     for (const e of await store.bankStatementReads.rowEntries(profileId, hashes)) entries.set(`${profileId}:${e.rowKeySha256}`, e);
   }
 
+  // MUT-2768: a row with no choice that was found already in another profile is recorded there.
+  const unplaced = rows.filter((r) => !choices.get(r.rowKey)?.targetProfileId && !entries.has(`${uploadProfileId}:${rowKeyHash(r.rowKey)}`));
+  const foundIn = new Map<string, string>();
+  if (unplaced.length > 0) {
+    for (const profileId of readableProfileIds) {
+      if (profileId === uploadProfileId) continue;
+      for (const e of await store.bankStatementReads.rowEntries(profileId, unplaced.map((r) => rowKeyHash(r.rowKey)))) {
+        entries.set(`${profileId}:${e.rowKeySha256}`, e);
+        foundIn.set(e.rowKeySha256, profileId);
+      }
+    }
+  }
+
   const out: StatementRowOutcome[] = [];
   for (let at = 0; at < rows.length; at += LOOKUP_BATCH) {
     out.push(
       ...(await Promise.all(
         rows.slice(at, at + LOOKUP_BATCH).map(async (row): Promise<StatementRowOutcome> => {
-          const profileId = profileOf(row.rowKey);
+          const profileId = foundIn.get(rowKeyHash(row.rowKey)) ?? profileOf(row.rowKey);
           const entry = entries.get(`${profileId}:${rowKeyHash(row.rowKey)}`);
           // MUT-2558: money in that was linked is a recorded payment, money out an expense.
           const kind = entry?.entryKind === 'income' || (entry?.entryKind === 'link' && row.amountMinor > 0n) ? 'income' : 'expense';

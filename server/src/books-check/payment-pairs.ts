@@ -1,14 +1,16 @@
 import { addDays, type IsoDate } from '../dates.js';
 import { moneyInMtb3a } from '../malafat/two-way.js';
 import { isLookalike, LOOKALIKE_DAYS, recordedBetween, recordedIn, type Recorded } from '../payments/lookalike.js';
+import { entriesPaidBy } from '../payments/document-guard.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { dataFingerprint } from './fingerprint.js';
 import { pairKey, paymentParts } from './rules/r27-same-payment.js';
 import type { JoinBlock, SnapPairSide, SnapPaymentPair } from './types.js';
 
 /** MUT-2560 (R27): where the pairs of payments are read. */
-export type PaymentPairStore = Pick<LedgerStore, 'payments' | 'cheques' | 'customers' | 'projects' | 'issuing'>;
+export type PaymentPairStore = Pick<LedgerStore, 'payments' | 'receivables' | 'cheques' | 'customers' | 'projects' | 'issuing'>;
 
+/** `documented`: a receipt was issued for it, or it paid an entry an invoice was issued for, which keeps the payment it has. */
 type Side = Recorded & { documented: boolean };
 
 /**
@@ -43,7 +45,9 @@ export async function loadPaymentPairs(store: PaymentPairStore | null, organizat
 }
 
 export async function sideOf(store: PaymentPairStore, recorded: Recorded): Promise<Side> {
-  return { ...recorded, documented: (await store.issuing.moneyDocumentOn(recorded.payment.organizationId, recorded.payment.id)) !== null };
+  const { organizationId, id } = recorded.payment;
+  const documented = (await store.issuing.moneyDocumentOn(organizationId, id)) !== null || (await entriesPaidBy(store, organizationId, id)).some((r) => r.origin === 'ISSUED_DOCUMENT');
+  return { ...recorded, documented };
 }
 
 const isIgnored = (dismissals: ReadonlyMap<string, string>, a: Recorded['payment'], b: Recorded['payment']) =>

@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { createMakhzanClient } from '../../makhzan/client.js';
+import { createPaperCopies } from '../../makhzan/paper-copies.js';
 
 /**
  * MUT-2398: a stand-in for Makhzan's API behind the real client, by its contract (server/openapi.yaml 0.11.0): the key,
@@ -53,20 +54,84 @@ export class FakeMakhzan {
 
   readonly client = createMakhzanClient({ baseUrl: MAKHZAN_URL, serviceKey: MAKHZAN_KEY, timeoutMs: 50, fileTimeoutMs: 50, fetch: (input, init) => this.fetch(String(input), init) });
 
+  // MUT-2496: kept files (contract 1.2). By business and id; what was erased is remembered, also when it was never here.
+  readonly kept = new Map<string, Map<string, Loose>>();
+  readonly erased = new Set<string>();
+  /** What the scan says of the bytes that come in. */
+  scan: 'clean' | 'checking' | 'infected' = 'clean';
+  /** The next kept-files calls are refused this way, in order. */
+  readonly refuseFiles: Array<[status: number, code: string, extra?: Loose, headers?: Record<string, string>]> = [];
+  /** Answers with another file's sha256. */
+  wrongSha = false;
+  readonly papers = createPaperCopies({ baseUrl: MAKHZAN_URL, serviceKey: MAKHZAN_KEY, timeoutMs: 50, fileTimeoutMs: 50, fetch: (input, init) => this.fetch(String(input), init) });
+  keptOf(orgId: string): Loose[] {
+    return [...(this.kept.get(orgId)?.values() ?? [])];
+  }
+
+  async #files(orgId: string, method: string, id: string | undefined, form: FormData | null, body: Loose, query: URLSearchParams): Promise<Response> {
+    const refused = this.refuseFiles.shift();
+    if (refused) return no(...refused);
+    const files = this.kept.get(orgId) ?? new Map<string, Loose>();
+    this.kept.set(orgId, files);
+    if (method === 'POST' && id === 'erase') {
+      if (!body.all) return no(400, 'VALIDATION_FAILED');
+      this.erased.add(orgId);
+      const erased = files.size;
+      files.clear();
+      return yes({ erased });
+    }
+    if (method === 'DELETE') {
+      this.erased.add(`${orgId}/${id}`);
+      return yes({ erased: files.delete(id!) ? 1 : 0 });
+    }
+    if (method === 'GET' && !id) {
+      const all = [...files.values()].sort((a, b) => a.fileId.localeCompare(b.fileId));
+      const from = Number(query.get('cursor') ?? 0);
+      return yes({ files: all.slice(from, from + 2), next: from + 2 < all.length ? String(from + 2) : null });
+    }
+    if (this.erased.has(orgId) || this.erased.has(`${orgId}/${id}`)) return no(409, 'ERASED');
+    const { sha256: sha, ...meta } = JSON.parse(form!.get('meta') as string);
+    const file = form!.get('file') as File | null;
+    const known = files.get(id!);
+    if (known) {
+      if (known.sha256 !== sha) return no(409, 'DIFFERENT_FILE');
+      const was = JSON.stringify([known.kind, known.name, known.state, known.issuedOn, known.expiresOn]);
+      const now = JSON.stringify([meta.kind, meta.name, meta.state, meta.issuedOn, meta.expiresOn]);
+      if (meta.revision === known.revision && was !== now) return no(409, 'REVISION_CONFLICT');
+      if (meta.revision > known.revision) files.set(id!, { fileId: id, sha256: sha, size: known.size, type: known.type, scan: known.scan, ...meta });
+      return this.#keptAnswer(files.get(id!));
+    }
+    if (!file) return no(409, 'FILE_NEEDED');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (sha256(bytes) !== sha) return no(400, 'VALIDATION_FAILED');
+    if (this.scan === 'infected') return no(422, 'FILE_INFECTED');
+    files.set(id!, { fileId: id, sha256: sha, size: bytes.byteLength, type: 'application/pdf', scan: this.scan, ...meta });
+    return this.#keptAnswer(files.get(id!));
+  }
+  #keptAnswer = (file: Loose): Response => yes(this.wrongSha ? { ...file, sha256: 'f'.repeat(64) } : file);
+
   async fetch(url: string, init: RequestInit = {}): Promise<Response> {
-    const { origin, pathname } = new URL(url);
+    const { origin, pathname, searchParams } = new URL(url);
     if (origin !== MAKHZAN_URL) throw new Error(`called ${origin}`);
     const headers = new Headers(init.headers);
     // MAKH-87: pages come as multipart, and the key goes with who sent them and what is in them.
     const form = init.body instanceof FormData ? init.body : null;
     const pages = form ? await Promise.all((form.getAll('files') as File[]).map(async (f) => new Uint8Array(await f.arrayBuffer()))) : [];
-    const body = form ? { by: JSON.parse(form.get('by') as string), pages } : init.body ? JSON.parse(init.body as string) : null;
+    const kept = pathname.split('/')[4] === 'files';
+    const body = form && kept ? { meta: JSON.parse(form.get('meta') as string), file: form.has('file') } : form ? { by: JSON.parse(form.get('by') as string), pages } : init.body ? JSON.parse(init.body as string) : null;
     this.calls.push({ method: init.method ?? 'GET', path: pathname, body, key: headers.get('idempotency-key') });
     await this.before?.(pathname);
     if (this.down === 'unreachable') throw new TypeError('fetch failed');
     if (this.down === 'slow') return new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason)));
     if (this.down) return no(this.down, 'INTERNAL');
     if (headers.get('x-service-key') !== MAKHZAN_KEY) return no(401, 'UNAUTHENTICATED');
+    if (kept) {
+      const [, , , orgId, , fileId] = pathname.split('/');
+      const res = await this.#files(orgId!, init.method ?? 'GET', fileId, form, body, searchParams);
+      if (!this.loseNextAnswer) return res;
+      this.loseNextAnswer = false;
+      throw new TypeError('socket hang up');
+    }
     const key = headers.get('idempotency-key');
     const seen = key ? this.#replies.get(key) : undefined;
     const asked = `${pathname}\n${form ? JSON.stringify([body.by.id, ...pages.map(sha256)]) : (init.body as string)}`;
@@ -108,6 +173,11 @@ export class FakeMakhzan {
     if (action === 'cancel') {
       if (!open) return no(409, 'REQUEST_CLOSED');
       return yes(this.change(id!, { status: 'CANCELLED' }));
+    }
+    if (action === 'erase') {
+      if (open) return no(409, 'REQUEST_OPEN');
+      this.requests.delete(id!);
+      return yes({ ok: true });
     }
     if (action === 'remind') {
       if (!view.recipient.email) return no(409, 'NO_EMAIL');
@@ -232,7 +302,7 @@ export class FakeMakhzan {
 }
 
 const yes = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-const no = (status: number, code: string, extra: Loose = {}) => new Response(JSON.stringify({ error: { code, ...extra } }), { status, headers: { 'content-type': 'application/json' } });
+const no = (status: number, code: string, extra: Loose = {}, headers: Record<string, string> = {}) => new Response(JSON.stringify({ error: { code, ...extra } }), { status, headers: { 'content-type': 'application/json', ...headers } });
 
 export const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 

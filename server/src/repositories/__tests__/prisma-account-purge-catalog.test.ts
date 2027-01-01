@@ -36,6 +36,8 @@ if (!url) {
     'moment_events', 'moment_switches', 'moment_switch_changes',
     // MUT-2083 (ADR-631): the bell's events are a person's own and go with them (PURGE_USER_COLUMNS, ON DELETE CASCADE); no profile key, no names.
     'notification_events',
+    // MUT-2768: a person's own names for vendors go with them (PURGE_USER_COLUMNS, ON DELETE CASCADE); no profile key.
+    'person_vendor_aliases',
     // MUT-1233: a month's product-news issue is the operator's own text for everyone; it names no one (the approver is a display label).
     'product_news_issues',
     // MUT-2052 (ADR-745): the campaign mails sent to a person go with them (PURGE_USER_COLUMNS, ON DELETE CASCADE), the clicks with their send.

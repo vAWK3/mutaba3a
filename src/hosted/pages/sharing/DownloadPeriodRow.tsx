@@ -50,13 +50,14 @@ interface Prepared {
   to: string;
 }
 
-export function DownloadPeriodRow({ profile }: { profile: HostedProfile }) {
+/** `month` (MUT-2817): the month the selects start on, from its own page. */
+export function DownloadPeriodRow({ profile, month }: { profile: HostedProfile; month?: string }) {
   const on = usePeriodDownloadsOn(profile.id);
   if (on.data !== true) return null;
-  return <DownloadPeriodBody profile={profile} />;
+  return <DownloadPeriodBody profile={profile} month={month} />;
 }
 
-function DownloadPeriodBody({ profile }: { profile: HostedProfile }) {
+function DownloadPeriodBody({ profile, month: asked }: { profile: HostedProfile; month?: string }) {
   const { t, language } = useLanguage();
   const tp = useTp();
   const vatOffer: VatDetailedPeriod | null = useOwnerVatDetailed(profile.id).data ?? null;
@@ -67,8 +68,9 @@ function DownloadPeriodBody({ profile }: { profile: HostedProfile }) {
     const stored = readStoredJob(profile.id);
     return stored && months.includes(stored.from) && months.includes(stored.to) ? stored : null;
   });
-  const [from, setFrom] = useState(resumed?.from ?? months[1] ?? months[0]);
-  const [to, setTo] = useState(resumed?.to ?? months[1] ?? months[0]);
+  const first = asked && months.includes(asked) ? asked : (months[1] ?? months[0]);
+  const [from, setFrom] = useState(resumed?.from ?? first);
+  const [to, setTo] = useState(resumed?.to ?? first);
   const [asOf, setAsOf] = useState<{ at: string; from: string; to: string } | null>(null);
   const [busy, setBusy] = useState<ProfileDownloadType | null>(null);
   const [prepared, setPrepared] = useState<Prepared | null>(null);

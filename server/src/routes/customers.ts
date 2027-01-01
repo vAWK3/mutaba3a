@@ -156,7 +156,7 @@ export function customerRoutes(store: LedgerStore, events?: ServerEvents): OpenA
         const existing = await findByReference(store, organization.id, reference);
         if (existing) return c.json(serializeCustomer(existing.customer, existing.ref), 200);
         // MUT-1899 (ADR-662 d3): on a profile whose money MTB3A owns, Malafat's client adopts the customer made here.
-        const adopt = await adoptionTarget(store, organization, 'CUSTOMER', reference.provider, { linkTo: body.linkTo, taxId });
+        const adopt = await adoptionTarget(store, organization, 'CUSTOMER', reference.provider, { externalId: reference.externalId, linkTo: body.linkTo, taxId });
         if (adopt) {
           const ref = await store.externalReferences.link({ organizationId: organization.id, entityType: 'CUSTOMER', entityId: adopt, ...reference }, now);
           await store.audit.append({ organizationId: organization.id, actorType: actor.actorType, actorId: actor.actorId, action: 'customer.linked', entityType: 'customer', entityId: adopt, metadata: { externalReference: reference }, requestId: c.get('requestId') });

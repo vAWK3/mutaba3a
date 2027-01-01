@@ -1000,7 +1000,25 @@ type Get<P extends keyof paths> = OkJson<P, 'get'>;
 /** One function per operation the portal uses (hosted-portal.md §6, §7.3). */
 export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews' | 'weeklyGuide' | 'teamNotices';
 
+const ownRequest = (requestId: string) => `/v1/document-requests/${encodeURIComponent(requestId)}`;
+const ownDocument = (requestId: string, documentId: string) => `${ownRequest(requestId)}/documents/${encodeURIComponent(documentId)}`;
+
 export const api = {
+  /** MUT-2690: what accountants asked of this business (owners; 404 while the switch is off). */
+  ownDocumentRequests: (profileId: string, signal?: AbortSignal) => request<Schemas['OwnDocumentRequestList']>('GET', '/v1/document-requests', { profileId, signal }),
+  ownDocumentRequest: (profileId: string, requestId: string, signal?: AbortSignal) => request<Schemas['OwnDocumentRequestRead']>('GET', `${ownRequest(requestId)}?latest=true`, { profileId, signal }),
+  sendOwnDocument: (profileId: string, requestId: string, documentId: string, files: readonly File[], idempotencyKey: string) => {
+    const form = new FormData();
+    for (const file of files) form.append('files', file, file.name);
+    return request<Schemas['OwnDocumentRequest']>('POST', `${ownDocument(requestId, documentId)}/files`, { profileId, form, idempotencyKey });
+  },
+  declineOwnDocumentRequest: (profileId: string, requestId: string, reason: 'NOT_AVAILABLE' | 'NOT_FOR_ME' | 'OTHER', idempotencyKey: string) =>
+    request<Schemas['OwnDocumentRequest']>('POST', `${ownRequest(requestId)}/decline`, { profileId, body: { reason }, idempotencyKey }),
+  askOwnConfirmationCode: (profileId: string, requestId: string) => request<{ confirmed: boolean; email: string | null; minutes: number | null }>('POST', `${ownRequest(requestId)}/confirmation/code`, { profileId }),
+  confirmOwnCode: (profileId: string, requestId: string, code: string) => request<{ confirmed: boolean }>('POST', `${ownRequest(requestId)}/confirmation`, { profileId, body: { code } }),
+  /** The signing page's address: opened at once, never kept. */
+  ownSignLink: (profileId: string, requestId: string) => request<{ url: string }>('POST', `${ownRequest(requestId)}/sign-link`, { profileId }),
+  ownSignedCopy: (profileId: string, requestId: string, documentId: string) => request<{ url: string; expiresAt: string }>('GET', `${ownDocument(requestId, documentId)}/signed-copy`, { profileId }),
   /** MUT-1850: the desk's counts, a client's requests and what a new one can ask for. 404 where Makhzan is not connected. */
   documentRequestCounts: (signal?: AbortSignal) => request<Schemas['ClientDocumentRequestCounts']>('GET', '/v1/clients/document-requests', { signal }),
   documentRequests: (profileId: string, signal?: AbortSignal) => request<Schemas['DocumentRequestList']>('GET', requestsOf(profileId), { signal }),
@@ -1995,7 +2013,13 @@ export const api = {
   /** MUT-2542: everything that waits on the person on this profile, by filter and source; each group's first rows. */
   /** MUT-2767: one of the sections whose rows are marked together, whole. */
   waitingSection: (profileId: string, source: Schemas['WaitingSection']['source'], signal?: AbortSignal) => request<Schemas['WaitingSection']>('GET', `/v1/waiting/${source}`, { profileId, signal }),
-  waiting: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/waiting'>>('GET', '/v1/waiting', { profileId, signal }),
+  /** MUT-2817: `books` puts statements apart and counts Books check as the months do; an older server ignores it. */
+  waiting: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/waiting'>>('GET', '/v1/waiting', { profileId, query: { books: '1' }, signal }),
+  /** MUT-2817: each month's five steps. */
+  booksMonths: (profileId: string, year: number, signal?: AbortSignal) => request<Schemas['BooksMonths']>('GET', '/v1/books/months', { profileId, query: { year }, signal }),
+  /** MUT-2519: a financial year's VAT periods, for the month page's filing day and hand-over. 404 on a personal profile. */
+  booksYear: (profileId: string, year: number, signal?: AbortSignal) =>
+    request<Get<'/v1/profiles/{profileId}/books-year'>>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/books-year`, { query: { year }, signal }),
   /** MUT-2547: the files nobody recognised, each with a suggestion or why there is none, and the number of them. */
   unassigned: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/unassigned'>>('GET', '/v1/unassigned', { profileId, signal }),
   unassignedCount: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/unassigned/count'>>('GET', '/v1/unassigned/count', { profileId, signal }),

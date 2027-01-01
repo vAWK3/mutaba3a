@@ -459,6 +459,8 @@ export const STORE_ACCESS: StoreAccess = {
    * routes allow (owners, co-owners, bookkeepers); accountants read. The daily sweep writes on the raw store.
    */
   // MUT-2341: the person's own dismissals on a profile's Home (a preference, not a record; the routes are session-only).
+  // MUT-2768: a person's own names for vendors, on no organization.
+  vendorAliases: { listOf: 'sessionOnly', learn: 'sessionOnly' },
   homeDismissals: { listOf: 'sessionOnly', put: 'sessionOnly', remove: 'sessionOnly' },
   // MUT-2339: the daily push job's claim.
   collectionPushLog: { claim: 'operator' },
@@ -559,6 +561,7 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-443: a reversal and its replacement in one write; the same domain as each half.
     correct: { write: 'payments' },
     findReplacedBy: 'read',
+    findStandingReplacement: 'read',
     findByClientRequestKey: 'read',
     // MUT-2622: what a received entry is and who it came from; the same write as its date.
     describe: { write: 'capture' },
@@ -625,6 +628,8 @@ export const STORE_ACCESS: StoreAccess = {
     spentByVendor: { read: 'expenses' },
     // MUT-1390: the person's own vendor filings per profile (profile suggestion); ids and keys, no amounts.
     vendorFilingsBy: { read: 'expenses' },
+    // MUT-2768: the person's own earlier expenses as the profile rules read them.
+    vendorChargesBy: { read: 'expenses' },
     // MUT-589: to another of the person's profiles (the route checks they may write it).
     moveToProfile: { write: 'expenses' },
     // MUT-1135: Needs receipt reads like the list; "No receipt" is a write (an accountant reads, never marks).
@@ -774,6 +779,9 @@ export const STORE_ACCESS: StoreAccess = {
     softDelete: { write: 'expenses' },
     // MUT-270: counts for the entries feed, across the person's own profiles (the route resolves them from memberships).
     countReadyByExpenseIds: { read: 'expenses' },
+    // MUT-2764: the numbers on the papers of the profiles a look-alike search covers.
+    papersOnExpenses: { read: 'expenses' },
+    papersCarrying: { read: 'expenses' },
     // MUT-314: a period's receipts, for the report's file names and the receipts zip.
     listReadyByExpenseIds: { read: 'expenses' },
     // MUT-1664: the receipt each list row shows.
@@ -1683,6 +1691,21 @@ export const STORE_ACCESS: StoreAccess = {
     findLinkByDigest: 'operator',
     recordLinkOpen: 'operator',
   },
+  /** MUT-2496 (ADR-822): what is owed to Makhzan of the papers. Refused to every principal: the job, the operator and the script run beneath any guard. */
+  paperCopies: {
+    again: 'operator',
+    claimCopy: 'operator',
+    claimErasure: 'operator',
+    erasuresWaiting: 'operator',
+    overview: 'operator',
+    papersOf: 'operator',
+    queue: 'operator',
+    setSwitch: 'operator',
+    settleCopy: 'operator',
+    settleErasure: 'operator',
+    switchOf: 'operator',
+    toCopy: 'operator',
+  },
   /**
    * MUT-2398 (ADR-774): documents an office asked for through Makhzan. Refused to every principal: the routes, which check
    * the grant and the office, the webhook and the sweep run on the store beneath any guard.
@@ -2023,7 +2046,8 @@ export const AGENT_STORE_METHODS: ReadonlySet<string> = new Set([
   'vendors.search',
   'inboxEntries.list',
   'expenses.list',
-  'expenses.vendorFilingsBy',
+  'expenses.vendorChargesBy',
+  'vendorAliases.listOf',
   // MUT-436 write tools: add_expense (profile: compose + vendors + audit; inbox: create) and their idempotency claims.
   'idempotency.claim',
   'idempotency.complete',
@@ -2056,6 +2080,8 @@ export const AGENT_STORE_METHODS: ReadonlySet<string> = new Set([
   'inboxEntries.getById',
   'inboxEntries.fileAsExpense',
   'expenseReceipts.countReadyByExpenseIds',
+  'expenseReceipts.papersOnExpenses',
+  'expenseReceipts.papersCarrying',
   // MUT-1391: send_for_review and list_reviews: the person's own reviews and what their profiles' books say about the lines.
   'bankStatementReads.createAgentReview',
   'bankStatementReads.listAgentReviews',
