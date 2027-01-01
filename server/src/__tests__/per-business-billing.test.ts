@@ -353,6 +353,21 @@ describe('Billing by business, and its pack switches (wireframe A)', () => {
     expect((await packAt(h, p, paid, 'seat', 'PUT', {})).status).toBe(422);
   });
 
+  it('MUT-2827: the charge it previews has what a small bill left owing, and is what the card is asked for', async () => {
+    const h = setup();
+    const p = await owner(h);
+    const paid = await created(h, p, 'Second', { billedSeparately: true });
+    await buy(h, p, paid);
+    (h.engine.store as MemoryEngineStore).amend((s) => { for (const [id, a] of Object.entries(s.accounts)) { a.carriedMinor = 39; h.engine.collector.owed.set(`cus_${id}`, 39); } });
+    const price = await read(await packAt(h, p, paid, 'documents', 'POST', {}, '/preview'));
+    expect(price).toMatchObject({ amountMinor: 1900, totalMinor: 2242 + 39, carriedMinor: 39 });
+    const before = h.engine.collector.charged.length;
+    const refused = await packAt(h, p, paid, 'documents', 'PUT', { carriedMinor: 38 });
+    expect([refused.status, (await read(refused)).error.details.reason, h.engine.collector.charged.length]).toEqual([409, 'PRICE_CHANGED', before]);
+    await packAt(h, p, paid, 'documents', 'PUT', { carriedMinor: price.carriedMinor });
+    expect(h.engine.collector.charged.at(-1)).toBe(price.totalMinor);
+  });
+
   it('a pack needs the business’s plan, another’s business isn’t found, and with the engine off there is nothing', async () => {
     const h = setup();
     const p = await owner(h);

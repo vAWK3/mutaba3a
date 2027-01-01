@@ -91,7 +91,7 @@ async function apply(db: Db, d: SuiteClosure, deletedOrgIds: readonly string[], 
     await db.suiteAccount.update({
       where: { id: a.id },
       data: d.anonymize.includes(a.id)
-        ? { name: '', billTo: json(anonymousBillTo(billTo)), ownerUid: '', managers: [], paymentMethod: Prisma.DbNull, stripeCustomerId: null }
+        ? { name: '', billTo: json(anonymousBillTo(billTo)), ownerUid: '', managers: [], paymentMethod: Prisma.DbNull, stripeCustomerId: null, carriedMinor: 0 }
         : { managers: a.managers.filter((m) => !d.uids.includes(m)), ...((billTo.email ?? '').toLowerCase() === d.email ? { billTo: json({ ...billTo, email: '' }) } : {}) },
     });
   }

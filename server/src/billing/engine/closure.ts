@@ -172,7 +172,7 @@ export function closeOutState(s: State, payments: Payment[], d: SuiteClosure, de
   for (const id of d.remove) delete s.accounts[id];
   for (const id of d.anonymize) {
     const a = s.accounts[id]!;
-    Object.assign(a, { name: '', billTo: anonymousBillTo(a.billTo), ownerUid: '', managers: [], paymentMethod: null, stripeCustomerId: null });
+    Object.assign(a, { name: '', billTo: anonymousBillTo(a.billTo), ownerUid: '', managers: [], paymentMethod: null, stripeCustomerId: null, carriedMinor: 0 });
   }
   for (const id of d.release) {
     const a = s.accounts[id]!;

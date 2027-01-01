@@ -10,7 +10,7 @@ export const MINIMUM = 50;
 
 /** Enough of Stripe to hold invoices. `on` answers a call instead, or runs it and then loses the answer (`lost`). */
 export function stripe(o: { on?: (r: SeenRequest) => Reply | 'lost' | undefined; total?: number; taxes?: BillingTaxes; /** The customer's balance before, and what made it. */ balance?: { amount: number; type: string }; /** What a draft says is due: Stripe doesn't document whether the balance, or the minimum, is in it yet. */ draftDue?: 'with balance' | 'without balance' | 'zero when small' } = {}) {
-  const invoices = new Map<string, { id: string; status: string; total: number; amount_due: number; starting_balance: number; metadata: Record<string, string>; lines: { id: string; metadata: { n: string } }[] }>();
+  const invoices = new Map<string, { id: string; status: string; total: number; amount_due: number; amount_paid: number; starting_balance: number; metadata: Record<string, string>; lines: { id: string; metadata: { n: string } }[] }>();
   const moves: { id: string; type: string; amount: number; invoice: string | null; ending_balance: number }[] = [];
   const balance = () => moves[0]?.ending_balance ?? 0;
   const move = (type: string, amount: number, invoice: string | null = null) => { if (amount !== 0) moves.unshift({ id: `cbtxn_${moves.length + 1}`, type, amount, invoice, ending_balance: balance() + amount }); };
@@ -25,7 +25,7 @@ export function stripe(o: { on?: (r: SeenRequest) => Reply | 'lost' | undefined;
     if (kind === 'customers') return { status: 200, body: { id: id || 'cus_new' } };
     if (r.method === 'GET' && !id) return { status: 200, body: { object: 'list', data: [...invoices.values()], has_more: false } };
     if (!id) {
-      const made = { id: `in_${invoices.size + 1}`, status: 'draft', total: 0, amount_due: 0, starting_balance: balance(), metadata: { barmajiyat_payment: r.form.get('metadata[barmajiyat_payment]')! }, lines: [] };
+      const made = { id: `in_${invoices.size + 1}`, status: 'draft', total: 0, amount_due: 0, amount_paid: 0, starting_balance: balance(), metadata: { barmajiyat_payment: r.form.get('metadata[barmajiyat_payment]')! }, lines: [] };
       invoices.set(made.id, made);
       return { status: 200, body: made };
     }
@@ -52,6 +52,7 @@ export function stripe(o: { on?: (r: SeenRequest) => Reply | 'lost' | undefined;
     if (action === 'pay') {
       if (invoice.status === 'paid') return { status: 400, body: { error: { type: 'invalid_request_error', message: 'Invoice is already paid' } } };
       invoice.status = 'paid';
+      invoice.amount_paid = invoice.amount_due;
       charged.push(invoice.amount_due);
     }
     if (action === 'void') { invoice.status = 'void'; move('unapplied_from_invoice', invoice.starting_balance, id); }

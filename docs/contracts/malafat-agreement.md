@@ -12,12 +12,12 @@ needs a run with it on before it counts here.
 
 | # | Case | Done in Malafat, read in MTB3A | Done in MTB3A, read in Malafat | Must be the same |
 |---|---|---|---|---|
-| 1 | Agreement: fixed fee, installments, retainer, contingency | `web.money.fee-agreement`, `fee-agreement-split`, `retainer-agreement`, `contingency-agreement`; reading it in MTB3A: missing | Agreements are made in Malafat only (its matter owns them) | Client, matter, each installment's amount, currency, due date, VAT basis |
+| 1 | Agreement: fixed fee, installments, retainer, contingency | `web.money.fee-agreement`, `fee-agreement-split`, `retainer-agreement`, `contingency-agreement`; reading it in MTB3A: `web.money.fee-agreement-in-mtb3a` (not run), fixed fee with installments | Agreements are made in Malafat only (its matter owns them) | Client, matter, each installment's amount, currency, due date, VAT basis |
 | 2 | Payment | `web.money.payment-one-item`, `payment-several-items`; reading it in MTB3A: missing | `portal.malafat-firm-money.pays-installment` (not run); read in Malafat: `web.money.both-apps-agree` (not run) | Amount, date, method, what it paid, what is left ready to apply |
 | 3 | Correct and reverse a payment | `web.money.payment-correct`, `payment-reverse` | Reversing: `web.money.mtb3a-corrections-in-malafat` (not run). A Malafat payment is corrected in Malafat only; MTB3A's portal reverses it | The entry is owed again once; one reversal |
 | 4 | Credit and write-off | `web.money.lower-credit`, `lower-owed-invoice`, `lower-owed-retainer` | `web.money.mtb3a-corrections-in-malafat` (not run) | Owed after the credit, and its reason |
-| 5 | Expense with its receipt | `web.money.add-expense`, `matter-expenses`, `receipt-review` | `web.money.both-apps-agree` (not run) for the amount and matter; its file: missing | Amount, currency, category, matter, file |
-| 6 | Issued invoice, receipt, credit note | `web.money.issue-documents`, `issue-credit-note-paid` | Missing: issued in the portal, listed in Malafat | Number, type, total, allocation number, PDF |
+| 5 | Expense with its receipt | `web.money.add-expense`, `matter-expenses`, `receipt-review` | `web.money.both-apps-agree` (not run) for the amount and matter; its file: `web.money.mtb3a-expense-file` (not run) | Amount, currency, category, matter, file |
+| 6 | Issued invoice, receipt, credit note | `web.money.issue-documents`, `issue-credit-note-paid` | `web.money.mtb3a-document-in-malafat` (not run; needs `QA_MUTABA3A_ISSUING=true`) | Number, type, total, allocation number, PDF |
 | 7 | Client tax ID | `web.money.client-tax-id-to-mtb3a` | Part of `web.money.two-way-from-mtb3a`: check the number too | The number |
 | 8 | Client and matter | `web.money.two-way-from-malafat` | `web.money.two-way-from-mtb3a` | One client on each side, one General matter |
 | 9 | Income with no client, or before the matter exists | n/a | With a client and no matter: `web.money.both-apps-agree` (not run). With no client: missing (MAL-1935's list) | Goes on the General matter once Malafat sends it; nothing entered again |
@@ -36,7 +36,7 @@ environment does not serve the portal. Received and withheld are not in it yet (
 |---|---|---|
 | 11 | The same payment entered in both apps | `portal.malafat-firm-money.same-payment` (not run); Malafat's question before saving: MAL-1935 |
 | 12 | Two entries of one payment become one: the one with an issued document stays, otherwise MTB3A's | `portal.malafat-firm-money.join-pair` (not run) |
-| 13 | The answer to a save is lost | `web.money.payment-correct-recover` for a correction; missing for a new payment, an agreement and an expense (MUT-2685) |
+| 13 | The answer to a save is lost | `web.money.payment-correct-recover` for a correction; `web.money.save-answer-lost` (not run) for a new payment, an agreement and an expense (MUT-2685, MAL-1988, MAL-1989) |
 | 14 | Double press, or the same request sent twice | Server tests; no flow needed |
 
 ## Other ways in

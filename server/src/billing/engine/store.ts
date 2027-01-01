@@ -36,6 +36,8 @@ export interface Payment {
   lines: PaymentLine[];
   taxMinor: number;
   totalMinor: number;
+  /** What the account owed from bills too small to charge when this was written: asked with it (MUT-2827). */
+  carriedMinor: number;
   status: 'pending' | 'paid' | 'declined' | 'held';
   stripeInvoiceId: string | null;
   createdAt: Date;

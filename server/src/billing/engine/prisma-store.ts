@@ -191,12 +191,12 @@ const chargeRow = (c: OwnCharge) => ({
   quantity: c.quantity ?? null, unitMinor: c.unitMinor ?? null, minimumMinor: c.minimumMinor ?? null, fromDay: c.from ?? null, toDay: c.to ?? null, through: c.through ?? null, discountPercent: c.discount?.percent ?? null, discountMinor: c.discount?.amountMinor ?? null, status: c.status, invoiceId: c.invoiceId,
 });
 /** `account`: whose address a document written by a server before port 0.15.0 was made out to. */
-function documentOf({ group, paymentId, tryOn, stripeInvoiceId, status, issuer, billTo, billToOf, provider, seller, issuedBy, lines, ...d }: Prisma.SuiteDocumentGetPayload<object>, account: Account | undefined): OwnDocument {
+function documentOf({ group, paymentId, tryOn, stripeInvoiceId, status, issuer, billTo, billToOf, provider, seller, issuedBy, lines, carriedMinor, ...d }: Prisma.SuiteDocumentGetPayload<object>, account: Account | undefined): OwnDocument {
   // Not a column: the lines kept on it say it.
   const discountMinor = discountOn(lines as unknown as OwnDocument['lines']);
   return {
     ...d, ...(group !== null ? { group } : {}), status: status as OwnDocument['status'], issuer, billTo: (billTo as unknown as SoldTo | null) ?? (account ? addressOf(account.billTo) : { legalName: '', address: { country: '' } }),
-    ...(billToOf !== null ? { billToOf } : {}), provider: provider ?? 'stripe', seller: seller ?? 'Barmajiyat Ltd', issuedBy: (issuedBy as OwnDocument['issuedBy'] | null) ?? (issuer === 'mtb3a' ? 'mtb3a' : 'provider'), lines: lines as unknown as OwnDocument['lines'],
+    ...(billToOf !== null ? { billToOf } : {}), ...(carriedMinor > 0 ? { carriedMinor } : {}), provider: provider ?? 'stripe', seller: seller ?? 'Barmajiyat Ltd', issuedBy: (issuedBy as OwnDocument['issuedBy'] | null) ?? (issuer === 'mtb3a' ? 'mtb3a' : 'provider'), lines: lines as unknown as OwnDocument['lines'],
     ...(discountMinor > 0 ? { discountMinor } : {}), ...(paymentId !== null ? { paymentId } : {}), ...(tryOn !== null ? { tryOn } : {}), ...(stripeInvoiceId !== null ? { stripeInvoiceId } : {}),
   };
 }

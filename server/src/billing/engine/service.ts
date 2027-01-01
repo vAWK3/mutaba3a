@@ -46,6 +46,11 @@ export class EngineBusy extends Error {
   constructor() { super('a payment is still being made'); }
 }
 
+/** More is owed from small bills than the buyer was shown: nothing was charged, and the price is shown again. */
+export class PriceChanged extends Error {
+  constructor() { super('the price has changed since it was shown'); }
+}
+
 const PAGE = 24;
 const BATCH = 50;
 /** Counts come on the morning of the 4th and belong on the same document, so the card waits for noon. */
@@ -66,6 +71,8 @@ export interface Write {
   orgId?: string;
   accountId?: string;
   status?: number;
+  /** MUT-2827: what the buyer was shown from earlier small bills. Left out: the caller can't say, and isn't refused. */
+  shownCarriedMinor?: number;
 }
 const STEP_OPS = ['createAccount', 'editAccount', 'setManager', 'inviteManager', 'withdrawManagerInvite', 'takeUpManagerInvites', 'giveAccount', 'setPayer', 'askPayer', 'approve', 'deny', 'withdraw', 'stopPaying', 'keepPaying', 'handover', 'putLine', 'endLine', 'endPlanned', 'moveCover', 'undoMove', 'putSetupFee', 'dropSetupFee', 'putDiscount', 'dropDiscount', 'createOrg', 'setSoldTo', 'documentIssued'] as const;
 /** Steps that sell, or bring a payer or a price. Closed, they are refused as a price that doesn't exist: the live door knows it. */
@@ -206,9 +213,11 @@ export class BillingEngine {
       const bill = this.billOf(ledger);
       if (bill) {
         this.selling();
-        // Stripe prints the customer's details as they are at that moment, and two bills of one account can be for different organizations.
+        // One bill of an account at a time: what it carries goes on one of them, and the next must know what that one left.
+        // Stripe also prints the customer's details as they are at that moment, and two bills of one account can be for different organizations.
         const others = await tx.waiting({ orgIds: [], accountIds: [bill.accountId] });
         if (others.length) return { finish: others };
+        if (w.shownCarriedMinor !== undefined && bill.carriedMinor > w.shownCarriedMinor) throw new PriceChanged();
         const payment: Payment = { id: `pay_${randomUUID().replaceAll('-', '')}`, kind: 'step', orgIds, documentId: null, command, ...bill, status: 'pending', stripeInvoiceId: null, createdAt: now, finishedAt: null };
         await tx.putPayment(payment);
         return { finish: [payment] };
@@ -238,11 +247,11 @@ export class BillingEngine {
   }
 
   /** What the card must pay for the step that just ran; null for nothing. */
-  private billOf(ledger: Ledger): Pick<Payment, 'accountId' | 'billTo' | 'currency' | 'lines' | 'taxMinor' | 'totalMinor'> | null {
+  private billOf(ledger: Ledger): Pick<Payment, 'accountId' | 'billTo' | 'currency' | 'lines' | 'taxMinor' | 'totalMinor' | 'carriedMinor'> | null {
     const rows = [...ledger.taken].map((k) => ledger.state.charges[k]!);
     const totalMinor = rows.reduce((n, c) => n + c.totalMinor, 0);
     if (totalMinor === 0) return null;
-    return { accountId: rows[0]!.accountId!, billTo: ledger.state.invoices[rows[0]!.invoiceId!]!.billTo, currency: rows[0]!.currency, lines: rows.map(lineOf), taxMinor: rows.reduce((n, c) => n + c.taxMinor, 0), totalMinor };
+    return { accountId: rows[0]!.accountId!, billTo: ledger.state.invoices[rows[0]!.invoiceId!]!.billTo, currency: rows[0]!.currency, lines: rows.map(lineOf), taxMinor: rows.reduce((n, c) => n + c.taxMinor, 0), totalMinor, carriedMinor: ledger.state.accounts[rows[0]!.accountId!]!.carriedMinor ?? 0 };
   }
 
   // ─── The card ─────────────────────────────────────────────────────────────
@@ -260,7 +269,7 @@ export class BillingEngine {
     try {
       result = p.totalMinor === 0 ? { paid: true, stripeInvoiceId: '' } : await this.ask(p);
     } catch (err) {
-      if (err instanceof BillHeld) await this.hold(p, err);
+      if (err instanceof BillHeld) await this.hold(p, err, err.taken);
       else this.o.logger.warn({ paymentId: p.id, code: (err as { code?: unknown }).code ?? null, name: (err as Error).name }, 'billing engine: the card could not be asked; it is asked again');
       throw new EngineBusy();
     }
@@ -269,17 +278,28 @@ export class BillingEngine {
     } catch (err) {
       if (err instanceof EngineError && err.code === 'PAYMENT_FAILED') throw err;
       // The money was taken and the step no longer fits. Nothing is guessed: the operator looks.
-      if (result.paid) await this.hold(p, err as Error, result.stripeInvoiceId);
+      if (result.paid) await this.hold(p, err as Error, result);
       throw new EngineBusy();
     }
   }
   private async ask(p: Payment): Promise<Collected> {
     const customer = await this.customerOf(p.accountId);
     const { billTo } = (await this.o.store.read({ accountIds: [p.accountId] })).accounts[p.accountId]!;
-    return this.o.collector.collect({ id: p.id, customer, billTo: { ...(p.billTo ?? billTo), email: billTo.email }, currency: p.currency, lines: p.lines, taxMinor: p.taxMinor, totalMinor: p.totalMinor, since: p.createdAt });
+    return this.o.collector.collect({ id: p.id, customer, billTo: { ...(p.billTo ?? billTo), email: billTo.email }, currency: p.currency, lines: p.lines, taxMinor: p.taxMinor, totalMinor: p.totalMinor, carriedMinor: p.carriedMinor, since: p.createdAt });
   }
-  private async hold(p: Payment, err: Error, stripeInvoiceId: string | null = null): Promise<void> {
-    await this.commit((tx) => tx.putPayment({ ...p, status: 'held', stripeInvoiceId, finishedAt: this.now() }));
+  private async hold(p: Payment, err: Error, asked?: Extract<Collected, { paid: true }>): Promise<void> {
+    const held = await this.commit(async (tx) => {
+      // Another server finished it: what it wrote stands, and so does what it says is owed.
+      if ((await tx.payment(p.id))?.status !== 'pending') return false;
+      await tx.putPayment({ ...p, status: 'held', stripeInvoiceId: asked?.stripeInvoiceId ?? null, finishedAt: this.now() });
+      if (asked?.leftMinor === undefined) return true;
+      // What Stripe says is owed now is so whatever became of the step: without it every later bill of the account is held too.
+      const before = await tx.load({ accountIds: [p.accountId] }), after = structuredClone(before);
+      after.accounts[p.accountId]!.carriedMinor = asked.leftMinor;
+      await tx.save(before, after, this.now());
+      return true;
+    });
+    if (!held) return;
     this.o.logger.error({ paymentId: p.id, accountId: p.accountId, reason: err.message }, 'billing engine: a payment needs the operator');
     this.o.alert?.(p.id);
   }
@@ -299,9 +319,13 @@ export class BillingEngine {
       const state = structuredClone(before);
       // The same moment and the same taxes as the first time, so the same rules give the same amounts.
       const ledger = this.ledger(state, facts, p.createdAt, { ...this.o.rules, vat: this.vatOf(p, state) });
+      // The answer says what is owed after this bill, not before it.
+      if (result.leftMinor !== undefined) state.accounts[p.accountId]!.carriedMinor = result.leftMinor;
       const answer = this.run(ledger, c);
       const bill = this.billOf(ledger);
       if (bill?.totalMinor !== p.totalMinor || bill.accountId !== p.accountId || (p.billTo && !sameParty(p.billTo, bill.billTo!))) throw new Error('the step changed after it was paid');
+      const [first] = ledger.taken;
+      this.carry(ledger.state, p.accountId, ledger.state.charges[first!]!.invoiceId!, result);
       for (const key of ledger.taken) ledger.state.invoices[ledger.state.charges[key]!.invoiceId!]!.stripeInvoiceId = result.stripeInvoiceId;
       await tx.save(before, ledger.state, this.now());
       await tx.keepAnswer(c.key, c.hash, answer, this.now());
@@ -321,11 +345,18 @@ export class BillingEngine {
     return percent === undefined ? {} : { [country!]: percent };
   }
 
+  /** What was charged beside the bill goes on it, and what the account owes now is kept for the next one. Nothing asked, nothing changes. */
+  private carry(state: State, accountId: string, documentId: string, { carriedMinor = 0, leftMinor }: Extract<Collected, { paid: true }>): void {
+    if (carriedMinor > 0) state.invoices[documentId]!.carriedMinor = carriedMinor;
+    if (leftMinor !== undefined) state.accounts[accountId]!.carriedMinor = leftMinor;
+  }
+
   private async finishDocument(p: Payment, result: Collected): Promise<null> {
     await this.change(p.orgIds, this.now(), (l) => {
       const doc = l.state.invoices[p.documentId!];
       if (doc?.paymentId !== p.id) return;
       if (result.paid && result.stripeInvoiceId) doc.stripeInvoiceId = result.stripeInvoiceId;
+      if (result.paid) this.carry(l.state, doc.accountId, doc.id, result);
       l.collected(doc.id, result.paid);
     }, { documentIds: [p.documentId!] }, async (tx) => { if ((await tx.payment(p.id))?.status === 'pending') await tx.putPayment(this.done(p, result)); });
     return null;
@@ -347,7 +378,7 @@ export class BillingEngine {
       const rows = Object.values(state.charges).filter((c) => c.invoiceId === id);
       const p: Payment = {
         id: `pay_${randomUUID().replaceAll('-', '')}`, kind: 'document', accountId: doc.accountId, orgIds: [...new Set(rows.map((c) => c.orgId))], documentId: id, command: null, billTo: doc.billTo,
-        currency: doc.currency, lines: rows.map(lineOf), taxMinor: doc.taxMinor, totalMinor: doc.totalMinor, status: 'pending', stripeInvoiceId: null, createdAt: this.now(), finishedAt: null,
+        currency: doc.currency, lines: rows.map(lineOf), taxMinor: doc.taxMinor, totalMinor: doc.totalMinor, carriedMinor: state.accounts[doc.accountId]!.carriedMinor ?? 0, status: 'pending', stripeInvoiceId: null, createdAt: this.now(), finishedAt: null,
       };
       doc.paymentId = p.id;
       await tx.save(before, state, this.now());

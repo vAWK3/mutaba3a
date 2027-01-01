@@ -32,7 +32,7 @@ export function usePackPreview(profileId: string) {
 export function useChangePack(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ pack, quantity }: { pack: BusinessPackName; quantity: number }) => (quantity === 0 ? api.removePack(profileId, pack) : api.putPack(profileId, pack, quantity)),
+    mutationFn: ({ pack, quantity, carriedMinor }: { pack: BusinessPackName; quantity: number; carriedMinor?: number | undefined }) => (quantity === 0 ? api.removePack(profileId, pack) : api.putPack(profileId, pack, quantity, carriedMinor)),
     onSuccess: (bill: BusinessBill) =>
       queryClient.setQueryData(businessBillsQuery.queryKey, (old) => (old ? { ...old, items: old.items.map((b) => (b.profileId === bill.profileId ? bill : b)) } : old)),
     onError: (error: Error) => toBillPage(profileId, error),

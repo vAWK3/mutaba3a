@@ -5,7 +5,7 @@ import { entitlementsFor } from '../billing/coverage.js';
 import { SUITE_CATALOG } from '../billing/engine/catalog.js';
 import { dayOf } from '../billing/engine/contract/calendar.js';
 import { EngineError, ENGINE_ERRORS, type Ledger } from '../billing/engine/ledger.js';
-import { EngineBusy, type BillingEngine } from '../billing/engine/service.js';
+import { EngineBusy, PriceChanged, type BillingEngine } from '../billing/engine/service.js';
 import { billedPerBusiness } from '../billing/per-business.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import { ApiError } from '../errors.js';
@@ -67,12 +67,14 @@ const BusinessBillSchema = z
   .openapi('BusinessBill');
 const BusinessBillsSchema = z.object({ items: z.array(BusinessBillSchema) }).openapi('BusinessBills');
 const PackPreviewSchema = z
-  .object({ chargedOn: z.string(), ...Money, next: z.object({ on: z.string(), totalMinor: z.number().int() }) })
+  .object({ chargedOn: z.string(), ...Money, /** MUT-2827: in the first charge above zero, from earlier bills too small to charge. */ carriedMinor: z.number().int().optional(), next: z.object({ on: z.string(), totalMinor: z.number().int() }) })
   .openapi('BusinessPackPreview');
 const PackRequestSchema = z.object({ quantity: z.number().int().min(1).max(100).optional() }).strict().openapi('BusinessPackRequest');
+/** `carriedMinor`: the preview's, as it was shown. When more is owed by now, nothing is charged (409, PRICE_CHANGED). */
+const PackChangeSchema = PackRequestSchema.extend({ carriedMinor: z.number().int().min(0).optional() }).strict().openapi('BusinessPackChange');
 const Params = z.object({ profileId: z.string().uuid(), pack: z.enum(PACKS) });
 
-const refused = { description: 'CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES)', content: { 'application/json': { schema: ErrorEnvelopeSchema } } };
+const refused = { description: 'CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES), or PRICE_CHANGED: preview again', content: { 'application/json': { schema: ErrorEnvelopeSchema } } };
 
 export function billingBusinessesRoutes(store: LedgerStore, options: { engine: BillingEngine | null; paymentsOpen?: boolean }): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
@@ -137,6 +139,7 @@ export function billingBusinessesRoutes(store: LedgerStore, options: { engine: B
     try {
       return await run();
     } catch (e) {
+      if (e instanceof PriceChanged) throw new ApiError('CONFLICT', 'The price has changed; preview it again', { reason: 'PRICE_CHANGED' });
       if (e instanceof EngineBusy) throw new ApiError('CONFLICT', 'A payment is still being made; try again shortly', { reason: 'UNAVAILABLE' });
       if (e instanceof EngineError && ENGINE_ERRORS[e.code] !== 404) throw new ApiError('CONFLICT', 'This pack can’t change now', { reason: e.code });
       if (e instanceof EngineError) throw new ApiError('NOT_FOUND', 'Not found');
@@ -184,16 +187,18 @@ export function billingBusinessesRoutes(store: LedgerStore, options: { engine: B
       const business = await own(user.id, profileId);
       const { quantity } = c.req.valid('json');
       const p = await viaEngine(() => engine.offer({ orgIds: [business.id] }, (l: Ledger) => l.preview(business.id, { line: lineOfPack(pack), ...(quantity ? { quantity } : {}) })));
-      return c.json({ chargedOn: p.chargedOn, amountMinor: p.amountMinor, totalMinor: p.totalMinor ?? p.amountMinor, currency: p.currency, next: { on: p.nextFull.on, totalMinor: p.nextFull.totalMinor ?? p.nextFull.amountMinor } }, 200);
+      const now = p.totalMinor ?? p.amountMinor, next = p.nextFull.totalMinor ?? p.nextFull.amountMinor, carried = p.carriedMinor ?? 0;
+      // What the card is asked for, each time.
+      return c.json({ chargedOn: p.chargedOn, amountMinor: p.amountMinor, totalMinor: now > 0 ? now + carried : 0, currency: p.currency, ...(carried > 0 ? { carriedMinor: carried } : {}), next: { on: p.nextFull.on, totalMinor: now > 0 ? next : next + carried } }, 200);
     },
   );
 
-  async function write(user: UserRecord, profileId: string, pack: Pack, change: { op: 'putLine' | 'endLine'; quantity?: number | undefined }, requestId: string, now: Date) {
+  async function write(user: UserRecord, profileId: string, pack: Pack, change: { op: 'putLine' | 'endLine'; quantity?: number | undefined; carriedMinor?: number | undefined }, requestId: string, now: Date) {
     const { engine, uid } = await buyer(user);
     const business = await own(user.id, profileId);
     const line = lineOfPack(pack);
     const args = change.op === 'putLine' ? [business.id, { line, ...(change.quantity ? { quantity: change.quantity } : {}) }] : [business.id, line];
-    await viaEngine(() => engine.write({ op: change.op, args, orgId: business.id, person: { uid, ...(user.emailVerifiedAt ? { email: user.email } : {}) }, key: `mtb3a-${requestId}-${randomUUID()}`, request: { op: change.op, args } }));
+    await viaEngine(() => engine.write({ op: change.op, args, orgId: business.id, person: { uid, ...(user.emailVerifiedAt ? { email: user.email } : {}) }, key: `mtb3a-${requestId}-${randomUUID()}`, request: { op: change.op, args }, shownCarriedMinor: change.carriedMinor ?? 0 }));
     return billOf(engine, business, (await billPagesOf(store, user.id, [business])).has(business.id), now);
   }
 
@@ -205,7 +210,7 @@ export function billingBusinessesRoutes(store: LedgerStore, options: { engine: B
       summary: 'Switch a pack on',
       description: 'MUT-2634: more starts now and is charged now in full; fewer applies from next month. Event `pack_added` or `pack_removed`. Additive since 1.653.0.',
       security: SESSION_ONLY,
-      request: { params: Params, body: { required: true, content: { 'application/json': { schema: PackRequestSchema } } } },
+      request: { params: Params, body: { required: true, content: { 'application/json': { schema: PackChangeSchema } } } },
       responses: { 200: { description: 'The business', content: { 'application/json': { schema: BusinessBillSchema } } }, ...errorResponses, 409: refused },
     }),
     async (c) => {

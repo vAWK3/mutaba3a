@@ -11,10 +11,13 @@ export interface Bill {
   lines: readonly PaymentLine[];
   taxMinor: number;
   totalMinor: number;
+  /** What earlier bills too small to charge left owing (MUT-2827), as the payer was shown it. The card is asked for the total and, at most, this. */
+  carriedMinor: number;
   /** When it was first asked for. */
   since: Date;
 }
-export type Collected = { paid: true; stripeInvoiceId: string } | { paid: false };
+/** `carriedMinor`: what was charged beside the total. `leftMinor`: what is owed after it: all of it when it was too small to charge. */
+export type Collected = { paid: true; stripeInvoiceId: string; carriedMinor?: number; leftMinor?: number } | { paid: false };
 export interface SavedCard { accountId: string; customer: string; method: PaymentMethod }
 
 export interface Collector {
@@ -28,5 +31,8 @@ export interface Collector {
   invoiceFile(stripeInvoiceId: string): Promise<string>;
 }
 
-/** The bill can't be asked for as it is, and asking again won't help. No card was asked. The operator looks at it. */
-export class BillHeld extends Error {}
+/** The bill can't be asked for as it is, and asking again won't help. No card was asked. The operator looks at it.
+ * `taken`: Stripe has settled it all the same, and this is how. */
+export class BillHeld extends Error {
+  constructor(message?: string, readonly taken?: Extract<Collected, { paid: true }>) { super(message); }
+}
