@@ -4,7 +4,7 @@ import { ADMIN, businessOf, idem, issuingHarness, json, person, read } from './h
 
 /** MUT-2836: what a closed month reported as output VAT stays, whatever happens to the money later. 500.00 net is 90.00 VAT. Today is 2026-11-06. */
 async function world() {
-  const h = issuingHarness({ store: new MemoryLedgerStore(), cheques: true });
+  const h = issuingHarness({ store: new MemoryLedgerStore(), cheques: true, documentFlow: true });
   const owner = await person(h);
   await h.app.request(`/admin/v1/users/${owner.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN });
   const profileId = await businessOf(h, owner, 'Barmajiyat');
@@ -49,5 +49,23 @@ describe('output VAT of a closed month (MUT-2836)', () => {
     await w.close('2026-10');
     await w.issue('CREDIT_NOTE', '2026-11-05', { originalId: invoice.id, paidPart: { mode: 'KEEP' } });
     expect(await w.months()).toEqual({ ...reported, november: '-90.00' });
+  });
+
+  it('MUT-2835: the unused rest of a receipt asks for its tax invoice, for what is left, and counts on that invoice\'s date', async () => {
+    const w = await world();
+    const lines = (unitPrice: string) => [{ description: 'Development', kind: 'SERVICE', quantity: '1', unitPrice }];
+    const receipt = await w.issue('RECEIPT', '2026-09-20', { lines: lines('1180.00') });
+    const invoice = await w.issue('TAX_INVOICE', '2026-10-10');
+    const step = async () => (await read(await w.h.app.request(`/v1/issued-documents/${receipt.id}`, { headers: w.on }))).nextSteps.main;
+    expect(await step()).toMatchObject({ docType: 'TAX_INVOICE', amount: '1180.00' });
+    const [payment] = (await read(await w.h.app.request(`/v1/issuing/recorded-money?documentId=${invoice.id}`, { headers: w.on }))).payments;
+    await w.must(`/v1/issued-documents/${invoice.id}/recorded-payment`, { paymentId: payment.id, version: payment.version }, 200);
+    expect(await step()).toMatchObject({ docType: 'TAX_INVOICE', amount: '590.00', appliesToDocumentId: receipt.id });
+    const reported = await w.months();
+    await w.close('2026-10');
+    const rest = await w.issue('TAX_INVOICE', '2026-11-05', { appliesToDocumentId: receipt.id, pricesIncludeVat: true, lines: lines('590.00') });
+    expect(await read(await w.h.app.request(`/v1/issued-documents/${rest.id}`, { headers: w.on }))).toMatchObject({ settlement: 'PAID', outstanding: '0.00', originalId: receipt.id });
+    expect(await w.months()).toEqual({ ...reported, november: '90.00' });
+    expect(await step()).toBeNull();
   });
 });

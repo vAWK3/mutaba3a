@@ -606,6 +606,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-826 | The client's side of a document request on the website (MUT-2690; extends ADR-817), 2026-12-31 |  | 2026-12-31 |
 | ADR-828 | Unapplied money beside an owed tax invoice belongs to that invoice until a person says otherwise (MUT-2828, MUT-2829; amends ADR-270), 2027-01-01 | Active. | 2027-01-01 |
 | ADR-829 | What a document counted as output VAT stays in its month; a later change counts on its own day (MUT-2836; amends ADR-642, MUT-2076), 2027-01-01 | Active. Basel chose it on 2027-01-01 from three options; he can have an accountant confirm it before the release. | 2027-01-01 |
+| ADR-830 | The unused rest of a receipt takes a tax invoice with an entry of its own, which that money pays (MUT-2835; amends ADR-642), 2027-01-01 | Active. | 2027-01-01 |
 <!-- index:end -->
 
 ---
@@ -14373,6 +14374,20 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 
 **Replaces**: ADR-270's rule that only a client on "tax invoice first" gets the receipt, and "linked allocates nothing" for a payment that paid nothing yet.
 
+## ADR-830: The unused rest of a receipt takes a tax invoice with an entry of its own, which that money pays (MUT-2835; amends ADR-642), 2027-01-01
+
+- **Status**: Active.
+
+**Context**: A tax invoice for a receipt (ADR-642) was for the whole receipt and posted nothing. Once part of the receipt's money was on an invoice ("Same payment", ADR-828), nothing asked for a tax invoice for the rest, and its VAT could be missed.
+
+**Decision**:
+1. A receipt used in part is offered a tax invoice for exactly what is free: paid, less what is on an entry or given back.
+2. That invoice posts an Owed, and in the same transaction the free money pays it, so each part of the receipt counts through its own Owed. A receipt nothing was used of keeps ADR-642's invoice, which posts nothing.
+3. Its VAT counts once, on the invoice's date, as a whole receipt's does. So the receipt's own month may be closed.
+4. A credit note on it works as on any tax invoice. Money it frees is a rest again.
+
+**Rejected**: an invoice that posts nothing for a part too (the VAT, the ledger and the credit note would each need to know which part of a payment a document stands for); refusing to use a receipt in part (one receipt may cover two invoices).
+
 ## ADR-829: What a document counted as output VAT stays in its month; a later change counts on its own day (MUT-2836; amends ADR-642, MUT-2076), 2027-01-01
 
 - **Status**: Active. Basel chose it on 2027-01-01 from three options; he can have an accountant confirm it before the release.
@@ -14382,8 +14397,8 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 **Decision**:
 1. The VAT events of an Owed are walked in date order, each adding the difference it makes: the whole Owed while a tax invoice stands, otherwise what receipts cover.
 2. A returned cheque takes its receipt's VAT off on the day of the return (`cheque.stateOn`, the day the closed-month check uses). With a tax invoice standing, nothing comes off: the VAT is owed on the invoice. The same for a tax invoice/receipt: its VAT stands until a credit note.
-3. A credit note takes VAT off on its own date and nowhere else: the money it released stays counted on the receipt's date. Put on another Owed later, that money counts there from that day.
-4. Undo of "Same payment" is a correction: it counts as never done, and its own closed-month check refuses it when VAT would move (ADR-828). A terms correction moves the money to the corrected charge, as before.
+3. A credit note takes VAT off on its own date and nowhere else: the money it released stays counted on the receipt's date. Put on another Owed later, that money counts there from that day, as a receipt's (a tax invoice/receipt's own VAT came off with the note), so the closed-month check of ADR-828 doesn't ask about the receipt's month.
+4. Undo of "Same payment" is a correction: it counts as never done, and its own closed-month check refuses it when VAT would move (ADR-828). A terms correction moves the money to the corrected charge with the day it was first put there. A later return takes off only what the correction's credit left.
 5. The rule never looks at whether a month is closed, so closing or reopening one changes no figure.
 6. The general ledger posts an entry that stands again after its month was closed as today's adjustment.
 

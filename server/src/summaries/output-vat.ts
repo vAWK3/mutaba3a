@@ -1,6 +1,7 @@
 import type { IsoDate } from '../dates.js';
 import { docTypeTitle, DOCUMENT_LANGUAGES, type DocumentLanguage } from '../issuing/labels.js';
 import type { AllocationHistoryRow, IssuedDocumentRecord, ReceivableRecord } from '../repositories/ports.js';
+import { freedByCreditNoteAt } from '../repositories/allocation-history.js';
 import type { VatRow } from './vat-summary.js';
 
 /**
@@ -46,6 +47,8 @@ export interface OutputFacts {
   /** The live documents behind the Owed (`amountBackingOfReceivable`'s own selection). */
   documents: readonly OutputDocument[];
   money: readonly PaidMoney[];
+  /** The credits on the Owed, read only when a cheque was returned: what they took off, the return does not take again. */
+  credits?: readonly { on: IsoDate; minor: bigint }[];
 }
 
 /**
@@ -55,8 +58,14 @@ export interface OutputFacts {
  * and a terms correction moved the money to the corrected charge, where it counts.
  */
 export function paidMoneyOf(rows: readonly AllocationHistoryRow[], dayOf: (at: Date) => IsoDate): Map<string, PaidMoney[]> {
-  const freedAt = new Map<string, number>();
-  for (const a of rows) if (a.byCreditNote && a.releasedAt) freedAt.set(a.paymentId, Math.min(freedAt.get(a.paymentId) ?? Infinity, a.releasedAt.getTime()));
+  const ofPayment = new Map<string, AllocationHistoryRow[]>();
+  for (const a of rows) ofPayment.set(a.paymentId, [...(ofPayment.get(a.paymentId) ?? []), a]);
+  const freedAt = new Map([...ofPayment].map(([id, all]) => [id, freedByCreditNoteAt(all) ?? Infinity]));
+  /** When the money was first put to this use: a terms correction ends a row and writes its successor at one instant. */
+  const since = (paymentId: string, createdAt: Date): Date => {
+    const moved = ofPayment.get(paymentId)!.find((a) => !a.byCreditNote && a.releasedAt?.getTime() === createdAt.getTime() && a.createdAt < createdAt);
+    return moved ? since(paymentId, moved.createdAt) : createdAt;
+  };
   const chains = new Map<string, AllocationHistoryRow[]>();
   for (const a of rows) {
     const key = `${a.receivableId} ${a.paymentId} ${a.createdAt.getTime()}`;
@@ -68,7 +77,8 @@ export function paidMoneyOf(rows: readonly AllocationHistoryRow[], dayOf: (at: D
     const minor = chain.reduce((sum, a, i) => sum + (!a.releasedAt ? a.amountMinor : a.byCreditNote ? a.amountMinor - (chain[i + 1]?.amountMinor ?? 0n) : 0n), 0n);
     if (minor <= 0n) continue;
     const { receivableId, paymentId, createdAt, bouncedOn } = chain[0]!;
-    const from = createdAt.getTime() > (freedAt.get(paymentId) ?? Infinity) ? dayOf(createdAt) : null;
+    const put = since(paymentId, createdAt);
+    const from = put.getTime() > freedAt.get(paymentId)! ? dayOf(put) : null;
     out.set(receivableId, [...(out.get(receivableId) ?? []), { paymentId, minor, from, bouncedOn }]);
   }
   return out;
@@ -77,11 +87,11 @@ export function paidMoneyOf(rows: readonly AllocationHistoryRow[], dayOf: (at: D
 export type OutputOwed = Pick<ReceivableRecord, 'id' | 'currency' | 'netMinor' | 'vatMinor' | 'grossMinor' | 'title' | 'customerId' | 'projectId' | 'postingDate'>;
 
 /** The order of events on one day: a receipt on the tax invoice's day adds nothing, and one returned or credited the same day nets out. */
-const EVENT_ORDER = { INVOICED: 0, PAID: 1, BOUNCED: 2, CREDITED: 3 } as const;
+const EVENT_ORDER = { INVOICED: 0, PAID: 1, BOUNCED: 2, REDUCED: 3, CREDITED: 4 } as const;
 interface VatEvent {
   on: IsoDate;
   kind: keyof typeof EVENT_ORDER;
-  /** PAID and BOUNCED: how much. */
+  /** PAID, BOUNCED and REDUCED (a credit on the Owed, which has its own row): how much. */
   minor: bigint;
   /** PAID: by a tax invoice/receipt, whose VAT stands until a credit note whatever becomes of the money. */
   invoices: boolean;
@@ -89,15 +99,16 @@ interface VatEvent {
   documentId?: string;
 }
 
-function eventsOf({ documents, money }: OutputFacts): VatEvent[] {
-  const events: VatEvent[] = [];
+function eventsOf({ documents, money, credits = [] }: OutputFacts): VatEvent[] {
+  const events: VatEvent[] = credits.map((c) => ({ on: c.on, kind: 'REDUCED', minor: c.minor, invoices: false }));
   for (const d of documents) {
     if (d.billsOwed && (d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT')) {
       events.push({ on: d.documentDate, kind: 'INVOICED', minor: 0n, invoices: true, ...(d.credited ? { documentId: d.credited.invoiceId } : {}) });
       if (d.credited) events.push({ on: d.credited.date, kind: 'CREDITED', minor: 0n, invoices: true, documentId: d.credited.noteId });
     } else if (d.docType === 'RECEIPT' || d.docType === 'TAX_INVOICE_RECEIPT') {
-      const invoices = d.docType === 'TAX_INVOICE_RECEIPT';
       for (const m of money.filter((x) => d.paymentIds.includes(x.paymentId))) {
+        // Money a credit note freed is no longer the tax invoice/receipt's: that one's VAT was taken off.
+        const invoices = d.docType === 'TAX_INVOICE_RECEIPT' && m.from === null;
         const on = m.from !== null && m.from > d.documentDate ? m.from : d.documentDate;
         events.push({ on, kind: 'PAID', minor: m.minor, invoices });
         if (m.bouncedOn !== null) events.push({ on: m.bouncedOn > on ? m.bouncedOn : on, kind: 'BOUNCED', minor: m.minor, invoices });
@@ -125,16 +136,24 @@ export function outputVatRowsOf(r: OutputOwed, facts: OutputFacts | undefined): 
   let standing = 0;
   let paid = 0n;
   let invoicedPaid = 0n;
+  let reduced = 0n;
+  let absorbed = 0n;
   for (const e of eventsOf(facts)) {
     const first = e.kind === 'INVOICED' && standing === 0;
     if (e.kind === 'INVOICED') standing += 1;
     else if (e.kind === 'CREDITED') standing -= 1;
-    else if (e.kind === 'BOUNCED') paid -= e.minor;
+    else if (e.kind === 'REDUCED') {
+      if (counted > 0n) reduced += e.minor;
+      continue;
+    } else if (e.kind === 'BOUNCED') {
+      paid -= e.minor;
+      absorbed = reduced < counted ? reduced : counted;
+    }
     else {
       paid += e.minor;
       if (e.invoices) invoicedPaid += e.minor;
     }
-    const covered = paid > invoicedPaid ? paid : invoicedPaid;
+    const covered = (paid > invoicedPaid ? paid : invoicedPaid) + absorbed;
     const next = standing > 0 || covered > r.grossMinor ? r.grossMinor : covered;
     const grossMinor = next - counted;
     const vatMinor = share(next) - share(counted);

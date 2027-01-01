@@ -66,7 +66,8 @@ export function documentTitle(input: Pick<IssueDocumentInput, 'titlePrefix'>, nu
   return `${input.titlePrefix} ${number}`;
 }
 
-export function ledgerPlan(input: IssueDocumentInput, number: number): LedgerPlan {
+/** `restOfReceipt` (MUT-2835): a tax invoice for the unused rest of a receipt, which posts an Owed that the rest pays. */
+export function ledgerPlan(input: IssueDocumentInput, number: number, restOfReceipt = false): LedgerPlan {
   const { composed } = input;
   const title = documentTitle(input, number);
   const owed = (customerId: string): PlannedReceivable => ({
@@ -104,7 +105,7 @@ export function ledgerPlan(input: IssueDocumentInput, number: number): LedgerPla
   switch (input.docType) {
     case 'TAX_INVOICE':
       // MUT-2167 (ADR-642): a tax invoice for a receipt documents money already received: it posts nothing.
-      if (input.appliesToDocumentId) return { receivable: null, payments: [], credit: null };
+      if (input.appliesToDocumentId && !restOfReceipt) return { receivable: null, payments: [], credit: null };
       return { receivable: owed(requireCustomer(input)), payments: [], credit: null };
     case 'TAX_INVOICE_RECEIPT':
       // MUT-662: applying a payment request, it pays the request's Owed and posts no Owed of its own.

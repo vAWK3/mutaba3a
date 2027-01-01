@@ -72,6 +72,29 @@ describe('outputVatRowsOf, later changes', () => {
   const events = (documents: OutputDocument[], ...paid: PaidMoney[]) => outputVatRowsOf(owed, { documents, money: paid })!.map((r) => [r.date, r.vatMinor]);
   const bounced = money({ bouncedOn: '2026-11-06' });
 
+  it('a returned cheque does not take off again what a credit already took', () => {
+    const credited = (on: string, minor: bigint) => outputVatRowsOf(owed, { documents: [receipt('2026-10-12')], money: [bounced], credits: [{ on, minor }] })!.map((r) => [r.date, r.vatMinor]);
+    expect(credited('2026-10-20', 118000n)).toEqual([['2026-10-12', 9000n]]);
+    expect(credited('2026-10-20', 29500n)).toEqual([['2026-10-12', 9000n], ['2026-11-06', -4500n]]);
+    // After the return nothing was counted, so the credit takes nothing off and the return takes it all.
+    expect(credited('2026-11-20', 118000n)).toEqual([['2026-10-12', 9000n], ['2026-11-06', -9000n]]);
+  });
+
+  it('money freed from a credited tax invoice/receipt counts on another Owed as a receipt\'s: a return takes it off', () => {
+    const paid = doc({ docType: 'TAX_INVOICE_RECEIPT', billsOwed: false, documentDate: '2026-10-12', paymentIds: ['p1'] });
+    expect(events([paid], money({ from: '2026-11-02', bouncedOn: '2026-11-06' }))).toEqual([['2026-11-02', 9000n], ['2026-11-06', -9000n]]);
+    expect(events([paid], bounced)).toEqual([['2026-10-12', 9000n]]);
+  });
+
+  it('a terms correction moves the money with the day it was first put there', () => {
+    const at = (day: string) => new Date(`${day}T10:00:00Z`);
+    const row = (receivableId: string, createdAt: string, releasedAt: string | null, byCreditNote = false): AllocationHistoryRow => ({ paymentId: 'p1', receivableId, amountMinor: 59000n, createdAt: at(createdAt), releasedAt: releasedAt ? at(releasedAt) : null, byCreditNote, bouncedOn: null });
+    const history = [row('invoice', '2026-09-01', '2026-10-05', true), row('charge', '2026-09-02', '2026-11-03'), row('corrected', '2026-11-03', '2026-11-04'), row('again', '2026-11-04', null), row('later', '2026-11-05', null)];
+    const from = paidMoneyOf(history, (d) => d.toISOString().slice(0, 10));
+    expect(from.get('again')).toMatchObject([{ minor: 59000n, from: null }]);
+    expect(from.get('later')).toMatchObject([{ from: '2026-11-05' }]);
+  });
+
   it('a returned cheque takes the receipt\'s VAT off on the day of the return, and a new receipt counts on its own', () => {
     expect(events([receipt('2026-10-12')], bounced)).toEqual([['2026-10-12', 9000n], ['2026-11-06', -9000n]]);
     expect(events([receipt('2026-10-12'), receipt('2026-12-01', 'p2')], bounced, money({ paymentId: 'p2' }))).toEqual([['2026-10-12', 9000n], ['2026-11-06', -9000n], ['2026-12-01', 9000n]]);

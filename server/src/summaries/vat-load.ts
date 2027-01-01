@@ -131,6 +131,8 @@ async function outputFactsOf(store: LedgerStore, organizationId: string, owed: r
   const requestFacts = requests.length ? await store.issuing.paymentRequestFacts(organizationId, requests) : new Map();
   const dateOf = new Map(rows.map((d) => [d.id, d]));
   const unowned = await creditedInvoicesOf(store, organizationId, rows.filter((d) => d.docType === 'TAX_INVOICE' && d.receivableId === null).map((d) => d.id));
+  // MUT-2836: a charge whose cheque was returned and that was credited too (a terms correction): few, so read one by one.
+  const creditsOf = new Map(await Promise.all(receivables.filter((r) => money.get(r.id)?.some((m) => m.bouncedOn !== null)).map(async (r) => [r.id, (await store.receivables.listCredits(organizationId, r.id)).map((c) => ({ on: c.effectiveDate, minor: c.amountMinor }))] as const)));
   const base: IncomeBackingFacts = {
     documents: rows.map((d) => ({ ...d, cancelled: requestFacts.get(d.id)?.status === 'CANCELLED' })),
     paymentsOf,
@@ -149,9 +151,12 @@ async function outputFactsOf(store: LedgerStore, organizationId: string, owed: r
         const row = dateOf.get(d.id);
         const billsOwed = d.docType === 'TAX_INVOICE' || (d.docType === 'TAX_INVOICE_RECEIPT' && !!row && (row.receivableId === r.id || row.shareReceivableId === r.id || (r.origin === 'ISSUED_DOCUMENT' && r.originId === d.id)));
         const credited = unowned.get(d.id)?.credited;
-        return row ? [{ docType: d.docType, documentDate: row.documentDate, paymentIds: [...(row.paymentId ? [row.paymentId] : []), ...row.paymentLineIds], billsOwed, ...(credited ? { credited: { invoiceId: d.id, ...credited } } : {}) }] : [];
+        // MUT-2835 (ADR-830): a receipt's rest counts on the date of the tax invoice issued for it, as a whole receipt's does.
+        const restInvoice = d.docType === 'RECEIPT' ? rows.find((i) => i.docType === 'TAX_INVOICE' && i.receivableId === r.id && i.originalId === d.id) : undefined;
+        return row ? [{ docType: d.docType, documentDate: restInvoice && restInvoice.documentDate > row.documentDate ? restInvoice.documentDate : row.documentDate, paymentIds: [...(row.paymentId ? [row.paymentId] : []), ...row.paymentLineIds], billsOwed, ...(credited ? { credited: { invoiceId: d.id, ...credited } } : {}) }] : [];
       }),
       money: money.get(r.id) ?? [],
+      credits: creditsOf.get(r.id) ?? [],
     });
   }
   return out;

@@ -501,11 +501,11 @@ import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierC
 import { COPY_REPLAY_MS, type CopyKind } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, paidByOf, type MoneyDocument } from '../issuing/billing-documents.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
-import { allocationHistoryOf } from './allocation-history.js';
+import { allocationHistoryOf, freedByCreditNoteAt } from './allocation-history.js';
 import { freeMinor, onInvoiceMark, receiptOf, samePaymentOf, undoneMark, vatMonthsMoved, withCreditNotes } from '../issuing/recorded-money.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, linkedPays, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
 import { billsDeliveryNote, deliveryNoteRefusal, isLiveNoteInvoice, NOTE_INVOICE_TYPES, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
-import { billsRequestShare, hasNoOwnOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
+import { billsRequestShare, hasNoOwnOwed, invoicesEarlierDocument, isPartlyUsed, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, receiptMoneyOf, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import type { Currency } from '../money.js';
@@ -3195,7 +3195,7 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     putPaymentOnInvoice: (organizationId, on, at) =>
       this.prisma.$transaction(async (tx): Promise<PutPaymentOnInvoiceResult> => {
-        await lockOpenPeriod(tx, organizationId, await vatMonthsMovedTx(tx, organizationId, on));
+        await lockOpenPeriod(tx, organizationId, await vatMonthsMovedTx(tx, organizationId, on, null));
         await tx.$queryRaw`SELECT "id" FROM "payments" WHERE "id" = ${on.paymentId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
         const payment = await tx.payment.findFirst({ where: { id: on.paymentId, organizationId } });
         const owed = await tx.receivable.findFirst({ where: { id: on.receivableId, organizationId, deletedAt: null }, select: { customerId: true, currency: true } });
@@ -3219,7 +3219,8 @@ export class PrismaLedgerStore implements LedgerStore {
       this.prisma.$transaction(async (tx): Promise<TakePaymentOffInvoiceResult> => {
         const rowWith = (clientRequestKey: string, live: boolean) =>
           tx.paymentAllocation.findFirst({ where: { organizationId, paymentId: on.paymentId, receivableId: on.receivableId, clientRequestKey, ...(live ? { releasedAt: null } : {}), payment: { status: 'POSTED' } } });
-        if (await rowWith(onInvoiceMark(on.documentId), true)) await lockOpenPeriod(tx, organizationId, await vatMonthsMovedTx(tx, organizationId, on));
+        const put = await rowWith(onInvoiceMark(on.documentId), true);
+        if (put) await lockOpenPeriod(tx, organizationId, await vatMonthsMovedTx(tx, organizationId, on, put.createdAt));
         await tx.$queryRaw`SELECT "id" FROM "payments" WHERE "id" = ${on.paymentId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
         // A credit note releases rows under the Owed's lock, so the row is read once both are held.
         const owed = await tx.receivable.findFirst({ where: { id: on.receivableId, organizationId } });
@@ -10246,8 +10247,15 @@ function liveClientGrantWhere(accountantUserId: string): Prisma.AccountantGrantW
   };
 }
 
-/** MUT-2829: the months `vatMonthsMoved` names, read before the locks (issued dates never change). */
-async function vatMonthsMovedTx(tx: Tx, organizationId: string, on: { documentId: string; paymentId: string }): Promise<string[]> {
+/**
+ * MUT-2829: the months `vatMonthsMoved` names, read before the locks (issued dates never change). None for money put on
+ * the invoice (`putAt`; null: now) after a credit note freed it: it counts from that day, when the invoice's VAT stands (MUT-2836).
+ */
+async function vatMonthsMovedTx(tx: Tx, organizationId: string, on: { documentId: string; paymentId: string }, putAt: Date | null): Promise<string[]> {
+  const ended = await tx.paymentAllocation.findMany({ where: { organizationId, paymentId: on.paymentId, releasedAt: { not: null } } });
+  const notes = ended.length ? await tx.issuedDocument.findMany({ where: { organizationId, docType: 'CREDIT_NOTE', issuedAt: { in: ended.map((a) => a.releasedAt!) } }, select: { issuedAt: true } }) : [];
+  const freedAt = freedByCreditNoteAt(allocationHistoryOf(ended.map((a) => ({ ...a, bouncedOn: null })), notes.map((n) => n.issuedAt)));
+  if (freedAt !== null && (putAt === null || putAt.getTime() > freedAt)) return [];
   const invoice = await tx.issuedDocument.findFirst({ where: { id: on.documentId, organizationId }, select: { documentDate: true, customerId: true, currency: true } });
   if (!invoice?.customerId || !(await tx.payment.findFirst({ where: { id: on.paymentId, organizationId, customerId: invoice.customerId, currency: invoice.currency }, select: { id: true } }))) return [];
   return vatMonthsMoved(receiptOf(on.paymentId, await linkedDocumentsOf(tx, organizationId, { receivableIds: [], paymentIds: [on.paymentId], documentIds: [] })), invoice);
@@ -12268,30 +12276,48 @@ async function lockBundleTx(tx: Tx, input: IssueDocumentInput, lines: readonly I
 /**
  * MUT-2167 (ADR-642): a tax invoice for a receipt. Locks the receipt's row (so two 305s for one receipt queue and the
  * second sees the first), then its Received in id order (the order payment writers take, so an allocation racing this
- * waits), reads them again under the locks and asks `receiptInvoiceRefusal`. Answers the Received the 305 links to.
+ * waits), reads them again under the locks and asks `receiptInvoiceRefusal`. Answers the Received the 305 links to, or
+ * (MUT-2835) the ones whose free rest it is for.
  */
-async function lockReceiptInvoiceTx(tx: Tx, input: IssueDocumentInput, receiptId: string): Promise<string> {
+async function lockReceiptInvoiceTx(tx: Tx, input: IssueDocumentInput, receiptId: string): Promise<{ paymentId: string } | { restOf: PaymentRecord[] }> {
   const { organizationId } = input;
   const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "issued_documents" WHERE "id" = ${receiptId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
   if (locked.length === 0) throw new IssueRefused({ kind: 'original_not_found' });
   const receipt = await tx.issuedDocument.findFirst({ where: { id: receiptId, organizationId }, select: { docType: true, customerId: true, currency: true, grossMinor: true, originalId: true, paymentId: true } });
-  const lines = await tx.issuedDocumentPaymentLine.findMany({ where: { organizationId, documentId: receiptId, paymentId: { not: null } }, select: { paymentId: true } });
-  const paymentIds = [...new Set([...(receipt?.paymentId ? [receipt.paymentId] : []), ...lines.map((l) => l.paymentId!)])].sort();
+  const paymentIds = await documentPaymentIdsTx(tx, organizationId, receiptId);
   if (paymentIds.length > 0) await tx.$queryRaw`SELECT "id" FROM "payments" WHERE "id" = ANY(${paymentIds}::uuid[]) AND "organizationId" = ${organizationId}::uuid ORDER BY "id" FOR UPDATE`;
-  const [payments, allocations, invoices] = await Promise.all([
-    tx.payment.findMany({ where: { id: { in: paymentIds }, organizationId }, select: { status: true } }),
-    tx.paymentAllocation.count({ where: { organizationId, paymentId: { in: paymentIds }, releasedAt: null } }),
-    tx.issuedDocument.findMany({ where: { organizationId, docType: 'TAX_INVOICE', originalId: receiptId }, select: { id: true, grossMinor: true } }),
+  const [payments, invoices] = await Promise.all([
+    tx.payment.findMany({ where: { id: { in: paymentIds }, organizationId }, orderBy: { id: 'asc' } }),
+    tx.issuedDocument.findMany({ where: { organizationId, docType: 'TAX_INVOICE', receivableId: null, originalId: receiptId }, select: { id: true, grossMinor: true } }),
   ]);
   // MUT-2194: a 305 credit notes cover in full leaves the receipt without a tax document again.
   const credited = await creditedByNotes(tx, organizationId, invoices.map((d) => d.id));
   const documented = invoices.some((d) => isLive({ grossMinor: d.grossMinor, creditedMinor: credited.get(d.id) ?? 0n }));
+  const money = receiptMoneyOf(payments);
   const refusal = receiptInvoiceRefusal(
-    { receipt, moneyStands: paymentIds.length > 0 && payments.length === paymentIds.length && payments.every((p) => p.status === 'POSTED'), paysOwed: allocations > 0, documented },
+    { receipt, moneyStands: paymentIds.length > 0 && payments.length === paymentIds.length && payments.every((p) => p.status === 'POSTED'), money, documented },
     input,
   );
   if (refusal) throw new IssueRefused(refusal);
-  return receipt!.paymentId ?? paymentIds[0]!;
+  return isPartlyUsed(money) ? { restOf: payments.filter((p) => freeMinor(p) > 0n) } : { paymentId: receipt!.paymentId ?? paymentIds[0]! };
+}
+
+/** The Received a document posted (its payment and its payment lines'), in id order. */
+async function documentPaymentIdsTx(tx: Tx, organizationId: string, documentId: string): Promise<string[]> {
+  const [doc, lines] = await Promise.all([
+    tx.issuedDocument.findFirst({ where: { id: documentId, organizationId }, select: { paymentId: true } }),
+    tx.issuedDocumentPaymentLine.findMany({ where: { organizationId, documentId, paymentId: { not: null } }, select: { paymentId: true } }),
+  ]);
+  return [...new Set([...(doc?.paymentId ? [doc.paymentId] : []), ...lines.map((l) => l.paymentId!)])].sort();
+}
+
+/** MUT-2835: whether this is a tax invoice for the rest of a partly used receipt; an unlocked read, asked again under the locks. */
+async function forRestOfReceiptTx(tx: Tx, input: IssueDocumentInput): Promise<boolean> {
+  if (!invoicesEarlierDocument(input)) return false;
+  const receipt = await tx.issuedDocument.findFirst({ where: { id: input.appliesToDocumentId!, organizationId: input.organizationId, docType: 'RECEIPT' }, select: { id: true } });
+  if (!receipt) return false;
+  const ids = await documentPaymentIdsTx(tx, input.organizationId, receipt.id);
+  return isPartlyUsed(receiptMoneyOf(await tx.payment.findMany({ where: { id: { in: ids }, organizationId: input.organizationId }, select: { amountMinor: true, allocatedMinor: true } })));
 }
 
 /**
@@ -12526,7 +12552,8 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   const expected = input.fromEntry ? fromEntryMode(await entryStateTx(tx, organizationId, input.fromEntry), input.docType) : null;
   const linked = expected === 'link';
   // Review fix 7: the year counters before any receivable lock, the order every other posting writer takes (MUT-443).
-  const postsOwed = !linked && postsNewOwed(input);
+  const forRest = await forRestOfReceiptTx(tx, input);
+  const postsOwed = forRest || (!linked && postsNewOwed(input));
   // MUT-1481: one Received per payment line, each numbered before any lock; a bundle's are taken over, not posted.
   const paymentLines = lineInputsOf(input);
   const postsReceived = !linked && (input.docType === 'TAX_INVOICE_RECEIPT' || input.docType === 'RECEIPT') && input.fromEntry?.kind !== 'payment' && !input.fromBundle && paymentLines.length > 0;
@@ -12550,6 +12577,8 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   let credited: CreditTarget | null = null;
   /** MUT-2167 (ADR-642): the receipt's Received a 305 for that receipt links to (it posts nothing). */
   let documentsPaymentId: string | null = null;
+  /** MUT-2835: the receipt's Received whose free rest a 305 is for: they pay the Owed it posts. */
+  let restOf: PaymentRecord[] = [];
   /** MUT-2168 (ADR-642): the request's Owed a 305 for its open amount bills (it posts nothing of its own). */
   let billsShareOf: string | null = null;
   if (originalId && input.docType === 'CREDIT_NOTE') {
@@ -12561,7 +12590,13 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     const kind = await tx.issuedDocument.findFirst({ where: { id: originalId, organizationId }, select: { docType: true } });
     // MUT-2168 (ADR-642): a 305 for a transaction invoice's open amount bills a share of the request's Owed.
     if (kind?.docType === 'PAYMENT_REQUEST') billsShareOf = await lockRequestInvoiceTx(tx, input, originalId);
-    else documentsPaymentId = await lockReceiptInvoiceTx(tx, input, originalId);
+    else {
+      const of = await lockReceiptInvoiceTx(tx, input, originalId);
+      if ('restOf' in of) restOf = of.restOf;
+      else documentsPaymentId = of.paymentId;
+      // The money moved between the two reads: the number taken no longer fits what it would post.
+      if (forRest !== restOf.length > 0) throw new IssueRefused({ kind: 'original_changed' });
+    }
   } else if (originalId) {
     // MUT-662: a 320 or 400 may apply a live payment request. MUT-2168: a 400 may pay a 305 that bills a request's share.
     const types: IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST'];
@@ -12612,7 +12647,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   // is ON CONFLICT DO NOTHING on its derived id, so two first sales make one row). The document names none.
   const walkInId = input.walkIn && input.docType === 'TAX_INVOICE_RECEIPT' ? walkInSalesCustomerIdOf(organizationId) : null;
   if (walkInId) await tx.customer.createMany({ data: [walkInSalesCustomer(organizationId, at)], skipDuplicates: true });
-  const plan: LedgerPlan = linked ? { receivable: null, payments: [], credit: null } : ledgerPlan(walkInId ? { ...input, customerId: walkInId } : input, number);
+  const plan: LedgerPlan = linked ? { receivable: null, payments: [], credit: null } : ledgerPlan(walkInId ? { ...input, customerId: walkInId } : input, number, forRest);
   const documentId = randomUUID();
   let receivableId: string | null = null;
   let paymentId: string | null = null;
@@ -12656,6 +12691,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     });
     receivableId = receivable.id;
   }
+  for (const p of restOf) await applyAllocations(tx, p, [{ receivableId: receivableId!, amountMinor: freeMinor(p) }], at, true);
   if (plan.payments.length > 0 && from?.kind === 'payment') {
     // I1-a: the captured Received becomes the document's, and pays its Owed (320) or the invoice it names (400).
     const planned = plan.payments[0]!;

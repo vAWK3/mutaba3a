@@ -1,7 +1,12 @@
+## 2027-01-01 - A receipt used in part asks for a tax invoice for the rest (MUT-2835)
+- Why: once part of a receipt's money was put on an invoice, nothing asked for a tax invoice for the rest, so its VAT could be missed.
+- Changed: the receipt's "Issue tax invoice" step stays, with the amount left. Issuing it uses up the payment and counts the VAT once, on the invoice's date (ADR-830). Receipts not used, or used up, are as before. One whose money was credited and given back no longer asks for an invoice.
+- No migration, contract or text change. Files: server/src/issuing/{receipt-invoice,ledger-plan,document-flow-load,recorded-money}.ts, income/amount-backing.ts, summaries/vat-load.ts, both stores; tests closed-month-vat, store-contract-issuing, store-contract-gl-posting.
+
 ## 2027-01-01 - A later change no longer moves the VAT of an earlier month (MUT-2836)
 - Why: the VAT report is worked out from the payments as they stand now, so a cheque returned in November took October's VAT away, and a credit note that kept the money for the client moved VAT between two earlier months, closed or not.
 - Changed (Basel, 2027-01-01, option A): what a receipt counted stays in its month and the change counts on the day it happens. A returned cheque takes its receipt's VAT off on the day of the return, unless a tax invoice stands for the debt. A credit note takes its VAT off on its own date only. Money it freed counts on the next entry from the day it is put there. The month being closed or open makes no difference.
-- **Release note: past VAT figures can read differently** for a business that had a receipt's cheque returned: the VAT is back in the receipt's month and comes off in the month of the return. Nothing stored changes.
+- **Release note:** when a receipt's cheque is returned, or a credit note frees its money, in a later month, the VAT stays in the receipt's month and comes off in the month of the change. Counted on production on 2027-01-01: no business has such a case. Nothing stored changes.
 - General ledger: an entry that stands again after its month was closed is posted as today's adjustment. Undo of "Same payment" had left the VAT of a credited tax invoice out.
 - No migration, no contract or text change. Files: server/src/summaries/{output-vat,vat-load}.ts, repositories/{allocation-history,prisma,memory,ports}.ts, auth/store-guard.ts, general-ledger/engine.ts. ADR-829.
 

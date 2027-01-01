@@ -36,7 +36,7 @@ export function samePaymentOf(p: RecordedPayment, documents: readonly LinkedDocu
   }
   if (receipt.docType !== 'RECEIPT' || (receipt.originalId && receipt.originalId !== invoiceId)) return null;
   const creditedOn = (id: string) => documents.reduce((sum, d) => sum + (d.docType === 'CREDIT_NOTE' && d.originalId === id ? d.grossMinor : 0n), 0n);
-  const invoiced = documents.some((d) => d.docType === 'TAX_INVOICE' && d.originalId === receipt.id && isLive({ grossMinor: d.grossMinor, creditedMinor: creditedOn(d.id) }));
+  const invoiced = documents.some((d) => d.docType === 'TAX_INVOICE' && d.receivableId === null && d.originalId === receipt.id && isLive({ grossMinor: d.grossMinor, creditedMinor: creditedOn(d.id) }));
   return invoiced ? null : 'PUT_ON_INVOICE';
 }
 

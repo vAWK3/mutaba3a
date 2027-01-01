@@ -1,4 +1,4 @@
-import type { IssueDocumentInput, IssueResult, IssuedDocumentRecord, ReceivableRecord } from '../repositories/ports.js';
+import type { IssueDocumentInput, IssueResult, IssuedDocumentRecord, PaymentRecord, ReceivableRecord } from '../repositories/ports.js';
 import { creditCap } from './credit-split.js';
 import { paymentIdsOf } from '../summaries/output-vat.js';
 
@@ -9,9 +9,11 @@ import { paymentIdsOf } from '../summaries/output-vat.js';
  * receipt's Received (`paymentId`), and its VAT counts once, from the 305, on the 305's date (`hasNoOwed`; the receipt is
  * not VAT-bearing). The VAT period is the accountant's to confirm; the 305's date is the default.
  *
- * Offered only while the receipt's money stands on its own: a receipt that pays a tax invoice or a transaction invoice
- * (its Received pays an Owed, whose VAT already counts through that Owed) is refused, as is one whose money was
- * reversed. One live 305 per receipt (MUT-2194: one a credit note covers in full no longer counts). Both stores ask `receiptInvoiceRefusal` under the receipt's lock. Pure.
+ * MUT-2835 (ADR-830): a receipt partly used for an invoice takes a 305 for the rest of it. That one posts an Owed of its
+ * own and the free money pays it in the same transaction, so each part counts through its own Owed (`receiptMoneyOf`).
+ *
+ * A receipt whose money is all on an invoice or a transaction invoice (its VAT already counts through that Owed) is
+ * refused, as is one whose money was reversed. One live 305 per receipt (MUT-2194: one a credit note covers in full no longer counts). Both stores ask `receiptInvoiceRefusal` under the receipt's lock. Pure.
  */
 
 /** What a store reads of the receipt a 305 documents, under its lock. */
@@ -19,9 +21,8 @@ export interface ReceiptInvoiceFacts {
   receipt: Pick<IssuedDocumentRecord, 'docType' | 'customerId' | 'currency' | 'grossMinor' | 'originalId'> | null;
   /** Every Received the receipt posted is still POSTED. */
   moneyStands: boolean;
-  /** A Received of the receipt has a live allocation on an Owed (it pays something). */
-  paysOwed: boolean;
-  /** A live tax invoice (not covered in full by credit notes) already documents the receipt. */
+  money: ReceiptMoney;
+  /** A live tax invoice with no Owed of its own (not covered in full by credit notes) already documents the whole receipt. */
   documented: boolean;
 }
 
@@ -33,17 +34,34 @@ export function invoicesEarlierDocument(input: Pick<IssueDocumentInput, 'docType
 /** The Received a receipt posted (its payment and its payment lines'). */
 export const receiptPaymentIds = (receipt: Pick<IssuedDocumentRecord, 'paymentId' | 'paymentLines'>): string[] => paymentIdsOf(receipt);
 
+/** What of a receipt's money is used (on an Owed, or given back) and what is free, over its Received. */
+export interface ReceiptMoney {
+  usedMinor: bigint;
+  freeMinor: bigint;
+}
+
+export function receiptMoneyOf(payments: ReadonlyArray<Pick<PaymentRecord, 'amountMinor' | 'allocatedMinor'>>): ReceiptMoney {
+  const usedMinor = payments.reduce((sum, p) => sum + p.allocatedMinor, 0n);
+  return { usedMinor, freeMinor: payments.reduce((sum, p) => sum + p.amountMinor, 0n) - usedMinor };
+}
+
+/** MUT-2835: partly used: its tax invoice is for the rest, and posts an Owed the rest pays. */
+export const isPartlyUsed = (money: ReceiptMoney): boolean => money.usedMinor > 0n && money.freeMinor > 0n;
+
+/** What a tax invoice for the receipt must be for: all of it, or the free rest; 0 when nothing is free. */
+export const invoiceableMinor = (receipt: Pick<IssuedDocumentRecord, 'grossMinor'>, money: ReceiptMoney): bigint => (money.usedMinor > 0n ? money.freeMinor : receipt.grossMinor);
+
 export function receiptInvoiceRefusal(
   facts: ReceiptInvoiceFacts,
   input: Pick<IssueDocumentInput, 'customerId' | 'currency' | 'composed'>,
 ): Extract<IssueResult, { kind: 'original_not_found' | 'original_refused' }> | null {
   const { receipt } = facts;
   if (!receipt || receipt.docType !== 'RECEIPT' || !receipt.customerId || receipt.customerId !== input.customerId) return { kind: 'original_not_found' };
-  if (receipt.originalId || facts.paysOwed) return { kind: 'original_refused', reason: 'RECEIPT_PAYS_INVOICE' };
+  if (receipt.originalId || invoiceableMinor(receipt, facts.money) <= 0n) return { kind: 'original_refused', reason: 'RECEIPT_PAYS_INVOICE' };
   if (!facts.moneyStands) return { kind: 'original_refused', reason: 'RECEIPT_REVERSED' };
   if (facts.documented) return { kind: 'original_refused', reason: 'RECEIPT_ALREADY_DOCUMENTED' };
   if (receipt.currency !== input.currency) return { kind: 'original_refused', reason: 'CURRENCY_MISMATCH' };
-  if (receipt.grossMinor !== input.composed.grossMinor) return { kind: 'original_refused', reason: 'AMOUNT_MISMATCH' };
+  if (invoiceableMinor(receipt, facts.money) !== input.composed.grossMinor) return { kind: 'original_refused', reason: 'AMOUNT_MISMATCH' };
   return null;
 }
 

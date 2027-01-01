@@ -1022,6 +1022,43 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect((await store.issuing.putPaymentOnInvoice(w.a.id, { ...on(late.paymentId!), expectedVersion: 1 }, at(6))).kind).toBe('done');
     });
 
+    it('MUT-2836: money a credit note freed goes on the replacement invoice, and off it, though its receipt\'s month is closed', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const receipt = await w.issued(store, w.issue({ docType: 'RECEIPT', amount: 1_180, documentDate: '2026-10-20', payment: { method: 'BANK', reference: null, receivedOn: '2026-10-20' } }), 1);
+      const first = await w.issued(store, w.issue({ documentDate: '2026-10-21' }), 2);
+      const on = (d: typeof first) => ({ documentId: d.id, receivableId: d.receivableId!, paymentId: receipt.paymentId! });
+      const put = async (d: typeof first, ms: number) => store.issuing.putPaymentOnInvoice(w.a.id, { ...on(d), expectedVersion: (await store.payments.getById(w.a.id, receipt.paymentId!))!.version }, at(ms));
+      expect((await put(first, 3)).kind).toBe('done');
+      await store.organizations.closeMonth(w.a.id, '2026-10', null, at(4), { actorId: w.user.id, requestId: null });
+      await w.issued(store, w.issue({ docType: 'CREDIT_NOTE', originalId: first.id, payment: null, paidPart: { mode: 'KEEP' } }), 5);
+      const second = await w.issued(store, w.issue({ documentDate: '2026-11-22' }), 6);
+      expect((await put(second, 7)).kind).toBe('done');
+      expect((await store.issuing.takePaymentOffInvoice(w.a.id, on(second), at(8))).kind).toBe('done');
+    });
+
+    it('MUT-2835: a receipt partly used takes a tax invoice for the rest, which posts an Owed that the rest pays', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const invoice = await w.issued(store, w.issue());
+      const receipt = await w.issued(store, w.issue({ docType: 'RECEIPT', amount: 2_360 }), 2);
+      const paymentId = receipt.paymentId!;
+      const version = async () => (await store.payments.getById(w.a.id, paymentId))!.version;
+      expect((await store.issuing.putPaymentOnInvoice(w.a.id, { documentId: invoice.id, receivableId: invoice.receivableId!, paymentId, expectedVersion: await version() }, at(3))).kind).toBe('done');
+      const rest = (amount = 1_000) => w.issue({ amount, appliesToDocumentId: receipt.id, dueDate: null });
+      expect(await store.issuing.issue(rest(2_000), at(4))).toEqual({ kind: 'original_refused', reason: 'AMOUNT_MISMATCH' });
+      const both = await Promise.all([rest(), rest()].map((input) => store.issuing.issue(input, at(4))));
+      expect(both.map((r) => r.kind).sort()).toEqual(['issued', 'original_refused']);
+      expect(both).toContainEqual({ kind: 'original_refused', reason: 'RECEIPT_PAYS_INVOICE' });
+      const own = both.flatMap((r) => (r.kind === 'issued' ? [r.document] : []))[0]!;
+      expect(own).toMatchObject({ originalId: receipt.id, paymentId: null });
+      expect(await store.receivables.getById(w.a.id, own.receivableId!)).toMatchObject({ origin: 'ISSUED_DOCUMENT', originId: own.id, status: 'SETTLED', paidMinor: shekels(1_180) });
+      expect(await store.payments.getById(w.a.id, paymentId)).toMatchObject({ allocatedMinor: shekels(2_360) });
+      // Credited and the money kept: that part is free again and takes another.
+      await w.issued(store, w.issue({ docType: 'CREDIT_NOTE', originalId: own.id, payment: null, paidPart: { mode: 'KEEP' } }), 5);
+      expect((await w.issued(store, rest(), 6)).receivableId).not.toBeNull();
+    });
+
     it('MUT-2829: Undo answers nothing to undo once a credit note split what was put back on the invoice', async () => {
       const store = await makeStore();
       const w = await world(store);
