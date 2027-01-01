@@ -116,6 +116,21 @@ describe('MUT-1476: apply names the account', () => {
     expect(stored.paymentAccountId).toBeNull();
   });
 
+  it('MUT-2832: sent again after the payment\'s month was reopened, it sets the account and applies the money once', async () => {
+    const w = await world();
+    const other = await w.add({ kind: 'BANK', tail: '7788' });
+    const p = await received(w, 'BANK', { occurredOn: '2026-10-20' });
+    const owed = await w.owed();
+    await w.post('/v1/close', { month: '2026-10' }, 200);
+    const again = () => w.h.app.request(`/v1/payments/${p.id}/apply`, json({ paymentAccountId: other.id, allocations: [{ receivableId: owed.id, amount: '100.00' }] }, { ...w.on, 'idempotency-key': 'apply-and-reopen' }));
+    const refused = await again();
+    expect([refused.status, (await read(refused)).error.code]).toEqual([409, 'PERIOD_CLOSED']);
+    await w.post('/v1/close/reopen', { month: '2026-10', reason: 'late receipt' }, 200);
+    const done = await again();
+    expect(done.status, await done.clone().text()).toBe(200);
+    expect((await read(done)).payment).toMatchObject({ paymentAccountId: other.id, allocated: '100.00' });
+  });
+
   it('a mismatch, an archived account or a stranger is 422 and applies nothing', async () => {
     const w = await world();
     const cash = await received(w, 'CASH');

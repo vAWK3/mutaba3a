@@ -15,7 +15,7 @@ import type { IdempotencyClaim, IntegrationProvider, LedgerStore, UserIdempotenc
  *   mismatch    → 422 IDEMPOTENCY_KEY_REUSED (same key, different request)
  *   in_progress → 409 OPERATION_IN_PROGRESS (a concurrent request owns it)
  *
- * A 5xx releases the key so the client may retry; 2xx and 4xx are final.
+ * A 5xx releases the key so the client may retry; 2xx and 4xx are final, but for the refusals `runIdempotent` lists.
  * The fingerprint covers method, path and body, so the same key cannot be
  * replayed against a different operation. The body counts by meaning, not
  * bytes (MUT-199): see `requestFingerprint`.
@@ -50,7 +50,7 @@ export interface IdempotentOutcome {
  * The claim → run → complete-or-fail state machine, free of any framework (MUT-436, review R4/OV4): the Hono
  * middlewares below and the MCP write tools both run it. `fingerprints` are tried in order, the first being the
  * current one; a later one only matches a key stored under it (the pre-MUT-199 byte fingerprint).
- *   new         → run; a 5xx, a 429 or a 409 PLAN_LIMIT releases the key (nothing was done), any other status is stored and replays
+ *   new         → run; a 5xx, a 429, a 409 PLAN_LIMIT or a 409 PERIOD_CLOSED releases the key (nothing was done), any other status is stored and replays
  *   replay      → the stored outcome, `replayed: true`
  *   mismatch    → 422 IDEMPOTENCY_KEY_REUSED
  *   in_progress → 409 OPERATION_IN_PROGRESS
@@ -93,13 +93,16 @@ export async function runIdempotent(
   // upgrade or the monthly reset instead of replaying the refusal for ever.
   // MUT-2824: a refusal because an earlier attempt recorded other details is about the key, not this request's answer.
   // MUT-2591: Makhzan's monthly limit is the same: nothing was made, and a bigger plan opens it.
-  if (outcome.status >= 500 || outcome.status === 429 || (outcome.status === 409 && (isPlanLimitBody(outcome.body) || isMonthlyLimitBody(outcome.body))) || (outcome.status === 422 && isKeyReusedBody(outcome.body))) {
+  // MUT-2832: a closed month saved nothing, and the person may reopen it from the form and press Save again.
+  if (outcome.status >= 500 || outcome.status === 429 || (outcome.status === 409 && (isPlanLimitBody(outcome.body) || isMonthlyLimitBody(outcome.body) || isPeriodClosedBody(outcome.body))) || (outcome.status === 422 && isKeyReusedBody(outcome.body))) {
     await ops.fail({ key, at: now });
   } else {
     await ops.complete({ key, responseStatus: outcome.status, responseBody: outcome.body, at: (input.completedAt ?? (() => now))() });
   }
   return { ...outcome, replayed: false };
 }
+
+const isPeriodClosedBody = (body: unknown): boolean => (body as { error?: { code?: unknown } } | null)?.error?.code === 'PERIOD_CLOSED';
 
 const isKeyReusedBody = (body: unknown): boolean => (body as { error?: { code?: unknown } } | null)?.error?.code === 'IDEMPOTENCY_KEY_REUSED';
 
