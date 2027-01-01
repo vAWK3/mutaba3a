@@ -610,6 +610,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-829 | What a document counted as output VAT stays in its month; a later change counts on its own day (MUT-2836; amends ADR-642, MUT-2076), 2027-01-01 | Active. Basel chose it on 2027-01-01 from three options; he can have an accountant confirm it before the release. | 2027-01-01 |
 | ADR-830 | The unused rest of a receipt takes a tax invoice with an entry of its own, which that money pays (MUT-2835; amends ADR-642), 2027-01-01 | Active. | 2027-01-01 |
 | ADR-831 | A credit takes off only VAT that was counted, and a tax document with no Owed of its own counts by itself (MUT-2837; amends ADR-829, MUT-1278, MUT-2167), 2027-01-01 | Active. | 2027-01-01 |
+| ADR-832 | A business that started in another app gets its MTB3A record under the organization's id, on its owner's first visit (BAR-131; amends ADR-543 d1, ADR-711 d1 and ADR-755; extends ADR-799), 2027-01-01 | Accepted for the first visit (Basel, 2026-12-27, for Makhzan: a business is added when its owner first opens the app). Point 6 waits for Basel. | 2027-01-01 |
 <!-- index:end -->
 
 ---
@@ -14445,3 +14446,21 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 6. The general ledger posts an entry that stands again after its month was closed as today's adjustment.
 
 **Rejected**: applying it only once a month is closed (figures would depend on when someone pressed Close); refusing the return or the credit note until the month is reopened (the bank has already returned the cheque, and ADR-564 checks the event's own date).
+## ADR-832: A business that started in another app gets its MTB3A record under the organization's id, on its owner's first visit (BAR-131; amends ADR-543 d1, ADR-711 d1 and ADR-755; extends ADR-799), 2027-01-01
+
+**Status:** Accepted for the first visit (Basel, 2026-12-27, for Makhzan: a business is added when its owner first opens the app). Point 6 waits for Basel.
+
+**Context.** Since Team contract 0.7.0 an organization can exist before MTB3A knows it. The apps share one id for a business, which until now MTB3A always gave.
+
+**Decision**
+
+1. **The shared id is the organization's id.** It equals the MTB3A record's id whenever there is a record (amends ADR-543 d1, ADR-711 d1). Makhzan knows a business by the organization's id (amends ADR-755).
+2. **The record is made on the owner's first visit** (`/v1/me`, before the list is read), for every business the Team service says they own, is TEAM, and has MTB3A connected. No extra sign-in: the connection was made with the owner's fresh token. An app that only connects MTB3A never calls it. At most 3 seconds, and no write starts after that; a failure never stops the visit, and one from 15 seconds on tries again. A business with no name in the Team service waits for one.
+3. **The partner call can name the organization** (`organizationId`). MTB3A's own refusals come first, then it connects itself with the owner's own fresh token (the Team service refuses an unknown business, another person or an old sign-in), then it writes: a refusal known by then makes no account and leaves no connection behind. Only a race (another call for the tenant, or the owner's first visit at the same moment) can leave the connection, and the next visit then makes the record. A record already there is connected like a picked business. Malafat can't name one: the operator connects it, as for a pick.
+4. **The Team service decides who the owner is**, by Barmajiyat uid, asked again for each business. Nothing is matched by name or email, and an id that has a record is never touched.
+5. **Never made:** a business whose home app is MTB3A (it was here and was erased), and one under whose id an erased business left something: documents, details and the retention log kept by law, or files and papers still to be erased (the clean-up goes by id, so it would take the new record's too). Once that is gone, the id can be used again; a purge run that still holds the id empties nothing once a record has it.
+6. Businesses started in MTB3A, Mthool or Malafat keep getting their id from MTB3A (today's behaviour; waits for Basel).
+7. **The team is recorded TEAM with no rows of MTB3A's**, in the same transaction, so nothing is seeded or mirrored over it. The name starts as the Team service's; from then on MTB3A is the only app that renames (contract 0.7.0), so the reconciler keeps sending it.
+8. Currency and time zone are the owner's own in MTB3A; the free plan's open business stays as in ADR-799 d4.
+
+**Consequences.** `/v1/me` may write, once per business. The switch is TEAM_PROFILE_LIST, for the visit and the partner call alike.

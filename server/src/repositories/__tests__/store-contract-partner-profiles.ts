@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { MALAFAT_GRANTED_BY } from '../../billing/entitlement.js';
 import { UniqueViolation } from '../memory.js';
-import type { AssignProfileOwnerInput, ConnectOwnedProfileInput, LedgerStore, ProvisionPartnerProfileInput } from '../ports.js';
+import type { AddTeamBusinessInput, AssignProfileOwnerInput, ConnectOwnedProfileInput, LedgerStore, ProvisionPartnerProfileInput } from '../ports.js';
 
 /** MUT-2554 (ADR-799) storage contract: an app's business and its owner are written together or not at all. */
 export function describeLedgerStorePartnerProfilesContract(name: string, makeStore: () => Promise<LedgerStore>): void {
@@ -61,6 +61,102 @@ export function describeLedgerStorePartnerProfilesContract(name: string, makeSto
       expect(await chosen(store, second)).toEqual([]);
       expect((await store.users.getById(second))?.businessAt ?? null).toBeNull();
       expect(await actions(store, old.organization.id)).not.toContain('billing.active_businesses_chosen');
+    });
+
+    describe('BAR-131: a business that started in another app', () => {
+      const added = (ownerUserId: string, over: Partial<AddTeamBusinessInput> = {}): AddTeamBusinessInput => ({
+        organizationId: randomUUID(), ownerUserId, name: 'Olive Press', slug: `olive-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', freeBusinessCap: 1, home: 'makhzan', connection: null, requestId: 'req-1', at: later, ...over,
+      });
+
+      const close = async (store: LedgerStore, userId: string) => {
+        const session = await store.sessions.create({ userId, tokenDigest: `${randomUUID()}${randomUUID()}`.replace(/-/g, ''), kind: 'cookie', at, idleExpiresAt: later, absoluteExpiresAt: later, userAgent: null });
+        await store.users.requestClosure({ userId, at: later, deleteAfter: later, endedSubscriptionIds: [], exceptSessionId: session.id, audit: [] });
+      };
+
+      it('gets its record under the same id, with its owner, its team as TEAM and the audit', async () => {
+        const store = await makeStore();
+        const userId = await person(store);
+        const i = added(userId);
+        expect(await store.partnerProfiles.addFromTeam(i)).toMatchObject({ kind: 'created', organization: { id: i.organizationId, name: 'Olive Press' }, integration: null });
+        expect(await store.organizations.getById(i.organizationId)).toMatchObject({ ownerUserId: userId, profileType: 'BUSINESS', personalOwnerUserId: null });
+        expect(await store.memberships.find(userId, i.organizationId)).toMatchObject({ role: 'OWNER' });
+        expect(await store.businessTeams.get(i.organizationId)).toMatchObject({ source: 'TEAM', mirroredMemberIds: [] });
+        expect((await store.users.getById(userId))?.businessAt).toEqual(later);
+        const events = await store.audit.listByOrganization(i.organizationId, 50);
+        expect(events.find((e) => e.action === 'organization.added_from_team')?.metadata).toEqual({ home: 'makhzan', askedBy: 'MTB3A' });
+        expect(events.map((e) => e.action)).toEqual(expect.arrayContaining(['organization.created', 'membership.granted']));
+      });
+
+      it('connects the app that asked, in the same write; a taken tenant leaves nothing behind', async () => {
+        const store = await makeStore();
+        const userId = await person(store);
+        const connection = { provider: 'MTHOOL' as const, externalTenantId: `t-${unique()}` };
+        const i = added(userId, { connection });
+        expect(await store.partnerProfiles.addFromTeam(i)).toMatchObject({ kind: 'created', integration: { ...connection, organizationId: i.organizationId, status: 'CONNECTED' } });
+        expect(await actions(store, i.organizationId)).toContain('organization.provisioned_for_partner');
+        const second = added(userId, { connection });
+        await expect(store.partnerProfiles.addFromTeam(second)).rejects.toBeInstanceOf(UniqueViolation);
+        expect(await store.organizations.getById(second.organizationId)).toBeNull();
+        expect(await store.businessTeams.get(second.organizationId)).toBeNull();
+      });
+
+      it('an id that has a record is left as it is, whoever asks, also twice at once', async () => {
+        const store = await makeStore();
+        const [first, second] = [await person(store), await person(store)];
+        const i = added(first);
+        const results = await Promise.all([1, 2].map((n) => store.partnerProfiles.addFromTeam({ ...i, slug: `s${n}-${unique()}` })));
+        expect(results.map((r) => r.kind).sort()).toEqual(['created', 'exists']);
+        expect(await store.partnerProfiles.addFromTeam(added(second, { organizationId: i.organizationId, name: 'Taken over' }))).toEqual({ kind: 'exists' });
+        expect(await store.organizations.getById(i.organizationId)).toMatchObject({ ownerUserId: first, name: 'Olive Press' });
+      });
+
+      it('keeps the free plan’s business already in use open, and makes nothing for a closing account', async () => {
+        const store = await makeStore();
+        const userId = await person(store);
+        const { organization } = await made(store, input(userId));
+        await store.partnerProfiles.addFromTeam(added(userId));
+        expect(await chosen(store, userId)).toEqual([organization.id]);
+        expect(await store.partnerProfiles.addFromTeam(added(randomUUID()))).toEqual({ kind: 'owner_unavailable' });
+        await close(store, userId);
+        expect(await store.partnerProfiles.addFromTeam(added(userId))).toEqual({ kind: 'owner_unavailable' });
+      });
+
+      it.each(['files', 'papers'])('an erased business’s id waits until its files and papers are erased, its %s first, then can be used again', async (first_) => {
+        const store = await makeStore();
+        const first = await person(store);
+        const i = added(first);
+        await store.partnerProfiles.addFromTeam(i);
+        expect(await store.partnerProfiles.hasLeftovers(i.organizationId)).toBe(false);
+        await close(store, first);
+        const due = new Date(later.getTime() + 60 * 86_400_000);
+        expect(await store.accountPurge.claim(first, due)).not.toBeNull();
+        expect((await store.accountPurge.purge(first, due))?.deleteProfileIds).toContain(i.organizationId);
+        const again = async () => (await store.partnerProfiles.addFromTeam(added(await person(store), { organizationId: i.organizationId }))).kind;
+        expect(await store.partnerProfiles.hasLeftovers(i.organizationId)).toBe(true);
+        expect(await again()).toBe('kept_records');
+        const files = () => store.accountPurge.finishStoragePurge(i.organizationId);
+        const papers = () => store.paperCopies.settleErasure({ id: i.organizationId, tries: 1, result: 'done' });
+        await (first_ === 'files' ? files : papers)();
+        expect(await again()).toBe('kept_records');
+        await (first_ === 'files' ? papers : files)();
+        expect(await again()).toBe('created');
+      });
+
+      it('its retention log blocks the id: an old archive never stands for a new record’s documents', async () => {
+        const store = await makeStore();
+        const i = added(await person(store));
+        await store.issuingRetention.record(i.organizationId, 'ARCHIVE_EXPORTED', { reference: 'SUP-1', documents: 1 }, at);
+        expect(await store.partnerProfiles.addFromTeam(i)).toEqual({ kind: 'kept_records' });
+      });
+
+      it('what the law keeps of an erased business blocks its id, its details alone too', async () => {
+        const store = await makeStore();
+        const i = added(await person(store));
+        const DETAILS = { legalName: 'Rana Haddad', vatId: '123456782', vatIdScheme: 'IL_VAT', country: 'IL', dealerType: 'LICENSED' as const, address: null, city: null, phone: null, email: null, website: null, pricesIncludeVat: false, ink: 'BLACK', documentStyle: 'PROFESSIONAL', defaultLanguage: 'he', paymentTermsDays: null, bankDetails: null, footerNote: null, offerAfterSave: true, offerSendAfterIssue: false, defaultDocumentsPreference: 'ON_PAYMENT' as const, accent: null, signLine: false, signerName: null };
+        await store.issuing.putIssuer(i.organizationId, DETAILS, null, at);
+        expect(await store.partnerProfiles.addFromTeam(i)).toEqual({ kind: 'kept_records' });
+        expect(await store.organizations.getById(i.organizationId)).toBeNull();
+      });
     });
 
     it('two at once for one tenant make one business', async () => {

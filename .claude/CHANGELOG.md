@@ -66,6 +66,12 @@
 - Every picture in every PDF goes the same way (`withReadableImages` in `printPdf`), and one document's pictures share one amount of memory. A stored one that can't be read fails to the caller, where an issued document prints again without that picture only, and a statement without its logo. A document nothing happens to for a minute fails alone and gives its turn back, and never more than two are drawn at once.
 - No migration, no contract change, no new text. Files: server/src/pdf/{png,jpeg,readable-images,print}.ts, issuing/pdf/render.ts; tests issuing/pdf/__tests__/logo-prints.test.ts.
 
+## 2027-01-01 - A business started in another Barmajiyat app gets its MTB3A record under the same id (BAR-131)
+- Why: a business made in Makhzan had no record here, so its owner saw it greyed ("No access in MTB3A") and nothing could be recorded in it.
+- Changed: when its owner opens MTB3A, a business they own in the Team service that has no record here gets one: the organization's id and name, them as owner, team source TEAM. The partner call takes an optional `organizationId` and does the same with the owner's Barmajiyat token, or connects the record when it is there. Never by name or email; never again for a business that started here and was erased, or while an erased one still has documents or files under its id. Malafat can't name an organization; the operator connects it.
+- Behind TEAM_PROFILE_LIST, the visit and the partner call alike. Contract 1.693.0-bar131, additive. No migration, no new text.
+- Files: server/src/identity/{team-businesses,team-profiles,team-client}.ts, routes/{me,partner-provisioning}.ts, repositories/*partner-profiles*.ts. ADR-832.
+
 ## 2027-01-01 - Invoicing setup: the chosen bank account shows as chosen (MUT-2809)
 - Why: while another account was being chosen both radios said checked, so the browser kept the printed one ticked, and pressing it to go back did nothing.
 - Changed (website): exactly one is ticked, the account being chosen, else the printed one. Files: src/hosted/pages/invoicing/BankDetailsSwitch.tsx and its test.
