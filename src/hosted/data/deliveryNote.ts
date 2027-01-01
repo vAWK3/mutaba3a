@@ -1,4 +1,5 @@
 import type { IssuedDocument, TypeSuggestion } from '../api/client';
+import { priceDecimalsOf, validPrice } from './documentCurrency';
 
 /**
  * MUT-2171 (epic MUT-2133, ADR-639, Basel's pick C): the delivery note's form and reading helpers. The server decides
@@ -94,9 +95,8 @@ export const EXIT_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /* The form's checks and sums (MUT-2171): decimal strings, exact, no floats. */
 const QUANTITY = /^\d{1,9}(\.\d{1,3})?$/;
-const PRICE = /^\d{1,13}(\.\d{1,2})?$/;
 export const positiveNoteQuantity = (q: string) => QUANTITY.test(q.trim()) && /[1-9]/.test(q);
-export const validNotePrice = (p: string) => PRICE.test(p.trim());
+export const validNotePrice = (p: string, currency: string) => validPrice(p, currency);
 
 /** `0905` or `9:5` typed becomes `09:05` as far as it goes; never more than five characters. */
 export function maskClock(typed: string): string {
@@ -105,22 +105,26 @@ export function maskClock(typed: string): string {
 }
 
 
-/** quantity × price, exact in thousandths of a cent; shown to two decimals. */
-export function lineAmount(line: Pick<NoteLine, 'quantity' | 'unitPrice'>): string {
-  const [qw = '0', qf = ''] = line.quantity.trim().split('.');
+/** Minor units as a decimal string with `digits` decimals. */
+const fromMinor = (minor: bigint, digits: number): string => {
+  const unit = 10n ** BigInt(digits);
+  return `${minor / unit}.${(minor % unit).toString().padStart(digits, '0')}`;
+};
+
+/** quantity × price, half up to the currency's minor unit (two decimals, three for JOD and KWD; MUT-2821). */
+export function lineAmount(line: Pick<NoteLine, 'quantity' | 'unitPrice'>, currency: string): string {
+  const digits = priceDecimalsOf(currency);
   const [pw = '0', pf = ''] = line.unitPrice.trim().split('.');
-  const q = BigInt(qw) * 1000n + BigInt(qf.padEnd(3, '0').slice(0, 3));
-  const price = BigInt(pw) * 100n + BigInt(pf.padEnd(2, '0').slice(0, 2));
-  const cents = (q * price + 500n) / 1000n;
-  return `${cents / 100n}.${(cents % 100n).toString().padStart(2, '0')}`;
+  const price = BigInt(pw) * 10n ** BigInt(digits) + BigInt(pf.padEnd(digits, '0').slice(0, digits));
+  return fromMinor((thousandths(line.quantity) * price + 500n) / 1000n, digits);
 }
 
-/** The sum of the lines' amounts, two decimals; null while any line is not yet a quantity and a price. */
-export function notesTotal(lines: readonly NoteLine[]): string | null {
-  let cents = 0n;
+/** The sum of the lines' amounts in the currency's decimals; null while any line is not yet a quantity and a price. */
+export function notesTotal(lines: readonly NoteLine[], currency: string): string | null {
+  let minor = 0n;
   for (const line of lines) {
-    if (!positiveNoteQuantity(line.quantity) || !validNotePrice(line.unitPrice)) return null;
-    cents += BigInt(lineAmount(line).replace('.', ''));
+    if (!positiveNoteQuantity(line.quantity) || !validNotePrice(line.unitPrice, currency)) return null;
+    minor += BigInt(lineAmount(line, currency).replace('.', ''));
   }
-  return `${cents / 100n}.${(cents % 100n).toString().padStart(2, '0')}`;
+  return fromMinor(minor, priceDecimalsOf(currency));
 }

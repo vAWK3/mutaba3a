@@ -1,4 +1,5 @@
 import type { IssuedDocument, Schemas } from '../api/client';
+import { validPrice } from './documentCurrency';
 
 /**
  * MUT-2217 (epic MUT-2005, W2 Issue faster): pure rules of the price list (saved items) in the issue drawer and its page.
@@ -113,13 +114,14 @@ export function saveCandidates(
   lines: readonly { description: string; kind: 'GOODS' | 'SERVICE'; unitPrice: string; pricesIncludeVat?: boolean; vatExempt?: boolean }[],
   fromList: ReadonlySet<number>,
   documentIncludesVat: boolean,
+  currency: string,
 ): SaveCandidate[] {
   const seen = new Set<string>();
   const out: SaveCandidate[] = [];
   lines.forEach((l, i) => {
     const description = l.description.trim();
     const price = l.unitPrice.trim();
-    if (fromList.has(i) || !description || !/^\d{1,13}(\.\d{1,2})?$/.test(price)) return;
+    if (fromList.has(i) || !description || !validPrice(price, currency)) return;
     const key = `${description.toLocaleLowerCase()}|${price}`;
     if (seen.has(key)) return;
     seen.add(key);
