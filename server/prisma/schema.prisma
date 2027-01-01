@@ -957,6 +957,9 @@ model Membership {
   /// Who gave or took it; null when the firm's key lowered it.
   moneyRightByUserId String?     @db.Uuid
   moneyRightAt       DateTime?
+  /// MUT-2863 (ADR-843): set when Malafat's Partner role made this person an owner; only such an ownership ends with the
+  /// role. Null for every other owner, and it means nothing on another role.
+  ownerThroughMalafatAt DateTime?
 
   @@id([userId, organizationId])
   @@index([organizationId])

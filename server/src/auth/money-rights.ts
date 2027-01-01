@@ -1,6 +1,8 @@
 import { ApiError } from '../errors.js';
-import type { MembershipRecord, MembershipRole, MoneyRightHeld, Organization, StoredMoneyRight } from '../repositories/ports.js';
+import { mainOwnerOf } from '../co-owners.js';
+import type { GivenMoneyRight, MakeOwnerRefusal, MembershipRecord, MembershipRole, MoneyRightHeld, Organization, StoredMoneyRight } from '../repositories/ports.js';
 import { profileOwnerOf } from '../personal-profile.js';
+import { isReviewers } from '../reviewers.js';
 
 /**
  * MUT-2856 (ADR-841, MALAFAT_MONEY_RIGHTS): the money right an owner gives one person of a Malafat firm.
@@ -15,6 +17,9 @@ import { profileOwnerOf } from '../personal-profile.js';
  * is never given one. Everything about the right is decided here; nothing else compares a right.
  */
 export const MONEY_RIGHTS = ['NONE', 'SEE', 'RECORD', 'MANAGE'] as const satisfies readonly MoneyRightHeld[];
+
+/** MUT-2863 (ADR-843): what a Partner may ask for somebody. OWNER is for a new Partner; the firm's key never asks it. */
+export const GIVEN_MONEY_RIGHTS = [...MONEY_RIGHTS, 'OWNER'] as const satisfies readonly GivenMoneyRight[];
 
 const rankOf = (right: MoneyRightHeld | null): number => (right === null ? -1 : MONEY_RIGHTS.indexOf(right));
 
@@ -59,17 +64,57 @@ export function moneyStandingOf(membership: RightRow, options: { on: boolean; ma
   return asRole;
 }
 
+/** What a person has, as the history says it: an owner's is OWNER, and null is no role here. */
+export const givenRightOf = (membership: RightRow | null): GivenMoneyRight | null => (membership ? (heldMoneyRight(membership) ?? 'OWNER') : null);
+
+type OwnedOrganization = Pick<Organization, 'id' | 'ownerUserId' | 'personalOwnerUserId' | 'firmOwnerUserId'>;
+type OwnerRow = Pick<MembershipRecord, 'userId' | 'role' | 'ownerThroughMalafatAt'>;
+
+/** MUT-2863: an ownership `makeOwner` made, which ends with the Partner role. */
+export const ownsThroughMalafat = (membership: OwnerRow | null | undefined): boolean => membership?.role === 'OWNER' && membership.ownerThroughMalafatAt != null;
+
+/**
+ * MUT-2863: whether the firm's key may end this ownership. Only one made through Malafat, never the main owner's, and
+ * never the last: `otherOwnerIds` are the other owners with a working account who are on the team.
+ */
+export function mayEndOwnership(organization: OwnedOrganization, membership: OwnerRow | null, otherOwnerIds: readonly string[]): boolean {
+  return ownsThroughMalafat(membership) && mainOwnerOf(organization) !== membership!.userId && !isReviewers(organization.id) && otherOwnerIds.length > 0;
+}
+
+/** MUT-2863: why somebody is not made an owner, checked under the organization's lock by both stores. Who already is one is not refused by the plan. */
+export function makeOwnerRefusal(facts: {
+  organization: OwnedOrganization;
+  /** Whoever asks, as a member here now. */
+  by: Pick<MembershipRecord, 'userId' | 'role'> | null;
+  userId: string;
+  /** Their account is active and not closing. */
+  usable: boolean;
+  /** The Barmajiyat account connected to theirs, and the one Malafat named. */
+  linkedUid: string | null;
+  uid: string;
+}): Exclude<MakeOwnerRefusal, { kind: 'owner_limit' }> | null {
+  const { organization, by } = facts;
+  if (organization.personalOwnerUserId || isReviewers(organization.id) || !facts.usable) return { kind: 'not_found' };
+  if (by?.role !== 'OWNER' || by.userId === facts.userId) return { kind: 'not_owner' };
+  return facts.linkedUid === facts.uid ? null : { kind: 'no_account' };
+}
+
 export type MoneyRightRefusal = { kind: 'not_found' } | { kind: 'owner' } | { kind: 'raise_refused' };
 
-/** Why a right is not written, checked under the organization's lock by both stores; `current` is null for somebody with no role here. */
+/**
+ * Why a right is not written, checked under the organization's lock by both stores; `current` is null for somebody with
+ * no role here. `endsOwnership`: `mayEndOwnership` said this owner may become less.
+ */
 export function moneyRightRefusal(
   organization: Pick<Organization, 'ownerUserId' | 'personalOwnerUserId'>,
   userId: string,
   current: RightRow | null,
   next: MoneyRightHeld,
   mayRaise: boolean,
+  endsOwnership = false,
 ): MoneyRightRefusal | null {
   if (organization.personalOwnerUserId) return { kind: 'not_found' };
+  if (endsOwnership) return null;
   if (current?.role === 'OWNER' || profileOwnerOf(organization) === userId) return { kind: 'owner' };
   if (!mayRaise && raisesMoneyRight(current ? heldMoneyRight(current) : null, next)) return current ? { kind: 'raise_refused' } : { kind: 'not_found' };
   return null;

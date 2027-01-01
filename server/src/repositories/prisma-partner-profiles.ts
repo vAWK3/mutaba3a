@@ -135,7 +135,7 @@ export function prismaPartnerProfiles(db: () => PrismaClient, malafatPays: () =>
           const updated = await tx.organization.update({ where: { id: organization.id }, data: { ownerUserId: input.ownerUserId, profileType: 'BUSINESS', firmOwnerUserId: null, version: { increment: 1 } } });
           const key = { userId: input.ownerUserId, organizationId: organization.id };
           await startAccess(tx, { ...key, at: input.at });
-          await tx.membership.upsert({ where: { userId_organizationId: key }, create: { ...key, role: 'OWNER', createdAt: input.at }, update: { role: 'OWNER' } });
+          await tx.membership.upsert({ where: { userId_organizationId: key }, create: { ...key, role: 'OWNER', createdAt: input.at }, update: { role: 'OWNER', ownerThroughMalafatAt: null } });
           await giveBusinessRole(tx, input.ownerUserId, input.at);
           await tx.auditEvent.createMany({ data: auditRows(ownerAssignedAudit(organization.id, input.ownerUserId), input.at) });
           return { kind: 'assigned' as const, organization: updated };

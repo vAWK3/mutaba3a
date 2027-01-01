@@ -2829,6 +2829,8 @@ export interface CreateUserInput {
 /** MUT-2856: the money right as the column keeps it; NONE is no value (auth/money-rights.ts). */
 export type StoredMoneyRight = 'SEE' | 'RECORD' | 'MANAGE';
 export type MoneyRightHeld = 'NONE' | StoredMoneyRight;
+/** MUT-2863: what a Partner may ask for somebody: a right, or owning the business. */
+export type GivenMoneyRight = MoneyRightHeld | 'OWNER';
 
 /** The access join: a user may see an organization's hosted profile. Access/no-access only. */
 export interface MembershipRecord {
@@ -2844,6 +2846,8 @@ export interface MembershipRecord {
   moneyRight?: StoredMoneyRight | null;
   moneyRightByUserId?: string | null;
   moneyRightAt?: Date;
+  /** MUT-2863: this OWNER is one through Malafat's Partner role, and stops being one with it. Absent for an owner in their own right. */
+  ownerThroughMalafatAt?: Date;
 }
 
 export interface UserRepository {
@@ -3185,14 +3189,42 @@ export interface SetMoneyRightInput {
 }
 
 /** MUT-2856: what the firm's key may do with a right: take from it, never add. */
-export type LowerMoneyRightInput = Omit<SetMoneyRightInput, 'mayRaise' | 'maxStaff'>;
+export type LowerMoneyRightInput = Omit<SetMoneyRightInput, 'mayRaise' | 'maxStaff'> & {
+  /** MUT-2863: the other owners the Team service has on the team now. With none of them left, an ownership made through Malafat stays. */
+  ownersOnTeam: readonly string[];
+};
+
+/** MUT-2863: what `memberships.makeOwner` writes. The caller has checked who asks and that the person is on the team. */
+export interface MakeOwnerInput {
+  organizationId: string;
+  userId: string;
+  /** The person's Barmajiyat account: it must be the one connected to `userId`. */
+  uid: string;
+  /** The owner who asks, read again under the lock. */
+  byUserId: string;
+  at: Date;
+  maxOwners: number;
+  /** `member.money_right_changed`; its metadata gets `{ from, to: 'OWNER' }`. Written in the same transaction, only when something changed. */
+  audit: AuditEventInput;
+}
+
+export type MakeOwnerRefusal =
+  /** No such business or person, or one this never touches (a personal profile, the store reviewers' business). */
+  | { kind: 'not_found' }
+  /** Whoever asks is no owner of it now. */
+  | { kind: 'not_owner' }
+  /** The Barmajiyat account is not connected to this MTB3A account. */
+  | { kind: 'no_account' }
+  | { kind: 'owner_limit'; used: number; cap: number };
+
+export type MakeOwnerResult = { kind: 'set' | 'unchanged'; membership: MembershipRecord } | MakeOwnerRefusal;
 
 export type SetMoneyRightResult =
-  | { kind: 'set'; membership: MembershipRecord; from: MoneyRightHeld | null }
+  | { kind: 'set'; membership: MembershipRecord; from: GivenMoneyRight | null }
   | { kind: 'unchanged'; membership: MembershipRecord }
   | { kind: 'seat_limit'; used: number; cap: number }
   | { kind: 'not_found' }
-  /** An owner's rights are their role's: never given, never taken. */
+  /** An owner's rights are their role's: never given, never taken, but for an ownership made through Malafat (`lowerMoneyRight`). */
   | { kind: 'owner' }
   | { kind: 'raise_refused' };
 
@@ -3253,8 +3285,10 @@ export interface MembershipRepository {
   addFromTeam(input: AddFromTeamInput): Promise<AddFromTeamResult>;
   /** MUT-2856: an owner gives or takes a person's money right, under the organization's row lock. Somebody with no role here gets one. Rules in auth/money-rights.ts. */
   setMoneyRight(input: SetMoneyRightInput): Promise<SetMoneyRightResult>;
-  /** MUT-2856: the same for the firm's key, which only ever lowers a right and never makes a member. */
+  /** MUT-2856: the same for the firm's key, which only ever lowers a right and never makes a member. MUT-2863: an ownership `makeOwner` made ends here too, and no other. */
   lowerMoneyRight(input: LowerMoneyRightInput): Promise<SetMoneyRightResult>;
+  /** MUT-2863: an owner makes the firm's new Partner one, under the organization's row lock, and the row says it came through Malafat. Rules in auth/money-rights.ts. */
+  makeOwner(input: MakeOwnerInput): Promise<MakeOwnerResult>;
   /**
    * MUT-306: an owner removes a firm member (or leaves), under the organization's row lock, so two removals or a
    * removal and a role change can never leave a firm without an OWNER. Deletes the membership only: their records stay,

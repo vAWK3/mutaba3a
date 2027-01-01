@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { heldMoneyRight, moneyRightRefusal, MONEY_RIGHTS, moneyStandingOf, raisesMoneyRight, roleFromSeat, seatRoleAtSignIn, storedMoneyRight } from '../auth/money-rights.js';
+import { REVIEWERS_PROFILE_ID } from '../reviewers.js';
+import { givenRightOf, heldMoneyRight, makeOwnerRefusal, mayEndOwnership, moneyRightRefusal, MONEY_RIGHTS, moneyStandingOf, raisesMoneyRight, roleFromSeat, seatRoleAtSignIn, storedMoneyRight } from '../auth/money-rights.js';
 
 /** MUT-2856 (ADR-841): one person's money right, as it is kept, read and compared. */
 const firm = { ownerUserId: null, personalOwnerUserId: null };
@@ -55,5 +56,38 @@ describe('a money right', () => {
     expect(seatRoleAtSignIn('OWNER', 'SUBMITTER', true)).toBe('SUBMITTER');
     expect(seatRoleAtSignIn('OWNER', 'OWNER', true)).toBe('OWNER');
     expect(seatRoleAtSignIn('OWNER', 'SUBMITTER', false)).toBe('OWNER');
+  });
+});
+
+describe('owning the business through Malafat (MUT-2863, ADR-843)', () => {
+  const business = { id: 'org', ownerUserId: 'main', personalOwnerUserId: null, firmOwnerUserId: null };
+  const made = { userId: 'u', role: 'OWNER' as const, ownerThroughMalafatAt: new Date() };
+  const asked = { organization: business, by: { userId: 'main', role: 'OWNER' as const }, userId: 'u', usable: true, linkedUid: 'uid-u', uid: 'uid-u' };
+
+  it('ends only one made through Malafat, never the main owner’s or the last', () => {
+    expect(mayEndOwnership(business, made, ['main'])).toBe(true);
+    expect(mayEndOwnership(business, { userId: 'u', role: 'OWNER' }, ['main'])).toBe(false);
+    expect(mayEndOwnership(business, { ...made, role: 'BOOKKEEPER' }, ['main'])).toBe(false);
+    expect(mayEndOwnership(business, made, [])).toBe(false);
+    expect(mayEndOwnership({ ...business, ownerUserId: 'u' }, made, ['main'])).toBe(false);
+    expect(mayEndOwnership({ ...business, ownerUserId: null, firmOwnerUserId: 'u' }, made, ['main'])).toBe(false);
+    expect(mayEndOwnership({ ...business, id: REVIEWERS_PROFILE_ID }, made, ['main'])).toBe(false);
+  });
+
+  it('is given by an owner alone, to somebody else with their own Barmajiyat account', () => {
+    expect(makeOwnerRefusal(asked)).toBeNull();
+    expect(makeOwnerRefusal({ ...asked, by: null })).toEqual({ kind: 'not_owner' });
+    expect(makeOwnerRefusal({ ...asked, by: { userId: 'b', role: 'BOOKKEEPER' } })).toEqual({ kind: 'not_owner' });
+    expect(makeOwnerRefusal({ ...asked, by: { userId: 'u', role: 'OWNER' } })).toEqual({ kind: 'not_owner' });
+    expect(makeOwnerRefusal({ ...asked, linkedUid: null })).toEqual({ kind: 'no_account' });
+    expect(makeOwnerRefusal({ ...asked, usable: false })).toEqual({ kind: 'not_found' });
+    expect(makeOwnerRefusal({ ...asked, organization: { ...business, id: REVIEWERS_PROFILE_ID } })).toEqual({ kind: 'not_found' });
+    expect(makeOwnerRefusal({ ...asked, organization: { ...business, personalOwnerUserId: 'main' } })).toEqual({ kind: 'not_found' });
+  });
+
+  it('is written in the history as OWNER', () => {
+    expect(givenRightOf(made)).toBe('OWNER');
+    expect(givenRightOf({ role: 'BOOKKEEPER' })).toBe('RECORD');
+    expect(givenRightOf(null)).toBeNull();
   });
 });
