@@ -86,7 +86,7 @@ export async function composeCorrection(store: LedgerStore, organization: Organi
   const plan = planCorrection({ agreementDate: agreement.agreementDate, before, after, scheduled: items, old, allocations, payments: [...payments.values()], nextPosition: Math.max(0, ...installments.map((i) => i.position)) + 1, today });
   if (!plan.ok) {
     if (plan.reason === 'NOTHING_TO_CORRECT') throw validationError(plan.reason, 'This correction changes nothing on the agreement');
-    if (plan.reason === 'DOCUMENTED_INSTALLMENT_CHANGED') throw validationError(plan.reason, `Line ${plan.position} has a receipt or an invoice and can't change here; change its amount with a credit note`, { position: plan.position });
+    if (plan.reason === 'DOCUMENTED_INSTALLMENT_CHANGED') throw validationError(plan.reason, `Line ${plan.position} has a receipt or an invoice and can't change here; use a credit note, or cancel the transaction invoice or remove the attached invoice first`, { position: plan.position });
     throw validationError(plan.reason, plan.change === 'REMOVED' ? `Line ${plan.position} has been billed and can't be removed; keep it and change its figures` : `Line ${plan.position} has been billed; its trigger can't change (a trigger fix is not available yet)`, { position: plan.position, change: plan.change });
   }
 
