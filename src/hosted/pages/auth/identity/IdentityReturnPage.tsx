@@ -96,7 +96,7 @@ export function IdentityReturnPage() {
   const started = useRef(false);
   const next = incoming.next;
   // The door's person has an account: the way on never offers a new one, not even when their session ended on the way.
-  const door = incoming.kind !== 'done' && incoming.door === true;
+  const door = (incoming.kind === 'token' || incoming.kind === 'error') && incoming.door === true;
   // Starting an account follows the server's sign-up switch (MUT-1753).
   const signupOpen = useSelfServiceDoors().signup;
 
@@ -187,6 +187,7 @@ export function IdentityReturnPage() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+    if (incoming.kind === 'managed') return go(next);
     if (incoming.kind !== 'done' && incoming.confirm) {
       if (incoming.kind === 'token') return void confirmHere(incoming.idToken);
       if (incoming.error === 'cancelled') dropBarmajiyatConfirm();
@@ -195,7 +196,7 @@ export function IdentityReturnPage() {
     }
     if (incoming.kind === 'error') {
       if (door) return incoming.error === 'cancelled' ? go(next) : setStep({ kind: 'door', problem: 'failed' });
-      // Back from the page's own manage screens: already signed in; only a failed sign-in shows an error.
+      // Already signed in here: only a failed sign-in shows an error.
       if (incoming.error === 'cancelled' && ME_CACHED(queryClient)) return go(undefined);
       return setStep({ kind: 'failed', failure: incoming.error });
     }

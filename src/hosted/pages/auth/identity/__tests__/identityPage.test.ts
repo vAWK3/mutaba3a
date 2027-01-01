@@ -78,6 +78,18 @@ describe('the return', () => {
     seed();
     expect(identityReturnOf(`#done=passkey&state=${STATE}`)).toEqual({ kind: 'done', what: 'passkey' });
   });
+
+  it('MUT-1784: back from the account page the person returns to where they were, and no token is used', () => {
+    const next = '/p/b1/settings';
+    seed({ manage: true, next });
+    expect(identityReturnOf(`#error=cancelled&state=${STATE}`)).toEqual({ kind: 'managed', next });
+    seed({ manage: true, next });
+    expect(identityReturnOf(`#idToken=someone-else&state=${STATE}`)).toEqual({ kind: 'managed', next });
+    seed({ manage: true, next, at: 0 });
+    expect(identityReturnOf(`#error=cancelled&state=${STATE}`)).toEqual({ kind: 'managed', next });
+    seed({ manage: true, next });
+    expect(identityReturnOf(`#done=passkey&state=${STATE}`)).toEqual({ kind: 'done', what: 'passkey', next });
+  });
 });
 
 describe('maskEmail', () => {

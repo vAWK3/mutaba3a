@@ -455,7 +455,13 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
 
   /** MUT-1784: Settings shows the address the person signs in with. Only one Identity verified, and only for a uid connected here. */
   async function noteAddress(claims: IdentityClaims): Promise<void> {
-    if (claims.emailVerified && claims.email !== null) await store.barmajiyatIdentities.noteEmail(claims.uid, normalizeEmail(claims.email));
+    if (!claims.emailVerified || claims.email === null) return;
+    try {
+      await store.barmajiyatIdentities.noteEmail(claims.uid, normalizeEmail(claims.email));
+    } catch {
+      // Never fails what already worked; the next sign-in writes it. The error may quote the address, so it isn't logged.
+      options.logger.warn({ event: 'identity_address_not_kept' }, 'a Barmajiyat address was not kept');
+    }
   }
 
   /** AC11: per Barmajiyat account. Its id is never a limiter key as it is: the shared limiter's store is another company's. */
