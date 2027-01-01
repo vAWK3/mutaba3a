@@ -162,6 +162,32 @@ describe('a held allocation number (ADR-560)', () => {
     expect((resent.body as { withoutAllocation: unknown }).withoutAllocation).toEqual({ heldKey: HELD_KEY });
     expect(resent.headers.get('idempotency-key')).not.toBe(api.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents')!.headers.get('idempotency-key'));
   });
+
+  it('after an edit, issuing without a number sends the form as it is now (MUT-2829)', async () => {
+    const approved = { heldKey: HELD_KEY, docType: 'TAX_INVOICE', documentDate: '', currency: 'ILS', grossMinor: '11800', customerName: 'Acme', authorityMessage: AUTHORITY_TEXT, status: 'CONTINUE_APPROVED', decidedVia: 'ACCOUNTANT', decidedAt: '2026-12-14T10:00:00Z', createdAt: '2026-12-14T09:00:00Z' };
+    let first = true;
+    let date = '';
+    const { user, api } = portal(
+      (request) => {
+        date = (request.body as { documentDate: string }).documentDate;
+        if (first) {
+          first = false;
+          return HELD();
+        }
+        return ok({ id: 'd1', docType: 'TAX_INVOICE', allocationSource: null, vatTreatment: 'STANDARD', number: 1, request: request.body });
+      },
+      { 'GET /v1/issuing/allocation-holds': () => ok({ holds: [{ ...approved, documentDate: date }] }) },
+    );
+    const drawer = await refuse(user);
+    expect(await drawer.findByText('Your accountant approved issuing the held invoice without a number.')).toBeInTheDocument();
+    // One change, and the total stays: the approval still stands for it.
+    await user.type(drawer.getByLabelText('Description'), 's');
+    await user.click(await drawer.findByRole('button', { name: 'Issue without a number' }));
+    await user.click(drawer.getByTestId('issue-action-issue_without-confirm'));
+    await waitFor(() => expect(api.count('POST /v1/issued-documents')).toBe(2));
+    const resent = api.calls.filter((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents')[1]!;
+    expect(resent.body).toMatchObject({ withoutAllocation: { heldKey: HELD_KEY }, lines: [{ description: 'Works' }] });
+  });
 });
 
 describe('Ask for help (ADR-560)', () => {

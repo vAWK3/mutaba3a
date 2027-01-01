@@ -13,7 +13,7 @@ export interface MoneyQuestionRow {
 }
 
 /** MUT-2560, MUT-2829: before money is saved or documented twice, the person says which it is: one button a row, and the drawer's own button for none of them. */
-export function MoneyQuestion({ title, rows, action, busy, onPick, testId }: { title: string; rows: readonly MoneyQuestionRow[]; action: string; busy: boolean; onPick: (id: string) => void; testId: string }) {
+export function MoneyQuestion({ title, rows, action, busy, only, onPick, testId }: { title: string; rows: readonly MoneyQuestionRow[]; action: string; busy: boolean; /** An answer already sent, with nothing back: the one row that can still be pressed. */ only?: string | undefined; onPick: (id: string) => void; testId: string }) {
   const { language } = useLanguage();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -32,7 +32,7 @@ export function MoneyQuestion({ title, rows, action, busy, onPick, testId }: { t
               </span>
             </div>
             <p className="hp-settle-row-meta">{row.meta}</p>
-            <Button type="button" variant="secondary" size="sm" disabled={busy} aria-describedby={`hosted-${testId}-${row.id}`} onClick={() => onPick(row.id)}>
+            <Button type="button" variant="secondary" size="sm" disabled={busy || (only !== undefined && only !== row.id)} aria-describedby={`hosted-${testId}-${row.id}`} onClick={() => onPick(row.id)}>
               {action}
             </Button>
           </li>

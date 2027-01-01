@@ -5,6 +5,7 @@
 - A receipt that pays an invoice no longer offers Tax invoice/receipt in the drawer. An invoice-receipt issued as an invoice's receipt starts no repeat.
 - Texts approved by Basel, 2027-01-01. Not here: the phone, and Malafat asking the same.
 - No migration or contract change. Files: src/hosted/components/{MoneyQuestion,RecordedMoneyQuestion,PaymentsOnInvoice,LookalikeQuestion,IssueDocumentDrawer}.tsx, components/issueErrorText.ts, data/recordedMoney*.ts, pages/views/IssuedDocuments.tsx. ADR-828.
+- While an answer is missing, the drawer only sends that same request again, never another document; a request is repeated only while the form still says what it said, so an edit before "Issue without a number" is kept.
 
 ## 2027-01-01 - An invoice-receipt keeps its VAT when its money paid a charge recorded without VAT (MUT-2841)
 - Why: the money counted through the charge, which has no VAT, so the VAT the document prints was missing from the report. Live in api-v0.46.0. Counted on production on 2027-01-01: no business has such a document.

@@ -201,6 +201,45 @@ describe('an invoice-receipt beside an owed tax invoice (MUT-2829)', () => {
     expect(bodies(api, '/v1/issued-documents')).toHaveLength(0);
   });
 
+  it('a receipt with no answer, then "still working": only the same request can go again, never an invoice-receipt', async () => {
+    const sent: Array<{ key: string | null; docType: unknown }> = [];
+    let owed = true;
+    const { user } = portal((q) => (q.get('documentId') || !owed ? NOTHING : { ...NOTHING, invoices: [OWED] }), {
+      'POST /v1/issued-documents': (r) => {
+        sent.push({ key: r.headers.get('idempotency-key'), docType: (r.body as { docType: unknown }).docType });
+        owed = false;
+        return sent.length === 1 ? fail(503, 'UNAVAILABLE') : sent.length === 2 ? fail(409, 'OPERATION_IN_PROGRESS') : ok({ ...invoice(), id: 'new', docType: 'RECEIPT', allocationSource: null }, 201);
+      },
+    });
+    const drawer = await issue(user);
+    await answer(user, drawer, 'This invoice');
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await waitFor(() => expect(drawer.getByRole('button', { name: 'This invoice' })).toBeEnabled());
+    expect(drawer.getByTestId('issue-submit')).toBeDisabled();
+    await answer(user, drawer, 'This invoice');
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(drawer.getByTestId('issue-submit')).toBeDisabled();
+    await answer(user, drawer, 'This invoice');
+    await waitFor(() => expect(sent).toHaveLength(3));
+    expect(sent.every((s) => s.docType === 'RECEIPT' && s.key === sent[0]!.key)).toBe(true);
+  });
+
+  it('issued unasked with no answer: the next press sends that again, asking nothing', async () => {
+    const sent: Array<string | null> = [];
+    let asks = 0;
+    const { user } = portal(() => ({ ...NOTHING, invoices: [OWED] }), {
+      'GET /v1/issuing/recorded-money': () => (++asks === 1 ? fail(503, 'UNAVAILABLE') : ok({ ...NOTHING, invoices: [OWED] })),
+      'POST /v1/issued-documents': (r) => (sent.push(r.headers.get('idempotency-key')) === 1 ? fail(503, 'UNAVAILABLE') : ok({ ...invoice(), id: 'new', allocationSource: null }, 201)),
+    });
+    const drawer = await issue(user);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
+    await user.click(drawer.getByTestId('issue-submit'));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toBe(sent[0]);
+    expect(asks).toBe(1);
+  });
+
   it('paying a payment request asks about a payment of the same amount recorded already, and only that', async () => {
     const OWES = 'b1111111-1111-4111-8111-111111111111';
     const request = invoice({ docType: 'PAYMENT_REQUEST', receivableId: OWES, number: 1, displayNumber: 'PR-0001', paymentRequest: { status: 'UNPAID', covered: '0.00', linked: [], cancellation: null } });

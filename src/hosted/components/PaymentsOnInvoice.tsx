@@ -18,14 +18,14 @@ export function PaymentsOnInvoice({ profileId, doc, canIssue }: { profileId: str
     <ul className="hp-settle-list" aria-label={t('hosted.linkedDocs.payment')} data-testid="payments-on-invoice">
       {on.data.map((p) => (
         <li key={p.paymentId} className="hp-settle-row">
-          <div className="hp-settle-row-main">
+          <div className="hp-settle-row-main" id={`hosted-on-invoice-${p.paymentId}`}>
             <span className="hp-settle-row-title">{t('hosted.linkedDocs.payment')}</span>
             <span className="hp-settle-row-amount">
               <bdi dir="ltr">{formatDecimal(p.amount, p.currency, language)}</bdi>
             </span>
           </div>
           <p className="hp-settle-row-meta">{formatDay(p.receivedOn, language)}</p>
-          <Button type="button" variant="secondary" size="sm" disabled={off.isPending} onClick={() => off.mutate({ documentId: doc.id, paymentId: p.paymentId }, { onError: (error) => toast(moneyMoveErrorText(error, t, language)) })}>
+          <Button type="button" variant="secondary" size="sm" disabled={off.isPending} aria-describedby={`hosted-on-invoice-${p.paymentId}`} onClick={() => off.mutate({ documentId: doc.id, paymentId: p.paymentId }, { onError: (error) => toast(moneyMoveErrorText(error, t, language)) })}>
             {t('hosted.linkedDocs.undo')}
           </Button>
         </li>
