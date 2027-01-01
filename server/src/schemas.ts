@@ -1792,6 +1792,10 @@ export const HostedProfileSchema = z
     hasLogo: z.boolean(),
     /** MUT-2706: present where you can open this business's bill on business.brmajiyat.com: you are its owner, your Barmajiyat account is linked and the business has a Barmajiyat organization. Only on GET /v1/me and the sign-in answers. Additive since 1.649.0-mut2706. */
     barmajiyatBill: z.literal(true).optional(),
+    moneyRight: z.enum(['NONE', 'SEE', 'RECORD', 'MANAGE', 'OWNER']).optional().openapi({
+      description:
+        'MUT-2856 (ADR-841): what you may do with this firm\'s money, on a Malafat firm whose team the Team service owns. OWNER: everything; MANAGE: a Bookkeeper, and fee agreements and retainers (through Malafat), owed amounts and money settings; RECORD: a Bookkeeper; SEE: reads, changes nothing; NONE: your own expenses. Absent = rights are not given here and `role` alone answers. Additive since 1.701.0-mut2856.',
+    }),
     /**
      * MUT-1296 (ADR-457): the business issues its invoices in another system (POS/ERP). Always false off a BUSINESS
      * profile. While true, documents due is empty (no To issue) and clients hide the Issue offers and actions; issuing

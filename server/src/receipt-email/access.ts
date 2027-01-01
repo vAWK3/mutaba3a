@@ -1,3 +1,4 @@
+import { heldMoneyRight } from '../auth/money-rights.js';
 import { firmRoleOf, roleCell } from '../auth/firm-roles.js';
 import type { LedgerStore, Organization, ReceiptEmailSenderRecord } from '../repositories/ports.js';
 import { reconcileOf, type TargetAccess } from './senders.js';
@@ -18,13 +19,20 @@ import { reconcileOf, type TargetAccess } from './senders.js';
  * path nobody hooked. A deleted profile takes its senders with it (ON DELETE CASCADE).
  */
 
+export interface AccessOptions {
+  accountantAccess: boolean;
+  /** MUT-2856 (MALAFAT_MONEY_RIGHTS): somebody who only sees the business's money files nothing into it. */
+  moneyRights?: boolean;
+}
+
 export type AccessStore = Pick<LedgerStore, 'organizations' | 'memberships' | 'accountantGrants'>;
 
-export async function targetAccessOf(store: AccessStore, userId: string, organizationId: string, options: { accountantAccess: boolean }): Promise<{ access: TargetAccess; organization: Organization | null }> {
+export async function targetAccessOf(store: AccessStore, userId: string, organizationId: string, options: AccessOptions): Promise<{ access: TargetAccess; organization: Organization | null }> {
   const organization = await store.organizations.getById(organizationId);
   if (!organization) return { access: 'none', organization: null };
   const membership = await store.memberships.find(userId, organizationId);
   if (membership) {
+    if (options.moneyRights && heldMoneyRight(membership) === 'SEE') return { access: 'read_only', organization };
     const role = firmRoleOf(organization, membership.role);
     const cell = role ? roleCell('receipts', role) : null;
     return { access: cell === 'none' || cell === 'read' ? 'read_only' : 'write', organization };
@@ -39,7 +47,7 @@ export type ReconcileStore = AccessStore & Pick<LedgerStore, 'receiptEmailSender
  * Re-checks one sender's access and pauses or restores it to match. Returns the sender as it now stands. The intake
  * (MUT-1073) files only when this returns a VERIFIED sender.
  */
-export async function reconcileSender(store: ReconcileStore, sender: ReceiptEmailSenderRecord, at: Date, options: { accountantAccess: boolean }): Promise<ReceiptEmailSenderRecord> {
+export async function reconcileSender(store: ReconcileStore, sender: ReceiptEmailSenderRecord, at: Date, options: AccessOptions): Promise<ReceiptEmailSenderRecord> {
   const { access } = await targetAccessOf(store, sender.userId, sender.organizationId, options);
   const decision = reconcileOf(sender, access);
   if (decision.kind === 'pause') return (await store.receiptEmailSenders.disable({ id: sender.id, reason: decision.reason, at })) ?? sender;
@@ -51,7 +59,7 @@ export async function reconcileSender(store: ReconcileStore, sender: ReceiptEmai
 }
 
 /** The sender for a forward's address, if it may file now: VERIFIED, and its owner can still write to its profile. */
-export async function liveSenderFor(store: ReconcileStore, emailKey: string, at: Date, options: { accountantAccess: boolean }): Promise<ReceiptEmailSenderRecord | null> {
+export async function liveSenderFor(store: ReconcileStore, emailKey: string, at: Date, options: AccessOptions): Promise<ReceiptEmailSenderRecord | null> {
   const sender = await store.receiptEmailSenders.findVerifiedByKey(emailKey);
   if (!sender) return null;
   const now = await reconcileSender(store, sender, at, options);

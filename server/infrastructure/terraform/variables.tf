@@ -1452,6 +1452,12 @@ variable "malafat_firm_issuing" {
   default     = false
 }
 
+variable "malafat_money_rights" {
+  description = "MUT-2856 (ADR-841): sets MALAFAT_MONEY_RIGHTS=true: a Partner gives each person of a Malafat firm See, Record or Manage on its money, through Malafat. Only on firms whose team the Team service owns. false (default) = nothing is stored or read and the roles decide, as before. Needs team_access, and Malafat's half (MAL-1904)."
+  type        = bool
+  default     = false
+}
+
 variable "uniform_file_registration_number" {
   description = "MUT-569 (ADR-272): UNIFORM_FILE_REGISTRATION_NUMBER, the 8-digit Instruction 36 registration certificate number in the uniform file (A000 1006). null (default) = the API's 00000000 until MUT-567 issues the certificate."
   type        = string

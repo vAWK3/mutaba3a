@@ -153,6 +153,8 @@ export interface ReceiptEmailRouteOptions {
   config: EmailReceiptsConfig;
   /** ACCOUNTANT_ACCESS: without it no grant counts, so no accountant path. */
   accountantAccess: boolean;
+  /** MUT-2856 (MALAFAT_MONEY_RIGHTS): as the intake's. */
+  moneyRights?: boolean;
   mailer: Mailer;
   logger: Logger;
   /** AC11: adds per account per hour (SENDER_ADD_POLICY). */
@@ -170,7 +172,7 @@ const jsonBody = <T>(schema: T) => ({ required: true, content: { 'application/js
 
 export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHono<AppEnv> {
   const { store, baseStore, settings, config, mailer, logger } = options;
-  const accessOptions = { accountantAccess: options.accountantAccess };
+  const accessOptions = { accountantAccess: options.accountantAccess, moneyRights: options.moneyRights ?? false };
   const app = new OpenAPIHono<AppEnv>();
 
   /** The person's door: the operator's grant (stage 2) or every account (stage 3); else the same 404 as the flag off. */

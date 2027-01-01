@@ -699,6 +699,7 @@ const app = createApp({
   invoicingForAll: config.INVOICING_FOR_ALL,
   agentAccessForAll: config.AGENT_ACCESS_FOR_ALL,
   malafatFirmIssuing: config.MALAFAT_FIRM_ISSUING,
+  malafatMoneyRights: config.MALAFAT_MONEY_RIGHTS,
   // MUT-2419 (ADR-785): off until the portal's screens (MUT-2420) are out.
   invoicingJurisdictions: [...config.INVOICING_JURISDICTIONS, ...(config.CORE_INVOICING ? [CORE_LIVE] : [])],
   // MUT-702 Part B: the plans on sale; a limit refusal offers the upgrade only while they are.

@@ -247,7 +247,7 @@ export function isOwnProfile(organization: Pick<Organization, 'ownerUserId' | 'p
 }
 
 /** What the money rules read from the request: who owns the firm's money, and whether it is connected to Malafat. */
-export type FirmMoney = Pick<SessionAuth, 'writerOfRecord' | 'malafatConnected'>;
+export type FirmMoney = Pick<SessionAuth, 'writerOfRecord' | 'malafatConnected' | 'money'>;
 
 /** MUT-2787: on a firm connected to Malafat the person's role decides who corrects money, whichever app made the record and whoever owns the money. */
 export function roleDecidesMoney(auth: FirmMoney): boolean {
@@ -285,7 +285,8 @@ export function mayRecordReceived(auth: Pick<SessionAuth, 'organization' | 'user
  * the owner rule of MUT-453 as before. MUT-2787: a connected firm keeps the role rule once MTB3A owns its money.
  */
 export function mayCorrectMoney(organization: Pick<Organization, 'ownerUserId' | 'personalOwnerUserId' | 'profileType' | 'memberSyncAt'>, userId: string, role: MembershipRole | null, firm: FirmMoney, kind: IncomeKind): boolean {
-  if (roleDecidesMoney(firm)) return mayRecordMoney(role, kind);
+  // MUT-2856: somebody who manages the firm's money corrects owed amounts as a Partner does.
+  if (roleDecidesMoney(firm)) return mayRecordMoney(firm.money?.moneyRole ?? role, kind);
   return isOwnProfile(organization, userId, role);
 }
 

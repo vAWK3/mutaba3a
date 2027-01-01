@@ -296,6 +296,8 @@ import type {
   MembershipRecord,
   MembershipRole,
   MembershipRepository,
+  SetMoneyRightInput,
+  SetMoneyRightResult,
   SessionRecord,
   PersonSetupLinkPurpose,
   PersonSetupLinkRecord,
@@ -477,6 +479,7 @@ import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMone
 import { allocationStateOf } from '../payments/allocation-state.js';
 import { isBusinessProfile, issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail, currenciesWrite } from '../personal-profile.js';
 import { OWNERS_CEILING, grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
+import { heldMoneyRight, moneyRightRefusal, storedMoneyRight } from '../auth/money-rights.js';
 import { firmAuditRow, invitationAudit, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal } from '../firm.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import { memberSyncRoleChangeAudit, membershipRoleOf, SYSTEM_ACTOR } from '../malafat-members.js';
@@ -5453,6 +5456,36 @@ export class MemoryLedgerStore implements LedgerStore {
     if (person?.defaultProfileId === organizationId) person.defaultProfileId = null;
   }
 
+  /** MUT-2856: the Prisma store's `writeMoneyRight`. */
+  private writeMoneyRight(input: SetMoneyRightInput): SetMoneyRightResult {
+    const { organizationId, userId, right, at } = input;
+    const organization = this.orgs.get(organizationId);
+    const person = this.people.get(userId);
+    if (!organization || !person) return { kind: 'not_found' };
+    const key = membershipKey(userId, organizationId);
+    const existing = this.members.get(key) ?? null;
+    const refusal = moneyRightRefusal(organization, userId, existing, right, input.mayRaise);
+    if (refusal) return refusal;
+    const from = existing ? heldMoneyRight(existing) : null;
+    if (existing && from === right) return { kind: 'unchanged', membership: { ...existing } };
+    const stored = storedMoneyRight(right);
+    if (!existing) {
+      const open = [...this.firmInvitationMap.values()].find((i) => i.organizationId === organizationId && i.email === person.email && i.status === 'PENDING');
+      const seat = seatRefusal(stored.role, this.staffSeatsOf(organizationId, at, open?.id ?? null), input.maxStaff);
+      if (seat) return seat;
+      if (open) {
+        Object.assign(open, { status: 'REVOKED', decidedAt: at });
+        this.pushEvents([invitationAudit(open, 'invitation.revoked', input.audit.actorId!, input.audit.requestId ?? null)], at);
+      }
+      this.startAccess(userId, organizationId, at);
+    }
+    const membership: MembershipRecord = { userId, organizationId, createdAt: existing?.createdAt ?? at, ...stored, moneyRightByUserId: input.audit.actorType === 'USER' ? input.audit.actorId : null, moneyRightAt: at };
+    this.members.set(key, membership);
+    if (existing && existing.role !== stored.role) this.clientRecords.endStaffPayroll(organizationId, userId);
+    this.events.push({ id: randomUUID(), createdAt: at, ...input.audit, metadata: { ...(input.audit.metadata ?? {}), from, to: right } });
+    return { kind: 'set', membership: { ...membership }, from };
+  }
+
   readonly memberships: MembershipRepository = {
     grant: async (userId, organizationId, at) => {
       if (!this.people.has(userId)) throw new ForeignKeyViolation('memberships.userId');
@@ -5536,7 +5569,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (refusal) return refusal;
       if (!existing) return { kind: 'not_found' };
       if (existing.role === input.role) return { kind: 'unchanged', membership: { ...existing } };
-      const membership: MembershipRecord = { ...existing, role: input.role };
+      // MUT-2856: a role an owner sets replaces the money right given before it.
+      const membership: MembershipRecord = { userId: existing.userId, organizationId: existing.organizationId, role: input.role, createdAt: existing.createdAt };
       this.members.set(key, membership);
       this.clientRecords.endStaffPayroll(input.organizationId, input.userId);
       this.events.push({ id: randomUUID(), createdAt: input.at, ...roleChangedAudit(input.audit, existing.role, input.role) });
@@ -5564,6 +5598,8 @@ export class MemoryLedgerStore implements LedgerStore {
       this.events.push({ id: randomUUID(), createdAt: at, ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role } });
       return { kind: 'added', membership: { ...membership } };
     },
+    setMoneyRight: async (input) => this.writeMoneyRight(input),
+    lowerMoneyRight: async (input) => this.writeMoneyRight({ ...input, mayRaise: false, maxStaff: null }),
     // MUT-306: single-threaded, like setRole, so the owner count can't change before the delete.
     removeMember: async (input) => {
       const organization = this.teamOrg(input.organizationId);
@@ -5721,7 +5757,8 @@ export class MemoryLedgerStore implements LedgerStore {
         const current = this.seats.get(key)!;
         if (current.userId) {
           const role = membershipRoleOf(m.role);
-          const before = this.members.get(membershipKey(current.userId, organizationId))?.role;
+          const member = this.members.get(membershipKey(current.userId, organizationId));
+          const before = member?.moneyRightAt ? undefined : member?.role;
           this.seatMembership(current.userId, organizationId, role, at);
           if (before && before !== role) roleChanges.push(memberSyncRoleChangeAudit(organizationId, current.userId, before, role, roleAudit ?? SYSTEM_ACTOR));
         } else result.pending++;
@@ -5901,6 +5938,8 @@ export class MemoryLedgerStore implements LedgerStore {
     this.startAccess(userId, organizationId, at);
     const key = membershipKey(userId, organizationId);
     const existing = this.members.get(key);
+    // MUT-2856: an owner's money right decides here; a seat from Malafat's list never gives it back.
+    if (existing?.moneyRightAt) return;
     if (existing) {
       existing.role = role;
       this.members.changed(organizationId);

@@ -134,6 +134,7 @@ import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js'
 import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
 import { issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail, currenciesWrite } from '../personal-profile.js';
+import { heldMoneyRight, moneyRightRefusal, storedMoneyRight } from '../auth/money-rights.js';
 import { firmAuditRow, invitationAudit, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal, withOwnerTeamAccessOne } from '../firm.js';
 import { OWNERS_CEILING, grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
@@ -245,6 +246,8 @@ import type {
   FirmInvitationRecord,
   FirmInvitationRepository,
   AddFromTeamResult,
+  SetMoneyRightInput,
+  SetMoneyRightResult,
   DecideFirmInvitationResult,
   AcceptOwnerInviteResult,
   AnswerHandoverResult,
@@ -4548,6 +4551,41 @@ export class PrismaLedgerStore implements LedgerStore {
       (await this.prisma.accountSetupToken.deleteMany({ where: { purpose: 'SIGNUP', usedAt: null, expiresAt: { lt: expiredBefore } } })).count,
   };
 
+  /** MUT-2856: one person's money right, under the row lock of setRole and removeMember, so what is held can't change before the write. */
+  private writeMoneyRight(input: SetMoneyRightInput): Promise<SetMoneyRightResult> {
+    return translate(() =>
+      this.prisma.$transaction(async (tx): Promise<SetMoneyRightResult> => {
+        const { organizationId, userId, right, at } = input;
+        await lockOrganization(tx, organizationId);
+        const organization = await tx.organization.findUnique({ where: { id: organizationId }, select: { ownerUserId: true, personalOwnerUserId: true } });
+        const person = await tx.user.findUnique({ where: { id: userId }, select: { email: true } });
+        if (!organization || !person) return { kind: 'not_found' };
+        const key = { userId_organizationId: { userId, organizationId } };
+        const existing = mapNullable(await tx.membership.findUnique({ where: key }), toMembership);
+        const refusal = moneyRightRefusal(organization, userId, existing, right, input.mayRaise);
+        if (refusal) return refusal;
+        const from = existing ? heldMoneyRight(existing) : null;
+        if (existing && from === right) return { kind: 'unchanged', membership: existing };
+        const stored = storedMoneyRight(right);
+        if (!existing) {
+          const open = person.email ? await tx.firmInvitation.findFirst({ where: { organizationId, email: person.email, status: 'PENDING' } }) : null;
+          const seat = seatRefusal(stored.role, await staffSeatsIn(tx, organizationId, at, open?.id ?? null), input.maxStaff);
+          if (seat) return seat;
+          if (open) {
+            await tx.firmInvitation.update({ where: { id: open.id }, data: { status: 'REVOKED', decidedAt: at } });
+            await writeAudit(tx, [invitationAudit(toFirmInvitation(open), 'invitation.revoked', input.audit.actorId!, input.audit.requestId ?? null)], at);
+          }
+          await startAccess(tx, { organizationId, userId, at });
+        }
+        const data = { ...stored, moneyRightByUserId: input.audit.actorType === 'USER' ? input.audit.actorId : null, moneyRightAt: at };
+        const row = existing ? await tx.membership.update({ where: key, data }) : await tx.membership.create({ data: { userId, organizationId, createdAt: at, ...data } });
+        if (existing && existing.role !== stored.role) await endStaffPayroll(tx, organizationId, [userId]);
+        await tx.auditEvent.createMany({ data: auditRows([{ ...input.audit, metadata: { ...(input.audit.metadata ?? {}), from, to: right } }], at) });
+        return { kind: 'set', membership: toMembership(row), from };
+      }),
+    );
+  }
+
   readonly memberships: MembershipRepository = {
     grant: async (userId, organizationId, at) => {
       const where = { userId_organizationId: { userId, organizationId } };
@@ -4655,7 +4693,8 @@ export class PrismaLedgerStore implements LedgerStore {
           const key = { userId_organizationId: { userId: input.userId, organizationId: input.organizationId } };
           if (!current) return { kind: 'not_found' as const };
           if (current === input.role) return { kind: 'unchanged' as const, membership: toMembership(await tx.membership.findUniqueOrThrow({ where: key })) };
-          const row = await tx.membership.update({ where: key, data: { role: input.role } });
+          // MUT-2856: a role an owner sets replaces the money right given before it.
+          const row = await tx.membership.update({ where: key, data: { role: input.role, moneyRight: null, moneyRightByUserId: null, moneyRightAt: null } });
           await endStaffPayroll(tx, input.organizationId, [input.userId]);
           await tx.auditEvent.createMany({ data: auditRows([roleChangedAudit(input.audit, current, input.role)], input.at) });
           return { kind: 'updated' as const, membership: toMembership(row), from: current };
@@ -4687,6 +4726,8 @@ export class PrismaLedgerStore implements LedgerStore {
           return { kind: 'added', membership: toMembership(membership) };
         }),
       ),
+    setMoneyRight: (input) => this.writeMoneyRight(input),
+    lowerMoneyRight: (input) => this.writeMoneyRight({ ...input, mayRaise: false, maxStaff: null }),
     // MUT-306: the same row lock as setRole, so a removal and a role change can't both pass the owner count.
     removeMember: (input) =>
       translate(() =>
@@ -4828,9 +4869,9 @@ export class PrismaLedgerStore implements LedgerStore {
             });
             if (row.userId) {
               const role = membershipRoleOf(m.role);
-              const before = await tx.membership.findUnique({ where: { userId_organizationId: { userId: row.userId, organizationId } }, select: { role: true } });
+              const before = await tx.membership.findUnique({ where: { userId_organizationId: { userId: row.userId, organizationId } }, select: { role: true, moneyRightAt: true } });
               await upsertSeatMembershipInTx(tx, row.userId, organizationId, role, at);
-              if (before && before.role !== role) roleChanges.push(memberSyncRoleChangeAudit(organizationId, row.userId, before.role, role, roleAudit ?? SYSTEM_ACTOR));
+              if (before && !before.moneyRightAt && before.role !== role) roleChanges.push(memberSyncRoleChangeAudit(organizationId, row.userId, before.role, role, roleAudit ?? SYSTEM_ACTOR));
             } else result.pending++;
           }
           for (const seat of existing.values()) {
@@ -10489,6 +10530,8 @@ async function revokeOAuthGrantsAuditedInTx(tx: Prisma.TransactionClient, userId
 /** MUT-594: a seat's membership, created or re-roled by D3. */
 async function upsertSeatMembershipInTx(tx: Prisma.TransactionClient, userId: string, organizationId: string, role: MembershipRole, at: Date): Promise<void> {
   await startAccess(tx, { organizationId, userId, at });
+  // MUT-2856: an owner's money right decides here; a seat from Malafat's list never gives it back.
+  if ((await tx.membership.findUnique({ where: { userId_organizationId: { userId, organizationId } }, select: { moneyRightAt: true } }))?.moneyRightAt) return;
   await tx.membership.upsert({ where: { userId_organizationId: { userId, organizationId } }, create: { userId, organizationId, role, createdAt: at }, update: { role } });
   if (role !== 'BOOKKEEPER') await endStaffPayroll(tx, organizationId, [userId]);
 }
@@ -11867,7 +11910,8 @@ function toPasskey(row: Prisma.PasskeyGetPayload<object>): PasskeyRecord {
 }
 
 function toMembership(row: Prisma.MembershipGetPayload<object>): MembershipRecord {
-  return { userId: row.userId, organizationId: row.organizationId, role: row.role, createdAt: row.createdAt };
+  const given = row.moneyRightAt ? { moneyRight: row.moneyRight, moneyRightByUserId: row.moneyRightByUserId, moneyRightAt: row.moneyRightAt } : {};
+  return { userId: row.userId, organizationId: row.organizationId, role: row.role, createdAt: row.createdAt, ...given };
 }
 
 function toBarmajiyatIdentity(row: { id: string; uid: string; userId: string; proof: string; linkedAt: Date; email: string | null }): BarmajiyatIdentityRecord {

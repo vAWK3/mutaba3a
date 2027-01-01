@@ -36,6 +36,8 @@ import { billPagesOf } from '../identity/bill-page.js';
 import { canHidePersonal, effectiveDefaultProfileId, isVisibleProfile } from '../profile-visibility.js';
 import { DOOR_OFF, doorCovers, owesLink } from '../auth/barmajiyat-door.js';
 import { ApiError } from '../errors.js';
+import { heldMoneyRight, moneyStandingOf } from '../auth/money-rights.js';
+import { takesMoneyRights } from './money-rights.js';
 import { memberProfilesOf } from '../personal-profile.js';
 import { AccountRolesSchema, ErrorEnvelopeSchema, MeSchema, OwnPhoneSchema, ProfilePreferencesSchema, UpdateProfilePreferencesRequestSchema, SecurityAlertsSeenRequestSchema, SetOwnPhoneRequestSchema, SignupChoiceRequestSchema } from '../schemas.js';
 import { invoiceInboxKindAllowed } from '../income-invoices/gate.js';
@@ -380,6 +382,8 @@ export async function buildMe(
   hoursDesk: HoursDesk | null = null,
   /** MUT-2420 (CORE_INVOICING, ADR-785): `core_invoicing` in features, and each business's `jurisdiction`. */
   coreInvoicingOn = false,
+  /** MUT-2856 (MALAFAT_MONEY_RIGHTS, ADR-841): each profile's access follows the person's money right. */
+  moneyRightsOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -431,7 +435,7 @@ export async function buildMe(
     loaded.map(({ organization: row, membership, malafatConnected }) => {
       const organization = teamOrganizations.get(row.id) ?? row;
       const malafatCovers = entitlements?.get(row.id)?.source === 'MALAFAT';
-      return [organization.id, hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, malafatCovers ? malafatOwnerCap : (lineOwnerCap(row.id) ?? planOwnerCap))] as const;
+      return [organization.id, hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, malafatCovers ? malafatOwnerCap : (lineOwnerCap(row.id) ?? planOwnerCap), moneyRightsOn ? moneyStandingOf(membership, { on: true, malafatConnected }) : null)] as const;
     }),
   );
   // MUT-2612: where each profile has Malafat's matters, the connections read once.
@@ -732,7 +736,7 @@ export async function buildMe(
  * `billingAt` is the caller's own: GET /v1/me reads it only on a billing server.
  */
 const buildMeBase = (c: Context<AppEnv>, store: LedgerStore, user: UserRecord, terms: CurrentTerms | null, billingAt: Date | null) =>
-  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'), c.get('accountantRequests'), c.get('quotes'), c.get('businessHome'), c.get('issueFirst'), c.get('documentFlow'), c.get('deliveryNotes'), c.get('linkedPapers'), c.get('categorySetup'), c.get('savedItems'), c.get('customerReminders'), c.get('quoteAccept'), c.get('businessPapers'), c.get('repeatDocuments'), c.get('contactImport'), c.get('listExport'), c.get('howToPay'), c.get('pageLayout'), c.get('withholdingTax'), c.get('collections'), c.get('oneProfile'), c.get('now')(), c.get('generalLedger'), c.get('agentReviews'), c.get('documentInquiries'), c.get('budget'), c.get('personalYou'), c.get('savingsGoals'), c.get('ownWithdrawals'), c.get('portalNav'), c.get('phoneNav'), c.get('approvalNoticesOn'), { ...clientNotices((name) => c.req.header(name)), clientRequests: c.get('clientRequests') ?? null, answeredRequest: c.get('answeredRequest') ?? null }, c.get('yourYear'), c.get('moneyIn'), c.get('payrollHoursDesk'), c.get('invoicingJurisdictions').includes(CORE_LIVE));
+  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'), c.get('accountantRequests'), c.get('quotes'), c.get('businessHome'), c.get('issueFirst'), c.get('documentFlow'), c.get('deliveryNotes'), c.get('linkedPapers'), c.get('categorySetup'), c.get('savedItems'), c.get('customerReminders'), c.get('quoteAccept'), c.get('businessPapers'), c.get('repeatDocuments'), c.get('contactImport'), c.get('listExport'), c.get('howToPay'), c.get('pageLayout'), c.get('withholdingTax'), c.get('collections'), c.get('oneProfile'), c.get('now')(), c.get('generalLedger'), c.get('agentReviews'), c.get('documentInquiries'), c.get('budget'), c.get('personalYou'), c.get('savingsGoals'), c.get('ownWithdrawals'), c.get('portalNav'), c.get('phoneNav'), c.get('approvalNoticesOn'), { ...clientNotices((name) => c.req.header(name)), clientRequests: c.get('clientRequests') ?? null, answeredRequest: c.get('answeredRequest') ?? null }, c.get('yourYear'), c.get('moneyIn'), c.get('payrollHoursDesk'), c.get('invoicingJurisdictions').includes(CORE_LIVE), c.get('malafatMoneyRights') === true);
 
 /**
  * BAR-77 (ADR-720, ADR-721): for a person with a Barmajiyat link, `identity` says how many Barmajiyat passkeys they hold
@@ -749,6 +753,19 @@ export async function withIdentity(c: Context<AppEnv>, store: LedgerStore, user:
   const suppressed = passkeys === null || passkeys > 0;
   const { passkeyPrompt } = me.user;
   return { ...me, user: { ...me.user, ...(passkeyPrompt && suppressed ? { passkeyPrompt: { ...passkeyPrompt, due: false } } : {}), identity: { passkeys, passkeyDoor, ...(link.email ? { email: link.email } : {}) } } } as MeBody;
+}
+
+/**
+ * MUT-2856 (ADR-841): the person's money right on each Malafat firm whose team the Team service owns. Its presence is how
+ * Malafat knows the rights are on here; a firm kept any other way never carries it. Assigned in place, as `barmajiyatBill`.
+ */
+async function withMoneyRights(c: Context<AppEnv>, store: LedgerStore, userId: string, me: MeBody): Promise<void> {
+  if (!c.get('malafatMoneyRights')) return;
+  for (const p of me.profiles) {
+    if (!(await takesMoneyRights(store, p.id))) continue;
+    const membership = await store.memberships.find(userId, p.id);
+    if (membership) Object.assign(p, { moneyRight: heldMoneyRight(membership) ?? 'OWNER' });
+  }
 }
 
 /** MUT-2706: marks the profiles whose bill the person can open (identity/bill-page.ts). */
@@ -782,6 +799,7 @@ export async function buildMeFor(c: Context<AppEnv>, store: LedgerStore, user: U
   const identified = await withIdentity(c, store, user, me);
   // MUT-2706: never for a delegated token, which shows nothing of the person's own.
   const withId = c.get('identity')?.via ? identified : await withBillPages(store, user.id, identified, c.get('paymentsOpen') ? null : c.get('now')());
+  await withMoneyRights(c, store, user.id, withId);
   // MUT-2258: the reviewer's open count, only while the review desk is on for him.
   const reviewer = await reviewerOfMe(c, store, user.id);
   const barmajiyatRequired = await owesLinkHere(c, store, user);

@@ -8,8 +8,9 @@ import { billTermDaysOf } from './bills/term-days.js';
 import { approvalRequired } from './expenses/approval.js';
 import { maskApiKey } from './auth/api-key.js';
 import { addressOf } from './organization-address.js';
-import { sessionAccessFor, WRITABILITY_MATRIX, type ProfileWriter } from './auth/writability.js';
+import { sessionAccessFor, WRITABILITY_MATRIX, type Access, type ProfileWriter } from './auth/writability.js';
 import { firmRoleOf } from './auth/firm-roles.js';
+import type { MoneyStanding } from './auth/money-rights.js';
 import { teamFeaturesOn } from './firm.js';
 import { incomeCaptureRulesFor } from './income/compose.js';
 import { profileOwnersOf } from './co-owners.js';
@@ -140,10 +141,14 @@ export function hostedProfileFor(
   invites: { rows: readonly OwnerInviteRecord[]; at: Date } | null = null,
   /** MUT-704: the caller's own plan cap on owners (`ownerCapForPlan`); null = the legacy cap. Used for profiles the caller created. */
   planOwnerCap: number | null = null,
+  /** MUT-2856: what the caller's money right makes of their role (`moneyStandingOf`); null = the role alone. */
+  money: MoneyStanding | null = null,
 ) {
   const owned = ownsProfile(organization, userId, membership?.role ?? null);
   // MUT-305 (R1): the role that applies here (firm features on, or members synced by Malafat), else null.
-  const role = firmRoleOf(organization, membership?.role ?? null);
+  const role = firmRoleOf(organization, money?.role ?? membership?.role ?? null);
+  const moneyRole = money?.moneyRole ?? membership?.role ?? null;
+  const sees = (access: Access): Access => (money?.readOnly && access === 'read-write' ? 'read' : access);
   const owners = owned ? profileOwnersOf(organization, ownerEntries.filter((e) => e.organizationId === organization.id), userId) : null;
   return {
     id: organization.id,
@@ -157,10 +162,10 @@ export function hostedProfileFor(
     // MUT-305 (ADR-099 D1): and on the caller's firm role, through the same derivation requireScope and the store guard use.
     // MUT-712: money on a Malafat firm follows the membership role.
     // MUT-1448 (ADR-480): bills are on business profiles only, so a Personal profile publishes `bills: none` (its routes answer 409 NOT_A_BUSINESS).
-    access: Object.fromEntries(WRITABILITY_MATRIX.map((row) => [row.domain, row.domain === 'bills' && !isBusinessProfile(organization) ? 'none' : sessionAccessFor(row.domain, writerOfRecord, role, membership?.role ?? null)])),
+    access: Object.fromEntries(WRITABILITY_MATRIX.map((row) => [row.domain, row.domain === 'bills' && !isBusinessProfile(organization) ? 'none' : sees(sessionAccessFor(row.domain, writerOfRecord, role, moneyRole))])),
     // MUT-61: the same rules POST /v1/income enforces, so the app reads them instead of inferring them.
     // MUT-305: a role without capture (a firm SUBMITTER) records no income, so the app offers none.
-    income: incomeRulesFor(writerOfRecord, role, membership?.role ?? null),
+    income: incomeRulesFor(writerOfRecord, role, moneyRole, money?.readOnly),
     // MUT-120: explicit, from the row already loaded; another user's personal profile is never this user's default.
     isPersonalDefault: organization.personalOwnerUserId === userId,
     // MUT-182: the caller's own (theirs to rename and retype), its type, and the If-Match for doing so.
@@ -1441,9 +1446,9 @@ export function serializePayables(asOf: IsoDate, blocks: readonly PayablesCurren
 }
 
 /** MUT-305: the profile's income rules (MUT-61/65), with nothing to record where the member's role has no capture. */
-function incomeRulesFor(writerOfRecord: ProfileWriter, role: ReturnType<typeof firmRoleOf>, moneyRole: MembershipRecord['role'] | null) {
+function incomeRulesFor(writerOfRecord: ProfileWriter, role: ReturnType<typeof firmRoleOf>, moneyRole: MembershipRecord['role'] | null, readOnly = false) {
   const rules = incomeCaptureRulesFor(writerOfRecord, moneyRole);
-  return sessionAccessFor('capture', writerOfRecord, role, moneyRole) === 'read-write' ? rules : { ...rules, received: false, owed: false };
+  return !readOnly && sessionAccessFor('capture', writerOfRecord, role, moneyRole) === 'read-write' ? rules : { ...rules, received: false, owed: false };
 }
 
 // ---- MUT-1800 (ADR-529): supplier credits --------------------------------------------------------------------------

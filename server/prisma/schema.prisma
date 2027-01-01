@@ -37,6 +37,13 @@ enum MembershipRole {
   SUBMITTER
 }
 
+/// MUT-2856: what a person may do with a Malafat firm's money, above their own expenses (none = no value).
+enum MoneyRight {
+  SEE
+  RECORD
+  MANAGE
+}
+
 /// Which deployment issued a key. A "test" key is rejected by a "live"
 /// deployment and vice versa (see config.API_KEY_ENVIRONMENT).
 enum ApiKeyEnvironment {
@@ -944,6 +951,12 @@ model Membership {
   /// elsewhere (the OWNER default included). MUT-305 enforces it.
   role           MembershipRole @default(OWNER)
   createdAt      DateTime
+  /// MUT-2856 (ADR-841): the money right an owner gave this person of a Malafat firm, beside the role it is kept on
+  /// (auth/money-rights.ts). Null with `moneyRightAt` set = taken away; all three null = the role alone.
+  moneyRight         MoneyRight?
+  /// Who gave or took it; null when the firm's key lowered it.
+  moneyRightByUserId String?     @db.Uuid
+  moneyRightAt       DateTime?
 
   @@id([userId, organizationId])
   @@index([organizationId])

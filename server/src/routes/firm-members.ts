@@ -176,6 +176,14 @@ function teamGateError(reason: TeamGateReason): ApiError {
   }
 }
 
+/** The plan's staff seats for a firm: Starter's `members`; null for a paid plan and under Malafat (MUT-2634: people aren't counted) and where no plan row applies. */
+export async function staffSeatsFor(store: LedgerStore, organization: Organization, now: Date): Promise<{ cap: number | null; plan: Awaited<ReturnType<typeof payerPlanOf>> }> {
+  // MUT-2634: a business with a line of its own is on its own plan.
+  const own = await ownLineMeterOf(store, organization, now);
+  const plan = own?.plan ?? (await payerPlanOf(store, organization, now));
+  return { plan, cap: stockLimitOf(plan, 'members', own?.limits ?? (await limitsOf(store, now))) };
+}
+
 export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<AppEnv> {
   const newAccounts = options.newAccounts ?? OWN_PASSWORDS;
   const { store, settings, passwordHasher, ipLimiter, ownerLimiter, firmLimiter, terms, mailer, logger, eventPush = NO_EVENT_PUSH, roster = null } = options;
@@ -192,13 +200,7 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
     return auth;
   }
 
-  /** The plan's staff seats for this firm: Starter's `members`; null for a paid plan and under Malafat (MUT-2634: people aren't counted) and where no plan row applies. */
-  async function seatsOf(organization: Organization, now: Date): Promise<{ cap: number | null; plan: Awaited<ReturnType<typeof payerPlanOf>> }> {
-    // MUT-2634: a business with a line of its own is on its own plan.
-    const own = await ownLineMeterOf(store, organization, now);
-    const plan = own?.plan ?? (await payerPlanOf(store, organization, now));
-    return { plan, cap: stockLimitOf(plan, 'members', own?.limits ?? (await limitsOf(store, now))) };
-  }
+  const seatsOf = (organization: Organization, now: Date) => staffSeatsFor(store, organization, now);
 
   /** Both budgets are spent by every attempt, a refused one included. */
   async function spendInviteBudget(c: Context<AppEnv>, userId: string, organizationId: string, now: Date): Promise<void> {
