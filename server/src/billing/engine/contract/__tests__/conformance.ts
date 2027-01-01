@@ -952,6 +952,72 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
           expect(await paid(b, '2027-02')).toEqual([FIRM]);
           expect((await line(b, FIRM)).since).toBe('2027-02-01');
         });
+        it('the given plan ends sooner: the add-on said yes to with the plan starts with it, one bought beside the given plan doesn\'t run with none (BAR-360)', async () => {
+          const shorten = (b: string) => ok(e.call('PUT', `${at(b)}/gift/malafat`, { operator: true, body: { until: '2027-01-20', reason: 'pilot', by: 'basel' } }));
+          const b = await e.seedOrg(owner.uid);
+          await give(b, 'starter', '2027-03-15'); await ok(pay(b, owner.uid, await account(owner.uid)));
+          await ok(add(b, LIT));
+          await approve(b, { line: FIRM }, { line: HR }); await shorten(b);
+          await e.advanceTo('2027-01-25');
+          expect((await bill(b)).lines.filter((l: any) => l.kind === 'flat').map((l: any) => [l.line, l.since, l.status]).sort()).toEqual([[FIRM, '2027-02-01', 'scheduled'], [HR, '2027-02-01', 'scheduled']]);
+          await e.advanceTo('2027-02-04');
+          expect(await paid(b, '2027-02')).toEqual([FIRM, HR].sort());
+        });
+        it('a next plan that starts after the given one leaves days with none, and an add-on isn\'t charged for them (BAR-360)', async () => {
+          const b = await e.seedOrg(owner.uid);
+          await give(b, 'starter', '2027-01-20'); await ok(pay(b, owner.uid, await account(owner.uid))); await ok(add(b, HR));
+          await approve(b, { line: FIRM });
+          expect((await line(b, HR)).endsAt).toBe('2027-01-20');
+          await e.advanceTo('2027-01-31');
+          expect(await paid(b, '2027-01')).toEqual([HR]);
+        });
+        it('a payer who started by taking over an unpaid bill keeps what they said yes to before (BAR-360)', async () => {
+          const b = await e.seedOrg(owner.uid), other = await e.seedPerson(), a = await account(owner.uid);
+          await ok(pay(b, owner.uid, a)); await ok(add(b, STARTER));
+          await e.advanceTo('2027-02-02'); await ok(end(b, STARTER));
+          const who = await approve(b, { line: STARTER });
+          await e.setCard(a, 'declines'); await e.advanceTo('2027-02-04');
+          await ok(pay(b, who.uid, who.a));
+          await e.advanceTo('2027-03-10');
+          const theirs = await account(other.uid);
+          await ok(pay(b, other.uid, theirs)); await e.advanceTo('2027-04-10');
+          await approveAs(who, b, { line: GUESTS }); await ok(pay(b, other.uid, theirs));
+          expect(await line(b, STARTER)).not.toHaveProperty('endsAt');
+        });
+        it('a claim told the day after takes off a payer who started that day, and the plan they kept ends (BAR-360)', async () => {
+          const b = await e.seedOrg(owner.uid);
+          await ok(pay(b, owner.uid, await account(owner.uid))); await ok(add(b, STARTER));
+          await e.advanceTo('2027-02-10'); await ok(end(b, STARTER));
+          await approve(b, { line: STARTER });
+          await e.advanceTo('2027-03-01');
+          await ok(e.call('POST', `${at(b)}/payer/handover`, { body: { claimedOn: '2027-02-28', previousOwner: owner.uid } }));
+          expect(await line(b, STARTER)).toHaveProperty('endsAt');
+        });
+        it('a booked plan keeps its interval when the next payer says yes to it (BAR-360)', async () => {
+          const b = await e.seedOrg(owner.uid);
+          await give(b, 'starter', '2027-03-15'); await ok(pay(b, owner.uid, await account(owner.uid))); await ok(add(b, STARTER));
+          const who = await e.seedPerson(), theirs = await account(who.uid);
+          const { request } = await ok(e.call('PUT', `${at(b)}/payer`, { uid: owner.uid, body: { email: who.email, lines: [{ line: STARTER, interval: 'year' }] } }), 202);
+          await refused(e.call('POST', `${at(b)}/payer/requests/${request.id}/approve`, { uid: who.uid, body: { accountId: theirs } }), 409, 'INTERVAL_KEPT');
+        });
+        it('an add-on its owner ended beside a given plan still ends when the payer who wanted it doesn\'t come, and not when the owner kept it (BAR-360)', async () => {
+          const mine = await account(owner.uid);
+          for (const kept of [false, true]) {
+            const b = await e.seedOrg(owner.uid);
+            await give(b, 'starter', '2027-03-15'); await ok(pay(b, owner.uid, mine)); await ok(add(b, HR)); await ok(end(b, HR));
+            const { endsAt } = await line(b, HR);
+            await approve(b, { line: HR });
+            if (kept) await ok(add(b, HR));
+            await ok(pay(b, owner.uid, mine));
+            expect((await line(b, HR)).endsAt).toBe(kept ? '2027-03-15' : endsAt);
+          }
+        });
+        it('a pack its owner kept after the next payer said yes to it goes on when that one doesn\'t come (BAR-360)', async () => {
+          const b = await e.seedOrg(owner.uid), mine = await account(owner.uid), PACK = 'mtb3a.pack_documents';
+          await ok(pay(b, owner.uid, mine)); await ok(add(b, SOLO)); await ok(add(b, PACK)); await ok(end(b, PACK));
+          await approve(b, { line: PACK }); await ok(add(b, PACK)); await ok(pay(b, owner.uid, mine));
+          expect(await line(b, PACK)).not.toHaveProperty('endsAt');
+        });
         it('a new owner takes over before the payer who was to come does: nobody is charged for what that one said yes to', async () => {
           const b = await biz();
           await ok(add(b, STARTER)); await approve(b, { line: FIRM });
@@ -2046,6 +2112,7 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         expect((await bill(late)).lines[0].trialEndsOn).toBeUndefined();
         expect((await charges(late, '2027-02')).map((c) => c.line)).toEqual([STARTER]);
         await refused(until(late, '2027-01-31'), 400, 'VALIDATION_FAILED');
+        await refused(until(late, '2127-02-20'), 400, 'VALIDATION_FAILED');
       });
 
       /** Port 0.18.0. */

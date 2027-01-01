@@ -29,7 +29,8 @@ info:
       owner's last day holds again, or the end of what is charged since. So it does when that payer never comes, because another is
       chosen or the one before stays: what they said yes to goes with them, also behind a plan that was given, and a plan nobody had ended
       goes on (0.19.0). Once they pay, it is theirs like anything else they bought. More of a pack is on from their first day, and a plan
-      behind a given one starts no earlier than it, also when the given one is made to end sooner (0.20.0). A trial still on when the new payer
+      behind a given one starts no earlier than it, also when the given one is made to end sooner: on the days between, nothing runs and nothing is charged. A plan booked already keeps its interval
+      when the next payer says yes to it (`409 INTERVAL_KEPT`) (0.20.0). A trial still on when the new payer
       starts, ended by its owner or not, goes on as the new plan's, which is charged the day after it; called off before its first
       day, the trial is the first plan's again, to its last day. A trial over before that day is charged for the days until it, by
       the month also when it was bought by the year. Kept after all, it goes by the year again, from the next month when this one
@@ -1665,7 +1666,7 @@ paths:
       - $ref: '#/components/parameters/OrgId'
     post:
       summary: Records that an organization has used an app's trial (0.17.0, BAR-350)
-      description: "It gets no second trial when it buys (`trialsUsed`). An organization that never had one still gets it. Said twice: the same answer. `endsOn`, today or later (0.20.0): the trial still runs elsewhere through that day, so a plan bought by then, and its add-ons, are free through it and charged the day after. Said again with another day, it moves; lines already bought keep theirs. An app with no trial: `404 LINE_UNKNOWN`"
+      description: "It gets no second trial when it buys (`trialsUsed`). An organization that never had one still gets it. Said twice: the same answer. `endsOn`, today or up to 90 days later (0.20.0): the trial still runs elsewhere through that day, so a plan bought by then, and its add-ons, are free through it and charged the day after. Said again with another day, it moves; lines already bought keep theirs. A plan that waits behind a given one is charged from its first day all the same. An app with no trial: `404 LINE_UNKNOWN`"
       security:
         - operatorKey: []
       requestBody:
@@ -2403,7 +2404,7 @@ components:
         endsAt: { $ref: '#/components/schemas/Day', description: The last day it is on }
         canEndOn: { $ref: '#/components/schemas/Day', description: "The last day it would be on if ended today. Absent once it has an `endsAt`, and before it starts" }
         quantity: { type: integer, description: "A per-unit line: the last closed month's count. A pack that can be bought more than once: how many are on" }
-        next: { type: object, required: [quantity, from], description: "A pack bought fewer of: how many there are from the first of next month", properties: { quantity: { type: integer, minimum: 1 }, from: { $ref: '#/components/schemas/Day' } } }
+        next: { type: object, required: [quantity, from], description: "A pack bought fewer of: how many there are from the first of next month. Or the number the next payer said yes to, from their first day (0.20.0)", properties: { quantity: { type: integer, minimum: 1 }, from: { $ref: '#/components/schemas/Day' } } }
         amountMinor: { $ref: '#/components/schemas/Minor', description: "The price: of the interval for a flat line, of one unit for a per-unit line" }
         taxMinor: { $ref: '#/components/schemas/Minor' }
         totalMinor: { $ref: '#/components/schemas/Minor' }

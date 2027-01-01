@@ -1,10 +1,10 @@
 {
   "source": "barmajiyat-platform services/billing",
   "ref": "feat/bar-360-payer-who-never-comes",
-  "commit": "6057bea30",
+  "commit": "0b1eb7a47",
   "version": "0.20.0",
   "files": {
-    "engine.openapi.yaml": "93f0a1a3c97a69e2f305da24043db466ede4edba3b51325aa548d6ed76c06f2f",
+    "engine.openapi.yaml": "da9a84af27211e72d1d0382072c50627ca661138c6f3101b8885175de509e037",
     "catalog.json": "c44a8a6196619492512547e3a01ef8b4606edf0fa49cf3c8724c94c5eb755487",
     "jurisdictions.json": "00938cf0b1d1b543e00e4280ad91a5a01cb2ffef3b3a66f9e4853af22fdbf09d",
     "catalog.schema.ts": "7f5657dddd41f7dfa98c4dce26d76f6e70548b037062554e4f96ad8760b62a98",
@@ -12,6 +12,6 @@
     "calendar.ts": "dc4147e57e6a1e3ffaeb0c1d7c6072309fc45a0e2e9fa047c5dd4645ba5b76ce",
     "engine/types.ts": "a108aa07c014347eac4558d26ee42c9ec471472515d20e767757218a5eac7581",
     "engine/bodies.ts": "dcd92a23dd73f53550329d684ebb354f0b428c4cc39e6ec64aa968c8bd8d002c",
-    "__tests__/conformance.ts": "d1c6e17baf62150c664b6598e6a30e4f6614a6de46d3d36f9c3543f4a71d1a5a"
+    "__tests__/conformance.ts": "70cbda6135e6ffb16bd4b18a636f7a7be96b481db5eb138d53a04163744b0584"
   }
 }
