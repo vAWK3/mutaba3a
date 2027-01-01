@@ -1,6 +1,6 @@
 import { addDays, addMonths, dayOf, daysBetween, firstOf, firstOfNextMonth, lastOf, monthOf, periodOf, startOfDay, type Day, type Month } from './contract/calendar.js';
 import { setupFeeLine, UNITS, type App, type Catalog, type CatalogLine, type Interval, type Price } from './contract/catalog.schema.js';
-import type { AccountCharges, AccountRole, AccountView, BillingAccount, BillTo, Charge, Claim, ComingFee, ComingLine, CountedLine, Covered, EngineEvent, EntitlementItem, Entitlements, EntitlementSource, Handover, Invoice, LastRequest, Line, LinePreview, LineStart, ManagerInvite, Money, MovedGrant, NewSetupFee, OrgToday, Page, PaidOrg, PayerAnswer, PayerChange, PayerLink, PayerPreview, PayerRequest, PayerRequestView, PersonCover, PersonMovePlan, PlanGrant, SetupFee, StatementMonths, Subscription, SubscriptionStatus, WantedLine } from './contract/engine/types.js';
+import type { AccountCharges, AccountRole, AccountView, BillingAccount, BillTo, Charge, Claim, ComingFee, ComingLine, CountedLine, Covered, Discount, DiscountTaken, EngineEvent, EntitlementItem, Entitlements, EntitlementSource, Handover, Invoice, LastRequest, Line, LinePreview, LineStart, ManagerInvite, Money, MovedGrant, NewSetupFee, OrgToday, Page, PaidOrg, PayerAnswer, PayerChange, PayerLink, PayerPreview, PayerRequest, PayerRequestView, PersonCover, PersonMovePlan, PlanGrant, SetupFee, StatementMonths, Subscription, SubscriptionStatus, WantedLine } from './contract/engine/types.js';
 
 /**
  * MUT-2571: the billing rules (barmajiyat-platform docs/bar-123/plan.md §3 and §10), ported from the platform's reference
@@ -15,7 +15,7 @@ import type { AccountCharges, AccountRole, AccountView, BillingAccount, BillTo, 
  */
 export const ENGINE_ERRORS = {
   VALIDATION_FAILED: 400, FORBIDDEN: 403,
-  ACCOUNT_NOT_FOUND: 404, REQUEST_NOT_FOUND: 404, GRANT_NOT_FOUND: 404, FEE_NOT_FOUND: 404, PAYER_NOT_FOUND: 404, LINE_UNKNOWN: 404, LINE_NOT_FOUND: 404, INVOICE_NOT_FOUND: 404,
+  ACCOUNT_NOT_FOUND: 404, REQUEST_NOT_FOUND: 404, GRANT_NOT_FOUND: 404, FEE_NOT_FOUND: 404, DISCOUNT_NOT_FOUND: 404, PAYER_NOT_FOUND: 404, LINE_UNKNOWN: 404, LINE_NOT_FOUND: 404, INVOICE_NOT_FOUND: 404,
   NO_PAYER: 409, NO_PAYMENT_METHOD: 409, NO_PRICE: 409, LINE_REQUIRES: 409, LINE_COVERED: 409, INTERVAL_KEPT: 409, PAUSED: 409,
   PAYMENT_FAILED: 409, PAYER_ENDING: 409, PAYER_NOT_PREVIOUS_OWNER: 409, NOTHING_TO_KEEP: 409, NOT_A_MANAGER: 409, PERIOD_OPEN: 409, ALREADY_CHARGED: 409,
   HAS_PAID_PLAN: 409, ALREADY_MOVED: 409, IDEMPOTENCY_CONFLICT: 409,
@@ -107,6 +107,8 @@ export interface OrgState {
   /** The day of each month it was claimed in. Kept: the month is counted after the handover is over. */
   claims: Record<Month, Day>;
   pastDue?: { since: Day; readOnlyFrom: Day };
+  /** BAR-338: the operator's. Kept after its last day until it is taken back or replaced. */
+  discount?: Discount;
   /** By app: the plan that ended while a bill was open. Until it is paid, ending a plan doesn't leave a free one. */
   unpaidPlans?: Record<string, string>;
   /** The last request was denied. One that ran out is still among the requests. */
@@ -158,11 +160,20 @@ export const appOf = (line: string): App => line.slice(0, line.indexOf('.')) as 
 /** The price on offer on `day`, or null: the line isn't sold in that currency and interval. */
 const priceAt = (c: Catalog, line: string, currency: string, interval: Interval, day: Day): Price | null =>
   lineOf(c, line)?.prices.find((p) => p.currency === currency && p.interval === interval && p.from <= day && day <= (p.to ?? '9999')) ?? null;
-const portCharge = ({ status, part: _part, ...c }: OwnCharge): Charge => ({ ...c, status: status === 'paid' ? 'paid' : 'open' });
-const portInvoice = ({ status, paymentId: _p, tryOn: _t, stripeInvoiceId: _s, ...i }: OwnDocument): Invoice => ({ ...i, status: status === 'due' ? 'open' : status });
+/** Nothing is owed on it, so it is paid whatever the card says: `due` only until its document is closed. */
+const nothingOwed = (x: { totalMinor: number; status: string }) => x.status === 'due' && x.totalMinor === 0;
+const portCharge = ({ part: _part, ...c }: OwnCharge): Charge => ({ ...c, status: c.status === 'paid' || nothingOwed(c) ? 'paid' : 'open' });
+const portInvoice = ({ paymentId: _p, tryOn: _t, stripeInvoiceId: _s, ...i }: OwnDocument): Invoice => ({ ...i, status: nothingOwed(i) ? 'paid' : i.status === 'due' ? 'open' : i.status });
 /** The only place an amount and its VAT are added. */
 const withTotal = (amountMinor: number, taxMinor: number): Money => ({ amountMinor, taxMinor, totalMinor: amountMinor + taxMinor });
 const sumOf = (xs: readonly { amountMinor: number; taxMinor: number }[]): Money => withTotal(sum(xs.map((x) => x.amountMinor)), sum(xs.map((x) => x.taxMinor)));
+/** BAR-338: the only place a discount is taken off an amount. */
+const lessBy = (amountMinor: number, percent: number): { amountMinor: number; discount: DiscountTaken } => {
+  const off = Math.round((amountMinor * percent) / 100);
+  return { amountMinor: amountMinor - off, discount: { percent, amountMinor: off } };
+};
+/** All that discounts took off a document's lines. */
+export const discountOn = (lines: Invoice['lines']): number => sum(lines.map((l) => l.discount?.amountMinor ?? 0));
 /** A stand-in card, so a dry run fails only for what a card wouldn't fix. */
 const ANY_CARD = { brand: 'visa', last4: '0000', expMonth: 1, expYear: 2099 };
 const share = (from: Day, period: { from: Day; to: Day }) => (daysBetween(from, period.to) + 1) / (daysBetween(period.from, period.to) + 1);
@@ -309,6 +320,12 @@ export class Ledger {
     return (link && this.s.accounts[link.accountId]?.currency) ?? 'ILS';
   }
 
+  /** BAR-338: an amount charged on `day`, less the organization's discount when that day is within it. */
+  private less(org: OrgState, amountMinor: number, day: Day): { amountMinor: number; discount?: DiscountTaken } {
+    const d = org.discount;
+    return d && day <= d.until ? lessBy(amountMinor, d.percent) : { amountMinor };
+  }
+
   /** The only way a charge is made. */
   private charge(orgId: string, c: NewCharge, day: Day): OwnCharge {
     const at = { orgId, line: c.line.line, month: c.month };
@@ -320,15 +337,17 @@ export class Ledger {
     const org = this.org(orgId);
     const link = this.payerFor(org, c.month);
     const account = link && this.s.accounts[link.accountId];
-    const status: DueStatus = account === undefined ? 'open' : this.mode === 'schedule' ? 'due' : account.paymentMethod !== null ? 'paid' : 'open';
+    const { amountMinor, discount } = this.less(org, c.amountMinor, day);
+    // What a discount leaves nothing of needs no card, and nobody to pay it.
+    const status: DueStatus = discount && amountMinor === 0 && (account === undefined || this.mode === 'step') ? 'paid' : account === undefined ? 'open' : this.mode === 'schedule' ? 'due' : account.paymentMethod !== null ? 'paid' : 'open';
     const made: OwnCharge = {
       orgId, line: c.line.line, month: c.month, accountId: account?.id ?? null, currency: c.currency,
-      ...withTotal(c.amountMinor, this.taxOf(c.amountMinor, account)),
-      ...(c.quantity !== undefined ? { quantity: c.quantity } : {}), ...c.counted, status, invoiceId: null, ...(part > 1 ? { part } : {}),
+      ...withTotal(amountMinor, this.taxOf(amountMinor, account)),
+      ...(c.quantity !== undefined ? { quantity: c.quantity } : {}), ...c.counted, ...(discount ? { discount } : {}), status, invoiceId: null, ...(part > 1 ? { part } : {}),
     };
     this.s.charges[key] = made;
     if (link) this.invoice(made, link, day);
-    if (status === 'paid') this.taken.add(key);
+    if (status === 'paid' && account !== undefined) this.taken.add(key);
     if (status === 'open') org.pastDue ??= { since: day, readOnlyFrom: addDays(day, this.rules.retryDays) };
     return made;
   }
@@ -395,8 +414,11 @@ export class Ledger {
   private total(inv: OwnDocument): void {
     const rows = Object.values(this.s.charges).filter((c) => c.invoiceId === inv.id);
     if (!rows.length) { inv.status = 'void'; return; }
-    inv.lines = rows.map((c) => ({ orgId: c.orgId, line: c.line, month: c.month, ...(c.quantity !== undefined ? { quantity: c.quantity } : {}), ...withTotal(c.amountMinor, c.taxMinor) }));
+    inv.lines = rows.map((c) => ({ orgId: c.orgId, line: c.line, month: c.month, ...(c.quantity !== undefined ? { quantity: c.quantity } : {}), ...withTotal(c.amountMinor, c.taxMinor), ...(c.discount ? { discount: c.discount } : {}) }));
     Object.assign(inv, sumOf(rows));
+    const off = discountOn(inv.lines);
+    if (off > 0) inv.discountMinor = off;
+    else delete inv.discountMinor;
     inv.status = rows.some((c) => c.status === 'due') ? 'due' : rows.some((c) => c.status === 'open') ? 'open' : 'paid';
   }
 
@@ -423,12 +445,13 @@ export class Ledger {
       const doc = this.s.invoices[documentId]!;
       const today = this.today();
       const rows = Object.values(this.s.charges).filter((c) => c.invoiceId === documentId);
-      for (const c of rows) c.status = paid ? 'paid' : 'open';
+      // Nothing is owed for what a discount took all of, whatever the card says to the rest of the document.
+      for (const c of rows) c.status = paid || c.totalMinor === 0 ? 'paid' : 'open';
       delete doc.paymentId;
       delete doc.tryOn;
       this.total(doc);
       for (const orgId of new Set(rows.map((c) => c.orgId))) {
-        if (!paid) this.org(orgId).pastDue ??= { since: today, readOnlyFrom: addDays(today, this.rules.retryDays) };
+        if (rows.some((c) => c.orgId === orgId && c.status === 'open')) this.org(orgId).pastDue ??= { since: today, readOnlyFrom: addDays(today, this.rules.retryDays) };
         else if (this.org(orgId).pastDue && !this.openCharges(orgId).length) this.paidUp(orgId, today);
       }
     });
@@ -452,7 +475,9 @@ export class Ledger {
           c.unitMinor = this.price(org, l, account.currency, on);
           delete c.minimumMinor;
           Object.assign(c, countedAmount(c.quantity, c.unitMinor, this.row(l, account.currency).minimumMinor));
-        } else c.amountMinor = Math.round((c.amountMinor * this.price(org, l, account.currency, on)) / this.price(org, l, c.currency, on));
+        } else c.amountMinor = Math.round(((c.amountMinor + (c.discount?.amountMinor ?? 0)) * this.price(org, l, account.currency, on)) / this.price(org, l, c.currency, on));
+        // Above, the full amount in the new currency: the charge keeps the percent it was made with.
+        if (c.discount) Object.assign(c, lessBy(c.amountMinor, c.discount.percent));
         c.currency = account.currency;
       }
       c.accountId = account.id;
@@ -1171,6 +1196,24 @@ export class Ledger {
     });
   }
 
+  // ─── The operator's discount on a business (port 0.14.0, BAR-338) ─────────
+
+  putDiscount(orgId: string, b: Discount): Discount {
+    return this.write(() => {
+      if (b.until < this.today()) throw new EngineError('VALIDATION_FAILED', { fields: ['/body/until'] });
+      return (this.org(orgId).discount = { percent: b.percent, until: b.until });
+    });
+  }
+  dropDiscount(orgId: string): void {
+    this.write(() => {
+      const org = this.org(orgId);
+      if (!org.discount) throw new EngineError('DISCOUNT_NOT_FOUND');
+      delete org.discount;
+    });
+  }
+  /** As the operator gave it, also after its last day. */
+  discountOf(orgId: string): { discount: Discount | null } { return this.read(() => ({ discount: this.org(orgId).discount ?? null })); }
+
   // ─── A person's grant, moved to each organization (port 0.8.0) ────────────
 
   /** The plans somebody was given that are on for the organization on a day: its own, and those of today's facts that weren't moved. */
@@ -1270,6 +1313,7 @@ export class Ledger {
       ...(org.handover && !next ? { graceEndsOn: org.handover.graceEndsOn } : {}),
       ...(org.pastDue ? { readOnlyFrom: org.pastDue.readOnlyFrom } : org.lapses && !lines.length ? { readOnlyFrom: org.lapses } : {}),
       ...(open.length && org.pastDue ? { unpaid: { currency: open[0]!.currency, since: org.pastDue.since, ...sumOf(open) } } : {}),
+      ...(org.discount && today <= org.discount.until ? { discount: org.discount } : {}),
       lines, covered: this.coveredOf(orgId, org, today, currency),
       ...(nextCharge ? { nextCharge } : {}), ...(setupFees.length ? { setupFees } : {}), ...(request ? { request: { id: request.id, expiresAt: request.expiresAt, lines: request.lines } } : {}),
       ...(last && !request ? { lastRequest: last } : {}),
@@ -1309,7 +1353,11 @@ export class Ledger {
     const account = this.s.accounts[link?.accountId ?? ''];
     const currency = account?.currency ?? 'ILS';
     const amounts = same.flatMap((d) => (d.fee ? [d.fee.amountMinor] : d.line && d.from ? [Math.round(this.price(org, d.line, currency, d.from) * d.amount)] : []));
-    return { on, currency, ...withTotal(sum(amounts), sum(amounts.map((a) => this.taxOf(a, account)))), countedLines: same.some((d) => d.counted) };
+    const left = amounts.map((a) => this.less(org, a, on)), off = sum(left.map((x) => x.discount?.amountMinor ?? 0));
+    return {
+      on, currency, ...withTotal(sum(left.map((x) => x.amountMinor)), sum(left.map((x) => this.taxOf(x.amountMinor, account)))), countedLines: same.some((d) => d.counted),
+      ...(off > 0 && org.discount ? { discount: { percent: org.discount.percent, amountMinor: off } } : {}),
+    };
   }
 
   charges(orgId: string, month: Month): Omit<Charge, 'orgId'>[] {

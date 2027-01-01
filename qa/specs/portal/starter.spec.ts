@@ -267,7 +267,7 @@ test('Billed per business, Billing has a card per business and a pack is charged
     const drawer = await openBilling(page);
     const card = drawer.getByRole('region', { name: 'Nour Studio' });
     await expect(card.getByText(/Renews on/)).toBeVisible();
-    await expect(card.getByText('Staff: up to 3')).toBeVisible();
+    await expect(card.getByText(/Staff|Seat/)).toHaveCount(0);
     await expect(card.getByRole('link', { name: 'Change plan' })).toHaveAttribute('href', new RegExp(`business=${OFFICE_A}&section=subscription`));
     await expect(drawer.getByRole('button', { name: /Subscribe|See plans/ })).toHaveCount(0);
   });

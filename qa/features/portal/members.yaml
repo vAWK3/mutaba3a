@@ -51,13 +51,14 @@ features:
       - The change is saved at once and Undo puts the old role back
       - The row asks "Remove" in place and is gone after the confirm
   - id: seat-limit
-    title: At 5 staff the invite is refused with the plan-limit notice
+    title: With 5 staff the owner can still invite, and no number of people shows
     tier: secondary
-    tickets: [MUT-1130]
+    tickets: [MUT-1130, MUT-2634]
     steps:
       - As a firm owner with 5 staff (members and pending invitations), press Invite
     expect:
-      - The drawer shows "This plan includes 5 members" and "Limit reached: 5 of 5", not the form
+      - The page shows no "5 of 5" beside Invite
+      - The drawer opens on the form, not on a limit notice
   - id: last-owner
     title: The last owner's role and Remove are off, and a bookkeeper reads the list without controls
     tier: secondary

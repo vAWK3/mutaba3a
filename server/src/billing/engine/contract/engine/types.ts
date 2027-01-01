@@ -139,6 +139,10 @@ export interface ComingLine {
   from: Day;
   payer?: { accountId: string; name: string };
 }
+/** The operator's discount on a business (0.14.0, BAR-338): a whole percent off every charge made up to `until`, that day included. */
+export interface Discount { percent: number; until: Day }
+/** What a discount took off one amount, before VAT. The amount beside it is what is left. */
+export interface DiscountTaken { percent: number; amountMinor: number }
 export interface Subscription {
   orgId: string;
   status: SubscriptionStatus;
@@ -152,8 +156,10 @@ export interface Subscription {
   unpaid?: { currency: string; since: Day } & Money;
   lines: Line[];
   covered: Covered[];
-  /** `countedLines`: per-unit lines come on top, counted after the month ends. */
-  nextCharge?: { on: Day; currency: string; countedLines: boolean } & Money;
+  /** While it has one that hasn't ended. The lines' prices are the full ones, whatever it is. */
+  discount?: Discount;
+  /** `countedLines`: per-unit lines come on top, counted after the month ends. `discount`: what the organization's discount takes off it, already out of the amounts. */
+  nextCharge?: { on: Day; currency: string; countedLines: boolean; discount?: DiscountTaken } & Money;
   /** One-time setup fees still to be charged, inside `nextCharge` when it is the same day (0.10.0). Absent while nothing says the day: nobody pays then, paused or unpaid. */
   setupFees?: ComingFee[];
   request?: { id: string; expiresAt: string; lines: WantedLine[] };
@@ -236,6 +242,8 @@ export interface Charge extends Money {
   to?: Day;
   /** Units counted only up to this day (a claimed organization's last month with the firm). */
   through?: Day;
+  /** What the organization's discount took off: `amountMinor` is what is left, and `quantity` × `unitMinor` or `minimumMinor` the sum before it (0.14.0). */
+  discount?: DiscountTaken;
   status: 'paid' | 'open';
   invoiceId: string | null;
 }
@@ -266,7 +274,9 @@ export interface Invoice extends Money {
   totalMinor: number;
   status: 'paid' | 'open' | 'void';
   issuer: 'stripe' | 'mtb3a';
-  lines: ({ orgId: string; line: string; month: Month; quantity?: number } & Money)[];
+  /** All that discounts took off its lines, before VAT. Absent when none did (0.14.0). */
+  discountMinor?: number;
+  lines: ({ orgId: string; line: string; month: Month; quantity?: number; discount?: DiscountTaken } & Money)[];
 }
 export interface Page<T> { items: T[]; nextCursor?: string }
 

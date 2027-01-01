@@ -74,6 +74,12 @@ describe('taking money through Stripe', () => {
     const lines = s.asked('/add_lines')[0]!.form;
     expect([0, 1].map((i) => lines.get(`lines[${i}][description]`))).toEqual(['mthool.employees · 2027-01 · 1 · minimum', 'mthool.employees · 2027-01 · 10']);
   });
+  it('says the discount beside the amount that is left (BAR-338)', async () => {
+    const s = stripe();
+    await s.collector.collect({ ...BILL, taxMinor: 540, totalMinor: 3540, lines: [{ orgId: 'o', line: 'mthool.employees', month: '2027-01', amountMinor: 3000, taxMinor: 540, discount: { percent: 25, amountMinor: 1000 } }] });
+    const lines = s.asked('/add_lines')[0]!.form;
+    expect([lines.get('lines[0][description]'), lines.get('lines[0][amount]')]).toEqual(['mthool.employees · 2027-01 · −25%', '3000']);
+  });
   it('MUT-2740: a charge written with VAT is collected with it after the tax is switched off, at the total written', async () => {
     const s = stripe({ taxes: NO_BILLING_TAXES });
     expect(await s.collector.collect(BILL)).toMatchObject({ paid: true });

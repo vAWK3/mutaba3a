@@ -111,6 +111,39 @@ features:
     expect:
       - The banner says the subscription ended, and Subscribe starts it again
       - There is no Add income
+  - id: unpaid-bill
+    title: A business whose bill is unpaid is read-only; its owner gets the bill, a bookkeeper isn't told why
+    tier: core
+    tickets: [MUT-2813]
+    paths:
+      - src/hosted/components/LapseGate.tsx
+      - src/hosted/components/pausedRefusal.ts
+      - src/hosted/data/trialPrompt.ts
+      - server/src/billing/engine/facts.ts
+      - server/src/billing/entitlement.ts
+    steps:
+      - As the owner, open Expenses of a business whose Barmajiyat bill is still unpaid after 14 days of retries
+      - As its bookkeeper, open the same page
+    expect:
+      - The owner reads "This profile is read-only" with Manage billing, which opens the business's bill
+      - The bookkeeper reads "This profile is read-only" with Download my records, and nothing about paying
+      - Neither has Record expense
+  - id: malafat-pays
+    title: With MALAFAT_PAYS on, a connected firm keeps MTB3A through its grant, and one with no owner and no grant is read-only
+    tier: core
+    manual: true
+    tickets: [MUT-2812]
+    paths:
+      - server/src/billing/entitlement.ts
+      - server/src/scripts/malafat-grants.ts
+    steps:
+      - Connect a Malafat firm that has no owner in MTB3A, then run npm run billing:malafat-grants -- --apply --connected-before <now>
+      - Connect a second firm like it, then restart the server with MALAFAT_PAYS=true
+      - Open both firms in MTB3A, and change a client in Malafat in each
+    expect:
+      - The first firm works as before
+      - The second firm is read-only, and its records open and download
+      - The client's change arrives from Malafat in both
   - id: trial-line
     title: On Owed a running trial is one quiet line, "N days left in your free trial · Add a card · Hide for 3 days", in English and in Arabic on a phone (MUT-426 D4)
     tier: secondary

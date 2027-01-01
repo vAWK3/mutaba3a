@@ -162,5 +162,5 @@ features:
       - As a person billed per business, open You › Account › Billing
       - Switch on the documents pack and confirm the charge
     expect:
-      - The business has its own card with its renewal date, staff limit and a Change plan link to its bill page; no plan is sold to the person
-      - The charge is shown before anything is bought; after confirming, the pack is on
+      - The business has its own card with its renewal date and a Change plan link to its bill page, and no number of staff; no plan is sold to the person
+      - The charge is shown before anything is bought; after confirming, the pack is on. No Seat pack is offered
