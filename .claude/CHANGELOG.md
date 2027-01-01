@@ -1,3 +1,17 @@
+## 2027-01-01 - Invoicing setup: the chosen bank account shows as chosen (MUT-2809)
+- Why: while another account was being chosen both radios said checked, so the browser kept the printed one ticked, and pressing it to go back did nothing.
+- Changed (website): exactly one is ticked, the account being chosen, else the printed one. Files: src/hosted/pages/invoicing/BankDetailsSwitch.tsx and its test.
+
+## 2027-01-01 - Forgot your password: the typed email comes along (MUT-2765)
+- Why: the email typed at sign-in had to be typed again on "Forgot your password?".
+- Changed (website): both sign-in layouts and `/recover` share it, edits included (`useTypedEmail`). Memory only (the query cache, emptied at sign-in and sign-out); never in the address, history, storage, analytics or logs.
+- No server, contract or text change. Files: src/hosted/session/useTypedEmail.ts, pages/auth/{SignInPage,RecoverPage,EmailLinkForm}.tsx; test pages/auth/__tests__/TypedEmail.test.tsx, qa/{specs,features}/portal/signin.
+
+## 2027-01-01 - Income: reversed payments can be found (MUT-2761)
+- Why: a reversed payment was in no state of the new navigation's Income list.
+- Changed (website): Income's filter ends with Reversed, which is the old payments list (`PaymentsList`, status REVERSED) with its customer, matter and date filters; an undone capture is left out. The other states, totals, counts and exports are unchanged. The entry already lists its reversed payment (MUT-2792).
+- No server, contract or text change. Files: src/hosted/pages/income/{IncomeListPage.tsx,incomePlace.ts}, pages/views/PaymentsList.tsx, data/filters.ts; tests beside them, server/src/__tests__/routes-payments-receivable.test.ts, qa/{specs,features}/portal/income.
+
 ## 2027-01-01 - Vendor-made invoices: the legal issuer, the issue date and summary lines (MUT-591)
 - Why: on vendor-made invoice PDFs the vendor was missed on about half, some fields were filled wrong, and several labelled dates left the date empty.
 - Changed (server reader): the issue date's label outranks a plain one, which outranks others; print stamps yield. On text-layer PDFs the vendor is the company under an issuer label, else one heading the page, else the only company named. Among several registration numbers the issuer's line wins and a number also labelled as an ID loses. Three-amount summary lines, zero VAT totals, the rate on a breakdown line, a paid column beside 0.00 due, and a backwards shekel mark are read.

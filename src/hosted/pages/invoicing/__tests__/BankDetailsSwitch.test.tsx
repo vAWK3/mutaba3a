@@ -95,6 +95,22 @@ describe('the invoicing setup’s bank details switch (MUT-2809)', () => {
     expect(answers()).toEqual([]);
   });
 
+  it('exactly one account is checked: the one being chosen, and the printed one again on a press back or Cancel', async () => {
+    const { user, answers } = mount([PRINTED, LEUMI], true);
+    await theSwitch();
+    const [printed, other] = screen.getAllByRole('radio') as [HTMLElement, HTMLElement];
+    const checked = () => screen.getAllByRole('radio').map((r) => (r as HTMLInputElement).checked);
+    await user.click(other);
+    expect(checked()).toEqual([false, true]);
+    await user.click(printed);
+    expect(screen.queryByLabelText('Account number')).toBeNull();
+    expect(checked()).toEqual([true, false]);
+    await user.click(other);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(checked()).toEqual([true, false]);
+    expect(answers()).toEqual([]);
+  });
+
   it('unanswered with a printed account reads on', async () => {
     mount([PRINTED], null);
     expect(await theSwitch()).toHaveAttribute('aria-checked', 'true');

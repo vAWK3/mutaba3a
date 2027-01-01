@@ -20,6 +20,7 @@ describe('incomeFiltersOf', () => {
     ['Books check, written off', { writtenOff: true }, { state: 'written-off' }],
     ['Home’s Income figure', { view: 'received', receivedFrom: '2026-12-01', receivedTo: '2026-12-31' }, { state: 'collected', from: '2026-12-01', to: '2026-12-31' }],
     ['To issue', { view: 'to-issue' }, { state: 'to-issue' }],
+    ['Reversed, with only what the payments list narrows by', { view: 'documents', state: 'reversed', projectId: C, q: 'x', currency: 'USD', external: true }, { state: 'reversed', projectId: C }],
     ['the issued list, overdue', { view: 'documents', state: 'overdue' }, { state: 'to-collect', late: true }],
     ['the issued list, not sent', { view: 'documents', notSent: true }, { state: 'all', notSent: true }],
   ])('%s', (_name, raw, want) => {

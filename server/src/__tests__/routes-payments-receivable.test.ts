@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { accountantHarness, businessOf, idem, json, person, read, type AccountantHarness, type Loose } from './helpers/accountants.js';
+import { accountantHarness, ADMIN, businessOf, idem, issuingHarness, json, person, read, type AccountantHarness, type Loose } from './helpers/accountants.js';
+import { reroleMember } from './helpers/roles.js';
 
 /** MUT-883: GET /v1/payments?receivableId= — the payments with a live allocation on one entry. */
 
@@ -62,5 +63,57 @@ describe('GET /v1/payments?receivableId= (MUT-883)', () => {
     expect((await theirs.list(`receivableId=${owed.id}`)).items).toHaveLength(1);
     expect((await mine.list(`receivableId=${owed.id}`)).items).toEqual([]);
     expect((await mine.list('receivableId=00000000-0000-4000-8000-000000000000')).items).toEqual([]);
+  });
+});
+
+describe('A reversed payment is found, and counts nowhere (MUT-2761)', () => {
+  it('is listed for its entry and among the reversed ones; Income’s rows and totals are as before it', async () => {
+    const h = issuingHarness();
+    const owner = await person(h);
+    expect((await h.app.request(`/admin/v1/users/${owner.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
+    const profileId = await businessOf(h, owner);
+    const on = owner.on(profileId);
+    const post = async (path: string, body: Loose, status = 201) => {
+      const res = await h.app.request(path, json(body, { ...on, ...idem() }));
+      expect(res.status, await res.clone().text()).toBe(status);
+      return read(res);
+    };
+    const get = async (path: string, as: Record<string, string> = on) => {
+      const res = await h.app.request(path, { headers: as });
+      expect(res.status, await res.clone().text()).toBe(200);
+      return read(res);
+    };
+    const client = await post('/v1/customers', { name: 'Rami Haddad' });
+    const owed = await post('/v1/income', { kind: 'owed', amount: '500.00', currency: 'ILS', occurredOn: '2026-11-04', customerId: client.id });
+    const figures = async () => ({
+      all: await get('/v1/income/amounts?list=full&totals=true&rowTotals=true'),
+      unpaid: await get('/v1/income/amounts?list=full&rowTotals=true&state=unpaid'),
+      paid: await get('/v1/income/amounts?list=full&rowTotals=true&state=paid'),
+      count: (await get('/v1/income/amounts?list=full&count=only')).count,
+    });
+    const before = await figures();
+    const settled = await post(`/v1/receivables/${owed.id}/settle`, {});
+    const paymentId = settled.payment?.id ?? (await get(`/v1/payments?receivableId=${owed.id}`)).items[0].id;
+    await post(`/v1/payments/${paymentId}/reverse`, { reason: 'Wrong job' }, 200);
+
+    expect(await figures()).toEqual(before);
+    expect((await get('/v1/payments?status=POSTED')).items).toEqual([]);
+    for (const query of [`receivableId=${owed.id}`, 'status=REVERSED']) {
+      const { items } = await get(`/v1/payments?${query}`);
+      expect(items.map((p: Loose) => [p.id, p.status, p.reversalReason]), query).toEqual([[paymentId, 'REVERSED', 'Wrong job']]);
+      expect(items[0].reversedAt).toEqual(expect.any(String));
+    }
+
+    // Another business reads none of it, and nobody without access reaches this one.
+    const other = await person(h);
+    const theirs = other.on(await businessOf(h, other));
+    expect((await get('/v1/payments?status=REVERSED', theirs)).items).toEqual([]);
+    expect((await get(`/v1/payments?receivableId=${owed.id}`, theirs)).items).toEqual([]);
+    const outsider = await h.app.request('/v1/payments?status=REVERSED', { headers: other.on(profileId) });
+    expect([403, 404]).toContain(outsider.status);
+    await h.store.memberships.grant(other.userId, profileId, h.now());
+    await reroleMember(h.store, other.userId, profileId, 'SUBMITTER');
+    const submitter = await h.app.request('/v1/payments?status=REVERSED', { headers: other.on(profileId) });
+    expect(submitter.status, await submitter.clone().text()).toBe(403);
   });
 });

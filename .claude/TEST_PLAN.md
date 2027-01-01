@@ -1,3 +1,15 @@
+## MUT-2809 (2027-01-01): one ticked bank account
+- `pages/invoicing/__tests__/BankDetailsSwitch.test.tsx`: choose the other, press the printed one again, Cancel; exactly one is checked each time.
+
+## MUT-2765 (2027-01-01): the typed email on Forgot your password
+- `pages/auth/__tests__/TypedEmail.test.tsx`: both layouts in ar, en, he (filled, editable, kept on the way back, never in storage or history); a sign-in drops it.
+- QA: `portal.signin.email-first-password` gained the step.
+
+## MUT-2761 (2027-01-01): reversed payments from Income
+- `IncomeListPage.test.tsx`, `incomePlace.test.ts`: the Reversed state, no total or export, an undone capture left out.
+- `server/src/__tests__/routes-payments-receivable.test.ts`: a reversed payment listed for its entry and by status; Income's rows, totals and count as before; another business, an outsider and a submitter read none.
+- Flow `portal.income.reverse-payment`.
+
 ## MUT-2821 (2027-01-01): dinar prices
 - `data/__tests__/priceDecimals.test.ts`, `PriceListPage.test.tsx`, `DeliveryNote.test.tsx`: JOD and KWD three decimals, ILS refuses a third, JOD to ILS with three typed.
 - `server/src/__tests__/routes-mut2821-price-decimals.test.ts`: price list to note, invoice and paper (JOD, Israel); price list to quote, invoice and paper (Jordan, Kuwait core rules).

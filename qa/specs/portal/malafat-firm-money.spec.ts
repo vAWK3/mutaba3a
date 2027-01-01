@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { FIRM } from '../../support/portal';
-import { malafatFirmWorld } from '../../support/malafatFirmWorld';
+import { INSTALLMENT_ID, malafatFirmWorld, RECORDED } from '../../support/malafatFirmWorld';
 
 /** Money on a connected firm once MTB3A owns it (MUT-1894, ADR-815): the switch on, a Partner in the portal. */
 
@@ -41,6 +41,10 @@ test('A payment recorded already is not saved twice', { tag: '@portal.malafat-fi
     await page.getByTestId('lookalike-question').getByRole('button', { name: 'Same payment' }).click();
     await expect(drawerOf(page)).toHaveCount(0);
     expect(api.calls('POST', /^\/v1\/(income|receivables\/settle)$/)).toHaveLength(0);
+    // MUT-2560: the recorded payment's money went on the ticked installment, once.
+    const applied = api.calls('POST', new RegExp(`^/v1/payments/${RECORDED}/apply$`));
+    expect(applied).toHaveLength(1);
+    expect(applied[0]!.body).toMatchObject({ allocations: [{ receivableId: INSTALLMENT_ID, amount: '400.00' }] });
   });
 });
 

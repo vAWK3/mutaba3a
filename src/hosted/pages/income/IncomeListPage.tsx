@@ -45,6 +45,7 @@ import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { DocumentsDuePage } from '../views/DocumentsDuePage';
 import { IssuedDocumentPage } from '../views/IssuedDocuments';
 import { useIncomeViewFacts } from '../views/incomeViews';
+import { PaymentsList } from '../views/PaymentsList';
 import { NoMatch, PageHeader, ShowMore } from '../views/shared';
 import '../views/incomeDocuments.css';
 import './incomeList.css';
@@ -54,7 +55,7 @@ import { IncomeTotalRow } from './IncomeTotalRow';
 import { INCOME_STATES, incomeFiltersOf, incomeListRow, incomeNarrowed, incomeQueryOf, incomeSearchOf, type IncomeFilters, type IncomeListRow, type IncomeState } from './incomePlace';
 import { useNoteInvoice } from './useNoteInvoice';
 
-const STATE_WORD: Record<IncomeState, string> = { all: 'all', 'to-collect': 'toCollectState', collected: 'collected', 'to-issue': 'toIssue', 'written-off': 'writtenOff' };
+const STATE_WORD: Record<Exclude<IncomeState, 'reversed'>, string> = { all: 'all', 'to-collect': 'toCollectState', collected: 'collected', 'to-issue': 'toIssue', 'written-off': 'writtenOff' };
 
 /**
  * MUT-2539 (epic MUT-2445, ADR-763): Income of the new navigation. Every document that stands for money, the entries with
@@ -63,6 +64,7 @@ const STATE_WORD: Record<IncomeState, string> = { all: 'all', 'to-collect': 'toC
  * brings the bar of the issued list (send, ZIP). To issue adds what is due a document (DocumentsDuePage) under the notes, and
  * Without document closes All and Collected: its drawer holds the money
  * received that is marked not for invoice. An owed entry so marked offers Needs a document on its own row (MUT-2760).
+ * MUT-2761: Reversed is not part of that list or its totals: it is the payments list, narrowed to the reversed ones.
  */
 export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch; setSearch: (next: IncomePageSearch) => void }) {
   const profile = useProfile();
@@ -79,6 +81,7 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
   const filters = incomeFiltersOf(search);
   const { state } = filters;
   const toIssue = state === 'to-issue';
+  const reversed = state === 'reversed';
 
   const { kinds, canSettle } = incomeAffordancesFor(profile, writable);
   const redate = redateAffordancesFor(profile, writable);
@@ -91,15 +94,16 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
   const customers = useCustomerDirectory(profile.id);
   const projects = useProjectDirectory(profile.id, undefined, 'all');
   const query = incomeQueryOf(filters);
-  const list = useIncomeList(profile.id, query);
+  const list = useIncomeList(profile.id, query, !reversed);
   // The first page carries the total of everything the filters keep, so it cannot lag behind the rows.
   const rowTotals = list.data?.pages[0]?.rowTotals ?? [];
-  const items = useMemo(() => list.data?.pages.flatMap((page) => page.items), [list.data]);
+  // Reversed reads no income list; what the last state left behind is not its rows.
+  const items = useMemo(() => (reversed ? undefined : list.data?.pages.flatMap((page) => page.items)), [reversed, list.data]);
   const words = useMemo(() => ({ today, walkIn: t('common.walkInCustomer'), noClient: t('hosted.documentsDue.noClient') }), [today, t]);
   const rows = useMemo(() => items?.map((item) => incomeListRow(item, words)), [items, words]);
   const narrowed = incomeNarrowed(filters);
 
-  useIncomeListViewed(state, true);
+  useIncomeListViewed(reversed ? 'all' : state, !reversed);
   usePortalListFiltered('income', { period: !!(filters.from || filters.to), payer: !!filters.customerId, search: !!filters.q, category: false, supplier: false }, rows?.length ?? null);
 
   // The address is the filters and the open drawer or document; a filter change closes neither by accident, it starts clean.
@@ -187,10 +191,22 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
       <SegmentedTabs<IncomeState>
         className="hp-tabs"
         label={t('hosted.destinations.income')}
-        options={INCOME_STATES.filter((s) => s !== 'written-off' || writeOffOn).map((value) => ({ value, label: value === 'to-issue' && facts.issuesElsewhere ? t('hosted.invoices.tabs.toAttach') : t(`hosted.moneyPages.${STATE_WORD[value]}`) }))}
+        options={INCOME_STATES.filter((s) => s !== 'written-off' || writeOffOn).map((value) => ({
+          value,
+          label: value === 'reversed' ? t('hosted.status.payment.REVERSED') : value === 'to-issue' && facts.issuesElsewhere ? t('hosted.invoices.tabs.toAttach') : t(`hosted.moneyPages.${STATE_WORD[value]}`),
+        }))}
         value={state}
         onChange={(next) => change({ state: next, late: undefined, noNumber: undefined })}
       />
+      {reversed ? (
+        <PaymentsList
+          reversedOnly
+          filters={{ status: 'REVERSED', customerId: filters.customerId, projectId: filters.projectId, receivedFrom: filters.from, receivedTo: filters.to }}
+          setFilters={(next) => change({ customerId: next.customerId, projectId: next.projectId, from: next.receivedFrom, to: next.receivedTo })}
+          onRedate={redate.payments ? (paymentId) => openOver({ payment: paymentId }) : undefined}
+        />
+      ) : (
+      <>
       <FilterBar className="hp-money-filters">
         <div className="hp-search">
           <SearchInput value={filters.q ?? ''} onChange={(q) => change({ q: q.trim() || undefined })} placeholder={t('hosted.moneyPages.searchIncome')} debounceMs={300} />
@@ -306,6 +322,8 @@ export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch
           </>
         )}
       </QueryView>
+      )}
+      </>
       )}
       {toIssue && <DocumentsDuePage profile={profile} filter={{ q: filters.q, customerId: filters.customerId, from: filters.from, to: filters.to }} quietEmpty={(rows?.length ?? 0) > 0} />}
 
