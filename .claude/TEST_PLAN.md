@@ -1,3 +1,6 @@
+## MUT-2809 (2027-01-01): one ticked bank account
+- `pages/invoicing/__tests__/BankDetailsSwitch.test.tsx`: choose the other, press the printed one again, Cancel; exactly one is checked each time.
+
 ## MUT-2765 (2027-01-01): the typed email on Forgot your password
 - `pages/auth/__tests__/TypedEmail.test.tsx`: both layouts in ar, en, he (filled, editable, kept on the way back, never in storage or history); a sign-in drops it.
 - QA: `portal.signin.email-first-password` gained the step.

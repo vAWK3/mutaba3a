@@ -1,3 +1,7 @@
+## 2027-01-01 - Invoicing setup: the chosen bank account shows as chosen (MUT-2809)
+- Why: while another account was being chosen both radios said checked, so the browser kept the printed one ticked, and pressing it to go back did nothing.
+- Changed (website): exactly one is ticked, the account being chosen, else the printed one. Files: src/hosted/pages/invoicing/BankDetailsSwitch.tsx and its test.
+
 ## 2027-01-01 - Forgot your password: the typed email comes along (MUT-2765)
 - Why: the email typed at sign-in had to be typed again on "Forgot your password?".
 - Changed (website): both sign-in layouts and `/recover` share it, edits included (`useTypedEmail`). Memory only (the query cache, emptied at sign-in and sign-out); never in the address, history, storage, analytics or logs.

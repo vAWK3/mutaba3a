@@ -28,6 +28,8 @@ export function BankDetailsSwitch({ profile }: { profile: HostedProfile }) {
   const [editing, setEditing] = useState<Editing>(null);
   const accounts = transferAccountsOf(query.data);
   const printed = accounts.find(isPrinted) ?? null;
+  // Exactly one is ticked: the account being chosen, else the printed one (two ticks in one group and the browser keeps the wrong one).
+  const ticked = editing?.at === 'mark' ? editing.account.id : printed?.id;
   const asked = answerOf(profile);
   const saved = showsBankDetails(asked, printed !== null);
   const on = saved || opened;
@@ -92,7 +94,7 @@ export function BankDetailsSwitch({ profile }: { profile: HostedProfile }) {
               <div key={account.id} className="hp-transfer-account">
                 <div className="hp-you-row hp-transfer-row-line">
                   <label className="hp-you-row-text hp-bank-switch-pick">
-                    <input type="radio" name="hp-bank-printed" checked={isPrinted(account) || (editing?.at === 'mark' && editing.account.id === account.id)} onChange={() => setEditing(isPrinted(account) ? null : { at: 'mark', account })} />
+                    <input type="radio" name="hp-bank-printed" checked={account.id === ticked} onChange={() => setEditing(isPrinted(account) ? null : { at: 'mark', account })} />
                     <span>
                       <span className="hp-you-row-label">
                         {bankLabel(account, language)}{' '}
