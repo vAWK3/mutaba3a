@@ -547,8 +547,9 @@ describe('MTB3A’s own rules on the setup routes (MUT-2506)', () => {
   });
 
   /** A firm Malafat syncs, with invoicing set up. */
-  async function synced() {
+  async function synced(before: (made: Awaited<ReturnType<typeof owned>>) => Promise<void> = async () => {}) {
     const made = await owned({ malafatFirmIssuing: true, invoicingForAll: true });
+    await before(made);
     await made.h.store.issuing.putIssuer(made.id, issuer as never, null, made.h.now());
     (made.h.store as unknown as { orgs: Map<string, { memberSyncAt: Date | null }> }).orgs.get(made.id)!.memberSyncAt = made.h.now();
     return made;
@@ -567,10 +568,12 @@ describe('MTB3A’s own rules on the setup routes (MUT-2506)', () => {
   });
 
   it('MUT-2857: lets every owner of a firm Malafat syncs change its registered details here, and nobody below owner', async () => {
-    const { h, id, get } = await synced();
-    const second = await h.person();
-    const audit = { organizationId: id, actorType: 'ADMIN' as const, actorId: null, action: 'membership.owner_granted', entityType: 'membership', entityId: second.userId, requestId: 'test' };
-    expect((await h.store.memberships.grantOwner(second.userId, id, h.now(), 3, audit)).kind).toBe('granted');
+    let second = { uid: '', userId: '' };
+    const { h, id, get } = await synced(async (made) => {
+      second = await made.h.person();
+      const audit = { organizationId: made.id, actorType: 'ADMIN' as const, actorId: null, action: 'membership.owner_granted', entityType: 'membership', entityId: second.userId, requestId: 'test' };
+      expect((await made.h.store.memberships.grantOwner(second.userId, made.id, made.h.now(), 3, audit)).kind).toBe('granted');
+    });
     h.teamRows.set(`${id}:admin`, { verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'ADMIN' });
     const version = async () => (await get('/business')).versions.legal;
     const save = async (uid: string, legalName: string, method?: string) =>
