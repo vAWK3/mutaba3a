@@ -45040,6 +45040,7 @@ components:
                       - accountant
                       - idNumber
                       - ownerId
+                      - signatureAndStamp
               required:
                 - windowSeconds
                 - methods
@@ -45346,7 +45347,7 @@ components:
               - id
               - name
               - validUntil
-          description: View only.
+          description: What is kept, in the person’s language. `…/setup/papers` has every kind, and changes them (MUT-2790).
         rights:
           type: object
           properties:
@@ -45628,7 +45629,7 @@ components:
           required:
             - sha256
             - contentType
-          description: The owners’ alone; view only.
+          description: The owners’ alone.
         stamp:
           type: object
           nullable: true
@@ -45643,7 +45644,7 @@ components:
           required:
             - sha256
             - contentType
-          description: The owners’ alone; view only.
+          description: The owners’ alone.
         accountants:
           type: array
           items:
@@ -45679,6 +45680,12 @@ components:
               type: string
               description: Opaque. It changes when the group’s values change.
             accountants:
+              type: string
+              description: Opaque. It changes when the group’s values change.
+            signature:
+              type: string
+              description: Opaque. It changes when the group’s values change.
+            stamp:
               type: string
               description: Opaque. It changes when the group’s values change.
           required:
@@ -45821,6 +45828,130 @@ components:
       required:
         - canWrite
       additionalProperties: false
+    SetupPapers:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SetupPaper"
+        edit:
+          type: boolean
+          description: Whether this person may change them through this caller.
+      required:
+        - items
+        - edit
+    SetupPaper:
+      type: object
+      properties:
+        kind:
+          type: string
+        labels:
+          type: object
+          properties:
+            he:
+              type: string
+            ar:
+              type: string
+            en:
+              type: string
+          required:
+            - he
+            - ar
+            - en
+        expires:
+          type: string
+          enum:
+            - typical
+            - never
+          description: "typical: it usually carries an expiry, so ask for the date."
+        state:
+          type: string
+          enum:
+            - ok
+            - expiring
+            - expired
+            - missing
+          description: "expiring: within 30 days of its expiry; expired: from the day after it; missing: no file."
+        paper:
+          $ref: "#/components/schemas/SetupPaperFile"
+        version:
+          type: string
+          description: Opaque. It changes when the group’s values change.
+      required:
+        - kind
+        - labels
+        - expires
+        - state
+        - paper
+        - version
+    SetupPaperFile:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+          format: uuid
+        issuedOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        expiresOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        savedAt:
+          type: string
+          format: date-time
+        file:
+          type: object
+          nullable: true
+          properties:
+            name:
+              type: string
+            mimeType:
+              type: string
+            sizeBytes:
+              type: integer
+            ready:
+              type: boolean
+              description: "Scanned and clean: it can be opened."
+          required:
+            - name
+            - mimeType
+            - sizeBytes
+            - ready
+      required:
+        - id
+        - issuedOn
+        - expiresOn
+        - savedAt
+        - file
+    SetupPaperUpload:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+        issuedOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        expiresOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+      required:
+        - file
+    SetupPaperLink:
+      type: object
+      properties:
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+        - url
+        - expiresAt
     SetupEmployeeIdNumber:
       type: object
       properties:
@@ -107684,7 +107815,7 @@ paths:
         - serviceToken: []
           identityToken: []
       summary: The logo, signature or stamp (MUT-2506)
-      description: "Signature and stamp: owners only. 404 when the slot is empty. Only the logo can be changed (PUT `…/images/logo`). 404 while BUSINESS_SETUP is off."
+      description: "Signature and stamp: owners only. 404 when the slot is empty. 404 while BUSINESS_SETUP is off."
       parameters:
         - schema:
             $ref: "#/components/schemas/SetupProvider"
@@ -107741,6 +107872,231 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: "CONFLICT, details.reason ACCOUNT_NOT_CONNECTED (their MTB3A account has this address but is not connected to Barmajiyat: they sign in to MTB3A with Barmajiyat first) or ACCOUNT_UNAVAILABLE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Set the signature or the stamp (MUT-2790)
+      description: "The raw PNG or JPEG file, at most 256 KB (413 beyond): the cap, checks and storage of PUT /v1/issuer/signature and /v1/issuer/stamp. Owners and co-owners, confirmed with a passkey or an emailed code. If-Match: `versions.signature` or `versions.stamp` of the money read. Documents already issued keep the one they were issued with. Since 1.690.0-mut2790. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - signature
+              - stamp
+          required: true
+          name: slot
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          required: true
+          description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupChanged"
+        "401":
+          description: "SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID; or UNAUTHENTICATED, details { reason: CONFIRM_REQUIRED, windowSeconds, methods }: confirm with a passkey or an emailed code and send again with the same Idempotency-Key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; BRAND_IMPORT_PENDING; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: "PAYLOAD_TOO_LARGE: over 256 KB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED, details { fields, reasons }, or { field: body, reason: NOT_AN_IMAGE } for a file that is not a PNG or a JPEG; IDEMPOTENCY_KEY_REUSED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Remove the signature or the stamp (MUT-2790)
+      description: "New documents print without it. Owners and co-owners, confirmed with a passkey or an emailed code. If-Match: `versions.signature` or `versions.stamp` of the money read. Documents already issued keep the one they were issued with. Since 1.690.0-mut2790. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - signature
+              - stamp
+          required: true
+          name: slot
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          required: true
+          description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          name: if-match
+          in: header
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupChanged"
+        "401":
+          description: "SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID; or UNAUTHENTICATED, details { reason: CONFIRM_REQUIRED, windowSeconds, methods }: confirm with a passkey or an emailed code and send again with the same Idempotency-Key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; BRAND_IMPORT_PENDING; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details { fields, reasons }; IDEMPOTENCY_KEY_REUSED
           content:
             application/json:
               schema:
@@ -108962,6 +109318,366 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/papers:
+    get:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: The business’s papers, one row per kind (MUT-2790)
+      description: "Every kind of the business’s country in its order, then the custom ones it uses, each with its file or none. Owners and co-owners: the papers include the owner’s ID. Since 1.690.0-mut2790. 404 while BUSINESS_SETUP or BUSINESS_PAPERS is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The papers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupPapers"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT, details.reason ACCOUNT_NOT_CONNECTED (their MTB3A account has this address but is not connected to Barmajiyat: they sign in to MTB3A with Barmajiyat first) or ACCOUNT_UNAVAILABLE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/papers/{kind}:
+    put:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Add or replace a paper (MUT-2790)
+      description: "The file with its dates, in one call: a PDF, JPEG, PNG or HEIC of at most 15 MB (413 beyond), checked and scanned as MTB3A’s own. It opens once the scan is clean (`ready`). The one before is kept 30 days. Owners and co-owners. If-Match: the kind’s `version`, also while it has no file. Since 1.690.0-mut2790. 404 while BUSINESS_SETUP or BUSINESS_PAPERS is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            description: A `kind` of the papers read.
+          required: true
+          description: A `kind` of the papers read.
+          name: kind
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          required: true
+          description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/SetupPaperUpload"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupChanged"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: "PAYLOAD_TOO_LARGE: over 15 MB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details { fields, reasons }, or details.reason FILE_REQUIRED, MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, UPLOAD_MISMATCH (the file is not what it says) or EXPIRES_BEFORE_ISSUED; IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED; PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Remove a paper (MUT-2790)
+      description: "Kept 30 days in MTB3A for the undo. 404 when the kind has no paper. Owners and co-owners. If-Match: the kind’s `version`. Since 1.690.0-mut2790. 404 while BUSINESS_SETUP or BUSINESS_PAPERS is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            description: A `kind` of the papers read.
+          required: true
+          description: A `kind` of the papers read.
+          name: kind
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          required: true
+          description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          name: if-match
+          in: header
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupChanged"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details { fields, reasons }; IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/papers/{kind}/file:
+    get:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Open a paper (MUT-2790)
+      description: A signed link to the file, working 120 seconds. 409 CONFLICT reason FILE_NOT_READY before its scan is clean. Owners and co-owners. Since 1.690.0-mut2790. 404 while BUSINESS_SETUP or BUSINESS_PAPERS is off.
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            description: A `kind` of the papers read.
+          required: true
+          description: A `kind` of the papers read.
+          name: kind
+          in: path
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupPaperLink"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason FILE_NOT_READY, ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED; PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE
           content:
             application/json:
               schema:

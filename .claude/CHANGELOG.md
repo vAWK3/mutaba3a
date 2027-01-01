@@ -2,6 +2,14 @@
 - Why: the phone's Add a passkey sheet and a Passkey link that ended without a passkey were counted nowhere.
 - Changed (server): `POST /v1/auth/identity/passkey-ceremony` takes `client` (`web` by default); `app` needs no portal origin and adds `platform`, `os`. Analytics contract 2.312.0, API 1.692.0-bar55 (renumber at merge if taken). The phone sends `passkey_offer_shown|accepted|dismissed`. Files: server/src/routes/identity-sign-in.ts, analytics/sign-in-events.ts, docs/analytics.
 
+## 2027-01-01 - Papers, signature and stamp can be changed from the business page (MUT-2790, ADR-806, contract 1.690.0-mut2790)
+- Why: the Barmajiyat business page showed them view only.
+- Added, on the setup routes: `GET …/setup/papers` (one row per kind), `PUT` and `DELETE …/papers/{kind}`, `GET …/papers/{kind}/file`; `PUT` and `DELETE …/images/{signature|stamp}`. Owners and co-owners. Each change carries the version it read (409 when newer) and answers once per Idempotency-Key. Signature and stamp also need a passkey or an emailed code (`confirm.groups` gains `signatureAndStamp`), and wait for a synced firm's brand import.
+- The paper's file comes with its dates in one multipart call: the bucket takes uploads only from MTB3A's own pages.
+- The checks, scan, 30-day history and storage are MTB3A's own, moved to `business-papers/shelf.ts` and `business-brand/sign-image.ts` and used by both. MTB3A's own routes answer as before.
+- History: `business_paper.saved|removed` and `issuer_{signature|stamp}.saved|removed` with the person and `via`; signature and stamp also `setup.money.changed`.
+- Dark with BUSINESS_SETUP; papers also need BUSINESS_PAPERS. No migration. Files: server/src/{app,business-brand/sign-image,business-papers/shelf,platform/setup/{papers,money,declare,schemas,routes,confirm},routes/{business-papers,issuing}}.ts; test routes-partner-setup-papers.test.ts.
+
 ## 2027-01-01 - A damaged picture is refused as a logo, signature or stamp (MUT-2838)
 - Why: the PDF engine reads some PNGs in a callback of its own, so what a damaged file threw there was caught nowhere. The upload was never answered, and it could stop the server or keep a print turn for good. Some metadata in a JPEG could keep it busy for minutes.
 - Changed (server): a PNG is read in full before the engine gets it (`plainPng`), so an upload answers 422 as for any file that isn't an image. So does one the engine would open that is over 16 million pixels or 64 MB, and any other over 80 MB once unpacked. PNG and JPEG go to the engine with only what it needs: no text, no metadata, turned as before (`plainJpeg`).
