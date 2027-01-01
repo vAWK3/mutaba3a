@@ -142,6 +142,8 @@ export function useDueSuggestion(profileId: string, customerId: string | null, e
 export function useIssueDocument(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    // Offline it fails at once: paused, it would go out after the drawer is closed.
+    networkMode: 'always',
     mutationFn: ({ body, key }: { body: IssueDocumentRequest; key: string }): Promise<IssuedDocument> => api.issueDocument(profileId, body, key),
     onSuccess: (doc) => {
       queryClient.setQueryData(issuedKey(profileId, 'doc', doc.id), doc);

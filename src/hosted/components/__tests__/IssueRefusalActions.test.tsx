@@ -190,6 +190,57 @@ describe('a held allocation number (ADR-560)', () => {
   });
 });
 
+describe('an answer that is missing (MUT-2829)', () => {
+  const sent = (api: ReturnType<typeof portal>['api']) => api.calls.filter((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents');
+  const keys = (api: ReturnType<typeof portal>['api']) => sent(api).map((c) => c.headers.get('idempotency-key'));
+  const ISSUED = () => ok({ id: 'd1', docType: 'TAX_INVOICE', allocationSource: null, vatTreatment: 'STANDARD', number: 1 });
+  const answers = (...list: Handler[]): Handler => (request) => (list.length > 1 ? list.shift()! : list[0]!)(request);
+
+  it('locks the form, and only the same request goes again, a 429 in between included', async () => {
+    const { user, api } = portal(answers(() => fail(503, 'UNAVAILABLE'), () => fail(429, 'RATE_LIMITED'), ISSUED));
+    const drawer = await refuse(user);
+    expect(drawer.getByLabelText('Description')).toBeDisabled();
+    expect(drawer.getByLabelText('Price')).toBeDisabled();
+    await user.click(drawer.getByTestId('issue-submit'));
+    await waitFor(() => expect(sent(api)).toHaveLength(2));
+    expect(drawer.getByLabelText('Description')).toBeDisabled();
+    await user.click(drawer.getByTestId('issue-submit'));
+    await waitFor(() => expect(sent(api)).toHaveLength(3));
+    expect(new Set(keys(api)).size).toBe(1);
+    expect(new Set(sent(api).map((c) => JSON.stringify(c.body))).size).toBe(1);
+  });
+
+  it('a refusal opens the form again, the Tax Authority’s silence too: nothing was issued', async () => {
+    const { user } = portal(() => fail(502, 'TAX_AUTHORITY_UNAVAILABLE'));
+    const drawer = await refuse(user);
+    expect(drawer.getByLabelText('Description')).toBeEnabled();
+  });
+
+  it('after a refusal the same form goes under a new key: the server keeps the refusal under the old one', async () => {
+    const { user, api } = portal(answers(() => fail(409, 'CONFLICT', { reason: 'ORIGINAL_CHANGED' }), ISSUED));
+    const drawer = await refuse(user);
+    await user.click(drawer.getByTestId('issue-submit'));
+    await waitFor(() => expect(sent(api)).toHaveLength(2));
+    expect(new Set(keys(api)).size).toBe(2);
+  });
+
+  it('"Try again" pressed twice, its preview failing, still hears the answer', async () => {
+    let give: (r: Response) => void = () => {};
+    const waiting = new Promise<Response>((resolve) => { give = resolve; });
+    let down = false;
+    const { user, api } = portal(answers(() => fail(503, 'UNAVAILABLE'), () => waiting), { 'POST /v1/issued-documents/preview': () => (down ? fail(503, 'UNAVAILABLE') : ok(PREVIEW)) });
+    const drawer = await refuse(user);
+    down = true;
+    await user.click(drawer.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(sent(api)).toHaveLength(2));
+    const again = await drawer.findByRole('button', { name: 'Try again' });
+    await user.click(again);
+    give(await ISSUED());
+    await waitFor(() => expect(screen.queryByTestId('issue-submit')).toBeNull());
+    expect(sent(api)).toHaveLength(2);
+  });
+});
+
 describe('Ask for help (ADR-560)', () => {
   it('a system fault goes to support and to the accountant, both only on the tap', async () => {
     const { user, api } = portal(

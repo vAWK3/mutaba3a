@@ -212,16 +212,19 @@ interface Asking {
   gross: string;
   asked: MoneyAsked;
   via: IssuedVia;
-  /** An answer went out and nothing came back: only that one can be given again (`NONE`, an invoice or a payment). */
-  only?: string;
 }
 type IssuedVia = 'continue' | undefined;
+/** What went out with no answer yet, and the button it came from (`NONE`, an invoice or a payment). */
+interface Unanswered {
+  from: string;
+  again: () => Promise<void> | void;
+}
 /** The question takes the place of what was just pressed: a second click of a double click is not its answer. */
 const SETTLE_MS = 500;
 /** The drawer's own button: none of what was asked about. */
 const NONE = 'none';
-/** No answer, the server's own failure, or the first attempt still being worked on: it may have landed, so the same press goes again under the same key. */
-const mayHaveLanded = (error: unknown) => !(error instanceof ApiError) || error.status === 0 || error.status >= 500 || error.code === 'OPERATION_IN_PROGRESS';
+/** No answer, the server's own failure (not the Tax Authority's: then the server says nothing was issued), or the first attempt still being worked on: it may have landed, so the same press goes again under the same key. */
+const mayHaveLanded = (error: unknown) => !(error instanceof ApiError) || error.status === 0 || (error.status >= 500 && error.code !== 'TAX_AUTHORITY_UNAVAILABLE') || error.code === 'OPERATION_IN_PROGRESS';
 /** Refused before the request was looked at: this says nothing about an earlier attempt. */
 const saysNothing = (error: unknown) => error instanceof ApiError && [401, 403, 429].includes(error.status);
 
@@ -630,7 +633,12 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
   const setLine = (index: number, patch: Partial<Line>) => setLines(lines.map((l, i) => (i === index ? { ...l, ...patch } : l)));
   // Review fix: a refusal of an earlier attempt goes once the draft changes.
   const [issuedFor, setIssuedFor] = useState(serialized);
-  if (issue.error && issuedFor !== serialized) {
+  // MUT-2829: while an answer is missing the form is locked, and any press sends that same request again: a changed one could be a second document.
+  const [unanswered, setUnanswered] = useState<Unanswered | null>(null);
+  /** The same, for a resend made from an earlier render. */
+  const missing = useRef(false);
+  const locked = issue.isPending || issue.isSuccess || unanswered !== null;
+  if (issue.error && !unanswered && issuedFor !== serialized) {
     setIssuedFor(serialized);
     issue.reset();
   }
@@ -657,7 +665,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
   const acceptGift = useAcceptGift(profile.id);
   /** What was sent last, and the form it was sent from: it goes again only while the form still says that. */
   const held = useRef<{ body: IssueDocumentRequest; form: string } | null>(null);
-  const formSays = body ? JSON.stringify(withOutcome(withPaidPart(body))) : '';
+  const formSays = body ? `${JSON.stringify(withOutcome(withPaidPart(body)))}|${allocationDigits(allocationInput) ?? ''}` : '';
   // MUT-710 (D10): the two-step refusal is the prompt at the top, never the general failure.
   // MUT-727: a Malafat firm's missing items show in the banner (the setup is re-read), not as a refusal line.
   const incompleteOnMalafat = managed && refusal instanceof ApiError && apiErrorReason(refusal) === 'ISSUING_SETUP_INCOMPLETE';
@@ -757,7 +765,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
     // The preview's body names only the client, so a number just added would keep the cached allocationSkipped line.
     void queryClient.invalidateQueries({ queryKey: issuedKey(profile.id, 'preview') });
     // While it is issuing, a reset would lose its answer.
-    if (!issue.isPending) issue.reset();
+    if (!locked) issue.reset();
   };
   // MUT-1855's rule (MUT-1853 A, D1): picking a business client at home with no number for a tax document opens the fix, once per client.
   const fixMissing = customer !== null && customer.id === customerId && taxDetailsRequired && !freeTaxNumber(rules.data) && taxDocument && customer.kind === 'BUSINESS' && !customer.taxId && !(customer.country && customer.country !== home);
@@ -846,8 +854,6 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
   const pressed = useRef(false);
   const sending = useRef(false);
   const shown = useRef<string | null>(null);
-  // What went out from a form with no answer yet: until it is answered, any press on that form sends that again, never another document.
-  const unanswered = useRef(new Map<string, () => Promise<void> | void>());
   useEffect(() => {
     shown.current = askKey;
   }, [askKey]);
@@ -873,8 +879,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
   };
   const press = async () => {
     setTried(true);
-    const waiting = unanswered.current.get(askKey);
-    if (waiting) return waiting();
+    if (unanswered) return unanswered.again();
     if (question) return noneOfThem(question);
     if (taxCardOn && taxRole === 'bookkeeper') return;
     if (taxFixer) {
@@ -948,12 +953,15 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
   };
 
   /** What the answer to a send says about it: unknown (only the same can go again), or settled. */
-  const answered = (error: unknown, form: string, answer: string, again: () => Promise<void> | void) => {
-    if (mayHaveLanded(error)) unanswered.current.set(form, again);
-    else if (!saysNothing(error)) unanswered.current.delete(form);
+  const answered = (error: unknown, from: string, again: () => Promise<void> | void) => {
+    if (saysNothing(error) && missing.current) return;
+    missing.current = mayHaveLanded(error);
+    if (missing.current) return setUnanswered({ from, again });
+    setUnanswered(null);
     // Refused: what was listed may have changed, and the next press asks again.
-    if (unanswered.current.has(form)) setAsking((q) => q && { ...q, only: answer });
-    else setAsking(null);
+    setAsking(null);
+    // The server keeps a 4xx under its key and would only repeat it; after a 5xx the key still holds.
+    if (error instanceof ApiError && error.status < 500) attempt.succeeded();
   };
   const send = (sent: IssueDocumentRequest, via?: IssuedVia, answer: string = NONE, key: string = attempt.keyFor(sent)) => {
     if (sending.current) return;
@@ -967,7 +975,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
         // `sending` stays on: the document is out, and the form only waits for its repeat to be saved.
         onSuccess: (doc) => {
           attempt.succeeded();
-          unanswered.current.clear();
+          setUnanswered(null);
           setAsking(null);
           void trackPortal('document_issued', {
             doc_type: doc.docType.toLowerCase(),
@@ -1032,7 +1040,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
         },
         onError: (error) => {
           sending.current = false;
-          answered(error, askKey, answer, () => send(sent, via, answer, key));
+          answered(error, answer, () => send(sent, via, answer, key));
           if (via) void trackPortal('issue_allocation_decision', { choice: via, by: 'owner', result: 'failed', where: 'drawer' });
           if ((managed || taxIdentityRefusal(error)) && error instanceof ApiError && apiErrorReason(error) === 'ISSUING_SETUP_INCOMPLETE') void queryClient.invalidateQueries({ queryKey: setupKey(profile.id) });
           // MUT-1955 (S3): the entry keeps its currency; the refusal reads as the lock's own line.
@@ -1094,8 +1102,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
     send(q.sent, q.via);
   };
   const payInvoice = async (q: Asking, invoice: OwedInvoice) => {
-    const waiting = unanswered.current.get(q.key);
-    if (waiting) return waiting();
+    if (unanswered) return unanswered.again();
     const sent = onInvoice(q.sent, invoice, q.gross, t('hosted.issue.receiptLine', { document: `${typeLabel('TAX_INVOICE')} ${invoice.number}` }));
     if (sent.fromEntry) return send(sent, q.via, invoice.documentId);
     setLooking(true);
@@ -1132,14 +1139,13 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
     };
   };
   const samePayment = async (q: Asking, payment: RecordedPayment) => {
-    const waiting = unanswered.current.get(q.key);
-    if (waiting) return waiting();
+    if (unanswered) return unanswered.again();
     const invoiceId = q.asked.step === 'payments' ? q.asked.invoiceId : null;
     if (payment.samePayment === 'ISSUE_FROM_PAYMENT' || !invoiceId) return payment.amount === q.gross ? send(fromRecorded(q.sent, payment), q.via, payment.id) : onStartAgain(startFrom(q, payment));
     const put = { paymentId: payment.id, version: payment.version };
-    return putOnInvoice(q.key, invoiceId, put, attempt.keyFor({ ...put, invoiceId }));
+    return putOnInvoice(invoiceId, put, attempt.keyFor({ ...put, invoiceId }));
   };
-  const putOnInvoice = async (form: string, invoiceId: string, put: { paymentId: string; version: number }, key: string) => {
+  const putOnInvoice = async (invoiceId: string, put: { paymentId: string; version: number }, key: string) => {
     setLooking(true);
     try {
       moneyMovedOnInvoice(queryClient, profile.id, await api.putPaymentOnInvoice(profile.id, invoiceId, put, key));
@@ -1147,7 +1153,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
       toast(t('hosted.lookalike.saved'), { tone: 'info', action: { label: t('hosted.linkedDocs.undo'), onAction: undo } });
       onClose();
     } catch (error) {
-      answered(error, form, put.paymentId, () => putOnInvoice(form, invoiceId, put, key));
+      answered(error, put.paymentId, () => putOnInvoice(invoiceId, put, key));
       toast(moneyMoveErrorText(error, t, language));
     } finally {
       setLooking(false);
@@ -1263,7 +1269,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
   const countAction = (action: string) =>
     void trackPortal('issue_refusal_action', { code: issueRefusalCode(refusalCode), group: issueRefusalGroup(entry.group), action });
   const issueWithoutNumber = () => {
-    if (!body || !approved) return;
+    if (!body || !approved || locked) return;
     const withoutAllocation = { heldKey: approved.heldKey };
     // MUT-2829: what was held is what the person had answered; a form opened again asks first.
     if (held.current?.form === formSays) send({ ...held.current.body, withoutAllocation }, 'continue');
@@ -1281,8 +1287,10 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
     });
   };
   const retry = () => {
-    const again = unanswered.current.get(askKey) ?? (issue.error && held.current?.form === formSays ? () => send(held.current!.body) : null);
-    issue.reset();
+    // A reset while it is issuing would lose its answer.
+    if (issue.isPending || issue.isSuccess) return;
+    const again = unanswered?.again ?? (issue.error && held.current?.form === formSays ? () => send(held.current!.body) : null);
+    if (!unanswered) issue.reset();
     void preview.refetch();
     if (again) void once(again);
   };
@@ -1312,7 +1320,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
   const bannerActions = entry.actions.flatMap((a) => actionFor(a) ?? []);
   const heldWithAccountant = refusedHeld && hasAccountant;
   // The accountant approved: the held refusal (or a reload that lost it) shows one line and one tap.
-  const approvedBanner = approved && (refusalError === null || refusedHeld) && !ownPrompt;
+  const approvedBanner = approved && !unanswered && (refusalError === null || refusedHeld) && !ownPrompt;
   // MUT-1952: a refusal that appears is scrolled into view and takes focus (a screen reader reads it), wherever the form is scrolled to.
   useEffect(() => {
     if (!issue.error || clientView !== null) return;
@@ -1421,9 +1429,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
               <Button
                 type="submit"
                 form={formId}
-                isLoading={issue.isPending || taxCard.saving || looking}
+                isLoading={issue.isPending || issue.isSuccess || taxCard.saving || looking}
                 keepLabelWhileLoading
-                disabled={settling || (question?.only !== undefined && question.only !== NONE) || awaitingAllocation || awaitingPaidChoice || awaitingRate || awaitingIncomeLink || (taxCardOn && taxRole === 'bookkeeper')}
+                disabled={settling || (question !== null && unanswered !== null && unanswered.from !== NONE) || awaitingAllocation || awaitingPaidChoice || awaitingRate || awaitingIncomeLink || (taxCardOn && taxRole === 'bookkeeper')}
                 aria-describedby={awaitingAllocation ? `${formId}-allocation-note` : awaitingPaidChoice ? `${formId}-paid-part` : awaitingIncomeLink ? `${formId}-add-income` : undefined}
                 data-testid="issue-submit"
               >
@@ -1489,7 +1497,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
         )}
         <form id={formId} className="hp-issue-form" onSubmit={submit} noValidate data-refused={planLimit ? 'true' : undefined} hidden={clientView !== null || helpOpen}>
           {taxCardOn && taxRole && <MissingTaxDetailsCard profile={profile} setup={setup.data!} role={taxRole} state={taxCard} />}
-          {question && <RecordedMoneyQuestion asked={question.asked} busy={settling || looking || issue.isPending} only={question.only} onInvoice={(invoice) => void once(() => payInvoice(question, invoice))} onSame={(payment) => void once(() => samePayment(question, payment))} />}
+          {question && <RecordedMoneyQuestion asked={question.asked} busy={settling || looking || issue.isPending} only={unanswered?.from} onInvoice={(invoice) => void once(() => payInvoice(question, invoice))} onSame={(payment) => void once(() => samePayment(question, payment))} />}
           {missingInMalafat && <MalafatMissing items={setup.data?.missingItems} profileId={profile.id} />}
           {planLimit && <PlanLimitNotice limit={planLimit} withUpgrade={false} />}
           <TwoFactorIssuingPrompt error={issue.error} />
@@ -1499,7 +1507,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
               <div>
                 <p>{t('hosted.issue.fx.noRate')}</p>
                 <div className="hp-rate-actions">
-                  <Button type="button" size="sm" variant="secondary" onClick={() => { issue.reset(); void preview.refetch(); }} data-testid="fx-try-again">
+                  <Button type="button" size="sm" variant="secondary" onClick={() => { if (!locked) issue.reset(); void preview.refetch(); }} data-testid="fx-try-again">
                     {t('hosted.issue.fx.tryAgain')}
                   </Button>
                   <Button type="button" size="sm" onClick={() => setRateOpen(true)} data-testid="fx-set-rate">
@@ -1540,6 +1548,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
               />
             )
           )}
+          <fieldset className="hp-issue-fields" disabled={locked}>
           {quote && (
             <p className="hp-issue-quote-source" data-testid="issue-quote-source">
               <SwapHorizontalIcon className="hp-banner-icon" />
@@ -2050,6 +2059,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
               {t('hosted.issue.openSetup')}
             </SetupLink>
           )}
+          </fieldset>
         </form>
         </>
       )}
