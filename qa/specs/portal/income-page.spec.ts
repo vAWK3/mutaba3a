@@ -22,7 +22,7 @@ test('Income has its states, search and totals, and keeps them in the address', 
     await api.open(page, INCOME, 'ar');
     await expect(page.getByTestId('income-row')).toHaveCount(3);
     await api.open(page, INCOME, 'en');
-    await expect(page.getByRole('tab')).toHaveText(['All', 'To collect', 'Collected', 'To issue', 'Written off']);
+    await expect(page.getByRole('tab')).toHaveText(['All', 'To collect', 'Collected', 'To issue', 'Written off', 'Reversed']);
     await expect(page.getByRole('group', { name: 'Total' })).toContainText('4,366.00');
   });
   await step('Choose To collect, then Late', async () => {

@@ -41,7 +41,7 @@ test('Income’s states narrow the documents; Late and Not sent combine with the
   await step('Open Income on a profile with six documents', async () => {
     await api.open(page, LIST);
     await expect(incomeRows(page)).toHaveCount(5);
-    await expect(page.getByRole('tab')).toHaveText(['All', 'To collect', 'Collected', 'To issue', 'Written off']);
+    await expect(page.getByRole('tab')).toHaveText(['All', 'To collect', 'Collected', 'To issue', 'Written off', 'Reversed']);
   });
 
   await step('Read each row’s state', async () => {
