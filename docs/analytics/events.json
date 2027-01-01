@@ -1,5 +1,5 @@
 {
-  "version": "2.311.0",
+  "version": "2.313.0",
   "currencies": ["EGP", "EUR", "GBP", "ILS", "JOD", "KWD", "LBP", "USD"],
   "sharedProperties": {
     "surface": {
@@ -474,18 +474,18 @@
       }
     },
     "passkey_offer_shown": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "BAR-77 (contract 2.216.0, ADR-720, bar-44-passkey-ux.md rule 4): the Add a passkey card showed on Home after a sign-in on a device that can hold a passkey, for an account with no passkey. Once per card shown.",
       "properties": {
         "offers_left": { "type": "enum", "values": ["three", "two", "one"], "description": "How many of the three offers were left when it showed." }
       }
     },
     "passkey_offer_accepted": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "BAR-77 (contract 2.216.0): Add a passkey on the card registered one."
     },
     "passkey_offer_dismissed": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "BAR-77 (contract 2.216.0): Not now on the card; it hides the card for 30 days and spends one of the three offers."
     },
     "report_viewed": {
@@ -4450,8 +4450,10 @@
       }
     },
     "passkey_sign_in_cancelled": {
-      "description": "BAR-77 (contract 2.216.0): the portal's Passkey sheet was closed or timed out. Reported by the portal to POST /v1/auth/identity/passkey-ceremony.",
+      "description": "BAR-77 (contract 2.216.0): the Passkey sheet was closed or timed out. Reported by the portal, and by the phone (BAR-55), to POST /v1/auth/identity/passkey-ceremony.",
       "properties": {
+        "platform": { "type": "enum", "values": ["web", "app"], "description": "BAR-55: app from the phone; absent from the portal." },
+        "os": { "type": "enum", "values": ["ios", "android"], "description": "BAR-55: with platform app, which phone." },
         "browser_family": { "type": "enum", "values": ["chrome", "safari", "firefox", "edge", "samsung", "other"], "description": "A coarse family from the browser's own name; never a version or a device." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
@@ -4460,6 +4462,8 @@
       "description": "BAR-77 (contract 2.216.0): the portal's Passkey sign-in ended in a failure, not a cancel. Errors themselves go to Sentry.",
       "properties": {
         "reason": { "type": "enum", "values": ["refused", "network", "timeout", "other"], "description": "refused = the service did not accept the passkey; network = it could not be reached; timeout = the sheet timed out; other." },
+        "platform": { "type": "enum", "values": ["web", "app"], "description": "BAR-55: app from the phone; absent from the portal." },
+        "os": { "type": "enum", "values": ["ios", "android"], "description": "BAR-55: with platform app, which phone." },
         "browser_family": { "type": "enum", "values": ["chrome", "safari", "firefox", "edge", "samsung", "other"], "description": "A coarse family from the browser's own name; never a version or a device." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
@@ -4468,6 +4472,8 @@
       "description": "BAR-77 (contract 2.216.0): after the Passkey link the person was sent another way: the Barmajiyat page (the browser does not honour related origins) or the older MTB3A passkey line.",
       "properties": {
         "reason": { "type": "enum", "values": ["related_origins", "older_passkey"], "description": "related_origins = this browser cannot run the Barmajiyat passkey here, so the Barmajiyat page opened; older_passkey = the person tried \"Try your older MTB3A passkey\"." },
+        "platform": { "type": "enum", "values": ["web", "app"], "description": "BAR-55: app from the phone; absent from the portal." },
+        "os": { "type": "enum", "values": ["ios", "android"], "description": "BAR-55: with platform app, which phone." },
         "browser_family": { "type": "enum", "values": ["chrome", "safari", "firefox", "edge", "samsung", "other"], "description": "A coarse family from the browser's own name; never a version or a device." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }

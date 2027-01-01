@@ -35,6 +35,14 @@ export function browserFamilyOf(userAgent: string | undefined): BrowserFamily {
   return 'other';
 }
 
+/** What a passkey report carries: a coarse browser family, and from the phone (BAR-55) the platform and which phone. */
+export function passkeyReportFrom(c: Context<AppEnv>, client: 'web' | 'app') {
+  const browser_family = browserFamilyOf(c.req.header('user-agent'));
+  if (client !== 'app') return { browser_family };
+  const surface = clientSurfaceOf(c.req.header('x-app-platform'));
+  return { browser_family, platform: client, ...(surface !== 'portal' ? { os: surface } : {}) };
+}
+
 /** One `signed_in` per session made, and `passkey_sign_in_success` when a passkey was the way in. Never throws. */
 export function emitSignedIn(c: Context<AppEnv>, audit: SignInAudit): void {
   try {
