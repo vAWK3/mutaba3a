@@ -7,8 +7,6 @@ import type { BillingTaxes } from '../jurisdictions/index.js';
 import type { BillTo } from './contract/engine/types.js';
 
 const LINES_A_CALL = 100;
-/** Stripe's minimums are 2.00 or less, and a little more when the currency isn't the one we are paid out in. A bill from here up is always charged. */
-const ALWAYS_CHARGED_MINOR = 500;
 /** How a bill too small to charge moves to the next one. Any other change of a customer's balance was made by somebody. */
 const CARRIED: ReadonlySet<string> = new Set(['invoice_too_small', 'applied_to_invoice', 'unapplied_from_invoice']);
 
@@ -85,23 +83,30 @@ export function createStripeCollector(o: StripeCollectorOptions): Collector {
   }
 
   /**
-   * MUT-2826: Stripe doesn't charge a bill under its minimum. It calls it paid, and adds it to what the customer's next invoice
-   * asks for. So ours may ask for that much more, or for nothing yet when it is the small one; for anything else, it waits.
+   * MUT-2826: Stripe doesn't charge a bill under its minimum. It calls it paid and owed, and adds it to what the customer's next
+   * invoice asks for. Ours may ask for that much more; for what somebody else put on the balance, it waits.
    */
-  async function asExpected(bill: Bill, invoice: Stripe.Invoice): Promise<boolean> {
-    const carried = invoice.starting_balance, due = bill.totalMinor + carried;
-    if (invoice.total !== bill.totalMinor || carried < 0) return false;
-    if (invoice.amount_due !== due && !(invoice.amount_due === 0 && due < ALWAYS_CHARGED_MINOR)) return false;
-    return carried === 0 || onlyCarried(bill.customer);
-  }
-  async function onlyCarried(customer: string): Promise<boolean> {
+  const ours = async (bill: Bill, invoice: Stripe.Invoice): Promise<boolean> =>
+    invoice.total === bill.totalMinor && (invoice.starting_balance === 0 || (invoice.starting_balance > 0 && await onlyCarried(bill.customer, invoice.id!)));
+
+  /** What made the balance `invoiceId` started with: newest first, back to when nothing was owed. */
+  async function onlyCarried(customer: string, invoiceId: string): Promise<boolean> {
+    // An invoice's use of the balance that is being looked at, or was given back, settled nothing.
+    const undone = new Set([invoiceId]);
     for (let after: string | undefined; ;) {
       const page = await ask(() => stripe.customers.listBalanceTransactions(customer, { limit: 100, ...(after !== undefined ? { starting_after: after } : {}) }));
-      if (!page.data.every((t) => CARRIED.has(t.type))) return false;
+      for (const t of page.data) {
+        const of = typeof t.invoice === 'string' ? t.invoice : t.invoice?.id;
+        if (t.type === 'unapplied_from_invoice' && of !== undefined) undone.add(of);
+        else if (t.type === 'applied_to_invoice' && of !== undefined && undone.has(of)) continue;
+        else if (t.ending_balance === 0) return true;
+        if (!CARRIED.has(t.type)) return false;
+      }
       after = page.data.at(-1)?.id;
       if (!page.has_more || after === undefined) return true;
     }
   }
+  const held = (bill: Bill, i: Stripe.Invoice) => new BillHeld(`Stripe's total for ${i.id} is ${i.total} with ${i.amount_due} due and ${i.starting_balance} from before, ours ${bill.totalMinor}`);
 
   async function collect(bill: Bill): Promise<Collected> {
     let invoice = await begun(bill);
@@ -114,10 +119,15 @@ export function createStripeCollector(o: StripeCollectorOptions): Collector {
     const id = invoice.id!;
     if (invoice.status === 'draft') {
       invoice = await fill(bill, invoice);
-      if (!(await asExpected(bill, invoice))) throw new BillHeld(`Stripe's total for ${id} is ${invoice.total} with ${invoice.amount_due} due and ${invoice.starting_balance} from before, ours ${bill.totalMinor}`);
+      if (!(await ours(bill, invoice))) throw held(bill, invoice);
       invoice = await ask(() => stripe.invoices.finalizeInvoice(id, { auto_advance: false }, again(bill.id, 'finalize')));
       // Too small to charge: Stripe has called it paid already.
       if (invoice.status === 'paid') return { paid: true, stripeInvoiceId: id };
+    }
+    // What the card is about to be asked for. The balance can have changed since the draft.
+    if (invoice.amount_due !== invoice.total + invoice.starting_balance || !(await ours(bill, invoice))) {
+      await ask(() => stripe.invoices.voidInvoice(id, {}, again(bill.id, 'void')));
+      throw held(bill, invoice);
     }
     try {
       invoice = await ask(() => stripe.invoices.pay(id, { off_session: true }, again(bill.id, 'pay')));

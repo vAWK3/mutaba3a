@@ -185,6 +185,7 @@ Back, also when Barmajiyat is down for long: set `barmajiyat_required = false` (
 `payments_open` (Terraform, `PAYMENTS_OPEN`) is off: nobody can subscribe or pay, whatever `plan_checkout` and `billing_engine_enabled` say. Opening, in order, on one day:
 
 - [ ] The payment QA flows pass on the commit that serves.
+- [ ] The Stripe test-mode check of MUT-2826 (small bills, below) is done and matches.
 - [ ] The price rows' dates are moved to the day after (the MUT-2740 items), the Stripe catalog run is done and shows nothing to do, and the billing service 0.15.0 is live. It is live before `payments_open` goes on, and the price rows' dates are checked again that same day.
 - [ ] `suite_payments` has no `pending` and no `held` row. A payment left `pending` when payments closed is finished by the first run after opening.
 - [ ] Who has a trial, pilot or grant that ends soon: `psql "$URL" -X -f server/scripts/period-ends.sql` (read-only, counts only). Also run it once in mid-January 2027 if payments are still closed.
@@ -1653,4 +1654,10 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
   - An older server ignores discounts and charges in full. Before going back to one, take back the discounts there are or accept that; the columns are dropped last, if at all.
   - Until the Stripe check of MUT-2826 below is done, give 100% or a percent that leaves every bill well above Stripe's minimum (0.50 USD).
   - A discount given on the 4th or later doesn't change that month's bill.
-- [ ] **MUT-2826: a bill under Stripe's minimum is added to the next one, and no longer stops it.** No migration, no flag. ⚠️ Before payments open, check once in Stripe's TEST mode, with a test customer and the engine's collector: a bill of 0.39 USD, then one of 12.00 USD. Expected: the first is paid with no charge, the second charges 12.39, and the balance is 0 after it. Then the same with a card that is refused on the second: voided, and the 0.39 still owed. Write down whether the draft's `amount_due` already has the balance.
+- [ ] **MUT-2826: a bill under Stripe's minimum is added to the next one, and no longer stops it.** No migration, no flag. ⚠️ Stripe's documentation leaves parts of this open, so before payments open try it once in Stripe's TEST mode, through the engine's collector, with a restricted test key that has the live key's permissions (it now also reads a customer's balance transactions; a key that may not leaves every such payment pending). One test customer, bills in USD:
+  1. 0.10: paid, no charge, 0.10 owed on the balance. (Not 0.39: the minimum is the payout currency's, so that one may be charged.)
+  2. 12.00 with a card that is refused: voided, 0.10 still owed.
+  3. 12.00 with a good card: charged 12.10, balance 0.
+  4. 12.00 again: charged 12.00.
+
+  Write down the account's payout currency, the status each finalize returns, and the type and sign of every balance transaction. Any type besides `invoice_too_small`, `applied_to_invoice` and `unapplied_from_invoice` must be added to `CARRIED` in `stripe-collector.ts` first, or step 3 is held.
