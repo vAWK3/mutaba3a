@@ -1,0 +1,21 @@
+{
+  "source": "barmajiyat-platform",
+  "package": "@barmajiyat/mail",
+  "commit": "54ac7b6d995e49c1c4b8af726f12bbe16b45e3f3",
+  "sha256": "318dd3582e65fcfb4f22e5fb94628221d872d5632976b0f0a8cbf28d5a39beda",
+  "note": "Change it in barmajiyat-platform, then run pnpm vendor-engines again. Check with: node mail/check.mjs",
+  "files": {
+    "assets.gen.ts": "e7699446883b7c743fc0d1359f50507127fbad93f62069bd0eda76032b4d948b",
+    "bidi.ts": "d586ffe06e0cc61ea2c76113f2f36a0dd975134c2007ab3d351eec7d0c44911b",
+    "check.mjs": "e3a0e217aba7663e31d09fd9a73d819196678f014ac2f534aa29ced3594b5503",
+    "colour.ts": "60b88a86c1812377dc92a8f4f8faa6c03b967b5eb2ae08c06c6ea590cd600f36",
+    "html.ts": "b31d8065c50ac5b7c671d2825f493620d47de8dea6f829213249a8c837e975a9",
+    "index.ts": "831289cb301c04cd77d6dcf10df274fdc9f8381ea177765f43d4226d1ae29521",
+    "render.ts": "444fd436cd4d988a9ccb2c5c29539ee5cffb4d528c80cb4e9878c74c8e44c9bf",
+    "sender.ts": "4536290af5d977456261359914f344bab74da2c978382048e68f4c8c8ec2ef53",
+    "slip.ts": "125f8d552656582437108ad64fa98cea87890bff07d1e2108dd92bcabfdd742a",
+    "types.ts": "4bc0113154a8ef04e6c8da6c059b7c13d68bc36965b1d652f76bfcf7ce6d3db1",
+    "values.ts": "5090f7e0b4a195009fa50c1a39ec76bbf03f1ccd3cbadf8cef8c99bf7592d477",
+    "words.ts": "be2ebfb48fbc186a83288dbd64479769df3ad9532a5d2965655fdb2db224d957"
+  }
+}
