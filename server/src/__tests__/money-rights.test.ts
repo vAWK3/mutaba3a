@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { heldMoneyRight, moneyRightRefusal, MONEY_RIGHTS, moneyStandingOf, raisesMoneyRight, storedMoneyRight } from '../auth/money-rights.js';
+
+/** MUT-2856 (ADR-841): one person's money right, as it is kept, read and compared. */
+const firm = { ownerUserId: null, personalOwnerUserId: null };
+const on = { on: true, malafatConnected: true };
+
+describe('a money right', () => {
+  it('is kept and read back as itself, and grows from NONE to MANAGE', () => {
+    for (const [i, right] of MONEY_RIGHTS.entries()) {
+      expect(heldMoneyRight(storedMoneyRight(right))).toBe(right);
+      for (const [j, next] of MONEY_RIGHTS.entries()) expect(raisesMoneyRight(right, next)).toBe(j > i);
+      expect(raisesMoneyRight(null, right)).toBe(true);
+    }
+  });
+
+  it('is the role’s for a membership nobody gave one, and the lower of the two where they disagree', () => {
+    expect(heldMoneyRight({ role: 'OWNER' })).toBeNull();
+    expect(heldMoneyRight({ role: 'OWNER', moneyRight: 'SEE' })).toBeNull();
+    expect(heldMoneyRight({ role: 'BOOKKEEPER' })).toBe('RECORD');
+    expect(heldMoneyRight({ role: 'SUBMITTER' })).toBe('NONE');
+    expect(heldMoneyRight({ role: 'SUBMITTER', moneyRight: 'MANAGE' })).toBe('NONE');
+    expect(heldMoneyRight({ role: 'BOOKKEEPER', moneyRight: 'SEE' })).toBe('SEE');
+  });
+
+  it('changes nothing with the switch off: the role stands, and SEE falls to its own expenses', () => {
+    const off = { on: false, malafatConnected: true };
+    expect(moneyStandingOf(storedMoneyRight('SEE'), off)).toEqual({ role: 'SUBMITTER', moneyRole: 'SUBMITTER', readOnly: false, manages: false });
+    expect(moneyStandingOf(storedMoneyRight('MANAGE'), off)).toEqual({ role: 'BOOKKEEPER', moneyRole: 'BOOKKEEPER', readOnly: false, manages: false });
+  });
+
+  it('opens money to MANAGE only on a firm connected to Malafat, and never the owner’s role', () => {
+    expect(moneyStandingOf(storedMoneyRight('MANAGE'), on)).toEqual({ role: 'BOOKKEEPER', moneyRole: 'OWNER', readOnly: false, manages: true });
+    expect(moneyStandingOf(storedMoneyRight('MANAGE'), { on: true, malafatConnected: false })).toMatchObject({ moneyRole: 'BOOKKEEPER', manages: false });
+    expect(moneyStandingOf(storedMoneyRight('SEE'), on)).toMatchObject({ role: 'BOOKKEEPER', readOnly: true });
+    expect(moneyStandingOf({ role: 'OWNER' }, on)).toEqual({ role: 'OWNER', moneyRole: 'OWNER', readOnly: false, manages: false });
+  });
+
+  it('never touches an owner, and never rises where raising isn’t allowed', () => {
+    expect(moneyRightRefusal(firm, 'u', { role: 'OWNER' }, 'NONE', true)).toEqual({ kind: 'owner' });
+    expect(moneyRightRefusal({ ...firm, ownerUserId: 'u' }, 'u', null, 'MANAGE', true)).toEqual({ kind: 'owner' });
+    expect(moneyRightRefusal(firm, 'u', storedMoneyRight('SEE'), 'RECORD', false)).toEqual({ kind: 'raise_refused' });
+    expect(moneyRightRefusal(firm, 'u', null, 'NONE', false)).toEqual({ kind: 'not_found' });
+    expect(moneyRightRefusal(firm, 'u', storedMoneyRight('MANAGE'), 'SEE', false)).toBeNull();
+  });
+});

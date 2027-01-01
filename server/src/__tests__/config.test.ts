@@ -1241,6 +1241,13 @@ describe('loadConfig — the Team service switches (BAR-46, BAR-85, MUT-1893)', 
     expect(() => loadConfig({ ...base, ...service, TEAM_ACCESS: 'true' })).toThrow('TEAM_RECONCILER_ENABLED');
     expect(loadConfig({ ...base, ...service, TEAM_RECONCILER_ENABLED: 'true', TEAM_ACCESS: 'true' }).TEAM_ACCESS).toBe(true);
   });
+
+  it('MALAFAT_MONEY_RIGHTS is off by default and needs TEAM_ACCESS (MUT-2856)', () => {
+    const team = { ...base, ...service, TEAM_RECONCILER_ENABLED: 'true' };
+    expect(loadConfig(base).MALAFAT_MONEY_RIGHTS).toBe(false);
+    expect(() => loadConfig({ ...team, MALAFAT_MONEY_RIGHTS: 'true' })).toThrow('MALAFAT_MONEY_RIGHTS');
+    expect(loadConfig({ ...team, TEAM_ACCESS: 'true', MALAFAT_MONEY_RIGHTS: 'true' }).MALAFAT_MONEY_RIGHTS).toBe(true);
+  });
 });
 
 describe('loadConfig — SIGNUP_BARMAJIYAT_ONLY (MUT-2598)', () => {

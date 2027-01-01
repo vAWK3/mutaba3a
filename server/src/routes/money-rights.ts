@@ -105,6 +105,8 @@ export function moneyRightRoutes(options: { store: LedgerStore; roster: TeamRost
         if (standing !== 'active') throw notOnTeam();
       };
       if (!userId) {
+        // Nobody here has nothing already.
+        if (right === 'NONE') return c.json({ uid, right }, 200);
         assertOnTeam(await roster.standingOfUid(organization.id, uid));
         throw new ApiError('CONFLICT', 'This person has not opened MTB3A yet', { reason: 'NO_ACCOUNT' });
       }

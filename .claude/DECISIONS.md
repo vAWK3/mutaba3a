@@ -14411,6 +14411,20 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 - **Already elsewhere, uploaded statements:** linked there by default only for the same vendor and in one other profile; found in two, nothing is chosen.
 - `vendorFilingsBy` stays for the inbox's matching (`unassigned/`).
 
+## ADR-841: an owner gives each person of a Malafat firm one money right, kept in MTB3A (MUT-2856; builds on ADR-711, ADR-837 and ADR-543), 2027-01-02
+
+**Context.** Malafat's firms set what each person may do on Malafat's roles screen (MAL-1904). On money MTB3A had three roles, sent by the firm's key from Malafat's member list, and nothing between a Bookkeeper and an owner.
+
+**Decision.**
+1. One right per person, in three nullable columns on `memberships`: NONE, SEE, RECORD (a Bookkeeper as before), MANAGE. `auth/money-rights.ts` alone decides what each is. It is read with the membership on every call, never from a token, a header or the request.
+2. MANAGE is a Bookkeeper who answers as an owner for money only (`moneyRoleOf`): fee agreements and retainers through Malafat, owed amounts, and the two money-settings routes (`PUT /v1/issuer/defaults`, `PATCH /v1/issuing/settings`). On the first, the bank account and the letterhead go through only as they stand. A customer's or matter's VAT treatment and currency were a Bookkeeper's already. Nothing that asks `ownsProfile` opens: team, accountants, share links, legal details, numbering, the Tax Authority, billing, reopening a month. Closing a month stays a Bookkeeper's, as before.
+3. SEE reads as a Bookkeeper and writes nothing, refused in three places: before the route, in its scopes, and in the store guard, which also refuses a write from another profile that names this one. Its row says SUBMITTER, so anything that knows only roles gives less, not more.
+4. Two doors. A Partner acting through Malafat gives or takes any right; never their own, never an owner's. For more than the person has, the Team service is asked at that moment. The firm's key has a route and a store method of its own that can only lower. The design had one route; two make "the key never gives" a fact of the code.
+5. Only on a firm connected to Malafat whose team is TEAM. There the key's member list is refused with the switch on. Any other firm keeps its roles, and `Me` carries no `moneyRight`, which is how Malafat knows.
+6. An owner who sets a role in MTB3A replaces the right given before it. A right an owner gave is never put back by Malafat's seats.
+
+**Consequences.** With the switch off again the row's role decides: SEE falls to the person's own expenses, MANAGE to RECORD. Connected agents still need an owner, so no right reaches them.
+
 ## ADR-840: every owner changes a Malafat firm's registered details on the shared setup page (MUT-2857; amends ADR-798), 2027-01-02
 
 **Context.** ADR-798 let only a managed firm's creator (or named owner) change what documents print, and sent every other owner to Malafat. Malafat now shows those details read-only and sends people to the setup page (MAL-1803), so a second Partner had nowhere to change them.
