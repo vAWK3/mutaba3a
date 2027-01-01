@@ -3,6 +3,7 @@ import type { PaymentRecord } from '../ports.js';
 import { randomUUID } from 'node:crypto';
 import type { StatementReading } from '../../bank-statements/types.js';
 import { ENGINE_VERSION, type Finding, type RunCounts } from '../../books-check/types.js';
+import { composeCorrection, correctionWrite } from '../../agreements/correct-terms-compose.js';
 import { addAccount, openBooks } from '../../general-ledger/service.js';
 import { postManualEntry } from '../../general-ledger/manual.js';
 import { composeDocument } from '../../issuing/compose.js';
@@ -120,6 +121,12 @@ export async function seedWorld(store: LedgerStore) {
   await store.vatRates.upsert(A, 1777, '2025-01-01', at(0));
 
   const { agreement, installments } = await store.agreements.create(make.agreement(customer.id, project.id), at(1));
+  // MUT-2845: an agreement whose terms were corrected after its first line was billed.
+  const fixedFee = await store.agreements.create(make.agreement(customer.id, project.id), at(1));
+  const correctedCharge = (await store.agreements.postInstallment(A, fixedFee.installments[0]!.id, { postingDate: TODAY, dueDate: TODAY, at: at(1) }))!.receivable;
+  const lines = fixedFee.installments.map((i) => ({ label: i.label, amount: i.position === 1 ? '15.00' : '20.00', trigger: { type: 'DATE' as const, date: i.triggerDate! } }));
+  const plan = await composeCorrection(store, a.org, fixedFee.agreement, { amount: '35.00', pricingBasis: 'VAT_EXCLUSIVE', installments: lines }, TODAY);
+  must(await store.agreements.correct(A, fixedFee.agreement.id, correctionWrite(plan, fixedFee.agreement, { reasonCode: 'ENTERED_BY_MISTAKE', note: null }, TODAY, null), at(2)), 'updated');
   const owed = await store.receivables.createAdjustment(make.owed(customer.id, { projectId: project.id }), at(1));
   const invoiceable = await store.receivables.createAdjustment(make.owed(customer.id, { grossMinor: 118_000n }), at(1));
   const partPaid = await store.receivables.createAdjustment(make.owed(customer.id), at(1));
@@ -275,7 +282,7 @@ export async function seedWorld(store: LedgerStore) {
   return {
     papers,
     A, B, userA: user.id, userB: b.user.id, orgA: a.org, make, makeB: b.make,
-    customer, emptyCustomer, project, emptyProject, proposed, archivedProject, category, vendor, unusedVendor, account, agreement, installments, owed, invoiceable, partPaid, credited, writtenOff,
+    customer, emptyCustomer, project, emptyProject, proposed, archivedProject, category, vendor, unusedVendor, account, agreement, installments, owed, invoiceable, partPaid, credited, correctedCharge, writtenOff,
     allocated, unallocated: allocatedLater.payment, captured, anonymous, byCheque, bareCheque, chequeIn, bounced, chequeOut, chequeExpense, chequeIntake, replaced, joined, firstMatter,
     expense, bareExpense, waivedExpense, filedReceipt, looseReceipt, pendingReceipt, pendingOnExpense, batchId, bill, unpaidBill, billReceipt, billPayment, supplierCredit: (await store.supplierCredits.getById(A, supplierCredit.view.credit.id))!, creditNote, looseCreditNote, external, glSpare,
     attachment, conversion, group, budget: budget.budget, lines: budget.lines, goal, goalEntry, regularItem, boughtGoal, withdrawal, regularMonth, readId, statementConfirm, invoice, receipted, putOn, putInvoice, quote, spareQuote, paymentRequest, note, receiptDoc, saved, books, glAccounts, entry, run, finding: foundFinding!,

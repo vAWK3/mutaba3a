@@ -81,6 +81,7 @@ read('receivables.listCredits', ({ s, org, w }) => s.receivables.listCredits(org
 write('receivables.writeOff', ({ s, org, w }) => s.receivables.writeOff(org, w.owed.id, { date: TODAY, reason: 'x' }, at(20)));
 write('receivables.undoWriteOff', ({ s, org, w }) => s.receivables.undoWriteOff(org, w.writtenOff.id, { amountMinor: null }, at(20)));
 read('receivables.listWrittenOff', ({ s, org }) => s.receivables.listWrittenOff(org));
+read('receivables.correctedCharges', ({ s, org, w }) => s.receivables.correctedCharges(org, [w.correctedCharge.id]));
 read('receivables.creditsOn', ({ s, org, w }) => s.receivables.creditsOn(org, [w.credited.id]));
 read('receivables.creditsIn', ({ s, org }) => s.receivables.creditsIn(org, FROM, TO));
 read('receivables.statementSources', ({ s, org, w }) => s.receivables.statementSources(org, w.customer.id, 'ILS'));

@@ -6,7 +6,7 @@ import { amountBackingOfReceivable, type IncomeBackingFacts } from '../income/am
 import { listAll } from '../repositories/list-all.js';
 import type { BillCursor, ExpenseCursor, LedgerStore, PageCursor, ReceivableRecord } from '../repositories/ports.js';
 import { billsRequestShare, documentsReceipt } from '../issuing/receipt-invoice.js';
-import { countsThroughOwed, countedByItself, outputVatRowOfCreditNote, outputVatRowOfDocument, outputVatRowsOf, paidMoneyOf, paidOwedBy, paymentIdsOf, type OutputFacts, type OwedCredit, type PaidMoney } from './output-vat.js';
+import { correctedInto, countsThroughOwed, countedByItself, onCorrected, outputVatRowOfCreditNote, outputVatRowOfDocument, outputVatRowsOf, paidMoneyOf, paidOwedBy, paymentIdsOf, type OutputFacts, type OwedCredit, type PaidMoney } from './output-vat.js';
 import { vatRowsOf, type VatRow, type VatSources } from './vat-summary.js';
 
 /**
@@ -45,18 +45,25 @@ export async function vatSourcesOf(store: LedgerStore, organizationId: string, f
   const timezone = (await store.organizations.getById(organizationId))?.timezone ?? 'UTC';
   const dayOf = (at: Date) => todayIn(timezone, at);
   const history = await store.payments.allocationHistory(organizationId, { paymentIds: receiptPayments, bounced: { from, to }, reused: { from: zonedMidnightUtc(from, timezone), to: new Date(zonedMidnightUtc(addDays(to, 1), timezone).getTime() - 1) } });
-  const money = paidMoneyOf(history, dayOf);
-  const linkedIds = [...new Set([...taxDocuments.flatMap((d) => [d.receivableId, d.shareReceivableId]), ...[...unowned.values()].map((i) => i.shareReceivableId), ...money.keys()].filter((id): id is string => id !== null))];
+  const used = paidMoneyOf(history, dayOf);
+  const linkedIds = [...new Set([...taxDocuments.flatMap((d) => [d.receivableId, d.shareReceivableId]), ...[...unowned.values()].map((i) => i.shareReceivableId), ...used.keys()].filter((id): id is string => id !== null))];
   const owed = [...posted];
   const have = new Set(owed.map((r) => r.id));
   // The Owed of a period's credits too: a credit takes off only VAT that was counted.
   const wanted = [...new Set([...linkedIds, ...credits.map((c) => c.receivable.id)])].filter((id) => !have.has(id));
   const fetched = wanted.length ? (await store.receivables.getByIds(organizationId, wanted)).filter((r) => !r.deletedAt) : [];
-  const facts = await outputFactsOf(store, organizationId, [...owed, ...fetched], dayOf);
+  // MUT-2845: a charge and the ones its agreement's corrections put in its place are one charge with one history.
+  const agreements = await store.receivables.correctedCharges(organizationId, [...owed, ...fetched].filter((r) => r.agreementId).map((r) => r.id));
+  const loaded = new Set([...owed, ...fetched].map((r) => r.id));
+  fetched.push(...agreements.flatMap((a) => a.charges.map((c) => c.receivable)).filter((r) => !loaded.has(r.id)));
+  const { facts, into } = await outputFactsOf(store, organizationId, [...owed, ...fetched], correctedInto(agreements), dayOf);
+  const grossOf = new Map([...owed, ...fetched].map((r) => [r.id, r.grossMinor]));
+  const money = onCorrected(used, into, (id) => grossOf.get(id) ?? 0n);
 
   const ungoverned: ReceivableRecord[] = [];
   const outputRows: VatRow[] = [];
   for (const r of [...owed, ...fetched]) {
+    if (into.has(r.id)) continue;
     const events = outputVatRowsOf(r, facts.get(r.id));
     if (events === null) {
       if (r.postingDate >= from && r.postingDate <= to) ungoverned.push(r);
@@ -71,7 +78,7 @@ export async function vatSourcesOf(store: LedgerStore, organizationId: string, f
   }
   outputRows.push(...receiptNotes.map(outputVatRowOfCreditNote));
   // A credit on an Owed a document stands behind is one of its events; any other comes off on its date.
-  const ownCredits = credits.filter((c) => !facts.has(c.receivable.id) && c.credit.vatMinor > 0n);
+  const ownCredits = credits.filter((c) => !facts.has(c.receivable.id) && !into.has(c.receivable.id) && c.credit.vatMinor > 0n);
 
   const all: VatSources = { receivables: ungoverned, credits: ownCredits, bills, expenses, taxInvoiceIds, outputRows };
   return { rows: vatRowsOf(all), sources: all };
@@ -105,12 +112,18 @@ async function creditedInvoicesOf(store: LedgerStore, organizationId: string, id
  * payment requests' cancellations. Which documents back an Owed is the income backing's own selection
  * (`amountBackingOfReceivable`), so the VAT and the Owed's state read the same documents. An Owed with none is absent.
  */
-async function outputFactsOf(store: LedgerStore, organizationId: string, owed: readonly Pick<ReceivableRecord, 'id' | 'origin' | 'originId' | 'creditedMinor' | 'vatMinor'>[], dayOf: (at: Date) => string): Promise<Map<string, OutputFacts>> {
+async function outputFactsOf(store: LedgerStore, organizationId: string, owed: readonly Pick<ReceivableRecord, 'id' | 'origin' | 'originId' | 'creditedMinor' | 'vatMinor' | 'grossMinor'>[], corrected: ReadonlyMap<string, string>, dayOf: (at: Date) => string): Promise<{ facts: Map<string, OutputFacts>; into: Map<string, string> }> {
   const receivables = [...new Map(owed.map((r) => [r.id, r])).values()];
   const out = new Map<string, OutputFacts>();
-  if (receivables.length === 0) return out;
+  if (receivables.length === 0) return { facts: out, into: new Map() };
   const receivableIds = receivables.map((r) => r.id);
-  const money = paidMoneyOf(await store.payments.allocationHistory(organizationId, { receivableIds }), dayOf);
+  const used = paidMoneyOf(await store.payments.allocationHistory(organizationId, { receivableIds }), dayOf);
+  // A corrected charge with a document of its own keeps counting by it.
+  const direct = corrected.size ? await store.issuing.linkedDocuments(organizationId, { receivableIds: [...corrected.keys()], paymentIds: [], documentIds: [] }) : [];
+  const documented = new Set(direct.flatMap((d) => [d.receivableId, d.shareReceivableId]));
+  const into = new Map([...corrected].filter(([id]) => !documented.has(id)));
+  const grossOf = new Map(receivables.map((r) => [r.id, r.grossMinor]));
+  const money = onCorrected(used, into, (id) => grossOf.get(id) ?? 0n);
   const paymentsOf = new Map<string, string[]>();
   const receivablesOf = new Map<string, string[]>();
   for (const id of receivableIds) {
@@ -166,5 +179,6 @@ async function outputFactsOf(store: LedgerStore, organizationId: string, owed: r
       credits: creditsOf.get(r.id) ?? [],
     });
   }
-  return out;
+  // With no document behind the charge, it and its corrections keep counting on their posting date.
+  return { facts: out, into: new Map([...into].filter(([, to]) => out.has(to))) };
 }
