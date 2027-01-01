@@ -116,7 +116,7 @@ describe('Close my account drawer (MUT-333)', () => {
       const { user, api } = portal(`/p/${ORG_A}?closeAccount=true`, { 'GET /v1/me': fromBarmajiyat });
       const dialog = await screen.findByRole('dialog', { name: 'Close my account' });
       expect(within(dialog).queryByLabelText('Your password')).toBeNull();
-      expect(within(dialog).getByRole('button', { name: "Confirm it's you" })).toBeEnabled();
+      expect(within(dialog).getByRole('button', { name: "Confirm it’s you" })).toBeEnabled();
       expect(within(dialog).getByRole('button', { name: 'Close my account' })).toBeDisabled();
       await user.click(within(dialog).getByRole('button', { name: 'Close my account' }));
       expect(closeCalls(api.calls)).toHaveLength(0);
@@ -127,7 +127,7 @@ describe('Close my account drawer (MUT-333)', () => {
       const { user, api } = portal(`/p/${ORG_A}?closeAccount=true`, { 'GET /v1/me': fromBarmajiyat, 'POST /v1/me/closure': () => fail(403, 'RECENT_SIGN_IN_REQUIRED') });
       const dialog = await screen.findByRole('dialog', { name: 'Close my account' });
       await user.click(within(dialog).getByRole('button', { name: 'Close my account' }));
-      expect(await within(dialog).findByRole('button', { name: "Confirm it's you" })).toBeInTheDocument();
+      expect(await within(dialog).findByRole('button', { name: "Confirm it’s you" })).toBeInTheDocument();
       expect(closeCalls(api.calls)[0]?.body).toEqual({});
     });
 
