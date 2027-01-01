@@ -1,3 +1,9 @@
+## 2027-01-01 - Correcting an agreement leaves a charge with a receipt or an invoice as it is (MUT-2845)
+- Why: a correction replaced every billed charge. When the charge already had a receipt or an invoice, its VAT could be counted twice, lost or moved to another month.
+- Changed (server): a billed line whose charge has a receipt, an invoice (a transaction invoice until it's cancelled) or an attached invoice issued elsewhere, on it or on a payment that ever paid it, keeps its charge, payments and credits. Only its place in the order can move. Changing it is 422 `DOCUMENTED_INSTALLMENT_CHANGED` with `position`; a credit note changes what it owes. A document issued between the preview and Save answers stale. Other lines are corrected as before (1.695.0-mut2845). No migration.
+- Malafat is the only app with the form; its sentence for this refusal is one it already had.
+- Files: server/src/issuing/documented-charge.ts, agreements/{correct-terms,correct-terms-compose}.ts, repositories/{ports,prisma,memory}.ts, routes/agreements.ts, schemas.ts.
+
 ## 2027-01-01 - A payment can get its matter with its client (MAL-1935)
 - Why: Malafat's "Choose client" for a payment recorded with no client also names the matter.
 - Changed (server): `PUT /v1/payments/{paymentId}/client` takes an optional `projectId`, the client's own and in the payment's currency (`PROJECT_CUSTOMER_MISMATCH`, `CURRENCY_MISMATCH` otherwise), whoever owns the firm's money. Left out, the payment keeps what it has, as before. `GET /v1/payments` and `/v1/payments/lookalikes` take `noClient=true`: only payments with no client (1.691.0-mut2763). No migration, and no portal or phone change.

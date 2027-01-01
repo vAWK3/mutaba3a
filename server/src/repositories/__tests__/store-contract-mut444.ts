@@ -76,7 +76,10 @@ export function describeLedgerStoreMut444Contract(name: string, makeStore: () =>
       const f = await firm(store);
       const planned = await compose(store, f);
       expect(await store.issuing.documentedReceivables(f.o.id, [f.signing.id])).toEqual([]);
-      const attached = await store.issuing.attachExternal({ organizationId: f.o.id, entryKind: 'RECEIVED', entryId: f.P.id, attachmentId: crypto.randomUUID(), number: 'A-1', documentDate: '2026-10-05', createdByUserId: crypto.randomUUID(), createdAt: at(6) }, null);
+      const { user } = await store.users.create({ email: `rana-${unique()}@firm.ps`, displayName: 'Rana', passwordHash: 'x', locale: 'en', organizationId: f.o.id, personal: { name: 'Personal', slug: `personal-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(0) });
+      const attachmentId = crypto.randomUUID();
+      const file = { filename: 'inv.pdf', mimeType: 'application/pdf', sizeBytes: 10, storageKey: `org/${f.o.id}/${attachmentId}`, customerId: null, paymentId: null, requestId: null };
+      const attached = await store.issuing.attachExternal({ organizationId: f.o.id, entryKind: 'RECEIVED', entryId: f.P.id, attachmentId, number: 'A-1', documentDate: '2026-10-05', createdByUserId: user.id, createdAt: at(6) }, file);
       expect(attached.kind).toBe('attached');
       expect(await store.issuing.documentedReceivables(f.o.id, [f.signing.id])).toEqual([f.signing.id]);
       const before = await ledger(store, f);

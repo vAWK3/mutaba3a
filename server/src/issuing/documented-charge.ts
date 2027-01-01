@@ -1,4 +1,4 @@
-import type { IssuedDocType } from '../repositories/ports.js';
+import type { IssuedDocType } from './types.js';
 
 /** MUT-2845 (ADR-834): the kinds that fix a charge: a receipt, and every invoice (a transaction invoice until it's cancelled). */
 export const CHARGE_DOC_TYPES: ReadonlySet<IssuedDocType> = new Set(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'PAYMENT_REQUEST']);
