@@ -8,6 +8,7 @@ import { BillHeld, type Collected, type Collector } from './collector.js';
 import type { Owed } from './held.js';
 import { emptyOrg, EngineError, Ledger, RULES, sameParty, type EnginePerson, type EngineRules, type GivenGrant, type OrgState, type OwnDocument, type State } from './ledger.js';
 import { groupOf, type Answer, type EngineStore, type EngineTx, type OperatorNote, type Payment, type PaymentLine, type Scope, type StoredCommand } from './store.js';
+import { isReviewers } from '../../reviewers.js';
 
 /** What a person's own plan and MTB3A's grants already give an organization, read from today's facts. */
 export type PersonFacts = Pick<OrgState, 'covered' | 'granted'> & {
@@ -227,6 +228,8 @@ export class BillingEngine {
       if (kept && kept.hash !== hash) throw new EngineError('IDEMPOTENCY_CONFLICT');
       if (kept) return { answer: { status: kept.status, body: kept.body } };
       if (SELLING.has(w.op)) this.selling();
+      // MUT-2860: nothing is sold to the store reviewers' business, so it is never charged.
+      if (SELLING.has(w.op) && isReviewers(w.orgId)) throw new EngineError('NO_PRICE');
       const before = await tx.load({ ...this.scopeOf(w), ...(w.op === 'moveCover' ? this.giverOf(w, facts) : {}) });
       const waiting = w.op === 'setQuantity' ? [] : await tx.waiting({ orgIds, accountIds: DETAILS.has(w.op) ? Object.keys(before.accounts) : w.accountId !== undefined ? [w.accountId] : [], ...(DETAILS.has(w.op) && w.orgId !== undefined ? { group: w.orgId } : {}) });
       // Money may have been taken for a held one: nothing more is charged here until the operator has looked.
@@ -608,7 +611,7 @@ export class BillingEngine {
   }
   async countedLines(unit: string | undefined, month: Month) {
     const orgIds = await this.o.store.countedOrgIds();
-    return this.look({ orgIds }, (l) => l.countedLines(unit, month));
+    return this.look({ orgIds: orgIds.filter((id) => !isReviewers(id)) }, (l) => l.countedLines(unit, month));
   }
   /** The operator's list, a page at a time, by id. */
   async orgsToday(cursor?: string) {
@@ -624,7 +627,7 @@ export class BillingEngine {
         for (const id of ids) each.push(...await list([id]).catch((e: unknown) => { if (!(e instanceof EngineError)) throw e; this.o.logger.error({ err: e, orgId: id }, 'billing engine: a business could not be listed'); return []; }));
         return each;
       });
-      for (const o of rows.filter((r) => ids.includes(r.orgId))) {
+      for (const o of rows.filter((r) => ids.includes(r.orgId) && !isReviewers(r.orgId))) {
         if (items.length === PAGE) return { items, nextCursor: items.at(-1)!.orgId };
         items.push(o);
       }

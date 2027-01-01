@@ -35,6 +35,8 @@ export interface GuardContext {
   cookieless?: boolean;
   /** MUT-1694: the pilot cohort of a pilot tester (the contract's `pilot_cohort`), stamped on every event; absent for everyone else. */
   pilotCohort?: string;
+  /** MUT-2860: nothing is sent at all (the store reviewers). */
+  silent?: boolean;
 }
 
 /**
@@ -134,7 +136,7 @@ function keptSdkFields(properties: Record<string, unknown>, ctx: GuardContext): 
 
 /** `capture` reduced to what the contract and README rule 1 allow for `ctx.surface`, or null to send nothing. */
 export function guardEvent(capture: AnalyticsCapture | null, ctx: GuardContext): AnalyticsCapture | null {
-  if (!capture) return null;
+  if (!capture || ctx.silent) return null;
   if (ctx.cookieless && !COOKIELESS_PORTAL_EVENTS.has(capture.event)) return null;
   const spec = eventSpecFor(capture.event, ctx.surface);
   if (!spec) return null;

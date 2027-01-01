@@ -13,6 +13,7 @@ import { authEmailKey } from '../observability/auth-log.js';
 import { verifyAssertion, type WebauthnConfig } from './webauthn.js';
 import { challengeExpired, twoFactorRequired, type PresentedSecondStep, type SecondStepUsed, type TwoFactorFlow } from './two-factor-flow.js';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
+import { isReviewerEmail, silenceThisCall } from '../reviewers.js';
 
 /**
  * The credential-verification core shared by the portal's cookie sign-in
@@ -429,6 +430,7 @@ async function issueSession(c: Context<AppEnv>, deps: SignInDeps, user: UserReco
   }
   // MUT-1151 (ADR-420): a device this account hasn't used before is told to the person.
   await deps.twoFactor.alerts?.signedIn(c, user, audit.sessionKind);
+  if (isReviewerEmail(user.email)) silenceThisCall();
   emitSignedIn(c, audit);
   return { user: signedIn, token, session };
 }

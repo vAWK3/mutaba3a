@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, useLayoutEffect } from 'react';
 import { useLanguage, useT } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { api, ApiError, type Me } from '../../api/client';
-import { countPublicPage } from '../../analytics/portalAnalytics';
+import { countPublicPage, setReviewersQuiet } from '../../analytics/portalAnalytics';
+import { isReviewersView } from '../../analytics/reviewers';
 import { ErrorIcon, InfoIcon } from '../../../components/icons/generated';
 import { TurnstileWidget } from '../../components/turnstile/TurnstileWidget';
 import { useTurnstile } from '../../components/turnstile/useTurnstile';
@@ -50,6 +51,8 @@ function isUnexpected(error: unknown): boolean {
 }
 
 export function SignInCodeStep({ email, sentAt: resumedAt = null, onSent, onSignedIn, onUnderReview, onUsePassword, otherWayLabel, autoSubmit = false, onTwoFactor }: SignInCodeStepProps) {
+  // MUT-2860: the store reviewers are not counted, before sign-in either.
+  useLayoutEffect(() => setReviewersQuiet(isReviewersView(email, null)), [email]);
   const t = useT();
   const tp = useTp();
   const { language } = useLanguage();

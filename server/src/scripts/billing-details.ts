@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { mainOwnerOf } from '../co-owners.js';
 import { isCountryCode } from '../countries.js';
 import { isBusinessProfile } from '../personal-profile.js';
+import { isReviewers } from '../reviewers.js';
 
 /**
  * MUT-2418 (ADR-785): run by hand against the database, before the release that reads billing details.
@@ -52,7 +53,7 @@ export async function readBusinesses(db: PrismaClient): Promise<Array<{ countrie
     const page = await db.organization.findMany({ orderBy: { id: 'asc' }, take: PAGE, ...(after ? { cursor: { id: after }, skip: 1 } : {}) });
     if (page.length === 0) return out;
     after = page.at(-1)!.id;
-    const orgs = page.filter((o) => isBusinessProfile(o));
+    const orgs = page.filter((o) => isBusinessProfile(o) && !isReviewers(o.id));
     const ids = orgs.map((o) => o.id);
     const owners = [...new Set(orgs.map(mainOwnerOf).filter((id): id is string => id !== null))];
     const [issuers, identities, stripe, links, issued, details] = await Promise.all([

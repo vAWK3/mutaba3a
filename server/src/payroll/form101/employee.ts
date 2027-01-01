@@ -21,6 +21,7 @@ import { payrollAccountantIds } from '../access.js';
 import { pushUsers, type EventPush } from '../../push/event-push.js';
 import { readSession, signSession, type Form101SessionStage } from './session.js';
 import { CARRY_OVER_PARTS, FORM_101_ATTACHMENT_KINDS, FORM_101_RULES_VERSION, type CarryOverPart, type Form101AttachmentKind, type Form101Data, type Form101Employer, type Form101Part } from './types.js';
+import { isReviewers, silenceThisCall } from '../../reviewers.js';
 
 /**
  * MUT-1902 (story MUT-1887, ADR-546 d5): everything the employee does with their Form 101 through the invitation, up to
@@ -93,6 +94,8 @@ export class Form101EmployeeService {
       invitation ? this.store.organizations.getById(invitation.organizationId) : Promise.resolve(null),
     ]);
     if (!invitationUsable(invitation, employee, now) || !organization || organization.personalOwnerUserId !== null) throw inviteNotUsable();
+    // MUT-2860: the store reviewers' employees are not counted.
+    if (isReviewers(organization.id)) silenceThisCall();
     return { invitation: invitation!, employee: employee!, organization };
   }
 

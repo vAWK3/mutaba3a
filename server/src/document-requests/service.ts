@@ -13,6 +13,7 @@ import type { AttachmentRecord, BusinessPaperRecord, LedgerStore } from '../repo
 import type { ClientTeller } from './client-news.js';
 import type { OfficeTeller } from './office-news.js';
 import { isOpen, REMIND_EVERY_MS, signerMarkOf, type DocumentRequestRecord, type MakhzanEventRecord, type RequestFileRecord, type RequestItem, type RequestReading } from './records.js';
+import { silentFor } from '../reviewers.js';
 
 /**
  * MUT-2398 (ADR-774): what MTB3A does with a request made through Makhzan, whoever asks: a route, the webhook's sweep or
@@ -156,9 +157,11 @@ export class DocumentRequests {
     const { request, was, news, officeNews } = kept;
     // MUT-2688: a request with a document to sign is counted as a signature, and only as one.
     const signature = request.snapshot.items.some((i) => i.kind === 'SIGN');
-    if (was === 'SENDING') this.deps.events?.emit(signature ? 'signature_request_sent' : 'doc_request_sent', { ...COUNTED });
-    if (request.status === 'COMPLETED' && was !== 'COMPLETED') this.deps.events?.emit(signature ? 'signature_request_signed' : 'doc_request_completed', { ...COUNTED });
-    if (signature && request.status === 'DECLINED' && was !== 'DECLINED') this.deps.events?.emit('signature_request_declined', { ...COUNTED });
+    silentFor(askingOrganizationId, () => {
+      if (was === 'SENDING') this.deps.events?.emit(signature ? 'signature_request_sent' : 'doc_request_sent', { ...COUNTED });
+      if (request.status === 'COMPLETED' && was !== 'COMPLETED') this.deps.events?.emit(signature ? 'signature_request_signed' : 'doc_request_completed', { ...COUNTED });
+      if (signature && request.status === 'DECLINED' && was !== 'DECLINED') this.deps.events?.emit('signature_request_declined', { ...COUNTED });
+    });
     if (news) await this.deps.tellClient?.tell(request, news);
     if (officeNews) await this.deps.tellOffice?.tell(request, officeNews);
     return request;

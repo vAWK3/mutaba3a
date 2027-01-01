@@ -9,6 +9,7 @@ import { caseViewOf } from './case-load.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import type { CollectionSequenceRecord } from './records.js';
 import { applyPatch, auditSequence, endSequence, oldestDueOf, sentStepsOf, type ChangeContext } from './sequences.js';
+import { silentFor } from '../reviewers.js';
 
 /**
  * MUT-2322 (plan T14): the daily collections run (07:00 Asia/Jerusalem, Cloud Scheduler with the job token), on the
@@ -50,9 +51,12 @@ export async function runCollectionsSweep(deps: { store: LedgerStore; events: Se
       try {
         const organization = await orgOf(sequence.organizationId);
         if (!organization) continue;
-        const outcome = await sweepOne(store, events, ctxOf(organization), sequence);
-        if (outcome) summary[outcome] += 1;
-        else if (await noteReady(store, events, ctxOf(organization), sequence)) summary.casesReady += 1;
+        // MUT-2860: nothing about the store reviewers' business is counted.
+        await silentFor(organization.id, async () => {
+          const outcome = await sweepOne(store, events, ctxOf(organization), sequence);
+          if (outcome) summary[outcome] += 1;
+          else if (await noteReady(store, events, ctxOf(organization), sequence)) summary.casesReady += 1;
+        });
       } catch (err) {
         summary.failed += 1;
         deps.onError?.(err);
@@ -65,7 +69,7 @@ export async function runCollectionsSweep(deps: { store: LedgerStore; events: Se
     try {
       const organization = await orgOf(organizationId);
       if (!organization || !isBusinessProfile(organization)) continue;
-      summary.started += await autoStart(store, events, ctxOf(organization));
+      summary.started += await silentFor(organization.id, () => autoStart(store, events, ctxOf(organization)));
     } catch (err) {
       summary.failed += 1;
       deps.onError?.(err);

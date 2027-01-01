@@ -8,6 +8,7 @@ import type { Mailer, SendResult } from '../email/ports.js';
 import { unsubscribeHeaders } from '../email/unsubscribe.js';
 import type { Logger } from '../logger.js';
 import type { LedgerStore, ProductNewsIssueRecord } from '../repositories/ports.js';
+import { isReviewerEmail } from '../reviewers.js';
 
 /**
  * MUT-1233 (epic MUT-1222): one month's product-news send. Operator-triggered (Operator › Product news, or the job route); no
@@ -145,7 +146,7 @@ async function sendOne(options: ProductNewsRunOptions, issue: ProductNewsIssueRe
     idempotencyKey: `product-news:${issue.month}:${person.userId}`,
     headers: unsubscribeHeaders(origin, 'product-news', options.pepper, person.userId),
   });
-  if (tracking && result.status === 'sent') {
+  if (tracking && result.status === 'sent' && !isReviewerEmail(person.email)) {
     // When this mail left, not when the run began (it can take minutes): a scanner's click is told by the first minute.
     const at = new Date(options.now.getTime() + (Date.now() - startedAt));
     await recordMailSend({ store: options.store, events: tracking, logger: options.logger }, { id, userId: person.userId, mail: 'product-news', campaign: issue.month, locale, at });

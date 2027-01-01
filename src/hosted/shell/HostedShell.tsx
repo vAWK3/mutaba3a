@@ -24,6 +24,7 @@ import { PilotWelcomeOpener } from './PilotWelcomeOpener';
 import { SaveMomentHost } from '../components/SaveMoment/SaveMoment';
 import { TipSaveCardHost } from '../moments/TipCard';
 import { PilotMilestones } from './PilotMilestones';
+import { ReviewersQuiet } from './ReviewersQuiet';
 import { PilotRecapMoment } from './PilotRecapMoment';
 import { PilotStarterMoment } from './PilotStarterMoment';
 import { TesterCohort } from './TesterCohort';
@@ -222,6 +223,8 @@ function ShellLayers({ profile, askUsage, sheet }: { profile: HostedProfile | nu
       <AccountDrawers />
       {/* MUT-755: the pilot Welcome, once per account. */}
       {profile && <PilotWelcomeOpener />}
+      {/* MUT-2860: no analytics for the store reviewers. */}
+      <ReviewersQuiet profileId={profile?.id} />
       {/* Pilot milestones: the first scan and the first invoice. */}
       <PilotMilestones />
       {/* MUT-1694: the pilot cohort on every analytics event while the person is on a pilot. */}

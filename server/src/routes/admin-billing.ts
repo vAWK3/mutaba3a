@@ -27,6 +27,7 @@ import {
 } from '../schemas.js';
 import { serializeBillingAccount, serializeGrant } from '../serializers.js';
 import type { PartnerProgramConfig } from '../partners/program.js';
+import { isReviewers } from '../reviewers.js';
 
 /**
  * MUT-358 (ADR-160, brief §2.6): the operator's billing levers. Grants cover a person's own profiles or one profile
@@ -307,7 +308,8 @@ export function adminBillingRoutes(store: LedgerStore, options: AdminBillingOpti
       responses: { 200: { description: 'Uncovered profiles', content: { 'application/json': { schema: BillingUncoveredSchema } } }, ...adminErrors },
     }),
     async (c) => {
-      const organizations = await store.organizations.list();
+      // MUT-2860: the store reviewers' business is in no billing list.
+      const organizations = (await store.organizations.list()).filter((o) => !isReviewers(o.id));
       const integrations = await Promise.all(organizations.map((o) => store.integrations.findByOrganizationAndProvider(o.id, 'MALAFAT')));
       const profiles = organizations.map((organization, i) => ({ organization, malafatConnected: integrations[i]?.status === 'CONNECTED' }));
       const entitlements = await entitlementsFor(store, profiles, c.get('now')());

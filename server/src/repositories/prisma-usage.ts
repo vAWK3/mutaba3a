@@ -17,6 +17,7 @@ import type {
   UsageRecordResult,
   UsageRepository,
 } from './ports.js';
+import { REVIEWERS_PROFILE_ID } from '../reviewers.js';
 
 /**
  * MUT-735 (ADR-281): the usage ledger on Postgres. `recordUsageTx` is what the issue and receipt transactions call, so
@@ -165,7 +166,7 @@ export function prismaUsage(prisma: () => PrismaClient, limits: () => Promise<Li
     rollup: async (month) => {
       const rows = await prisma().$queryRaw<Array<{ plan: string; kind: string; events: bigint; subjects: bigint }>>`
         SELECT "plan", "kind", count(*) AS events, count(DISTINCT "subjectKey") AS subjects
-        FROM "usage_events" WHERE "month" = ${month}
+        FROM "usage_events" WHERE "month" = ${month} AND "organizationId" IS DISTINCT FROM ${REVIEWERS_PROFILE_ID}::uuid
         GROUP BY "plan", "kind" ORDER BY "plan", "kind"`;
       return rows.map((r) => ({ plan: asPlan(r.plan), kind: r.kind as UsageKind, events: Number(r.events), subjects: Number(r.subjects) }));
     },
@@ -180,6 +181,12 @@ export function prismaUsage(prisma: () => PrismaClient, limits: () => Promise<Li
             bool_or(caps.cap IS NOT NULL AND c."count" > caps.cap) AS over
           FROM "usage_counters" c LEFT JOIN caps ON caps.plan = c."plan" AND caps.meter = c."meter"
           WHERE c."month" = ${month}
+            -- MUT-2860: not the store reviewers, whether counted under their business or under them.
+            AND c."subjectKey" NOT IN (
+              SELECT 'org:' || ${REVIEWERS_PROFILE_ID}::text
+              UNION ALL SELECT 'user:' || o."ownerUserId"::text FROM "organizations" o WHERE o."id" = ${REVIEWERS_PROFILE_ID}::uuid AND o."ownerUserId" IS NOT NULL
+              UNION ALL SELECT 'user:' || u."id"::text FROM "users" u WHERE lower(u."email") ~ '^demo-(owner|supervisor|employee)@brmajiyat[.]com$'
+            )
           GROUP BY c."subjectKey"
         )
         SELECT plan, count(*) AS payers, count(*) FILTER (WHERE near) AS near, count(*) FILTER (WHERE capped) AS capped, count(*) FILTER (WHERE over) AS over

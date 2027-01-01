@@ -9,6 +9,7 @@ import { noteAiLimitReached, type AiLimitEvents } from './limit-reached.js';
 import { meterAiReadIn } from './meter.js';
 import { AI_MAX_RECEIPT_TEXT, aiErrorOf, AiReadError, aiScrubbed, type AiCategory, type AiContent, type AiTier, type ReceiptAiModel } from './model.js';
 import type { AiRead } from './schema.js';
+import { silentFor } from '../../reviewers.js';
 
 /**
  * MUT-1009, generalised by MUT-507 slice 6: the AI fallback's read (ADR-371), for any kind of item the API reads with
@@ -274,7 +275,7 @@ export function createAiReadPhase<R extends AiReadItem>(options: AiReadPhaseOpti
       logger.info({ ...idOf(id), phase: 'ai', status: claim.kind }, `${port.noun} AI read not claimed`);
       return claim.kind;
     }
-    const ended = await readClaimed(claim.record, at);
+    const ended = await silentFor(claim.record.organizationId, () => readClaimed(claim.record, at));
     if (ended.status !== 'none') options.onEnded?.(ended);
     logger.info(
       { ...idOf(id), phase: 'ai', status: ended.status, attempts: claim.record.aiReadAttempts ?? 1, durationMs: Date.now() - started, code: ended.code, model: ended.model, filled: ended.filled, recheck: ended.recheck },

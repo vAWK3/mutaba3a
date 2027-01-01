@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util';
 import { PrismaClient } from '@prisma/client';
 import type { BillingDetailsInput } from '../billing-details/records.js';
 import { addressColumnsFor } from '../organization-address.js';
+import { REVIEWERS_PROFILE_ID } from '../reviewers.js';
 
 /**
  * MTHOOL-381, MUT-2554 (Basel, 2027-01-02): the store reviewers' business, "Demo Bakery (DEMO)", is a UK business. This
@@ -16,7 +17,7 @@ import { addressColumnsFor } from '../organization-address.js';
  * invoicing either (the portal refuses such a country for that reason). Basel asked for GB on this business all the same.
  * Refused once it has issued a document. Output is ids, counts and this made-up address only.
  */
-export const REVIEWERS_PROFILE_ID = 'b5d26111-7312-4e96-991b-24dae2886e6c';
+export { REVIEWERS_PROFILE_ID };
 export const LONDON = { addressLine1: '1 Sample Street', city: 'London', postalCode: 'E0 0AA', country: 'GB' } as const;
 export const LONDON_ZONE = 'Europe/London';
 const TAG = '[reviewers:address]';

@@ -8,6 +8,7 @@ import { USAGE_METERS, type UsageKind, type UsagePlan } from './kinds.js';
 import { lastMonths } from './month.js';
 import { p95Of } from './route-buckets.js';
 import { userIdOfSubject, userSubjectKey } from './subject.js';
+import { isReviewerEmail, isReviewers } from '../reviewers.js';
 
 /**
  * MUT-735 (ADR-281): the operator's usage reports, read from the ledger (never PostHog, ADR-090). Each is a few grouped
@@ -69,7 +70,8 @@ export async function usagePeople(
       return { subjectKey, userId, email: user?.email ?? null, name: user?.displayName ?? firm?.name ?? subjectKey, plan, meters: metersOf(counters, plan, userId ? await store.billing.pilotDocumentsAllowanceOf(userId, now) : null) };
     }),
   );
-  return { items, nextCursor: page.nextAfter };
+  // MUT-2860: neither the store reviewers nor their business is a lead or a payer to follow.
+  return { items: items.filter((p) => !isReviewerEmail(p.email) && !isReviewers(p.subjectKey.replace(/^org:/, ''))), nextCursor: page.nextAfter };
 }
 
 export interface AccountUsage {

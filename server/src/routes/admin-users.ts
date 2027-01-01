@@ -56,6 +56,7 @@ import {
   TermsReportSchema,
 } from '../schemas.js';
 import { serializeMembership, serializeUser } from '../serializers.js';
+import { isReviewers, ReviewersBusinessError } from '../reviewers.js';
 
 /**
  * Operator-only user accounts (MUT-37, ADR-037 decision 1). Every route sits
@@ -394,6 +395,8 @@ export function adminUserRoutes(options: AdminUserOptions): OpenAPIHono<AppEnv> 
     async (c) => {
       const { organizationId } = c.req.valid('param');
       const { toUserId } = c.req.valid('json');
+      // MUT-2860: the store reviewers' business keeps its owner.
+      if (isReviewers(organizationId)) throw new ApiError('CONFLICT', new ReviewersBusinessError().message, { reason: 'REVIEWERS_BUSINESS' });
       const now = c.get('now')();
       await mustGetUser(toUserId);
       const cap = await businessCapFor(store, toUserId, now);

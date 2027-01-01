@@ -1,5 +1,6 @@
 import { canCoOwn } from '../personal-profile.js';
 import type { AuditEventInput, MembershipRole, Organization, UserStatus } from '../repositories/ports.js';
+import { isReviewers } from '../reviewers.js';
 
 /**
  * MUT-333 (ADR-188): what the hard delete does with each profile a closing person belongs to, decided the same way
@@ -68,7 +69,8 @@ export function decidePurge(userId: string, profiles: readonly PurgeProfile[], o
     const others = profile.personalOwnerUserId === userId ? [] : othersOf(profile.id);
     const target = canCoOwn(profile) ? transferTargetOf(others) : null;
     if (target) decision.transfers.push({ organizationId: profile.id, toUserId: target });
-    else if (others.length > 0) decision.blockedProfileIds.push(profile.id);
+    // MUT-2860: the store reviewers' business is never deleted; its creator's account waits, like one with members.
+    else if (others.length > 0 || isReviewers(profile.id)) decision.blockedProfileIds.push(profile.id);
     else decision.deleteProfileIds.push(profile.id);
   }
   return decision;

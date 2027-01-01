@@ -39,6 +39,7 @@ import { payFactsOf, resolvePayMethods, servedPayMethods, type PublicPayMethod }
 import { OLD_LINKS_SHOW_NONE } from '../pay-methods/rules.js';
 import { recordPayOnLink, waysToPayApply } from '../pay-methods/send.js';
 import { LiveStatementPaySchema, PayEventRequestSchema } from '../pay-methods/schemas.js';
+import { isReviewers, silenceThisCall } from '../reviewers.js';
 
 /**
  * MUT-665: print, save or send a client's statement. The PDF ("for the client" or "for the accountant") is computed
@@ -485,6 +486,7 @@ export function statementRoutes(options: StatementRouteOptions): OpenAPIHono<App
       const { link, organization, now } = await openLink(c, body.token);
       const pay = await payOf(c, link, organization, now);
       if (pay === undefined) throw statementLinkUnavailable();
+      if (isReviewers(organization.id)) silenceThisCall();
       if (body.event === 'used') {
         if (!body.method || !body.action) throw validationError('MISSING_FIELD', 'method and action are required for a used event', { field: body.method ? 'action' : 'method' });
         options.events?.emit('pay_method_used', { method: body.method, action: body.action });
