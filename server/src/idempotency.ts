@@ -34,8 +34,11 @@ export function requireKey(c: Context<AppEnv>, operation: string): string {
   return key;
 }
 
-/** A claim with no answer for this long belongs to a request that died: no request runs this long. */
-export const ABANDONED_AFTER_MS = 15 * 60_000;
+/**
+ * A claim with no answer for this long belongs to a request that died. An issue's transaction is capped at 70 s
+ * (ISSUE_WITH_ALLOCATION_TX_OPTIONS), and one still alive after this can't write twice: the document's key is unique.
+ */
+export const ABANDONED_AFTER_MS = 3 * 60_000;
 
 export interface ClaimOps {
   claim(args: { key: string; operation: string; fingerprint: string; at: Date }): Promise<IdempotencyClaim | UserIdempotencyClaim>;

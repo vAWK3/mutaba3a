@@ -108,6 +108,31 @@ describe('the issue drawer by the server\'s offer (S1 to S5)', () => {
 });
 
 describe('the delivery note\'s body and request', () => {
+  it('closed while the address is still being saved: nothing is issued afterwards (MUT-2829)', async () => {
+    let give: (r: Response) => void = () => undefined;
+    const saved = new Promise<Response>((resolve) => (give = resolve));
+    const { user, api } = portal({ routes: { [`PATCH /v1/customers/${ACME.id}`]: () => saved as never } });
+    const drawer = await openDrawer(user);
+    await user.click(await drawer.findByRole('radio', { name: 'Delivery note' }));
+    await pickAcme(user, drawer);
+    const address = await drawer.findByLabelText('Address');
+    await waitFor(() => expect(address).toHaveValue('Wadi Rd 4'));
+    await user.clear(address);
+    await user.type(address, 'Wadi Rd 5');
+    await user.type(drawer.getByLabelText('Description'), 'Sheep');
+    const quantity = drawer.getByLabelText(/^Quantity/);
+    await user.clear(quantity);
+    await user.type(quantity, '12');
+    await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
+    await user.click(drawer.getByTestId('issue-submit'));
+    await waitFor(() => expect(api.calls.some((c) => c.method === 'PATCH')).toBe(true));
+    await user.click(drawer.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    give(ok({ ...ACME, address: 'Wadi Rd 5', version: 4 }));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(api.calls.filter((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents')).toHaveLength(0);
+  });
+
   it('replaces payment, VAT and due date with address, date, exit time and lines with a unit; issues without prices', async () => {
     const { user, api } = portal({ offer: 'CHIP' });
     const drawer = await openDrawer(user);

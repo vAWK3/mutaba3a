@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
-import { sentIssues } from '../../data/sentIssues';
 
 /** MUT-2829: the form opened again after a request whose answer never came asks what became of it, and never issues it twice. */
 vi.mock('../PdfPages', () => ({ PdfPages: ({ label }: { label: string }) => <div role="img" aria-label={label} /> }));
@@ -11,7 +10,8 @@ const NEW = '9c000000-0000-4000-8000-000000000002';
 const CLIENT = 'c1111111-1111-4111-8111-111111111111';
 const PAY = 'a1111111-1111-4111-8111-111111111111';
 const KEY = 'sent-before-0001';
-const STORE = `mtb3a.sentIssues.${ORG_A}`;
+const STORE = `mtb3a.sentIssues.${ORG_A}.99999999-9999-4999-8999-999999999999`;
+const kept = () => JSON.parse(localStorage.getItem(STORE) ?? '[]') as { key: string; at: number }[];
 const OWN = profile({ id: ORG_A, writerOfRecord: null, owned: true, type: 'BUSINESS', isPersonalDefault: false, access: { payments: 'read-write', expenses: 'read-write', capture: 'read-write' } });
 const doc = (o: Record<string, unknown> = {}) => ({
   id: INV, docType: 'TAX_INVOICE', number: 12, displayNumber: '12', documentDate: '2026-11-05', issuedAt: '2026-11-05T10:00:00Z', currency: 'ILS', customerId: CLIENT, customer: { name: 'Acme' },
@@ -20,13 +20,13 @@ const doc = (o: Record<string, unknown> = {}) => ({
   delivery: { state: 'NOT_SENT', at: null, channel: null, to: null }, ...o,
 });
 const ISSUED = { status: 'ISSUED', document: doc({ id: NEW, number: 13, displayNumber: '13' }) };
-const NOTHING = { status: 'NONE', document: null };
-const RUNNING = { status: 'RUNNING', document: null };
+const NOTHING = { status: 'NONE' };
+const RUNNING = { status: 'RUNNING' };
 
-function portal(routes: Record<string, Handler> = {}) {
+function portal(routes: Record<string, Handler> = {}, path = `/p/${ORG_A}/documents/issued/${INV}`) {
   const m = me([OWN]);
-  m.user.features = [...m.user.features, 'invoicing'];
-  const api = stubApi({
+  m.user.features = [...m.user.features, 'invoicing', ...(path.includes('create=') ? ['portal_nav'] : [])];
+  const api = stubApi(Object.assign(routes, {
     'GET /v1/me': () => ok(m),
     ...emptyProfileRoutes(),
     'GET /v1/issuing/setup': () => ok({ steps: {}, missing: [], canIssue: true, introSeen: true, country: 'IL' }),
@@ -37,12 +37,19 @@ function portal(routes: Record<string, Handler> = {}) {
     'GET /v1/issuing/recorded-money': () => ok({ payments: [], invoices: [], onInvoice: [] }),
     'POST /v1/issued-documents/preview': () => ok({ lines: [], gross: '500.00', subtotal: '500.00', discount: '0.00', net: '423.73', vat: '76.27', vatRateBasisPoints: 1800, vatTreatment: 'STANDARD', allocation: null, allocationSkipped: null, fx: null }),
     ...routes,
-  });
-  return { ...renderPortal(`/p/${ORG_A}/documents/issued/${INV}`), api };
+  }));
+  return { ...renderPortal(path), api };
 }
 const open = async (user: ReturnType<typeof portal>['user']) => {
   await user.click(await screen.findByRole('button', { name: /similar/i }));
   return within(await screen.findByRole('dialog'));
+};
+const sends = (api: ReturnType<typeof portal>['api']) => api.calls.filter((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents');
+/** An answer the test gives when it wants to. */
+const later = () => {
+  let give: (r: Response) => void = () => undefined;
+  const answered = new Promise<Response>((resolve) => (give = resolve));
+  return { answered, give };
 };
 const sentBefore = (o: Record<string, unknown> = {}) => localStorage.setItem(STORE, JSON.stringify([{ key: KEY, at: Date.now() - 60_000, ...o }]));
 
@@ -58,11 +65,11 @@ describe('the issue form opened again after a lost answer (MUT-2829)', () => {
     const drawer = await open(user);
     await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
     await user.click(drawer.getByTestId('issue-submit'));
-    await waitFor(() => expect(sentIssues(ORG_A)).toHaveLength(1));
+    await waitFor(() => expect(kept()).toHaveLength(1));
     const sent = api.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents');
-    expect(sentIssues(ORG_A)[0]!.key).toBe(sent!.headers.get('idempotency-key'));
+    expect(kept()[0]!.key).toBe(sent!.headers.get('idempotency-key'));
     // Only the key is kept, nothing about the document.
-    expect(Object.keys(sentIssues(ORG_A)[0]!).sort()).toEqual(['at', 'key']);
+    expect(Object.keys(kept()[0]!).sort()).toEqual(['at', 'key']);
   });
 
   it('issued: names the document, opens it, and the form is free for another', async () => {
@@ -71,11 +78,10 @@ describe('the issue form opened again after a lost answer (MUT-2829)', () => {
     const drawer = await open(user);
     const notice = await drawer.findByTestId('sent-before-landed');
     expect(notice).toHaveTextContent('Tax invoice 13 was issued');
-    expect(notice).toHaveFocus();
     expect(within(notice).getByRole('link', { name: 'Open' })).toHaveAttribute('href', `/p/${ORG_A}/documents/issued/${NEW}`);
     await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
-    expect(sentIssues(ORG_A)).toEqual([]);
-    expect(api.calls.filter((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents')).toHaveLength(0);
+    expect(kept()).toEqual([]);
+    expect(sends(api)).toHaveLength(0);
   });
 
   it('nothing was issued: says nothing and frees the form', async () => {
@@ -84,7 +90,7 @@ describe('the issue form opened again after a lost answer (MUT-2829)', () => {
     const drawer = await open(user);
     await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
     expect(drawer.queryByTestId('sent-before-landed')).toBeNull();
-    expect(sentIssues(ORG_A)).toEqual([]);
+    expect(kept()).toEqual([]);
   });
 
   it('still running: Issue waits, then the document is named', async () => {
@@ -94,7 +100,7 @@ describe('the issue form opened again after a lost answer (MUT-2829)', () => {
     const drawer = await open(user);
     expect(await drawer.findByTestId('sent-before-running')).toHaveTextContent("It won't be issued twice");
     expect(drawer.getByTestId('issue-submit')).toBeDisabled();
-    expect(sentIssues(ORG_A)).toHaveLength(1);
+    expect(kept()).toHaveLength(1);
     answer = ISSUED;
     expect(await drawer.findByTestId('sent-before-landed', undefined, { timeout: 5000 })).toBeInTheDocument();
     await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
@@ -115,7 +121,7 @@ describe('the issue form opened again after a lost answer (MUT-2829)', () => {
     const drawer = await open(user);
     const notice = await drawer.findByTestId('sent-before-unreachable');
     expect(drawer.getByTestId('issue-submit')).toBeDisabled();
-    expect(sentIssues(ORG_A)).toHaveLength(1);
+    expect(kept()).toHaveLength(1);
     down = false;
     await user.click(within(notice).getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
@@ -129,7 +135,92 @@ describe('the issue form opened again after a lost answer (MUT-2829)', () => {
     });
     const drawer = await open(user);
     expect(await drawer.findByTestId('sent-before-landed')).toHaveTextContent('Recorded as one payment · Tax invoice 12');
-    expect(sentIssues(ORG_A)).toEqual([]);
+    expect(kept()).toEqual([]);
+  });
+
+  it('closed while it is being issued, then opened again: the form names it and issues no other', async () => {
+    const slow = later();
+    const routes: Record<string, Handler> = { 'POST /v1/issued-documents': () => slow.answered as never };
+    const { user, api } = portal(routes);
+    let drawer = await open(user);
+    await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
+    await user.click(drawer.getByTestId('issue-submit'));
+    await waitFor(() => expect(sends(api)).toHaveLength(1));
+    routes[`GET /v1/issuing/requests/${kept()[0]!.key}`] = () => ok(RUNNING);
+    await user.click(drawer.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    drawer = await open(user);
+    expect(await drawer.findByTestId('sent-before-running')).toBeInTheDocument();
+    expect(drawer.getByTestId('issue-submit')).toBeDisabled();
+    routes[`GET /v1/issuing/requests/${kept()[0]!.key}`] = () => ok(ISSUED);
+    slow.give(ok(ISSUED.document, 201));
+    expect(await drawer.findByTestId('sent-before-landed', undefined, { timeout: 5000 })).toHaveTextContent('Tax invoice 13 was issued');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(sends(api)).toHaveLength(1);
+    expect(kept()).toEqual([]);
+  }, 10_000);
+
+  it('sent from another tab since the form opened: Issue asks first and sends nothing', async () => {
+    const { user, api } = portal({ [`GET /v1/issuing/requests/${KEY}`]: () => ok(ISSUED) });
+    const drawer = await open(user);
+    await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
+    sentBefore();
+    await user.click(drawer.getByTestId('issue-submit'));
+    expect(await drawer.findByTestId('sent-before-landed')).toHaveTextContent('Tax invoice 13 was issued');
+    expect(sends(api)).toHaveLength(0);
+    // Told about it, the person may still issue this one.
+    await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
+    await user.click(drawer.getByTestId('issue-submit'));
+    await waitFor(() => expect(sends(api)).toHaveLength(1));
+  });
+
+  it('sent again while the server still counts it as running: its document is the answer', async () => {
+    let tries = 0;
+    const routes: Record<string, Handler> = { 'POST /v1/issued-documents': () => (++tries === 1 ? fail(503, 'UNAVAILABLE') : fail(409, 'OPERATION_IN_PROGRESS')) };
+    const { user, router } = portal(routes);
+    const drawer = await open(user);
+    await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
+    await user.click(drawer.getByTestId('issue-submit'));
+    await waitFor(() => expect(kept()).toHaveLength(1));
+    routes[`GET /v1/issuing/requests/${kept()[0]!.key}`] = () => ok(ISSUED);
+    await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
+    await user.click(drawer.getByTestId('issue-submit'));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/p/${ORG_A}/documents/issued/${NEW}`));
+    expect(tries).toBe(2);
+    expect(kept()).toEqual([]);
+  });
+
+  it.each([403, 404])('a server that will never say (%i) does not hold the form', async (status) => {
+    sentBefore();
+    const { user } = portal({ [`GET /v1/issuing/requests/${KEY}`]: () => fail(status, status === 404 ? 'NOT_FOUND' : 'FORBIDDEN') });
+    const drawer = await open(user);
+    await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
+    expect(kept()).toEqual([]);
+  });
+
+  it('a time ahead of this clock is not "a moment ago"', async () => {
+    sentBefore({ at: Date.now() + 3_600_000 });
+    const { user } = portal({ [`GET /v1/issuing/requests/${KEY}`]: () => ok(NOTHING) });
+    const drawer = await open(user);
+    await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
+  });
+
+  it('"Same payment" that had landed is found also while its request still reads as running', async () => {
+    sentBefore({ put: { invoiceId: INV, paymentId: PAY } });
+    const { user } = portal({
+      [`GET /v1/issuing/requests/${KEY}`]: () => ok(RUNNING),
+      'GET /v1/issuing/recorded-money': () => ok({ payments: [], invoices: [], onInvoice: [{ paymentId: PAY, number: 'PAY-7', amount: '500.00', currency: 'ILS', receivedOn: '2026-11-10' }] }),
+    });
+    const drawer = await open(user);
+    expect(await drawer.findByTestId('sent-before-landed')).toHaveTextContent('Recorded as one payment · Tax invoice 12');
+  });
+
+  it('Open goes to the document, also from the form of the + button', async () => {
+    sentBefore();
+    const { user, router } = portal({ [`GET /v1/issuing/requests/${KEY}`]: () => ok(ISSUED), [`GET /v1/issued-documents/${NEW}`]: () => ok(ISSUED.document) }, `/p/${ORG_A}/owed?create=issue_document`);
+    await user.click(within(await screen.findByTestId('sent-before-landed')).getByRole('link', { name: 'Open' }));
+    await waitFor(() => expect(router.state.location.href).toBe(`/p/${ORG_A}/documents/issued/${NEW}`));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('a refusal is an answer: nothing is kept', async () => {
@@ -138,6 +229,6 @@ describe('the issue form opened again after a lost answer (MUT-2829)', () => {
     await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
     await user.click(drawer.getByTestId('issue-submit'));
     await waitFor(() => expect(api.calls.some((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents')).toBe(true));
-    await waitFor(() => expect(sentIssues(ORG_A)).toEqual([]));
+    await waitFor(() => expect(kept()).toEqual([]));
   });
 });

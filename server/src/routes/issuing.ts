@@ -2424,7 +2424,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const document = await store.issuing.issuedByKey(organization.id, key);
       if (document) return c.json({ status: 'ISSUED' as const, document: (await withState(c, organization, [document]))[0]! }, 200);
       const running = claim?.status === 'PENDING' && c.get('now')().getTime() - claim.createdAt.getTime() < ABANDONED_AFTER_MS;
-      return c.json({ status: running ? ('RUNNING' as const) : ('NONE' as const), document: null }, 200);
+      return c.json({ status: running ? ('RUNNING' as const) : ('NONE' as const) }, 200);
     },
   );
 

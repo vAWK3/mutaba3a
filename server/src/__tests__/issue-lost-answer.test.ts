@@ -60,11 +60,11 @@ describe('an issue whose answer was lost (MUT-2829)', () => {
     const [invoice] = await w.issued('TAX_INVOICE');
     expect(await w.must(w.outcome(lost), 200)).toMatchObject({ status: 'ISSUED', document: { id: invoice.id, number: invoice.number, docType: 'TAX_INVOICE' } });
     await w.must(w.issue(w.body('TAX_INVOICE', { documentDate: '2026-10-01' }), refused), 422);
-    for (const key of [refused, never]) expect(await w.must(w.outcome(key), 200)).toEqual({ status: 'NONE', document: null });
+    for (const key of [refused, never]) expect(await w.must(w.outcome(key), 200)).toEqual({ status: 'NONE' });
     const stranger = await person(w.h);
     await w.h.app.request(`/admin/v1/users/${stranger.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN });
     const other = stranger.on(await businessOf(w.h, stranger, 'Another'));
-    expect(await w.must(w.outcome(lost, other), 200)).toEqual({ status: 'NONE', document: null });
+    expect(await w.must(w.outcome(lost, other), 200)).toEqual({ status: 'NONE' });
   });
 
   it('a request that died without an answer is running for a while, then free to go again', async () => {
@@ -92,6 +92,25 @@ describe('an issue whose answer was lost (MUT-2829)', () => {
     expect((await w.must(w.outcome(key), 200)).status).toBe('RUNNING');
     w.h.setNow(new Date(w.h.now().getTime() + ABANDONED_AFTER_MS + 1));
     expect((await w.must(w.outcome(key), 200)).status).toBe('NONE');
+  });
+
+  it('"Same payment" whose request died after putting it there is taken over, and moves no money twice', async () => {
+    const w = await world();
+    const invoice = await w.must(w.issue(w.body('TAX_INVOICE')), 201);
+    await w.must(w.issue(w.body('RECEIPT')), 201);
+    const asked = () => w.must(w.h.app.request(`/v1/issuing/recorded-money?documentId=${invoice.id}&amount=500.00`, { headers: w.on }), 200);
+    const [payment] = (await asked()).payments;
+    const key = idem();
+    const put = () => w.send(`/v1/issued-documents/${invoice.id}/recorded-payment`, { paymentId: payment.id, version: payment.version }, key);
+    const store = w.h.store;
+    const { complete } = store.idempotency;
+    store.idempotency.complete = async () => undefined;
+    await w.must(put(), 200);
+    store.idempotency.complete = complete;
+    await w.must(put(), 409);
+    w.h.setNow(new Date(w.h.now().getTime() + ABANDONED_AFTER_MS + 1));
+    expect((await w.must(put(), 200)).id).toBe(invoice.id);
+    expect((await asked()).onInvoice).toMatchObject([{ paymentId: payment.id, amount: '500.00' }]);
   });
 
   it('"Same payment" sent again after a lost answer finds its own payment on the invoice', async () => {

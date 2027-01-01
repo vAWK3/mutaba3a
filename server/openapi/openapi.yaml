@@ -25885,7 +25885,6 @@ components:
           $ref: "#/components/schemas/IssuedDocument"
       required:
         - status
-        - document
     IssuedDocumentEvents:
       type: object
       properties:

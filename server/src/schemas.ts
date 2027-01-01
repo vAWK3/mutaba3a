@@ -9680,7 +9680,7 @@ export const IssuedDocumentSchema = IssuedDocumentBaseSchema.extend({
   warnings: z.array(IssueWarningSchema).optional().openapi({ description: 'MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.408.0-mut1481.' }),
 }).openapi('IssuedDocument');
 /** MUT-2829: GET /v1/issuing/requests/{key}. */
-export const IssueRequestOutcomeSchema = z.object({ status: z.enum(['ISSUED', 'RUNNING', 'NONE']), document: IssuedDocumentSchema.nullable() }).openapi('IssueRequestOutcome');
+export const IssueRequestOutcomeSchema = z.object({ status: z.enum(['ISSUED', 'RUNNING', 'NONE']), document: IssuedDocumentSchema.optional() }).openapi('IssueRequestOutcome');
 
 /** MUT-664: the list item is the document itself (name kept for generated clients). */
 /** MUT-2069: a document that paid a listed one (`billing=true`): a receipt or tax invoice/receipt, by title only, never an amount. */

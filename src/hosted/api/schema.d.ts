@@ -108556,7 +108556,7 @@ export interface components {
         IssueRequestOutcome: {
             /** @enum {string} */
             status: "ISSUED" | "RUNNING" | "NONE";
-            document: components["schemas"]["IssuedDocument"];
+            document?: components["schemas"]["IssuedDocument"];
         };
         /** @description MUT-1641: a document's log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, write-offs and their undo, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641. */
         IssuedDocumentEvents: {

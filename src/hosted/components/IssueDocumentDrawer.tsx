@@ -10,7 +10,7 @@ import { BackIcon, EditIcon, ErrorIcon, InfoIcon, LockIcon, OfflineIcon, Pending
 import { ApiError, apiErrorReason, api, type Currency, type Customer, type HostedProfile, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument } from '../api/client';
 import { trackQuoteDraftSaved, trackQuoteRoundSent } from '../analytics/quoteRounds';
 import { useAttemptKey } from '../data/attemptKey';
-import { forgetSent, rememberSent, useSentBefore } from '../data/sentIssues';
+import { putOnce, useSentIssues } from '../data/sentIssues';
 import { useDeleteQuoteDraft, useQuotesPlace, useSaveQuoteDraft } from '../data/quotePlaceQueries';
 import { refreshAfterDue } from '../data/documentsDueQueries';
 import { customerSkipAllowed, customerStepDocType, buyerStepOf } from '../data/customerStep';
@@ -262,7 +262,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
   const issuer = useIssuer(profile.id);
   const issue = useIssueDocument(profile.id);
   const attempt = useAttemptKey();
-  const before = useSentBefore(profile.id);
+  const before = useSentIssues(profile.id);
   const quotesPlace = useQuotesPlace(profile);
   const saveDraft = useSaveQuoteDraft(profile.id);
   const deleteDraft = useDeleteQuoteDraft(profile.id);
@@ -882,8 +882,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
   };
   const press = async () => {
     setTried(true);
-    if (before.unknown) return;
     if (unanswered) return unanswered.again();
+    if (before.unknown || before.another()) return;
     if (question) return noneOfThem(question);
     if (taxCardOn && taxRole === 'bookkeeper') return;
     if (taxFixer) {
@@ -961,18 +961,25 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
     if (saysNothing(error) && missing.current) return;
     missing.current = mayHaveLanded(error);
     if (missing.current) return setUnanswered({ from, again });
-    forgetSent(profile.id, [key]);
+    before.forget(key);
     setUnanswered(null);
     // Refused: what was listed may have changed, and the next press asks again.
     setAsking(null);
     // The server keeps a 4xx under its key and would only repeat it; after a 5xx the key still holds.
     if (error instanceof ApiError && error.status < 500) attempt.succeeded();
   };
+  /** Nothing goes out from a form that was closed, or before it is known what became of one sent elsewhere. */
+  const mustWait = () => {
+    if (shown.current === null) return true;
+    if (!before.another()) return false;
+    setAsking(null);
+    return true;
+  };
   const send = (sent: IssueDocumentRequest, via?: IssuedVia, answer: string = NONE, key: string = attempt.keyFor(sent), resend = false) => {
     // While an answer is missing only that same request goes out.
-    if (sending.current || (missing.current && !resend)) return;
+    if (sending.current || (missing.current && !resend) || (!resend && mustWait())) return;
     sending.current = true;
-    rememberSent(profile.id, { key });
+    before.remember(key);
     held.current = { body: sent, form: formSays };
     setIssuedFor(serialized);
     setQuoteReloaded(false);
@@ -982,7 +989,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
         // `sending` stays on: the document is out, and the form only waits for its repeat to be saved.
         onSuccess: (doc) => {
           attempt.succeeded();
-          forgetSent(profile.id, [key]);
+          before.forget(key);
           missing.current = false;
           setUnanswered(null);
           setAsking(null);
@@ -1154,17 +1161,19 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
     const put = { paymentId: payment.id, version: payment.version };
     return putOnInvoice(invoiceId, put, attempt.keyFor({ ...put, invoiceId }));
   };
-  const putOnInvoice = async (invoiceId: string, put: { paymentId: string; version: number }, key: string) => {
+  const putOnInvoice = async (invoiceId: string, put: { paymentId: string; version: number }, key: string, resend = false) => {
+    if (!resend && mustWait()) return;
     setLooking(true);
-    rememberSent(profile.id, { key, put: { invoiceId, paymentId: put.paymentId } });
+    before.remember(key, { invoiceId, paymentId: put.paymentId });
     try {
-      moneyMovedOnInvoice(queryClient, profile.id, await api.putPaymentOnInvoice(profile.id, invoiceId, put, key));
-      forgetSent(profile.id, [key]);
+      moneyMovedOnInvoice(queryClient, profile.id, await putOnce(profile.id, invoiceId, put, key));
+      before.forget(key);
       const undo = () => void api.takePaymentOffInvoice(profile.id, invoiceId, put.paymentId).then((invoice) => moneyMovedOnInvoice(queryClient, profile.id, invoice), (error) => toast(moneyMoveErrorText(error, t, language)));
       toast(t('hosted.lookalike.saved'), { tone: 'info', action: { label: t('hosted.linkedDocs.undo'), onAction: undo } });
-      onClose();
+      // Closed meanwhile: what is open now is another form.
+      if (shown.current !== null) onClose();
     } catch (error) {
-      answered(error, put.paymentId, key, () => putOnInvoice(invoiceId, put, key));
+      answered(error, put.paymentId, key, () => putOnInvoice(invoiceId, put, key, true));
       toast(moneyMoveErrorText(error, t, language));
     } finally {
       setLooking(false);
@@ -1444,7 +1453,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
                 isLoading={issue.isPending || issue.isSuccess || taxCard.saving || looking || before.asking}
                 keepLabelWhileLoading
                 disabled={before.unknown || settling || (question !== null && unanswered !== null && unanswered.from !== NONE) || awaitingAllocation || awaitingPaidChoice || awaitingRate || awaitingIncomeLink || (taxCardOn && taxRole === 'bookkeeper')}
-                aria-describedby={awaitingAllocation ? `${formId}-allocation-note` : awaitingPaidChoice ? `${formId}-paid-part` : awaitingIncomeLink ? `${formId}-add-income` : undefined}
+                aria-describedby={before.unknown ? `${formId}-sent-before` : awaitingAllocation ? `${formId}-allocation-note` : awaitingPaidChoice ? `${formId}-paid-part` : awaitingIncomeLink ? `${formId}-add-income` : undefined}
                 data-testid="issue-submit"
               >
                 {question ? t(question.asked.step === 'invoices' ? 'hosted.recordedMoney.somethingElse' : 'hosted.lookalike.different') : t('hosted.issue.issueAs', { type: typeLabel(docType) })}
@@ -1511,7 +1520,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { p
           {taxCardOn && taxRole && <MissingTaxDetailsCard profile={profile} setup={setup.data!} role={taxRole} state={taxCard} />}
           {question && <RecordedMoneyQuestion asked={question.asked} busy={settling || looking || issue.isPending} only={unanswered?.from} onInvoice={(invoice) => void once(() => payInvoice(question, invoice))} onSame={(payment) => void once(() => samePayment(question, payment))} />}
           {missingInMalafat && <MalafatMissing items={setup.data?.missingItems} profileId={profile.id} />}
-          <SentBeforeNotice profileId={profile.id} before={before} typeLabel={typeLabel} onLeave={onClose} />
+          <SentBeforeNotice id={`${formId}-sent-before`} profileId={profile.id} before={before} typeLabel={typeLabel} onLeave={onClose} />
           {planLimit && <PlanLimitNotice limit={planLimit} withUpgrade={false} />}
           <TwoFactorIssuingPrompt error={issue.error} />
           {fxUnavailable && (
