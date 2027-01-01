@@ -36,6 +36,7 @@ import { staleTerms, termsAcceptanceOf } from '../terms-acceptance.js';
 import { isValidTimezone } from '../dates.js';
 import { ownLineMeterOf, payerPlanOf } from '../usage/plan-of.js';
 import { stockLimitOf } from '../usage/caps.js';
+import type { TeamRoster } from '../identity/team-roster.js';
 import { PERSON } from './security.js';
 
 /**
@@ -45,6 +46,7 @@ import { PERSON } from './security.js';
  *     POST   /v1/members/invitations                       invite {email, role}: always 202 {status: sent, expiresAt}
  *     POST   /v1/members/invitations/{invitationId}/resend a new link and 7 more days
  *     POST   /v1/members/invitations/{invitationId}/revoke the link stops working
+ *     POST   /v1/members                                   give somebody on the business's Barmajiyat team a role (MUT-1893)
  *     PATCH  /v1/members/{userId}                          change a role (only an OWNER, so only an OWNER grants OWNER)
  *     DELETE /v1/members/{userId}                          remove a member: their records stay, their sessions lose the firm
  *   Invitee:
@@ -76,6 +78,8 @@ export interface FirmMemberRouteOptions {
   /** MUT-2528: the inviter hears of an accept. Absent = nothing. */
   eventPush?: EventPush;
   logger: Logger;
+  /** MUT-1893: who is on a business's Barmajiyat team. Absent = nobody can be given a role without an invitation. */
+  roster?: TeamRoster | null;
 }
 
 const ROLE = z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']);
@@ -101,6 +105,7 @@ const InvitationParamSchema = z.object({ invitationId: z.string().uuid().openapi
 const MemberParamSchema = z.object({ userId: z.string().uuid().openapi({ param: { name: 'userId', in: 'path' } }) });
 
 const SetMemberRoleRequestSchema = z.object({ role: ROLE }).openapi('SetMemberRoleRequest');
+const AddTeamMemberRequestSchema = z.object({ userId: z.string().uuid(), role: ROLE }).openapi('AddTeamMemberRequest');
 const MemberRoleSchema = z.object({ userId: z.string().uuid(), role: ROLE }).openapi('MemberRole');
 
 const InvitationTokenRequestSchema = z.object({ token: TokenSchema }).openapi('FirmInvitationTokenRequest');
@@ -173,7 +178,7 @@ function teamGateError(reason: TeamGateReason): ApiError {
 
 export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<AppEnv> {
   const newAccounts = options.newAccounts ?? OWN_PASSWORDS;
-  const { store, settings, passwordHasher, ipLimiter, ownerLimiter, firmLimiter, terms, mailer, logger, eventPush = NO_EVENT_PUSH } = options;
+  const { store, settings, passwordHasher, ipLimiter, ownerLimiter, firmLimiter, terms, mailer, logger, eventPush = NO_EVENT_PUSH, roster = null } = options;
   const app = new OpenAPIHono<AppEnv>();
 
   /** The selected firm and its OWNER: team features on and not Malafat's roster, then the role. */
@@ -375,6 +380,52 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
       });
       if (!revoked) throw new ApiError('NOT_FOUND', 'Invitation not found');
       return c.body(null, 204);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/members',
+      tags: ['Profiles'],
+      summary: 'Give somebody on the business’s team a role (MUT-1893)',
+      description:
+        'The firm’s OWNER only, for a person GET /v1/members?include=team lists with `onTeam` and a `userId`. The Team service is asked now whether they are on the team: 404 NOT_FOUND for anybody else, with an account or not. Staff seats as for an invitation (409 PLAN_LIMIT { limit: members }). Someone who was here before gets this role and nothing of what they had (MUT-2781). Audited as `membership.granted` { role, via: team }. Since 1.698.0-mut1893.',
+      security: PERSON,
+      request: { body: jsonBody(AddTeamMemberRequestSchema) },
+      responses: {
+        201: { description: 'The member’s role now', content: { 'application/json': { schema: MemberRoleSchema } } },
+        403: errorResponse('ROLE_NOT_PERMITTED { domain: members }; TEAM_ACCESS_REQUIRED: the owner lacks team access'),
+        404: errorResponse('Not on this business’s team'),
+        409: errorResponse('PLAN_LIMIT { limit: members }; CONFLICT reason ALREADY_MEMBER (change the role with PATCH), NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT'),
+        422: errorResponse('Validation failed'),
+        503: errorResponse('SERVICE_UNAVAILABLE: the team could not be read; nothing was changed'),
+      },
+    }),
+    async (c) => {
+      const { organization, user } = ownerOf(c);
+      const { userId, role } = c.req.valid('json');
+      const now = c.get('now')();
+      const requestId = c.get('requestId');
+      const standing = (await roster?.standing(organization.id, userId)) ?? 'not_on_team';
+      if (standing === 'unavailable') throw new ApiError('SERVICE_UNAVAILABLE', 'The business’s team could not be read; try again shortly');
+      const person = standing === 'active' ? await store.users.getById(userId) : null;
+      if (!person || person.status !== 'ACTIVE') throw new ApiError('NOT_FOUND', 'Not on this business’s team');
+      const { cap, plan } = await seatsOf(organization, now);
+      // MUT-2781: ends a role left from before they were removed from the team, and says in the log that they were here.
+      const again = await invitedAgain(store, { organizationId: organization.id, email: person.email, choice: undefined, actorId: user.id, requestId, at: now });
+      const result = await store.memberships.addFromTeam({
+        organizationId: organization.id,
+        userId,
+        role,
+        at: now,
+        maxStaff: cap,
+        audit: withAuditMetadata({ organizationId: organization.id, actorType: 'USER' as const, actorId: user.id, action: 'membership.granted', entityType: 'user', entityId: userId, requestId }, { ...again, via: 'team' }),
+      });
+      if (result.kind === 'already_member') throw new ApiError('CONFLICT', 'This person already has a role here', { reason: 'ALREADY_MEMBER' });
+      if (result.kind !== 'added') throw refusalError(c, result, plan);
+      await roster?.forget(organization.id, userId);
+      return c.json({ userId, role: result.membership.role }, 201);
     },
   );
 

@@ -5542,6 +5542,22 @@ export class MemoryLedgerStore implements LedgerStore {
       this.events.push({ id: randomUUID(), createdAt: input.at, ...roleChangedAudit(input.audit, existing.role, input.role) });
       return { kind: 'updated', membership: { ...membership }, from: existing.role };
     },
+    addFromTeam: async (input) => {
+      const { organizationId, userId, role, at } = input;
+      const organization = this.teamOrg(organizationId);
+      if (!organization || !this.people.has(userId)) return { kind: 'not_found' };
+      const team = teamRefusal(organization);
+      if (team) return team;
+      const key = membershipKey(userId, organizationId);
+      if (this.members.has(key)) return { kind: 'already_member' };
+      const seat = seatRefusal(role, this.staffSeatsOf(organizationId, at), input.maxStaff);
+      if (seat) return seat;
+      this.startAccess(userId, organizationId, at);
+      const membership: MembershipRecord = { userId, organizationId, role, createdAt: at };
+      this.members.set(key, membership);
+      this.events.push({ id: randomUUID(), createdAt: at, ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role } });
+      return { kind: 'added', membership: { ...membership } };
+    },
     // MUT-306: single-threaded, like setRole, so the owner count can't change before the delete.
     removeMember: async (input) => {
       const organization = this.teamOrg(input.organizationId);

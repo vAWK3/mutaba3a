@@ -276,6 +276,31 @@ export function describeLedgerStoreFirmInvitationsContract(name: string, makeSto
       });
     });
 
+    describe('memberships.addFromTeam (MUT-1893)', () => {
+      const add = (store: LedgerStore, organizationId: string, userId: string, actorId: string, role: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER', maxStaff: number | null = null) =>
+        store.memberships.addFromTeam({ organizationId, userId, role, at: at(3), maxStaff, audit: { organizationId, actorType: 'USER', actorId, action: 'membership.granted', entityType: 'user', entityId: userId, metadata: { via: 'team' }, requestId: 'req' } });
+
+      it('gives a first role once, audited with it, and never changes one they hold', async () => {
+        const store = await makeStore();
+        const { org, rana } = await firm(store);
+        const { user: lina } = await store.users.create(userInput());
+        expect(await add(store, org.id, lina.id, rana.id, 'SUBMITTER')).toMatchObject({ kind: 'added', membership: { userId: lina.id, role: 'SUBMITTER' } });
+        expect(await add(store, org.id, lina.id, rana.id, 'OWNER')).toEqual({ kind: 'already_member' });
+        expect(await store.memberships.find(lina.id, org.id)).toMatchObject({ role: 'SUBMITTER' });
+        expect((await audits(store, org.id, 'membership.granted')).filter((e) => e.entityId === lina.id)).toMatchObject([{ actorId: rana.id, metadata: { role: 'SUBMITTER', via: 'team' } }]);
+      });
+
+      it('refuses past the staff seats, pending invitations counted, and an owner takes none', async () => {
+        const store = await makeStore();
+        const { org, rana } = await firm(store);
+        const { user: lina } = await store.users.create(userInput());
+        await invite(store, org.id, rana.id, { email: 'waiting@example.test', role: 'SUBMITTER' });
+        expect(await add(store, org.id, lina.id, rana.id, 'BOOKKEEPER', 1)).toMatchObject({ kind: 'seat_limit', cap: 1 });
+        expect(await store.memberships.find(lina.id, org.id)).toBeNull();
+        expect(await add(store, org.id, lina.id, rana.id, 'OWNER', 1)).toMatchObject({ kind: 'added' });
+      });
+    });
+
     describe('memberships.removeMember', () => {
       it('removes a member and audits it with their role; their records stay', async () => {
         const store = await makeStore();

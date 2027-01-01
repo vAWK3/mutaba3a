@@ -10,7 +10,7 @@ import { mayManageMembers, maySeeTeam, maySeeTeamPage } from '../../data/roleAcc
 import { ownersSectionVisible } from '../../data/profileRules';
 import { ProfileOwnersSection } from '../../components/ProfileOwnersSection';
 import { useLeftProfile } from '../../session/useLeftProfile';
-import { useChangeRole, useMembers, useRemoveMember, useResendInvite, useRevokeInvite, useSetMemberPayroll } from '../../data/memberQueries';
+import { useChangeRole, useMembers, useRemoveMember, useResendInvite, useRevokeInvite, useSetMemberPayroll, useTeamRole } from '../../data/memberQueries';
 import { useWriteGate } from '../../session/me';
 import { destinationPath } from '../../shell/destinations';
 import { useBusinessBack } from '../../shell/nav/useBusinessBack';
@@ -23,7 +23,7 @@ import { SectionTabs } from '../../components/SectionTabs';
 import { RowGroup, RowSwitch } from '../../components/YouRows';
 import { useSetFirmApproval } from '../../data/approvalQueries';
 import { MemberRow } from './MemberRow';
-import { isInvitation, isLastOwner, memberFailure, type MemberFailure } from './memberRules';
+import { isInvitation, isLastOwner, isWithoutAccess, memberFailure, type MemberFailure } from './memberRules';
 
 /**
  * MUT-1130 (MUT-298 DR1, DR7, ux §3.1): Firm › Members, `/p/$profileId/firm`. The owner sees every row and acts on it;
@@ -33,6 +33,8 @@ import { isInvitation, isLastOwner, memberFailure, type MemberFailure } from './
  * Members section).
  * MUT-2617: everyone who can sign in is here, so a business that can be co-owned lists its owners first (invite, remove,
  * leave, hand over, as the Owners card did), and they aren't repeated among the members.
+ * MUT-1893: somebody on the business's Barmajiyat team with no role here is in the list too, for an owner: the role is
+ * chosen in their row, saved at once with Undo.
  */
 
 export function MembersPage({ profile }: { profile: HostedProfile }) {
@@ -51,6 +53,7 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
   const leftProfile = useLeftProfile();
   const members = useMembers(profile.id);
   const changeRole = useChangeRole(profile.id);
+  const teamRole = useTeamRole(profile.id);
   const remove = useRemoveMember(profile.id);
   const resend = useResendInvite(profile.id);
   const revoke = useRevokeInvite(profile.id);
@@ -65,7 +68,30 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
   const items = members.data?.items ?? [];
   const rowKey = (member: ProfileMember) => member.userId ?? member.invitationId ?? member.name;
 
+  function onGiveRole(member: ProfileMember, role: FirmRole) {
+    if (!member.userId) return;
+    const userId = member.userId;
+    const onError = (error: unknown) => setFailed({ key: userId, failure: memberFailure(error) });
+    setFailed(null);
+    teamRole.mutate(
+      { userId, role },
+      {
+        onSuccess: () =>
+          showToast(t('hosted.members.saved'), {
+            tone: 'info',
+            motion: 'undo',
+            action: { label: t('hosted.members.undo'), onAction: () => teamRole.mutate({ userId, role: null }, { onError }) },
+          }),
+        onError,
+      },
+    );
+  }
+
   function onRole(member: ProfileMember, role: FirmRole) {
+    if (isWithoutAccess(member)) {
+      onGiveRole(member, role);
+      return;
+    }
     const previous = member.role;
     if (!member.userId || !previous || role === previous) return;
     const userId = member.userId;
@@ -152,9 +178,10 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
       <QueryView queries={[members]} data={members.data} isEmpty={(data) => data.items.length === 0} empty={<Empty title={t('hosted.members.title')} />}>
         {() => people.length + pending.length > 0 && (
           <ul className="hp-passkey-list hp-member-list" aria-label={t('hosted.members.title')}>
-            {[...people, ...pending].map((member) => (
+            {[...people, ...pending].map((member, index) => (
               <MemberRow
-                key={rowKey(member)}
+                // Somebody who hasn't signed in yet has no id, and their name may not be known.
+                key={member.userId ?? member.invitationId ?? `waiting-${index}`}
                 member={member}
                 editable={editable}
                 lastOwner={isLastOwner(items, member)}

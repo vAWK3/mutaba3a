@@ -244,6 +244,7 @@ import type {
   AccountantGrantRepository,
   FirmInvitationRecord,
   FirmInvitationRepository,
+  AddFromTeamResult,
   DecideFirmInvitationResult,
   AcceptOwnerInviteResult,
   AnswerHandoverResult,
@@ -4652,6 +4653,25 @@ export class PrismaLedgerStore implements LedgerStore {
           await endStaffPayroll(tx, input.organizationId, [input.userId]);
           await tx.auditEvent.createMany({ data: auditRows([roleChangedAudit(input.audit, current, input.role)], input.at) });
           return { kind: 'updated' as const, membership: toMembership(row), from: current };
+        }),
+      ),
+    // MUT-1893: the same row lock as an invitation, so the two can't both take the last seat.
+    addFromTeam: (input) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx): Promise<AddFromTeamResult> => {
+          const { organizationId, userId, role, at } = input;
+          await lockOrganization(tx, organizationId);
+          const organization = await teamOrganizationIn(tx, organizationId);
+          if (!organization || !(await tx.user.findUnique({ where: { id: userId }, select: { id: true } }))) return { kind: 'not_found' };
+          const team = teamRefusal(organization);
+          if (team) return team;
+          if (await tx.membership.findUnique({ where: { userId_organizationId: { userId, organizationId } }, select: { userId: true } })) return { kind: 'already_member' };
+          const seat = seatRefusal(role, await staffSeatsIn(tx, organizationId, at, null), input.maxStaff);
+          if (seat) return seat;
+          await startAccess(tx, { organizationId, userId, at });
+          const membership = await tx.membership.create({ data: { userId, organizationId, role, createdAt: at } });
+          await tx.auditEvent.createMany({ data: auditRows([{ ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role } }], at) });
+          return { kind: 'added', membership: toMembership(membership) };
         }),
       ),
     // MUT-306: the same row lock as setRole, so a removal and a role change can't both pass the owner count.

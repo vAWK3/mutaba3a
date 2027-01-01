@@ -341,3 +341,45 @@ describe("an accountant office's owners (MUT-2617, MUT-1551)", () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Owners' })).toBeInTheDocument();
   });
 });
+
+describe('somebody on the Barmajiyat team with no role here (MUT-1893)', () => {
+  const NOUR = person({ name: 'Nour Aziz', role: null, you: false, userId: 'u-nour', onTeam: true });
+  const WAITING = person({ name: 'Tala Said', role: null, you: false, pending: true, userId: null, onTeam: true });
+
+  it('takes a role in their row, saved at once, and Undo takes it back', async () => {
+    let list: ProfileMember[] = [person({}), NOUR];
+    const sent: unknown[] = [];
+    const { user } = portal('OWNER', [], {
+      'GET /v1/members': () => ok({ managedInMalafat: false, items: list }),
+      'POST /v1/members': ({ body }) => {
+        sent.push(body);
+        list = [person({}), { ...NOUR, role: 'BOOKKEEPER', onTeam: undefined }];
+        return ok({ userId: 'u-nour', role: 'BOOKKEEPER' });
+      },
+      'DELETE /v1/members/u-nour': () => {
+        sent.push('removed');
+        list = [person({}), NOUR];
+        return ok(null);
+      },
+    });
+    await screen.findByText('Nour Aziz');
+    const select = () => within(row('Nour Aziz')).getByRole('combobox', { name: 'Role' });
+    expect(select()).toHaveDisplayValue('No access in MTB3A');
+    expect(within(row('Nour Aziz')).queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+    await user.selectOptions(select(), 'BOOKKEEPER');
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(select()).toHaveDisplayValue('No access in MTB3A'));
+    expect(sent).toEqual([{ userId: 'u-nour', role: 'BOOKKEEPER' }, 'removed']);
+  });
+
+  it('who has not signed in yet can take none, and the plan message shows in the row', async () => {
+    const { user } = portal('OWNER', [person({}), NOUR, WAITING], {
+      'POST /v1/members': () => fail(409, 'PLAN_LIMIT', { limit: 'members', used: 0, cap: 0, nextPlan: null, canUpgrade: false }),
+    });
+    await screen.findByText('Tala Said');
+    expect(within(row('Tala Said')).getByText("hasn't signed in yet")).toBeInTheDocument();
+    expect(within(row('Tala Said')).queryByRole('combobox')).not.toBeInTheDocument();
+    await user.selectOptions(within(row('Nour Aziz')).getByRole('combobox', { name: 'Role' }), 'SUBMITTER');
+    expect(await within(row('Nour Aziz')).findByText(/members/)).toBeInTheDocument();
+  });
+});

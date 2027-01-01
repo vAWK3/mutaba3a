@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type FirmRole, type ProfileMember, type ProfileMembers } from '../api/client';
 import { trackOfficePayrollAccessChanged } from '../analytics/clientManagerAnalytics';
-import { withPayroll, withRole, withoutMember } from '../pages/members/memberRules';
+import { withPayroll, withRole, withTeamRole, withoutMember } from '../pages/members/memberRules';
 import { ME_KEY, profileKey } from '../session/me';
 import type { Language } from '../../lib/i18n/types';
 
@@ -56,6 +56,23 @@ export function useChangeRole(profileId: string) {
     onMutate: async ({ userId, role }) => {
       await queryClient.cancelQueries({ queryKey: membersKey(profileId) });
       queryClient.setQueryData<ProfileMembers>(membersKey(profileId), (list) => (list ? withRole(list, userId, role) : list));
+    },
+    onSettled: refresh,
+  });
+}
+
+/** MUT-1893: gives somebody on the business's Barmajiyat team their first role, or (null, the Undo) takes it back. Optimistic, like a role change. */
+export function useTeamRole(profileId: string) {
+  const queryClient = useQueryClient();
+  const refresh = useRefresh(profileId);
+  return useMutation({
+    mutationFn: async ({ userId, role }: { userId: string; role: FirmRole | null }) => {
+      if (role) await api.addTeamMember(profileId, { userId, role });
+      else await api.removeMember(profileId, userId);
+    },
+    onMutate: async ({ userId, role }) => {
+      await queryClient.cancelQueries({ queryKey: membersKey(profileId) });
+      queryClient.setQueryData<ProfileMembers>(membersKey(profileId), (list) => (list ? withTeamRole(list, userId, role) : list));
     },
     onSettled: refresh,
   });

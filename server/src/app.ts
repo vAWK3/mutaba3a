@@ -4,6 +4,7 @@ import { withTeamAccess, type TeamAccessGate } from './identity/team-access.js';
 import type { TeamProfilesView } from './identity/team-profiles.js';
 import type { AddOwnedTeamBusinesses } from './identity/team-businesses.js';
 import type { TeamClient } from './identity/team-client.js';
+import type { TeamRoster } from './identity/team-roster.js';
 import { coverageEndingOf, warnCoOwners } from './billing/coverage-ending.js';
 import { uniformFileLedgerOf } from './general-ledger/reader.js';
 import { ledgerClose } from './general-ledger/close-gate.js';
@@ -840,6 +841,8 @@ export interface AppDependencies {
   teamOrganizations?: Pick<TeamClient, 'organization' | 'connectSelf'> | null;
   /** MUT-1893 (TEAM_ACCESS): refuses a person the team removed from a TEAM business; null/absent = MTB3A's memberships alone. */
   teamAccess?: TeamAccessGate | null;
+  /** MUT-1893 (TEAM_ACCESS): who is on a business's Barmajiyat team, for its owner to give a role; null/absent = invitations only. */
+  teamRoster?: TeamRoster | null;
   /** BAR-85 (TEAM_CONFIRM): team changes confirmed on the Barmajiyat page; null/absent = /v1/team/* answers 404. */
   teamConfirm?: TeamConfirm | null;
   /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): `business_home` in /v1/me features and the Home payload route. Absent = off. */
@@ -1182,7 +1185,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.697.0-mut2586';
+export const API_VERSION = '1.698.0-mut1893';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1664,6 +1667,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
       mailer,
       logger: deps.logger,
       eventPush,
+      roster: deps.teamRoster ?? null,
     }),
   );
   // MUT-1098 (ADR-387): a main owner's co-owner invites, and the invite a partner accepts, declines or signs up from.
@@ -1801,6 +1805,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   const portalRouteDeps: PortalRouteDependencies = {
     store,
     registerBusinessTeam: deps.registerBusinessTeam ?? null,
+    teamRoster: deps.teamRoster ?? null,
     receiptUploadLimiter,
     identityVault: clientIdentityVault,
     // MUT-2322: archiving a customer ends its collections, with their events.

@@ -118,6 +118,31 @@ test('A role changes on select with Undo, and Remove asks in place', { tag: '@po
   });
 });
 
+test('Somebody on the Barmajiyat team takes a role in the list, with Undo', { tag: '@portal.members.team-role' }, async ({ page, step }) => {
+  const api = new MembersApi({ rows: [RANA, { name: 'Nour Aziz', role: 'SUBMITTER', userId: 'u-nour', noAccess: true }, { name: 'Tala Said', role: 'SUBMITTER', noAccess: true }] });
+  const nour = page.getByRole('listitem').filter({ hasText: 'Nour Aziz' });
+
+  await step('Nour reads No access in MTB3A; Tala has not signed in yet and has no role list', async () => {
+    await api.open(page, `/p/${FIRM}/firm`);
+    await expect(nour.getByRole('combobox', { name: 'Role' })).toHaveValue('');
+    const tala = page.getByRole('listitem').filter({ hasText: 'Tala Said' });
+    await expect(tala.getByText("hasn't signed in yet")).toBeVisible();
+    await expect(tala.getByRole('combobox')).toHaveCount(0);
+  });
+
+  await step('Choose Bookkeeper; it saves at once', async () => {
+    await nour.getByRole('combobox', { name: 'Role' }).selectOption('BOOKKEEPER');
+    await expect(page.getByText('Saved')).toBeVisible();
+    expect(api.calls('POST', '/v1/members')[0]!.body).toEqual({ userId: 'u-nour', role: 'BOOKKEEPER' });
+  });
+
+  await step('Undo takes the role back, and Nour is still in the list', async () => {
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(nour.getByRole('combobox', { name: 'Role' })).toHaveValue('');
+    expect(api.calls('DELETE', '/v1/members/u-nour')).toHaveLength(1);
+  });
+});
+
 // MUT-2634: people aren't counted on a paid plan.
 test('With 5 staff the owner can still invite, and no number of people shows', { tag: '@portal.members.seat-limit' }, async ({ page, step }) => {
   const api = new MembersApi({ rows: [RANA, SAMI, LINA, OMAR, NADA, { name: 'maya@ledger.co', role: 'SUBMITTER', invitationId: 'i-0', expiresAt: new Date(Date.now() + 5 * 86_400_000).toISOString() }] });

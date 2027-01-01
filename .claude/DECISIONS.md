@@ -615,6 +615,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-834 | A charge with a receipt or an invoice is locked when its agreement is corrected (MUT-2845; amends MUT-444's rule that every billed line is replaced), 2027-01-01 | Accepted (Basel, 2027-01-01). | 2027-01-01 |
 | ADR-835 | someone invited again gets the new role only, and the inviter is told first (MUT-2781), 2027-01-01 |  | 2027-01-01 |
 | ADR-836 | a fresh Barmajiyat sign-in confirms the open session in place of MTB3A's password (MUT-2586), 2027-01-01 |  | 2027-01-01 |
+| ADR-837 | Barmajiyat says who is on the team, MTB3A says what they may do (MUT-1893), 2027-01-01 |  | 2027-01-01 |
 <!-- index:end -->
 
 ---
@@ -14407,6 +14408,19 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 - **Already elsewhere, uploaded statements:** linked there by default only for the same vendor and in one other profile; found in two, nothing is chosen.
 - `vendorFilingsBy` stays for the inbox's matching (`unassigned/`).
 
+## ADR-837: Barmajiyat says who is on the team, MTB3A says what they may do (MUT-1893), 2027-01-01
+
+**Context.** A business's people are kept in the Team service, and a person removed there is already refused here within a minute. Nothing here showed a person who was on the team with no MTB3A role. Basel picked the role list in the Team page (wireframe A).
+
+**Decision.**
+1. A role is given only here, by an owner, one person at a time. The team's own role (admin or member) never becomes an MTB3A role.
+2. The route takes an MTB3A user id and asks the Team service now, never the cache. Anybody not on the team is 404, whether or not they have an account.
+3. It is open only with TEAM_ACCESS on, so a role given from the team ends when the person leaves it.
+4. A person who hasn't signed in to MTB3A is listed and can take no role: a membership needs an account.
+5. `include=team` is asked for by name, so an older app is never sent a person with no role.
+6. Somebody removed and added again starts from nothing (ADR-835).
+
+**Consequences.** One Team call per visit to the page; when it doesn't answer, the page shows the members alone. Giving a role then answers 503 and changes nothing.
 ## ADR-836: a fresh Barmajiyat sign-in confirms the open session in place of MTB3A's password (MUT-2586), 2027-01-01
 
 **Context.** An account started from Barmajiyat holds a random password nobody knows. Closing it always asked for that password, and each wrong try counted toward the lockout.
