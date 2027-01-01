@@ -217,6 +217,7 @@ describe('countedByItself / paidOwedBy / outputVatRowOfDocument', () => {
     expect(by(row(100n, '10-01', '11-05'))).toBe(0n);
     expect(by(row(100n, '10-01', '11-05'), row(100n, '11-05', null, false, 'r2'))).toBe(100n);
     expect(paidOwedBy([row(100n, '10-01')], ['p2'], at('10-12'))).toBe(0n);
+    expect(paidOwedBy([row(100n, '10-01'), row(40n, '10-02', null, false, 'noVat')], ['p1'], at('10-12'), (id) => id !== 'noVat')).toBe(100n);
   });
 
   it('its row is for what does not count through an Owed', () => {

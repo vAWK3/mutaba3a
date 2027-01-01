@@ -62,8 +62,9 @@ export async function vatSourcesOf(store: LedgerStore, organizationId: string, f
     } else outputRows.push(...events.filter((e) => e.date >= from && e.date <= to));
   }
   // MUT-2194: a receipt's 305 that credit notes cover in full counts whole, and each note takes its own VAT off.
+  const withVat = new Set([...owed, ...fetched].filter((r) => (r.vatMinor ?? 0n) > 0n).map((r) => r.id));
   for (const d of taxDocuments.filter(countedByItself)) {
-    const elsewhereMinor = creditedReceiptInvoice(d) ? 0n : paidOwedBy(history, paymentIdsOf(d), d.issuedAt);
+    const elsewhereMinor = creditedReceiptInvoice(d) ? 0n : paidOwedBy(history, paymentIdsOf(d), d.issuedAt, (id) => withVat.has(id));
     if (elsewhereMinor < d.grossMinor) outputRows.push(outputVatRowOfDocument(d, elsewhereMinor));
   }
   outputRows.push(...receiptNotes.map(outputVatRowOfCreditNote));
@@ -102,7 +103,7 @@ async function creditedInvoicesOf(store: LedgerStore, organizationId: string, id
  * payment requests' cancellations. Which documents back an Owed is the income backing's own selection
  * (`amountBackingOfReceivable`), so the VAT and the Owed's state read the same documents. An Owed with none is absent.
  */
-async function outputFactsOf(store: LedgerStore, organizationId: string, owed: readonly Pick<ReceivableRecord, 'id' | 'origin' | 'originId' | 'creditedMinor'>[], dayOf: (at: Date) => string): Promise<Map<string, OutputFacts>> {
+async function outputFactsOf(store: LedgerStore, organizationId: string, owed: readonly Pick<ReceivableRecord, 'id' | 'origin' | 'originId' | 'creditedMinor' | 'vatMinor'>[], dayOf: (at: Date) => string): Promise<Map<string, OutputFacts>> {
   const receivables = [...new Map(owed.map((r) => [r.id, r])).values()];
   const out = new Map<string, OutputFacts>();
   if (receivables.length === 0) return out;
@@ -155,7 +156,9 @@ async function outputFactsOf(store: LedgerStore, organizationId: string, owed: r
         const paymentIds = [...new Set([...(row.paymentId ? [row.paymentId] : []), ...row.paymentLineIds])];
         // MUT-2835 (ADR-830): a receipt's rest counts on the date of the tax invoice issued for it, as a whole receipt's does.
         const restInvoice = d.docType === 'RECEIPT' ? rows.find((i) => i.docType === 'TAX_INVOICE' && i.receivableId === r.id && i.originalId === d.id) : undefined;
-        return [{ docType: d.docType, documentDate: restInvoice && restInvoice.documentDate > row.documentDate ? restInvoice.documentDate : row.documentDate, issuedAt: row.issuedAt, ...(own ? { counts: new Map(paymentIds.flatMap((id) => [...countsThroughOwed(usesOf.get(id) ?? [], own.issuedAt)])) } : {}), paymentIds, billsOwed, ...(credited ? { credited: { invoiceId: d.id, ...credited } } : {}) }];
+        // MUT-2841: on an Owed recorded without VAT such money counts through its own tax document alone.
+        const counts = !own ? null : (r.vatMinor ?? 0n) > 0n ? new Map(paymentIds.flatMap((id) => [...countsThroughOwed(usesOf.get(id) ?? [], own.issuedAt)])) : new Map<PaidMoney, bigint>();
+        return [{ docType: d.docType, documentDate: restInvoice && restInvoice.documentDate > row.documentDate ? restInvoice.documentDate : row.documentDate, issuedAt: row.issuedAt, ...(counts ? { counts } : {}), paymentIds, billsOwed, ...(credited ? { credited: { invoiceId: d.id, ...credited } } : {}) }];
       }),
       money: money.get(r.id) ?? [],
       credits: creditsOf.get(r.id) ?? [],

@@ -245,12 +245,12 @@ export function countedByItself(d: Pick<UnbackedDocument, 'docType' | 'receivabl
   return (d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT') && d.receivableId === null && d.shareReceivableId === null;
 }
 
-/** How much of these payments was on an Owed at `at`. What an Undo took off never was; a terms correction moved it and it still is. */
-export function paidOwedBy(rows: readonly AllocationHistoryRow[], paymentIds: readonly string[], at: Date): bigint {
+/** How much of these payments was on an Owed with VAT (`hasVat`) at `at`; on one without, nothing counts there (MUT-2841). What an Undo took off never was; a terms correction moved it and it still is. */
+export function paidOwedBy(rows: readonly AllocationHistoryRow[], paymentIds: readonly string[], at: Date, hasVat: (receivableId: string) => boolean = () => true): bigint {
   // A partial release leaves a smaller row with the same `createdAt`: the larger one is what was there.
   const live = new Map<string, bigint>();
   for (const a of rows) {
-    if (!paymentIds.includes(a.paymentId) || a.createdAt > at || (a.releasedAt && a.releasedAt <= at)) continue;
+    if (!paymentIds.includes(a.paymentId) || !hasVat(a.receivableId) || a.createdAt > at || (a.releasedAt && a.releasedAt <= at)) continue;
     const undone = a.releasedAt && !a.byCreditNote && !rows.some((b) => b.paymentId === a.paymentId && b.createdAt.getTime() === a.releasedAt!.getTime());
     if (undone) continue;
     const key = `${a.receivableId} ${a.paymentId} ${a.createdAt.getTime()}`;

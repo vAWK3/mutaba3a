@@ -1,3 +1,8 @@
+## 2027-01-01 - An invoice-receipt keeps its VAT when its money paid a charge recorded without VAT (MUT-2841)
+- Why: the money counted through the charge, which has no VAT, so the VAT the document prints was missing from the report. Live in api-v0.46.0. Counted on production on 2027-01-01: no business has such a document.
+- Changed: on a charge without VAT such money counts through its own tax document, on that document's date. Nothing stored changes.
+- No migration, contract or text change. Files: server/src/summaries/{output-vat,vat-load}.ts; tests output-vat, output-vat-later-changes.
+
 ## 2027-01-01 - Output VAT: a credit, a receipt's tax invoice and an invoice-receipt count what they should (MUT-2837)
 - Why: three older faults in the VAT report, live in api-v0.46.0. Crediting the unpaid part of a charge took off VAT that was never counted. A receipt's own tax invoice was read as the invoice of any charge its money was put on later. An invoice-receipt with no charge lost VAT when its money was put on one later.
 - Changed (ADR-831): a credit takes off only VAT that was counted. A tax invoice or invoice-receipt with no charge of its own keeps its VAT on its own date, for what its money had not paid a charge by then.

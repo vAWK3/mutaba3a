@@ -48,7 +48,8 @@ async function world(store: LedgerStore) {
   const close = async (month: string) => expect((await store.organizations.closeMonth(profileId, month, null, at, { actorId: owner.userId, requestId: null })).kind).toBe('closed');
   /** Two hours pass: past what was applied an hour after the documents. */
   const later = () => h.setNow(hours(2));
-  return { later, owed, received, captured, issue, apply, applyInApp, credit, months, close };
+  const typed = (amount: string, occurredOn: string) => must('/v1/income', { kind: 'owed', amount, currency: 'ILS', occurredOn, customerId: customer.id }, 201);
+  return { typed, later, owed, received, captured, issue, apply, applyInApp, credit, months, close };
 }
 
 describe.each(STORES)('output VAT after a later change (MUT-2837, %s)', { timeout: 30_000 }, (_name, store) => {
@@ -137,6 +138,23 @@ describe.each(STORES)('output VAT after a later change (MUT-2837, %s)', { timeou
     expect(await w.months()).toMatchObject({ october: '90.00', november: '0.00', year: '90.00' });
     await w.apply(payment.id, (await w.owed('590.00', '2026-11-04')).id, '590.00');
     expect(await w.months()).toEqual({ september: '0.00', october: '90.00', november: '0.00', year: '90.00' });
+  });
+
+  it('MUT-2841: an invoice-receipt keeps its VAT when its money had paid a charge typed without VAT, all or part of it', async () => {
+    const w = await world(store());
+    const payment = await w.captured('1180.00', '2026-10-05');
+    await w.applyInApp(payment.id, (await w.typed('590.00', '2026-10-01')).id, '590.00');
+    await w.applyInApp(payment.id, (await w.owed('590.00', '2026-10-01')).id, '590.00');
+    await w.issue('TAX_INVOICE_RECEIPT', '2026-10-05', '1180.00', { fromEntry: { kind: 'received', id: payment.id } });
+    expect(await w.months()).toEqual({ september: '0.00', october: '180.00', november: '0.00', year: '180.00' });
+  });
+
+  it('MUT-2841: a tax invoice for a partly paid charge typed without VAT counts its VAT', async () => {
+    const w = await world(store());
+    const charge = await w.typed('1180.00', '2026-10-01');
+    await w.applyInApp((await w.captured('590.00', '2026-10-05')).id, charge.id, '590.00');
+    await w.issue('TAX_INVOICE', '2026-10-06', '1180.00', { fromEntry: { kind: 'owed', id: charge.id } });
+    expect(await w.months()).toMatchObject({ october: '180.00', year: '180.00' });
   });
 
   // Waits for the accountant too, as 3 and 3c: with its tax invoice gone, which day does the receipt's VAT count on?
