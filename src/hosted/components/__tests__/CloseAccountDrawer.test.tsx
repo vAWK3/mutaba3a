@@ -123,7 +123,7 @@ describe('Close my account drawer (MUT-333)', () => {
     });
 
     it('closes with no password once confirmed; when the server says it lapsed, the button is back', async () => {
-      barmajiyatConfirmed(new Date(Date.now() + 600_000).toISOString());
+      barmajiyatConfirmed();
       const { user, api } = portal(`/p/${ORG_A}?closeAccount=true`, { 'GET /v1/me': fromBarmajiyat, 'POST /v1/me/closure': () => fail(403, 'RECENT_SIGN_IN_REQUIRED') });
       const dialog = await screen.findByRole('dialog', { name: 'Close my account' });
       await user.click(within(dialog).getByRole('button', { name: 'Close my account' }));

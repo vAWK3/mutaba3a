@@ -14417,7 +14417,7 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 3. Routes take it only when no password was sent. A password that is sent is checked as before, lockout included.
 4. A refused token is a 4xx about the body, never 401: the open session stays.
 
-**Consequences.** One additive nullable column. Setting a first password still asks for nothing (MUT-596). Until the phone has the button, its person closes the account on the website.
+**Consequences.** One additive nullable column. Setting a first password does not take this stamp: it keeps its own rule, a sign-in at most 10 minutes old. Website and phone both have the button.
 ## ADR-835: someone invited again gets the new role only, and the inviter is told first (MUT-2781), 2027-01-01
 
 **Context.** A person removed from a business can be invited again as staff, co-owner or accountant. Earlier records are not hidden from people who work in the whole business. Basel, 2027-01-01: the old role never comes back by itself; the inviter is told; nothing else returns unless they say so; an accountant's own notes, client number and assigned staff member (`AccountantClientRecord`) belong to the office, stay, and are never mentioned to the business.

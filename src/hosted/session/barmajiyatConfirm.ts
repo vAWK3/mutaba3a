@@ -5,16 +5,22 @@ import { ApiError } from '../api/client';
  * keeps the confirmation itself (10 minutes, this session), and a reload simply asks again.
  */
 export type ConfirmProblem = 'failed' | 'rateLimited' | 'unreachable';
+const WINDOW_MS = 10 * 60_000;
 let until = 0;
 let problem: ConfirmProblem | null = null;
 
-export function barmajiyatConfirmed(confirmedUntil: string): void {
-  until = Date.parse(confirmedUntil);
+/** Counted on this device's own clock, so a wrong clock never hides it; the server decides anyway. */
+export function barmajiyatConfirmed(): void {
+  until = Date.now() + WINDOW_MS;
   problem = null;
 }
 export function barmajiyatConfirmFailed(why: ConfirmProblem): void {
   until = 0;
   problem = why;
+}
+/** Said once: the screen has it, so opening it again later doesn't show an old failure. */
+export function barmajiyatProblemShown(): void {
+  problem = null;
 }
 export function dropBarmajiyatConfirm(): void {
   until = 0;

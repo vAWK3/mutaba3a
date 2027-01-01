@@ -1,11 +1,11 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
 import { getLocale, useLanguage, useT } from '../../lib/i18n/core';
 import { api, ApiError } from '../api/client';
 import { closeAccountImpactOf } from '../data/closeAccount';
 import { goToIdentityPage, identityPageAnswers } from '../pages/auth/identity/identityPage';
-import { barmajiyatConfirmProblem, dropBarmajiyatConfirm, isBarmajiyatConfirmed, type ConfirmProblem } from '../session/barmajiyatConfirm';
+import { barmajiyatConfirmProblem, barmajiyatProblemShown, dropBarmajiyatConfirm, isBarmajiyatConfirmed, type ConfirmProblem } from '../session/barmajiyatConfirm';
 import { ME_KEY, useMe } from '../session/me';
 import { ErrorIcon } from '../../components/icons/generated';
 import { SUPPORT_EMAIL } from '../terms';
@@ -44,6 +44,8 @@ export function CloseAccountDrawer({ onClose, onDownload, atDoor = false }: { on
   });
   const [pending, setPending] = useState(false);
   const impact = closeAccountImpactOf(me);
+
+  useEffect(barmajiyatProblemShown, []);
 
   async function onConfirm() {
     setLeaving(true);

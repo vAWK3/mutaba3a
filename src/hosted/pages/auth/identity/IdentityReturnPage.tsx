@@ -170,7 +170,8 @@ export function IdentityReturnPage() {
   /** MUT-2586: the open session is confirmed and the person goes back to what asked. Nobody is signed in by this answer, whoever's it is. */
   async function confirmHere(idToken: string) {
     try {
-      barmajiyatConfirmed((await api.confirmBarmajiyat(idToken)).confirmedUntil);
+      await api.confirmBarmajiyat(idToken);
+      barmajiyatConfirmed();
     } catch (error) {
       barmajiyatConfirmFailed(confirmProblemOf(error));
     }
