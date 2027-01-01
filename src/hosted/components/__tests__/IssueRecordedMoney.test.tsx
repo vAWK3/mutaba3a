@@ -60,7 +60,10 @@ const issue = async (user: ReturnType<typeof portal>['user']) => {
   return drawer;
 };
 
-beforeEach(() => localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en'));
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe('an invoice-receipt beside an owed tax invoice (MUT-2829)', () => {

@@ -65,7 +65,10 @@ const refuse = async (user: User) => {
 };
 const accountantOn = { 'GET /v1/threads': () => ok({ threads: [], nextCursor: null, startable: [{ grantId: 'g-1', accountantName: 'Sami' }] }) };
 
-beforeEach(() => localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en'));
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe('a held allocation number (ADR-560)', () => {

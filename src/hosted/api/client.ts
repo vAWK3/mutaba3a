@@ -1550,6 +1550,8 @@ export const api = {
   /** MUT-2829: the client's recorded payments a receipt may be for, and the owed tax invoices it may pay. */
   recordedMoney: (profileId: string, query: RecordedMoneyQuery, signal?: AbortSignal) =>
     request<RecordedMoney>('GET', '/v1/issuing/recorded-money', { profileId, query, signal }),
+  /** MUT-2829: what became of an issue whose answer was lost, by the key it was sent with. */
+  issueRequest: (profileId: string, key: string) => request<Schemas['IssueRequestOutcome']>('GET', `/v1/issuing/requests/${encodeURIComponent(key)}`, { profileId }),
   /** MUT-2829: "Same payment" for one that has its receipt: its money pays the invoice; nothing is issued. */
   putPaymentOnInvoice: (profileId: string, documentId: string, body: Schemas['PutPaymentOnInvoice'], idempotencyKey: string) =>
     request<IssuedDocument>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/recorded-payment`, { profileId, body, idempotencyKey }),
