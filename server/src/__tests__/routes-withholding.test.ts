@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MALAFAT_REQUIRED_SCOPES } from '../auth/scopes.js';
 import { carriedWithholding, sameEntries } from '../payments/correct.js';
 import { ADMIN, accountantHarness, businessOf, idem, json, person, read, shared, type AccountantHarness } from './helpers/accountants.js';
 
@@ -102,9 +103,24 @@ describe('withholding tax (MUT-1322)', () => {
     expect((await h.app.request(`/v1/receivables/${c.id}/settle`, json({}, { ...w.on, ...idem() }))).status).toBe(201);
     const res = await h.app.request('/v1/summaries/withholding?from=2026-01-01&to=2026-12-31', { headers: w.on });
     expect(res.status, await res.clone().text()).toBe(200);
-    expect(await read(res)).toEqual({ from: '2026-01-01', to: '2026-12-31', rows: [{ customerId: w.nour.id, customerName: 'Nour Design', currency: 'ILS', withheld: '600.00', settled: '12000.00', payments: 2 }] });
+    const summary = await read(res);
+    expect(summary).toMatchObject({ from: '2026-01-01', to: '2026-12-31', rows: [{ customerId: w.nour.id, customerName: 'Nour Design', currency: 'ILS', withheld: '600.00', settled: '12000.00', payments: 2 }] });
+    expect(summary.rows).toHaveLength(1);
+    // MUT-2763 AC5: the payments behind the row add up to it, and the rows to the total of their currency.
+    expect(summary.rows[0].items.map((i: { amount: string; withheld: string }) => [i.amount, i.withheld]).sort()).toEqual([['10000.00', '500.00'], ['2000.00', '100.00']]);
+    expect(summary.totals).toEqual([{ currency: 'ILS', withheld: '600.00', settled: '12000.00' }]);
     // Defaults to this year.
     expect((await read(await h.app.request('/v1/summaries/withholding', { headers: w.on }))).from).toBe('2026-01-01');
+  });
+
+  it('MUT-2763: the report lists single payments, so a key needs payments:read beside summaries:read', async () => {
+    const h = accountantHarness({ withholdingTax: true });
+    const org = await read(await h.app.request('/admin/v1/organizations', json({ name: 'Firm', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, ADMIN)));
+    for (const missing of ['payments:read', 'summaries:read']) {
+      const key = await read(await h.app.request(`/admin/v1/organizations/${org.id}/api-keys`, json({ name: 'Narrow', scopes: MALAFAT_REQUIRED_SCOPES.filter((s) => s !== missing) }, ADMIN)));
+      const refused = await h.app.request('/v1/summaries/withholding', { headers: { authorization: `Bearer ${key.secret as string}` } });
+      expect([refused.status, (await read(refused)).error.details.required]).toEqual([403, missing]);
+    }
   });
 
   it('WITHHOLDING_TAX on names withholding_tax in /v1/me; off (the default) does not', async () => {

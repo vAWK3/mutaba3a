@@ -1,4 +1,8 @@
-import type { StatementChoicesRequest, StatementRead, StatementTransaction, StatementUndecidedRow } from '../api/client';
+import { parseAmountInput } from '../../lib/utils';
+import { withheldMinorOf } from '../components/withholding';
+import { minorToDecimal } from '../format/currencies';
+import { minorStringToDecimal } from '../format/minor';
+import type { Receivable, StatementChoicesRequest, StatementRead, StatementTransaction, StatementUndecidedRow } from '../api/client';
 
 /**
  * MUT-793 (epic MUT-790): the review table's rules, pure. A statement's rows come from the server with a suggestion and
@@ -168,6 +172,27 @@ function lostPayment(row: ReviewRow): boolean {
 /** An undecided or guessed row without a stored choice, one with no profile, or one whose payment is gone, still waits for the person. */
 export function waitsForDecision(row: ReviewRow): boolean {
   return ((row.undecided || asks(row)) && !row.choice?.choice) || lacksProfile(row) || lostPayment(row);
+}
+
+/** The usual rates a client withholds at, to tell which of several open amounts a short payment is for. */
+const USUAL_RATES = ['5', '10'] as const;
+
+/**
+ * MUT-2763: the owed amount a money-in row falls short of, and by how much. None when an open amount is exactly the row's
+ * (that is what it pays), or when several are more and not exactly one is short by a usual rate: a guess there would
+ * close the wrong one. Only an entry of a `workable` origin is paid here; any other counts when it is exactly the row's.
+ */
+export function shortEntryFor(row: Pick<ReviewRow, 'amountMinor' | 'currency'>, open: readonly Receivable[], workable: readonly Receivable['origin'][]): { receivable: Receivable; short: string } | null {
+  const paid = parseAmountInput(minorStringToDecimal(row.amountMinor, row.currency), { currency: row.currency }) ?? 0;
+  const entries = open.flatMap((receivable) => {
+    const outstanding = receivable.currency === row.currency ? parseAmountInput(receivable.outstanding, { currency: row.currency }) : null;
+    return outstanding === null ? [] : [{ receivable, outstanding, short: outstanding - paid }];
+  });
+  if (paid <= 0 || entries.some((e) => e.short === 0)) return null;
+  const more = entries.filter((e) => e.short > 0 && workable.includes(e.receivable.origin));
+  const fits = more.length > 1 ? more.filter((e) => USUAL_RATES.some((rate) => withheldMinorOf(e.outstanding, rate) === e.short)) : more;
+  const [only] = fits;
+  return only && fits.length === 1 ? { receivable: only.receivable, short: minorToDecimal(only.short, row.currency) } : null;
 }
 
 export interface ReviewCounts {

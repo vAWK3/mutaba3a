@@ -2452,9 +2452,21 @@
       "percent": "Withholding tax percent",
       "received": "Collected {amount}",
       "invalid": "Enter a percent above 0 and below 100",
+      "amount": "Amount",
+      "amountLabel": "Amount withheld",
+      "amountInvalid": "Enter an amount above 0 and below the full amount",
+      "full": "Full amount ({currency})",
+      "short": "{amount} less than owed",
+      "withheld": "Withheld at source",
+      "still": "Still to collect",
       "report": {
         "title": "Withholding tax",
-        "noClient": "No client"
+        "noClient": "No client",
+        "payments": {
+          "zero": "No payments",
+          "one": "1 payment",
+          "other": "{count} payments"
+        }
       }
     },
     "settle": {
@@ -8289,6 +8301,12 @@
     "madeIn": {
       "malafat": "From Malafat",
       "mtb3a": "From MTB3A"
+    },
+    "recordedMoney": {
+      "one": "Is this payment for this invoice?",
+      "several": "Is this payment for one of these invoices?",
+      "thisInvoice": "This invoice",
+      "somethingElse": "Something else"
     },
     "lookalike": {
       "title": "Already recorded?",

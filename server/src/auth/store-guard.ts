@@ -445,7 +445,7 @@ export const STORE_ACCESS: StoreAccess = {
   backgroundJobs: { enqueue: 'operator', latest: 'operator', find: 'operator', claim: 'operator', save: 'operator', prune: 'operator' },
   partnerDevices: { create: 'sessionOnly', list: 'sessionOnly', getById: 'sessionOnly', revoke: 'sessionOnly', findByCodeDigest: 'operator', findByPrefix: 'operator', activate: 'operator', touch: 'operator' },
   // MUT-2554: the partner door and the operator's CLI, on the raw store.
-  partnerProfiles: { provision: 'operator', connectOwned: 'operator', listConnectable: 'operator', listOwnerless: 'operator', assignOwner: 'operator' },
+  partnerProfiles: { provision: 'operator', addFromTeam: 'operator', hasLeftovers: 'operator', connectOwned: 'operator', listConnectable: 'operator', listOwnerless: 'operator', assignOwner: 'operator' },
   partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator', entityChanged: 'control', moneySetupChanged: 'control', connectedProfiles: 'operator', registerWebhook: 'operator', removeWebhook: 'operator', claimDue: 'operator', pushed: 'operator', pushFailed: 'operator', pushList: 'operator', pushAgain: 'operator' },
   audit: { append: 'control', listByOrganization: 'read', list: 'read', countSince: 'read', changedSince: 'read' },
   idempotency: { claim: 'control', get: 'read', complete: 'control', fail: 'control' },
@@ -540,6 +540,7 @@ export const STORE_ACCESS: StoreAccess = {
     undoWriteOff: { write: 'payments' },
     listWrittenOff: 'read',
     listCredits: 'read',
+    creditsOn: 'read',
     creditsIn: 'read',
     // MUT-65: "Owed", a bare receivable written outside an Agreement.
     createAdjustment: { write: 'payments' },
@@ -556,6 +557,7 @@ export const STORE_ACCESS: StoreAccess = {
     listAllocations: 'read',
     listAllocationsFor: 'read',
     listLiveAllocationsOn: 'read',
+    allocationHistory: 'read',
     allocate: { write: 'payments' },
     reverse: { write: 'payments' },
     // MUT-443: a reversal and its replacement in one write; the same domain as each half.
@@ -928,6 +930,9 @@ export const STORE_ACCESS: StoreAccess = {
     incomeContext: { read: 'issuing' },
     setNotForInvoice: { write: 'issuing' },
     cancelPaymentRequest: { write: 'issuing' },
+    // MUT-2829: a payment that has its receipt, put on the invoice it was for, and taken off again.
+    putPaymentOnInvoice: { write: 'issuing' },
+    takePaymentOffInvoice: { write: 'issuing' },
     paymentRequestFacts: { read: 'issuing' },
     quoteRows: { read: 'issuing' },
     fromQuoteOf: { read: 'issuing' },
@@ -965,6 +970,7 @@ export const STORE_ACCESS: StoreAccess = {
     clearances: { read: 'issuing' },
     // MUT-1953 (ADR-556): the number granted for an issue request, kept before the issue's transaction.
     allocationGrant: { read: 'issuing' },
+    issuedByKey: { read: 'issuing' },
     saveAllocationGrant: { write: 'issuing' },
     orphanedAllocationGrants: 'operator',
     // MUT-1952 (ADR-560): a held issue and its decision. The owner's own door; the accountant's routes run beneath the guard after their grant check.
@@ -2131,6 +2137,7 @@ export const DEVICE_STORE_METHODS: Readonly<Partial<Record<PartnerScope, Readonl
     'issuing.getTaxConnection',
     'issuing.withTaxConnectionLock',
     'issuing.allocationGrant',
+    'issuing.issuedByKey',
     'issuing.saveAllocationGrant',
     'issuing.saveAllocationHold',
     // Who pays and what the plan allows (the documents cap, MUT-735).

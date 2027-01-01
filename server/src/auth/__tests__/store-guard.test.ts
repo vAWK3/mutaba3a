@@ -505,8 +505,10 @@ describe('STORE_ACCESS', () => {
       'partnerEvents.registerWebhook',
       'partnerEvents.removeWebhook',
       // MUT-2554: an app's business with its owner: the partner door and partner:owners, on the raw store.
+      'partnerProfiles.addFromTeam',
       'partnerProfiles.assignOwner',
       'partnerProfiles.connectOwned',
+      'partnerProfiles.hasLeftovers',
       'partnerProfiles.listConnectable',
       'partnerProfiles.listOwnerless',
       'partnerProfiles.provision',

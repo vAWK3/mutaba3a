@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { StatementRead } from '../../api/client';
-import { applyOptimistic, choosesPayment, countsOf, effectiveChoice, groupRows, itemFor, linkable, optionsOf, patchItem, rowsOf, sectionOf, totalMismatch, waitsForDecision } from '../statementReview';
+import type { Receivable, StatementRead } from '../../api/client';
+import { applyOptimistic, choosesPayment, countsOf, effectiveChoice, groupRows, itemFor, linkable, optionsOf, patchItem, rowsOf, sectionOf, shortEntryFor, totalMismatch, waitsForDecision } from '../statementReview';
 
 const base = { page: 1, category: null, currency: 'ILS', original: null, installment: null, balanceMinor: null, matches: [], choice: null };
 const read = {
@@ -101,5 +101,29 @@ describe('money in and recorded payments (MUT-2558)', () => {
 
   it('a chosen payment that is gone waits for the person again', () => {
     expect(waitsForDecision(one('300', { choice: 'INCOME', reason: null }, [], { choice: 'LINK', link: { kind: 'payment', id: 'p1' } }))).toBe(true);
+  });
+});
+
+describe('what a money-in row falls short of (MUT-2763)', () => {
+  const row = { amountMinor: '369930', currency: 'ILS' as const };
+  const open = (id: string, outstanding: string, currency = 'ILS') => ({ id, outstanding, currency, origin: 'ADJUSTMENT' }) as unknown as Receivable;
+  it('one open amount above the row: that one, and by how much', () => {
+    expect(shortEntryFor(row, [open('a', '3894.00')], ['ADJUSTMENT'])).toEqual({ receivable: open('a', '3894.00'), short: '194.70' });
+  });
+  it('an open amount that is exactly the row is what it pays: nothing is asked', () => {
+    expect(shortEntryFor(row, [open('a', '3894.00'), open('b', '3699.30')], ['ADJUSTMENT'])).toBeNull();
+  });
+  it('several above: the one short by a usual rate, else none', () => {
+    expect(shortEntryFor(row, [open('a', '9000.00'), open('b', '3894.00')], ['ADJUSTMENT'])?.receivable.id).toBe('b');
+    expect(shortEntryFor(row, [open('a', '9000.00'), open('b', '5000.00')], ['ADJUSTMENT'])).toBeNull();
+    expect(shortEntryFor(row, [open('a', '3894.00'), open('b', '3894.00')], ['ADJUSTMENT'])).toBeNull();
+  });
+  it('an issued document of exactly the row is what it pays, and is never the one offered', () => {
+    const issued = (outstanding: string) => ({ ...open('inv', outstanding), origin: 'ISSUED_DOCUMENT' as const });
+    expect(shortEntryFor(row, [open('a', '3894.00'), issued('3699.30')], ['ADJUSTMENT'])).toBeNull();
+    expect(shortEntryFor(row, [issued('3894.00')], ['ADJUSTMENT'])).toBeNull();
+  });
+  it('smaller amounts and other currencies are not it', () => {
+    expect(shortEntryFor(row, [open('a', '100.00'), open('b', '3894.00', 'USD')], ['ADJUSTMENT'])).toBeNull();
   });
 });

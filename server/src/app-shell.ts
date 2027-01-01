@@ -2,6 +2,7 @@ import type { HoursDesk } from './payroll/hours/desk.js';
 import { loggedServerEvents, type ServerEvents } from './analytics/server-events.js';
 import type { PasskeyServiceClient } from './identity/passkey-client.js';
 import type { TeamProfilesView } from './identity/team-profiles.js';
+import type { AddOwnedTeamBusinesses } from './identity/team-businesses.js';
 import { validationDetails } from './auth/common-passwords.js';
 import { PeriodClosed } from './close/period.js';
 import { randomUUID } from 'node:crypto';
@@ -89,6 +90,8 @@ export interface ApiShellDependencies {
   moveOwnedTeams?: MoveOwnedTeams | null;
   /** BAR-69 (TEAM_PROFILE_LIST): /v1/me's profile list merged with the Team service. Absent = off. */
   teamProfiles?: TeamProfilesView | null;
+  /** BAR-131 (TEAM_PROFILE_LIST): a business the person owns elsewhere gets its record when they open MTB3A. Absent = off. */
+  addOwnedTeamBusinesses?: AddOwnedTeamBusinesses | null;
   /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): `business_home` in /v1/me features and GET /v1/profiles/{id}/home. Absent = off. */
   businessHome?: boolean;
   /** MUT-2088 (ADR-640): statements are on here (BANK_STATEMENTS with OCR and attachments): Home carries the statement schedule. Absent = off. */
@@ -271,6 +274,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('businessTerms', deps.businessTerms ?? false);
     c.set('withholdingTax', deps.withholdingTax ?? false);
     c.set('teamProfiles', deps.teamProfiles ?? null);
+    c.set('addOwnedTeamBusinesses', deps.addOwnedTeamBusinesses ?? null);
     c.set('barmajiyatDoor', deps.barmajiyatDoor ?? DOOR_OFF);
     c.set('moveOwnedTeams', deps.moveOwnedTeams ?? null);
     c.set('customerFirstStrict', deps.customerFirstStrict ?? false);

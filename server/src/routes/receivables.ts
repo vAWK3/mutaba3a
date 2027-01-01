@@ -310,6 +310,17 @@ export async function applyReceived(
     return { payment: serializePayment(current, views, null, { userId: user.id, displayName: user.displayName }, 0n, undefined, await accountsOf(store, organization.id, current)), inShares: splitsByEntry({ origin: current.origin, amountMinor: current.amountMinor, allocations: live }) };
   };
 
+  // MUT-1476 (ADR-482): the account the money went into; absent keeps what it has.
+  const resolveNamedAccount = async () => (body.paymentAccountId === undefined ? undefined : ((await resolvePaymentAccount(store, organization.id, 'income', payment.method, body.paymentAccountId, { defaultWhenAbsent: false })) ?? null));
+  const withAccount = async (current: PaymentRecord, named: string | null | undefined): Promise<PaymentRecord> => {
+    if (named === undefined || named === (current.paymentAccountId ?? null)) return current;
+    const set = await store.payments.setPaymentAccount(organization.id, current.id, user.id, current.version, named, now, roleDecidesMoney(auth));
+    if (set.kind === 'not_found') throw notFound();
+    if (set.kind === 'stale') throw new ApiError('CONFLICT', 'The payment changed while applying; re-read and retry', { reason: 'VERSION_MISMATCH' });
+    await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'payment.account_set', entityType: 'payment', entityId: current.id, metadata: { named: named !== null, version: set.record.version }, requestId: c.get('requestId') });
+    return set.record;
+  };
+
   const request = applyRequestKey(c);
   const clientRequestKey = request?.value ?? null;
   const earlier = request ? await store.payments.allocationsByRequestKey(organization.id, { prefix: request.prefix }) : [];
@@ -319,7 +330,8 @@ export async function applyReceived(
     const byId = new Map((await store.receivables.getByIds(organization.id, ids)).map((r) => [r.id, r]));
     const receivables = ids.flatMap((id) => byId.get(id) ?? []);
     // The documents are the route's to find again (it answers with those issued before, or issues what is missing).
-    return { ...(await view(payment, receivables)), receivables, documented: false, earlier: true };
+    // MUT-2832: the earlier attempt may have stopped at the account (the payment's month was closed): this one sets it.
+    return { ...(await view(await withAccount(payment, await resolveNamedAccount()), receivables)), receivables, documented: false, earlier: true };
   }
 
   if (!payment.customerId) throw validationError('CUSTOMER_REQUIRED', 'Link this payment to a client first (PUT /v1/payments/{id}/client)', { paymentId: payment.id });
@@ -343,8 +355,8 @@ export async function applyReceived(
     if (withRequest) throw new ApiError('CONFLICT', 'This money already has its document, and this entry has a payment request', { reason: 'HAS_DOCUMENT', documentId: document.id, docType: document.docType, number: document.number, receivableId: withRequest.id });
   }
 
-  // MUT-1476 (ADR-482): the account the money went into, checked before anything is written; absent keeps what it has.
-  const namedAccount = body.paymentAccountId === undefined ? undefined : ((await resolvePaymentAccount(store, organization.id, 'income', payment.method, body.paymentAccountId, { defaultWhenAbsent: false })) ?? null);
+  // Checked before anything is written.
+  const namedAccount = await resolveNamedAccount();
 
   let applied;
   try {
@@ -355,13 +367,7 @@ export async function applyReceived(
     throw err;
   }
   if (!applied) throw notFound();
-  if (namedAccount !== undefined && namedAccount !== (applied.payment.paymentAccountId ?? null)) {
-    const set = await store.payments.setPaymentAccount(organization.id, payment.id, user.id, applied.payment.version, namedAccount, now, roleDecidesMoney(sessionAuth(c)));
-    if (set.kind === 'not_found') throw notFound();
-    if (set.kind === 'stale') throw new ApiError('CONFLICT', 'The payment changed while applying; re-read and retry', { reason: 'VERSION_MISMATCH' });
-    applied = { ...applied, payment: set.record };
-    await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'payment.account_set', entityType: 'payment', entityId: payment.id, metadata: { named: namedAccount !== null, version: set.record.version }, requestId: c.get('requestId') });
-  }
+  applied = { ...applied, payment: await withAccount(applied.payment, namedAccount) };
   const after = await store.receivables.getByIds(organization.id, ids);
   const byId = new Map(after.map((r) => [r.id, r]));
   const receivables = ids.flatMap((id) => byId.get(id) ?? []);

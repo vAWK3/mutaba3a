@@ -201,6 +201,8 @@ async function emptyPrefixes({ store, storage, logger }: PurgeRunOptions, organi
   let emptied = 0;
   for (const organizationId of organizationIds) {
     try {
+      // BAR-131: another run may have finished this id since it was read, and a record made under it again: its files stay.
+      if (await store.organizations.getById(organizationId)) continue;
       await storage.removePrefix(profileStoragePrefix(organizationId));
       await store.accountPurge.finishStoragePurge(organizationId);
       emptied++;

@@ -21567,6 +21567,8 @@ export interface paths {
                     /** @description Opaque `nextCursor` from the previous page. */
                     cursor?: string;
                     customerId?: string;
+                    /** @description MAL-1935: only payments with no client yet. */
+                    noClient?: "true";
                     /** @description Payments with an allocation on this project, or captured against it while they have no allocations at all (a captured matter is a hint until Malafat allocates). */
                     projectId?: string;
                     /** @description Payments with a live allocation on this receivable (an Owed entry). Another profile’s id, or an unknown one, gives an empty page. */
@@ -21750,6 +21752,8 @@ export interface paths {
                     /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                     receivedOn: string;
                     customerId?: string;
+                    /** @description MAL-1935: only payments with no client, for a client MTB3A does not have yet. */
+                    noClient?: "true";
                     chequeNumber?: string;
                     /** @description `true`: the money is a row of a bank statement, so a payment another row already names is not it. */
                     onStatement?: "true" | "false";
@@ -22096,7 +22100,7 @@ export interface paths {
         get?: never;
         /**
          * Link a payment saved with no client to a client (optimistic, If-Match)
-         * @description MUT-1956 (ADR-558): on the person's own profile, an owner or a Bookkeeper sets the client of a Received recorded with no client (the issue form's «Update the income too»; a document for the entry must name the entry's client, 409 ENTRY_MISMATCH otherwise); any client of the profile. For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. Malafat reaches it as the person with its delegated token.
+         * @description MUT-1956 (ADR-558): on the person's own profile, an owner or a Bookkeeper sets the client of a Received recorded with no client (the issue form's «Update the income too»; a document for the entry must name the entry's client, 409 ENTRY_MISMATCH otherwise); any client of the profile. For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. MAL-1935: `projectId` also sets the client's matter, in the payment's currency (422 PROJECT_CUSTOMER_MISMATCH, CURRENCY_MISMATCH); left out, the payment keeps what it has. Malafat reaches it as the person with its delegated token.
          */
         put: {
             parameters: {
@@ -22862,7 +22866,7 @@ export interface paths {
         };
         /**
          * Withholding tax (ניכוי במקור) per client over a period
-         * @description MUT-1322 (ADR-705): what each client withheld at source from its payments, per currency (never summed across currencies), with the gross those payments settled; POSTED payments dated in the range. Defaults to this calendar year. For the annual return: withheld tax is a credit against income tax.
+         * @description MUT-1322 (ADR-705): what each client withheld at source from its payments, per currency (never summed across currencies), with the gross those payments settled, the payments behind each row and a total per currency; POSTED payments dated in the range. Defaults to this calendar year. For the annual return: withheld tax is a credit against income tax. Needs `payments:read` beside `summaries:read` since it lists single payments (MUT-2763).
          */
         get: {
             parameters: {
@@ -31844,6 +31848,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/issuing/requests/{idempotencyKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What became of an issue whose answer was lost (MUT-2829)
+         * @description ISSUED carries the document. RUNNING: the request is still being worked on; ask again. NONE: it issued nothing. Found by the Idempotency-Key it was sent with, even when the server failed after the document was written. Since 1.692.0-mut2829.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    idempotencyKey: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What became of it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssueRequestOutcome"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/issued-documents/{documentId}": {
         parameters: {
             query?: never;
@@ -35357,6 +35447,297 @@ export interface paths {
         };
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issuing/recorded-money": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What to ask before a receipt or a tax invoice receipt is issued (MUT-2829)
+         * @description The client's recorded payments the document may be for, and the owed tax invoices it may pay: same client and currency, at most five of each, equal amounts first. A question for the person, never a refusal: issuing without asking works as before. Since 1.692.0-mut2829.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The tax invoice the receipt is for. Its client and currency are used; `invoices` is empty. */
+                    documentId?: string;
+                    /** @description Without `documentId`: the client the document is for. */
+                    customerId?: string;
+                    /** @description Without `documentId`: the document's currency. */
+                    currency?: components["schemas"]["Currency"] & unknown;
+                    /** @description The document's total. Equal amounts come first, and an invoice that owes less is left out. */
+                    amount?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What to ask */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecordedMoney"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issued-documents/{documentId}/recorded-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a payment that has its receipt on the tax invoice it was for (MUT-2829)
+         * @description "Same payment", when GET /v1/issuing/recorded-money says PUT_ON_INVOICE: the payment's free money pays the invoice, up to what it owes. Nothing is issued or recorded. 409 VERSION_MISMATCH when the payment changed since it was read; 422 PAYMENT_NOT_USABLE (it has no receipt yet, or a tax document stands on it) and INVOICE_NOT_OWED; 409 PERIOD_CLOSED when its receipt is dated in a month before the invoice's, so the VAT would move between their months, and one of those is closed. Owner or bookkeeper. Since 1.692.0-mut2829.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PutPaymentOnInvoice"];
+                };
+            };
+            responses: {
+                /** @description The invoice as it reads now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssuedDocument"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issued-documents/{documentId}/recorded-payment/{paymentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take a payment "Same payment" put on a tax invoice off it again (MUT-2829)
+         * @description Undo: the invoice owes that money again and the payment is free, with its receipt. Only what POST .../recorded-payment put there and nothing changed since (`onInvoice`); anything else is 404. Sent again it answers the same. 409 PERIOD_CLOSED as above. Owner or bookkeeper. Since 1.692.0-mut2829.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                    paymentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The invoice as it reads now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssuedDocument"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -63857,7 +64238,7 @@ export interface paths {
         put?: never;
         /**
          * Find or create the business profile for a partner app’s tenant, with its owner (MUT-1881, MUT-2554)
-         * @description Idempotent by (provider, externalTenantId): a tenant that already has a profile gets its stored state (200, `created: false`); a new one gets a new Business profile, its connection and its owner, together or not at all (201). Audited. MUT-2554 (ADR-799, since 1.638.0-mut2554): send the person’s Barmajiyat ID token as `Authorization: Bearer`, beside the service token. They own the new business; no field names an owner. A person with no MTB3A account gets one on the free plan, connected to their Barmajiyat account. A new business without a person is refused (422 OWNER_REQUIRED). With `profileId` the person’s own business is connected instead. Every refusal makes nothing, so the same call can be sent again. MUT-1970 (ADR-557, with `one_business_identity`): `businessIdentity` gives the new profile its Business details and address, checked by Business details’ rules before anything is made (422, nothing created); a tenant that already has a profile, or a picked business, keeps its details (`businessIdentityApplied: false`).
+         * @description Idempotent by (provider, externalTenantId): a tenant that already has a profile gets its stored state (200, `created: false`); a new one gets a new Business profile, its connection and its owner, together or not at all (201). Audited. MUT-2554 (ADR-799, since 1.638.0-mut2554): send the person’s Barmajiyat ID token as `Authorization: Bearer`, beside the service token. They own the new business; no field names an owner. A person with no MTB3A account gets one on the free plan, connected to their Barmajiyat account. A new business without a person is refused (422 OWNER_REQUIRED). With `profileId` the person’s own business is connected instead. BAR-131 (ADR-832, since 1.693.0-bar131): `organizationId` names a business that started in another app: its owner, by the Team service and a fresh token, gets its record here under that same id and name, or the record it has is connected. Every refusal makes nothing, so the same call can be sent again. MUT-1970 (ADR-557, with `one_business_identity`): `businessIdentity` gives the new profile its Business details and address, checked by Business details’ rules before anything is made (422, nothing created); a tenant that already has a profile, or a picked business, keeps its details (`businessIdentityApplied: false`).
          */
         post: {
             parameters: {
@@ -63902,7 +64283,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED about the person’s token, details.reason TOKEN_INVALID, TOKEN_STALE (signed in to Barmajiyat over 10 minutes ago) or EMAIL_NOT_VERIFIED (someone new whose address Barmajiyat has not verified) */
+                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED about the person’s token, details.reason TOKEN_INVALID, TOKEN_STALE (signed in to Barmajiyat over 10 minutes ago) or EMAIL_NOT_VERIFIED (someone new whose address Barmajiyat has not verified); with `organizationId` also STRONG_FACTOR_REQUIRED */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -63920,7 +64301,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description ORGANIZATION_MISMATCH: details.reason DISCONNECTED (the operator reconnects it), TENANT_CONNECTED or PROFILE_CONNECTED (a pick that is connected elsewhere). CONFLICT: details.reason ACCOUNT_EXISTS (their address has an MTB3A account that is not connected yet), ACCOUNT_UNAVAILABLE (disabled or closing), OPERATOR_ONLY (this app’s picks are the operator’s) */
+                /** @description ORGANIZATION_MISMATCH: details.reason DISCONNECTED (the operator reconnects it), TENANT_CONNECTED or PROFILE_CONNECTED (a pick that is connected elsewhere), RETRY (the organization’s record was just made) or ORGANIZATION_UNAVAILABLE (MTB3A can’t make it: it was erased here, or an erased one left documents or files under its id). CONFLICT: details.reason ACCOUNT_EXISTS (their address has an MTB3A account that is not connected yet), ACCOUNT_UNAVAILABLE (disabled or closing), OPERATOR_ONLY (this app’s picks are the operator’s), TEAM_REFUSED (the Team service did not connect MTB3A to the organization) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -105679,6 +106060,11 @@ export interface components {
         LinkPaymentClientRequest: {
             /** Format: uuid */
             customerId: string;
+            /**
+             * Format: uuid
+             * @description MAL-1935: the client's matter it is for, kept until it is applied. Left out keeps what the payment has.
+             */
+            projectId?: string;
         };
         AllocatePaymentRequest: {
             allocations: components["schemas"]["AllocationRequest"][];
@@ -105872,6 +106258,27 @@ export interface components {
                 /** @description The gross those payments settled (withheld included). */
                 settled: string;
                 payments: number;
+                /** @description MUT-2763: the payments behind the row, newest first; `amount` is the whole payment, withheld included. Always sent since 1.690.0-mut2763. */
+                items?: {
+                    /** Format: uuid */
+                    paymentId: string;
+                    number: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    receivedOn: string;
+                    method: components["schemas"]["PaymentMethod"];
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    amount: string;
+                    /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                    withheld: string;
+                }[];
+            }[];
+            /** @description MUT-2763: each currency's total, the sum of its rows; never added across currencies. Always sent since 1.690.0-mut2763. */
+            totals?: {
+                currency: components["schemas"]["Currency"];
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                withheld: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                settled: string;
             }[];
         };
         CustomerSummary: {
@@ -108345,7 +108752,7 @@ export interface components {
             };
             /**
              * Format: uuid
-             * @description A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted). A tax invoice (MUT-2167, ADR-642, while `document_flow` is on; else 422 FIELD_NOT_ALLOWED_FOR_TYPE): the receipt it documents, for the receipt's client, currency and amount; it posts nothing (no Owed, no Received: the receipt's money is the income), links to the receipt's Received, reads paid, and its VAT counts once, on its own date. Not with `fromEntry` or `dueDate`. 404 when the receipt is unknown or another client's; 409 RECEIPT_ALREADY_DOCUMENTED; 422 RECEIPT_PAYS_INVOICE (the receipt pays an invoice or an Owed), RECEIPT_REVERSED, CURRENCY_MISMATCH, AMOUNT_MISMATCH. Since 1.464.0-mut2167. MUT-2168: or the transaction invoice whose open amount it bills (its gross less what its documents cover, which must be what its Owed still owes): it posts no Owed of its own, bills the request's Owed (`shareReceivableId`) and closes the request, which then refuses a tax invoice/receipt or receipt (409 REQUEST_SETTLED; payments are receipts against the 305). 409 REQUEST_SETTLED when nothing is left; 422 AMOUNT_MISMATCH. Since 1.469.0-mut2168.
+             * @description A receipt: the open tax invoice or payment request it pays. With `fromEntry` a payment that paid nothing yet, that payment pays it when it owes that much (MUT-2828); otherwise it is only linked. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted). A tax invoice (MUT-2167, ADR-642, while `document_flow` is on; else 422 FIELD_NOT_ALLOWED_FOR_TYPE): the receipt it documents, for the receipt's client, currency and amount; it posts nothing (no Owed, no Received: the receipt's money is the income), links to the receipt's Received, reads paid, and its VAT counts once, on its own date. Not with `fromEntry` or `dueDate`. 404 when the receipt is unknown or another client's; 409 RECEIPT_ALREADY_DOCUMENTED; 422 RECEIPT_PAYS_INVOICE (the receipt pays an invoice or an Owed), RECEIPT_REVERSED, CURRENCY_MISMATCH, AMOUNT_MISMATCH. Since 1.464.0-mut2167. MUT-2168: or the transaction invoice whose open amount it bills (its gross less what its documents cover, which must be what its Owed still owes): it posts no Owed of its own, bills the request's Owed (`shareReceivableId`) and closes the request, which then refuses a tax invoice/receipt or receipt (409 REQUEST_SETTLED; payments are receipts against the 305). 409 REQUEST_SETTLED when nothing is left; 422 AMOUNT_MISMATCH. Since 1.469.0-mut2168.
              */
             appliesToDocumentId?: string;
             /** @description An invoice-receipt or a receipt: how the money came in, as one line for the whole amount. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it. MUT-1481: send `payments` instead for several lines (not both: 422 PAYMENT_OR_PAYMENTS). */
@@ -108848,6 +109255,11 @@ export interface components {
             allocationNumber: string;
             /** @description The client’s number, when none is on record: kept on the client. */
             customerTaxId?: string;
+        };
+        IssueRequestOutcome: {
+            /** @enum {string} */
+            status: "ISSUED" | "RUNNING" | "NONE";
+            document?: components["schemas"]["IssuedDocument"];
         };
         /** @description MUT-1641: a document's log, oldest first: issued, sent, failed or bounced sends, shares, downloads, payments and their reversals, write-offs and their undo, credit notes, a cancellation. Read from the rows its state stands on. Since 1.362.0-mut1641. */
         IssuedDocumentEvents: {
@@ -109548,6 +109960,64 @@ export interface components {
             /** Format: uuid */
             id: string;
             notForInvoice: boolean;
+            version: number;
+        };
+        /** @description Empty lists: nothing to ask. */
+        RecordedMoney: {
+            payments: {
+                /** Format: uuid */
+                id: string;
+                version: number;
+                number: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+                /** @description What of it is on no invoice yet. */
+                unapplied: string;
+                currency: components["schemas"]["Currency"];
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                receivedOn: string;
+                method: components["schemas"]["PaymentMethod"];
+                /** @description The MTB3A receipt it has. */
+                receipt: {
+                    /** Format: uuid */
+                    documentId: string;
+                    number: number;
+                } | null;
+                /**
+                 * @description What "Same payment" does. ISSUE_FROM_PAYMENT: issue the receipt with `fromEntry` naming it, for its own amount. PUT_ON_INVOICE (only with `documentId`): it has its receipt, so nothing is issued: POST /v1/issued-documents/{documentId}/recorded-payment.
+                 * @enum {string}
+                 */
+                samePayment: "ISSUE_FROM_PAYMENT" | "PUT_ON_INVOICE";
+            }[];
+            /** @description The client's owed tax invoices the document may be for. "This invoice": issue a RECEIPT with `appliesToDocumentId`. */
+            invoices: {
+                /** Format: uuid */
+                documentId: string;
+                number: number;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                documentDate: string;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                dueDate: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                outstanding: string;
+                currency: components["schemas"]["Currency"];
+            }[];
+            /** @description With `documentId`: the payments "Same payment" put on it that can still be taken off. */
+            onInvoice: {
+                /** Format: uuid */
+                paymentId: string;
+                number: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+                currency: components["schemas"]["Currency"];
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                receivedOn: string;
+            }[];
+        };
+        PutPaymentOnInvoice: {
+            /** Format: uuid */
+            paymentId: string;
+            /** @description The payment's version as read. */
             version: number;
         };
         /** @description MUT-2008 (ADR-657): a document repeated on a schedule; it only proposes. Since 1.477.0-mut2005. */
@@ -116169,6 +116639,11 @@ export interface components {
             defaultCurrency?: components["schemas"]["Currency"];
             /** @default Asia/Jerusalem */
             timezone: string;
+            /**
+             * Format: uuid
+             * @description BAR-131: the organization’s id in the Team service, when the business started in an app other than MTB3A. Its MTB3A record gets this id and the Team service’s name (`displayName` only when it has none). The person must be its owner. When MTB3A has the record already, it is connected to the tenant instead. Not with `profileId`. Since 1.693.0-bar131.
+             */
+            organizationId?: string;
             businessIdentity?: components["schemas"]["BusinessIdentityInput"];
         };
         /** @description The business details the owner entered in the app. Used only when this call creates the profile, through Business details’ validation (a refusal creates nothing); a tenant that already has a profile keeps its details (`businessIdentityApplied` false): read them instead. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970. 422 FEATURE_OFF while it is off. */

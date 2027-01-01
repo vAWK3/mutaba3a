@@ -215,6 +215,8 @@ export function describeLedgerStoreM4Contract(name: string, makeStore: () => Pro
       const last = await credit(20000n, 13);
       expect(last!.receivable).toMatchObject({ creditedMinor: 50000n, paidMinor: 50000n, status: 'SETTLED' });
       expect((await store.receivables.listCredits(a.id, r.id)).map((x) => x.amountMinor)).toEqual([20000n, 30000n]);
+      expect((await store.receivables.creditsOn(a.id, [r.id])).map((x) => x.amountMinor).sort()).toEqual([20000n, 30000n]);
+      expect(await store.receivables.creditsOn(a.id, [])).toEqual([]);
       await expect(credit(1n, 14)).rejects.toBeInstanceOf(InsufficientCapacity);
       expect(await store.receivables.countOutstandingByProject(a.id, p.id)).toBe(0);
       expect(await store.receivables.credit(a.id, '00000000-0000-4000-8000-000000000000', { amountMinor: 1n, netMinor: 1n, vatMinor: 0n, reason: 'x', effectiveDate: '2026-10-08', requestId: null }, at(15))).toBeNull();

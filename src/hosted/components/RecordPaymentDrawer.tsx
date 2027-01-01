@@ -32,15 +32,13 @@ import { ChequeBlock } from './cheques/ChequeBlock';
 import { bundleOfferStart, bundleReceiptStart } from './cheques/bundleReceipt';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
 import { chequeReasonKey, chequesTotal, draftErrors, hasErrors, toBundleRequest, toChequeInput, type ChequeDraft } from './cheques/chequeForm';
-import { withholdingTaxOn } from '../data/withholdingQueries';
-import { useMeOrNull } from '../session/me';
+import { useTakesWithholding } from '../data/withholdingQueries';
+import { ShortfallQuestion, type ShortfallAnswer } from './ShortfallQuestion';
 import { WithholdingField } from './WithholdingField';
 import { withholdingPercent, type WithholdingOption } from './withholding';
-import { isBusinessProfile } from '../data/profileKind';
 import { useRefusalText } from './pausedRefusal';
 import { ClosedMonthNotice } from './ClosedMonthNotice';
 import { closedMonthOf } from '../data/closeRules';
-import { offers } from '../data/jurisdiction';
 
 /**
  * Record payment against an open Owed entry (MUT-133; POST
@@ -208,8 +206,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
   const chequeMode = method === 'CHEQUE' && methods.includes('CHEQUE');
   const bundleMode = chequeMode && drafts.length > 1;
   // Business profiles only: a personal profile's Received keeps its words (ADR-644).
-  const withholdingFlag = withholdingTaxOn(useMeOrNull()?.user.features);
-  const takesWithholding = isBusinessProfile(profile) && !bundleMode && withholdingFlag && offers(profile, 'WITHHOLDING');
+  const takesWithholding = useTakesWithholding(profile) && !bundleMode;
   const chequeSum = chequeMode ? chequesTotal(drafts, currency) : null;
   const hasPhotos = drafts.some((d) => d.photoUrl);
   // The amount is the sum of the cheques while there are any; the drawer widens while their photos are on it.
@@ -224,6 +221,11 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
 
   const parsed = parseIncomeAmount(amount, currency);
   const line = settleLine(parsed, receivable.outstanding, currency);
+  // MUT-2763: less than what is owed, and no percent chosen: the person says where the rest is. The answer holds for the
+  // amount it was given for, so a changed amount asks again.
+  const [shortAnswer, setShortAnswer] = useState<{ amount: string; value: ShortfallAnswer } | null>(null);
+  const short = takesWithholding && withholdingOption === 'NONE' && line?.tone === 'owed' ? line.left : null;
+  const answer = short !== null && shortAnswer?.amount === amount ? shortAnswer.value : null;
   const invalid = amountError(parsed, currency);
   const client = customers.data?.get(receivable.customerId)?.name;
   const matter = receivable.projectId ? projects.data?.get(receivable.projectId)?.name : undefined;
@@ -253,14 +255,16 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
     if (chequeMode && drafts.length === 0) return setChequeBlockError('hosted.cheques.errors.none');
     if (parsed.kind !== 'ok' || line?.tone === 'over' || !paidAt || paidAt > today || !chequesValid) return;
     const percent = takesWithholding ? withholdingPercent(withholdingOption, withholdingTyped) : null;
-    if (percent === 'invalid') return;
+    if (percent === 'invalid' || (short !== null && answer === null)) return;
+    // Withheld at source: the payment is all of what was owed, and the client kept the difference.
+    const withheldShort = answer === 'WITHHELD' ? short : null;
     const body = {
-      amount: parsed.canonical,
+      amount: withheldShort ? receivable.outstanding : parsed.canonical,
       paidAt,
       method,
       ...(chequeMode && drafts.length === 1 ? { cheque: toChequeInput(drafts[0]!) } : {}),
       ...(methodTakesAccount(method) && accountId ? { paymentAccountId: accountId } : {}),
-      ...(percent ? { withholding: { percent } } : {}),
+      ...(withheldShort ? { withholding: { amount: withheldShort } } : percent ? { withholding: { percent } } : {}),
       // MUT-1957: untouched, the control sends nothing and the server's rule decides (issue, or an offer where the client
       // asks first); only a person's No, or a tax invoice's own receipt, is said out loud.
       ...(offersDocument && (documentRequired || !issueNow) ? { issue: issueNow } : {}),
@@ -309,7 +313,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
       // Opt-in usage counts (MUT-155): the currency only, never the amount or client
       if (chequeMode) trackChequesSaved(drafts, 'owed', paidAt);
       void trackPortal('payment_recorded', { currency, entries: 1, surface: 'portal' });
-      const shown = money(parsed.canonical);
+      const shown = money(body.amount);
       const saved = client ? t('hosted.settle.saved', { amount: shown, client: isolate(client) }) : t('hosted.settle.savedNoClient', { amount: shown });
       if (nextStepCardKind(result.next)) {
         onOutcome({
@@ -369,12 +373,13 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
           />
           <p className={`hp-settle-line hp-settle-line-${line?.tone ?? 'none'}`} role="status">
             {line?.tone === 'done' && t(line.key)}
-            {line?.tone === 'owed' && t(line.key, { amount: money(line.left) })}
+            {line?.tone === 'owed' && short === null && t(line.key, { amount: money(line.left) })}
             {line?.tone === 'over' && t(line.key, { amount: money(line.outstanding) })}
           </p>
           {chequeMode && drafts.length > 0 && <p className="hp-cheque-mark">{t('hosted.cheques.fromCheques')}</p>}
           {amountMessage && <p className="form-error">{amountMessage}</p>}
         </div>
+      {short !== null && <ShortfallQuestion short={short} currency={currency} value={answer} onChange={(value) => setShortAnswer({ amount, value })} missing={submitted} />}
 
       <SettleFields
         idPrefix="hosted-settle"
@@ -400,7 +405,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
           {...recordAsPayment.props}
         />
       )}
-      {takesWithholding && (
+      {takesWithholding && answer !== 'WITHHELD' && (
         <WithholdingField
           idPrefix="hosted-settle"
           currency={currency}

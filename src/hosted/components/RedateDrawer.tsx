@@ -7,7 +7,7 @@ import { BrandLoader } from '../../components/brand/BrandLoader';
 import { useLanguage } from '../../lib/i18n/core';
 import { isolate, isolateAmount } from '../../lib/utils';
 import { ApiError, type HostedProfile, type Payment, type Receivable } from '../api/client';
-import { canCreditOwed, canOpenOwed, canOpenPayment, canRedateOwed, canRedatePayment, canReversePayment, cancelledRest, hasCredits, isSettleable } from '../data/incomeAffordances';
+import { canCreditOwed, canOpenOwed, canOpenPayment, canRedateOwed, canRedatePayment, canReversePayment, canSetWithholding, cancelledRest, hasCredits, isSettleable } from '../data/incomeAffordances';
 import { StatusBadge } from '../pages/views/shared';
 import { isZeroDecimal } from '../format/DecimalAmount';
 import { usePayment, usePaymentsForEntry, useReceivable, useReceivableCredits, useRedateOwed, useRedatePayment } from '../data/incomeQueries';
@@ -18,6 +18,8 @@ import { backingLine } from '../data/incomeBacking';
 import { useBusinessTerms } from '../i18n/BusinessTerms';
 import { usePortalNav } from '../session/features';
 import { profileKey } from '../session/me';
+import { useTakesWithholding } from '../data/withholdingQueries';
+import { WithholdingPane } from './WithholdingPane';
 import { CorrectionPane, type CorrectionMode } from './CorrectionPane';
 import { Drawer } from './Drawer';
 import { MoneyKindSection } from './moneyIn/MoneyKindSection';
@@ -171,7 +173,8 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
   const [seen, setSeen] = useState({ version: record.version, date: loadedDate });
   const [refillOnReread, setRefillOnReread] = useState(false);
   const [dateError, setDateError] = useState<string | null>(null);
-  const [correcting, setCorrecting] = useState<CorrectionMode | null>(null);
+  const [correcting, setCorrecting] = useState<CorrectionMode | 'withholding' | null>(null);
+  const takesWithholding = useTakesWithholding(profile);
   // A new version refills the date after a 409's re-read, or when nothing was typed; a background refetch never
   // replaces what the person typed (it then saves at the new version). Adjusted during render, not in an effect.
   if (record.version !== seen.version) {
@@ -232,11 +235,14 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
     }
   };
 
+  const setsWithholding = takesWithholding && pay !== null && canSetWithholding(profile, pay);
+  const withheldLine = pay?.withheld && !isZeroDecimal(pay.withheld) ? `${t('hosted.withholding.withheld')}: ${money(pay.withheld)}` : null;
   const context = receivable
     ? [client ?? '—', matter ?? '—', money(amount)]
     : [t('hosted.redate.number', { number: isolate(pay!.number) }), (moneyIn && pay!.payer ? isolate(pay!.payer) : client) ?? '—', money(amount)];
 
-  if (correcting) {
+  if (correcting === 'withholding' && pay) return <WithholdingPane profile={profile} payment={pay} onBack={() => setCorrecting(null)} onDone={onClose} onReread={onReread} />;
+  if (correcting && correcting !== 'withholding') {
     return <CorrectionPane mode={correcting} profile={profile} record={record} onBack={() => setCorrecting(null)} onDone={onClose} onReread={onReread} />;
   }
 
@@ -301,6 +307,11 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
         ) : (
           <p className="hp-settle-context">{context.join(' · ')}</p>
         )}
+        {withheldLine && (
+          <p className="hp-settle-note" data-testid="payment-withheld">
+            {withheldLine}
+          </p>
+        )}
         {backing && (
           <p className="hp-settle-note" data-testid="backing-line">
             {backing}
@@ -355,8 +366,13 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
         {receivable && <EntryPayments profile={profile} receivable={receivable} onOpenPayment={onOpenPayment} />}
         {receivable && hasCredits(receivable) && <EntryCredits profile={profile} receivable={receivable} />}
         {documentAction}
-        {corrections.length > 0 && (
+        {(corrections.length > 0 || setsWithholding) && (
           <section className="hp-correct-actions" aria-label={t('hosted.correct.actions')}>
+            {setsWithholding && (
+              <Button type="button" variant="secondary" size="sm" onClick={() => setCorrecting('withholding')}>
+                {t('hosted.withholding.label')}
+              </Button>
+            )}
             {corrections.map((mode) => (
               <Button key={mode} type="button" variant="secondary" size="sm" onClick={() => setCorrecting(mode)}>
                 {t(`hosted.correct.${mode}`)}

@@ -402,6 +402,20 @@ export function describeLedgerStoreInboxContract(name: string, makeStore: () => 
       expect(await store.userIdempotency.claim({ userId: w.stranger.user.id, key, operation: 'inbox.create', fingerprint: 'zzz', at: claimAt })).toEqual({ kind: 'new' });
     });
 
+    it('MUT-2829: an organization’s claim left unanswered is taken over once, only when asked, and only by the same request', async () => {
+      const store = await makeStore();
+      const o = await store.organizations.create({ name: 'Firm', slug: `claim-${Math.random().toString(36).slice(2, 12)}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+      const claim = (ms: number, over: { staleBefore?: Date; fingerprint?: string } = {}) => store.idempotency.claim({ organizationId: o.id, key: 'lost-answer', operation: 'issue', fingerprint: 'f1', at: at(ms), ...over });
+      expect(await claim(2)).toEqual({ kind: 'new' });
+      expect(await claim(10)).toEqual({ kind: 'in_progress' });
+      expect(await claim(10, { staleBefore: at(1) })).toEqual({ kind: 'in_progress' });
+      expect(await claim(10, { staleBefore: at(5), fingerprint: 'f2' })).toEqual({ kind: 'mismatch' });
+      const both = await Promise.all([claim(10, { staleBefore: at(5) }), claim(10, { staleBefore: at(5) })]);
+      expect(both.map((c) => c.kind).sort()).toEqual(['in_progress', 'new']);
+      await store.idempotency.complete({ organizationId: o.id, key: 'lost-answer', responseStatus: 201, responseBody: {}, at: at(11) });
+      expect((await claim(90, { staleBefore: at(80) })).kind).toBe('replay');
+    });
+
     it('userIdempotency: a claim left behind is taken over once, only by a caller that says from when, and never one that was answered (MUT-1851)', async () => {
       const store = await makeStore();
       const w = await world(store);

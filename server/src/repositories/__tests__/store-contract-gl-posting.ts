@@ -336,6 +336,14 @@ export function describePostingStoreContract(name: string, makeStore: () => Prom
       expect(await w.posted('receivable_credit', kept.creditId!)).not.toBeNull();
       // Kept for the client: owed back, not income.
       expect(await w.balances()).toEqual({ '1100 ILS': -1180n, '1200 ILS': 2360n, '1300 ILS': -1180n });
+      // MUT-2836: what each payment had paid is still read, with the credit note that took it off; put to use again, both rows are.
+      const historyOf = (filter: Parameters<typeof w.store.payments.allocationHistory>[1]) => w.store.payments.allocationHistory(w.organizationId, filter);
+      const released = await historyOf({ receivableIds: [invoiceReceipt.receivableId!] });
+      expect(released).toMatchObject([{ paymentId: invoiceReceipt.paymentId, amountMinor: 1180n, byCreditNote: true, bouncedOn: null }]);
+      const day = { from: new Date(0), to: new Date('2100-01-01T00:00:00Z') };
+      const reused = await historyOf({ reused: day });
+      expect(new Set(reused.map((a) => a.paymentId))).toEqual(new Set([invoiceReceipt.paymentId, receipt.paymentId]));
+      expect(await historyOf({ reused: { from: new Date('2099-01-01T00:00:00Z'), to: day.to } })).toEqual([]);
     });
 
     it('a tax invoice for a receipt’s money turns part of that income into VAT, on its own date', async () => {
@@ -351,6 +359,58 @@ export function describePostingStoreContract(name: string, makeStore: () => Prom
       expect(note.creditId).toBeNull();
       expect(await w.posted('receipt_invoice', note.id)).toEqual(['2026-12-15', 'Dr 2200 180', 'Cr 4000 180']);
       expect(await w.balances()).toEqual({ '1200 ILS': 1180n, '4000 ILS': -1180n });
+    });
+
+    it('MUT-2829: a receipt put on an invoice and taken off again is income as before, and its own tax invoice still posts the VAT', async () => {
+      const w = await world();
+      const receipt = await w.issue({ docType: 'RECEIPT', amount: 1180n, documentDate: '2026-12-09' });
+      const invoice = await w.issue({});
+      const alone = await w.balances();
+      const on = { documentId: invoice.id, receivableId: invoice.receivableId!, paymentId: receipt.paymentId! };
+      const { version } = (await w.store.payments.getById(w.organizationId, on.paymentId))!;
+      expect((await w.store.issuing.putPaymentOnInvoice(w.organizationId, { ...on, expectedVersion: version }, at())).kind).toBe('done');
+      expect(await w.balances()).toEqual({ '1200 ILS': 1180n, '2200 ILS': -180n, '4000 ILS': -1000n });
+      expect((await w.store.issuing.takePaymentOffInvoice(w.organizationId, on, at())).kind).toBe('done');
+      expect(await w.balances()).toEqual(alone);
+      const own = await w.issue({ appliesToDocumentId: receipt.id, documentDate: '2026-12-10' });
+      expect(await w.posted('receipt_invoice', own.id)).toEqual(['2026-12-10', 'Cr 2200 180', 'Dr 4000 180']);
+    });
+
+    it('MUT-2835: the tax invoice for the rest of a receipt posts its income and VAT once, and nothing stays owed to the client', async () => {
+      const w = await world();
+      const receipt = await w.issue({ docType: 'RECEIPT', amount: 2360n, documentDate: '2026-12-04' });
+      const invoice = await w.issue({});
+      const { version } = (await w.store.payments.getById(w.organizationId, receipt.paymentId!))!;
+      expect((await w.store.issuing.putPaymentOnInvoice(w.organizationId, { documentId: invoice.id, receivableId: invoice.receivableId!, paymentId: receipt.paymentId!, expectedVersion: version }, at())).kind).toBe('done');
+      await w.issue({ appliesToDocumentId: receipt.id, documentDate: '2026-12-10' });
+      expect(await w.balances()).toEqual({ '1200 ILS': 2360n, '2200 ILS': -360n, '4000 ILS': -2000n });
+    });
+
+    it('MUT-2835: a receipt whose money a credit note freed: its tax invoice posts income and VAT, and nothing stays owed to the client', async () => {
+      const w = await world();
+      const receipt = await w.issue({ docType: 'RECEIPT', amount: 1180n, documentDate: '2026-12-04' });
+      const invoice = await w.issue({});
+      const { version } = (await w.store.payments.getById(w.organizationId, receipt.paymentId!))!;
+      expect((await w.store.issuing.putPaymentOnInvoice(w.organizationId, { documentId: invoice.id, receivableId: invoice.receivableId!, paymentId: receipt.paymentId!, expectedVersion: version }, at())).kind).toBe('done');
+      await w.issue({ docType: 'CREDIT_NOTE', originalId: invoice.id, paidPart: { mode: 'KEEP' }, documentDate: '2026-12-09' });
+      await w.issue({ appliesToDocumentId: receipt.id, documentDate: '2026-12-10' });
+      expect(await w.balances()).toMatchObject({ '1200 ILS': 1180n, '2200 ILS': -180n });
+      expect(Object.entries(await w.balances()).filter(([account, minor]) => !account.startsWith('1200') && !account.startsWith('2200') && !/^4/.test(account) && minor !== 0n)).toEqual([]);
+    });
+
+    it('MUT-2836: Undo with a credited tax invoice of its own in a closed month leaves the VAT as it was', async () => {
+      const w = await world();
+      const other = await w.issue({ documentDate: '2026-11-05' });
+      const receipt = await w.issue({ docType: 'RECEIPT', amount: 1180n, documentDate: '2026-11-10' });
+      const own = await w.issue({ appliesToDocumentId: receipt.id, documentDate: '2026-11-12' });
+      await w.issue({ docType: 'CREDIT_NOTE', originalId: own.id, documentDate: '2026-12-03' });
+      await w.store.organizations.closeMonth(w.organizationId, '2026-11', null, at(), { actorId: w.userId, requestId: null });
+      const before = await w.balances();
+      const on = { documentId: other.id, receivableId: other.receivableId!, paymentId: receipt.paymentId! };
+      const { version } = (await w.store.payments.getById(w.organizationId, on.paymentId))!;
+      expect((await w.store.issuing.putPaymentOnInvoice(w.organizationId, { ...on, expectedVersion: version }, at())).kind).toBe('done');
+      expect((await w.store.issuing.takePaymentOffInvoice(w.organizationId, on, at())).kind).toBe('done');
+      expect(await w.balances()).toEqual(before);
     });
 
     it('a foreign document’s own rate wins, for its income and the money it records', async () => {
