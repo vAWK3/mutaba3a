@@ -1402,7 +1402,7 @@ export class Ledger {
     const today = this.today();
     const link = this.linkOn(org, today);
     const next = this.nextLink(org, today);
-    const shown = link ?? next ?? org.links.at(-1), account = this.s.accounts[shown?.accountId ?? ''], to = this.billTo(org, shown, monthOf(today));
+    const shown = link ?? next ?? org.links.at(-1), account = this.s.accounts[shown?.accountId ?? ''];
     const named = (l: PayerLink) => ({ accountId: l.accountId, name: this.s.accounts[l.accountId]!.name });
     const last = this.lastRequest(orgId, org);
     const open = this.openCharges(orgId);
