@@ -1,3 +1,7 @@
+## MUT-2857 (2027-01-02): registered details on the setup page
+- `server/src/__tests__/routes-partner-setup.test.ts`, "lets every owner of a firm Malafat syncs…": a second owner saves once confirmed, and a team Admin is refused. The lock on MTB3A's own screens is in routes-malafat-firm-tax-identity.test.ts.
+- Written and not run (sprint rule).
+
 ## MUT-2855 (2027-01-01): another business past a plan's count
 - `server/src/__tests__/per-business-billing.test.ts`, "past a pilot's or a plan's count": waits and opens when bought, one at a time, its line ends or is unpaid, a grant or Malafat's cover, the count drops, businesses already there never lock, the pilot ends.
 - Written and not run (sprint rule). Not covered: Postgres, a paid Stripe plan, two creates at once, a recorded flow.

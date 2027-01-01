@@ -1,3 +1,8 @@
+## 2027-01-02 - Every owner can change a Malafat firm's registered details on the setup page (MUT-2857, ADR-840)
+- Why: Malafat is about to show them read-only and send people to the shared setup page, which took the change from the main owner only.
+- Changed (server): on the setup page any owner of the business in MTB3A may save them, freshly confirmed. MTB3A's own screens and an app calling the same routes keep the lock. The owner's ID number stays the main owner's. No contract or migration change.
+- Files: server/src/platform/setup/business.ts; test server/src/__tests__/routes-partner-setup.test.ts.
+
 ## 2027-01-01 - Another business can be bought past a plan's, pilot's or trial's count (MUT-2855, ADR-839)
 - Why: with the paid plans' business counts on, only a person on Starter could add and buy one more; everybody else was refused.
 - Changed (server): `billedSeparately` works at or past the count on any plan. The new business is read-only until its own plan is bought; the ones the person has stay open. One waits at a time. A bought business has what was bought for it, with its own meters and packs, also under a bigger plan. The bill page can sell it while its owner has a pilot. Contract 1.700.0-mut2855. Migration 20270101180000 (one nullable column); every existing business stays as it is.

@@ -566,6 +566,23 @@ describe('MTB3A’s own rules on the setup routes (MUT-2506)', () => {
     expect(await get('/money')).toMatchObject({ bankAccount: { accountLast4: '6789' }, paymentTermsDays: 30, pricesIncludeVat: true });
   });
 
+  it('MUT-2857: lets every owner of a firm Malafat syncs change its registered details here, and nobody below owner', async () => {
+    const { h, id, get } = await synced();
+    const second = await h.person();
+    const audit = { organizationId: id, actorType: 'ADMIN' as const, actorId: null, action: 'membership.owner_granted', entityType: 'membership', entityId: second.userId, requestId: 'test' };
+    expect((await h.store.memberships.grantOwner(second.userId, id, h.now(), 3, audit)).kind).toBe('granted');
+    h.teamRows.set(`${id}:admin`, { verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'ADMIN' });
+    const version = async () => (await get('/business')).versions.legal;
+    const save = async (uid: string, legalName: string, method?: string) =>
+      h.call('SETUP', id, '/business/legal', { uid, ...(method ? { method } : {}), verb: 'PATCH', body: { legalName }, headers: { ...key(), 'if-match': await version() } });
+
+    expect(await code(await save(second.uid, 'Atelier Two'))).toEqual([401, 'UNAUTHENTICATED', 'CONFIRM_REQUIRED']);
+    expect((await save(second.uid, 'Atelier Two', 'passkey')).status).toBe(200);
+    expect((await get('/business')).legalName).toBe('Atelier Two');
+    expect((await save('admin', 'Atelier Three', 'passkey')).status).toBe(403);
+    expect((await get('/business')).legalName).toBe('Atelier Two');
+  });
+
   it('keeps that firm’s lock on MTB3A’s own screens', async () => {
     const { h, owner, id } = await synced();
     const signedIn = await h.signIn(h.token(owner.uid));

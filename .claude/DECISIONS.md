@@ -618,6 +618,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-837 | Barmajiyat says who is on the team, MTB3A says what they may do (MUT-1893), 2027-01-01 |  | 2027-01-01 |
 | ADR-838 | the Barmajiyat address is remembered at sign-in, and business apps are managed on the business's page (MUT-1784), 2027-01-01 |  | 2027-01-01 |
 | ADR-839 | a business made to be bought waits for its own plan, whatever its owner is on (MUT-2855), 2027-01-01 |  | 2027-01-01 |
+| ADR-840 | every owner changes a Malafat firm's registered details on the shared setup page (MUT-2857; amends ADR-798), 2027-01-02 |  | 2027-01-02 |
 <!-- index:end -->
 
 ---
@@ -14409,6 +14410,16 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 - **One person's history.** Only expenses they added, in profiles they write to now. Their names for vendors are keyed by the person (`person_vendor_aliases`), never `vendor_names`, which co-owners share.
 - **Already elsewhere, uploaded statements:** linked there by default only for the same vendor and in one other profile; found in two, nothing is chosen.
 - `vendorFilingsBy` stays for the inbox's matching (`unassigned/`).
+
+## ADR-840: every owner changes a Malafat firm's registered details on the shared setup page (MUT-2857; amends ADR-798), 2027-01-02
+
+**Context.** ADR-798 let only a managed firm's creator (or named owner) change what documents print, and sent every other owner to Malafat. Malafat now shows those details read-only and sends people to the setup page (MAL-1803), so a second Partner had nowhere to change them.
+
+**Decision.**
+1. On the setup page every owner of the business in MTB3A changes the legal name, trade name, type and tax numbers, with the page's fresh confirmation. The change names the person's MTB3A account and Barmajiyat uid.
+2. An owner is who `ownsProfile` says, from MTB3A's own membership. An Admin of the business's team who isn't an owner here reads and changes nothing, and somebody removed from the team is no owner.
+3. The owner's own ID number stays the main owner's alone.
+4. Everywhere else ADR-798 stands: MTB3A's own screens, and an app calling the setup routes, keep the lock.
 
 ## ADR-839: a business made to be bought waits for its own plan, whatever its owner is on (MUT-2855), 2027-01-01
 
