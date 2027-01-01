@@ -729,7 +729,7 @@ test('The office records income in a client book and changes the date of a recei
 
   await step('Change the date and save', async () => {
     const drawer = page.getByRole('dialog');
-    await drawer.getByLabel(/^(Date|Received on)$/).fill(`${new Date().toISOString().slice(0, 7)}-02`);
+    await drawer.getByLabel(/^(Date|Received on)$/).fill(new Date(Date.now() - 86_400_000).toISOString().slice(0, 10));
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(writes.paymentPatched).toHaveLength(1);

@@ -261,6 +261,7 @@ test('A non-partner accountant sees no Partner tab, and the partner API answers 
 
   await step('He opens Client books and then ?view=partner', async () => {
     await signInThroughForm(page, email, PASSWORD, 'en');
+    await expect(page).not.toHaveURL(/sign-in/);
     await page.goto('/client-books');
     await expect(page.getByRole('heading', { level: 1, name: 'Client books' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Partner' })).toHaveCount(0);

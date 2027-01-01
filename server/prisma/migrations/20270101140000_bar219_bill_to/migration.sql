@@ -1,3 +1,7 @@
+-- contract-after: api@0.45.0
+-- The column "issuer" is still in use: this only makes it longer (8 to 32), and every revision since 0.45.0 works with the
+-- longer column (release gate, WM-4).
+-- Basel approved this line on 2027-01-01.
 -- BAR-219 (engine port 0.15.0): a document keeps who it was made out to and the jurisdiction row it was made under, and a payment
 -- who its bill is for. All nullable: a server from before writes none, and reading falls back to the account's address.
 -- Rollback: the server first, then the columns.
