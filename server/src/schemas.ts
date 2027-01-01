@@ -9175,7 +9175,7 @@ export const IssueDocumentRequestSchema = z
         description:
           'MUT-643 (ADR-276): a credit note reaching past what is still owed into what the client already paid says what happens to that part (the preview\'s `creditNote.paid`). KEEP leaves it with the client as unallocated money; REFUND records it going back (not before the credit note\'s date). Without it such a credit note is 422 ORIGINAL_PAID with `details.paid`. Only on a credit note. Since 1.137.0-mut643.',
       }),
-    appliesToDocumentId: uuid.optional().openapi({ description: 'A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted). A tax invoice (MUT-2167, ADR-642, while `document_flow` is on; else 422 FIELD_NOT_ALLOWED_FOR_TYPE): the receipt it documents, for the receipt\'s client, currency and amount; it posts nothing (no Owed, no Received: the receipt\'s money is the income), links to the receipt\'s Received, reads paid, and its VAT counts once, on its own date. Not with `fromEntry` or `dueDate`. 404 when the receipt is unknown or another client\'s; 409 RECEIPT_ALREADY_DOCUMENTED; 422 RECEIPT_PAYS_INVOICE (the receipt pays an invoice or an Owed), RECEIPT_REVERSED, CURRENCY_MISMATCH, AMOUNT_MISMATCH. Since 1.464.0-mut2167. MUT-2168: or the transaction invoice whose open amount it bills (its gross less what its documents cover, which must be what its Owed still owes): it posts no Owed of its own, bills the request\'s Owed (`shareReceivableId`) and closes the request, which then refuses a tax invoice/receipt or receipt (409 REQUEST_SETTLED; payments are receipts against the 305). 409 REQUEST_SETTLED when nothing is left; 422 AMOUNT_MISMATCH. Since 1.469.0-mut2168.' }),
+    appliesToDocumentId: uuid.optional().openapi({ description: 'A receipt: the open tax invoice or payment request it pays. With `fromEntry` a payment that paid nothing yet, that payment pays it when it owes that much (MUT-2828); otherwise it is only linked. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted). A tax invoice (MUT-2167, ADR-642, while `document_flow` is on; else 422 FIELD_NOT_ALLOWED_FOR_TYPE): the receipt it documents, for the receipt\'s client, currency and amount; it posts nothing (no Owed, no Received: the receipt\'s money is the income), links to the receipt\'s Received, reads paid, and its VAT counts once, on its own date. Not with `fromEntry` or `dueDate`. 404 when the receipt is unknown or another client\'s; 409 RECEIPT_ALREADY_DOCUMENTED; 422 RECEIPT_PAYS_INVOICE (the receipt pays an invoice or an Owed), RECEIPT_REVERSED, CURRENCY_MISMATCH, AMOUNT_MISMATCH. Since 1.464.0-mut2167. MUT-2168: or the transaction invoice whose open amount it bills (its gross less what its documents cover, which must be what its Owed still owes): it posts no Owed of its own, bills the request\'s Owed (`shareReceivableId`) and closes the request, which then refuses a tax invoice/receipt or receipt (409 REQUEST_SETTLED; payments are receipts against the 305). 409 REQUEST_SETTLED when nothing is left; 422 AMOUNT_MISMATCH. Since 1.469.0-mut2168.' }),
     payment: z
       .object({
         method: PaymentMethodSchema,
@@ -9379,6 +9379,37 @@ export const DeliveryNoteFactsSchema = z
 /** MUT-662 (D18): cancelling a payment request. */
 export const CancelPaymentRequestSchema = z.object({ reason: z.string().trim().max(300).nullable().optional() }).openapi('CancelPaymentRequest');
 
+
+/** MUT-2829 (ADR-828): what to ask before a receipt or a tax invoice receipt is issued. */
+export const RecordedMoneyQuerySchema = z
+  .object({
+    documentId: uuid.optional().openapi({ description: 'The tax invoice the receipt is for. Its client and currency are used; `invoices` is empty.' }),
+    customerId: uuid.optional().openapi({ description: 'Without `documentId`: the client the document is for.' }),
+    currency: CurrencySchema.optional().openapi({ description: 'Without `documentId`: the document\'s currency.' }),
+    amount: AmountSchema.optional().openapi({ description: 'The document\'s total. Equal amounts come first, and an invoice that owes less is left out.' }),
+  });
+export const RecordedMoneySchema = z
+  .object({
+    payments: z.array(
+      z.object({
+        id: uuid,
+        version: z.number().int(),
+        number: z.string(),
+        amount: AmountSchema,
+        unapplied: AmountSchema.openapi({ description: 'What of it is on no invoice yet.' }),
+        currency: CurrencySchema,
+        receivedOn: IsoDateSchema,
+        method: PaymentMethodSchema,
+        receipt: z.object({ documentId: uuid, number: z.number().int() }).nullable().openapi({ description: 'The MTB3A receipt it has.' }),
+        samePayment: z.enum(['ISSUE_FROM_PAYMENT', 'PUT_ON_INVOICE']).openapi({ description: 'What "Same payment" does. ISSUE_FROM_PAYMENT: issue the receipt with `fromEntry` naming it, for its own amount. PUT_ON_INVOICE (only with `documentId`): it has its receipt, so nothing is issued: POST /v1/issued-documents/{documentId}/recorded-payment.' }),
+      }),
+    ),
+    invoices: z.array(z.object({ documentId: uuid, number: z.number().int(), documentDate: IsoDateSchema, dueDate: IsoDateSchema, outstanding: AmountSchema, currency: CurrencySchema })).openapi({ description: 'The client\'s owed tax invoices the document may be for. "This invoice": issue a RECEIPT with `appliesToDocumentId`.' }),
+    onInvoice: z.array(z.object({ paymentId: uuid, number: z.string(), amount: AmountSchema, currency: CurrencySchema, receivedOn: IsoDateSchema })).openapi({ description: 'With `documentId`: the payments "Same payment" put on it that can still be taken off.' }),
+  })
+  .openapi('RecordedMoney', { description: 'Empty lists: nothing to ask.' });
+export const PutPaymentOnInvoiceSchema = z.object({ paymentId: uuid, version: z.number().int().openapi({ description: 'The payment\'s version as read.' }) }).openapi('PutPaymentOnInvoice');
+export const PaymentOnInvoiceParamSchema = z.object({ documentId: uuid, paymentId: uuid });
 
 /** MUT-711 (ADR-273): what the review step needs when the document must carry an allocation number. */
 export const IssueAllocationSchema = z
@@ -9663,6 +9694,9 @@ export const IssuedDocumentSchema = IssuedDocumentBaseSchema.extend({
   chain: z.array(DocumentChainItemSchema).optional().openapi({ description: `MUT-2152 (ADR-637): every document linked to this one (through what each was issued against, quote conversions and the receipts paying a bill), from the first, then in issue order, at most 50, this one marked \`current\`; cancelled and credited ones included with their state. Only while \`document_flow\` is on (on the list, with \`include=flow\`); absent otherwise. ${DOCUMENT_FLOW_SINCE}` }),
   warnings: z.array(IssueWarningSchema).optional().openapi({ description: 'MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.408.0-mut1481.' }),
 }).openapi('IssuedDocument');
+/** MUT-2829: GET /v1/issuing/requests/{key}. */
+export const IssueRequestOutcomeSchema = z.object({ status: z.enum(['ISSUED', 'RUNNING', 'NONE']), document: IssuedDocumentSchema.optional() }).openapi('IssueRequestOutcome');
+
 /** MUT-664: the list item is the document itself (name kept for generated clients). */
 /** MUT-2069: a document that paid a listed one (`billing=true`): a receipt or tax invoice/receipt, by title only, never an amount. */
 export const IssuedDocumentPaidBySchema = z

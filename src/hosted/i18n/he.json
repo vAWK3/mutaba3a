@@ -8585,6 +8585,12 @@
       "malafat": "מ-Malafat",
       "mtb3a": "מ-MTB3A"
     },
+    "recordedMoney": {
+      "one": "האם התשלום הזה עבור החשבונית הזו?",
+      "several": "האם התשלום הזה עבור אחת מהחשבוניות האלה?",
+      "thisInvoice": "החשבונית הזו",
+      "somethingElse": "משהו אחר"
+    },
     "lookalike": {
       "title": "כבר נרשם?",
       "different": "תשלום אחר",

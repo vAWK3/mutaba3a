@@ -763,6 +763,8 @@ export interface FakeApiSeed {
   clientKinds?: Array<'BUSINESS' | 'PERSON'>;
   /** MUT-1952: POST /v1/issued-documents answers this refusal (every issue is refused) and nothing is issued. */
   issueRefusal?: { status: number; code: string; details?: Json };
+  /** MUT-2829: what GET /v1/issuing/recorded-money answers: without a document, and with one named. "Same payment" and its Undo move the named invoice and `onInvoice`. */
+  recordedMoney?: { free: Record<string, Json>; onDocument: Record<string, Json> };
   /**
    * MUT-1964 (ONE_BUSINESS_IDENTITY on; needs `identity` and `invoicing`): /v1/me names `one_business_identity`, the profile carries
    * its address (`addresses`, saved by PATCH /v1/profiles/{id}), and the invoicing setup answers `identity` (name, type, number,
@@ -1497,6 +1499,7 @@ export class FakeApi {
   private readonly invoicingReady: boolean;
   private readonly taxDetailsRequired: boolean;
   private readonly taxDetailsFeature: boolean;
+  private readonly recordedMoney: { free: Record<string, Json>; onDocument: Record<string, Json> };
   private readonly issueRefusal: { status: number; code: string; details?: Json } | null;
   private readonly oneIdentity: boolean;
   private readonly addresses = new Map<string, { line1: string; city: string; postalCode: null; country: string }>();
@@ -1726,6 +1729,8 @@ export class FakeApi {
     this.taxDetailsRequired = seed.taxDetailsRequired === true;
     this.taxDetailsFeature = seed.taxDetailsFeature === true;
     this.issueRefusal = seed.issueRefusal ?? null;
+    const nothing = { payments: [], invoices: [], onInvoice: [] };
+    this.recordedMoney = { free: { ...nothing, ...seed.recordedMoney?.free }, onDocument: { ...nothing, ...seed.recordedMoney?.onDocument } };
     this.oneIdentity = seed.oneBusinessIdentity === true && seed.identity !== undefined;
     for (const [id, a] of Object.entries(seed.addresses ?? {})) this.addresses.set(id, { ...a, postalCode: null, country: 'IL' });
     this.issuerWithoutContact = seed.invoicing === 'ready-no-contact';
@@ -3525,6 +3530,7 @@ export class FakeApi {
     }
     if (resource === 'issued-documents') return this.issuedAnswer(e, state, id, sub, missingOf(), gapsOf(), subId, action);
     if (resource === 'issuing') {
+      if (id === 'recorded-money' && method === 'GET') return json(e.query.get('documentId') ? this.recordedMoney.onDocument : this.recordedMoney.free);
       if (id === 'external-invoices') return this.externalAnswer(e, state, sub, subId);
       if (id === 'setup' && !sub && method === 'GET') return setup();
       if (id === 'setup' && sub === 'intro-seen' && method === 'POST') {
@@ -3813,6 +3819,18 @@ export class FakeApi {
       const ticket = `qa-zip-issued-${this.issuedZips.size + 1}`;
       this.issuedZips.set(ticket, rows as Record<string, Json>[]);
       return json({ ticket, expiresAt: new Date(Date.now() + 120_000).toISOString(), count: rows.length });
+    }
+    if (id && sub === 'recorded-payment') {
+      const d = state.docs.find((x) => x.id === id);
+      const asked = this.recordedMoney.onDocument;
+      const paid = (asked.payments as Array<Record<string, Json>>)[0];
+      if (!d || !paid) return notFound();
+      const on = method === 'POST';
+      const owes = state.owed.get(String(d.receivableId));
+      if (owes) owes.outstanding = on ? 0 : owes.gross;
+      Object.assign(d, { settlement: on ? 'PAID' : 'OPEN', settled: on ? d.gross : '0.00', outstanding: on ? '0.00' : d.gross });
+      asked.onInvoice = on ? [{ paymentId: paid.id!, number: paid.number!, amount: paid.amount!, currency: paid.currency!, receivedOn: paid.receivedOn! }] : [];
+      return json(withFacts(d));
     }
     if (method === 'POST' && id && sub === 'cancel') {
       const d = state.docs.find((x) => x.id === id);

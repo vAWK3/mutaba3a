@@ -149,6 +149,13 @@ describe('next steps: a payment recorded elsewhere without its document (MUT-660
     expect(steps.others[0]).toMatchObject({ amountMinor: 6_000n });
   });
 
+  it('MUT-2828: a payment that paid nothing yet is not asked for again: what is left to record is without it', () => {
+    const steps = (amountMinor: bigint) => nextStepsOf(input(doc({}), { due: [paidElsewhere({ amountMinor, unapplied: true })] }));
+    expect(kinds(steps(10_000n)).main).toBe('ISSUE RECEIPT');
+    expect(steps(10_000n).others.filter((s) => s.action === 'RECORD_PAYMENT')).toEqual([]);
+    expect(steps(4_000n).others.find((s) => s.action === 'RECORD_PAYMENT')).toMatchObject({ amountMinor: 6_000n });
+  });
+
   it('on a transaction invoice: its tax invoice/receipt from the entry, and the rest to collect is what the payment did not cover', () => {
     const steps = nextStepsOf(input(doc({ docType: 'PAYMENT_REQUEST', outstandingMinor: 10_000n }), { due: [paidElsewhere({ kind: 'TAX_INVOICE_RECEIPT' })] }));
     expect(kinds(steps)).toEqual({ main: 'ISSUE TAX_INVOICE_RECEIPT', others: ['RECORD_PAYMENT TAX_INVOICE_RECEIPT'] });

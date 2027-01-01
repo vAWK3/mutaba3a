@@ -585,6 +585,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-801 | A client's owners read, hear of and sign an office's document requests in MTB3A (MUT-2687, epic MUT-1840; amends ADR-774 d1), 2026-12-27 | Accepted (layout A, Basel, 2026-12-27). Server part built. Number re-checked at merge. | 2026-12-27 |
 | ADR-802 | An office's saved document lists, and one ask sent to many clients (MUT-2689, epic MUT-1840; extends ADR-774, ADR-742), 2026-12-27 | Accepted. Server part built; no screen calls it until MUT-2402. Number re-checked at merge. | 2026-12-27 |
 | ADR-803 | An accountant asks a client to sign one PDF through Makhzan (MUT-2688, epic MUT-1840; extends ADR-774, ADR-801), 2026-12-27 | Accepted. Server part built; `docs.signatures` is off for every office until MAKH-9 (the lawyer's answer) and MAKH-57. Number re-checked at merge. | 2026-12-27 |
+| ADR-804 | The outside security test waits for 10 active paying clients in a month (MUT-710, MUT-2468; ends the 2027-01-11 window), 2026-12-27 | Accepted (Basel, 2026-12-27). | 2026-12-27 |
 | ADR-806 | One business setup, edited on Barmajiyat's page through MTB3A (MUT-2505, MUT-2506, epic MUT-2503; extends ADR-518, ADR-557), 2026-12-28 | Accepted. Contract declared; dark behind `BUSINESS_SETUP`. Number re-checked at merge. | 2026-12-28 |
 | ADR-807 | One paid plan, sold per business; closed plans stay readable (MUT-2630), 2026-12-29 | Accepted (Basel, 2026-12-29). | 2026-12-29 |
 | ADR-808 | Only Israeli businesses move to Tel Aviv; everyone else stays in europe-west1 (MUT-2739; amends ADR-433 option A), 2026-12-29 | Accepted (Basel, 2026-12-29). Nothing is built or applied. | 2026-12-29 |
@@ -599,11 +600,16 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-818 | A side-by-side comparison is saved by one store transaction (MUT-2819), 2026-12-31 |  | 2026-12-31 |
 | ADR-819 | the books month is computed from the lists that already exist (MUT-2817, 2026-12-31) |  | 2026-12-31 |
 | ADR-821 | The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31 | Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31). | 2026-12-31 |
-| ADR-822 | Business papers are copied to Makhzan by a job; MTB3A keeps the original (MUT-2496; extends ADR-656 d2), 2026-12-31 | Built, not released; off for every business. | 2026-12-31 |
-| ADR-821 | The invoicing setup's bank details switch is the "paid by transfer" answer (MUT-2809; extends ADR-488), 2026-12-31 | Accepted (Basel approved MUT-2809's drawing and texts, 2026-12-31). | 2026-12-31 |
+| ADR-822 | Business papers are copied to Makhzan by a job; MTB3A keeps the original (MUT-2496; extends ADR-656 d2), 2026-12-31 |  | 2026-12-31 |
 | ADR-823 | What happens to a document after it is issued is a jurisdiction rule: a late allocation number and which copy goes out (MUT-2799, MUT-2800; amends ADR-261), 2026-12-31 | Built, not released. | 2026-12-31 |
+| ADR-824 | a document's numbers speak before the amount and the date (MUT-2764), 2026-12-31 |  | 2026-12-31 |
+| ADR-825 | the vendor behind a bank card name, and whose history picks the profile (MUT-2768), 2027-01-01 |  | 2027-01-01 |
 | ADR-826 | The client's side of a document request on the website (MUT-2690; extends ADR-817), 2026-12-31 |  | 2026-12-31 |
 | ADR-827 | a statement row short of what is owed is paid when the question is answered, not at Confirm (MUT-2763; extends ADR-705), 2027-01-01 | Built, not released. | 2027-01-01 |
+| ADR-828 | Unapplied money beside an owed tax invoice belongs to that invoice until a person says otherwise (MUT-2828, MUT-2829; amends ADR-270), 2027-01-01 | Active. | 2027-01-01 |
+| ADR-829 | What a document counted as output VAT stays in its month; a later change counts on its own day (MUT-2836; amends ADR-642, MUT-2076), 2027-01-01 | Active. Basel chose it on 2027-01-01 from three options; he can have an accountant confirm it before the release. | 2027-01-01 |
+| ADR-830 | The unused rest of a receipt takes a tax invoice with an entry of its own, which that money pays (MUT-2835; amends ADR-642), 2027-01-01 | Active. | 2027-01-01 |
+| ADR-831 | A credit takes off only VAT that was counted, and a tax document with no Owed of its own counts by itself (MUT-2837; amends ADR-829, MUT-1278, MUT-2167), 2027-01-01 | Active. | 2027-01-01 |
 <!-- index:end -->
 
 ---
@@ -14096,6 +14102,19 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** Until MAKH-87 lets an app ask, a PDF that can't be signed is found out at Send.
 
+## ADR-804: The outside security test waits for 10 active paying clients in a month (MUT-710, MUT-2468; ends the 2027-01-11 window), 2026-12-27
+
+**Status:** Accepted (Basel, 2026-12-27). Number re-checked at merge.
+
+**Context.** The window of 2027-01-11 became "end of January" on 2026-12-24, with no firm chosen. Basel, 2026-12-27: "security test can be postponed until we have 10 active paying clients per month". The same decision for every app is D-13 in barmajiyat-platform.
+
+**Decision.**
+1. The test starts at 10 different clients paying in the same month, counted across all Barmajiyat apps.
+2. It starts earlier if more than 10 customers issue through the Tax Authority's system first: security appendix, clause 12.
+3. No release waits for it. MUT-2468's hardening stays on the backlog on its own merits.
+
+**Consequences.** MUT-710 no longer asks for a booked test before the first real customer issues. Commitment letter 7(4) asks for testing before release to customers; the lawyer still has to say whether our own is enough, and a "no" brings the test forward.
+
 ## ADR-806: One business setup, edited on Barmajiyat's page through MTB3A (MUT-2505, MUT-2506, epic MUT-2503; extends ADR-518, ADR-557), 2026-12-28
 
 **Status:** Accepted. Contract declared; dark behind `BUSINESS_SETUP`. Number re-checked at merge.
@@ -14360,3 +14379,69 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 - **If the link is not saved** after the payment, the row offers the link again and Confirm waits, so the row is never written as a second income.
 - **When it asks:** the row's client has an open amount above the row's. None when one equals the row; with several above, only the one short by 5% or 10%. An amount a tax invoice posted is left out: its receipt records the payment (ADR-280).
 - **Neither answer is preselected** anywhere: one counts tax, the other leaves money owed.
+## ADR-828: Unapplied money beside an owed tax invoice belongs to that invoice until a person says otherwise (MUT-2828, MUT-2829; amends ADR-270), 2027-01-01
+
+- **Status**: Active.
+
+**Context**: ADR-270 looked for an owed tax invoice only for a client on "tax invoice first", and only one that covers the whole payment; anything else was offered an invoice-receipt, a second tax document for a sale already invoiced. A linked receipt (money an app recorded) named the invoice without paying it.
+
+**Decision**:
+1. Whatever the client's preference, a payment that paid nothing yet is due a receipt on an owed tax invoice of the same client and currency: the one that owes exactly that, else the oldest that covers it. Payments are placed in date order, each counting what those before it take.
+2. Money no owed invoice covers stays its own sale, as before. Only a person can say it is partly invoiced.
+3. A linked receipt pays the document it names when its payment paid nothing yet, the currency is the same and the document owes that much. Otherwise it is only linked, as before, and never refused for it.
+4. Whether money is the same money is asked, never decided or refused: `GET /v1/issuing/recorded-money` says what to ask, and a caller that does not ask issues as before. An advance stays possible.
+5. "Same payment" issues the receipt from the payment when it has none. For another amount, the form opens from the payment first and nothing is issued until Issue is pressed again. When it has one, its money is put on the invoice (`putPaymentOnInvoice`) and nothing is issued. That can be undone while the allocation stands whole (`onInvoiceMark`). A payment with a tax document of its own is never offered.
+6. Undo leaves the payment as if it was never put there: the released row is marked (`undoneMark`) and the general ledger's "ever settled an Owed" leaves it out, so a receipt on its own is income again and a tax invoice for it still posts its VAT. A repeated Undo answers the same.
+7. A receipt dated in a month before the invoice's is the tax event for what it covers (MUT-2076), so putting it on the invoice, or taking it off, is refused (PERIOD_CLOSED) when either month is closed. Otherwise money in a closed month stays free to settle.
+
+**Replaces**: ADR-270's rule that only a client on "tax invoice first" gets the receipt, and "linked allocates nothing" for a payment that paid nothing yet.
+
+**A lost answer (2027-01-01).** A request to issue, or to put a payment on an invoice, whose answer never came is asked about by its key before the form sends anything else (`GET /v1/issuing/requests/{key}`). The browser keeps the key and time only, and for a put the two ids, per person. A request with no answer is taken over after 5 minutes; the longest living one is about 160 s.
+
+## ADR-831: A credit takes off only VAT that was counted, and a tax document with no Owed of its own counts by itself (MUT-2837; amends ADR-829, MUT-1278, MUT-2167), 2027-01-01
+
+- **Status**: Active.
+
+**Context**: A credit took its whole VAT off once anything of the Owed had been counted. A receipt's own tax invoice, and a tax invoice/receipt with no Owed, were read through whatever Owed their money was put on, even long after they were issued, so that Owed's amount replaced theirs.
+
+**Decision**:
+1. Credits are events of the Owed's walk (ADR-829). What counts is never more than the credits leave, with the VAT they leave: under a tax invoice a credit takes its own VAT off (none when it has none), otherwise only what receipts cover beyond what is left. This replaces the last sentence of ADR-829 point 4.
+2. A tax invoice or tax invoice/receipt with no Owed of its own or shared counts by itself, on its date, less what its money had already put on an Owed when it was issued. That part counts through the Owed, unless the Owed was recorded without VAT: then the document counts that too (MUT-2841). After a terms correction it is the corrected charge that decides, by its VAT and its amount, so the document's figure for the month stays whatever is corrected.
+3. Money put on an Owed after its tax document counted it adds nothing there, however often a credit note frees it. Only what was already on an Owed when that document was issued counts through an Owed again once freed.
+4. A returned tax invoice/receipt's VAT stands until a credit note. What replaces the money adds nothing while it is there, and takes nothing off if it is returned too.
+5. Two tax invoices that both stand for one payment both count (a receipt's own, then one on the charge its money was put on): one of them has to be credited.
+
+**Open, for the accountant**: on which day VAT counts on money received before it was for any Owed. Today it goes to the receipt's date once it is put on one (three skipped tests in `output-vat-later-changes.test.ts`).
+
+**Rejected**: refusing to put such money on an Owed (the money is still the client's to use, only its VAT has been counted).
+
+## ADR-830: The unused rest of a receipt takes a tax invoice with an entry of its own, which that money pays (MUT-2835; amends ADR-642), 2027-01-01
+
+- **Status**: Active.
+
+**Context**: A tax invoice for a receipt (ADR-642) was for the whole receipt and posted nothing. Once part of the receipt's money was on an invoice ("Same payment", ADR-828), nothing asked for a tax invoice for the rest, and its VAT could be missed.
+
+**Decision**:
+1. A receipt used in part is offered a tax invoice for exactly what is free: paid, less what is on an entry or given back.
+2. That invoice posts an Owed, and in the same transaction the free money pays it, so each part of the receipt counts through its own Owed. So does the invoice for all of a receipt whose money was on an entry before and a credit note freed: the ledger holds that money as the client's. A receipt whose money was never on an entry, or only until an Undo, keeps ADR-642's invoice, which posts nothing.
+3. Its VAT counts once, on the invoice's date, as a whole receipt's does. So the receipt's own month may be closed.
+4. A credit note on it works as on any tax invoice. Money it frees is a rest again.
+5. Not covered: a receipt that names an invoice. Its free money is offered no tax invoice.
+
+**Rejected**: an invoice that posts nothing for a part too (the VAT, the ledger and the credit note would each need to know which part of a payment a document stands for); refusing to use a receipt in part (one receipt may cover two invoices).
+
+## ADR-829: What a document counted as output VAT stays in its month; a later change counts on its own day (MUT-2836; amends ADR-642, MUT-2076), 2027-01-01
+
+- **Status**: Active. Basel chose it on 2027-01-01 from three options; he can have an accountant confirm it before the release.
+
+**Context**: Output VAT is worked out on every read (`outputVatRowsOf`) and followed the live allocations only. A returned cheque or a credit note that released the money therefore rewrote the month of the receipt, whether or not it was closed.
+
+**Decision**:
+1. The VAT events of an Owed are walked in date order, each adding the difference it makes: the whole Owed while a tax invoice stands, otherwise what receipts cover.
+2. A returned cheque takes its receipt's VAT off on the day of the return (`cheque.stateOn`, the day the closed-month check uses). With a tax invoice standing, nothing comes off: the VAT is owed on the invoice. The same for a tax invoice/receipt: its VAT stands until a credit note.
+3. A credit note takes VAT off on its own date and nowhere else: the money it released stays counted on the receipt's date. Put on another Owed later, that money counts there from that day, as a receipt's (a tax invoice/receipt's own VAT came off with the note), so the closed-month check of ADR-828 doesn't ask about the receipt's month.
+4. Undo of "Same payment" is a correction: it counts as never done, and its own closed-month check refuses it when VAT would move (ADR-828). A terms correction moves the money to the corrected charge with the day it was first put there. A later return takes off only what the correction's credit left.
+5. The rule never looks at whether a month is closed, so closing or reopening one changes no figure.
+6. The general ledger posts an entry that stands again after its month was closed as today's adjustment.
+
+**Rejected**: applying it only once a month is closed (figures would depend on when someone pressed Close); refusing the return or the credit note until the month is reopened (the bank has already returned the cheque, and ADR-564 checks the event's own date).

@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.691.0-mut2763
+  version: 1.694.0-mut2763
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -24850,7 +24850,7 @@ components:
         appliesToDocumentId:
           type: string
           format: uuid
-          description: "A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted). A tax invoice (MUT-2167, ADR-642, while `document_flow` is on; else 422 FIELD_NOT_ALLOWED_FOR_TYPE): the receipt it documents, for the receipt's client, currency and amount; it posts nothing (no Owed, no Received: the receipt's money is the income), links to the receipt's Received, reads paid, and its VAT counts once, on its own date. Not with `fromEntry` or `dueDate`. 404 when the receipt is unknown or another client's; 409 RECEIPT_ALREADY_DOCUMENTED; 422 RECEIPT_PAYS_INVOICE (the receipt pays an invoice or an Owed), RECEIPT_REVERSED, CURRENCY_MISMATCH, AMOUNT_MISMATCH. Since 1.464.0-mut2167. MUT-2168: or the transaction invoice whose open amount it bills (its gross less what its documents cover, which must be what its Owed still owes): it posts no Owed of its own, bills the request's Owed (`shareReceivableId`) and closes the request, which then refuses a tax invoice/receipt or receipt (409 REQUEST_SETTLED; payments are receipts against the 305). 409 REQUEST_SETTLED when nothing is left; 422 AMOUNT_MISMATCH. Since 1.469.0-mut2168."
+          description: "A receipt: the open tax invoice or payment request it pays. With `fromEntry` a payment that paid nothing yet, that payment pays it when it owes that much (MUT-2828); otherwise it is only linked. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted). A tax invoice (MUT-2167, ADR-642, while `document_flow` is on; else 422 FIELD_NOT_ALLOWED_FOR_TYPE): the receipt it documents, for the receipt's client, currency and amount; it posts nothing (no Owed, no Received: the receipt's money is the income), links to the receipt's Received, reads paid, and its VAT counts once, on its own date. Not with `fromEntry` or `dueDate`. 404 when the receipt is unknown or another client's; 409 RECEIPT_ALREADY_DOCUMENTED; 422 RECEIPT_PAYS_INVOICE (the receipt pays an invoice or an Owed), RECEIPT_REVERSED, CURRENCY_MISMATCH, AMOUNT_MISMATCH. Since 1.464.0-mut2167. MUT-2168: or the transaction invoice whose open amount it bills (its gross less what its documents cover, which must be what its Owed still owes): it posts no Owed of its own, bills the request's Owed (`shareReceivableId`) and closes the request, which then refuses a tax invoice/receipt or receipt (409 REQUEST_SETTLED; payments are receipts against the 305). 409 REQUEST_SETTLED when nothing is left; 422 AMOUNT_MISMATCH. Since 1.469.0-mut2168."
         payment:
           type: object
           properties:
@@ -25928,6 +25928,19 @@ components:
       required:
         - allocationNumber
       additionalProperties: false
+    IssueRequestOutcome:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - ISSUED
+            - RUNNING
+            - NONE
+        document:
+          $ref: "#/components/schemas/IssuedDocument"
+      required:
+        - status
     IssuedDocumentEvents:
       type: object
       properties:
@@ -27564,6 +27577,143 @@ components:
         - kind
         - id
         - notForInvoice
+        - version
+    RecordedMoney:
+      type: object
+      properties:
+        payments:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              version:
+                type: integer
+              number:
+                type: string
+              amount:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              unapplied:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: What of it is on no invoice yet.
+              currency:
+                $ref: "#/components/schemas/Currency"
+              receivedOn:
+                type: string
+                pattern: ^\d{4}-\d{2}-\d{2}$
+                description: Calendar date in the organization timezone, YYYY-MM-DD
+              method:
+                $ref: "#/components/schemas/PaymentMethod"
+              receipt:
+                type: object
+                nullable: true
+                properties:
+                  documentId:
+                    type: string
+                    format: uuid
+                  number:
+                    type: integer
+                required:
+                  - documentId
+                  - number
+                description: The MTB3A receipt it has.
+              samePayment:
+                type: string
+                enum:
+                  - ISSUE_FROM_PAYMENT
+                  - PUT_ON_INVOICE
+                description: 'What "Same payment" does. ISSUE_FROM_PAYMENT: issue the receipt with `fromEntry` naming it, for its own amount. PUT_ON_INVOICE (only with `documentId`): it has its receipt, so nothing is issued: POST /v1/issued-documents/{documentId}/recorded-payment.'
+            required:
+              - id
+              - version
+              - number
+              - amount
+              - unapplied
+              - currency
+              - receivedOn
+              - method
+              - receipt
+              - samePayment
+        invoices:
+          type: array
+          items:
+            type: object
+            properties:
+              documentId:
+                type: string
+                format: uuid
+              number:
+                type: integer
+              documentDate:
+                type: string
+                pattern: ^\d{4}-\d{2}-\d{2}$
+                description: Calendar date in the organization timezone, YYYY-MM-DD
+              dueDate:
+                type: string
+                pattern: ^\d{4}-\d{2}-\d{2}$
+                description: Calendar date in the organization timezone, YYYY-MM-DD
+              outstanding:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              currency:
+                $ref: "#/components/schemas/Currency"
+            required:
+              - documentId
+              - number
+              - documentDate
+              - dueDate
+              - outstanding
+              - currency
+          description: "The client's owed tax invoices the document may be for. \"This invoice\": issue a RECEIPT with `appliesToDocumentId`."
+        onInvoice:
+          type: array
+          items:
+            type: object
+            properties:
+              paymentId:
+                type: string
+                format: uuid
+              number:
+                type: string
+              amount:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              currency:
+                $ref: "#/components/schemas/Currency"
+              receivedOn:
+                type: string
+                pattern: ^\d{4}-\d{2}-\d{2}$
+                description: Calendar date in the organization timezone, YYYY-MM-DD
+            required:
+              - paymentId
+              - number
+              - amount
+              - currency
+              - receivedOn
+          description: 'With `documentId`: the payments "Same payment" put on it that can still be taken off.'
+      required:
+        - payments
+        - invoices
+        - onInvoice
+      description: "Empty lists: nothing to ask."
+    PutPaymentOnInvoice:
+      type: object
+      properties:
+        paymentId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          description: The payment's version as read.
+      required:
+        - paymentId
         - version
     RepeatSchedule:
       type: object
@@ -83989,6 +84139,61 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/requests/{idempotencyKey}:
+    get:
+      tags:
+        - Issuing
+      summary: What became of an issue whose answer was lost (MUT-2829)
+      description: "ISSUED carries the document. RUNNING: the request is still being worked on; ask again. NONE: it issued nothing. Found by the Idempotency-Key it was sent with, even when the server failed after the document was written. Since 1.692.0-mut2829."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+          required: true
+          name: idempotencyKey
+          in: path
+      responses:
+        "200":
+          description: What became of it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueRequestOutcome"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/issued-documents/{documentId}:
     get:
       tags:
@@ -86385,6 +86590,227 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/NotForInvoiceEntry"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/recorded-money:
+    get:
+      tags:
+        - Issuing
+      summary: What to ask before a receipt or a tax invoice receipt is issued (MUT-2829)
+      description: "The client's recorded payments the document may be for, and the owed tax invoices it may pay: same client and currency, at most five of each, equal amounts first. A question for the person, never a refusal: issuing without asking works as before. Since 1.692.0-mut2829."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: The tax invoice the receipt is for. Its client and currency are used; `invoices` is empty.
+          required: false
+          description: The tax invoice the receipt is for. Its client and currency are used; `invoices` is empty.
+          name: documentId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: "Without `documentId`: the client the document is for."
+          required: false
+          description: "Without `documentId`: the client the document is for."
+          name: customerId
+          in: query
+        - schema:
+            allOf:
+              - $ref: "#/components/schemas/Currency"
+              - description: "Without `documentId`: the document's currency."
+          required: false
+          description: "Without `documentId`: the document's currency."
+          name: currency
+          in: query
+        - schema:
+            type: string
+            pattern: ^-?\d+(\.\d+)?$
+            description: The document's total. Equal amounts come first, and an invoice that owes less is left out.
+          required: false
+          description: The document's total. Equal amounts come first, and an invoice that owes less is left out.
+          name: amount
+          in: query
+      responses:
+        "200":
+          description: What to ask
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordedMoney"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/recorded-payment:
+    post:
+      tags:
+        - Issuing
+      summary: Put a payment that has its receipt on the tax invoice it was for (MUT-2829)
+      description: "\"Same payment\", when GET /v1/issuing/recorded-money says PUT_ON_INVOICE: the payment's free money pays the invoice, up to what it owes. Nothing is issued or recorded. 409 VERSION_MISMATCH when the payment changed since it was read; 422 PAYMENT_NOT_USABLE (it has no receipt yet, or a tax document stands on it) and INVOICE_NOT_OWED; 409 PERIOD_CLOSED when its receipt is dated in a month before the invoice's, so the VAT would move between their months, and one of those is closed. Owner or bookkeeper. Since 1.692.0-mut2829."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutPaymentOnInvoice"
+      responses:
+        "200":
+          description: The invoice as it reads now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedDocument"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/recorded-payment/{paymentId}:
+    delete:
+      tags:
+        - Issuing
+      summary: Take a payment "Same payment" put on a tax invoice off it again (MUT-2829)
+      description: "Undo: the invoice owes that money again and the payment is free, with its receipt. Only what POST .../recorded-payment put there and nothing changed since (`onInvoice`); anything else is 404. Sent again it answers the same. 409 PERIOD_CLOSED as above. Owner or bookkeeper. Since 1.692.0-mut2829."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: paymentId
+          in: path
+      responses:
+        "200":
+          description: The invoice as it reads now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedDocument"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:

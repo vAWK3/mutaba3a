@@ -297,6 +297,8 @@ How to read this file:
 | Documents and issuing | Choose delivery method and consents | SendDocumentDrawer | Send sheet | both |  | |
 | Documents and issuing | Link papers to an issued document | LinkedDocuments | Link-to sheet | both |  | |
 | Documents and issuing | Record a payment from an issued document | RecordPaymentDrawer | Issued document > Record payment | both |  | |
+| Documents and issuing | Say which invoice a receipt or an invoice-receipt is for, or that its payment is recorded already, before issuing | IssueDocumentDrawer (RecordedMoneyQuestion) | none | gap: phone | The server's questions (ADR-828); issuing without asking works as before | MUT-2829 |
+| Documents and issuing | Take a payment put on an invoice by "Same payment" off it again | The toast; the invoice's page (PaymentsOnInvoice) | none | gap: phone | | MUT-2829 |
 | Documents and issuing | Enter an allocation number by hand when issuing | ManualAllocationPanel in IssueDocumentDrawer | Manual allocation card | both | Portal components/ManualAllocationPanel.tsx (used in IssueDocumentDrawer.tsx); phone screens/invoicing/manual_allocation_card.dart in issue_document_screen.dart. |  |
 | Documents and issuing | Choose the bank transfer account that prints | PayMethodsDrawer | Transfer card | both |  | |
 | Documents and issuing | Record what a client already paid on a credit note | IssueDocumentDrawer paidPart (not CreditNotePanel) | Paid-part card | both | portal IssueDocumentDrawer.tsx handles paidPart/ORIGINAL_PAID (CreditNotePanel.tsx is the supplier-credit review panel, wrong component name); phone invoicing/paid_part_card.dart via issue_document_screen.dart |  |

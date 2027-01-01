@@ -8853,6 +8853,12 @@
       "malafat": "من Malafat",
       "mtb3a": "من متابعة"
     },
+    "recordedMoney": {
+      "one": "هل هذه الدفعة لهذه الفاتورة؟",
+      "several": "هل هذه الدفعة لإحدى هذه الفواتير؟",
+      "thisInvoice": "هذه الفاتورة",
+      "somethingElse": "لأمر آخر"
+    },
     "lookalike": {
       "title": "هل سُجّلت سابقًا؟",
       "different": "دفعة أخرى",

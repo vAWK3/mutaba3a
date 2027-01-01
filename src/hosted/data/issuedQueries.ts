@@ -1,6 +1,7 @@
 import { BILLING_KEY } from './billingQueries';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api, type IssuedDocumentsQuery, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument, type SendIssuedDocumentRequest, type SentIssuedDocument } from '../api/client';
+import { issueOnce } from './sentIssues';
 import { profileKey } from '../session/me';
 import { printDrawnPages, printsPdfFramesBlank } from './printPages';
 import type { QuoteShare } from './quotes';
@@ -142,7 +143,9 @@ export function useDueSuggestion(profileId: string, customerId: string | null, e
 export function useIssueDocument(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ body, key }: { body: IssueDocumentRequest; key: string }): Promise<IssuedDocument> => api.issueDocument(profileId, body, key),
+    // Offline it fails at once: paused, it would go out after the drawer is closed.
+    networkMode: 'always',
+    mutationFn: ({ body, key }: { body: IssueDocumentRequest; key: string }): Promise<IssuedDocument> => issueOnce(profileId, body, key),
     onSuccess: (doc) => {
       queryClient.setQueryData(issuedKey(profileId, 'doc', doc.id), doc);
       for (const scope of ['issued', 'documents-due', 'receivables', 'receivable', 'payments', 'payment', 'summary', 'directory', 'customer']) void queryClient.invalidateQueries({ queryKey: profileKey(profileId, scope) });

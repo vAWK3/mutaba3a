@@ -540,6 +540,7 @@ export const STORE_ACCESS: StoreAccess = {
     undoWriteOff: { write: 'payments' },
     listWrittenOff: 'read',
     listCredits: 'read',
+    creditsOn: 'read',
     creditsIn: 'read',
     // MUT-65: "Owed", a bare receivable written outside an Agreement.
     createAdjustment: { write: 'payments' },
@@ -556,6 +557,7 @@ export const STORE_ACCESS: StoreAccess = {
     listAllocations: 'read',
     listAllocationsFor: 'read',
     listLiveAllocationsOn: 'read',
+    allocationHistory: 'read',
     allocate: { write: 'payments' },
     reverse: { write: 'payments' },
     // MUT-443: a reversal and its replacement in one write; the same domain as each half.
@@ -928,6 +930,9 @@ export const STORE_ACCESS: StoreAccess = {
     incomeContext: { read: 'issuing' },
     setNotForInvoice: { write: 'issuing' },
     cancelPaymentRequest: { write: 'issuing' },
+    // MUT-2829: a payment that has its receipt, put on the invoice it was for, and taken off again.
+    putPaymentOnInvoice: { write: 'issuing' },
+    takePaymentOffInvoice: { write: 'issuing' },
     paymentRequestFacts: { read: 'issuing' },
     quoteRows: { read: 'issuing' },
     fromQuoteOf: { read: 'issuing' },
@@ -965,6 +970,7 @@ export const STORE_ACCESS: StoreAccess = {
     clearances: { read: 'issuing' },
     // MUT-1953 (ADR-556): the number granted for an issue request, kept before the issue's transaction.
     allocationGrant: { read: 'issuing' },
+    issuedByKey: { read: 'issuing' },
     saveAllocationGrant: { write: 'issuing' },
     orphanedAllocationGrants: 'operator',
     // MUT-1952 (ADR-560): a held issue and its decision. The owner's own door; the accountant's routes run beneath the guard after their grant check.
@@ -2131,6 +2137,7 @@ export const DEVICE_STORE_METHODS: Readonly<Partial<Record<PartnerScope, Readonl
     'issuing.getTaxConnection',
     'issuing.withTaxConnectionLock',
     'issuing.allocationGrant',
+    'issuing.issuedByKey',
     'issuing.saveAllocationGrant',
     'issuing.saveAllocationHold',
     // Who pays and what the plan allows (the documents cap, MUT-735).

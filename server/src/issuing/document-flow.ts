@@ -89,27 +89,27 @@ export function preferredOf(preference: DocumentsPreference, candidates: readonl
 const QUOTE_WITH_STEPS: readonly QuoteStatus[] = ['OPEN', 'PARTLY_CONVERTED', 'EXPIRED'];
 
 /** The payments recorded elsewhere that are due a document applying to this one, as steps. */
-function dueStepsOf(input: NextStepsInput): { steps: FlowStep[]; receivedMinor: bigint } {
+function dueStepsOf(input: NextStepsInput): { steps: FlowStep[]; receivedMinor: bigint; unappliedMinor: bigint } {
   const mine = input.due.filter((i) => i.entry.kind === 'payment' && i.appliesToDocumentId === input.doc.id && i.currency === input.doc.currency);
   const receivedMinor = mine.reduce((sum, i) => sum + i.amountMinor, 0n);
   const steps = mine
     .filter((i) => i.issuable && input.rule!.issues.includes(i.kind))
     .map((i): FlowStep => ({ action: 'ISSUE', docType: i.kind, appliesToDocumentId: input.doc.id, quoteId: null, fromEntry: { received: i.entry.id, shareOf: i.shareOf ?? null }, amountMinor: i.amountMinor, currency: i.currency }));
-  return { steps, receivedMinor };
+  return { steps, receivedMinor, unappliedMinor: mine.reduce((sum, i) => sum + (i.unapplied ? i.amountMinor : 0n), 0n) };
 }
 
 /**
  * What is left for the flow map's rows: a quote's remainder, or the money still to collect on a bill. A transaction
  * invoice's own state counts only the documents issued against it, so a payment recorded elsewhere (still due its
- * document) is taken off here; a tax invoice's Owed already counts it.
+ * document) is taken off here. A tax invoice's Owed already counts it, unless it paid nothing yet (MUT-2828).
  */
-function openMinorOf(doc: FlowDocument, receivedElsewhereMinor: bigint): bigint {
+function openMinorOf(doc: FlowDocument, receivedElsewhereMinor: bigint, unappliedMinor: bigint): bigint {
   // MUT-2167: a receipt's step is its tax invoice, for the receipt's amount, while none documents it.
   if (doc.docType === 'RECEIPT') return doc.withoutTaxDocumentMinor ?? 0n;
   if (doc.docType === 'QUOTE') return doc.quote && QUOTE_WITH_STEPS.includes(doc.quote.status) ? doc.quote.remainingMinor : 0n;
   if (doc.docType !== 'TAX_INVOICE' && doc.docType !== 'PAYMENT_REQUEST') return 0n;
   if (doc.settlement !== 'OPEN' && doc.settlement !== 'PARTLY_PAID') return 0n;
-  const open = (doc.outstandingMinor ?? 0n) - (doc.docType === 'PAYMENT_REQUEST' ? receivedElsewhereMinor : 0n);
+  const open = (doc.outstandingMinor ?? 0n) - (doc.docType === 'PAYMENT_REQUEST' ? receivedElsewhereMinor : unappliedMinor);
   return open > 0n ? open : 0n;
 }
 
@@ -148,7 +148,7 @@ function packStepsOf(input: NextStepsInput, openMinor: bigint, receivedElsewhere
 export function nextStepsOf(input: NextStepsInput): NextSteps {
   if (!input.rule) return NO_NEXT_STEPS;
   const due = dueStepsOf(input);
-  const pack = packStepsOf(input, openMinorOf(input.doc, due.receivedMinor), due.receivedMinor);
+  const pack = packStepsOf(input, openMinorOf(input.doc, due.receivedMinor, due.unappliedMinor), due.receivedMinor);
   // Money already in hand comes first: its document is owed now, whatever else is left to collect.
   const ordered = [...due.steps, ...(pack.main ? [pack.main] : [])];
   return { main: ordered[0] ?? null, others: [...ordered.slice(1), ...pack.others] };
