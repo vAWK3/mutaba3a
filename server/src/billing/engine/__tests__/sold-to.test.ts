@@ -135,8 +135,9 @@ describe('who a bill is made out to (BAR-219)', () => {
 
   it('deleting a business waits for a payment made for it, or in its name, on somebody else’s account', async () => {
     const { h, uid, accountId, make, buy, memory } = await office('2027-03-02');
-    const firm = await make('Firm'), client = await make('Client'), other = await make('Other');
+    const firm = await make('Firm'), client = await make('Client'), other = await make('Other'), under = await make('Under', other);
     await buy(client);
+    await buy(under);
     h.collector.failAfter = new Error('lost');
     const waits = (id: string) => memory.amend((s, payments) => decideSuiteClosure(footprintOf(s, payments, { uid: 'nobody', email: null }, [id]), '2027-03-02').waits);
     expect([firm, client, other].map(waits)).toEqual([false, false, false]);
@@ -144,6 +145,12 @@ describe('who a bill is made out to (BAR-219)', () => {
     expect([firm, client, other].map(waits)).toEqual([false, true, false]);
     memory.amend((_, payments) => { const p = payments.find((x) => x.status === 'pending')!; p.command = { ...p.command!, op: 'setPayer', args: [client, uid, { accountId, group: firm }] }; });
     expect([firm, client, other].map(waits)).toEqual([true, true, false]);
+    h.collector.failAfter = null;
+    memory.amend((_, payments) => { payments.find((x) => x.status === 'pending')!.status = 'declined'; });
+    // A client already under the firm buys: only its link says whose name the bill is in.
+    h.collector.failAfter = new Error('lost');
+    expect((await buy(under, 'makhzan.pro')).status).toBe(503);
+    expect([firm, client, other, under].map(waits)).toEqual([false, false, true, true]);
   });
 
   it('a country change holds from next month, and what was kept for this one goes with it', async () => {

@@ -162,7 +162,7 @@ export function footprintOf(s: State, payments: readonly Payment[], who: { uid: 
     ],
     requests: Object.values(s.requests).filter((r) => r.email === email || uids.has(r.askedBy)).map((r) => ({ id: r.id, lines: r.lines.map((l) => l.line) })),
     invites: Object.values(s.invites).filter((i) => i.email === email || own.has(i.accountId)).map(({ id, accountId, email: to }) => ({ id, accountId, email: to })),
-    unfinished: payments.some((p) => (p.status === 'pending' || p.status === 'held') && (own.has(p.accountId) || personOfCommand(p, uids, email) || [...p.orgIds, groupOf(p.command)?.toLowerCase(), p.documentId === null ? undefined : s.invoices[p.documentId]?.billToOf].some((id) => id !== undefined && deletedOrgIds.includes(id)))),
+    unfinished: payments.some((p) => (p.status === 'pending' || p.status === 'held') && (own.has(p.accountId) || personOfCommand(p, uids, email) || [...p.orgIds, ...p.orgIds.flatMap((id) => s.orgs[id]?.links.map((l) => l.group?.toLowerCase()) ?? []), groupOf(p.command)?.toLowerCase(), p.documentId === null ? undefined : s.invoices[p.documentId]?.billToOf].some((id) => id !== undefined && deletedOrgIds.includes(id)))),
   };
 }
 

@@ -227,16 +227,19 @@ if (!url) {
 
       await store.users.requestClosure({ userId: user.id, at: T0, deleteAfter: closureDeadline(T0), endedSubscriptionIds: [], exceptSessionId: session.id, audit: [] });
       await store.accountPurge.claim(user.id, DUE);
-      // BAR-219: on somebody else's account, a payment for the profile that goes, one that puts another under it, and one of a bill in
-      // its name each hold the purge.
+      // BAR-219: on somebody else's account, a payment for the profile that goes, one that puts another under it, one of a bill in its
+      // name, and one of a client already under it each hold the purge.
+      const under = randomUUID();
+      await db.suiteOrg.create({ data: { orgId: under, day: '2026-10-24', state: { links: [{ accountId: `ba3-${unique}`, from: '2026-10-01', group: personalOrganization.id.toUpperCase() }], lines: [], counted: [] }, accountIds: [`ba3-${unique}`] } });
       for (const [orgIds, command, documentId] of [
-        [[personalOrganization.id], null, null], [[client], { op: 'setPayer', args: [client, 'x', { accountId: 'x', group: personalOrganization.id }] }, null], [[client], null, `void-${unique}`],
+        [[personalOrganization.id], null, null], [[client], { op: 'setPayer', args: [client, 'x', { accountId: 'x', group: personalOrganization.id }] }, null], [[client], null, `void-${unique}`], [[under], null, null],
       ] as const) {
         const { id } = await db.suitePayment.create({ data: { id: `pay-${randomUUID()}`, kind: 'step', accountId: `ba3-${unique}`, orgIds: [...orgIds], ...(command ? { command } : {}), documentId, currency: 'ILS', lines: [], taxMinor: 0, totalMinor: 1, status: 'pending', createdAt: T0 } });
         expect(await guarded.accountPurge.planOf(user.id, DUE)).toMatchObject({ billingWaits: true });
         await db.suitePayment.delete({ where: { id } });
       }
       expect(await guarded.accountPurge.planOf(user.id, DUE)).toMatchObject({ billingWaits: false });
+      await db.suiteOrg.delete({ where: { orgId: under } });
       const outcome = await store.accountPurge.purge(user.id, DUE);
       for (const id of outcome!.deleteProfileIds) await store.accountPurge.finishStoragePurge(id);
 

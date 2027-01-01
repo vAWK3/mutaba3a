@@ -37,6 +37,7 @@ export async function suiteFootprint(db: Db, userId: string, deletedOrgIds: read
     WHERE p."status" IN ('pending', 'held')
       AND (p."accountId" = ANY(${own}::text[]) OR p."command"->'person'->>'uid' = ANY(${uids}::text[]) OR lower(p."command"->'person'->>'email') = ${email}
         OR p."orgIds"::text[] && ${[...deletedOrgIds]}::text[] OR (p."command"->>'op' IN ('setPayer', 'createOrg') AND lower(p."command"->'args'->2->>'group') = ANY(${[...deletedOrgIds]}::text[]))
+        OR EXISTS (SELECT 1 FROM "suite_orgs" o, jsonb_array_elements(coalesce(o."state"->'links', '[]'::jsonb)) l WHERE o."orgId"::text = ANY(p."orgIds"::text[]) AND lower(l->>'group') = ANY(${[...deletedOrgIds]}::text[]))
         OR EXISTS (SELECT 1 FROM "suite_documents" d WHERE d."id" = p."documentId" AND d."billToOf" = ANY(${[...deletedOrgIds]}::text[])))`;
   return {
     uids,
