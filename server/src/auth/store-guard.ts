@@ -1275,7 +1275,6 @@ export const STORE_ACCESS: StoreAccess = {
     enabledOf: 'sessionOnly',
     setEnabled: 'sessionOnly',
     markFirstEmailApproved: 'sessionOnly',
-    pauseRemoved: 'sessionOnly',
     listForUser: 'sessionOnly',
     listOthersForOrganizations: 'sessionOnly',
     getById: 'sessionOnly',

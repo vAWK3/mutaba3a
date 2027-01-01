@@ -362,7 +362,7 @@ describe('MUT-1072 the accountant path', () => {
     expect((await add(h, accountant.token, { email: 'hadi@books.ps', profileId: stranger.organizationId })).status).toBe(404);
   });
 
-  it('the grant ending pauses the address on the next read; a new grant resumes it', async () => {
+  it('the grant ending pauses the address on the next read; after a new grant it waits until they add it again (MUT-2781)', async () => {
     const { h, owner, accountant, grant } = await setUp();
     const sender = await read(await add(h, accountant.token, { email: 'hadi@books.ps', profileId: owner.organizationId }));
     await verify(h, linkTokenFor(h, 'hadi@books.ps'));
@@ -372,7 +372,11 @@ describe('MUT-1072 the accountant path', () => {
     expect(await h.store.receiptEmailSenders.findVerifiedByKey('hadi@books.ps')).toBeNull();
 
     await grantAccountant(h, owner.organizationId, owner.id, accountant);
-    expect((await view(h, accountant.token)).senders.find((s: Loose) => s.id === sender.id)).toMatchObject({ status: 'verified', pausedReason: null });
+    expect((await view(h, accountant.token)).senders.find((s: Loose) => s.id === sender.id)).toMatchObject({ status: 'paused' });
+    const again = await add(h, accountant.token, { email: 'hadi@books.ps', profileId: owner.organizationId });
+    expect(again.status).toBe(200);
+    expect(await read(again)).toMatchObject({ id: sender.id, status: 'verified', pausedReason: null });
+    expect((await view(h, accountant.token)).senders.filter((s: Loose) => s.email === 'hadi@books.ps')).toHaveLength(1);
   });
 
   it('with ACCOUNTANT_ACCESS off, no grant counts', async () => {

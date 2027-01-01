@@ -1,7 +1,7 @@
 ## 2027-01-01 - Invited again: the new role only, and the inviter is told (MUT-2781, ADR-835)
 - Why: a person removed and invited again could come back with old things, and the inviter wasn't told they had been there.
-- Changed (server): `earlierAccess` on the staff, co-owner and accountant invites and the team invite change; removal ends open invitations and deletes the addresses the person sent this business's receipts from; any kept from an earlier removal stay paused after an invitation back; contract 1.696.0-mut2781. No migration.
-- Changed (website): the invite forms say what the person had and send on the second press.
+- Changed (server): `earlierAccess` on the staff, co-owner and accountant invites and the team invite change; removal ends open invitations and deletes the addresses the person sent this business's receipts from; any kept from an earlier removal stay paused however the person gets access again, until they choose the business for it or add the address again (`POST /v1/receipt-email/senders` answers 200 with it); contract 1.696.0-mut2781. No migration.
+- Changed (website): the invite forms say what the person had and send on the second press. Receipts by email shows such an address as Paused, and Add address switches it on.
 - Files: server/src/invited-again.ts, routes/{firm-members,owner-invites,accountants}.ts, identity/team-{client,access,membership}.ts, src/hosted/components/EarlierAccessNotice.tsx; test server/src/__tests__/routes-invited-again.test.ts.
 
 ## 2027-01-01 - A payment can get its matter with its client (MAL-1935)

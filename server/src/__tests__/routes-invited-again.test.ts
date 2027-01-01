@@ -160,6 +160,35 @@ describe('a team member invited again', () => {
   });
 });
 
+describe('nothing else stays open at a removal', () => {
+  it('a member removed loses an open accountant invite and an open co-owner invite', async () => {
+    const { h, owner, firmId } = await firm();
+    const omar = await person(h, { displayName: 'Omar Haddad' });
+    expect((await inviteReader(h, owner, firmId, omar.email)).status).toBe(201);
+    const readerToken = inviteTokenFor(h, omar.email);
+    expect((await inviteOwner(h, owner, firmId, omar.email)).status).toBe(201);
+    const ownerToken = linkToken(h, omar.email, 'owner-invite');
+    await h.store.memberships.grant(omar.userId, firmId, h.now());
+    await removeMember(h, owner, firmId, omar);
+    expect((await acceptInvite(h, omar, readerToken)).status).toBeGreaterThanOrEqual(400);
+    expect((await h.app.request('/v1/owner-invites/accept', json({ token: ownerToken }, { ...omar.auth, ...idem() }))).status).toBeGreaterThanOrEqual(400);
+    expect(await roleOf(h, omar, firmId)).toBeNull();
+    expect(await h.store.accountantGrants.findActive(omar.userId, firmId)).toBeNull();
+  });
+
+  it('a lapsed invite never hides that the person was here, nor do their other records', async () => {
+    const { h, owner, firmId } = await firm();
+    const omar = await formerBookkeeper(h, owner, firmId);
+    for (let i = 0; i < 120; i++) await h.store.audit.append({ organizationId: firmId, actorType: 'USER', actorId: omar.userId, action: 'user.signed_in', entityType: 'user', entityId: omar.userId, metadata: {}, requestId: null });
+    await h.store.memberships.grant(omar.userId, firmId, h.now());
+    await removeMember(h, owner, firmId, omar);
+    expect((await inviteReader(h, owner, firmId, omar.email)).status).toBe(201);
+    const asked = await inviteMember(h, owner, firmId, omar.email, 'SUBMITTER', { earlierAccess: 'ASK' });
+    expect(asked.status).toBe(409);
+    expect(await details(asked)).toMatchObject({ reason: 'EARLIER_ACCESS' });
+  });
+});
+
 describe('a co-owner invited again', () => {
   it('is announced with the OWNER role; with no choice it goes out as NEW_ONLY', async () => {
     const { h, owner, firmId } = await firm();

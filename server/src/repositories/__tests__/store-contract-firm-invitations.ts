@@ -293,6 +293,55 @@ export function describeLedgerStoreFirmInvitationsContract(name: string, makeSto
         expect(await remove(store, org.id, lina.id, rana.id)).toEqual({ kind: 'not_found' });
       });
 
+      it('MUT-2781: every way back in pauses an address still here and clears a default naming it; having access already keeps both', async () => {
+        const store = await makeStore();
+        const { org, rana } = await firm(store);
+        const { user: lina } = await store.users.create(userInput());
+        const audit = { organizationId: org.id, actorType: 'SYSTEM' as const, actorId: null, action: 'membership.granted', entityType: 'user', entityId: lina.id, metadata: { role: 'OWNER' }, requestId: null };
+        const ways: Record<string, () => Promise<unknown>> = {
+          'a staff invitation': async () => {
+            const sent = await invite(store, org.id, rana.id, { email: lina.email, tokenDigest: digest() });
+            if (sent.kind !== 'created') throw new Error(sent.kind);
+            expect((await decide(store, sent.invitation.id, lina.id, 'accept')).kind).toBe('accepted');
+          },
+          'an operator': () => store.memberships.grant(lina.id, org.id, at(8)),
+          'an operator, as owner': () => store.memberships.grantOwner(lina.id, org.id, at(8), 5, audit),
+        };
+        for (const [way, giveAccess] of Object.entries(ways)) {
+          const email = `lina-${unique()}@home.ps`;
+          // Left behind by a removal made before MUT-2781: nothing has read it since, so it still says VERIFIED.
+          const added = await store.receiptEmailSenders.add({ userId: lina.id, organizationId: org.id, email, emailKey: email, tokenDigest: null, tokenExpiresAt: null, at: at(7), max: 50, locale: 'en', verified: true, isAccountEmail: false });
+          if (added.kind !== 'created') throw new Error(added.kind);
+          await store.users.setProfilePreferences(lina.id, { defaultProfileId: org.id }, at(7));
+          await giveAccess();
+          expect(await store.receiptEmailSenders.getById(added.sender.id), way).toMatchObject({ status: 'DISABLED', disabledReason: 'REMOVED' });
+          expect((await store.users.getById(lina.id))?.defaultProfileId, way).toBeNull();
+
+          await store.receiptEmailSenders.setProfile({ id: added.sender.id, organizationId: org.id, at: at(9) });
+          await store.users.setProfilePreferences(lina.id, { defaultProfileId: org.id }, at(9));
+          await store.memberships.grant(lina.id, org.id, at(10));
+          expect(await store.receiptEmailSenders.getById(added.sender.id), way).toMatchObject({ status: 'VERIFIED' });
+          expect((await store.users.getById(lina.id))?.defaultProfileId, way).toBe(org.id);
+          expect(await store.memberships.revoke(lina.id, org.id), way).toBe(true);
+        }
+      });
+
+      it('MUT-2781: leaving by yourself keeps your addresses, paused; removing someone never touches another person’s', async () => {
+        const store = await makeStore();
+        const { org, rana } = await firm(store);
+        const { user: lina } = await store.users.create(userInput());
+        const add = (userId: string, email: string) => store.receiptEmailSenders.add({ userId, organizationId: org.id, email, emailKey: email, tokenDigest: null, tokenExpiresAt: null, at: at(7), max: 50, locale: 'en', verified: true, isAccountEmail: false });
+        await add(rana.id, `rana-${unique()}@home.ps`);
+        await store.memberships.grant(lina.id, org.id, at(6));
+        await add(lina.id, `lina-${unique()}@home.ps`);
+        expect((await remove(store, org.id, lina.id, lina.id)).kind).toBe('removed');
+        expect(await store.receiptEmailSenders.listForUser(lina.id)).toMatchObject([{ status: 'DISABLED', disabledReason: 'REMOVED' }]);
+        await store.memberships.grant(lina.id, org.id, at(8));
+        expect((await remove(store, org.id, lina.id, rana.id)).kind).toBe('removed');
+        expect(await store.receiptEmailSenders.listForUser(lina.id)).toEqual([]);
+        expect(await store.receiptEmailSenders.listForUser(rana.id)).toMatchObject([{ status: 'VERIFIED' }]);
+      });
+
       it('MUT-2781: ends the person’s open invitations and deletes their receipts addresses with the membership', async () => {
         const store = await makeStore();
         const { org, rana } = await firm(store);

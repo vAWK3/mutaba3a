@@ -185,6 +185,18 @@ describe('ReceiptEmailDrawer', () => {
     expect(mocks.add).not.toHaveBeenCalled();
   });
 
+  it('an address paused when access ended reads Paused once they are back, and adding it again switches it on with no link', async () => {
+    mocks.receiptEmail.mockResolvedValue(state({ senders: [sender({ email: 'shop@example.com', status: 'paused', pausedReason: 'no_access' })] }));
+    mocks.add.mockResolvedValue(sender({ email: 'shop@example.com', status: 'verified' }));
+    show();
+    expect(await screen.findByText('Paused')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add address' }));
+    await userEvent.type(screen.getByLabelText('Email'), 'shop@example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Send link' }));
+    await waitFor(() => expect(mocks.add).toHaveBeenCalled());
+    expect(screen.queryByText('Link sent to shop@example.com')).toBeNull();
+  });
+
   it('resends a link for a pending address and says when the limit is hit', async () => {
     mocks.receiptEmail.mockResolvedValue(state({ senders: [sender({ status: 'expired' })] }));
     mocks.resend.mockRejectedValue(new ApiError(429, 'RATE_LIMITED', 'slow down'));

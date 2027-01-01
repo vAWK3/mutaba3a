@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
+import { startAccess } from './prisma-receipt-email-senders.js';
 import { keepOpenChoice } from '../billing/business-cap.js';
 import { MALAFAT_GRANTED_BY } from '../billing/entitlement.js';
 import { addedFromTeamAudit, assignRefusal, connectedAudit, keptOpenAudit, mayOwn, ownerAssignedAudit, provisionedAudit } from '../partner-profiles.js';
@@ -133,6 +134,7 @@ export function prismaPartnerProfiles(db: () => PrismaClient, malafatPays: () =>
           await keepOpen(tx, malafatPays(), input.ownerUserId, person!, organization.id, input.freeBusinessCap, null, input.at);
           const updated = await tx.organization.update({ where: { id: organization.id }, data: { ownerUserId: input.ownerUserId, profileType: 'BUSINESS', firmOwnerUserId: null, version: { increment: 1 } } });
           const key = { userId: input.ownerUserId, organizationId: organization.id };
+          await startAccess(tx, { ...key, at: input.at });
           await tx.membership.upsert({ where: { userId_organizationId: key }, create: { ...key, role: 'OWNER', createdAt: input.at }, update: { role: 'OWNER' } });
           await giveBusinessRole(tx, input.ownerUserId, input.at);
           await tx.auditEvent.createMany({ data: auditRows(ownerAssignedAudit(organization.id, input.ownerUserId), input.at) });

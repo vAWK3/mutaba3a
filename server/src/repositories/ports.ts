@@ -5862,8 +5862,8 @@ export interface AccountantGrantRepository {
    * MUT-2001: and invites the accountant declined on their desk (DECLINED), the same 30-day line.
    */
   listLeft(organizationId: string, since: Date): Promise<AccountantGrantRecord[]>;
-  /** MUT-2781: the accepted grant this address held here and lost (REVOKED or LEFT), the latest; null when none. */
-  lastEnded(organizationId: string, inviteEmail: string): Promise<AccountantGrantRecord | null>;
+  /** MUT-2781: the accepted grant this address, or this person under another address, held here and lost (REVOKED or LEFT), the latest; null when none. */
+  lastEnded(organizationId: string, inviteEmail: string, accountantUserId: string | null): Promise<AccountantGrantRecord | null>;
   findByDigest(tokenDigest: string): Promise<AccountantGrantRecord | null>;
   /** The accountant's ACTIVE grant on the profile, if any. selectProfile's one read after a membership miss. */
   findActive(accountantUserId: string, organizationId: string): Promise<AccountantGrantRecord | null>;
@@ -12027,8 +12027,6 @@ export interface ReceiptEmailSenderRepository {
   setProfile(input: { id: string; organizationId: string; at: Date }): Promise<ReceiptEmailSenderRecord | null | 'taken'>;
   /** Pauses a live sender (access lost); null when there was none. */
   disable(input: { id: string; reason: SenderDisabledReason; at: Date }): Promise<ReceiptEmailSenderRecord | null>;
-  /** MUT-2781: pauses every address this person sent the profile's receipts from as REMOVED, one paused already included. Nothing is deleted. */
-  pauseRemoved(input: { organizationId: string; userId: string; at: Date }): Promise<void>;
   /** Un-pauses a sender paused for access (never REMOVED) that had been verified; `taken` when another account verified the key meanwhile. */
   restore(input: { id: string; at: Date }): Promise<ReceiptEmailSenderRecord | null | 'taken'>;
   /** Deletes the sender (never the account email: the route refuses it). */

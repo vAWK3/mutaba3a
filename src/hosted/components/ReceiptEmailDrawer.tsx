@@ -140,7 +140,9 @@ function Senders({ data, profileId }: { data: ReceiptEmail; profileId: string | 
   const pending = useRef(new Map<string, ReceiptEmailSender>());
   const profiles = visibleProfiles(me, me.profiles);
   // The profiles an address can point at: the ones the person owns (the server refuses the rest).
-  const choices = profiles.some((p) => p.owned) ? profiles.filter((p) => p.owned) : profiles;
+  // The one open now is always offered: someone back in a business they don't own can choose it for their address.
+  const current = useOptionalProfile();
+  const choices = profiles.some((p) => p.owned) ? profiles.filter((p) => p.owned || p.id === current?.id) : profiles;
   const nameOf = (id: string) => profiles.find((p) => p.id === id)?.name ?? '';
 
   const send = (sender: ReceiptEmailSender) => {
@@ -204,7 +206,7 @@ function Senders({ data, profileId }: { data: ReceiptEmail; profileId: string | 
   );
 }
 
-function statusText(t: ReturnType<typeof useLanguage>['t'], sender: ReceiptEmailSender, profileName: string): string {
+function statusText(t: ReturnType<typeof useLanguage>['t'], sender: ReceiptEmailSender, profileName: string, hasAccess: boolean): string {
   switch (sender.status) {
     case 'verified':
       return t('hosted.emailIn.verified');
@@ -213,7 +215,9 @@ function statusText(t: ReturnType<typeof useLanguage>['t'], sender: ReceiptEmail
     case 'expired':
       return t('hosted.emailIn.expired');
     case 'paused':
-      return sender.pausedReason === 'read_only' ? t('hosted.emailIn.pausedReadOnly', { profile: profileName }) : t('hosted.emailIn.pausedNoAccess', { profile: profileName });
+      if (sender.pausedReason === 'read_only') return t('hosted.emailIn.pausedReadOnly', { profile: profileName });
+      // MUT-2781: with access again, it waits for the person to add it again; only without it is "no access" true.
+      return hasAccess ? t('hosted.emailIn.paused') : t('hosted.emailIn.pausedNoAccess', { profile: profileName });
   }
 }
 
@@ -240,7 +244,7 @@ function SenderRow({ sender, profileName, fixedProfile, choices, onRemove, onCha
         <bdi dir="ltr" className="hp-email-in-address">
           {sender.email}
         </bdi>
-        <span className={`hp-email-in-chip hp-email-in-chip-${tone}`}>{statusText(t, sender, profileName)}</span>
+        <span className={`hp-email-in-chip hp-email-in-chip-${tone}`}>{statusText(t, sender, profileName, fixedProfile || profileName !== '')}</span>
         {sender.isAccountEmail && <span className="hp-email-in-sub">{t('hosted.emailIn.accountEmail')}</span>}
         {!sender.mine && sender.addedBy && <span className="hp-email-in-sub">{t('hosted.emailIn.addedBy', { name: sender.addedBy.name })}</span>}
       </div>
@@ -299,7 +303,8 @@ function AddForm({ data, profileId, choices }: { data: ReceiptEmail; profileId: 
     onSuccess: (row, body) => {
       attempt.succeeded();
       void trackPortal('receipt_email_sender_added', { verified: row.status === 'verified' });
-      setSentTo(body.email);
+      // Verified already (the sign-in address, or one that was paused): it files at once, and no link was sent.
+      setSentTo(row.status === 'verified' ? null : body.email);
       setEmail('');
       setProblem(null);
       setOpen(false);
@@ -320,7 +325,7 @@ function AddForm({ data, profileId, choices }: { data: ReceiptEmail; profileId: 
     event.preventDefault();
     const value = email.trim();
     if (!EMAIL_SHAPE.test(value)) return setProblem(t('hosted.emailIn.invalid'));
-    if (data.senders.some((s) => s.email.toLowerCase() === value.toLowerCase() && (profileId === undefined || s.profileId === profileId))) return setProblem(t('hosted.emailIn.alreadyListed'));
+    if (data.senders.some((s) => s.status !== 'paused' && s.email.toLowerCase() === value.toLowerCase() && (profileId === undefined || s.profileId === profileId))) return setProblem(t('hosted.emailIn.alreadyListed'));
     setProblem(null);
     setSentTo(null);
     add.mutate({ email: value, profileId: target });

@@ -371,10 +371,6 @@ export const CALLER_CHECKS: readonly Listed[] = [
     methods: ['receiptEmailSenders.getById', 'receiptEmailSenders.reissue', 'receiptEmailSenders.disable', 'receiptEmailSenders.restore', 'receiptEmailSenders.remove'],
   },
   {
-    reason: 'by person within the profile given: invited-again.ts passes the profile the caller may invite to (MUT-2781)',
-    methods: ['receiptEmailSenders.pauseRemoved'],
-  },
-  {
     reason: 'by send id: routes/accountant-messages.ts reads the send by its accountant first',
     methods: ['accountantMessages.rowsOf'],
   },

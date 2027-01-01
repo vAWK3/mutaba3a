@@ -37,7 +37,7 @@ import { readerKindOf } from '../receipts/document-kind-field.js';
 import { prismaUsage, recordUsageTx, UsageCapReached } from './prisma-usage.js';
 import { insertReferralTx, prismaPartners } from './prisma-partners.js';
 import { addressesAfterRemoval } from '../receipt-email/senders.js';
-import { pauseRemovedSenders, prismaReceiptEmailSenders } from './prisma-receipt-email-senders.js';
+import { pauseRemovedSenders, startAccess, prismaReceiptEmailSenders } from './prisma-receipt-email-senders.js';
 import { prismaAccountantMessageTemplates } from './prisma-accountant-message-templates.js';
 import { prismaAccountantMessages } from './prisma-accountant-messages.js';
 import { prismaAccountantRequests } from './prisma-accountant-requests.js';
@@ -1351,6 +1351,7 @@ export class PrismaLedgerStore implements LedgerStore {
           const team = teamRefusal(organization);
           if (team) return team;
           const key = { userId_organizationId: { userId, organizationId: found.organizationId } };
+          await startAccess(tx, { organizationId: found.organizationId, userId, at });
           const membership = (await tx.membership.findUnique({ where: key })) ?? (await tx.membership.create({ data: { userId, organizationId: found.organizationId, role: found.role, createdAt: at } }));
           const accepted = toFirmInvitation(await tx.firmInvitation.update({ where: { id: found.id }, data: { status: 'ACCEPTED', decidedAt: at, decidedByUserId: userId } }));
           await writeAudit(tx, auditFor(accepted), at);
@@ -1448,9 +1449,9 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     listByOrganization: async (organizationId) =>
       (await this.prisma.accountantGrant.findMany({ where: { organizationId, status: { in: ['PENDING', 'ACTIVE'] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toAccountantGrant),
-    lastEnded: async (organizationId, inviteEmail) =>
+    lastEnded: async (organizationId, inviteEmail, accountantUserId) =>
       mapNullable(
-        await this.prisma.accountantGrant.findFirst({ where: { organizationId, inviteEmail, acceptedAt: { not: null }, status: { in: ['REVOKED', 'LEFT'] } }, orderBy: [{ revokedAt: 'desc' }] }),
+        await this.prisma.accountantGrant.findFirst({ where: { organizationId, OR: [{ inviteEmail }, ...(accountantUserId ? [{ accountantUserId }] : [])], acceptedAt: { not: null }, status: { in: ['REVOKED', 'LEFT'] } }, orderBy: [{ revokedAt: 'desc' }] }),
         toAccountantGrant,
       ),
     listLeft: async (organizationId, since) =>
@@ -1592,6 +1593,8 @@ export class PrismaLedgerStore implements LedgerStore {
         const { count } = await tx.accountantGrant.updateMany({ where: { id: grantId, organizationId, status: { in: ['PENDING', 'ACTIVE'] } }, data: { status: 'REVOKED', revokedAt: at, tokenDigest: null } });
         if (count === 0) return null;
         const grant = toAccountantGrant(await tx.accountantGrant.findUniqueOrThrow({ where: { id: grantId } }));
+        // MUT-2781: an accountant removed keeps no other way in; a cancelled invite (never accepted) ends only itself.
+        if (grant.accountantUserId) await endOpenInvites(tx, organizationId, grant.accountantUserId, at);
         const audit = auditFor(grant);
         if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows([...audit], at) });
         return grant;
@@ -4534,7 +4537,10 @@ export class PrismaLedgerStore implements LedgerStore {
       if (existing) return { membership: toMembership(existing), created: false };
       try {
         // MUT-960: firm.ts `roleForNewMembership`; an unknown organization falls through to the insert's ForeignKeyViolation.
-        const membership = await translate(() => this.prisma.$transaction(async (tx) => tx.membership.create({ data: { userId, organizationId, role: await newMemberRoleIn(tx, organizationId), createdAt: at } })));
+        const membership = await translate(() => this.prisma.$transaction(async (tx) => {
+          await startAccess(tx, { organizationId, userId, at });
+          return tx.membership.create({ data: { userId, organizationId, role: await newMemberRoleIn(tx, organizationId), createdAt: at } });
+        }));
         return { membership: toMembership(membership), created: true };
       } catch (err) {
         // Two concurrent grants: the loser reads the winner's row.
@@ -4574,6 +4580,7 @@ export class PrismaLedgerStore implements LedgerStore {
             const row = await tx.membership.findUniqueOrThrow({ where: { userId_organizationId: { userId, organizationId } } });
             return { kind: 'granted' as const, membership: toMembership(row), created: false };
           }
+          await startAccess(tx, { organizationId, userId, at });
           const membership = await tx.membership.create({ data: { userId, organizationId, role: 'OWNER', createdAt: at } });
           await tx.auditEvent.createMany({ data: auditRows([audit], at) });
           return { kind: 'granted' as const, membership: toMembership(membership), created: true };
@@ -4788,8 +4795,8 @@ export class PrismaLedgerStore implements LedgerStore {
             result.removed++;
             if (seat.userId) {
               await tx.membership.deleteMany({ where: { userId: seat.userId, organizationId } });
-              // MUT-2781: paused, so a seat given back never switches them on.
-              await pauseRemovedSenders(tx, { organizationId, userId: seat.userId, at });
+              // MUT-2781: nothing stays open to them; their addresses are kept, paused.
+              await dropPersonalLeftovers(tx, organizationId, seat.userId, at, 'pause');
               await endStaffPayroll(tx, organizationId, [seat.userId]);
               await revokeOAuthGrantsWhereInTx(tx, { userId: seat.userId, tenantId }, 'member_removed', at, []);
             }
@@ -9999,6 +10006,8 @@ async function claimAccountantGrant(tx: Tx, tokenDigest: string, accountantUserI
   const found = await tx.accountantGrant.findUnique({ where: { tokenDigest }, select: { id: true, organizationId: true } });
   if (!found) return null;
   if (await tx.accountantGrant.findFirst({ where: { organizationId: found.organizationId, accountantUserId, status: 'ACTIVE' }, select: { id: true } })) return null;
+  if (!(await tx.accountantGrant.count({ where: { id: found.id, status: 'PENDING', inviteExpiresAt: { gt: at } } }))) return null;
+  await startAccess(tx, { organizationId: found.organizationId, userId: accountantUserId, at });
   const { count } = await tx.accountantGrant.updateMany({
     where: { id: found.id, status: 'PENDING', tokenDigest, inviteExpiresAt: { gt: at } },
     data: { status: 'ACTIVE', accountantUserId, acceptedAt: at, tokenDigest: null, officeOrganizationId: await accountantOfficeIdOf(tx, accountantUserId) },
@@ -10211,6 +10220,7 @@ async function ownerSeatRefusalTx(tx: Tx, invite: OwnerInviteRecord, userId: str
 
 /** MUT-1098: the writes of an accept (refusals already checked, row lock held): membership, invite, the accountant grant it ends, audits. */
 async function acceptOwnerInviteTx(tx: Tx, invite: OwnerInviteRecord, userId: string, at: Date, requestId: string | null) {
+  await startAccess(tx, { organizationId: invite.organizationId, userId, at });
   const membership = await tx.membership.create({ data: { userId, organizationId: invite.organizationId, role: 'OWNER', createdAt: at } });
   const accepted = toOwnerInvite(await tx.ownerInvite.update({ where: { id: invite.id }, data: { status: 'ACCEPTED', acceptedUserId: userId, endedAt: at } }));
   // AC5: an accountant who becomes an owner stops reading the profile as its accountant.
@@ -10425,6 +10435,7 @@ async function revokeOAuthGrantsAuditedInTx(tx: Prisma.TransactionClient, userId
 
 /** MUT-594: a seat's membership, created or re-roled by D3. */
 async function upsertSeatMembershipInTx(tx: Prisma.TransactionClient, userId: string, organizationId: string, role: MembershipRole, at: Date): Promise<void> {
+  await startAccess(tx, { organizationId, userId, at });
   await tx.membership.upsert({ where: { userId_organizationId: { userId, organizationId } }, create: { userId, organizationId, role, createdAt: at }, update: { role } });
   if (role !== 'BOOKKEEPER') await endStaffPayroll(tx, organizationId, [userId]);
 }
@@ -13788,8 +13799,14 @@ function chequesByOwner(rows: readonly ChequeRecord[], key: 'paymentId' | 'billP
 async function dropPersonalLeftovers(tx: Prisma.TransactionClient, organizationId: string, userId: string, at: Date, addresses: 'delete' | 'pause') {
   if (addresses === 'delete') await tx.receiptEmailSender.deleteMany({ where: { organizationId, userId } });
   else await pauseRemovedSenders(tx, { organizationId, userId, at });
+  return endOpenInvites(tx, organizationId, userId, at);
+}
+
+/** MUT-2781: every invitation to this profile still open to the person ends; the staff ones are returned for their audit rows. */
+async function endOpenInvites(tx: Prisma.TransactionClient, organizationId: string, userId: string, at: Date) {
   const person = await tx.user.findUnique({ where: { id: userId }, select: { email: true } });
   if (!person?.email) return [];
+  await tx.accountantGrant.updateMany({ where: { organizationId, inviteEmail: person.email, status: 'PENDING' }, data: { status: 'REVOKED', revokedAt: at, tokenDigest: null } });
   await tx.ownerInvite.updateMany({ where: { organizationId, inviteEmail: person.email, status: 'PENDING', kind: 'CO_OWNER' }, data: { status: 'CANCELLED', endedAt: at } });
   const pending = await tx.firmInvitation.findMany({ where: { organizationId, email: person.email, status: 'PENDING' }, select: { id: true, organizationId: true, role: true } });
   if (pending.length) await tx.firmInvitation.updateMany({ where: { id: { in: pending.map((i) => i.id) } }, data: { status: 'REVOKED', decidedAt: at } });

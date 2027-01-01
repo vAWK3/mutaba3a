@@ -272,7 +272,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
       summary: 'Receipts by email: the address, your addresses and this month’s count (MUT-1072)',
       description:
         'Your account email is listed as soon as it is verified (made on this read, pointing to `profileId` if you can write there, else your personal profile). ' +
-        'Losing write access to a profile pauses the addresses pointing there (`paused`), and getting it back resumes them, on this read. ' +
+        'Losing write access to a profile pauses the addresses pointing there (`paused`), and getting it back after read-only resumes them, on this read; someone given access again after losing it chooses the profile again (PATCH, or add the address again). ' +
         'Without `profileId`: your addresses, plus the ones your accountant added for your profiles (`mine: false`). With a client’s `profileId` (an active accountant grant): only your addresses for it, and its payer’s month. ' +
         '`month` and `available` are the shown profile’s payer’s. `gmailConfirmations` (since 1.265.0-mut1088): Gmail asking to confirm forwarding from one of your verified addresses shown here. 404 where receipts by email is off for you. Additive since 1.260.0-mut1072.',
       security: PERSON,
@@ -438,7 +438,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
       middleware: [identityIdempotent(store, 'receipt_email.sender_add')] as const,
       request: { body: jsonBody(AddReceiptEmailSenderRequestSchema) },
       responses: {
-        200: { description: 'Already yours, as it is', content: { 'application/json': { schema: ReceiptEmailSenderSchema } } },
+        200: { description: 'Already yours, as it is; one that was paused now files into `profileId` (since 1.696.0-mut2781)', content: { 'application/json': { schema: ReceiptEmailSenderSchema } } },
         201: { description: 'Added, waiting for confirmation', content: { 'application/json': { schema: ReceiptEmailSenderSchema } } },
         401: errorResponse('Not signed in'),
         403: errorResponse('PLAN_REQUIRED, READ_ONLY_PROFILE or PRINCIPAL_NOT_ACCEPTED'),
@@ -461,6 +461,13 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
       if (isOwnAddress(email) || isRefusedInviteDomain(domainOf(email))) throw new ApiError('SENDER_ADDRESS_REFUSED', 'Use an address you read yourself, not a throwaway or forwarding one');
       const emailKey = senderEmailKey(email);
       const verified = emailKey === senderEmailKey(user.email) && user.emailVerifiedAt !== null;
+      // Typed in again, an address of theirs that is paused is the person choosing this profile for it, as the PATCH is.
+      const paused = (await store.receiptEmailSenders.listForUser(user.id)).find((s) => s.emailKey === emailKey && s.status === 'DISABLED' && s.verifiedAt !== null);
+      if (paused) {
+        const back = await store.receiptEmailSenders.setProfile({ id: paused.id, organizationId: organization.id, at: now });
+        if (back === 'taken') throw new ApiError('SENDER_TAKEN', 'This address already sends receipts to another account');
+        if (back) return c.json(await senderView(back, user.id, now), 200);
+      }
       const token = verified ? null : generateSetupToken();
       const result = await store.receiptEmailSenders.add({
         userId: user.id,

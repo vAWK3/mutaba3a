@@ -131,9 +131,8 @@ export function describeLedgerStoreReceiptEmailSendersContract(name: string, mak
       expect(await store.receiptEmailSenders.findVerifiedByKey(k)).toBeNull();
       expect(await store.receiptEmailSenders.restore({ id: added.sender.id, at: plus(2 * HOUR) })).toMatchObject({ status: 'VERIFIED', disabledReason: null });
 
-      // MUT-2781: REMOVED replaces a pause for access and is never restored.
-      await store.receiptEmailSenders.disable({ id: added.sender.id, reason: 'NO_ACCESS', at: plus(2 * HOUR) });
-      await store.receiptEmailSenders.pauseRemoved({ organizationId: added.sender.organizationId, userId: added.sender.userId, at: plus(2 * HOUR) });
+      // MUT-2781: REMOVED is never restored, only chosen again.
+      await store.receiptEmailSenders.disable({ id: added.sender.id, reason: 'REMOVED', at: plus(2 * HOUR) });
       expect(await store.receiptEmailSenders.restore({ id: added.sender.id, at: plus(2 * HOUR) })).toBeNull();
       expect(await store.receiptEmailSenders.setProfile({ id: added.sender.id, organizationId: added.sender.organizationId, at: plus(2 * HOUR) })).toMatchObject({ status: 'VERIFIED', disabledReason: null });
 
