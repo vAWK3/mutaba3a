@@ -1,6 +1,8 @@
 import { isConfident } from './confidence.js';
 import { DATE_LABEL, DUE, hasKeyword, ISSUE_DATE, OTHER_DATE, PRINT_STAMP, VALIDITY } from './keywords.js';
 import { foldForMatch } from './normalize.js';
+import { otherInvoiceRows } from './other-invoice.js';
+import { withoutReference } from './referenced-number.js';
 import { confOf } from './rows.js';
 import type { Row } from './types.js';
 
@@ -140,7 +142,9 @@ export function dateWindow(receivedOn: string | undefined): DateWindow | null {
 function candidateOn(row: Row, window: DateWindow | null): Candidate | null {
   // MUT-504: a card's or a contract's validity date, and an invoice's due date, are never the receipt's.
   if (hasKeyword(row.folded, VALIDITY) || hasKeyword(row.folded, DUE)) return null;
-  const found = dateIn(row.text.replace(DATE_RANGE, ' '), row.folded.replace(DATE_RANGE, ' '));
+  // MUT-2797: a date printed after «about invoice …» is that invoice's.
+  const own = withoutReference(row.folded);
+  const found = dateIn((own === row.folded ? row.text : own).replace(DATE_RANGE, ' '), own.replace(DATE_RANGE, ' '));
   if (!found) return null;
   const labelled = hasKeyword(row.folded, DATE_LABEL);
   const rule = Math.min(RULE_CAP, found.rule + (labelled ? LABELLED_BONUS : 0));
@@ -180,8 +184,10 @@ const surest = (candidates: readonly Candidate[]) => candidates.reduce<Candidate
  * window, or glyph-damaged) is never the answer, but it still counts as one of the dates that must agree.
  */
 export function readDate(rows: readonly Row[], window: DateWindow | null = null): DateReading | null {
+  // MUT-2797: a sentence about another invoice holds none of this one's dates, not even one to disagree with.
+  const elsewhere = otherInvoiceRows(rows);
   const entries = rows.flatMap((row, index) => {
-    const c = candidateOn(row, window);
+    const c = elsewhere.has(index) ? null : candidateOn(row, window);
     return c ? [{ c, other: ancillary(row, c) || isBrowserHeader(rows, index) }] : [];
   });
   // MUT-1792: the header's own dates decide; a period's or a payment's date only counts when the header prints none.
