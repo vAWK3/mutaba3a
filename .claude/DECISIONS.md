@@ -612,7 +612,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-831 | A credit takes off only VAT that was counted, and a tax document with no Owed of its own counts by itself (MUT-2837; amends ADR-829, MUT-1278, MUT-2167), 2027-01-01 | Active. | 2027-01-01 |
 | ADR-832 | A business that started in another app gets its MTB3A record under the organization's id, on its owner's first visit (BAR-131; amends ADR-543 d1, ADR-711 d1 and ADR-755; extends ADR-799), 2027-01-01 | Accepted for the first visit (Basel, 2026-12-27, for Makhzan: a business is added when its owner first opens the app). Point 6 waits for Basel. | 2027-01-01 |
 | ADR-833 | MTB3A is the money engine behind every Barmajiyat app, and an app can be replaced without touching its money code (MUT-2499; builds on ADR-514, ADR-543 and ADR-604; amends ADR-611 d4), 2027-01-01 | Accepted (Basel, 2026-12-24 and 2026-12-31). The source of truth for how the apps relate is https://barmajiyat.atlassian.net/wiki/spaces/PM/pages/48431106. | 2027-01-01 |
-| ADR-834 | A charge with a receipt or an invoice is locked when its agreement is corrected (MUT-2845; amends MUT-444's rule that every billed line is replaced), 2027-01-01 |  | 2027-01-01 |
+| ADR-834 | A charge with a receipt or an invoice is locked when its agreement is corrected (MUT-2845; amends MUT-444's rule that every billed line is replaced), 2027-01-01 | Accepted (Basel, 2027-01-01). | 2027-01-01 |
 <!-- index:end -->
 
 ---
