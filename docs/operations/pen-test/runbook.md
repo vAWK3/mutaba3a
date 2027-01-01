@@ -1,6 +1,6 @@
 # Pen-test runbook (MUT-2245, epic MUT-2232)
 
-One page. Infoguard, Gray-Box test of the web app and API, window opens 2027-01-11, report about two weeks later, High and Critical fixed within 30 business days. Plan: `../pen-test-hardening-plan.md`. Details: `scope-answers.md`, `test-accounts.md`, `pre-test-checklist.md`, `findings-and-retest.md`.
+One page. Infoguard, Gray-Box test of the web app and API, no date: it starts at 10 active paying clients in a month (ADR-804), report about two weeks later, High and Critical fixed within 30 business days. Plan: `../pen-test-hardening-plan.md`. Details: `scope-answers.md`, `test-accounts.md`, `pre-test-checklist.md`, `findings-and-retest.md`.
 
 **People.** Owner and incident lead: Basel. Deputy: not yet named (incident-procedure.md; Basel's signing item, must be named before the kickoff). Infoguard contact: filled in `scope-answers.md` once their kickoff mail names it.
 

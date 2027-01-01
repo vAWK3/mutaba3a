@@ -585,6 +585,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-801 | A client's owners read, hear of and sign an office's document requests in MTB3A (MUT-2687, epic MUT-1840; amends ADR-774 d1), 2026-12-27 | Accepted (layout A, Basel, 2026-12-27). Server part built. Number re-checked at merge. | 2026-12-27 |
 | ADR-802 | An office's saved document lists, and one ask sent to many clients (MUT-2689, epic MUT-1840; extends ADR-774, ADR-742), 2026-12-27 | Accepted. Server part built; no screen calls it until MUT-2402. Number re-checked at merge. | 2026-12-27 |
 | ADR-803 | An accountant asks a client to sign one PDF through Makhzan (MUT-2688, epic MUT-1840; extends ADR-774, ADR-801), 2026-12-27 | Accepted. Server part built; `docs.signatures` is off for every office until MAKH-9 (the lawyer's answer) and MAKH-57. Number re-checked at merge. | 2026-12-27 |
+| ADR-804 | The outside security test waits for 10 active paying clients in a month (MUT-710, MUT-2468; ends the 2027-01-11 window), 2026-12-27 | Accepted (Basel, 2026-12-27). | 2026-12-27 |
 | ADR-806 | One business setup, edited on Barmajiyat's page through MTB3A (MUT-2505, MUT-2506, epic MUT-2503; extends ADR-518, ADR-557), 2026-12-28 | Accepted. Contract declared; dark behind `BUSINESS_SETUP`. Number re-checked at merge. | 2026-12-28 |
 | ADR-807 | One paid plan, sold per business; closed plans stay readable (MUT-2630), 2026-12-29 | Accepted (Basel, 2026-12-29). | 2026-12-29 |
 | ADR-808 | Only Israeli businesses move to Tel Aviv; everyone else stays in europe-west1 (MUT-2739; amends ADR-433 option A), 2026-12-29 | Accepted (Basel, 2026-12-29). Nothing is built or applied. | 2026-12-29 |
@@ -14094,6 +14095,19 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 9. **It is counted as a signature only**: `signature_request_sent`, `_signed` and `_declined` take the place of `doc_request_*`. MUT-2396 sends the same three.
 
 **Consequences.** Until MAKH-87 lets an app ask, a PDF that can't be signed is found out at Send.
+
+## ADR-804: The outside security test waits for 10 active paying clients in a month (MUT-710, MUT-2468; ends the 2027-01-11 window), 2026-12-27
+
+**Status:** Accepted (Basel, 2026-12-27). Number re-checked at merge.
+
+**Context.** The window of 2027-01-11 became "end of January" on 2026-12-24, with no firm chosen. Basel, 2026-12-27: "security test can be postponed until we have 10 active paying clients per month". The same decision for every app is D-13 in barmajiyat-platform.
+
+**Decision.**
+1. The test starts at 10 different clients paying in the same month, counted across all Barmajiyat apps.
+2. It starts earlier if more than 10 customers issue through the Tax Authority's system first: security appendix, clause 12.
+3. No release waits for it. MUT-2468's hardening stays on the backlog on its own merits.
+
+**Consequences.** MUT-710 no longer asks for a booked test before the first real customer issues. Commitment letter 7(4) asks for testing before release to customers; the lawyer still has to say whether our own is enough, and a "no" brings the test forward.
 
 ## ADR-806: One business setup, edited on Barmajiyat's page through MTB3A (MUT-2505, MUT-2506, epic MUT-2503; extends ADR-518, ADR-557), 2026-12-28
 
