@@ -137,18 +137,24 @@ describe('a team member invited again', () => {
     const omar = await person(h, { displayName: 'Omar Haddad' });
     await joinAs(h, owner, firmId, omar, 'BOOKKEEPER');
     await h.store.receiptEmailSenders.add({ userId: omar.userId, organizationId: firmId, email: 'omar@home.ps', emailKey: 'omar@home.ps', tokenDigest: 'd'.repeat(64), tokenExpiresAt: new Date(h.now().getTime() + 1000), at: h.now(), max: 5, verified: true } as never);
-    expect(await h.store.receiptEmailSenders.listForUser(omar.userId)).toHaveLength(1);
+    await h.store.receiptEmailSenders.add({ userId: omar.userId, organizationId: await businessOf(h, omar, 'Omar & Co'), email: 'omar@other.ps', emailKey: 'omar@other.ps', tokenDigest: 'a'.repeat(64), tokenExpiresAt: null, at: h.now(), max: 5, verified: true } as never);
+    expect(await h.store.receiptEmailSenders.listForUser(omar.userId)).toHaveLength(2);
     // The invite routes send a member nothing, so the open invitation is put in the store directly.
     const pending = (h.store as unknown as { firmInvitationMap: Map<string, Loose> }).firmInvitationMap;
     pending.set('open', { id: 'open', organizationId: firmId, email: omar.email, role: 'OWNER', status: 'PENDING', createdAt: h.now(), expiresAt: new Date(h.now().getTime() + 60_000), tokenDigest: 'f'.repeat(64) });
     await removeMember(h, owner, firmId, omar);
     expect(pending.get('open').status).toBe('REVOKED');
-    const paused = { email: 'omar@home.ps', status: 'DISABLED', disabledReason: 'REMOVED' };
-    expect(await h.store.receiptEmailSenders.listForUser(omar.userId)).toMatchObject([paused]);
-    // Invited back: still paused, until he chooses a profile for it himself.
+    // The addresses he sent this business's receipts from are deleted; the one for his own business stays.
+    expect(await h.store.receiptEmailSenders.listForUser(omar.userId)).toMatchObject([{ email: 'omar@other.ps', status: 'VERIFIED' }]);
+  });
+
+  it('removed before addresses were deleted: an address still here stays paused until they choose a profile for it', async () => {
+    const { h, owner, firmId } = await firm();
+    const omar = await formerBookkeeper(h, owner, firmId);
+    await h.store.receiptEmailSenders.add({ userId: omar.userId, organizationId: firmId, email: 'omar@home.ps', emailKey: 'omar@home.ps', tokenDigest: 'd'.repeat(64), tokenExpiresAt: null, at: h.now(), max: 5, verified: true } as never);
     await joinAs(h, owner, firmId, omar, 'BOOKKEEPER');
     const again = async () => reconcileSender(h.store, (await h.store.receiptEmailSenders.listForUser(omar.userId))[0]!, h.now(), { accountantAccess: true });
-    expect(await again()).toMatchObject(paused);
+    expect(await again()).toMatchObject({ email: 'omar@home.ps', status: 'DISABLED', disabledReason: 'REMOVED' });
     await h.store.receiptEmailSenders.setProfile({ id: (await again()).id, organizationId: firmId, at: h.now() });
     expect(await again()).toMatchObject({ status: 'VERIFIED', disabledReason: null });
   });

@@ -496,6 +496,7 @@ import { allocationHistoryOf, freedByCreditNoteAt } from './allocation-history.j
 import { freeMinor, onInvoiceMark, receiptOf, samePaymentOf, undoneMark, vatMonthsMoved, withCreditNotes } from '../issuing/recorded-money.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, linkedPays, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
 import { deliveryNoteRefusal, isLiveNoteInvoice, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
+import { addressesAfterRemoval } from '../receipt-email/senders.js';
 import { billsRequestShare, hasNoOwnOwed, invoicePostsOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, receiptMoneyOf, receiptPaymentIds, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { planRelease, splitCredit } from '../issuing/credit-split.js';
@@ -5407,10 +5408,11 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /**
    * MUT-2781 (ADR-835): what would come back by itself if the person removed were invited again: invitations still open to
-   * their address, and the addresses they sent this profile's receipts from (kept, paused until they choose a profile for them).
+   * their address, and the addresses they sent this profile's receipts from (`addressesAfterRemoval`).
    */
-  private dropPersonalLeftovers(organizationId: string, userId: string, at: Date): FirmInvitationRecord[] {
-    void this.receiptEmailSenders.pauseRemoved({ organizationId, userId, at });
+  private dropPersonalLeftovers(organizationId: string, userId: string, at: Date, addresses: 'delete' | 'pause'): FirmInvitationRecord[] {
+    if (addresses === 'delete') this.receiptEmailSenders.dropMember(organizationId, userId);
+    else void this.receiptEmailSenders.pauseRemoved({ organizationId, userId, at });
     const email = this.people.get(userId)?.email;
     if (!email) return [];
     for (const invite of this.ownerInvitesOn(organizationId)) {
@@ -5436,7 +5438,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const removed = this.members.delete(membershipKey(userId, organizationId));
       // MUT-1549: a member who leaves an office hands its clients back to the owners.
       if (removed) void this.clientRecords.dropMember(organizationId, userId);
-      if (removed) this.dropPersonalLeftovers(organizationId, userId, new Date());
+      if (removed) this.dropPersonalLeftovers(organizationId, userId, new Date(), 'delete');
       return removed;
     },
     grantOwner: async (userId, organizationId, at, maxOwners, audit) => {
@@ -5472,7 +5474,7 @@ export class MemoryLedgerStore implements LedgerStore {
       this.members.delete(membershipKey(input.userId, input.organizationId));
       void this.clientRecords.dropMember(input.organizationId, input.userId);
       await this.audit.append(ownerRemovedAudit(input, decision.reason));
-      for (const invitation of this.dropPersonalLeftovers(input.organizationId, input.userId, input.at)) await this.audit.append(invitationAudit(invitation, 'invitation.revoked', input.actorId, input.requestId));
+      for (const invitation of this.dropPersonalLeftovers(input.organizationId, input.userId, input.at, addressesAfterRemoval(input))) await this.audit.append(invitationAudit(invitation, 'invitation.revoked', input.actorId, input.requestId));
       // MUT-834 (A4): removing the receiver, or the receiver leaving, ends a pending handover to them.
       const handover = this.ownerInvitesOn(input.organizationId).find((i) => i.kind === 'HANDOVER' && i.status === 'PENDING' && i.targetUserId === input.userId);
       if (handover) {
@@ -5525,7 +5527,7 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       void this.clientRecords.dropMember(input.organizationId, input.userId);
       this.events.push({ id: randomUUID(), createdAt: input.at, ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role: existing!.role } });
-      const revoked = this.dropPersonalLeftovers(input.organizationId, input.userId, input.at);
+      const revoked = this.dropPersonalLeftovers(input.organizationId, input.userId, input.at, addressesAfterRemoval({ userId: input.userId, actorId: input.audit.actorId, byTeam: input.byTeam }));
       if (input.audit.actorId) this.pushEvents(revoked.map((i) => invitationAudit(i, 'invitation.revoked', input.audit.actorId!, input.audit.requestId ?? null)), input.at);
       return { kind: 'removed', role: existing!.role };
     },
@@ -5676,6 +5678,7 @@ export class MemoryLedgerStore implements LedgerStore {
         result.removed++;
         if (seat.userId) {
           this.members.delete(membershipKey(seat.userId, organizationId));
+          void this.receiptEmailSenders.pauseRemoved({ organizationId, userId: seat.userId, at });
           this.clientRecords.endStaffPayroll(organizationId, seat.userId);
           const userId = seat.userId;
           this.revokeOAuthGrantsWhere((g) => g.userId === userId && g.tenantId === tenantId, 'member_removed', at);

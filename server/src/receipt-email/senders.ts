@@ -105,6 +105,15 @@ export function senderVerifyUrl(origin: string, token: string): string {
 }
 
 /**
+ * MUT-2781: what ending a membership does to the addresses that person sent the profile's receipts from. Someone else
+ * removing them deletes the addresses. Leaving by themselves, or a removal the team made earlier and MTB3A only copies now,
+ * keeps them paused (REMOVED), and being invited back never switches those on.
+ */
+export function addressesAfterRemoval(input: { userId: string; actorId: string | null; byTeam?: boolean }): 'delete' | 'pause' {
+  return input.byTeam || input.actorId === input.userId ? 'pause' : 'delete';
+}
+
+/**
  * What a person's access to the sender's profile now means for a live sender: keep it as it is, or pause it. Pausing
  * never deletes: the person sees "Paused" and can point it at another profile (PATCH), or get access back, which a
  * later read restores (`restore`), unless they had been removed (REMOVED, MUT-2781).

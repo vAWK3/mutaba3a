@@ -293,7 +293,7 @@ export function describeLedgerStoreFirmInvitationsContract(name: string, makeSto
         expect(await remove(store, org.id, lina.id, rana.id)).toEqual({ kind: 'not_found' });
       });
 
-      it('MUT-2781: ends the person’s open invitations with the membership and pauses their receipts addresses', async () => {
+      it('MUT-2781: ends the person’s open invitations and deletes their receipts addresses with the membership', async () => {
         const store = await makeStore();
         const { org, rana } = await firm(store);
         const { user: lina } = await store.users.create(userInput());
@@ -310,7 +310,14 @@ export function describeLedgerStoreFirmInvitationsContract(name: string, makeSto
 
         expect((await remove(store, org.id, lina.id, rana.id)).kind).toBe('removed');
         expect(await store.firmInvitations.findById(open.invitation.id)).toMatchObject({ status: 'REVOKED' });
-        expect(await store.receiptEmailSenders.listForUser(lina.id)).toMatchObject([{ email: lina.email, status: 'DISABLED', disabledReason: 'REMOVED' }]);
+        expect(await store.receiptEmailSenders.listForUser(lina.id)).toEqual([]);
+
+        // The team removed her earlier and MTB3A only copies it: kept, paused.
+        await store.memberships.grant(lina.id, org.id, at(20));
+        await store.receiptEmailSenders.add({ userId: lina.id, organizationId: org.id, email: lina.email, emailKey: lina.email, tokenDigest: digest(), tokenExpiresAt: at(60), at: at(21), max: 5, locale: 'en', verified: false, isAccountEmail: false });
+        const copied = await store.memberships.removeMember({ organizationId: org.id, userId: lina.id, at: at(22), byTeam: true, audit: { organizationId: org.id, actorType: 'USER', actorId: rana.id, action: 'member.removed', entityType: 'user', entityId: lina.id, metadata: {}, requestId: null } });
+        expect(copied.kind).toBe('removed');
+        expect(await store.receiptEmailSenders.listForUser(lina.id)).toMatchObject([{ status: 'DISABLED', disabledReason: 'REMOVED' }]);
         expect((await audits(store, org.id, 'invitation.revoked')).map((e) => e.actorId)).toEqual([rana.id]);
       });
 

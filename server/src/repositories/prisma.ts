@@ -36,6 +36,7 @@ import { usageEvent } from '../usage/event.js';
 import { readerKindOf } from '../receipts/document-kind-field.js';
 import { prismaUsage, recordUsageTx, UsageCapReached } from './prisma-usage.js';
 import { insertReferralTx, prismaPartners } from './prisma-partners.js';
+import { addressesAfterRemoval } from '../receipt-email/senders.js';
 import { pauseRemovedSenders, prismaReceiptEmailSenders } from './prisma-receipt-email-senders.js';
 import { prismaAccountantMessageTemplates } from './prisma-accountant-message-templates.js';
 import { prismaAccountantMessages } from './prisma-accountant-messages.js';
@@ -4546,7 +4547,7 @@ export class PrismaLedgerStore implements LedgerStore {
       this.prisma.$transaction(async (tx) => {
         const { count } = await tx.membership.deleteMany({ where: { userId, organizationId } });
         if (count > 0) await dropOfficeMember(tx, organizationId, userId);
-        if (count > 0) await dropPersonalLeftovers(tx, organizationId, userId, new Date());
+        if (count > 0) await dropPersonalLeftovers(tx, organizationId, userId, new Date(), 'delete');
         return count > 0;
       }),
     grantOwner: (userId, organizationId, at, maxOwners, audit) =>
@@ -4594,7 +4595,7 @@ export class PrismaLedgerStore implements LedgerStore {
           // MUT-834 (A4): removing the receiver, or the receiver leaving, ends a pending handover to them.
           const handover = await tx.ownerInvite.findFirst({ where: { organizationId: input.organizationId, kind: 'HANDOVER', status: 'PENDING', targetUserId: input.userId } });
           if (handover) await tx.ownerInvite.update({ where: { id: handover.id }, data: { status: 'CANCELLED', endedAt: input.at } });
-          const revoked = await dropPersonalLeftovers(tx, input.organizationId, input.userId, input.at);
+          const revoked = await dropPersonalLeftovers(tx, input.organizationId, input.userId, input.at, addressesAfterRemoval(input));
           await tx.auditEvent.createMany({
             data: auditRows([...revoked.map((i) => invitationAudit(i, 'invitation.revoked', input.actorId, input.requestId)), ownerRemovedAudit(input, decision.reason), ...(handover ? [ownerInviteAudit(toOwnerInvite(handover), 'owner_invite.cancelled', input.actorId, input.requestId, { reason: 'receiver_removed' })] : [])], input.at),
           });
@@ -4654,7 +4655,7 @@ export class PrismaLedgerStore implements LedgerStore {
           }
           // MUT-1549: a member who leaves an office hands its clients back to the owners.
           await dropOfficeMember(tx, input.organizationId, input.userId);
-          const revoked = await dropPersonalLeftovers(tx, input.organizationId, input.userId, input.at);
+          const revoked = await dropPersonalLeftovers(tx, input.organizationId, input.userId, input.at, addressesAfterRemoval({ userId: input.userId, actorId: input.audit.actorId, byTeam: input.byTeam }));
           const actorId = input.audit.actorId;
           const ended = actorId ? revoked.map((i) => invitationAudit(i, 'invitation.revoked', actorId, input.audit.requestId ?? null)) : [];
           await tx.auditEvent.createMany({ data: auditRows([{ ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role: current! } }, ...ended], input.at) });
@@ -4787,6 +4788,8 @@ export class PrismaLedgerStore implements LedgerStore {
             result.removed++;
             if (seat.userId) {
               await tx.membership.deleteMany({ where: { userId: seat.userId, organizationId } });
+              // MUT-2781: paused, so a seat given back never switches them on.
+              await pauseRemovedSenders(tx, { organizationId, userId: seat.userId, at });
               await endStaffPayroll(tx, organizationId, [seat.userId]);
               await revokeOAuthGrantsWhereInTx(tx, { userId: seat.userId, tenantId }, 'member_removed', at, []);
             }
@@ -13780,10 +13783,11 @@ function chequesByOwner(rows: readonly ChequeRecord[], key: 'paymentId' | 'billP
 
 /**
  * MUT-2781 (ADR-835): what would come back by itself if the person removed were invited again: invitations still open to
- * their address, and the addresses they sent this profile's receipts from (kept, paused until they choose a profile for them).
+ * their address, and the addresses they sent this profile's receipts from (`addressesAfterRemoval`).
  */
-async function dropPersonalLeftovers(tx: Prisma.TransactionClient, organizationId: string, userId: string, at: Date) {
-  await pauseRemovedSenders(tx, { organizationId, userId, at });
+async function dropPersonalLeftovers(tx: Prisma.TransactionClient, organizationId: string, userId: string, at: Date, addresses: 'delete' | 'pause') {
+  if (addresses === 'delete') await tx.receiptEmailSender.deleteMany({ where: { organizationId, userId } });
+  else await pauseRemovedSenders(tx, { organizationId, userId, at });
   const person = await tx.user.findUnique({ where: { id: userId }, select: { email: true } });
   if (!person?.email) return [];
   await tx.ownerInvite.updateMany({ where: { organizationId, inviteEmail: person.email, status: 'PENDING', kind: 'CO_OWNER' }, data: { status: 'CANCELLED', endedAt: at } });
