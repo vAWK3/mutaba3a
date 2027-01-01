@@ -185,6 +185,7 @@ Back, also when Barmajiyat is down for long: set `barmajiyat_required = false` (
 `payments_open` (Terraform, `PAYMENTS_OPEN`) is off: nobody can subscribe or pay, whatever `plan_checkout` and `billing_engine_enabled` say. Opening, in order, on one day:
 
 - [ ] The payment QA flows pass on the commit that serves.
+- [ ] The Stripe test-mode check of MUT-2826 (small bills, below) is done and matches.
 - [ ] The price rows' dates are moved to the day after (the MUT-2740 items), the Stripe catalog run is done and shows nothing to do, and the billing service 0.15.0 is live. It is live before `payments_open` goes on, and the price rows' dates are checked again that same day.
 - [ ] `suite_payments` has no `pending` and no `held` row. A payment left `pending` when payments closed is finished by the first run after opening.
 - [ ] Who has a trial, pilot or grant that ends soon: `psql "$URL" -X -f server/scripts/period-ends.sql` (read-only, counts only). Also run it once in mid-January 2027 if payments are still closed.
@@ -1651,5 +1652,13 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
   - The Seat pack is not shown or sold here any more. Before the deploy, check that no business has a `mtb3a.pack_seat` line: it could no longer be taken off on this page.
 - [ ] **BAR-338 (billing engine port 0.14.0): the engine takes the operator's discount on a business.** ⚠️ MIGRATION, additive: `20270101013000_bar338_charge_discount` (two empty columns on `suite_charges`). No flag: nothing changes until a discount is given, and that works with payments closed too. Before anyone runs the platform's discount script (barmajiyat-platform `services/billing`): this server is live and the old revision has no traffic.
   - An older server ignores discounts and charges in full. Before going back to one, take back the discounts there are or accept that; the columns are dropped last, if at all.
-  - Until the bills under Stripe's minimum are handled (MUT-2826), give 100% or a percent that leaves every bill well above it (0.50 USD).
+  - Until the Stripe check of MUT-2826 below is done, give 100% or a percent that leaves every bill well above Stripe's minimum (0.50 USD).
   - A discount given on the 4th or later doesn't change that month's bill.
+- [ ] **MUT-2826: a bill under Stripe's minimum is added to the next one, and no longer stops it.** No migration, no flag. ⚠️ Stripe's documentation leaves parts of this open, so before payments open try it once in Stripe's TEST mode, through the engine's collector, with a restricted test key that has the live key's permissions (it now also reads a customer's balance transactions; a key that may not leaves every such payment pending). One test customer, bills in USD:
+  1. 0.10: paid, no charge, 0.10 owed on the balance. (Not 0.39: the minimum is the payout currency's, so that one may be charged.)
+  2. 12.00 with a card that is refused: voided, 0.10 still owed.
+  3. 12.00 with a good card: charged 12.10, balance 0.
+  4. 12.00 again: charged 12.00.
+  5. Add 5.00 to the balance by hand, then 12.00: held, nothing charged.
+
+  Write down the account's payout currency, the status each finalize returns, and the type, sign, invoice and ending balance of every balance transaction. The engine needs the invoice on `applied_to_invoice` and `unapplied_from_invoice`. Any type besides `invoice_too_small`, `applied_to_invoice` and `unapplied_from_invoice` must be added to `CARRIED` in `stripe-collector.ts` first, or step 3 is held.

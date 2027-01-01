@@ -60,6 +60,121 @@ describe('taking money through Stripe', () => {
     expect(s.asked('/pay')).toHaveLength(0);
   });
 
+  describe('MUT-2826: a bill under Stripe’s minimum', () => {
+    const bill = (id: string, amountMinor: number): Bill => ({ ...BILL, id, currency: 'USD', taxMinor: 0, totalMinor: amountMinor, lines: [{ orgId: 'o1', line: 'mtb3a.solo', month: '2027-01', amountMinor, taxMinor: 0 }] });
+
+    it.each(['with balance', 'without balance', 'zero when small'] as const)('is paid without a charge, and the next bill takes both (a draft’s due is %s)', async (draftDue) => {
+      const s = stripe({ draftDue });
+      expect(await s.collector.collect(bill('pay_1', 39))).toEqual({ paid: true, stripeInvoiceId: 'in_1' });
+      expect([s.charged, s.balance()]).toEqual([[], 39]);
+      expect(await s.collector.collect(bill('pay_2', 1200))).toEqual({ paid: true, stripeInvoiceId: 'in_2' });
+      expect([s.charged, s.balance()]).toEqual([[1239], 0]);
+      expect(await s.collector.collect(bill('pay_3', 1200))).toEqual({ paid: true, stripeInvoiceId: 'in_3' });
+      expect(s.charged).toEqual([1239, 1200]);
+    });
+    it('after another small one: charged once they reach the minimum together', async () => {
+      const s = stripe();
+      for (const [id, amount] of [['pay_1', 20], ['pay_2', 20], ['pay_3', 20]] as const) expect(await s.collector.collect(bill(id, amount))).toMatchObject({ paid: true });
+      expect([s.charged, s.balance()]).toEqual([[60], 0]);
+    });
+    it('asked again after the answer was lost is still one bill, carried once', async () => {
+      let lose = true;
+      const s = stripe({ on: (r) => (lose && r.path.endsWith('/finalize') ? 'lost' : undefined) });
+      await expect(s.collector.collect(bill('pay_1', 39))).rejects.toMatchObject({ transient: true });
+      lose = false;
+      expect(await s.collector.collect(bill('pay_1', 39))).toEqual({ paid: true, stripeInvoiceId: 'in_1' });
+      expect([s.charged, s.balance()]).toEqual([[], 39]);
+    });
+    it('and then a refused card: what was carried waits for the next try', async () => {
+      let refuse = true;
+      const s = stripe({ on: (r) => (refuse && r.path.endsWith('/pay') ? declined : undefined) });
+      await s.collector.collect(bill('pay_1', 39));
+      expect(await s.collector.collect(bill('pay_2', 1200))).toEqual({ paid: false });
+      refuse = false;
+      expect(await s.collector.collect(bill('pay_3', 1200))).toMatchObject({ paid: true });
+      expect([s.charged, s.balance()]).toEqual([[1239], 0]);
+    });
+    it.each([['somebody added', 39, 'adjustment'], ['a credit', -39, 'credit_note']])('a balance that isn’t ours (%s) still holds the bill', async (_, amount, type) => {
+      const s = stripe({ balance: { amount, type } });
+      await expect(s.collector.collect(bill('pay_1', 1200))).rejects.toBeInstanceOf(BillHeld);
+      expect([s.asked('/finalize'), s.charged]).toEqual([[], []]);
+    });
+    it('a balance somebody changed between the draft and the card is never charged, by this bill or the next', async () => {
+      let once = true;
+      const s: ReturnType<typeof stripe> = stripe({ on: (r) => { if (once && r.path.endsWith('/finalize')) { once = false; s.move('adjustment', 5000); } return undefined; } });
+      await expect(s.collector.collect(bill('pay_1', 1200))).rejects.toBeInstanceOf(BillHeld);
+      expect(s.invoices.get('in_1')!.status).toBe('void');
+      await expect(s.collector.collect(bill('pay_2', 1200))).rejects.toBeInstanceOf(BillHeld);
+      expect([s.charged, s.balance()]).toEqual([[], 5000]);
+    });
+    it('the same when it was cut off after the invoice was finalized', async () => {
+      let lose = true;
+      const s: ReturnType<typeof stripe> = stripe({ on: (r) => { if (!lose || !r.path.endsWith('/finalize')) return undefined; s.move('adjustment', 5000); return 'lost'; } });
+      await expect(s.collector.collect(bill('pay_1', 1200))).rejects.toMatchObject({ transient: true });
+      lose = false;
+      await expect(s.collector.collect(bill('pay_1', 1200))).rejects.toBeInstanceOf(BillHeld);
+      expect([s.charged, s.invoices.get('in_1')!.status]).toEqual([[], 'void']);
+    });
+    describe('when somebody’s change was taken by an invoice whose answer was lost, and a small bill came and went since', () => {
+      const cutOff = async () => {
+        let lose = true;
+        const s: ReturnType<typeof stripe> = stripe({ on: (r) => { if (!lose || !r.path.endsWith('/finalize')) return undefined; lose = false; s.move('adjustment', 5000); return 'lost'; } });
+        await expect(s.collector.collect(bill('pay_1', 1200))).rejects.toMatchObject({ transient: true });
+        await s.collector.collect(bill('pay_2', 20));
+        await s.collector.collect(bill('pay_3', 1200));
+        expect(s.charged).toEqual([1220]);
+        return s;
+      };
+      it('asked again, it is held', async () => {
+        const s = await cutOff();
+        await expect(s.collector.collect(bill('pay_1', 1200))).rejects.toBeInstanceOf(BillHeld);
+        expect(s.charged).toEqual([1220]);
+      });
+      it('voided, the next bill is held', async () => {
+        const s = await cutOff();
+        s.invoices.get('in_1')!.status = 'void';
+        s.move('unapplied_from_invoice', 5000, 'in_1');
+        await expect(s.collector.collect(bill('pay_4', 1200))).rejects.toBeInstanceOf(BillHeld);
+        expect(s.charged).toEqual([1220]);
+      });
+    });
+    it('a change made after a bill took what was carried doesn’t hold that bill', async () => {
+      let lose = false;
+      const s: ReturnType<typeof stripe> = stripe({ on: (r) => (lose && r.path.endsWith('/finalize') ? 'lost' : undefined) });
+      await s.collector.collect(bill('pay_1', 39));
+      lose = true;
+      await expect(s.collector.collect(bill('pay_2', 1200))).rejects.toMatchObject({ transient: true });
+      lose = false;
+      s.move('adjustment', 5000);
+      expect(await s.collector.collect(bill('pay_2', 1200))).toMatchObject({ paid: true });
+      expect([s.charged, s.balance()]).toEqual([[1239], 5000]);
+    });
+    it('voided before the card was asked, with the answer lost: held, not refused', async () => {
+      let once = true, lose = true;
+      const s: ReturnType<typeof stripe> = stripe({ on: (r) => {
+        if (once && r.path.endsWith('/finalize')) { once = false; s.move('adjustment', 5000); }
+        return lose && r.path.endsWith('/void') ? 'lost' : undefined;
+      } });
+      await expect(s.collector.collect(bill('pay_1', 1200))).rejects.toMatchObject({ transient: true });
+      lose = false;
+      await expect(s.collector.collect(bill('pay_1', 1200))).rejects.toBeInstanceOf(BillHeld);
+      expect(s.charged).toEqual([]);
+    });
+    it('what somebody settled long ago doesn’t hold a small bill carried later', async () => {
+      const s = stripe();
+      await s.collector.collect(bill('pay_1', 39));
+      s.move('adjustment', -39);
+      await s.collector.collect(bill('pay_2', 20));
+      expect(await s.collector.collect(bill('pay_3', 1200))).toMatchObject({ paid: true });
+      expect([s.charged, s.balance()]).toEqual([[1220], 0]);
+    });
+    it('an invoice that asks for anything but our total and what was carried is voided, not paid', async () => {
+      const s = stripe({ on: (r) => (r.path.endsWith('/finalize') ? { status: 200, body: { id: 'in_1', status: 'open', total: 1200, amount_due: 0, starting_balance: 0 } } : undefined) });
+      await expect(s.collector.collect(bill('pay_1', 1200))).rejects.toBeInstanceOf(BillHeld);
+      expect([s.asked('/void').length, s.asked('/pay').length]).toEqual([1, 0]);
+    });
+  });
+
   it('holds a bill Stripe will never take, and asks again when Stripe is only down', async () => {
     const bad = stripe({ on: (r) => (r.path.endsWith('/add_lines') ? { status: 400, body: { error: { type: 'invalid_request_error', message: 'bad' } } } : undefined) });
     await expect(bad.collector.collect(BILL)).rejects.toBeInstanceOf(BillHeld);
