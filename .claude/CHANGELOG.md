@@ -1,3 +1,8 @@
+## 2027-01-01 - Save works after a closed month is reopened from the form (MUT-2832)
+- Why: a refusal because the month is closed was kept as the request's final answer, so pressing Save again after reopening the month on the spot repeated it until something in the form changed.
+- Changed (server, so every form and the phone): PERIOD_CLOSED releases the Idempotency-Key, as a plan limit does. Every keyed route was read: a second run records no money twice. Applying a payment with another bank account, sent again, now also sets the account.
+- No migration, contract or text change. Files: server/src/idempotency.ts, routes/receivables.ts; tests routes-month-close-income, routes-income-payment-account.
+
 ## 2027-01-01 - Money for an invoice that is still owed is counted once: the server part (MUT-2828, MUT-2829)
 - Why: a payment recorded beside an owed tax invoice was offered a second tax document (its VAT reported twice), and a receipt linked to it left the invoice owed, which invited a second payment. A receipt on the invoice beside an unapplied payment, or a receipt or tax invoice receipt on its own, counted the money twice.
 - Changed by itself (server): "To issue" offers an unapplied payment its receipt on the owed tax invoice, whatever the client's documents preference: an exact amount first, then the oldest invoice that covers it. A receipt linked to a payment that paid nothing yet pays the invoice it names when that owes it (same currency); otherwise it is only linked, as before. The invoice's next steps no longer ask to record money that waits for its receipt. Money a credit note gave back is due no document. Nothing recorded before changes by itself.
