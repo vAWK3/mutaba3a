@@ -90,6 +90,49 @@ describe('BAR-350: one business that can’t pass its days', () => {
     await h.engine.job();
     expect(april()).toEqual([orgId, other].sort());
   });
+  /** A firm that pays for two clients on one document. The first can't pass its days from `bad()` on. */
+  async function firm() {
+    const h = harness('2027-03-10');
+    h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a', 'malafat'] }]));
+    const { uid } = await h.adapter.seedPerson();
+    const accountId = ((await h.call('POST', '/engine/v1/accounts', { uid, body: ACCOUNT })).body as { id: string }).id;
+    await h.engine.saveCard(accountId, CARD);
+    const [group, stuck, healthy] = [await h.adapter.seedOrg(uid), await h.adapter.seedOrg(uid), await h.adapter.seedOrg(uid)];
+    for (const o of [stuck, healthy]) {
+      expect((await h.call('PUT', `/engine/v1/orgs/${o}/payer`, { uid, body: { accountId, group } })).status).toBe(200);
+      expect((await h.call('PUT', `/engine/v1/orgs/${o}/lines/mtb3a.solo`, { uid, body: {} })).status).toBeLessThan(300);
+    }
+    const memory = h.store as MemoryEngineStore;
+    const bad = () => memory.amend((state) => { state.orgs[stuck]!.lines.push({ line: 'malafat.hr_compliance', kind: 'flat', interval: 'month', since: '2020-01-01', trialEndsOn: '2027-04-04' }); });
+    return { h, uid, accountId, stuck, healthy, memory, bad };
+  }
+  it('on a firm’s document, doesn’t keep the other client from being paid for', async () => {
+    const { h, uid, accountId, healthy, bad } = await firm();
+    h.collector.declining.add(`cus_${accountId}`);
+    h.setNow(new Date('2027-04-04T12:00:00Z')); await h.engine.job();
+    bad();
+    h.setNow(new Date('2027-04-05T12:00:00Z')); await h.engine.job();
+    h.collector.declining.delete(`cus_${accountId}`);
+    await h.engine.saveCard(accountId, CARD);
+    h.setNow(new Date('2027-04-25T12:00:00Z')); await h.engine.job();
+    const bill = (await h.call('GET', `/engine/v1/orgs/${healthy}/subscription`, { uid })).body as { status: string };
+    expect(bill.status).toBe('active');
+    expect(bill).not.toHaveProperty('readOnlyFrom');
+  });
+  it('on a firm’s document that is still due, doesn’t stop a change to the other client', async () => {
+    const { h, uid, healthy, bad } = await firm();
+    h.setNow(new Date('2027-04-04T05:00:00Z')); await h.engine.job();
+    bad();
+    h.setNow(new Date('2027-04-05T05:00:00Z')); await h.engine.job();
+    expect((await h.call('PUT', `/engine/v1/orgs/${healthy}/lines/mtb3a.pack_receipts`, { uid, body: {} })).status).toBeLessThan(300);
+  });
+  it('a business whose day is behind for a moment only passes it and gets its answer', async () => {
+    const { h, orgId, buy } = await paying();
+    expect((await buy('k1')).status).toBeLessThan(300);
+    h.setNow(new Date('2027-03-11T12:00:00Z')); await h.engine.job();
+    (h.store as MemoryEngineStore).amend((state) => { state.orgs[orgId]!.day = '2027-03-10'; });
+    expect((await buy('k2')).status).toBeLessThan(300);
+  });
 });
 
 describe('MUT-2740: the tax on our price is the live countries’', () => {

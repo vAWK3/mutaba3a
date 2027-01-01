@@ -47,6 +47,9 @@ export class EngineBusy extends Error {
   constructor() { super('a payment is still being made'); }
 }
 
+/** A business whose days up to today have not passed: nothing is changed or charged for it until they have. */
+export class DaysBehind extends EngineBusy {}
+
 /** MUT-2748: only a held payment is settled by hand, and only once. */
 export class NotHeld extends Error {
   constructor() { super('the payment is not held'); }
@@ -176,12 +179,24 @@ export class BillingEngine {
   async write(w: Write): Promise<Answer> {
     const hash = hashOf(w.request);
     // Three rounds: finish somebody else's payment, collect what is due, then this one.
+    let again = false;
     for (let round = 0; round < 4; round++) {
       // Each round: an organization's days wait while a payment of its does, and pass before anything else changes there.
       await this.passDays();
       // Whoever pays or whatever is on changes only after this month's document has been tried.
-      if (!this.closed && w.orgId !== undefined && w.op !== 'setQuantity') for (const d of await this.o.store.toCollect(dayOf(this.now()), w.orgId)) if (d.status === 'due') await this.collectDocument(d.id);
-      const r = await this.tryWrite(w, hash);
+      if (!this.closed && w.orgId !== undefined && w.op !== 'setQuantity') for (const d of await this.o.store.toCollect(dayOf(this.now()), w.orgId)) if (d.status === 'due') {
+        // Held up by another business on the same document: that one waits, this one goes on.
+        await this.collectDocument(d.id).catch((err: unknown) => { if (!(err instanceof DaysBehind)) throw err; });
+      }
+      let r;
+      try { r = await this.tryWrite(w, hash); }
+      catch (err) {
+        // Its day may only have been waiting for a payment that is done now, or begun during this call: passed once more before saying no.
+        if (!(err instanceof DaysBehind) || again) throw err;
+        again = true;
+        this.passed = '';
+        continue;
+      }
       if ('answer' in r) return r.answer;
       // Left behind before payments closed: whether its money was taken shows only by asking the card again.
       if (this.closed) throw new EngineBusy();
@@ -212,7 +227,7 @@ export class BillingEngine {
       if (waiting.some((p) => p.status === 'held')) throw new EngineBusy();
       if (waiting.length) return { finish: waiting };
       // Its days could not pass: nothing is bought, changed or charged on a day that is over. A count is only kept.
-      if (w.op !== 'setQuantity' && this.behind(before, orgIds)) throw new EngineBusy();
+      if (w.op !== 'setQuantity' && this.behind(before, orgIds)) throw new DaysBehind();
       const state = structuredClone(before);
       const ledger = this.ledger(state, facts, now);
       ledger.free = this.closed;
@@ -429,8 +444,9 @@ export class BillingEngine {
       const doc = state.invoices[id];
       if (!doc || doc.paymentId !== undefined || (doc.status !== 'due' && doc.status !== 'open')) return null;
       const rows = Object.values(state.charges).filter((c) => c.invoiceId === id);
-      // No money is taken for a business that could not then be settled.
-      if (this.behind(before, rows.map((c) => c.orgId))) throw new EngineBusy();
+      // Paid, a business that is off is charged for today at once: not while its days could not pass. Any other is only marked paid.
+      const off = rows.map((c) => c.orgId).filter((o) => { const due = before.orgs[o]?.pastDue; return due !== undefined && due.readOnlyFrom <= dayOf(this.now()); });
+      if (this.behind(before, off)) throw new DaysBehind();
       const p: Payment = {
         id: `pay_${randomUUID().replaceAll('-', '')}`, kind: 'document', accountId: doc.accountId, orgIds: [...new Set(rows.map((c) => c.orgId))], documentId: id, command: null, billTo: doc.billTo,
         currency: doc.currency, lines: rows.map(lineOf), taxMinor: doc.taxMinor, totalMinor: doc.totalMinor, carriedMinor: state.accounts[doc.accountId]!.carriedMinor ?? 0, status: 'pending', stripeInvoiceId: null, createdAt: this.now(), finishedAt: null,
