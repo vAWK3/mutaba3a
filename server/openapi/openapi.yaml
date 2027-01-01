@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.700.0-mut2855
+  version: 1.701.0-mut2856
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -1258,6 +1258,15 @@ components:
           type: boolean
           enum:
             - true
+        moneyRight:
+          type: string
+          enum:
+            - NONE
+            - SEE
+            - RECORD
+            - MANAGE
+            - OWNER
+          description: "MUT-2856 (ADR-841): what you may do with this firm's money, on a Malafat firm whose team the Team service owns. OWNER: everything; MANAGE: a Bookkeeper, and fee agreements and retainers (through Malafat), owed amounts and money settings; RECORD: a Bookkeeper; SEE: reads, changes nothing; NONE: your own expenses. Absent = rights are not given here and `role` alone answers. Additive since 1.701.0-mut2856."
         issuesInvoicesElsewhere:
           type: boolean
         billTermDays:
@@ -4281,6 +4290,32 @@ components:
       required:
         - profileId
         - role
+    MemberMoneyRight:
+      type: object
+      properties:
+        uid:
+          type: string
+        right:
+          $ref: "#/components/schemas/MoneyRight"
+      required:
+        - uid
+        - right
+    MoneyRight:
+      type: string
+      enum:
+        - NONE
+        - SEE
+        - RECORD
+        - MANAGE
+      description: "NONE: their own expenses; SEE: reads the firm’s money; RECORD: a Bookkeeper; MANAGE: a Bookkeeper, and fee agreements, owed amounts and money settings"
+    MoneyRightRequest:
+      type: object
+      properties:
+        right:
+          $ref: "#/components/schemas/MoneyRight"
+      required:
+        - right
+      additionalProperties: false
     InviteOwnerRequest:
       type: object
       properties:
@@ -65493,6 +65528,146 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/members/money-rights/{uid}:
+    put:
+      tags:
+        - Profiles
+      summary: Give or take a person’s money right on a Malafat firm (MUT-2856)
+      description: "Malafat acting as a Partner, who must own the business in MTB3A. Never yourself (403 reason SELF) and never another owner (409 reason OWNER). For more than the person has now, the Team service is asked at that moment whether they are on the team: 404 for anybody else, 409 reason NO_ACCOUNT for somebody who has not opened MTB3A yet, 503 when it does not answer. Taking never asks. In force from the person’s next request. The same right again changes nothing, so no Idempotency-Key. 404 while rights are off; 409 reason RIGHTS_NOT_GIVEN_HERE on a firm the Team service does not keep. Audited as `member.money_right_changed` { from, to }. Since 1.701.0-mut2856."
+      security:
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The person’s Barmajiyat account
+          required: true
+          description: The person’s Barmajiyat account
+          name: uid
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoneyRightRequest"
+      responses:
+        "200":
+          description: The person’s right now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberMoneyRight"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "SERVICE_UNAVAILABLE: the team could not be read; nothing was changed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/integration/members/{uid}/money-right:
+    put:
+      tags:
+        - Integration
+      summary: Lower a person’s money right, with the firm’s key (MUT-2856)
+      description: "For Malafat’s hourly check, when a role there no longer gives what the person has here. It only ever lowers: a right above the one held is 409 reason RAISE_REFUSED, somebody with no role here is 404, an owner 409 reason OWNER. 404 while rights are off. Audited as `member.money_right_changed` by the key. Since 1.701.0-mut2856."
+      security:
+        - apiKey: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: The person’s Barmajiyat account
+          required: true
+          description: The person’s Barmajiyat account
+          name: uid
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoneyRightRequest"
+      responses:
+        "200":
+          description: The person’s right now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberMoneyRight"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/profiles/{profileId}/owner-invites:
     post:
       tags:
@@ -70191,7 +70366,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "CONFLICT with details.reason NOT_CONNECTED: bind the tenant first"
+          description: "CONFLICT with details.reason NOT_CONNECTED: bind the tenant first; RIGHTS_GIVEN_BY_OWNERS: money rights are on and the firm’s owners give them (MUT-2856)"
           content:
             application/json:
               schema:

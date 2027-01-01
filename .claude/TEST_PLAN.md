@@ -2,6 +2,10 @@
 - `server/src/__tests__/routes-partner-setup.test.ts`, "lets every owner of a firm Malafat syncs…": a second owner saves once confirmed; a team Admin, somebody removed from the team and the same owner through Malafat are refused; the ID number stays the main owner's. The lock on MTB3A's own screens is in routes-malafat-firm-tax-identity.test.ts.
 - Written and not run (sprint rule).
 
+## MUT-2856 (2027-01-02): See, Record and Manage on a Malafat firm's money
+- `server/src/__tests__/money-rights.test.ts` (the right itself) and `routes-money-rights.test.ts` (both doors, who may give, the team's answers, what each right opens and refuses, another firm, the switch off). Also `route-security.test.ts` and the config test.
+- Written and not run (sprint rule). Not covered: Postgres, the money-settings fields a Manage person may not change, a recorded flow, Malafat's half.
+
 ## MUT-2855 (2027-01-01): another business past a plan's count
 - `server/src/__tests__/per-business-billing.test.ts`, "past a pilot's or a plan's count": waits and opens when bought, one at a time, its line ends or is unpaid, a grant or Malafat's cover, the count drops, businesses already there never lock, the pilot ends.
 - Written and not run (sprint rule). Not covered: Postgres, a paid Stripe plan, two creates at once, a recorded flow.

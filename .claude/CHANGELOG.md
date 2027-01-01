@@ -1,3 +1,8 @@
+## 2027-01-02 - See, Record and Manage on a Malafat firm's money, off (MUT-2856, ADR-841)
+- Why: in Malafat an owner wants to let somebody see the firm's money, or manage its agreements, without making them a Partner.
+- Changed (server), behind MALAFAT_MONEY_RIGHTS (off): a right per person beside their membership. See reads and changes nothing; Record is a Bookkeeper; Manage adds fee agreements and retainers through Malafat, owed amounts and money settings. A Partner gives it with `PUT /v1/members/money-rights/{uid}` (through Malafat only); the firm's key only lowers it with `PUT /v1/integration/members/{uid}/money-right`. `Me.profiles[].moneyRight` says what somebody has, and by being there that rights are on. Contract 1.701.0-mut2856. Migration 20270102090000 (three nullable columns).
+- Files: server/src/auth/{money-rights,middleware,store-guard}.ts, routes/{money-rights,integration,issuing,me,income,inbox,profile-home}.ts, identity/team-roster.ts, repositories/{ports,prisma,memory}.ts, infrastructure/terraform; tests money-rights, routes-money-rights.
+
 ## 2027-01-02 - Every owner can change a Malafat firm's registered details on the setup page (MUT-2857, ADR-840)
 - Why: Malafat is about to show them read-only and send people to the shared setup page, which took the change from the main owner only.
 - Changed (server): on the setup page any owner of the business in MTB3A may save them, freshly confirmed. MTB3A's own screens and an app calling the same routes keep the lock. The owner's ID number stays the main owner's. No contract or migration change.

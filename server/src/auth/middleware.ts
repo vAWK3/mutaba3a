@@ -34,7 +34,8 @@ import { hasCapability, type PartnerCapability } from '../platform/partner-apps.
 import { authenticatePartnerDevice, type DeviceIdentity } from '../platform/devices/auth.js';
 import { isPartnerDeviceToken } from '../platform/devices/token.js';
 import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, sessionCookieName, sessionDigest } from './sessions.js';
-import { accountantStoreGuard, deviceStoreGuard, principalStoreGuard, unguarded, type OfficeWrite, type StoreGuard } from './store-guard.js';
+import { heldMoneyRight, moneySeeOnly, moneyStandingOf, type MoneyStanding } from './money-rights.js';
+import { accountantStoreGuard, deviceStoreGuard, principalStoreGuard, seeOnlyGuard, unguarded, type OfficeWrite, type StoreGuard } from './store-guard.js';
 import type { AskedReader, OpenRequestsReader } from '../document-requests/client-side.js';
 import type { AnsweredRequestReader } from '../document-requests/office-news.js';
 import { withOwnerTeamAccessOne } from '../firm.js';
@@ -77,6 +78,11 @@ export interface SessionAuth {
    */
   membershipRole: MembershipRole | null;
   /**
+   * MUT-2856 (ADR-841): set only where the person's money right changes what their role alone says (SEE, or MANAGE in
+   * force); then `membershipRole` is the role everything but money reads. Ask `moneyRoleOf(auth)` for money.
+   */
+  money?: MoneyStanding;
+  /**
    * MUT-305 (ADR-099 D1): the role that narrows this session's scopes and store guard (`firmRoleOf`): the membership's
    * role on a firm (or a firm Malafat syncs), null everywhere else and for an accountant. Null = the rules before MUT-305.
    */
@@ -91,6 +97,9 @@ export interface SessionAuth {
   /** MUT-1176: set when a partner app's paired device calls: it acts as the owner who paired it, on its one profile, on the device routes only. */
   device?: DeviceIdentity;
 }
+
+/** MUT-2856: the role that decides owed amounts and agreements: an owner's for somebody who manages the firm's money, else the membership's. */
+export const moneyRoleOf = (auth: Pick<SessionAuth, 'membershipRole' | 'money'>): MembershipRole | null => auth.money?.moneyRole ?? auth.membershipRole;
 
 /** What every organization-scoped route can read from the context. */
 export type AuthContext = ApiKeyAuth | SessionAuth;
@@ -147,6 +156,8 @@ export type AppEnv = {
     agentAccessForAll: boolean;
     /** MUT-725 (ADR-513): issuing on Malafat firms (app-shell.ts, from MALAFAT_FIRM_ISSUING); off = 404 there, as before. */
     malafatFirmIssuing: boolean;
+    /** MUT-2856 (app-shell.ts, from MALAFAT_MONEY_RIGHTS): a person's money right is read and given; off = the membership's role alone. */
+    malafatMoneyRights: boolean;
     /** MUT-1738 (ADR-513 d3): set once a delegated call's Malafat step-up assertion passed (its `amr`, for the audit rows). */
     stepUp?: { amr: string[] };
     invoicingJurisdictions: readonly string[];
@@ -547,13 +558,15 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
   if (identity.session && endpoint) await assertThroughDoor(c, c.get('barmajiyatDoor') ?? DOOR_OFF, options.store, identity.user, identity.session, endpoint);
   if (identity.via && endpoint && options.organizationIndependent.has(endpoint)) assertDelegatedPersonRoute(c, identity.via, endpoint);
   let profileWriter: ProfileWriter = null;
-  let membershipRole: MembershipRole | null | undefined;
   // MUT-361 (ADR-181): the lapse gate, before any route work. An unmatched route (null endpoint) is never gated: its 404 answers.
   const gated = c.get('billingGate') === true;
   let grant: AccountantGrantRecord | null = null;
   let firmRole: FirmRole | null = null;
   let viaMalafat = false;
   let officeWrite: OfficeWrite | null = null;
+  // MUT-2856: the role money asks about (MANAGE answers as an owner there), and whether the selected profile is only seen.
+  let moneyRole: MembershipRole | null | undefined;
+  let seesOnly = false;
   if (endpoint && !options.organizationIndependent.has(endpoint)) {
     const selected = await selectProfile(c, identity, options);
     const { auth } = selected;
@@ -561,9 +574,12 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
     grant = selected.grant;
     c.set('auth', auth);
     profileWriter = auth.writerOfRecord;
-    membershipRole = auth.membershipRole;
+    moneyRole = moneyRoleOf(auth);
+    seesOnly = auth.money?.readOnly === true;
     firmRole = auth.firmRole ?? null;
     viaMalafat = actsThroughMalafat(identity.via, auth.malafatConnected === true);
+    // MUT-2856: as an accountant's, a write by somebody who only sees the money is refused before anything else, whatever route it names.
+    if (seesOnly && !isRead(c.req.method, endpoint)) throw moneySeeOnly();
     // MUT-559: an accountant's request is refused before the lapse gate, so a write is always 403, never 402.
     if (grant) assertAccountantMayCall(c.req.method, endpoint, options.routeAccess().get(endpoint), auth.writingFor ? auth.scopes : null);
     // MUT-565 (ADR-251): then the Accountant plan's door, still before any read of the client's records.
@@ -573,7 +589,18 @@ async function finishSessionAuth(c: Context<AppEnv>, identity: SessionIdentity, 
   } else if (endpoint && gated) {
     await gatePersonLevel(c, identity, endpoint, options.store);
   }
-  c.set('storeGuard', grant ? accountantStoreGuard(officeWrite) : principalStoreGuard('session', profileWriter, firmRole ? { role: firmRole, userId: identity.user.id } : null, membershipRole, viaMalafat));
+  if (grant) return c.set('storeGuard', accountantStoreGuard(officeWrite));
+  const own = principalStoreGuard('session', profileWriter, firmRole ? { role: firmRole, userId: identity.user.id } : null, moneyRole, viaMalafat);
+  c.set('storeGuard', seeOnlyGuard(own, { selected: seesOnly, profileIds: await seenOnlyProfiles(c, endpoint, identity.user.id, options.store) }));
+}
+
+/** A request that changes nothing: GET and HEAD, and the few reads that are POSTs. */
+const isRead = (method: string, endpoint: string): boolean => method === 'GET' || method === 'HEAD' || ACCOUNTANT_READ_POSTS.has(endpoint);
+
+/** MUT-2856: the profiles whose money the person only sees, for a write that names none or another one. No read while the switch is off. */
+async function seenOnlyProfiles(c: Context<AppEnv>, endpoint: string | null, userId: string, store: LedgerStore): Promise<ReadonlySet<string>> {
+  if (!c.get('malafatMoneyRights') || !endpoint || isRead(c.req.method, endpoint)) return new Set();
+  return new Set((await store.memberships.listByUser(userId)).filter((m) => heldMoneyRight(m) === 'SEE').map((m) => m.organizationId));
 }
 
 /**
@@ -625,7 +652,7 @@ function delegationEnded(): ApiError {
  * records export) is refused, and so are the few ACCOUNTANT_EXCLUDED_ROUTES. The third layer is the store guard (accountantStoreGuard).
  */
 function assertAccountantMayCall(method: string, endpoint: string, access: RouteAccess | undefined, writeScopes: readonly Scope[] | null): void {
-  const reads = method === 'GET' || method === 'HEAD' || ACCOUNTANT_READ_POSTS.has(endpoint);
+  const reads = isRead(method, endpoint);
   // MUT-1725 (ADR-512 d5): a writing office passes the same gate for a write whose every tag it holds (writability.ts).
   if (!reads) {
     // MUT-1599: internal notes, any grant (read or write), under the same derived scope check as a GET.
@@ -807,17 +834,21 @@ async function selectProfile(c: Context<AppEnv>, identity: SessionIdentity, opti
     // MUT-959: the owner's `team_access`, read once for the request (firm.ts `teamFeaturesOn`).
     const organization = await withOwnerTeamAccessOne(store, named.organization);
     const { connected: malafatConnected, writer: writerOfRecord } = await malafatLinkOf(store, organization.id);
-    const firmRole = firmRoleOf(organization, membership.role);
+    // MUT-2856: what the person's money right makes of their role here, read from this membership on every call.
+    const money = moneyStandingOf(membership, { on: c.get('malafatMoneyRights') === true, malafatConnected });
+    const firmRole = firmRoleOf(organization, money.role);
+    const scopes = sessionScopesFor(writerOfRecord, firmRole, money.moneyRole, actsThroughMalafat(identity.via, malafatConnected));
     const auth: SessionAuth = {
       kind: 'session',
       organization,
       user: identity.user,
       session: identity.session,
       via: identity.via ?? null,
-      scopes: sessionScopesFor(writerOfRecord, firmRole, membership.role, actsThroughMalafat(identity.via, malafatConnected)),
+      scopes: money.readOnly ? scopes.filter((s) => s.endsWith(':read')) : scopes,
       writerOfRecord,
       malafatConnected,
-      membershipRole: membership.role,
+      membershipRole: money.role,
+      ...(money.readOnly || money.manages ? { money } : {}),
       firmRole,
       access: 'member',
     };

@@ -5,6 +5,7 @@ import type { OfficeEntryType } from '../office-writes/entries.js';
 import { DELEGATED_AUDIT_VIA } from './delegation.js';
 import { ownRowsView, roleCell, roleStoreRefusal, type FirmRole } from './firm-roles.js';
 import type { AppEnv } from './middleware.js';
+import { moneySeeOnly } from './money-rights.js';
 import type { PartnerScope } from './scopes.js';
 import type { MembershipRole } from '../repositories/ports.js';
 import { accountantReadOnly, officeMayWrite, shareLinkReadOnly, mayRead, mayWriteFor, sessionAccessFor, writeRefusal, type Domain, type Principal, type ProfileWriter } from './writability.js';
@@ -135,7 +136,8 @@ export const STORE_ACCESS: StoreAccess = {
   // checks run inside removeOwner's transaction). The owners list is read on /v1/me.
   // MUT-306: an owner changes a member's role and removes a member from their own session (the route checks they are the
   // firm's OWNER); the operator's role change runs on /admin, unguarded, as before.
-  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', handOver: 'operator', setRole: 'sessionOnly', addFromTeam: 'sessionOnly', removeMember: 'sessionOnly', find: 'read', listByUser: 'read', listByUsers: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
+  // MUT-2856: an owner gives a money right from their session; the firm's key has a method of its own, which only lowers.
+  memberships: { grant: 'operator', revoke: 'operator', grantOwner: 'operator', removeOwner: 'sessionOnly', handOver: 'operator', setRole: 'sessionOnly', addFromTeam: 'sessionOnly', setMoneyRight: 'sessionOnly', lowerMoneyRight: { write: 'integration' }, removeMember: 'sessionOnly', find: 'read', listByUser: 'read', listByUsers: 'read', listByOrganization: 'read', listOwnersOf: 'read' },
   sessions: { create: { write: 'identity' }, findByDigest: 'read', getById: 'operator', touch: 'control', revoke: { write: 'identity' }, revokeAllForUser: 'operator', markStepUp: { write: 'identity' }, markConfirmed: { write: 'identity' }, countLiveForUser: 'operator' },
   // MUT-115: a person's own passkeys, written by their session (identity row, like changePassword). Sign-in finds a
   // credential, stamps its use and consumes its challenge on the public routes, which run with no guard, so those
@@ -401,7 +403,8 @@ export const STORE_ACCESS: StoreAccess = {
   barmajiyatIdentities: { findByUid: 'operator', findByUser: 'sessionOnly', link: 'operator', noteEmail: 'operator', unlink: 'operator' },
   // BAR-46: written by the reconciler job, read by the access gate (never through a request's own store).
   // MUT-2706: `get` is also read by /v1/me, for a signed-in person's own businesses.
-  businessTeams: { get: 'sessionOnly', listTeamSourced: 'operator', record: 'operator', addMirrored: 'operator' },
+  // MUT-2856: and under the firm's key, whether its owners give money rights: which service keeps the team, nothing else.
+  businessTeams: { get: 'read', listTeamSourced: 'operator', record: 'operator', addMirrored: 'operator' },
   // MUT-2505: the setup routes check the person themselves, beneath the guard.
   businessSetup: { takeWriteLease: 'operator', releaseWriteLease: 'operator', listPeopleEditors: 'operator', peopleEditorApps: 'operator', addPeopleEditor: 'operator', removePeopleEditor: 'operator' },
   // MUT-2418: the owner's door (routes/billing-details.ts).
@@ -1953,6 +1956,8 @@ export const STORE_ACCESS: StoreAccess = {
 export interface StoreGuard {
   /** Throws the matrix's refusal when this request may not call `repo.method`. */
   assertCanCall(repo: string, method: string): void;
+  /** MUT-2856: throws when this request may call `repo.method`, but not on what these arguments name (`seeOnlyGuard`). */
+  assertArguments?(repo: string, method: string, args: readonly unknown[]): void;
   /** The arguments `repo.method` is called with on this request, when the guard narrows what it reads (absent: as given). */
   narrow?(repo: string, method: string, args: readonly unknown[]): unknown[];
   /**
@@ -2029,17 +2034,49 @@ export interface FirmMember {
  * MUT-712: `moneyRole` is the membership role that decides money (`payments`, `capture`) on a Malafat firm.
  */
 export function principalStoreGuard(principal: Principal, profileWriter: ProfileWriter, firm: FirmMember | null = null, moneyRole?: MembershipRole | null, viaMalafat = false): StoreGuard {
+  // MUT-2856: the books are opened by the role itself; a person who manages the firm's money (moneyRole OWNER) is still its Bookkeeper.
+  const roleFor = (domain: Domain | null) => (domain === 'ledger' && firm ? firm.role : moneyRole);
+  const domainOf = (access: MethodAccess): Domain | null => (typeof access !== 'object' ? null : 'read' in access ? access.read : access.write);
   const guard: StoreGuard = {
     assertCanCall(repo, method) {
       const access = (STORE_ACCESS as Record<string, Record<string, MethodAccess> | undefined>)[repo]?.[method];
       if (!access) throw new Error(`Unclassified store method ${repo}.${method}`);
-      const refusal = storeRefusal(principal, profileWriter, access, moneyRole, viaMalafat);
+      const refusal = storeRefusal(principal, profileWriter, access, roleFor(domainOf(access)), viaMalafat);
       if (refusal) throw refusal;
-      const byRole = firm ? roleStoreRefusal(firm.role, (domain: Domain) => sessionAccessFor(domain, profileWriter, null, moneyRole, viaMalafat), repo, method, access) : null;
+      const byRole = firm ? roleStoreRefusal(firm.role, (domain: Domain) => sessionAccessFor(domain, profileWriter, null, roleFor(domain), viaMalafat), repo, method, access) : null;
       if (byRole) throw byRole;
     },
   };
   return firm && roleCell('expenses', firm.role) === 'own' ? { ...guard, narrow: ownRowsView(firm.userId) } : guard;
+}
+
+/** MUT-2856: the one write a read makes under SEE: a profile's first categories (expenses/seed.ts), as SYSTEM. */
+export const SEE_ONLY_WRITES: ReadonlySet<string> = new Set(['expenseCategories.seed']);
+
+/** How deep `namesAny` looks for a profile id in a store call's arguments. */
+const PROFILE_SEARCH_DEPTH = 4;
+
+function namesAny(value: unknown, ids: ReadonlySet<string>, depth = 0): boolean {
+  if (typeof value === 'string') return ids.has(value);
+  if (depth > PROFILE_SEARCH_DEPTH || value === null || typeof value !== 'object' || value instanceof Date || ArrayBuffer.isView(value)) return false;
+  return (Array.isArray(value) ? value : Object.values(value)).some((v) => namesAny(v, ids, depth + 1));
+}
+
+/**
+ * MUT-2856 (ADR-841): under the member's own guard, no domain write reaches a profile whose money the person only sees:
+ * every one while that profile is the selected one (`selected`), and from any other request one that names it (moving an
+ * expense there, filing onto it). The third layer after finishSessionAuth's refusal of every write on that profile.
+ */
+export function seeOnlyGuard(guard: StoreGuard, seeOnly: { selected: boolean; profileIds: ReadonlySet<string> }): StoreGuard {
+  if (!seeOnly.selected && seeOnly.profileIds.size === 0) return guard;
+  return {
+    ...guard,
+    assertArguments(repo, method, args) {
+      const access = (STORE_ACCESS as Record<string, Record<string, MethodAccess> | undefined>)[repo]?.[method];
+      if (typeof access !== 'object' || !('write' in access) || SEE_ONLY_WRITES.has(`${repo}.${method}`)) return;
+      if (seeOnly.selected || namesAny(args, seeOnly.profileIds)) throw moneySeeOnly();
+    },
+  };
 }
 
 /**
@@ -2422,6 +2459,7 @@ function guardRepository(name: string, repository: Record<string, unknown>, base
         const vars = tryGetContext<AppEnv>()?.var;
         try {
           vars?.storeGuard?.assertCanCall(name, method);
+          vars?.storeGuard?.assertArguments?.(name, method, args);
         } catch (err) {
           return Promise.reject(err);
         }

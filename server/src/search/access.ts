@@ -1,5 +1,6 @@
 import { todayFor } from '../agreements/compose.js';
 import { firmRoleOf, roleCell } from '../auth/firm-roles.js';
+import { moneyStandingOf } from '../auth/money-rights.js';
 import { principalStoreGuard, type StoreGuard } from '../auth/store-guard.js';
 import { entitlementsFor, memberProfilesForBillingMany } from '../billing/coverage.js';
 import { standingOf } from '../billing/gate.js';
@@ -24,6 +25,8 @@ export interface SearchFlags {
   projectsV2: boolean;
   invoicingForAll: boolean;
   malafatFirmIssuing: boolean;
+  /** MUT-2856 (MALAFAT_MONEY_RIGHTS): somebody who sees the firm's money finds what a Bookkeeper does. */
+  malafatMoneyRights: boolean;
 }
 
 export interface SearchedProfile {
@@ -117,9 +120,10 @@ export async function ownBusinesses(store: LedgerStore, userId: string, flags: S
     open.map(({ organization, membership, malafatConnected }) => {
       // As `profileWriterOf` (auth/writability.ts): Malafat writes a connected profile unless its money is MTB3A's.
       const malafatWrites = malafatConnected && !organization.moneyOwnerMtb3aAt;
-      const role = firmRoleOf(organization, membership.role);
-      const guard = principalStoreGuard('session', malafatWrites ? 'MALAFAT' : null, role ? { role, userId } : null, membership.role);
-      return searchedProfile(store, { organization, userId, membershipRole: membership.role, malafatWrites, guard }, flags, now);
+      const money = moneyStandingOf(membership, { on: flags.malafatMoneyRights, malafatConnected });
+      const role = firmRoleOf(organization, money.role);
+      const guard = principalStoreGuard('session', malafatWrites ? 'MALAFAT' : null, role ? { role, userId } : null, money.moneyRole);
+      return searchedProfile(store, { organization, userId, membershipRole: money.role, malafatWrites, guard }, flags, now);
     }),
   );
 }

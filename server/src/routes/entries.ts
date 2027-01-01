@@ -3,6 +3,7 @@ import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { lapsedError } from '../billing/gate.js';
 import { ownOnlyProfilesOf } from '../auth/firm-roles.js';
+import { heldMoneyRight } from '../auth/money-rights.js';
 import { feedPage, feedPageWithOwnPay } from '../entries/feed-page.js';
 import { decodeFeedCursor } from '../entries/merge.js';
 import { visibleProfileIds } from '../profile-visibility.js';
@@ -76,8 +77,8 @@ export function entriesRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (lockedAsked) throw lapsedError(lockedAsked, entitlements!.get(lockedAsked)!);
       // MUT-2122: with no profile named, the feed spans the person's visible profiles (not a hidden Personal); naming one asks for it.
       const organizationIds = (requested.length > 0 ? requested : await visibleProfileIds(store, c.get('identity').user, mine)).filter((id) => !locked.has(id));
-      // MUT-305 (§2.5): on a firm where the person is a SUBMITTER, only their own expenses.
-      const ownOnly = await ownOnlyProfilesOf(store, memberships.filter((m) => organizationIds.includes(m.organizationId)));
+      // MUT-305 (§2.5): on a firm where the person is a SUBMITTER, only their own expenses (MUT-2856: not where they see its money).
+      const ownOnly = await ownOnlyProfilesOf(store, memberships.filter((m) => organizationIds.includes(m.organizationId) && !(c.get('malafatMoneyRights') && heldMoneyRight(m) === 'SEE')));
 
       const request: FeedPageRequest = {
         limit: q.limit,

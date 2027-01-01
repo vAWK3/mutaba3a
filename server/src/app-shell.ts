@@ -186,6 +186,8 @@ export interface ApiShellDependencies {
   agentAccessForAll?: boolean;
   /** MUT-725 (ADR-513, MALAFAT_FIRM_ISSUING): issuing on Malafat firms. Absent = off. */
   malafatFirmIssuing?: boolean;
+  /** MUT-2856 (ADR-841, MALAFAT_MONEY_RIGHTS): See, Record and Manage on a Malafat firm. Absent = off. */
+  malafatMoneyRights?: boolean;
   /** MUT-740 (ADR-287, INVOICING_JURISDICTIONS): the countries whose invoicing rules are live. Absent = Israel only. */
   invoicingJurisdictions?: readonly string[];
   /** MUT-731: a paid plan can be bought here (Checkout configured): PLAN_LIMIT's `canUpgrade`. Absent = false. */
@@ -241,6 +243,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('invoicingForAll', deps.invoicingForAll ?? false);
     c.set('agentAccessForAll', deps.agentAccessForAll ?? false);
     c.set('malafatFirmIssuing', deps.malafatFirmIssuing ?? false);
+    c.set('malafatMoneyRights', deps.malafatMoneyRights ?? false);
     c.set('invoicingJurisdictions', deps.invoicingJurisdictions ?? DEFAULT_LIVE_JURISDICTIONS);
     c.set('planCheckout', deps.planCheckout ?? false);
     c.set('paymentsOpen', deps.paymentsOpen ?? false);

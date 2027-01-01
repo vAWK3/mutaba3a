@@ -24,6 +24,7 @@ import {
   MatterLinkRequestSchema,
   MatterLinkResponseSchema,
 } from '../schemas.js';
+import { takesMoneyRights } from './money-rights.js';
 import { serializeApiKey, serializeIntegration, serializeOrganization } from '../serializers.js';
 
 /** MUT-1881, MUT-1750: which partner app's binding a key-held call reads or ends: the key's own. Naming another is refused. */
@@ -103,7 +104,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
       },
       responses: {
         200: { description: 'Synced', content: { 'application/json': { schema: SyncMembersResponseSchema } } },
-        409: { description: 'CONFLICT with details.reason NOT_CONNECTED: bind the tenant first', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        409: { description: 'CONFLICT with details.reason NOT_CONNECTED: bind the tenant first; RIGHTS_GIVEN_BY_OWNERS: money rights are on and the firm’s owners give them (MUT-2856)', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
         422: { description: 'Validation or idempotency-key failure', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
         ...errorResponses,
       },
@@ -114,6 +115,10 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
       const now = c.get('now')();
       const integration = await store.integrations.findByOrganizationAndProvider(organization.id, apiKey.provider);
       if (!integration || integration.status !== 'CONNECTED') throw new ApiError('CONFLICT', 'Bind this organization to its Malafat tenant first', { reason: 'NOT_CONNECTED' });
+      // MUT-2856: on such a firm an owner gives each person their rights, so the firm's key never sends roles.
+      if (c.get('malafatMoneyRights') && (await takesMoneyRights(store, organization.id))) {
+        throw new ApiError('CONFLICT', 'The firm’s owners give its people their rights; only lower one with PUT /v1/integration/members/{uid}/money-right', { reason: 'RIGHTS_GIVEN_BY_OWNERS' });
+      }
       const result = await store.externalIdentities.syncMembers({
         organizationId: organization.id,
         tenantId: integration.externalTenantId,

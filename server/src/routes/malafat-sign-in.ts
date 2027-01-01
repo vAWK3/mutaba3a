@@ -480,6 +480,9 @@ export function malafatSignInRoutes(options: MalafatSignInRouteOptions): OpenAPI
         await store.users.acceptTerms({ ...acceptance, userId: user.id, at: now, audit: personal ? [termsAcceptedEvent(personal.organizationId, user.id, acceptance, c.get('requestId'))] : [] });
       }
       const integration = await store.integrations.findByProviderAndTenant('MALAFAT', facts.tenantId);
+      const firmId = integration?.status === 'CONNECTED' ? integration.organizationId : null;
+      // MUT-2856: the kept seat's own firm, connected to Malafat or no longer: its list stood still while owners gave the rights.
+      const seatFirmId = existing?.organizationId ?? firmId;
       const linked = await store.externalIdentities.link({
         provider: 'MALAFAT',
         tenantId: facts.tenantId,
@@ -487,7 +490,8 @@ export function malafatSignInRoutes(options: MalafatSignInRouteOptions): OpenAPI
         userId: user.id,
         email: facts.email,
         malafatRole: facts.role,
-        organizationId: integration?.status === 'CONNECTED' ? integration.organizationId : null,
+        organizationId: firmId,
+        rightsGiven: c.get('malafatMoneyRights') === true && seatFirmId !== null && (await store.businessTeams.get(seatFirmId))?.source === 'TEAM',
         at: now,
         audit: [],
       });

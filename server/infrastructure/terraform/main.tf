@@ -2026,6 +2026,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2856 (ADR-841): See, Record and Manage on Malafat firms; off until Malafat's roles screen ships (docs/operations/before-release.md).
+        dynamic "env" {
+          for_each = var.malafat_money_rights ? { MALAFAT_MONEY_RIGHTS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
 
         # MUT-436 (review D3/D5): agents may add to the inbox only once the phone decodes 'mcp' (its minimum build raised).
         dynamic "env" {
@@ -2326,6 +2334,10 @@ resource "google_cloud_run_v2_service" "api" {
     precondition {
       condition     = !var.team_access || var.team_reconciler_enabled
       error_message = "team_access needs team_reconciler_enabled: its job records which businesses the Team service owns (MUT-1893)."
+    }
+    precondition {
+      condition     = !var.malafat_money_rights || var.team_access
+      error_message = "malafat_money_rights needs team_access: somebody removed from the team must lose their right within a minute (MUT-2856)."
     }
 
     precondition {

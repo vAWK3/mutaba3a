@@ -1,6 +1,6 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { owedVatRateOf } from '../income/owed-vat.js';
-import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
+import { moneyRoleOf, requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { mayRecordMoney } from '../auth/money-roles.js';
 import { writeRefusal } from '../auth/writability.js';
 import { assertIsoDate, parseAmount, todayFor, validationError } from '../agreements/compose.js';
@@ -56,7 +56,9 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       responses: { 201: { description: 'Captured', content: { 'application/json': { schema: IncomeCaptureResponseSchema } } }, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, user, writerOfRecord, via, membershipRole } = sessionAuth(c);
+      const auth = sessionAuth(c);
+      const { organization, user, writerOfRecord, via } = auth;
+      const membershipRole = moneyRoleOf(auth);
       const body = c.req.valid('json');
       // MUT-2622 (ADR-796): a kind and a payer are a person's own money in; a business keeps its words.
       if ((body.moneyKind !== undefined || body.payer !== undefined) && (!c.get('moneyIn') || body.kind !== 'received' || !isYou(organization, user.id))) throw notHere();

@@ -1183,6 +1183,8 @@ const scopedKeys: string[] = [];
 
 beforeAll(async () => {
   app = createApp({
+    // MUT-2856: on, so its two routes are checked too.
+    malafatMoneyRights: true,
     // MUT-1563: the question routes mounted, so they are walked too (dark they answer 404 before authentication).
     documentInquiries: true,
     // MUT-1443: cheques mounted, so their routes are walked too.
@@ -1318,6 +1320,9 @@ describe('route security declarations', () => {
  */
 const PERSON_ENGINE_OPERATIONS = ['POST /v1/allocations/preview', 'POST /v1/payments', 'POST /v1/payments/{paymentId}/allocations', 'POST /v1/payments/{paymentId}/correct/preview', 'POST /v1/payments/{paymentId}/correct'];
 
+/** MUT-2856 (ADR-841): a Partner gives a person's money right on Malafat's roles screen; MTB3A has no screen for it. */
+const MALAFAT_PARTNER_OPERATIONS = ['PUT /v1/members/money-rights/{uid}'];
+
 /** MUT-718 (ADR-369): Malafat's fee agreements and retainers, written as a Partner. Malafat-only for any session. */
 const PERSON_AGREEMENT_OPERATIONS = [
   'POST /v1/agreements/preview',
@@ -1343,7 +1348,7 @@ describe('Malafat’s delegated token (MUT-593, ADR-254)', () => {
   it('is opted into the brief’s person features, and only where a person may already go', () => {
     expect(delegated().length).toBeGreaterThan(40);
     const withoutPerson = delegated().filter((op) => !accepts(op, 'session') || !accepts(op, 'deviceSession')).map((op) => op.key);
-    expect(withoutPerson.sort()).toEqual([...PERSON_ENGINE_OPERATIONS, ...PERSON_AGREEMENT_OPERATIONS].sort());
+    expect(withoutPerson.sort()).toEqual([...PERSON_ENGINE_OPERATIONS, ...PERSON_AGREEMENT_OPERATIONS, ...MALAFAT_PARTNER_OPERATIONS].sort());
   });
 
   it('never reaches a credential, session, account, billing, agent, operator or cross-profile route', () => {

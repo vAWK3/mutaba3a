@@ -1,6 +1,7 @@
 import type { MembershipRole } from '../repositories/ports.js';
 import { delegatedFirm } from '../auth/delegation.js';
 import { firmRoleOf, roleCell } from '../auth/firm-roles.js';
+import { moneyStandingOf } from '../auth/money-rights.js';
 import { assertClientReadable, resolveProfileAccess } from '../auth/middleware.js';
 import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { ApiError } from '../errors.js';
@@ -34,6 +35,8 @@ export interface RecheckContext {
   /** MUT-565 (ACCOUNTANT_PLAN): the client-books cap; absent or off = no cap. */
   accountantPlan?: AccountantPlanConfig;
   viewerToken: string | null;
+  /** MUT-2856 (MALAFAT_MONEY_RIGHTS): somebody who sees the firm's money downloads what a Bookkeeper does. */
+  moneyRights?: boolean;
   now: Date;
 }
 
@@ -73,9 +76,10 @@ export async function recheckAccess(claims: TicketClaims, ctx: RecheckContext): 
       throw err;
     }
   }
-  const role = access.access === 'member' ? firmRoleOf(access.organization, access.membership.role) : null;
+  const held = access.access === 'member' ? moneyStandingOf(access.membership, { on: ctx.moneyRights === true, malafatConnected: false }).role : null;
+  const role = firmRoleOf(access.organization, held);
   const cell = role ? roleCell('expenses', role) : null;
-  return { organization: access.organization, shareLinkId: null, uploadsOnlyBy: cell === 'own' ? claims.sub : null, noExpenses: cell === 'none', role: access.access === 'member' ? access.membership.role : null };
+  return { organization: access.organization, shareLinkId: null, uploadsOnlyBy: cell === 'own' ? claims.sub : null, noExpenses: cell === 'none', role: held };
 }
 
 async function minterStillLive(claims: TicketClaims, ctx: RecheckContext): Promise<boolean> {

@@ -1,5 +1,5 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
-import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
+import { moneyRoleOf, requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { todayFor, validationError } from '../agreements/compose.js';
 import { ApiError } from '../errors.js';
 import { identityIdempotent, idempotent } from '../idempotency.js';
@@ -229,7 +229,9 @@ export function inboxRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       responses: { 201: { description: 'Filed', content: { 'application/json': { schema: IncomeResponseSchema } } }, ...notFoundResponse, ...conflictResponse, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, user, writerOfRecord, membershipRole } = sessionAuth(c);
+      const auth = sessionAuth(c);
+      const { organization, user, writerOfRecord } = auth;
+      const membershipRole = moneyRoleOf(auth);
       const body = c.req.valid('json');
       const now = c.get('now')();
       const entry = await mustGet(user.id, c.req.valid('param').entryId);

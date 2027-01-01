@@ -1,6 +1,6 @@
 import { landingProfileOf } from '../profile-visibility.js';
 import type { LedgerStore, Organization, ReceiptEmailSenderRecord, UserRecord } from '../repositories/ports.js';
-import { liveSenderFor, targetAccessOf, type ReconcileStore } from './access.js';
+import { liveSenderFor, targetAccessOf, type AccessOptions, type ReconcileStore } from './access.js';
 import { displaySenderEmail, senderEmailKey } from './senders.js';
 
 /**
@@ -50,7 +50,7 @@ export async function landingOrganizationOf(store: Pick<LedgerStore, 'membership
  * made later takes effect without rewriting rows. The landing profile counts only where the person may add receipts.
  * Resolved at intake and on the screen, never stored; a person with only Personal stays on Personal.
  */
-export async function senderProfileOf(store: ReconcileStore & Pick<LedgerStore, 'users'>, sender: ReceiptEmailSenderRecord, options: { accountantAccess: boolean }): Promise<Organization | null> {
+export async function senderProfileOf(store: ReconcileStore & Pick<LedgerStore, 'users'>, sender: ReceiptEmailSenderRecord, options: AccessOptions): Promise<Organization | null> {
   const own = await store.organizations.getById(sender.organizationId);
   if (!own || !sender.isAccountEmail || own.personalOwnerUserId !== sender.userId) return own;
   const user = await store.users.getById(sender.userId);
@@ -72,7 +72,7 @@ export async function accountEmailSenderFor(
   store: AccountEmailStore,
   address: string,
   at: Date,
-  options: { accountantAccess: boolean },
+  options: AccessOptions,
   canReceive: (userId: string) => Promise<boolean>,
 ): Promise<ReceiptEmailSenderRecord | null> {
   const user = await store.users.findByEmail(displaySenderEmail(address));

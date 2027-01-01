@@ -650,7 +650,7 @@ export interface ExternalIdentityRepository {
    * records a link for a tenant whose members MTB3A doesn't hold yet (`organizationId` null, or the bound firm's). Already
    * this account's: `linked`, nothing changed. Another account's: `elsewhere` (409 IDENTITY_LINKED_ELSEWHERE).
    */
-  link(input: { provider: IntegrationProvider; tenantId: string; subject: string; userId: string; email: string; malafatRole: MalafatRole; organizationId: string | null; at: Date; audit: AuditEventInput[] }): Promise<LinkIdentityResult>;
+  link(input: { provider: IntegrationProvider; tenantId: string; subject: string; userId: string; email: string; malafatRole: MalafatRole; organizationId: string | null; /** MUT-2856: this firm's owners give its money rights (`roleFromSeat`). */ rightsGiven?: boolean; at: Date; audit: AuditEventInput[] }): Promise<LinkIdentityResult>;
 }
 
 // ---- MUT-595: Sign in with Malafat (ADR-254 D1, D4, D8) ------------------------------------------------------
@@ -2826,6 +2826,10 @@ export interface CreateUserInput {
   at: Date;
 }
 
+/** MUT-2856: the money right as the column keeps it; NONE is no value (auth/money-rights.ts). */
+export type StoredMoneyRight = 'SEE' | 'RECORD' | 'MANAGE';
+export type MoneyRightHeld = 'NONE' | StoredMoneyRight;
+
 /** The access join: a user may see an organization's hosted profile. Access/no-access only. */
 export interface MembershipRecord {
   userId: string;
@@ -2836,6 +2840,10 @@ export interface MembershipRecord {
    */
   role: MembershipRole;
   createdAt: Date;
+  /** MUT-2856: set once a money right was given or taken here; absent = never, and the role decides. Read through `heldMoneyRight`. */
+  moneyRight?: StoredMoneyRight | null;
+  moneyRightByUserId?: string | null;
+  moneyRightAt?: Date;
 }
 
 export interface UserRepository {
@@ -3162,6 +3170,32 @@ export type AddFromTeamResult =
   | { kind: 'already_member' }
   | FirmInvitationRefusal;
 
+/** MUT-2856: what `memberships.setMoneyRight` writes. The caller has checked who gives it and, for more than they had, that the person is on the team. */
+export interface SetMoneyRightInput {
+  organizationId: string;
+  userId: string;
+  right: MoneyRightHeld;
+  at: Date;
+  /** False: a right above the one held is refused (`raise_refused`), whatever the caller read before. */
+  mayRaise: boolean;
+  /** The plan's staff seats, for somebody who had no role here; null = no limit. */
+  maxStaff: number | null;
+  /** `member.money_right_changed`; its metadata gets `{ from, to }`. Written in the same transaction, only when something changed. */
+  audit: AuditEventInput;
+}
+
+/** MUT-2856: what the firm's key may do with a right: take from it, never add. */
+export type LowerMoneyRightInput = Omit<SetMoneyRightInput, 'mayRaise' | 'maxStaff'>;
+
+export type SetMoneyRightResult =
+  | { kind: 'set'; membership: MembershipRecord; from: MoneyRightHeld | null }
+  | { kind: 'unchanged'; membership: MembershipRecord }
+  | { kind: 'seat_limit'; used: number; cap: number }
+  | { kind: 'not_found' }
+  /** An owner's rights are their role's: never given, never taken. */
+  | { kind: 'owner' }
+  | { kind: 'raise_refused' };
+
 /** MUT-306: what `memberships.removeMember` writes. */
 export interface RemoveMemberInput {
   organizationId: string;
@@ -3217,6 +3251,10 @@ export interface MembershipRepository {
   setRole(input: SetRoleInput): Promise<SetRoleResult>;
   /** MUT-1893: a person on the business's team gets their first role here, under the organization's row lock, so two at once can't pass the seats. */
   addFromTeam(input: AddFromTeamInput): Promise<AddFromTeamResult>;
+  /** MUT-2856: an owner gives or takes a person's money right, under the organization's row lock. Somebody with no role here gets one. Rules in auth/money-rights.ts. */
+  setMoneyRight(input: SetMoneyRightInput): Promise<SetMoneyRightResult>;
+  /** MUT-2856: the same for the firm's key, which only ever lowers a right and never makes a member. */
+  lowerMoneyRight(input: LowerMoneyRightInput): Promise<SetMoneyRightResult>;
   /**
    * MUT-306: an owner removes a firm member (or leaves), under the organization's row lock, so two removals or a
    * removal and a role change can never leave a firm without an OWNER. Deletes the membership only: their records stay,

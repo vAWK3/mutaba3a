@@ -527,11 +527,16 @@ export interface IssuingExternalInvoices {
  * MUT-726: `setup` is the invoicing setup (on a Malafat firm, Malafat's Partner only). MUT-1883: `brand` is the letterhead
  * images (on a Malafat firm, a Partner's portal or phone session); `details` is the business details and the defaults,
  * which carry both (on a Malafat firm, a Partner from either door; the route locks each field to its door).
+ * MUT-2856: `defaults` and `documentTypes` are `details` and `settings` for the two routes that also open to somebody who
+ * manages a Malafat firm's money; what such a person may not change on them is the route's to refuse.
  */
-export type IssuingAccess = 'read' | 'issue' | 'settings' | 'setup' | 'details' | 'brand';
+export type IssuingAccess = 'read' | 'issue' | 'settings' | 'setup' | 'details' | 'brand' | 'defaults' | 'documentTypes';
 
-export async function issuingProfileOf(store: LedgerStore, c: Context<AppEnv>, access: IssuingAccess): Promise<Organization> {
-  const { organization, user, membershipRole, writerOfRecord, via, access: door } = sessionAuth(c);
+export async function issuingProfileOf(store: LedgerStore, c: Context<AppEnv>, asked: IssuingAccess): Promise<Organization> {
+  const { organization, user, membershipRole, writerOfRecord, via, access: door, money } = sessionAuth(c);
+  const access = asked === 'defaults' ? 'details' : asked === 'documentTypes' ? 'settings' : asked;
+  // Nothing but these two: every other access below stays the owner's.
+  const mayChange = ownsProfile(organization, user.id, membershipRole) || (asked !== access && money?.manages === true);
   const off = () => new ApiError('NOT_FOUND', 'Not found');
   // MUT-725 (ADR-513 d1): a firm Malafat syncs (or writes) issues only with MALAFAT_FIRM_ISSUING on. MUT-1738: so does
   // Malafat acting as the person (a delegated token reaches only its tenant's firm; its writes carry a step-up).
@@ -549,13 +554,13 @@ export async function issuingProfileOf(store: LedgerStore, c: Context<AppEnv>, a
     // brand change (BRANDING_IN_MTB3A) and a session an invoicing item (MANAGED_IN_MALAFAT).
     if (managedByOf(organization, c.get('malafatFirmIssuing')) && (access === 'setup' || access === 'details' || access === 'brand')) {
       if (access === 'setup' && !via) throw managedInMalafat();
-      if (!ownsProfile(organization, user.id, membershipRole)) throw via ? issuingRoleRefusal(membershipRole) : notOwner();
+      if (!mayChange) throw via ? issuingRoleRefusal(membershipRole) : notOwner();
       return organization;
     }
-    if (access !== 'read' && access !== 'issue' && !ownsProfile(organization, user.id, membershipRole)) throw notOwner();
+    if (access !== 'read' && access !== 'issue' && !mayChange) throw notOwner();
     return organization;
   }
-  if ((access === 'settings' || access === 'setup' || access === 'details' || access === 'brand') && !ownsProfile(organization, user.id, membershipRole)) throw notOwner();
+  if ((access === 'settings' || access === 'setup' || access === 'details' || access === 'brand') && !mayChange) throw notOwner();
   if (access === 'issue' && !canIssueOn(organization, user.id, membershipRole)) throw notOwner();
   return organization;
 }
@@ -1684,11 +1689,19 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: json('Saved', IssuerDetailsSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, 'details');
+      const organization = await issuingProfile(c, 'defaults');
       const body = c.req.valid('json');
       const expectedVersion = ifMatch(c);
       if (expectedVersion === null) throw new ApiError('VALIDATION_FAILED', 'Send the details’ version in If-Match', { field: 'If-Match' });
       const current = await mustIssuer(organization.id);
+      // MUT-2856: the bank account and the letterhead stay the owner's: somebody who manages the firm's money sends them only as they stand.
+      if (sessionAuth(c).money?.manages) {
+        const branded = brandedIssuer(current, await store.brandPacks.get(organization.id), current.defaultLanguage, c.get('oneBusinessIdentity'));
+        const ownersField = (field: string) => new ApiError('ROLE_NOT_PERMITTED', 'Only the firm’s owners change this', { reason: 'OWNER_FIELD', field });
+        // Left out, these two would be cleared, so leaving one out is a change too.
+        assertUnchanged({ bankDetails: body.bankDetails ?? null }, { bankDetails: current.bankDetails }, ownersField);
+        assertBrandUnchanged({ documentStyle: body.documentStyle, ink: body.ink, accent: body.accent, footerNote: body.footerNote ?? null, signLine: body.signLine, signerName: body.signerName }, branded, ownersField);
+      }
       // MUT-726: on a managed firm Malafat's Partner sets the invoicing defaults (language, VAT pricing, terms, bank).
       // MUT-1883 (ADR-542): the letterhead (style, ink, accent, footer, signer, sign line) is the profile's, set by a
       // session; Malafat's token may send it only as it stands (422 BRANDING_IN_MTB3A), a session the invoicing items.
@@ -2145,7 +2158,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       responses: { 200: json('The settings', IssuingSettingsSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const organization = await issuingProfile(c, 'settings');
+      const organization = await issuingProfile(c, 'documentTypes');
       if (!c.get('deliveryNotes')) throw validationError('FEATURE_OFF', 'Delivery notes are not available yet', { field: 'documentTypes' });
       const { documentTypes } = c.req.valid('json');
       const changes = documentTypes.DELIVERY_NOTE === undefined ? {} : { DELIVERY_NOTE: documentTypes.DELIVERY_NOTE };

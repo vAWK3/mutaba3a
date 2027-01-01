@@ -60,6 +60,8 @@ export interface InboundPipelineDeps {
   resolveTxt: ResolveTxt;
   config: EmailReceiptsConfig;
   accountantAccess: boolean;
+  /** MUT-2856 (MALAFAT_MONEY_RIGHTS): somebody who only sees a business's money files nothing into it. */
+  moneyRights?: boolean;
   /** MUT-1088: Gmail automatic forwards (EMAIL_RECEIPTS_AUTO_FORWARD, default on). */
   autoForward: boolean;
   /** MUT-1088: seals Gmail's confirmation link; null (no key) keeps none and sends no notice. */
@@ -230,7 +232,7 @@ async function processInner(deps: InboundPipelineDeps, task: InboundTask): Promi
   if (msg.refused) return log(deps, 'REFUSED', { reason: msg.refused.toLowerCase() });
   // MUT-1297: the intake may be on for invoice copies alone; receipts@ mail then files nothing (counted).
   if (!deps.config.on) return log(deps, 'REFUSED', { reason: 'off' });
-  const access = { accountantAccess: deps.accountantAccess };
+  const access = { accountantAccess: deps.accountantAccess, moneyRights: deps.moneyRights ?? false };
   // MUT-1304: no sender row holds the address: it may be an account's own verified sign-in email (made on the spot).
   const liveSender = async (key: string, address?: string) =>
     (await liveSenderFor(deps.store, key, now, access)) ?? (address ? accountEmailSenderFor(deps.store, address, now, access, (userId) => doorOpen(deps, userId)) : null);

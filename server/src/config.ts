@@ -186,6 +186,12 @@ const envSchema = z.object({
    */
   MALAFAT_FIRM_ISSUING: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2856 (ADR-841): an owner of a Malafat firm gives each person See, Record or Manage on its money, and MTB3A reads
+   * it on every call. Off (the default) = nothing is stored or read, and the role alone answers as before. On needs
+   * TEAM_ACCESS: a right is given to somebody on the team, and leaving the team ends it.
+   */
+  MALAFAT_MONEY_RIGHTS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-740 (ADR-287 D4): the countries whose invoicing rules are live here, a comma list of ISO 3166-1 alpha-2 codes.
    * A profile whose issuer country isn't listed cannot save issuer details or issue. Default Israel, the only pack
    * there is; anything that isn't a code refuses the boot.
@@ -1604,6 +1610,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.TEAM_NAMES && !config.TEAM_RECONCILER_ENABLED) refuse('TEAM_NAMES', 'sending names needs TEAM_RECONCILER_ENABLED, whose job sends them');
   if (config.TEAM_PROFILE_LIST && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_PROFILE_LIST', 'the Team profile list needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');
   if (config.TEAM_ACCESS && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET && config.TEAM_RECONCILER_ENABLED)) refuse('TEAM_ACCESS', 'the Team access check needs TEAM_SERVICE_URL, TEAM_SERVICE_SECRET and TEAM_RECONCILER_ENABLED (its job records which businesses are TEAM)');
+  if (config.MALAFAT_MONEY_RIGHTS && !config.TEAM_ACCESS) refuse('MALAFAT_MONEY_RIGHTS', 'money rights are given to people on the team and end with it: turn TEAM_ACCESS on first');
   if (config.TEAM_CONFIRM && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET && config.IDENTITY_PROJECT_ID && config.IDENTITY_RETURN_URL)) refuse('TEAM_CONFIRM', 'team changes need TEAM_SERVICE_URL, TEAM_SERVICE_SECRET, IDENTITY_PROJECT_ID and IDENTITY_RETURN_URL');
   if (config.ONE_BUSINESS_IDENTITY && !config.CLIENT_IDENTITY) refuse('ONE_BUSINESS_IDENTITY', 'Business details own the identity: turn CLIENT_IDENTITY on first');
   if (config.FORM_101 && !config.PAYROLL) refuse('FORM_101', 'Form 101 lives inside payroll: turn PAYROLL on first');

@@ -522,7 +522,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
     if (!services.usedTickets.claim(claims.n, claims.exp, now)) throw downloadUnavailable();
     // Before any read: nothing below may write, whoever asked.
     c.set('storeGuard', periodDownloadStoreGuard(claims.kind));
-    const { organization, shareLinkId, uploadsOnlyBy, noExpenses, role } = await recheckAccess(claims, { store: baseStore, pepper: settings.pepper, accountantAccess: options.accountantAccess, accountantOffice: c.get('accountantOffice') ?? false, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), viewerToken: body.viewerToken ?? null, now });
+    const { organization, shareLinkId, uploadsOnlyBy, noExpenses, role } = await recheckAccess(claims, { store: baseStore, pepper: settings.pepper, accountantAccess: options.accountantAccess, accountantOffice: c.get('accountantOffice') ?? false, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), viewerToken: body.viewerToken ?? null, moneyRights: c.get('malafatMoneyRights') === true, now });
     // MUT-1336: a selection is a person's, never a link's, and a role with no access to the profile's expenses has none.
     if (claims.type === SELECTION_TYPE && (claims.kind === 'link' || noExpenses)) throw downloadUnavailable();
     // MUT-1323: the detailed VAT report is a person's who sees all the profile's expenses, while the flag is on.

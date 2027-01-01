@@ -22,6 +22,12 @@ export interface TeamRoster {
   people(organizationId: string, actingUserId: string): Promise<TeamPerson[] | null>;
   /** Whether this MTB3A person is on the team, asked now and never from the cache. */
   standing(organizationId: string, userId: string): Promise<TeamStanding>;
+  /** MUT-2856: whose team row this is here (their Barmajiyat uid, or their MTB3A id until they link one); null for nobody's. */
+  userIdOf(uid: string): Promise<string | null>;
+  /** MUT-2856: whether they were removed from the team and added again after `since`, so what they held here ended (MUT-2781). Throws when the team doesn't answer. */
+  rejoinedAfter(organizationId: string, userId: string, since: Date): Promise<boolean>;
+  /** MUT-2856: `standing` by Barmajiyat account, for somebody who may have no MTB3A account yet. */
+  standingOfUid(organizationId: string, uid: string): Promise<TeamStanding>;
   /** After a role is given: what was last read about the person is asked again. */
   forget(organizationId: string, userId: string): Promise<void>;
 }
@@ -83,6 +89,23 @@ export function createTeamRoster(options: {
         const link = await identities.findByUser(userId);
         let row: TeamMembership | null = await client.memberOf(organizationId, link?.uid ?? userId);
         if (link && !row) row = await client.memberOf(organizationId, userId);
+        return row?.source === 'TEAM' && row.status === 'ACTIVE' ? 'active' : 'not_on_team';
+      } catch (error) {
+        noAnswer(error, 'team service did not answer whether a person is on a team');
+        return 'unavailable';
+      }
+    },
+    userIdOf: userOf,
+    async rejoinedAfter(organizationId, userId, since) {
+      const link = await identities.findByUser(userId);
+      let row = await client.memberOf(organizationId, link?.uid ?? userId);
+      if (link && !row) row = await client.memberOf(organizationId, userId);
+      return Boolean(row?.rejoined && since.getTime() < Date.parse(row.rejoined.at));
+    },
+    async standingOfUid(organizationId, uid) {
+      if (!(await teamOwned(organizationId))) return 'not_on_team';
+      try {
+        const row = await client.memberOf(organizationId, uid);
         return row?.source === 'TEAM' && row.status === 'ACTIVE' ? 'active' : 'not_on_team';
       } catch (error) {
         noAnswer(error, 'team service did not answer whether a person is on a team');
