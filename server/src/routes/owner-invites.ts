@@ -13,6 +13,7 @@ import { OWNERS_CEILING } from '../co-owners.js';
 import { businessCapFor, profileOwnerCap, storeBusinessCapOf } from '../billing/owner-cap.js';
 import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import type { HandoverRefusal } from '../co-owners.js';
+import { ReviewersBusinessError } from '../reviewers.js';
 import { ownedProfileCap } from './profiles.js';
 import {
   OWNER_INVITE_SIGNUP_TRIAL,
@@ -180,6 +181,8 @@ export function ownerInviteRefusalError(refusal: OwnerInviteRefusal | OwnerInvit
 /** MUT-834: one answer per handover refusal (AC1–AC2). A plan refusal names the receiver's plan (the receiver acts on it). */
 export function handoverRefusalError(refusal: HandoverRefusal | { kind: 'handover_pending' }, plan: { plan: Parameters<typeof planLimitError>[0]['plan']; canUpgrade: boolean } | null = null): ApiError {
   switch (refusal.kind) {
+    case 'reviewers_business':
+      return new ApiError('CONFLICT', new ReviewersBusinessError().message, { reason: 'REVIEWERS_BUSINESS' });
     case 'managed_in_malafat':
       return managedInMalafat();
     case 'not_co_ownable':

@@ -1,3 +1,8 @@
+## 2027-01-02 - Four gaps in the store reviewers' business guard (MUT-2860)
+- Why: a second read of the guard found the receipt-read event still sent, Checkout refusing by address only, and two ways the business could still change owner.
+- Changed (server): `receipt_ai_read` is silenced with the read; Checkout (own and accountant activation) refuses whoever owns the business, and no longer refuses by address; account closure and purge never pass it to a co-owner; no handover of it is requested or accepted (409 `CONFLICT`, reason `REVIEWERS_BUSINESS`).
+- Files: server/src/{co-owners,accounts/purge-plan,receipts/ai/ai-phase,routes/billing,routes/owner-invites,repositories/ports}.ts; tests reviewers-business, handover-rules, purge-plan (written and typechecked, not run).
+
 ## 2027-01-02 - The store reviewers' business is kept and not counted (MUT-2860)
 - Why: app store reviewers sign in to "Demo Bakery (DEMO)"; it must survive account closure and purges, never be charged, and stay out of analytics and operator figures.
 - Changed (server): `server/src/reviewers.ts` names that one profile; closure and purge block it, the billing engine and Checkout refuse it, operator handover and disconnect refuse it, cross-business scripts and usage and billing lists skip it, and no PostHog event is sent for it or its sign-ins. The portal and phone send none either.

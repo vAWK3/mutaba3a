@@ -275,8 +275,12 @@ export function createAiReadPhase<R extends AiReadItem>(options: AiReadPhaseOpti
       logger.info({ ...idOf(id), phase: 'ai', status: claim.kind }, `${port.noun} AI read not claimed`);
       return claim.kind;
     }
-    const ended = await silentFor(claim.record.organizationId, () => readClaimed(claim.record, at));
-    if (ended.status !== 'none') options.onEnded?.(ended);
+    // MUT-2860: `onEnded` inside too: it is where the read's event leaves.
+    const ended = await silentFor(claim.record.organizationId, async () => {
+      const result = await readClaimed(claim.record, at);
+      if (result.status !== 'none') options.onEnded?.(result);
+      return result;
+    });
     logger.info(
       { ...idOf(id), phase: 'ai', status: ended.status, attempts: claim.record.aiReadAttempts ?? 1, durationMs: Date.now() - started, code: ended.code, model: ended.model, filled: ended.filled, recheck: ended.recheck },
       `${port.noun} AI read`,

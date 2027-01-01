@@ -1,5 +1,6 @@
 import { canCoOwn, ownsProfile, profileOwnerOf, profileTypeOf } from './personal-profile.js';
 import type { AuditEventInput, GrantOwnerResult, MembershipRole, Organization, ProfileOwnerEntry, RemoveOwnerInput, RemoveOwnerResult } from './repositories/ports.js';
+import { isReviewers } from './reviewers.js';
 
 /**
  * MUT-373 (ADR-163): the co-owner rules both stores share, so the memory store and Postgres refuse, decide and
@@ -98,6 +99,8 @@ export function profileOwnersOf(organization: CoOwnable & Pick<Organization, 'fi
 
 /** Why a handover (immediate, or the accept of a requested one) is refused, read under the row lock, or null. */
 export type HandoverRefusal =
+  /** MUT-2860: the store reviewers' business keeps its owner. */
+  | { kind: 'reviewers_business' }
   | { kind: 'managed_in_malafat' }
   | { kind: 'not_co_ownable' }
   /** `fromUserId` is no longer the main owner (a handover elsewhere came first). */
@@ -110,7 +113,7 @@ export type HandoverRefusal =
   | { kind: 'plan_limit'; used: number; cap: number };
 
 export interface HandoverFacts {
-  organization: CoOwnable;
+  organization: CoOwnable & Pick<Organization, 'id'>;
   /** The main owner handing over; null = the operator, for whoever is the main owner now. */
   fromUserId: string | null;
   toUserId: string;
@@ -130,6 +133,7 @@ export interface HandoverFacts {
  */
 export function handoverRefusal(facts: HandoverFacts): HandoverRefusal | null {
   const { organization } = facts;
+  if (isReviewers(organization.id)) return { kind: 'reviewers_business' };
   if (organization.memberSyncAt !== null) return { kind: 'managed_in_malafat' };
   const creator = profileOwnerOf(organization);
   if (!creator || !canCoOwn(organization)) return { kind: 'not_co_ownable' };
@@ -145,14 +149,15 @@ export function handoverRefusal(facts: HandoverFacts): HandoverRefusal | null {
 
 /** Why a handover request (Q2 = B) is refused before any write, or null. Caps are checked at accept, not here (ux D9). */
 export function handoverRequestRefusal(facts: {
-  organization: CoOwnable;
+  organization: CoOwnable & Pick<Organization, 'id'>;
   actorId: string;
   toUserId: string;
   toRole: MembershipRole | null;
   /** A live (PENDING, unexpired) handover request on the profile. */
   pending: boolean;
-}): Extract<HandoverRefusal, { kind: 'managed_in_malafat' | 'not_co_ownable' | 'not_creator' | 'not_co_owner' }> | { kind: 'handover_pending' } | null {
+}): Extract<HandoverRefusal, { kind: 'reviewers_business' | 'managed_in_malafat' | 'not_co_ownable' | 'not_creator' | 'not_co_owner' }> | { kind: 'handover_pending' } | null {
   const { organization } = facts;
+  if (isReviewers(organization.id)) return { kind: 'reviewers_business' };
   if (organization.memberSyncAt !== null) return { kind: 'managed_in_malafat' };
   const creator = profileOwnerOf(organization);
   if (!creator || !canCoOwn(organization)) return { kind: 'not_co_ownable' };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decidePurge, purgeAuditRows, transferTargetOf, type PurgeCandidate, type PurgeProfile } from '../purge-plan.js';
+import { REVIEWERS_PROFILE_ID } from '../../reviewers.js';
 
 const ME = '00000000-0000-4000-8000-000000000001';
 const at = (day: number) => new Date(Date.UTC(2026, 9, day));
@@ -61,6 +62,26 @@ describe('decidePurge (D6, R10)', () => {
       throw new Error('never asked about a profile the person did not create');
     });
     expect(decision).toEqual({ deleteProfileIds: [], transfers: [], leaveProfileIds: ['p-firm', 'p-theirs'], blockedProfileIds: [] });
+  });
+});
+
+describe('decidePurge and the store reviewers’ business (MUT-2860)', () => {
+  const nothing = { deleteProfileIds: [], transfers: [], leaveProfileIds: [] };
+
+  it('is neither deleted nor passed to a co-owner: its creator’s account waits', () => {
+    for (const others of [[], [candidate('partner')], [candidate('bookkeeper', { role: 'BOOKKEEPER' })]]) {
+      expect(decidePurge(ME, [business(REVIEWERS_PROFILE_ID)], () => others)).toEqual({ ...nothing, blockedProfileIds: [REVIEWERS_PROFILE_ID] });
+    }
+  });
+
+  it('only loses the membership of someone who didn’t create it', () => {
+    const decision = decidePurge(ME, [someoneElses(REVIEWERS_PROFILE_ID)], () => []);
+    expect(decision).toEqual({ ...nothing, leaveProfileIds: [REVIEWERS_PROFILE_ID], blockedProfileIds: [] });
+  });
+
+  it('leaves the same person’s other businesses decided as before', () => {
+    const decision = decidePurge(ME, [business(REVIEWERS_PROFILE_ID), business('p-shared'), business('p-solo')], (id) => (id === 'p-solo' ? [] : [candidate('partner')]));
+    expect(decision).toEqual({ deleteProfileIds: ['p-solo'], transfers: [{ organizationId: 'p-shared', toUserId: 'partner' }], leaveProfileIds: [], blockedProfileIds: [REVIEWERS_PROFILE_ID] });
   });
 });
 

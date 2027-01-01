@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { handoverRefusal, handoverRequestRefusal, ownerTransferredAudit, type HandoverFacts } from '../co-owners.js';
+import { REVIEWERS_PROFILE_ID } from '../reviewers.js';
 
 /** MUT-834: the handover rules both stores share (AC1, AC2). */
-const profile = { ownerUserId: 'basel', personalOwnerUserId: null, profileType: 'BUSINESS' as const, memberSyncAt: null };
+const profile = { id: '00000000-0000-4000-8000-0000000000aa', ownerUserId: 'basel', personalOwnerUserId: null, profileType: 'BUSINESS' as const, memberSyncAt: null };
 const facts = (over: Partial<HandoverFacts> = {}): HandoverFacts => ({ organization: profile, fromUserId: 'basel', toUserId: 'lina', toRole: 'OWNER', toOwnedCount: 1, maxOwnedProfiles: 6, businessCap: null, ...over });
 
 describe('handoverRefusal', () => {
@@ -40,6 +41,16 @@ describe('handoverRequestRefusal', () => {
     expect(handoverRequestRefusal({ ...base, pending: true })).toEqual({ kind: 'handover_pending' });
     expect(handoverRequestRefusal({ ...base, actorId: 'lina' })).toEqual({ kind: 'not_creator' });
     expect(handoverRequestRefusal({ ...base, toRole: null })).toEqual({ kind: 'not_co_owner' });
+  });
+});
+
+describe('the store reviewers’ business (MUT-2860)', () => {
+  const reviewers = { ...profile, id: REVIEWERS_PROFILE_ID };
+
+  it('is never handed over: by the operator, by the main owner’s request or by a co-owner’s accept', () => {
+    expect(handoverRefusal(facts({ organization: reviewers }))).toEqual({ kind: 'reviewers_business' });
+    expect(handoverRefusal(facts({ organization: reviewers, fromUserId: null }))).toEqual({ kind: 'reviewers_business' });
+    expect(handoverRequestRefusal({ organization: reviewers, actorId: 'basel', toUserId: 'lina', toRole: 'OWNER', pending: false })).toEqual({ kind: 'reviewers_business' });
   });
 });
 
