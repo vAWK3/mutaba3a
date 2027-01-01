@@ -67,7 +67,7 @@ export function MemberRow({ member, editable, lastOwner, failure, clientCount, o
         {withoutAccess && member.pending && <span className="hp-option-sub">{t('hosted.members.pending')}</span>}
         {invited && <span className="hp-option-sub">{isExpired(member) ? t('hosted.members.invitedExpired') : t('hosted.members.invitedUntil', { date: expires })}</span>}
         {lastOwner && <span className="hp-option-sub">{t('hosted.members.lastOwner')}</span>}
-        {clientCount != null && !invited && <span className="hp-option-sub" data-testid="member-client-count">{tp('hosted.office.clients', clientCount)}</span>}
+        {clientCount != null && !invited && !withoutAccess && <span className="hp-option-sub" data-testid="member-client-count">{tp('hosted.office.clients', clientCount)}</span>}
       </div>
       {!open && (
         <div className="hp-passkey-actions">

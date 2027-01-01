@@ -1,6 +1,6 @@
 ## 2027-01-01 - A role for somebody already on the Barmajiyat team (MUT-1893, ADR-837)
 - Why: a person added to the business on Barmajiyat was not on the Team page, so the owner had to invite them again.
-- Changed (server): for the owner of a business whose team Barmajiyat keeps, `GET /v1/members?include=team` also lists who is on the team with no MTB3A role (`onTeam`), and leaves out who was removed there. `POST /v1/members {userId, role}` gives the role, after asking the Team service whether the person is on the team now. Plan seats as for an invitation. Only with TEAM_ACCESS on. API 1.698.0-mut1893. No migration.
+- Changed (server): for the owner of a business whose team Barmajiyat keeps, `GET /v1/members?include=team` also lists who is on the team with no MTB3A role (`onTeam`); who was removed there keeps their row until the owner removes it. `POST /v1/members {userId, role}` gives the role, after asking the Team service whether the person is on the team now. Plan seats as for an invitation; the person's own open invitation ends. Only with TEAM_ACCESS on. API 1.698.0-mut1893. No migration.
 - Changed (website): that person is in the list as No access in MTB3A. The owner picks a role there; it saves at once, with Undo.
 - Files: server/src/identity/{team-roster,team-client}.ts, routes/{members,firm-members}.ts, repositories/{ports,prisma,memory}.ts; src/hosted/pages/members/{MembersPage,MemberRow}.tsx, data/memberQueries.ts; test server/src/__tests__/routes-team-role.test.ts.
 

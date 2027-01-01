@@ -14418,7 +14418,8 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 3. It is open only with TEAM_ACCESS on, so a role given from the team ends when the person leaves it.
 4. A person who hasn't signed in to MTB3A is listed and can take no role: a membership needs an account.
 5. `include=team` is asked for by name, so an older app is never sent a person with no role.
-6. Somebody removed and added again starts from nothing (ADR-835).
+6. Somebody removed and added again starts from nothing (ADR-835), and is listed without a role. Somebody who left and stayed out keeps their row, since it still holds a seat; Remove frees it.
+7. Giving the role ends the person's own open invitation.
 
 **Consequences.** One Team call per visit to the page; when it doesn't answer, the page shows the members alone. Giving a role then answers 503 and changes nothing.
 ## ADR-836: a fresh Barmajiyat sign-in confirms the open session in place of MTB3A's password (MUT-2586), 2027-01-01

@@ -299,6 +299,16 @@ export function describeLedgerStoreFirmInvitationsContract(name: string, makeSto
         expect(await store.memberships.find(lina.id, org.id)).toBeNull();
         expect(await add(store, org.id, lina.id, rana.id, 'OWNER', 1)).toMatchObject({ kind: 'added' });
       });
+
+      it('ends the person’s own open invitation, which takes no second seat', async () => {
+        const store = await makeStore();
+        const { org, rana } = await firm(store);
+        const { user: lina } = await store.users.create(userInput());
+        await invite(store, org.id, rana.id, { email: lina.email!, role: 'SUBMITTER' });
+        expect(await add(store, org.id, lina.id, rana.id, 'BOOKKEEPER', 1)).toMatchObject({ kind: 'added' });
+        expect(await store.firmInvitations.listPending(org.id)).toEqual([]);
+        expect(await audits(store, org.id, 'invitation.revoked')).toHaveLength(1);
+      });
     });
 
     describe('memberships.removeMember', () => {

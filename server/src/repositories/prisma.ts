@@ -4662,12 +4662,19 @@ export class PrismaLedgerStore implements LedgerStore {
           const { organizationId, userId, role, at } = input;
           await lockOrganization(tx, organizationId);
           const organization = await teamOrganizationIn(tx, organizationId);
-          if (!organization || !(await tx.user.findUnique({ where: { id: userId }, select: { id: true } }))) return { kind: 'not_found' };
+          const person = await tx.user.findUnique({ where: { id: userId }, select: { email: true } });
+          if (!organization || !person) return { kind: 'not_found' };
           const team = teamRefusal(organization);
           if (team) return team;
           if (await tx.membership.findUnique({ where: { userId_organizationId: { userId, organizationId } }, select: { userId: true } })) return { kind: 'already_member' };
-          const seat = seatRefusal(role, await staffSeatsIn(tx, organizationId, at, null), input.maxStaff);
+          // Their own open invitation gives way to the role, so the two never hold two seats.
+          const open = person.email ? await tx.firmInvitation.findFirst({ where: { organizationId, email: person.email, status: 'PENDING' } }) : null;
+          const seat = seatRefusal(role, await staffSeatsIn(tx, organizationId, at, open?.id ?? null), input.maxStaff);
           if (seat) return seat;
+          if (open) {
+            await tx.firmInvitation.update({ where: { id: open.id }, data: { status: 'REVOKED', decidedAt: at } });
+            await writeAudit(tx, [invitationAudit(toFirmInvitation(open), 'invitation.revoked', input.audit.actorId!, input.audit.requestId ?? null)], at);
+          }
           await startAccess(tx, { organizationId, userId, at });
           const membership = await tx.membership.create({ data: { userId, organizationId, role, createdAt: at } });
           await tx.auditEvent.createMany({ data: auditRows([{ ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role } }], at) });

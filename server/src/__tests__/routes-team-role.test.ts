@@ -90,6 +90,16 @@ describe('who is on the team with no role here', () => {
   });
 });
 
+describe('two rows of one person', () => {
+  it('their Barmajiyat row decides, and a nameless person is left out', async () => {
+    const s = await setup();
+    const nour = await s.onTeam('Nour Aziz', 'uid-nour', 'REMOVED');
+    s.team.set(nour.userId, { id: nour.userId, status: 'ACTIVE' });
+    s.team.set('uid-unknown', { id: 'uid-unknown', status: 'ACTIVE' });
+    expect((await s.list()).map((i) => i.name)).toEqual(['Rana Saleh']);
+  });
+});
+
 describe('giving the role', () => {
   it('opens the business with that role at once, audits it, and removal from the team ends it within a minute', async () => {
     const s = await setup();
@@ -105,7 +115,8 @@ describe('giving the role', () => {
     s.team.set('uid-nour', { id: 'uid-nour', status: 'REMOVED' });
     s.later(FRESH_SECONDS);
     expect((await s.expenses(nour)).status).toBe(404);
-    expect((await s.list()).map((i) => i.name)).toEqual(['Rana Saleh']);
+    // Still listed with the seat they hold, so the owner can remove them.
+    expect((await s.list()).find((i) => i.name === 'Nour Aziz')).toMatchObject({ role: 'BOOKKEEPER', userId: nour.userId });
   });
 
   it('answers the same 404 for somebody not on the team, with an account or not', async () => {

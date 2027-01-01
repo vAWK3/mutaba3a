@@ -5545,13 +5545,19 @@ export class MemoryLedgerStore implements LedgerStore {
     addFromTeam: async (input) => {
       const { organizationId, userId, role, at } = input;
       const organization = this.teamOrg(organizationId);
-      if (!organization || !this.people.has(userId)) return { kind: 'not_found' };
+      const person = this.people.get(userId);
+      if (!organization || !person) return { kind: 'not_found' };
       const team = teamRefusal(organization);
       if (team) return team;
       const key = membershipKey(userId, organizationId);
       if (this.members.has(key)) return { kind: 'already_member' };
-      const seat = seatRefusal(role, this.staffSeatsOf(organizationId, at), input.maxStaff);
+      const open = [...this.firmInvitationMap.values()].find((i) => i.organizationId === organizationId && i.email === person.email && i.status === 'PENDING');
+      const seat = seatRefusal(role, this.staffSeatsOf(organizationId, at, open?.id ?? null), input.maxStaff);
       if (seat) return seat;
+      if (open) {
+        Object.assign(open, { status: 'REVOKED', decidedAt: at });
+        this.pushEvents([invitationAudit(open, 'invitation.revoked', input.audit.actorId!, input.audit.requestId ?? null)], at);
+      }
       this.startAccess(userId, organizationId, at);
       const membership: MembershipRecord = { userId, organizationId, role, createdAt: at };
       this.members.set(key, membership);

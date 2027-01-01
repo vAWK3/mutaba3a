@@ -61,24 +61,21 @@ export function createTeamRoster(options: {
   return {
     async people(organizationId, actingUserId) {
       if (!(await teamOwned(organizationId))) return null;
-      let ids: string[];
+      let members: Array<{ id: string; active: boolean }>;
       try {
         const state = await client.state(organizationId);
         if (!state || state.source !== 'TEAM') return null;
-        ids = state.members.filter((m) => m.status === 'ACTIVE').map((m) => m.id);
+        members = state.members.map((m) => ({ id: m.id, active: m.status === 'ACTIVE' }));
       } catch (error) {
         noAnswer(error, 'team service did not answer who is on a team');
         return null;
       }
-      const rows = await Promise.all(ids.map(async (id) => ({ id, userId: await userOf(id) })));
-      const names = await namesFor(actingUserId, rows.filter((r) => r.userId === null).map((r) => r.id));
-      // Two rows of one person (before and after they linked) read as one.
-      const seen = new Set<string>();
-      return rows.flatMap(({ id, userId }) => {
-        if (userId && seen.has(userId)) return [];
-        if (userId) seen.add(userId);
-        return [{ userId, name: userId ? null : (names.get(id) ?? null) }];
-      });
+      const rows = await Promise.all(members.map(async (m) => ({ ...m, userId: await userOf(m.id) })));
+      // Two rows of one person (before and after they linked) are one: the Barmajiyat row decides, as in `standing`.
+      const linked = new Set(rows.filter((r) => r.userId && r.userId !== r.id).map((r) => r.userId));
+      const active = rows.filter((r) => r.active && !(r.userId === r.id && linked.has(r.userId)));
+      const names = await namesFor(actingUserId, active.filter((r) => r.userId === null).map((r) => r.id));
+      return active.map(({ id, userId }) => ({ userId, name: userId ? null : (names.get(id) ?? null) }));
     },
     async standing(organizationId, userId) {
       if (!(await teamOwned(organizationId))) return 'not_on_team';

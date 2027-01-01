@@ -54,7 +54,7 @@ export function memberRoutes(store: LedgerStore, roster: TeamRoster | null = nul
       path: '/v1/members',
       tags: ['Profiles'],
       summary: 'Who is on this profile (MUT-596); a firm owner also sees pending invitations (MUT-306)',
-      description: 'On a firm, not for a SUBMITTER: 403 ROLE_NOT_PERMITTED { domain: members } (MUT-305). MUT-306: members carry `userId`; for the firm’s OWNER, pending invitations follow the members (`kind: invitation`, expired ones included). MUT-1893: with `include=team`, for the OWNER of a business whose team Barmajiyat keeps, the people on that team with no MTB3A role are listed too (`onTeam`), and who left the team is not.',
+      description: 'On a firm, not for a SUBMITTER: 403 ROLE_NOT_PERMITTED { domain: members } (MUT-305). MUT-306: members carry `userId`; for the firm’s OWNER, pending invitations follow the members (`kind: invitation`, expired ones included). MUT-1893: with `include=team`, for the OWNER of a business whose team Barmajiyat keeps, the people on that team with no MTB3A role are listed too (`onTeam`), and somebody removed from it and added again is there without their old role.',
       security: PERSON,
       request: { query: MembersQuerySchema },
       responses: { 200: { description: 'Members', content: { 'application/json': { schema: MembersSchema } } }, ...errorResponses },
@@ -72,12 +72,14 @@ export function memberRoutes(store: LedgerStore, roster: TeamRoster | null = nul
         const managesTeam = firmRole === 'OWNER' && teamRefusal(organization) === null;
         const people = managesTeam && c.req.valid('query').include === 'team' ? ((await roster?.people(organization.id, user.id)) ?? null) : null;
         const held = await store.memberships.listByOrganization(organization.id);
-        // `find` asks the team (team-access.ts): a role from before the person left it opens nothing, so it isn't shown as one.
-        const stands = people ? await Promise.all(held.map(async (m) => (await store.memberships.find(m.userId, organization.id)) !== null)) : null;
-        const memberships = stands ? held.filter((_, i) => stands[i]) : held;
+        // `find` asks the team (team-access.ts): the role of somebody removed and added again opens nothing, so they read as
+        // without one. Who left and stayed out keeps their row: it holds a seat until the owner removes it.
+        const teamNow = new Set((people ?? []).map((p) => p.userId));
+        const stands = await Promise.all(held.map(async (m) => !teamNow.has(m.userId) || (await store.memberships.find(m.userId, organization.id)) !== null));
+        const memberships = held.filter((_, i) => stands[i]);
         const withRole = new Set(memberships.map((m) => m.userId));
         const noRole: Member[] = await Promise.all(
-          (people ?? []).filter((p) => !p.userId || !withRole.has(p.userId)).map(async (p) => ({
+          (people ?? []).filter((p) => (p.userId ? !withRole.has(p.userId) : p.name)).map(async (p) => ({
             name: p.userId ? await nameOf(p.userId) : (p.name ?? ''),
             role: null,
             malafatRole: null,
