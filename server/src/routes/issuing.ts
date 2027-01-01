@@ -1699,7 +1699,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const branded = brandedIssuer(current, await store.brandPacks.get(organization.id), current.defaultLanguage, c.get('oneBusinessIdentity'));
         const ownersField = (field: string) => new ApiError('ROLE_NOT_PERMITTED', 'Only the firm’s owners change this', { reason: 'OWNER_FIELD', field });
         // Left out, these two would be cleared, so leaving one out is a change too.
-        assertUnchanged({ bankDetails: body.bankDetails ?? null }, current, ownersField);
+        assertUnchanged({ bankDetails: body.bankDetails ?? null }, { bankDetails: current.bankDetails }, ownersField);
         assertBrandUnchanged({ documentStyle: body.documentStyle, ink: body.ink, accent: body.accent, footerNote: body.footerNote ?? null, signLine: body.signLine, signerName: body.signerName }, branded, ownersField);
       }
       // MUT-726: on a managed firm Malafat's Partner sets the invoicing defaults (language, VAT pricing, terms, bank).

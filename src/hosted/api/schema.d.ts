@@ -5920,6 +5920,215 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/members/money-rights/{uid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give or take a person’s money right on a Malafat firm (MUT-2856)
+         * @description Malafat acting as a Partner, who must own the business in MTB3A. Never yourself (403 reason SELF) and never another owner (409 reason OWNER). For more than the person has now, the Team service is asked at that moment whether they are on the team: 404 for anybody else, 409 reason NO_ACCOUNT for somebody who has not opened MTB3A yet, 503 when it does not answer. Taking never asks. In force from the person’s next request. The same right again changes nothing, so no Idempotency-Key. 404 while rights are off; 409 reason RIGHTS_NOT_GIVEN_HERE on a firm the Team service does not keep. Audited as `member.money_right_changed` { from, to }. Since 1.701.0-mut2856.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The person’s Barmajiyat account */
+                    uid: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MoneyRightRequest"];
+                };
+            };
+            responses: {
+                /** @description The person’s right now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MemberMoneyRight"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE: the team could not be read; nothing was changed */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integration/members/{uid}/money-right": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Lower a person’s money right, with the firm’s key (MUT-2856)
+         * @description For Malafat’s hourly check, when a role there no longer gives what the person has here. It only ever lowers: a right above the one held is 409 reason RAISE_REFUSED, somebody with no role here is 404, an owner 409 reason OWNER. 404 while rights are off. Audited as `member.money_right_changed` by the key. Since 1.701.0-mut2856.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The person’s Barmajiyat account */
+                    uid: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MoneyRightRequest"];
+                };
+            };
+            responses: {
+                /** @description The person’s right now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MemberMoneyRight"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profileId}/owner-invites": {
         parameters: {
             query?: never;
@@ -12958,7 +13167,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT with details.reason NOT_CONNECTED: bind the tenant first */
+                /** @description CONFLICT with details.reason NOT_CONNECTED: bind the tenant first; RIGHTS_GIVEN_BY_OWNERS: money rights are on and the firm’s owners give them (MUT-2856) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -99461,6 +99670,11 @@ export interface components {
             hasLogo: boolean;
             /** @enum {boolean} */
             barmajiyatBill?: true;
+            /**
+             * @description MUT-2856 (ADR-841): what you may do with this firm's money, on a Malafat firm whose team the Team service owns. OWNER: everything; MANAGE: a Bookkeeper, and fee agreements and retainers (through Malafat), owed amounts and money settings; RECORD: a Bookkeeper; SEE: reads, changes nothing; NONE: your own expenses. Absent = rights are not given here and `role` alone answers. Additive since 1.701.0-mut2856.
+             * @enum {string}
+             */
+            moneyRight?: "NONE" | "SEE" | "RECORD" | "MANAGE" | "OWNER";
             issuesInvoicesElsewhere: boolean;
             billTermDays: number;
             customersPayByTransfer?: boolean | null;
@@ -100606,6 +100820,18 @@ export interface components {
             profileId: string;
             /** @enum {string} */
             role: "OWNER" | "BOOKKEEPER" | "SUBMITTER";
+        };
+        MemberMoneyRight: {
+            uid: string;
+            right: components["schemas"]["MoneyRight"];
+        };
+        /**
+         * @description NONE: their own expenses; SEE: reads the firm’s money; RECORD: a Bookkeeper; MANAGE: a Bookkeeper, and fee agreements, owed amounts and money settings
+         * @enum {string}
+         */
+        MoneyRight: "NONE" | "SEE" | "RECORD" | "MANAGE";
+        MoneyRightRequest: {
+            right: components["schemas"]["MoneyRight"];
         };
         InviteOwnerRequest: {
             /** Format: email */

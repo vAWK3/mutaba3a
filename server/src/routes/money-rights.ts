@@ -6,7 +6,7 @@ import { keyAuth, requireCapability, requireScope, sessionAuth, type AppEnv, typ
 import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import { ApiError } from '../errors.js';
 import type { TeamRoster } from '../identity/team-roster.js';
-import { invitedAgain } from '../invited-again.js';
+import { invitedAgain, withAuditMetadata } from '../invited-again.js';
 import { ownsProfile } from '../personal-profile.js';
 import type { AuditEventInput, LedgerStore, SetMoneyRightResult } from '../repositories/ports.js';
 import { staffSeatsFor } from './firm-members.js';
@@ -113,7 +113,7 @@ export function moneyRightRoutes(options: { store: LedgerStore; roster: TeamRost
       const member = await store.memberships.find(userId, organization.id);
       if (member?.role === 'OWNER') throw refused('owner');
       const raises = raisesMoneyRight(member ? heldMoneyRight(member) : null, right);
-      const audit = auditOf(c, { organizationId: organization.id, actorType: 'USER', actorId: user.id }, userId);
+      let audit = auditOf(c, { organizationId: organization.id, actorType: 'USER', actorId: user.id }, userId);
       let seats: Awaited<ReturnType<typeof staffSeatsFor>> | null = null;
       if (raises) {
         assertOnTeam(await roster.standing(organization.id, userId));
@@ -121,7 +121,7 @@ export function moneyRightRoutes(options: { store: LedgerStore; roster: TeamRost
         if (!person || person.status !== 'ACTIVE') throw notOnTeam();
         seats = await staffSeatsFor(store, organization, now);
         // MUT-2781: ends a role left from before they were removed from the team, and says in the log that they were here.
-        if (!member) audit.metadata = await invitedAgain(store, { organizationId: organization.id, email: person.email, choice: undefined, actorId: user.id, requestId: c.get('requestId'), at: now });
+        if (!member) audit = withAuditMetadata(audit, await invitedAgain(store, { organizationId: organization.id, email: person.email, choice: undefined, actorId: user.id, requestId: c.get('requestId'), at: now }));
       }
       const result = await store.memberships.setMoneyRight({ organizationId: organization.id, userId, right, at: now, mayRaise: raises, maxStaff: seats?.cap ?? null, audit });
       if (result.kind === 'seat_limit') throw planLimitError({ limit: 'members', plan: seats!.plan, nextPlan: nextPlanFor(seats!.plan), canUpgrade: c.get('planCheckout') ?? false, used: result.used, cap: result.cap });
