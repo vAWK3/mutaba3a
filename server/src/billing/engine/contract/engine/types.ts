@@ -108,7 +108,7 @@ export interface Line {
   trialEndsOn?: Day;
   /** The last day it is on. */
   endsAt?: Day;
-  /** The last day it would be on if it were ended today. Absent when it is ending already or hasn't started. */
+  /** The last day it would be on if it were ended today. Absent when it hasn't started, or is ending already, unless by a given plan's day and today would be sooner. */
   canEndOn?: Day;
   /** A per-unit line: the last closed month's count. A pack that can be bought more than once: how many are on. */
   quantity?: number;
