@@ -119,6 +119,19 @@ describe('several fit', () => {
     expect(at('c-cedar')).toEqual([named.rowKey]);
     expect(at('c-olive')).toEqual([]);
   });
+  it('and the row is then that payment, never income for the client it names (MUT-2763)', () => {
+    const named = tx('OLIVE HOUSE transfer', '50000');
+    const ask = (recorded: PaymentCandidate[]) => suggest(reading([named]), context({ recorded }), decided(named.rowKey, { choice: 'INCOME', customerId: 'c-cedar' })).transactions[0]!;
+    const late = paid('p1', { ...cedar, createdAt: T(6) });
+    expect(ask([late]).suggestion).toEqual(link('p1'));
+    expect(ask([late, paid('p2', { ...cedar, createdAt: T(6) })]).suggestion).toEqual({ choice: 'SKIP', reason: 'choose' });
+    expect(ask([late, paid('p3', { ...olive, createdAt: T(6) })]).suggestion).toEqual({ choice: 'SKIP', reason: 'choose' });
+  });
+  it('two rows and one payment of that client: one takes it, the other stays income for the client they chose (MUT-2763)', () => {
+    const two = [tx('OLIVE HOUSE transfer', '50000'), tx('OLIVE HOUSE transfer', '50000', { occurrence: 1 })];
+    const both = new Map(two.map((r): [string, DecidedRow] => [r.rowKey, { choice: 'INCOME', link: null, customerId: 'c-cedar', updatedAt: T(5) }]));
+    expect(suggest(reading(two), context({ recorded: [paid('p1', { ...cedar, createdAt: T(6) })] }), both).transactions.map((r) => r.suggestion)).toEqual([link('p1'), { choice: 'INCOME', reason: null, customerId: 'c-cedar' }]);
+  });
 });
 
 describe('a row whose sign was not read', () => {

@@ -25,7 +25,7 @@ const READ = { id: 'r', paymentAccount: { id: 'acc', kind: 'BANK' } } as unknown
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const strip = (text: string | null | undefined) => (text ?? '').replace(/[⁦-⁩]/g, '');
 
-function open({ features = ['withholding_tax'], settle = () => json({ receivable: {}, payment: { id: PAY } }, 201), held = null as HeldPayment | null, issued = null as string | null } = {}) {
+function open({ features = ['withholding_tax'], settle = () => json({ receivable: {}, payment: { id: PAY } }, 201), held = null as HeldPayment | null, issued = null as string | null, row = ROW } = {}) {
   const posts: StubRequest[] = [];
   const owed: Receivable = { ...receivable(R, C1, PROJECTS[0].id, '3894.00', 'DUE', '2026-12-30'), origin: 'ADJUSTMENT' };
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -45,7 +45,7 @@ function open({ features = ['withholding_tax'], settle = () => json({ receivable
   const onHeld = vi.fn();
   function Row() {
     const [kept, setKept] = useState(held);
-    return <ShortInvoice row={ROW} profile={BUSINESS} customerId={C1} read={READ} held={kept} onHeld={(next) => (onHeld(next), setKept(next))} onPaid={onPaid} />;
+    return <ShortInvoice row={row} profile={BUSINESS} customerId={C1} read={READ} held={kept} onHeld={(next) => (onHeld(next), setKept(next))} onPaid={onPaid} />;
   }
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
@@ -97,6 +97,39 @@ describe('ShortInvoice (MUT-2763)', () => {
     expect(screen.getByRole('button', { name: 'Still to collect' })).toBeTruthy();
     expect(onPaid).not.toHaveBeenCalled();
     expect(onHeld).not.toHaveBeenCalled();
+  });
+
+  const dated = (occurredOn: string): ReviewRow => ({ ...ROW, choice: { choice: 'INCOME', categoryId: null, customerId: C1, link: null, description: null, occurredOn, sign: null, targetProfileId: null, updatedAt: '2026-12-15T00:00:00.000Z' } });
+
+  it('the payment takes the day the person gave the row', async () => {
+    const { posts, onPaid, user } = open({ row: dated('2026-12-11') });
+    await user.click(await screen.findByRole('button', { name: 'Withheld at source' }));
+    await waitFor(() => expect(onPaid).toHaveBeenCalled());
+    expect(posts[0]!.body).toMatchObject({ paidAt: '2026-12-11' });
+  });
+
+  it('a day too far from the bank’s to stay linked asks nothing', async () => {
+    open({ row: dated('2026-12-06') });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTestId('statement-short')).toBeNull();
+  });
+
+  it('a refusal ends its attempt: the same answer after the month is reopened goes out on a new key', async () => {
+    let closed = true;
+    const { posts, onPaid, user } = open({
+      settle: () => {
+        if (!closed) return json({ receivable: {}, payment: { id: PAY } }, 201);
+        closed = false;
+        return json({ error: { code: 'PERIOD_CLOSED', message: 'x', details: { month: '2026-12', closedThrough: '2026-12' }, requestId: 'r' } }, 409);
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Withheld at source' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Withheld at source' })).not.toBeDisabled());
+    await user.click(screen.getByRole('button', { name: 'Withheld at source' }));
+    await waitFor(() => expect(onPaid).toHaveBeenCalledWith(PAY));
+    expect(posts[1]!.body).toEqual(posts[0]!.body);
+    expect(posts[1]!.headers.get('Idempotency-Key')).not.toBe(posts[0]!.headers.get('Idempotency-Key'));
   });
 
   it('a lost answer leaves only the same answer, sent again as it was on the same key', async () => {

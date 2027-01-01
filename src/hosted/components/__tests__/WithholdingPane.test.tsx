@@ -116,6 +116,26 @@ describe('Withholding tax on a recorded payment (MUT-2763)', () => {
     expect(same.puts()).toEqual([]);
   });
 
+  it('a closed month ends the attempt: Save after it is reopened goes out on a new key', async () => {
+    let closed = true;
+    const record = paid();
+    const { user, puts, onClose } = open(record, {
+      put: () => {
+        if (!closed) return json({ reversed: record, payment: record });
+        closed = false;
+        return json({ error: { code: 'PERIOD_CLOSED', message: 'x', details: { month: '2026-10', closedThrough: '2026-10' }, requestId: 'r' } }, 409);
+      },
+    });
+    await openPane(user);
+    await user.click(screen.getByRole('radio', { name: '5%' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).not.toBeDisabled());
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(puts()[1]!.headers.get('Idempotency-Key')).not.toBe(puts()[0]!.headers.get('Idempotency-Key'));
+  });
+
   it('a receipt issued meanwhile keeps the sheet open and says so', async () => {
     const { user, onClose } = open(paid(), { put: () => json({ error: { code: 'CONFLICT', message: 'x', details: { reason: 'HAS_DOCUMENT' }, requestId: 'r' } }, 409) });
     await openPane(user);

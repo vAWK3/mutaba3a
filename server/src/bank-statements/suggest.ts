@@ -456,18 +456,26 @@ function suggestRow(row: RowInput, kind: StatementKind, accountTail: string | nu
 /** A payment that fits was recorded after the person chose Income: they never saw it, so the row asks again. One of the client they chose fits, whoever the row names. */
 const paidSince = (fits: readonly PaymentFit[], d: DecidedRow | undefined) => d?.choice === 'INCOME' && fits.some((f) => (!f.other || (d.customerId != null && f.item.customerId === d.customerId)) && f.item.createdAt > d.updatedAt);
 
+/** A row that asks again keeps the client the person chose: that client's payments are its own, as if the bank had named them. */
+function asChosen(row: MoneyInRow, d: DecidedRow): MoneyInRow {
+  if (d.customerId == null) return row;
+  const fits = row.fits.map((f) => (f.item.customerId === d.customerId ? { ...f, named: true, other: false } : f)).sort(betterFit);
+  return { ...row, fits };
+}
+
 /**
  * MUT-2558: money in against the payments already recorded. A payment is one row's: the person's own link takes it first,
  * then the row that fits it best. "Several fit" is judged before anything is taken, so choosing one row's payment never
  * links another row by itself.
  */
-function settleMoneyIn(rows: readonly MoneyInRow[], context: SuggestContext, decided: ReadonlyMap<string, DecidedRow>): { results: Map<string, RowResult>; outdated: string[] } {
+function settleMoneyIn(read: readonly MoneyInRow[], context: SuggestContext, decided: ReadonlyMap<string, DecidedRow>): { results: Map<string, RowResult>; outdated: string[] } {
   const chosen = new Map<string, string>();
   for (const [rowKey, d] of decided) if (d.choice === 'LINK' && d.link?.kind === 'payment') chosen.set(d.link.id, rowKey);
   const free = (row: MoneyInRow) => row.fits.filter((f) => (chosen.get(f.item.id) ?? row.rowKey) === row.rowKey);
-  const outdated = rows
+  const outdated = read
     .filter((row) => paidSince(free(row), decided.get(row.rowKey)))
     .map((row) => row.rowKey);
+  const rows = read.map((row) => (outdated.includes(row.rowKey) ? asChosen(row, decided.get(row.rowKey)!) : row));
   const competes = (row: MoneyInRow) => !decided.get(row.rowKey)?.choice || outdated.includes(row.rowKey);
   const wants = (row: MoneyInRow) => {
     const fit = clearFit(row.fits);
@@ -486,7 +494,7 @@ function settleMoneyIn(rows: readonly MoneyInRow[], context: SuggestContext, dec
     const mine = (f: PaymentFit) => (takenBy.get(f.item.id) ?? row.rowKey) === row.rowKey;
     const matches = paymentMatches(free(row));
     const fit = wants(row);
-    const customerId = clientOf(row.description, context);
+    const customerId = (outdated.includes(row.rowKey) ? decided.get(row.rowKey)?.customerId : null) ?? clientOf(row.description, context);
     const suggestion: RowSuggestion =
       fit && mine(fit)
         ? { choice: 'LINK', reason: 'match', link: { kind: 'payment', id: fit.item.id } }

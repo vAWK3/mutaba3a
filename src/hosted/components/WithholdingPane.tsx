@@ -3,7 +3,7 @@ import { Button } from '../../components/ui/Button';
 import { useLanguage } from '../../lib/i18n/core';
 import { trackPortal } from '../analytics/portalAnalytics';
 import { ApiError, apiErrorReason, type HostedProfile, type Payment } from '../api/client';
-import { useAttemptKey } from '../data/attemptKey';
+import { useAttemptKey, wasRefused } from '../data/attemptKey';
 import { closedMonthOf } from '../data/closeRules';
 import { useSetPaymentWithholding } from '../data/incomeQueries';
 import { ClosedMonthNotice } from './ClosedMonthNotice';
@@ -92,8 +92,8 @@ export function WithholdingPane({ profile, payment, onBack, onDone, onReread }: 
       if (mounted.current) onDone();
     } catch (error) {
       if (!mounted.current) return;
-      // A stored 409 replays for the same key and body: a retry after one starts a new attempt.
-      if (error instanceof ApiError && error.code === 'CONFLICT') attempt.succeeded();
+      // A stored refusal replays for the same key and body (a month reopened since, say): a retry after one starts a new attempt.
+      if (wasRefused(error)) attempt.succeeded();
       const closed = closedMonthOf(error);
       if (closed) return setClosedMonth(closed);
       if (error instanceof ApiError && apiErrorReason(error) === 'NOTHING_TO_CORRECT') return onBack();

@@ -9,7 +9,8 @@ import { mapSettleError } from '../../components/incomeApiErrors';
 import type { ShortfallAnswer } from '../../components/ShortfallQuestion';
 import { useToast } from '../../components/Toast';
 import { useRefusalText } from '../../components/pausedRefusal';
-import { useAttemptKey } from '../../data/attemptKey';
+import { useAttemptKey, wasRefused } from '../../data/attemptKey';
+import { daysBetween } from '../../data/billRules';
 import { closedMonthOf } from '../../data/closeRules';
 import { incomeAffordancesFor, workableOrigins } from '../../data/incomeAffordances';
 import { useOpenEntriesFor, useSettleReceivable } from '../../data/incomeQueries';
@@ -35,8 +36,8 @@ import { answerWasLost } from '../auth/setupLink';
 export type HeldPayment = { kind: 'paid'; paymentId: string } | ({ kind: 'lost'; value: ShortfallAnswer; outstanding: string; short: string } & SettleCall);
 type SettleCall = Parameters<ReturnType<typeof useSettleReceivable>['mutateAsync']>[0];
 
-/** The server read the request and refused it: nothing was saved, and the same request is refused again. */
-const REFUSED = [400, 404, 409, 422];
+/** The server lists a recorded payment for a row only this near the bank's own day: one further away could not stay linked. */
+const LINK_DAYS = 7;
 
 export function ShortInvoice({ row, profile, customerId, read, held, onHeld, onPaid }: { row: ReviewRow; profile: HostedProfile; customerId: string; read: StatementRead; held: HeldPayment | null; onHeld: (held: HeldPayment | null) => void; onPaid: (paymentId: string) => void }) {
   const { t, language } = useLanguage();
@@ -48,7 +49,9 @@ export function ShortInvoice({ row, profile, customerId, read, held, onHeld, onP
   const settle = useSettleReceivable(profile.id);
   const customers = useCustomerDirectory(profile.id);
   const [closedMonth, setClosedMonth] = useState<string | null>(null);
-  const asks = useTakesWithholding(profile) && incomeAffordancesFor(profile, canWrite).canSettle;
+  // The day the person gave the row, as Confirm would use it.
+  const paidAt = row.choice?.occurredOn ?? row.date;
+  const asks = useTakesWithholding(profile) && Math.abs(daysBetween(row.date, paidAt)) <= LINK_DAYS && incomeAffordancesFor(profile, canWrite).canSettle;
   const workable = workableOrigins(profile);
   // An issued document is never settled here, but one of exactly this amount is what the row pays.
   const open = useOpenEntriesFor(profile.id, asks ? customerId : '', row.currency, [...workable, 'ISSUED_DOCUMENT']);
@@ -70,7 +73,7 @@ export function ShortInvoice({ row, profile, customerId, read, held, onHeld, onP
     const account = read.paymentAccount?.kind === 'BANK' && uploaded.id === profile.id ? read.paymentAccount.id : null;
     const body = {
       amount: value === 'WITHHELD' ? owed.receivable.outstanding : minorStringToDecimal(row.amountMinor, row.currency),
-      paidAt: row.date,
+      paidAt,
       method: 'BANK' as const,
       ...(account ? { paymentAccountId: account } : {}),
       ...(value === 'WITHHELD' ? { withholding: { amount: owed.short } } : {}),
@@ -89,7 +92,8 @@ export function ShortInvoice({ row, profile, customerId, read, held, onHeld, onP
       void trackPortal('payment_recorded', { currency: row.currency, entries: 1, surface: 'portal' });
       onPaid(result.payment.id);
     } catch (error) {
-      const refused = error instanceof ApiError && REFUSED.includes(error.status) && error.code !== 'OPERATION_IN_PROGRESS';
+      const refused = wasRefused(error);
+      if (refused) attempt.succeeded();
       if (!refused && (lost || answerWasLost(error) || (error instanceof ApiError && error.code === 'OPERATION_IN_PROGRESS'))) {
         onHeld({ kind: 'lost', value, ...asked, ...call });
         showToast(t('hosted.income.errors.saveFailed'));
