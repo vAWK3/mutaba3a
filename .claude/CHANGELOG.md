@@ -1,3 +1,6 @@
+## 2027-01-01 - Recorded: MTB3A is the money engine behind every app (MUT-2499)
+- ADR-833, with a note on ADR-611 point 4. Mthool's, Sondok's and Malafat's docs link the suite page. Docs only.
+
 ## 2027-01-01 - Invoicing setup: the chosen bank account shows as chosen (MUT-2809)
 - Why: while another account was being chosen both radios said checked, so the browser kept the printed one ticked, and pressing it to go back did nothing.
 - Changed (website): exactly one is ticked, the account being chosen, else the printed one. Files: src/hosted/pages/invoicing/BankDetailsSwitch.tsx and its test.
