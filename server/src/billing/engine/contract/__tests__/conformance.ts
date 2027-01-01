@@ -993,6 +993,52 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
           await ok(e.call('POST', `${at(b)}/payer/handover`, { body: { claimedOn: '2027-02-28', previousOwner: owner.uid } }));
           expect(await line(b, STARTER)).toHaveProperty('endsAt');
         });
+        it('long after a given plan, a smaller plan booked for next month leaves a paid add-on running, whoever books it (BAR-360)', async () => {
+          const mine = await account(owner.uid), orgs: string[] = [];
+          for (let n = 0; n < 2; n++) { const b = await e.seedOrg(owner.uid); orgs.push(b); await give(b, 'starter', '2027-01-20'); await ok(pay(b, owner.uid, mine)); }
+          await e.advanceTo('2027-01-21');
+          for (const b of orgs) { await ok(add(b, 'malafat.professional')); await ok(add(b, HR)); }
+          await e.advanceTo('2027-02-10');
+          await ok(add(orgs[0]!, STARTER)); await approve(orgs[1]!, { line: STARTER });
+          for (const b of orgs) expect(await line(b, HR)).not.toHaveProperty('endsAt');
+          await e.advanceTo('2027-03-10');
+          for (const b of orgs) expect(await paid(b, '2027-03')).toEqual([HR, STARTER].sort());
+        });
+        it('with no plan on today and one that starts later, an add-on isn\'t sold for a day (BAR-360)', async () => {
+          const b = await e.seedOrg(owner.uid);
+          await give(b, 'starter', '2027-01-20'); await ok(pay(b, owner.uid, await account(owner.uid)));
+          await approve(b, { line: FIRM });
+          await e.advanceTo('2027-01-25');
+          await refused(add(b, HR), 409, 'LINE_REQUIRES');
+          expect(await charges(b, '2027-01')).toEqual([]);
+        });
+        it('what a payer said yes to is theirs on their first day too, when the next one doesn\'t come (BAR-360)', async () => {
+          const b = await e.seedOrg(owner.uid);
+          await give(b, 'starter', '2027-03-15'); await ok(pay(b, owner.uid, await account(owner.uid)));
+          const who = await approve(b, { line: FIRM });
+          await e.advanceTo('2027-02-01');
+          await approve(b, { line: FIRM }); await ok(pay(b, who.uid, who.a));
+          expect((await bill(b)).covered[0].next).toMatchObject({ line: FIRM, from: '2027-03-16' });
+        });
+        it('a payer replaced on their first day over an unpaid bill leaves the plan they kept to whoever pays (BAR-360)', async () => {
+          const b = await e.seedOrg(owner.uid), a = await account(owner.uid), [third, fourth] = [await e.seedPerson(), await e.seedPerson()];
+          await ok(pay(b, owner.uid, a)); await ok(add(b, STARTER));
+          await e.advanceTo('2027-02-02'); await ok(end(b, STARTER)); await approve(b, { line: STARTER });
+          await e.setCard(a, 'declines'); await e.advanceTo('2027-03-01');
+          await ok(pay(b, third.uid, await account(third.uid)));
+          await e.advanceTo('2027-03-10');
+          await ok(pay(b, fourth.uid, await account(fourth.uid)));
+          expect(await line(b, STARTER)).not.toHaveProperty('endsAt');
+        });
+        it('an add-on that ends with a given plan says the day it would end if ended now, when that is sooner (BAR-360)', async () => {
+          const b = await e.seedOrg(owner.uid);
+          await give(b, 'starter', '2027-03-15'); await ok(pay(b, owner.uid, await account(owner.uid))); await ok(add(b, HR));
+          const { canEndOn } = await line(b, HR);
+          expect(await line(b, HR)).toMatchObject({ endsAt: '2027-03-15', canEndOn: '2027-01-31' });
+          await ok(end(b, HR));
+          expect((await line(b, HR)).endsAt).toBe(canEndOn);
+          expect(await line(b, HR)).not.toHaveProperty('canEndOn');
+        });
         it('a booked plan keeps its interval when the next payer says yes to it (BAR-360)', async () => {
           const b = await e.seedOrg(owner.uid);
           await give(b, 'starter', '2027-03-15'); await ok(pay(b, owner.uid, await account(owner.uid))); await ok(add(b, STARTER));
