@@ -2,12 +2,13 @@ import { useEffect, useRef } from 'react';
 import { Button } from '../../components/ui/Button';
 import { useLanguage } from '../../lib/i18n/core';
 import { formatDecimal } from '../format/DecimalAmount';
+import type { Currency } from '../api/client';
 
 export interface MoneyQuestionRow {
   id: string;
   title: string;
   amount: string;
-  currency: string;
+  currency: Currency;
   meta: string;
 }
 

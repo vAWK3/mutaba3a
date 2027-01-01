@@ -37,7 +37,9 @@ export function onInvoice(body: IssueDocumentRequest, invoice: Pick<OwedInvoice,
 
 /** "Same payment" for one with no receipt yet: the document is issued from it, for its own amount; no second payment is recorded. */
 export function fromRecorded(body: IssueDocumentRequest, payment: Pick<RecordedPayment, 'id' | 'amount'>, gross: string): IssueDocumentRequest {
-  const { payment: _typed, projectId: _matter, ...rest } = body;
+  const rest = { ...body };
+  delete rest.payment;
+  delete rest.projectId;
   return {
     ...rest,
     fromEntry: { kind: 'received', id: payment.id },
