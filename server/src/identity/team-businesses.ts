@@ -26,16 +26,18 @@ export const nameOf = (org: TeamOrg): string | null => teamName(org.name ?? unde
 export async function addTeamBusiness(
   store: LedgerStore,
   org: TeamOrg,
-  input: Pick<AddTeamBusinessInput, 'ownerUserId' | 'name' | 'defaultCurrency' | 'timezone' | 'connection' | 'requestId' | 'at'>,
+  input: Pick<AddTeamBusinessInput, 'ownerUserId' | 'name' | 'defaultCurrency' | 'timezone' | 'freeBusinessCap' | 'connection' | 'requestId' | 'at'>,
 ): Promise<AddTeamBusinessResult> {
   return store.partnerProfiles.addFromTeam({
     ...input,
     organizationId: org.orgId,
     slug: `${slugify(input.name)}-${randomBytes(3).toString('hex')}`,
-    freeBusinessCap: (await highWaterLimitsOf(store, input.at))[FREE_PLAN].businesses,
     home: org.home,
   });
 }
+
+/** The free plan's open businesses at `at`. */
+export const freeBusinessCapAt = async (store: LedgerStore, at: Date): Promise<number> => (await highWaterLimitsOf(store, at))[FREE_PLAN].businesses;
 
 export type AddOwnedTeamBusinesses = (userId: string, requestId: string | null) => Promise<void>;
 
@@ -45,6 +47,8 @@ export const ADD_BUSINESSES_BUDGET_MS = 3_000;
 const REFUSED_MS = 10 * 60_000;
 /** What may change any minute: a connection just made, an account being closed. */
 const REFUSED_BRIEFLY_MS = 60_000;
+/** No answer about a business: as long as a failed list waits (`ORGS_FAILED_MS`). */
+const NO_ANSWER_MS = 15_000;
 const REFUSED_MAX = 5_000;
 
 /** The first visit: every business the person owns in the Team service that MTB3A has no record of. Never throws. */
@@ -58,22 +62,26 @@ export function createAddOwnedTeamBusinesses(options: {
 }): AddOwnedTeamBusinesses {
   const { store, client, orgsOf, now, logger, budgetMs = ADD_BUSINESSES_BUDGET_MS } = options;
   const refusedUntil = new Map<string, number>();
-  const refuse = (orgId: string, ms = REFUSED_MS) => {
+  // By person too: what is refused to a former owner is not refused to the new one.
+  const refusal = (userId: string, orgId: string) => `${userId} ${orgId}`;
+  const refuseOf = (userId: string) => (orgId: string, ms = REFUSED_MS) => {
     if (refusedUntil.size >= REFUSED_MAX) refusedUntil.clear();
-    refusedUntil.set(orgId, now().getTime() + ms);
+    refusedUntil.set(refusal(userId, orgId), now().getTime() + ms);
   };
 
   async function add(userId: string, requestId: string | null, over: () => boolean): Promise<void> {
     const link = await store.barmajiyatIdentities.findByUser(userId);
     if (!link) return;
     const at = now();
-    const owned = (await orgsOf(link.uid)).filter((o) => o.isOwner && o.status === 'ACTIVE' && o.source === 'TEAM' && ORG_ID.test(o.orgId) && !((refusedUntil.get(o.orgId) ?? 0) > at.getTime()));
+    const refuse = refuseOf(userId);
+    const owned = (await orgsOf(link.uid)).filter((o) => o.isOwner && o.status === 'ACTIVE' && o.source === 'TEAM' && ORG_ID.test(o.orgId) && !((refusedUntil.get(refusal(userId, o.orgId)) ?? 0) > at.getTime()));
     if (owned.length === 0) return;
     const here = new Set((await store.organizations.getByIds(owned.map((o) => o.orgId))).map((o) => o.id));
     const missing = owned.filter((o) => !here.has(o.orgId));
     if (missing.length === 0) return;
     const own = (await store.organizations.listOwnedBy(userId)).find((p) => p.personalOwnerUserId === userId);
     if (!own) return;
+    const freeBusinessCap = await freeBusinessCapAt(store, at);
     for (const { orgId } of missing) {
       try {
         if (over()) return;
@@ -83,14 +91,15 @@ export function createAddOwnedTeamBusinesses(options: {
         const name = nameOf(org);
         if (!mayAdd(org, link.uid) || !name) { refuse(orgId); continue; }
         if (over()) return;
-        const made = await addTeamBusiness(store, org, { ownerUserId: userId, name, defaultCurrency: own.defaultCurrency, timezone: own.timezone, connection: null, requestId, at });
+        const made = await addTeamBusiness(store, org, { ownerUserId: userId, name, defaultCurrency: own.defaultCurrency, timezone: own.timezone, freeBusinessCap, connection: null, requestId, at });
         if (made.kind === 'kept_records') {
           refuse(orgId);
           logger.warn({ organizationId: orgId }, 'a business in the Team service was not added: an erased business left records under its id');
         }
         if (made.kind === 'owner_unavailable') refuse(orgId, REFUSED_BRIEFLY_MS);
       } catch (error) {
-        logger.warn({ organizationId: orgId, error: error instanceof Error ? error.message : String(error) }, 'a business in the Team service was not added; the next visit tries again');
+        refuse(orgId, NO_ANSWER_MS);
+        logger.warn({ organizationId: orgId, error: error instanceof Error ? error.message : String(error) }, 'a business in the Team service was not added; a later visit tries again');
       }
     }
   }

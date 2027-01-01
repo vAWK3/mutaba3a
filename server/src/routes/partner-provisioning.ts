@@ -11,12 +11,10 @@ import { partnerAppOpen, readsEntitlementsOnly, readsPeopleDirectory } from '../
 import { UniqueViolation } from '../repositories/memory.js';
 import type { IntegrationProvider, IntegrationRecord, LedgerStore, UserLocale, UserRecord } from '../repositories/ports.js';
 import { normalizeEmail } from '../auth/users.js';
-import { highWaterLimitsOf } from '../billing/plan-limits-store.js';
-import { FREE_PLAN } from '../billing/plans.js';
 import { PartnerPersonBusinessesSchema, ProvisionPartnerProfileRequestSchema, ProvisionPartnerProfileResponseSchema } from '../business-identity/schemas.js';
 import { announcePendingSignup } from '../email/under-review.js';
 import { checkedClaims, startAccount, unusableAccount, verifiedEmailOf, type StartAccountDeps } from '../identity/start-account.js';
-import { addTeamBusiness, mayAdd, nameOf } from '../identity/team-businesses.js';
+import { addTeamBusiness, mayAdd, nameOf, freeBusinessCapAt } from '../identity/team-businesses.js';
 import { TeamClientError, type TeamClient, type TeamOrg } from '../identity/team-client.js';
 import type { RegisterBusinessTeam } from '../identity/team-register.js';
 import { FRESH_SIGN_IN_MS, type IdentityClaims, type IdentityVerifier } from '../identity/token.js';
@@ -309,7 +307,7 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
       let made;
       try {
         made = org ? await addTeamBusiness(store, org, {
-          ownerUserId: owner.id, name: nameOf(org) ?? body.displayName, defaultCurrency: body.defaultCurrency, timezone: body.timezone, connection: { provider, externalTenantId: body.externalTenantId }, requestId, at: now,
+          ownerUserId: owner.id, name: nameOf(org) ?? body.displayName, defaultCurrency: body.defaultCurrency, timezone: body.timezone, freeBusinessCap: await freeBusinessCapAt(store, now), connection: { provider, externalTenantId: body.externalTenantId }, requestId, at: now,
         }) : await store.partnerProfiles.provision({
           ownerUserId: owner.id,
           provider,
@@ -318,7 +316,7 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
           slug: `${slugify(body.displayName)}-${randomBytes(3).toString('hex')}`,
           defaultCurrency: body.defaultCurrency,
           timezone: body.timezone,
-          freeBusinessCap: (await highWaterLimitsOf(store, now))[FREE_PLAN].businesses,
+          freeBusinessCap: await freeBusinessCapAt(store, now),
           requestId,
           at: now,
         });

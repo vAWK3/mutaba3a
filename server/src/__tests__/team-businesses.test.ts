@@ -96,7 +96,7 @@ describe('the owner opens MTB3A', () => {
     expect(await s.store.memberships.find(p.id, org.orgId)).toBeNull();
   });
 
-  it('a Team service that fails never stops the visit, and the next one adds it', async () => {
+  it('a Team service that fails never stops the visit, is not asked again for 15 seconds, and a later visit adds it', async () => {
     const org = orgOf();
     const s = setup([org]);
     const p = await s.owner();
@@ -104,6 +104,20 @@ describe('the owner opens MTB3A', () => {
     await s.visit(p.id);
     expect(await s.businesses(p.id)).toEqual([]);
     await s.visit(p.id);
+    expect(s.organization).toHaveBeenCalledTimes(1);
+    s.advance(0.25);
+    await s.visit(p.id);
+    expect(await s.businesses(p.id)).toHaveLength(1);
+  });
+
+  it('what a former owner’s old list is refused is not refused to the owner', async () => {
+    const org = orgOf();
+    const s = setup([org], [rowOf(org, { isOwner: true })]);
+    const former = await s.owner('uid-former');
+    await s.visit(former.id);
+    const p = await s.owner();
+    await s.visit(p.id);
+    expect(await s.businesses(former.id)).toEqual([]);
     expect(await s.businesses(p.id)).toHaveLength(1);
   });
 });

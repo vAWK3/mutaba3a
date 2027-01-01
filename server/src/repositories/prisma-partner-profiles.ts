@@ -8,8 +8,8 @@ import { auditRows, lockOrganization, translate } from './prisma.js';
 
 type Tx = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0];
 
-/** What an erased business leaves under its id: the clean-up still owed, which would take a new record's files and papers with it, and what the law keeps. */
-const LEFT_BY_ERASED = ['storage_purges', 'makhzan_erasures', ...RETAINED_ISSUING_TABLES];
+/** What an erased business leaves under its id: the clean-up still owed, which would take a new record's files and papers with it, and what the law keeps, with its log: an archive exported then must not stand for a new record's documents. */
+const LEFT_BY_ERASED = ['storage_purges', 'makhzan_erasures', 'issuing_retention_events', ...RETAINED_ISSUING_TABLES];
 async function leftUnder(db: Pick<Tx, '$queryRawUnsafe'>, organizationId: string): Promise<boolean> {
   const [row] = await db.$queryRawUnsafe<Array<{ left: boolean }>>(`SELECT (${LEFT_BY_ERASED.map((table) => `EXISTS (SELECT 1 FROM "${table}" WHERE "organizationId" = $1::uuid)`).join(' OR ')}) AS "left"`, organizationId);
   return row!.left;

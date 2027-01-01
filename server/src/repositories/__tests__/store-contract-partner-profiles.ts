@@ -121,7 +121,7 @@ export function describeLedgerStorePartnerProfilesContract(name: string, makeSto
         expect(await store.partnerProfiles.addFromTeam(added(userId))).toEqual({ kind: 'owner_unavailable' });
       });
 
-      it('an erased business’s id waits until its files and papers are erased, then can be used again', async () => {
+      it.each(['files', 'papers'])('an erased business’s id waits until its files and papers are erased, its %s first, then can be used again', async (first_) => {
         const store = await makeStore();
         const first = await person(store);
         const i = added(first);
@@ -134,10 +134,19 @@ export function describeLedgerStorePartnerProfilesContract(name: string, makeSto
         const again = async () => (await store.partnerProfiles.addFromTeam(added(await person(store), { organizationId: i.organizationId }))).kind;
         expect(await store.partnerProfiles.hasLeftovers(i.organizationId)).toBe(true);
         expect(await again()).toBe('kept_records');
-        await store.accountPurge.finishStoragePurge(i.organizationId);
+        const files = () => store.accountPurge.finishStoragePurge(i.organizationId);
+        const papers = () => store.paperCopies.settleErasure({ id: i.organizationId, tries: 1, result: 'done' });
+        await (first_ === 'files' ? files : papers)();
         expect(await again()).toBe('kept_records');
-        await store.paperCopies.settleErasure({ id: i.organizationId, tries: 1, result: 'done' });
+        await (first_ === 'files' ? papers : files)();
         expect(await again()).toBe('created');
+      });
+
+      it('its retention log blocks the id: an old archive never stands for a new record’s documents', async () => {
+        const store = await makeStore();
+        const i = added(await person(store));
+        await store.issuingRetention.record(i.organizationId, 'ARCHIVE_EXPORTED', { reference: 'SUP-1', documents: 1 }, at);
+        expect(await store.partnerProfiles.addFromTeam(i)).toEqual({ kind: 'kept_records' });
       });
 
       it('what the law keeps of an erased business blocks its id, its details alone too', async () => {
