@@ -144,6 +144,15 @@ describe('several fit', () => {
     expect(ask('c-cedar', paid('p1', { ...cedar, createdAt: T(4) }))).toEqual(choose);
     expect(ask(null, paid('p1', { ...cedar, createdAt: T(4) }), 'CEDAR STUDIO transfer')).toEqual(choose);
   });
+  it('two that came in since: linking one to another row still asks about the other (MUT-2763)', () => {
+    for (const customerId of [null, 'c-cedar']) {
+      const two = [paid('p1', { ...cedar, createdAt: T(6) }), paid('p2', { ...cedar, createdAt: T(6) })];
+      const choices = new Map<string, DecidedRow>([[rows[0]!.rowKey, { choice: 'INCOME', link: null, customerId, updatedAt: T(5) }], [rows[1]!.rowKey, { choice: 'LINK', link: { kind: 'payment', id: 'p1' }, updatedAt: T(7) }]]);
+      const out = suggest(reading(rows), context({ recorded: two }), choices);
+      expect(out.outdated).toEqual([rows[0]!.rowKey]);
+      expect(out.transactions[0]).toMatchObject({ suggestion: { choice: 'SKIP', reason: 'choose' }, matches: [{ id: 'p2' }] });
+    }
+  });
   it('a payment of a client nobody named leaves the income as chosen; of the one the bank names, it asks (MUT-2763)', () => {
     const at = (description: string) => {
       const r = tx(description, '50000');

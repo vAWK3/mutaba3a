@@ -485,9 +485,8 @@ function settleMoneyIn(rows: readonly MoneyInRow[], context: SuggestContext, dec
   const outdated = new Set(rows.filter((row) => paidSince(free(row), decided.get(row.rowKey)).length > 0).map((row) => row.rowKey));
   const competes = (row: MoneyInRow) => !decided.get(row.rowKey)?.choice || outdated.has(row.rowKey);
   const wants = (row: MoneyInRow) => {
-    if (outdated.has(row.rowKey)) return clearSince(free(row), decided.get(row.rowKey)!);
-    const fit = clearFit(row.fits);
-    return fit && free(row).includes(fit) ? fit : null;
+    const fit = outdated.has(row.rowKey) ? clearSince(row.fits, decided.get(row.rowKey)!) : clearFit(row.fits);
+    return fit && free(row).some((f) => f.item.id === fit.item.id) ? fit : null;
   };
   const takenBy = new Map<string, string>(chosen);
   const claims = rows.filter(competes).flatMap((row) => {
