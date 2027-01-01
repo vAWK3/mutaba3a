@@ -10450,6 +10450,14 @@ export interface IssuingRepository {
    * (the order a 320 applying it takes). The same key returns the same record; the Owed is never changed.
    */
   cancelPaymentRequest(organizationId: string, documentId: string, cancel: { reason: string | null; requestKey: string; userId: string }, at: Date): Promise<CancelPaymentRequestResult>;
+  /**
+   * MUT-2829 (ADR-828): puts a payment that has its receipt on the owed tax invoice it was for, up to what is owed, in one
+   * transaction that locks the payment, then the invoice's Owed. The client, the currency and `samePaymentOf` are read
+   * again under the locks. No document is issued. The row is marked (`onInvoiceMark`) for `takePaymentOffInvoice`.
+   */
+  putPaymentOnInvoice(organizationId: string, on: PaymentOnInvoice & { expectedVersion: number }, at: Date): Promise<PutPaymentOnInvoiceResult>;
+  /** MUT-2829: undoes `putPaymentOnInvoice`, only while the row it wrote still stands whole. */
+  takePaymentOffInvoice(organizationId: string, on: PaymentOnInvoice, at: Date): Promise<TakePaymentOffInvoiceResult>;
   /** MUT-662: each payment request's derived status, in one read per table (never per row). Other ids are left out. */
   paymentRequestFacts(organizationId: string, documentIds: readonly string[]): Promise<Map<string, PaymentRequestFacts>>;
   /**
@@ -10540,6 +10548,15 @@ export interface LinkedDocumentsQuery {
 }
 
 /** MUT-2027: an issued document's links, never its lines (`LinkedDocument` without the cancellation the loader adds). */
+/** MUT-2829: the tax invoice, the Owed its money lands on (`owedOf`), and the payment. */
+export interface PaymentOnInvoice {
+  documentId: string;
+  receivableId: string;
+  paymentId: string;
+}
+export type PutPaymentOnInvoiceResult = { kind: 'done'; payment: PaymentRecord; receivable: ReceivableRecord; amountMinor: bigint } | { kind: 'not_found' | 'stale' | 'not_usable' | 'not_owed' };
+export type TakePaymentOffInvoiceResult = { kind: 'done'; payment: PaymentRecord; receivable: ReceivableRecord; amountMinor: bigint } | { kind: 'not_found' };
+
 export interface LinkedDocumentRow {
   id: string;
   docType: IssuedDocType;

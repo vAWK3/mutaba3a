@@ -60,4 +60,55 @@ describe('money for an invoice that is still owed', () => {
     const due = (await w.get('/v1/documents-due')).groups.flatMap((g: { items: Due[] }) => g.items) as Due[];
     expect(due.map((d) => d.kind)).toEqual(['TAX_INVOICE_RECEIPT']);
   });
+
+  it('the question names the recorded payment and the owed invoice; nothing to ask about another client', async () => {
+    const w = await world();
+    const invoice = await w.must(w.issue('TAX_INVOICE', '500.00'), 201);
+    const payment = await w.received('500.00');
+    const other = await w.client('Rami Haddad');
+    const ask = (query: string) => w.get(`/v1/issuing/recorded-money?${query}`);
+    expect(await ask(`documentId=${invoice.id}&amount=500.00`)).toMatchObject({ payments: [{ id: payment.id, amount: '500.00', unapplied: '500.00', receipt: null, samePayment: 'ISSUE_FROM_PAYMENT' }], invoices: [], onInvoice: [] });
+    expect(await ask(`customerId=${w.nour.id}&currency=ILS&amount=500.00`)).toMatchObject({ payments: [{ id: payment.id }], invoices: [{ documentId: invoice.id, outstanding: '500.00' }] });
+    expect((await ask(`customerId=${w.nour.id}&currency=ILS&amount=600.00`)).invoices).toEqual([]);
+    expect(await ask(`customerId=${w.nour.id}&currency=USD`)).toEqual({ payments: [], invoices: [], onInvoice: [] });
+    expect(await ask(`customerId=${other.id}&currency=ILS`)).toEqual({ payments: [], invoices: [], onInvoice: [] });
+    await w.must(w.h.app.request('/v1/issuing/recorded-money', { headers: w.on }), 422);
+  });
+
+  it('"Same payment" for one that has its receipt: the invoice is paid, no second payment or document, and Undo', async () => {
+    const w = await world();
+    const invoice = await w.must(w.issue('TAX_INVOICE', '500.00'), 201);
+    const receipt = await w.must(w.issue('RECEIPT', '500.00'), 201);
+    const ask = () => w.get(`/v1/issuing/recorded-money?documentId=${invoice.id}`);
+    const [found] = (await ask()).payments;
+    expect(found).toMatchObject({ receipt: { documentId: receipt.id, number: receipt.number }, samePayment: 'PUT_ON_INVOICE' });
+    const path = `/v1/issued-documents/${invoice.id}/recorded-payment`;
+    expect((await w.must(w.post(path, { paymentId: found.id, version: found.version + 1 }), 409)).error.details.reason).toBe('VERSION_MISMATCH');
+    await w.must(w.post(path, { paymentId: found.id, version: found.version }), 200);
+    expect(await w.money()).toEqual({ payments: ['500.00'], owed: ['0.00'] });
+    expect(await ask()).toMatchObject({ payments: [], onInvoice: [{ paymentId: found.id, amount: '500.00' }] });
+    expect((await w.get('/v1/issued-documents')).items).toHaveLength(2);
+    expect((await w.must(w.post(path, { paymentId: found.id, version: found.version + 1 }), 422)).error.details.reason).toBe('INVOICE_NOT_OWED');
+
+    const undo = () => w.h.app.request(`${path}/${found.id}`, { method: 'DELETE', headers: w.on });
+    await w.must(undo(), 200);
+    expect(await w.money()).toEqual({ payments: ['500.00'], owed: ['500.00'] });
+    expect(await ask()).toMatchObject({ payments: [{ id: found.id }], onInvoice: [] });
+    await w.must(undo(), 404);
+  });
+
+  it('a payment with no receipt is not put on an invoice without one', async () => {
+    const w = await world();
+    const invoice = await w.must(w.issue('TAX_INVOICE', '500.00'), 201);
+    const payment = await w.received('500.00');
+    expect((await w.must(w.post(`/v1/issued-documents/${invoice.id}/recorded-payment`, { paymentId: payment.id, version: payment.version }), 422)).error.details.reason).toBe('PAYMENT_NOT_USABLE');
+  });
+
+  it('a caller that does not ask issues as before: a receipt or a tax invoice receipt on its own beside an owed invoice', async () => {
+    const w = await world();
+    await w.must(w.issue('TAX_INVOICE', '500.00'), 201);
+    await w.must(w.issue('RECEIPT', '500.00'), 201);
+    await w.must(w.issue('TAX_INVOICE_RECEIPT', '500.00'), 201);
+    expect((await w.money()).payments).toEqual(['500.00', '500.00']);
+  });
 });

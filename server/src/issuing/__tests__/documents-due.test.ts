@@ -197,9 +197,21 @@ describe('documentsDue: payments (Received)', () => {
     expect(due({ currency: 'USD' })[0]?.kind).toBe('TAX_INVOICE_RECEIPT');
   });
 
-  it('MUT-2828: more than the tax invoice still owes is never due an invoice-receipt, and is not issued by itself', () => {
+  it('MUT-2828: money no owed invoice covers stays its own sale; only a person can say otherwise (MUT-2829)', () => {
     const r = owed({ documented: true, taxInvoiceId: 'd305', grossMinor: ils(500) });
-    expect(documentsDue(input({ receivables: [r], payments: [paid()] }), IL_PACK)).toEqual([expect.objectContaining({ kind: 'RECEIPT', issuable: false, reason: 'MIXED_ALLOCATION' })]);
+    expect(documentsDue(input({ receivables: [r], payments: [paid()] }), IL_PACK)).toEqual([expect.objectContaining({ kind: 'TAX_INVOICE_RECEIPT', issuable: true })]);
+    expect(documentsDue(input({ receivables: [r], payments: [paid({ receiptNumber: '77' })] }), IL_PACK)).toHaveLength(1);
+  });
+
+  it('MUT-2828: a payment goes first to the invoice that owes exactly that', () => {
+    const invoices = [owed({ id: 'a', documented: true, taxInvoiceId: 'older', grossMinor: ils(1000), postingDate: '2026-10-01' }), owed({ id: 'b', documented: true, taxInvoiceId: 'newer', grossMinor: ils(300), postingDate: '2026-10-20' })];
+    const items = documentsDue(input({ receivables: invoices, payments: [paid({ id: 'p300', amountMinor: ils(300), receivedOn: '2026-11-10' }), paid({ id: 'p1000', amountMinor: ils(1000), receivedOn: '2026-11-20' })] }), IL_PACK);
+    expect(items.map((i) => [i.entry.id, i.kind, i.appliesToDocumentId])).toEqual([['p300', 'RECEIPT', 'newer'], ['p1000', 'RECEIPT', 'older']]);
+  });
+
+  it('MUT-2828: money a credit note gave back is due nothing, whatever the client still owes', () => {
+    const r = owed({ documented: true, taxInvoiceId: 'd305' });
+    expect(documentsDue(input({ receivables: [r], payments: [paid({ allocatedMinor: paid().amountMinor })] }), IL_PACK)).toEqual([]);
   });
 
   it('MUT-2828: each payment counts what the ones before it take; once the invoice is covered the next is its own sale', () => {

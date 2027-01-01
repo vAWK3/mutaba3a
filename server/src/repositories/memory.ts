@@ -492,6 +492,7 @@ import { postingFor } from '../bills/posting.js';
 import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state.js';
 import { COPY_REPLAY_MS, type CopyKind } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, owedPaidBy, paidByOf, standsForAmount, type MoneyDocument } from '../issuing/billing-documents.js';
+import { freeMinor, onInvoiceMark, samePaymentOf } from '../issuing/recorded-money.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, linkedPays, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
 import { deliveryNoteRefusal, isLiveNoteInvoice, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
 import { billsRequestShare, hasNoOwnOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, receiptPaymentIds, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
@@ -3310,6 +3311,34 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((d) => !q.after || (q.by === 'number' ? d.number > q.after.number : d.documentDate > q.after.documentDate || (d.documentDate === q.after.documentDate && d.number > q.after.number)))
         .slice(0, q.limit)
         .map(cloneIssued),
+    putPaymentOnInvoice: async (organizationId, on, at) => {
+      // Read first: nothing below waits, so two at once take turns as they do under Postgres's locks.
+      const documents = await this.issuing.linkedDocuments(organizationId, { receivableIds: [], paymentIds: [on.paymentId], documentIds: [] });
+      const payment = this.pays.get(on.paymentId);
+      const r = this.recs.get(on.receivableId);
+      if (!payment || !r || payment.organizationId !== organizationId || r.organizationId !== organizationId || r.deletedAt || !payment.customerId || payment.customerId !== r.customerId || payment.currency !== r.currency) return { kind: 'not_found' };
+      if (payment.version !== on.expectedVersion) return { kind: 'stale' };
+      if (samePaymentOf(payment, documents) !== 'PUT_ON_INVOICE') return { kind: 'not_usable' };
+      const owedMinor = r.status === 'OPEN' ? outstanding(r) : 0n;
+      if (owedMinor <= 0n) return { kind: 'not_owed' };
+      const amountMinor = freeMinor(payment) < owedMinor ? freeMinor(payment) : owedMinor;
+      const rows = this.applyAllocations(payment, [{ receivableId: r.id, amountMinor }], at, true);
+      const key = `${organizationId}:${onInvoiceMark(on.documentId)}`;
+      this.allocationKeys.set(key, [...(this.allocationKeys.get(key) ?? []), ...rows.map((a) => a.id)]);
+      return { kind: 'done', payment: { ...payment }, receivable: { ...r }, amountMinor };
+    },
+    takePaymentOffInvoice: async (organizationId, on, at) => {
+      const marked = this.allocationKeys.get(`${organizationId}:${onInvoiceMark(on.documentId)}`) ?? [];
+      const row = marked.map((id) => this.allocs.get(id)).find((a) => a && !a.releasedAt && a.paymentId === on.paymentId && a.receivableId === on.receivableId);
+      const payment = row ? this.pays.get(row.paymentId) : undefined;
+      if (!row || payment?.status !== 'POSTED') return { kind: 'not_found' };
+      const r = this.recs.get(row.receivableId)!;
+      row.releasedAt = at;
+      r.paidMinor -= row.amountMinor;
+      settle(r);
+      Object.assign(payment, { allocatedMinor: payment.allocatedMinor - row.amountMinor, version: payment.version + 1, updatedAt: at });
+      return { kind: 'done', payment: { ...payment }, receivable: { ...r }, amountMinor: row.amountMinor };
+    },
     cancelPaymentRequest: async (organizationId, documentId, cancel, at): Promise<CancelPaymentRequestResult> => {
       const replay = [...this.issuedCancellations.values()].find((c) => c.organizationId === organizationId && c.requestKey === cancel.requestKey);
       if (replay) return replay.documentId === documentId ? { kind: 'cancelled', cancellation: { ...replay }, created: false } : { kind: 'not_found' };
@@ -3897,9 +3926,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (input.docType !== 'CREDIT_NOTE' && billsRequestShare(original) && this.creditedOn(original) >= original.grossMinor) return { kind: 'exceeds_outstanding', outstandingMinor: 0n };
       const outstandingMinor = r.status === 'OPEN' ? outstanding(r) : 0n;
       if (linked) {
-        // MUT-660: a payment that already paid something is only linked. MUT-2828: one that paid nothing yet pays what it names.
-        const pays = linkedPays(entry);
-        if (pays && input.composed.grossMinor > outstandingMinor) return { kind: 'exceeds_outstanding', outstandingMinor };
+        // MUT-660: a linked document moves no money. MUT-2828: a payment that paid nothing yet pays what it names, when that owes it.
+        const pays = linkedPays(entry) && original.currency === input.currency && input.composed.grossMinor <= outstandingMinor;
         return this.issueLinked(input, at, entry!, pays ? r.id : null);
       }
       if (input.docType === 'CREDIT_NOTE') {

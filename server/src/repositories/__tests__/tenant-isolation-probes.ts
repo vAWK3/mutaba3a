@@ -424,6 +424,8 @@ read('issuing.dueInputs', ({ s, org }) => s.issuing.dueInputs(org));
 read('issuing.incomeContext', ({ s, org, w }) => s.issuing.incomeContext(org, [w.allocated.id]));
 write('issuing.setNotForInvoice', ({ s, org, w }) => s.issuing.setNotForInvoice(org, [{ kind: 'receivable', id: w.owed.id }], true, at(20)), undefined, (w) => [w.owed.id]);
 write('issuing.cancelPaymentRequest', ({ s, org, user, w }) => s.issuing.cancelPaymentRequest(org, w.paymentRequest.id, { reason: null, requestKey: 'k', userId: user }, at(20)));
+write('issuing.putPaymentOnInvoice', ({ s, org, w }) => s.issuing.putPaymentOnInvoice(org, { documentId: w.putInvoice.id, receivableId: w.putInvoice.receivableId!, paymentId: w.receipted.id, expectedVersion: w.receipted.version }, at(20)));
+write('issuing.takePaymentOffInvoice', ({ s, org, w }) => s.issuing.takePaymentOffInvoice(org, { documentId: w.putInvoice.id, receivableId: w.putInvoice.receivableId!, paymentId: w.putOn.id }, at(20)));
 read('issuing.noteMarksOf', ({ s, org, w }) => s.issuing.noteMarksOf(org, [w.note.id]));
 write('issuing.setNoteNotForInvoice', ({ s, org, user, w }) => s.issuing.setNoteNotForInvoice(org, w.note.id, false, user, at(20)));
 read('issuing.paymentRequestFacts', ({ s, org, w }) => s.issuing.paymentRequestFacts(org, [w.paymentRequest.id]));

@@ -71,6 +71,8 @@ export interface DuePaymentInput {
   externalInvoice: boolean;
   /** Live allocations only (`releasedAt` null). */
   allocations: ReadonlyArray<{ receivableId: string; amountMinor: bigint }>;
+  /** What is not free: applied, or given back to the client by a credit note. */
+  allocatedMinor?: bigint;
 }
 
 export interface DocumentsDueInput {
@@ -100,6 +102,8 @@ export interface DueItem {
   appliesToDocumentId?: string;
   /** Issue it linked to the entry with no posting: the entry's money stays as recorded. */
   linkOnly: boolean;
+  /** MUT-2828: the payment paid nothing yet, so the document it applies to does not count it until this is issued. */
+  unapplied?: boolean;
   /** MUT-85 (ADR-372): a lump sum's per-entry document: the Owed whose share of the Received this item is. */
   shareOf?: string;
   /** MUT-1956 (S3b): a private sale (Skip already pressed): issuable with no customer, issued with `skipCustomer`. */
@@ -107,10 +111,7 @@ export interface DueItem {
 }
 
 /** The input plus the issuer's pack (MUT-741): only the currencies it issues in are asked. */
-type DueContext = DocumentsDueInput & { pack: Pick<JurisdictionPack, 'currency'>; onInvoice: ReadonlyMap<string, OnInvoice> };
-
-/** MUT-2828: unapplied money beside an owed tax invoice: the invoice it pays, or `partly` when it is more than that invoice still owes. */
-type OnInvoice = { taxInvoiceId: string } | 'partly';
+type DueContext = DocumentsDueInput & { pack: Pick<JurisdictionPack, 'currency'>; /** MUT-2828: payment id to the owed tax invoice it goes to. */ onInvoice: ReadonlyMap<string, string> };
 
 type Share = { receivable: DueReceivableInput | undefined; amountMinor: bigint };
 
@@ -264,37 +265,41 @@ function paymentDue(input: DueContext, p: DuePaymentInput, byId: ReadonlyMap<str
 
 function unallocatedDue(input: DueContext, p: DuePaymentInput): DueItem[] {
   if (preferenceOf(input, p.customerId) === 'NO_DOCUMENT') return [];
-  const on = input.onInvoice.get(p.id);
+  // A credit note gave all of it back to the client (its allocation is released, its money is not free): no sale is left.
+  if ((p.allocatedMinor ?? 0n) >= p.amountMinor) return [];
+  const taxInvoiceId = input.onInvoice.get(p.id);
   // Its invoice is issued already, so it is due a receipt there, never a second tax document for the same sale.
-  if (on && p.receiptNumber) return [];
-  if (on === 'partly') return [paymentItem(p, 'RECEIPT', p.amountMinor, true, 'MIXED_ALLOCATION')];
-  if (on) return [{ ...paymentItem(p, 'RECEIPT', p.amountMinor, false, paymentReason(input, p)), appliesToDocumentId: on.taxInvoiceId }];
+  if (taxInvoiceId && p.receiptNumber) return [];
+  if (taxInvoiceId) return [{ ...paymentItem(p, 'RECEIPT', p.amountMinor, false, paymentReason(input, p)), appliesToDocumentId: taxInvoiceId, unapplied: true }];
   // An invoice-receipt can't post an Owed, so it is linked (fromEntryMode). A payment with no customer never gets here (`counted`, ADR-558).
   return [paymentItem(p, 'TAX_INVOICE_RECEIPT', p.amountMinor, !p.customerId, paymentReason(input, p))];
 }
 
 /**
- * MUT-2828: which owed tax invoice each unapplied payment goes to, whatever the client's preference: the oldest one that
- * still covers it, oldest payment first, each counting what the payments before it take. Money more than any of them owes
- * is `partly` invoiced. Once they are all covered, the next payment is for something else.
+ * MUT-2828: which owed tax invoice each unapplied payment goes to, whatever the client's preference: first the payments
+ * an invoice owes to the cent, then the rest on the oldest invoice that still covers them. Oldest payment first, each
+ * counting what those before it take. Money no invoice covers stays its own sale: only a person can say (MUT-2829).
  */
-function moneyOnInvoices(input: DocumentsDueInput): Map<string, OnInvoice> {
+function moneyOnInvoices(input: DocumentsDueInput): Map<string, string> {
   const open = input.receivables
     .filter((r) => r.taxInvoiceId && !r.deleted && !writtenOff(r))
     .map((r) => ({ customerId: r.customerId, currency: r.currency, taxInvoiceId: r.taxInvoiceId!, postingDate: r.postingDate, leftMinor: r.grossMinor - r.paidMinor - r.creditedMinor }))
     .sort((a, b) => a.postingDate.localeCompare(b.postingDate));
-  const out = new Map<string, OnInvoice>();
   const waiting = input.payments
-    .filter((p) => counted(p) && p.allocations.length === 0 && preferenceOf(input, p.customerId) !== 'NO_DOCUMENT')
+    .filter((p) => counted(p) && p.allocations.length === 0 && !p.allocatedMinor && preferenceOf(input, p.customerId) !== 'NO_DOCUMENT')
     .sort((a, b) => a.receivedOn.localeCompare(b.receivedOn) || a.id.localeCompare(b.id));
-  for (const p of waiting) {
-    const theirs = open.filter((r) => r.customerId === p.customerId && r.currency === p.currency && r.leftMinor > 0n);
-    const invoice = theirs.find((r) => r.leftMinor >= p.amountMinor);
-    if (invoice) {
+  const out = new Map<string, string>();
+  const place = (fits: (leftMinor: bigint, amountMinor: bigint) => boolean) => {
+    for (const p of waiting) {
+      if (out.has(p.id)) continue;
+      const invoice = open.find((r) => r.customerId === p.customerId && r.currency === p.currency && fits(r.leftMinor, p.amountMinor));
+      if (!invoice) continue;
       invoice.leftMinor -= p.amountMinor;
-      out.set(p.id, { taxInvoiceId: invoice.taxInvoiceId });
-    } else if (theirs.length > 0) out.set(p.id, 'partly');
-  }
+      out.set(p.id, invoice.taxInvoiceId);
+    }
+  };
+  place((left, amount) => left === amount);
+  place((left, amount) => left >= amount);
   return out;
 }
 

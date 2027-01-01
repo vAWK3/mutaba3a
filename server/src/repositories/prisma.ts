@@ -186,6 +186,10 @@ import type {
   IssuedDocumentClearanceRecord,
   ClearanceSource,
   CancelPaymentRequestResult,
+  LinkedDocumentRow,
+  LinkedDocumentsQuery,
+  PutPaymentOnInvoiceResult,
+  TakePaymentOffInvoiceResult,
   IssuingRepository,
   IssuingRetentionAction,
   IssuingRetentionEventRecord,
@@ -497,6 +501,7 @@ import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierC
 import { COPY_REPLAY_MS, type CopyKind } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, paidByOf, type MoneyDocument } from '../issuing/billing-documents.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
+import { freeMinor, onInvoiceMark, samePaymentOf } from '../issuing/recorded-money.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, linkedPays, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
 import { billsDeliveryNote, deliveryNoteRefusal, isLiveNoteInvoice, NOTE_INVOICE_TYPES, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
 import { billsRequestShare, hasNoOwnOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
@@ -2849,23 +2854,7 @@ export class PrismaLedgerStore implements LedgerStore {
         orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
       });
     },
-    linkedDocuments: async (organizationId, links) => {
-      const select = { id: true, docType: true, number: true, receivableId: true, paymentId: true, shareReceivableId: true, originalId: true, documentDate: true, grossMinor: true } as const;
-      const viaLines = links.paymentIds.length ? (await this.prisma.issuedDocumentPaymentLine.findMany({ where: { organizationId, paymentId: { in: [...links.paymentIds] } }, select: { documentId: true } })).map((l) => l.documentId) : [];
-      const or = [
-        ...(links.receivableIds.length ? [{ receivableId: { in: [...links.receivableIds] } }] : []),
-        ...(links.paymentIds.length ? [{ paymentId: { in: [...links.paymentIds] } }] : []),
-        ...(links.documentIds.length || viaLines.length ? [{ id: { in: [...new Set([...links.documentIds, ...viaLines])] } }] : []),
-      ];
-      if (or.length === 0) return [];
-      const first = await this.prisma.issuedDocument.findMany({ where: { organizationId, OR: or }, select });
-      const ids = first.map((d) => d.id);
-      const refers = [...new Set(first.flatMap((d) => (d.originalId ? [d.originalId] : [])))].filter((id) => !ids.includes(id));
-      const hop = ids.length ? await this.prisma.issuedDocument.findMany({ where: { organizationId, id: { notIn: ids }, OR: [{ originalId: { in: ids } }, ...(refers.length ? [{ id: { in: refers } }] : [])] }, select }) : [];
-      const rows = [...first, ...hop];
-      const lines = rows.length ? await this.prisma.issuedDocumentPaymentLine.findMany({ where: { organizationId, documentId: { in: rows.map((d) => d.id) }, paymentId: { not: null } }, select: { documentId: true, paymentId: true } }) : [];
-      return rows.map((d) => ({ ...d, paymentLineIds: lines.filter((l) => l.documentId === d.id && l.paymentId !== d.paymentId).map((l) => l.paymentId as string) }));
-    },
+    linkedDocuments: (organizationId, links) => linkedDocumentsOf(this.prisma, organizationId, links),
     invoiceDocumentOn: (organizationId, receivableId) =>
       this.prisma.issuedDocument.findFirst({
         where: { organizationId, receivableId, docType: { notIn: ['CREDIT_NOTE', 'PAYMENT_REQUEST'] } },
@@ -3203,6 +3192,39 @@ export class PrismaLedgerStore implements LedgerStore {
       for (const r of rows) counts[r.state] = r.n;
       return counts;
     },
+    putPaymentOnInvoice: (organizationId, on, at) =>
+      this.prisma.$transaction(async (tx): Promise<PutPaymentOnInvoiceResult> => {
+        await tx.$queryRaw`SELECT "id" FROM "payments" WHERE "id" = ${on.paymentId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+        const payment = await tx.payment.findFirst({ where: { id: on.paymentId, organizationId } });
+        const owed = await tx.receivable.findFirst({ where: { id: on.receivableId, organizationId, deletedAt: null }, select: { customerId: true, currency: true } });
+        if (!payment?.customerId || payment.customerId !== owed?.customerId || payment.currency !== owed.currency) return { kind: 'not_found' };
+        if (payment.version !== on.expectedVersion) return { kind: 'stale' };
+        const documents = await linkedDocumentsOf(tx, organizationId, { receivableIds: [], paymentIds: [payment.id], documentIds: [] });
+        if (samePaymentOf(payment, documents) !== 'PUT_ON_INVOICE') return { kind: 'not_usable' };
+        const r = await lockReceivable(tx, on.receivableId);
+        const owedMinor = r.status === 'OPEN' ? r.grossMinor - r.paidMinor - r.creditedMinor : 0n;
+        if (owedMinor <= 0n) return { kind: 'not_owed' };
+        const amountMinor = freeMinor(payment) < owedMinor ? freeMinor(payment) : owedMinor;
+        await applyAllocations(tx, payment, [{ receivableId: r.id, amountMinor }], at, true, onInvoiceMark(on.documentId));
+        return { kind: 'done', payment: await tx.payment.findUniqueOrThrow({ where: { id: payment.id } }), receivable: await tx.receivable.findUniqueOrThrow({ where: { id: r.id } }), amountMinor };
+      }).catch((err: unknown) => {
+        throw asLockConflict(err);
+      }),
+    takePaymentOffInvoice: (organizationId, on, at) =>
+      this.prisma.$transaction(async (tx): Promise<TakePaymentOffInvoiceResult> => {
+        await tx.$queryRaw`SELECT "id" FROM "payments" WHERE "id" = ${on.paymentId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+        // A credit note releases rows under the Owed's lock, so the row is read once both are held.
+        const owed = await tx.receivable.findFirst({ where: { id: on.receivableId, organizationId }, select: { id: true } });
+        if (!owed) return { kind: 'not_found' };
+        await lockReceivable(tx, owed.id);
+        const row = await tx.paymentAllocation.findFirst({ where: { organizationId, paymentId: on.paymentId, receivableId: owed.id, clientRequestKey: onInvoiceMark(on.documentId), releasedAt: null, payment: { status: 'POSTED' } } });
+        if (!row) return { kind: 'not_found' };
+        await tx.paymentAllocation.update({ where: { id: row.id }, data: { releasedAt: at } });
+        const payment = await tx.payment.update({ where: { id: row.paymentId }, data: { allocatedMinor: { decrement: row.amountMinor }, version: { increment: 1 }, updatedAt: at } });
+        return { kind: 'done', payment, receivable: await settleReceivable(tx, owed.id, { paidMinor: { decrement: row.amountMinor } }), amountMinor: row.amountMinor };
+      }).catch((err: unknown) => {
+        throw asLockConflict(err);
+      }),
     cancelPaymentRequest: async (organizationId, documentId, cancel, at) =>
       this.prisma.$transaction(async (tx): Promise<CancelPaymentRequestResult> => {
         const replay = await tx.issuedDocumentCancellation.findFirst({ where: { organizationId, requestKey: cancel.requestKey } });
@@ -12170,7 +12192,7 @@ async function entryStateTx(tx: Tx, organizationId: string, from: NonNullable<Is
  * Locks the entry and checks it can take this document the way the unlocked read said (`expected`): a change in
  * between (another document, an allocation) refuses it rather than posting the wrong way.
  */
-async function lockFromEntryTx(tx: Tx, input: IssueDocumentInput, expected: 'take' | 'link' | null): Promise<{ kind: 'receivable' | 'payment'; id: string; shareOf?: string; mode: 'take' | 'link'; paysWhatItNames: boolean } | null> {
+async function lockFromEntryTx(tx: Tx, input: IssueDocumentInput, expected: 'take' | 'link' | null): Promise<{ kind: 'receivable' | 'payment'; id: string; shareOf?: string; mode: 'take' | 'link' } | null> {
   const from = input.fromEntry;
   if (!from) return null;
   const table = from.kind === 'receivable' ? Prisma.sql`"receivables"` : Prisma.sql`"payments"`;
@@ -12180,7 +12202,7 @@ async function lockFromEntryTx(tx: Tx, input: IssueDocumentInput, expected: 'tak
   const mode = fromEntryMode(entry, input.docType);
   const refusal = fromEntryRefusal({ ok: mode !== null && mode === expected, customerId: entry?.customerId ?? null, currency: entry?.currency ?? '', amountMinor: entry ? entryAmount(entry) : 0n }, input);
   if (refusal || !mode) throw new IssueRefused(refusal ?? { kind: 'entry_not_found' });
-  return { ...from, mode, paysWhatItNames: linkedPays(entry) };
+  return { ...from, mode };
 }
 
 /**
@@ -12438,6 +12460,25 @@ async function releasePaidPartTx(tx: Tx, input: IssueDocumentInput, target: Cred
   return refund.id;
 }
 
+/** `issuing.linkedDocuments`, also read under the locks of `putPaymentOnInvoice`. */
+async function linkedDocumentsOf(db: Tx | PrismaClient, organizationId: string, links: LinkedDocumentsQuery): Promise<LinkedDocumentRow[]> {
+  const select = { id: true, docType: true, number: true, receivableId: true, paymentId: true, shareReceivableId: true, originalId: true, documentDate: true, grossMinor: true } as const;
+  const viaLines = links.paymentIds.length ? (await db.issuedDocumentPaymentLine.findMany({ where: { organizationId, paymentId: { in: [...links.paymentIds] } }, select: { documentId: true } })).map((l) => l.documentId) : [];
+  const or = [
+    ...(links.receivableIds.length ? [{ receivableId: { in: [...links.receivableIds] } }] : []),
+    ...(links.paymentIds.length ? [{ paymentId: { in: [...links.paymentIds] } }] : []),
+    ...(links.documentIds.length || viaLines.length ? [{ id: { in: [...new Set([...links.documentIds, ...viaLines])] } }] : []),
+  ];
+  if (or.length === 0) return [];
+  const first = await db.issuedDocument.findMany({ where: { organizationId, OR: or }, select });
+  const ids = first.map((d) => d.id);
+  const refers = [...new Set(first.flatMap((d) => (d.originalId ? [d.originalId] : [])))].filter((id) => !ids.includes(id));
+  const hop = ids.length ? await db.issuedDocument.findMany({ where: { organizationId, id: { notIn: ids }, OR: [{ originalId: { in: ids } }, ...(refers.length ? [{ id: { in: refers } }] : [])] }, select }) : [];
+  const rows = [...first, ...hop];
+  const lines = rows.length ? await db.issuedDocumentPaymentLine.findMany({ where: { organizationId, documentId: { in: rows.map((d) => d.id) }, paymentId: { not: null } }, select: { documentId: true, paymentId: true } }) : [];
+  return rows.map((d) => ({ ...d, paymentLineIds: lines.filter((l) => l.documentId === d.id && l.paymentId !== d.paymentId).map((l) => l.paymentId as string) }));
+}
+
 async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<IssueResult> {
   const { organizationId } = input;
   const number = await nextIssuedNumberTx(tx, organizationId, input.docType);
@@ -12445,11 +12486,8 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   if (confirmedCountry) throw new IssueRefused({ kind: 'country_changed', country: confirmedCountry });
   // MUT-660: an unlocked read says whether the document takes its entry over or is linked to it (posting nothing); the
   // locked read below must agree, so a linked document never takes a ledger number.
-  const seen = input.fromEntry ? await entryStateTx(tx, organizationId, input.fromEntry) : null;
-  const expected = input.fromEntry ? fromEntryMode(seen, input.docType) : null;
+  const expected = input.fromEntry ? fromEntryMode(await entryStateTx(tx, organizationId, input.fromEntry), input.docType) : null;
   const linked = expected === 'link';
-  // MUT-2828: a payment that paid nothing yet pays the document its linked one names.
-  const linkPays = linked && linkedPays(seen);
   // Review fix 7: the year counters before any receivable lock, the order every other posting writer takes (MUT-443).
   const postsOwed = !linked && postsNewOwed(input);
   // MUT-1481: one Received per payment line, each numbered before any lock; a bundle's are taken over, not posted.
@@ -12465,6 +12503,13 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   }
   const originalId = input.docType === 'CREDIT_NOTE' ? input.originalId : input.appliesToDocumentId;
   let originalReceivableId: string | null = null;
+  // MUT-2828: a linked payment that paid nothing yet pays what its document names. It is locked before that Owed, the
+  // order `payments.allocate` and a reversal take, and read again: an apply in between leaves it only linked.
+  let linkPays = false;
+  if (linked && originalId && input.fromEntry?.kind === 'payment') {
+    await tx.$queryRaw`SELECT "id" FROM "payments" WHERE "id" = ${input.fromEntry.id}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+    linkPays = linkedPays(await entryStateTx(tx, organizationId, input.fromEntry));
+  }
   let credited: CreditTarget | null = null;
   /** MUT-2167 (ADR-642): the receipt's Received a 305 for that receipt links to (it posts nothing). */
   let documentsPaymentId: string | null = null;
@@ -12483,7 +12528,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   } else if (originalId) {
     // MUT-662: a 320 or 400 may apply a live payment request. MUT-2168: a 400 may pay a 305 that bills a request's share.
     const types: IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST'];
-    const original = await tx.issuedDocument.findFirst({ where: { id: originalId, organizationId, docType: { in: types } }, select: { id: true, docType: true, receivableId: true, shareReceivableId: true, customerId: true, grossMinor: true } });
+    const original = await tx.issuedDocument.findFirst({ where: { id: originalId, organizationId, docType: { in: types } }, select: { id: true, docType: true, receivableId: true, shareReceivableId: true, customerId: true, currency: true, grossMinor: true } });
     const owedId = original ? owedOf(original) : null;
     if (!original || !owedId || original.customerId !== input.customerId) throw new IssueRefused({ kind: 'original_not_found' });
     if (original.docType === 'PAYMENT_REQUEST') {
@@ -12496,12 +12541,13 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       const refusal = requestCoverRefusal(original.grossMinor, covered, input.composed.grossMinor);
       if (refusal) throw new IssueRefused(refusal);
     }
-    // MUT-660: a receipt linked to a payment that already paid something allocates nothing, so no outstanding check.
+    // MUT-660: a linked document moves no money, so nothing is refused here. MUT-2828: its payment pays when this owes it.
     if (!linked || linkPays) {
       const r = await lockReceivable(tx, owedId);
       const outstandingMinor = r.status === 'OPEN' ? r.grossMinor - r.paidMinor - r.creditedMinor : 0n;
-      if (input.composed.grossMinor > outstandingMinor) throw new IssueRefused({ kind: 'exceeds_outstanding', outstandingMinor });
-      originalReceivableId = owedId;
+      const fits = input.composed.grossMinor <= outstandingMinor;
+      if (!linked && !fits) throw new IssueRefused({ kind: 'exceeds_outstanding', outstandingMinor });
+      if (!linked || (fits && original.currency === input.currency)) originalReceivableId = owedId;
     }
     // MUT-2194: a request's 305 that a credit note covers in full takes no receipt: the money goes to the 300 again.
     if (billsRequestShare(original) && ((await creditedByNotes(tx, organizationId, [original.id])).get(original.id) ?? 0n) >= original.grossMinor) throw new IssueRefused({ kind: 'exceeds_outstanding', outstandingMinor: 0n });
@@ -12509,8 +12555,6 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   // MUT-2539 (ADR-763): the invoice made from a delivery note: the note is locked, so two of them can't both bill it.
   if (input.deliveryNoteId) await lockDeliveryNoteTx(tx, input, input.deliveryNoteId);
   const from = await lockFromEntryTx(tx, input, expected);
-  // Applied somewhere since it was read: nothing is issued.
-  if (linkPays && !from?.paysWhatItNames) throw new IssueRefused({ kind: 'entry_not_found' });
   if (input.fromBundle) await lockBundleTx(tx, input, paymentLines);
   // MUT-1975 (ADR-627): a conversion locks its quote (after the counter, the order cancelling takes) and re-derives its
   // share from the quote's live conversions now, so two racing conversions can't both take what remains.

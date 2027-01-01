@@ -14362,10 +14362,10 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 **Context**: ADR-270 looked for an owed tax invoice only for a client on "tax invoice first", and only one that covers the whole payment; anything else was offered an invoice-receipt, a second tax document for a sale already invoiced. A linked receipt (money an app recorded) named the invoice without paying it.
 
 **Decision**:
-1. Whatever the client's preference, a payment that paid nothing yet is due a receipt on the oldest owed tax invoice that covers it. Payments take the invoices in date order, each counting what those before it take.
-2. A payment larger than what any owed invoice has left is listed with MIXED_ALLOCATION and not issued by itself: part of it may be invoiced already.
-3. A linked receipt pays the document it names when its payment paid nothing yet, up to what is owed. A payment that already paid something is only linked, as before.
-4. These are offers. A person may still issue another document, and an advance is recorded and receipted as before.
+1. Whatever the client's preference, a payment that paid nothing yet is due a receipt on an owed tax invoice of the same client and currency: the one that owes exactly that, else the oldest that covers it. Payments are placed in date order, each counting what those before it take.
+2. Money no owed invoice covers stays its own sale, as before. Only a person can say it is partly invoiced.
+3. A linked receipt pays the document it names when its payment paid nothing yet, the currency is the same and the document owes that much. Otherwise it is only linked, as before, and never refused for it.
+4. Whether money is the same money is asked, never decided or refused: `GET /v1/issuing/recorded-money` says what to ask, and a caller that does not ask issues as before. An advance stays possible.
+5. "Same payment" issues the receipt from the payment when it has none. When it has one, its money is put on the invoice (`putPaymentOnInvoice`) and nothing is issued. That can be undone while the allocation stands whole (`onInvoiceMark`). A payment with a tax document of its own is never offered.
 
-**Replaces**: ADR-270's "the open tax invoice must cover the payment, else an invoice-receipt is due", and "linked allocates nothing" for a payment that paid nothing yet.
-
+**Replaces**: ADR-270's rule that only a client on "tax invoice first" gets the receipt, and "linked allocates nothing" for a payment that paid nothing yet.

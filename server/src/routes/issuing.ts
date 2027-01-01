@@ -70,6 +70,7 @@ import { formatMoney, isSupportedCurrency, type Currency } from '../money.js';
 import type { Logger } from '../logger.js';
 import { creditCap } from '../issuing/credit-split.js';
 import { registerDocumentsDueRoutes } from './documents-due.js';
+import { registerRecordedMoneyRoutes } from './recorded-money.js';
 import { consentInputOf, contactOf, registerDocumentConsentRoutes } from './document-consents.js';
 import { rulesFor } from '../issuing/rules.js';
 import { fxColumnsOf, legalAmountsOfComposed, lineBaseOf } from '../issuing/legal-amounts.js';
@@ -3123,6 +3124,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
 
   // MUT-660: documents due, Issue all and not for invoice, behind the same gate and through the same single issue.
   registerDocumentsDueRoutes(app, { store, issuingProfile, issueOne, audit });
+  // MUT-2829 (ADR-828): what to ask before a receipt is issued, and a payment put on its invoice.
+  registerRecordedMoneyRoutes(app, store, issuingProfile, audit);
   // MUT-2008 (ADR-657): repeat schedules, under the same gate.
   registerRepeatRoutes(app, { store, issuingProfile, audit });
   registerDocumentConsentRoutes(app, { store, issuingProfile: (c, access) => issuingProfile(c, access) });

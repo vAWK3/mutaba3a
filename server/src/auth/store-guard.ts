@@ -928,6 +928,9 @@ export const STORE_ACCESS: StoreAccess = {
     incomeContext: { read: 'issuing' },
     setNotForInvoice: { write: 'issuing' },
     cancelPaymentRequest: { write: 'issuing' },
+    // MUT-2829: a payment that has its receipt, put on the invoice it was for, and taken off again.
+    putPaymentOnInvoice: { write: 'issuing' },
+    takePaymentOffInvoice: { write: 'issuing' },
     paymentRequestFacts: { read: 'issuing' },
     quoteRows: { read: 'issuing' },
     fromQuoteOf: { read: 'issuing' },

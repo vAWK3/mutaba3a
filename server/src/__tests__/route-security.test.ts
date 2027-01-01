@@ -273,6 +273,8 @@ const ISSUING_OPERATIONS = [
   // MUT-1607: a per-document due date suggestion.
   'GET /v1/issuing/due-suggestion',
   'GET /v1/issuing/type-suggestion',
+  // MUT-2829: what to ask before a receipt is issued.
+  'GET /v1/issuing/recorded-money',
   'GET /v1/issuing/order-ref-suggestion',
   'POST /v1/issued-documents/preview',
   'POST /v1/issued-documents',
@@ -317,6 +319,9 @@ const ISSUING_OPERATIONS = [
   'POST /v1/issuing/letterhead/preview/pdf',
   // MUT-662: cancelling a payment request (owner only).
   'POST /v1/issued-documents/{documentId}/cancel',
+  // MUT-2829: a payment that has its receipt, put on the invoice it was for, and taken off (owner or bookkeeper).
+  'POST /v1/issued-documents/{documentId}/recorded-payment',
+  'DELETE /v1/issued-documents/{documentId}/recorded-payment/{paymentId}',
   // MUT-2568: a delivery note marked not for invoice (owner or bookkeeper).
   'PUT /v1/issued-documents/{documentId}/not-for-invoice',
   // MUT-660: documents due, Issue all and the not-for-invoice marks.

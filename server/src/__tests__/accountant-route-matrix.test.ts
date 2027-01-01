@@ -135,6 +135,8 @@ const ALLOWED_GETS = [
   // MUT-1607 (due suggestion), the document-consent read, MUT-1486 (the VAT period that holds today): reads, never a write.
   'GET /v1/issuing/due-suggestion',
   'GET /v1/issuing/type-suggestion',
+  // MUT-2829: what to ask before a receipt is issued: a read, never a write.
+  'GET /v1/issuing/recorded-money',
   'GET /v1/issuing/order-ref-suggestion',
   'GET /v1/issuing/document-consents',
   // MUT-1274 (AC6): the day closes and the X, which an accountant reads and downloads; closing stays an owner write.
@@ -332,6 +334,7 @@ beforeAll(async () => {
     { filename: 'invoice-3381.pdf', mimeType: 'application/pdf', sizeBytes: 64, storageKey: externalKey, customerId: customer.id, paymentId: null, requestId: null },
   );
   ids.externalInvoiceId = external.record.id;
+  QUERIES['GET /v1/issuing/recorded-money'] = `?customerId=${customer.id}&currency=ILS`;
   QUERIES['GET /v1/issuing/order-ref-suggestion'] = `?customerId=${customer.id}`;
   QUERIES['GET /v1/issuing/external-invoices'] = `?entryKind=OWED&entryIds=${ids.receivableId}`;
   accountant = await shared(h, owner, profileId);
