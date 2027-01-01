@@ -39,6 +39,22 @@ describe('vendored Team contract (BAR-66)', () => {
   });
 });
 
+describe('TeamClient, a business that started elsewhere (BAR-131)', () => {
+  it('connects MTB3A with the owner’s token beside the service key, and reads what the business is', async () => {
+    const sent: Array<{ method: string; url: string; authorization: string | null }> = [];
+    const fetch = (async (url: URL, init: RequestInit) => {
+      sent.push({ method: init.method!, url: url.toString(), authorization: new Headers(init.headers).get('authorization') });
+      return new Response('{"error":{"code":"ORG_NOT_FOUND"}}', { status: init.method === 'GET' ? 404 : 200 });
+    }) as unknown as typeof globalThis.fetch;
+    const client = new TeamClient({ baseUrl: 'https://team.example', app: 'mtb3a', secret: 's', fetch });
+    await client.connectSelf('o1', 'person-token');
+    expect(await client.organization('o1')).toBeNull();
+    expect(sent).toEqual([{ method: 'PUT', url: 'https://team.example/v1/orgs/o1/apps/mtb3a', authorization: 'Bearer person-token' }, { method: 'GET', url: 'https://team.example/v1/orgs/o1', authorization: null }]);
+    expect(spec.paths['/v1/orgs/{orgId}/apps/{app}']?.put).toBeDefined();
+    expect(spec.components.schemas.Org?.required).toEqual(expect.arrayContaining(['orgId', 'name', 'ownerId', 'source', 'home', 'apps']));
+  });
+});
+
 describe('TeamClient.changeOwner (BAR-241, BAR-46)', () => {
   const answering = (status: number, body: unknown) => {
     const sent: Array<{ method: string; url: string; body: unknown }> = [];

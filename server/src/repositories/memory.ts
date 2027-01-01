@@ -10134,6 +10134,8 @@ export class MemoryLedgerStore implements LedgerStore {
     choices: this.activeBusinessChoices,
     malafatCovers: (organizationId, at) => !this.billing.malafatPays || malafatGrantOf(organizationId, [...this.grants.values()], at) !== undefined,
     hasLiveKey: (organizationId) => [...this.keys.values()].some((k) => k.organizationId === organizationId && !k.revokedAt),
+    hasIssuedDocuments: (organizationId) => [...this.issuedDocMap.values()].some((d) => d.organizationId === organizationId),
+    recordTeam: (organizationId, at) => void this.businessTeamRows.set(organizationId, { organizationId, source: 'TEAM', mirroredMemberIds: [], updatedAt: at }),
     audit: (events, at) => this.pushEvents(events, at),
   });
 

@@ -12978,6 +12978,25 @@ export interface ProvisionPartnerProfileInput {
 }
 export type ProvisionPartnerProfileResult = { kind: 'created'; organization: Organization; integration: IntegrationRecord } | { kind: 'owner_unavailable' };
 
+/** BAR-131 (ADR-832): the record of a business that started in another app, under the organization's own id. The caller checked with the Team service who owns it. */
+export interface AddTeamBusinessInput {
+  organizationId: string;
+  ownerUserId: string;
+  name: string;
+  slug: string;
+  defaultCurrency: string;
+  timezone: string;
+  freeBusinessCap: number;
+  /** The app the business started in, as the Team service names it (audit only). */
+  home: string;
+  /** The app's tenant to connect with it; null when its owner opened MTB3A. */
+  connection: { provider: IntegrationProvider; externalTenantId: string } | null;
+  requestId: string | null;
+  at: Date;
+}
+/** `exists`: a record has this id, whoever's. `kept_records`: an erased business left documents under it that MTB3A keeps by law. Neither writes anything. */
+export type AddTeamBusinessResult = { kind: 'created'; organization: Organization; integration: IntegrationRecord | null } | { kind: 'owner_unavailable' | 'exists' | 'kept_records' };
+
 export interface ConnectOwnedProfileInput {
   ownerUserId: string;
   organizationId: string;
@@ -13015,6 +13034,8 @@ export interface PartnerProfileRepository {
    * the audit, all or none, under the person's row lock. UniqueViolation when the tenant was connected meanwhile.
    */
   provision(input: ProvisionPartnerProfileInput): Promise<ProvisionPartnerProfileResult>;
+  /** As `provision`, for a business the Team service has already: its id, and its team recorded as TEAM with nobody put there by MTB3A. */
+  addFromTeam(input: AddTeamBusinessInput): Promise<AddTeamBusinessResult>;
   /** MUT-2723: the businesses the person may connect to an app (`mayConnect`), oldest first. */
   listConnectable(userId: string): Promise<Organization[]>;
   /** Connects one of those to the app's tenant, audited. UniqueViolation when the tenant has another. */

@@ -1,0 +1,171 @@
+import { randomUUID } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
+import { createAddOwnedTeamBusinesses } from '../identity/team-businesses.js';
+import { TeamClientError, type TeamOrg, type TeamOrgRow } from '../identity/team-client.js';
+import type { Logger } from '../logger.js';
+import { identityApp, json, provisionPerson, read, refusal } from './helpers/identity-app.js';
+
+/**
+ * BAR-131 (ADR-832): a business that started in another app gets its MTB3A record under the organization's own id, when
+ * its owner opens MTB3A or an app's sign-up names it. The Team service decides who the owner is.
+ */
+const SERVICE = 'mthool-service-token-with-at-least-32-chars';
+const UID = 'uid-owner';
+const orgOf = (over: Partial<TeamOrg> = {}): TeamOrg => ({ orgId: randomUUID(), name: 'Olive Press', ownerId: UID, source: 'TEAM', home: 'makhzan', apps: ['makhzan', 'mtb3a'], ...over });
+const rowOf = (o: TeamOrg, over: Partial<TeamOrgRow> = {}): TeamOrgRow => ({ orgId: o.orgId, name: o.name, role: 'ADMIN', status: 'ACTIVE', source: o.source, isOwner: o.ownerId === UID, ...over });
+
+function setup(orgs: TeamOrg[], rows: TeamOrgRow[] = orgs.map((o) => rowOf(o)), refuse?: TeamClientError) {
+  const organization = vi.fn(async (id: string) => orgs.find((o) => o.orgId === id) ?? null);
+  const connectSelf = vi.fn(async (id: string, _token: string) => {
+    if (refuse) throw refuse;
+    if (!orgs.some((o) => o.orgId === id)) throw new TeamClientError(404, 'ORG_NOT_FOUND');
+    return { apps: ['makhzan', 'mtb3a'], changed: true };
+  });
+  const orgsOf = vi.fn(async () => rows);
+  let add: ReturnType<typeof createAddOwnedTeamBusinesses>;
+  const h = identityApp({
+    signup: { open: true },
+    app: {
+      partnerServiceTokens: { MTHOOL: SERVICE }, registerBusinessTeam: async () => true, teamOrganizations: { organization, connectSelf },
+      addOwnedTeamBusinesses: (userId, requestId) => add(userId, requestId),
+    },
+  });
+  add = createAddOwnedTeamBusinesses({ store: h.store, client: { organization }, orgsOf, now: h.now, logger: { warn: () => {} } as unknown as Logger });
+  const headers = (token?: string) => ({ 'x-service-token': SERVICE, ...(token ? { authorization: `Bearer ${token}` } : {}) });
+  return {
+    ...h, organization, connectSelf, orgsOf,
+    make: (body: Record<string, unknown>, token: string | undefined = h.token(UID)) => h.app.request('/partner/v1/MTHOOL/profiles', json({ externalTenantId: 't-1', displayName: 'Typed in the app', ...body }, headers(token))),
+    async owner(uid = UID) {
+      const p = await provisionPerson(h);
+      await h.store.barmajiyatIdentities.link({ uid, userId: p.id, proof: 'PASSWORD', at: h.now(), audit: [] });
+      return p;
+    },
+    visit: (userId: string) => add(userId, 'req-1'),
+    businesses: async (userId: string) => (await h.store.organizations.listOwnedBy(userId)).filter((o) => o.personalOwnerUserId === null),
+  };
+}
+
+describe('the owner opens MTB3A', () => {
+  it('the business is there with the organization’s id, name and owner; opening again changes nothing', async () => {
+    const org = orgOf();
+    const s = setup([org]);
+    const p = await s.owner();
+    await s.visit(p.id);
+    await s.visit(p.id);
+    expect(await s.businesses(p.id)).toMatchObject([{ id: org.orgId, name: 'Olive Press', ownerUserId: p.id, version: 1 }]);
+    expect(await s.store.businessTeams.get(org.orgId)).toMatchObject({ source: 'TEAM', mirroredMemberIds: [] });
+    expect(s.organization).toHaveBeenCalledTimes(1);
+  });
+
+  it('only the owner’s visit makes it: not a member’s, an invited person’s, or someone with no Barmajiyat account', async () => {
+    const org = orgOf({ ownerId: 'uid-else' });
+    const mine = orgOf();
+    const s = setup([org, mine], [rowOf(org), rowOf(mine, { status: 'INVITED' })]);
+    const p = await s.owner();
+    await s.visit(p.id);
+    const unlinked = await provisionPerson(s);
+    await s.visit(unlinked.id);
+    expect(await s.store.organizations.getByIds([org.orgId, mine.orgId])).toEqual([]);
+  });
+
+  it('asks the Team service itself, never only its list: an owner who changed meanwhile makes nothing', async () => {
+    const org = orgOf({ ownerId: 'uid-else' });
+    const s = setup([org], [rowOf(org, { isOwner: true })]);
+    const p = await s.owner();
+    await s.visit(p.id);
+    expect(await s.businesses(p.id)).toEqual([]);
+  });
+
+  it('a business that started in MTB3A and was erased is not made again, nor asked about on every visit', async () => {
+    const org = orgOf({ home: 'mtb3a' });
+    const s = setup([org]);
+    const p = await s.owner();
+    await s.visit(p.id);
+    await s.visit(p.id);
+    expect(await s.businesses(p.id)).toEqual([]);
+    expect(s.organization).toHaveBeenCalledTimes(1);
+  });
+
+  it('a record with the id that belongs to someone else is never touched', async () => {
+    const org = orgOf();
+    const s = setup([org]);
+    const other = await provisionPerson(s);
+    await s.store.partnerProfiles.addFromTeam({ organizationId: org.orgId, ownerUserId: other.id, name: 'Theirs', slug: 'theirs', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', freeBusinessCap: 1, home: 'makhzan', connection: null, requestId: null, at: s.now() });
+    const p = await s.owner();
+    await s.visit(p.id);
+    expect(await s.store.organizations.getById(org.orgId)).toMatchObject({ ownerUserId: other.id, name: 'Theirs' });
+    expect(await s.store.memberships.find(p.id, org.orgId)).toBeNull();
+  });
+
+  it('a Team service that fails never stops the visit, and the next one adds it', async () => {
+    const org = orgOf();
+    const s = setup([org]);
+    const p = await s.owner();
+    s.organization.mockRejectedValueOnce(new Error('down'));
+    await s.visit(p.id);
+    expect(await s.businesses(p.id)).toEqual([]);
+    await s.visit(p.id);
+    expect(await s.businesses(p.id)).toHaveLength(1);
+  });
+});
+
+describe('POST /partner/v1/{provider}/profiles with organizationId', () => {
+  it('makes the record under that id, named by the Team service, and answers the same twice', async () => {
+    const org = orgOf();
+    const s = setup([org]);
+    const p = await s.owner();
+    const res = await s.make({ organizationId: org.orgId });
+    expect(res.status, await res.clone().text()).toBe(201);
+    expect(await read(res)).toMatchObject({ profileId: org.orgId, created: true, owner: 'SET' });
+    expect(await s.store.organizations.getById(org.orgId)).toMatchObject({ name: 'Olive Press', ownerUserId: p.id });
+    expect(s.connectSelf).toHaveBeenCalledWith(org.orgId, s.token(UID));
+    const again = await s.make({ organizationId: org.orgId });
+    expect(again.status).toBe(200);
+    expect(await read(again)).toMatchObject({ profileId: org.orgId, created: false, owner: 'SET' });
+    expect(await s.businesses(p.id)).toHaveLength(1);
+  });
+
+  it('connects the record its owner’s visit made already', async () => {
+    const org = orgOf();
+    const s = setup([org]);
+    const p = await s.owner();
+    await s.visit(p.id);
+    const res = await s.make({ organizationId: org.orgId });
+    expect(res.status).toBe(200);
+    expect(await read(res)).toMatchObject({ profileId: org.orgId, created: false, integration: { externalTenantId: 't-1' } });
+  });
+
+  it('refuses, and makes nothing at all: an unknown id, another owner, no person, an old sign-in, an erased MTB3A business', async () => {
+    const theirs = orgOf({ ownerId: 'uid-else' });
+    const erased = orgOf({ home: 'mtb3a' });
+    const s = setup([theirs, erased]);
+    expect((await s.make({ organizationId: randomUUID() })).status).toBe(404);
+    expect((await s.make({ organizationId: theirs.orgId })).status).toBe(404);
+    expect(await refusal(await s.make({ organizationId: erased.orgId }), 409)).toMatchObject({ reason: 'ORGANIZATION_UNAVAILABLE' });
+    const nobody = await s.app.request('/partner/v1/MTHOOL/profiles', json({ externalTenantId: 't-1', displayName: 'X', organizationId: erased.orgId }, { 'x-service-token': SERVICE }));
+    expect(nobody.status).toBe(422);
+    const stale = setup([orgOf()], [], new TeamClientError(401, 'CONFIRM_REQUIRED'));
+    expect(await refusal(await stale.make({ organizationId: randomUUID() }), 401)).toMatchObject({ reason: 'TOKEN_STALE' });
+    for (const h of [s, stale]) {
+      expect(await h.store.organizations.list()).toEqual([]);
+      expect(await h.store.barmajiyatIdentities.findByUid(UID)).toBeNull();
+    }
+  });
+
+  it('another tenant can’t take a connected record, and the id must be the tenant’s own', async () => {
+    const org = orgOf();
+    const s = setup([org]);
+    await s.owner();
+    await s.make({ organizationId: org.orgId });
+    expect((await s.make({ organizationId: org.orgId, externalTenantId: 't-2' })).status).toBe(409);
+    expect((await s.make({ organizationId: randomUUID() })).status).toBe(409);
+    expect((await s.make({ organizationId: org.orgId, profileId: org.orgId })).status).toBe(422);
+  });
+
+  it('without organizationId nothing changes: MTB3A gives the id and the Team service is not asked', async () => {
+    const s = setup([orgOf()]);
+    await s.owner();
+    expect((await s.make({})).status).toBe(201);
+    expect(s.connectSelf).not.toHaveBeenCalled();
+  });
+});

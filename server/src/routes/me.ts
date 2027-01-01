@@ -767,6 +767,8 @@ async function withBillPages(store: LedgerStore, userId: string, me: MeBody, clo
  * BAR-77's identity facts are added after it.
  */
 export async function buildMeFor(c: Context<AppEnv>, store: LedgerStore, user: UserRecord, terms: CurrentTerms | null, billingAt: Date | null) {
+  // BAR-131: before the list is read, so a business added now is on it. Never for a delegated token, which makes nothing of the person's own.
+  if (!c.get('identity')?.via) await c.get('addOwnedTeamBusinesses')?.(user.id, c.get('requestId'));
   const base = await buildMeBase(c, store, user, terms, billingAt);
   // ADR-811: a business is made to be bought only while anyone can pay.
   if (!c.get('paymentsOpen')) delete (base.limits.businesses as { payPerBusiness?: boolean } | null | undefined)?.payPerBusiness;

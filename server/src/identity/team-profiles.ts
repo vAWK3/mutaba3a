@@ -31,19 +31,16 @@ export interface TeamProfilesView {
 const ORGS_FRESH_MS = 60_000;
 const ORGS_MAX_ENTRIES = 5_000;
 
-export function createTeamProfilesView(options: {
-  identities: Pick<BarmajiyatIdentityRepository, 'findByUser'>;
-  client: Pick<TeamClient, 'orgsOf'>;
-  checker: Pick<TeamMembershipChecker, 'check'>;
-  now?: () => number;
-  logger?: { warn(fields: object, message: string): void };
-}): TeamProfilesView {
-  const { identities, client, checker, logger } = options;
+type WarnLogger = { warn(fields: object, message: string): void };
+
+/** A person's businesses in the Team service, kept a minute in this process; none when it doesn't answer. Shared by the profile list and the first visit (BAR-131), so one request asks once. */
+export function createTeamOrgsReader(options: { client: Pick<TeamClient, 'orgsOf'>; now?: () => number; logger?: WarnLogger }): (uid: string) => Promise<TeamOrgRow[]> {
+  const { client, logger } = options;
   const clock = options.now ?? Date.now;
-  // The org list only feeds the greyed rows, so a short in-process cache is enough (no grace: down = no greyed rows).
+  // It only feeds the greyed rows and what is missing here, so a short in-process cache is enough (no grace: down = none).
   const orgsCache = new Map<string, { rows: TeamOrgRow[]; at: number }>();
 
-  const orgsOf = async (uid: string): Promise<TeamOrgRow[]> => {
+  return async (uid) => {
     const hit = orgsCache.get(uid);
     if (hit && clock() - hit.at < ORGS_FRESH_MS) return hit.rows;
     try {
@@ -56,6 +53,19 @@ export function createTeamProfilesView(options: {
       return [];
     }
   };
+}
+
+export function createTeamProfilesView(options: {
+  identities: Pick<BarmajiyatIdentityRepository, 'findByUser'>;
+  client: Pick<TeamClient, 'orgsOf'>;
+  checker: Pick<TeamMembershipChecker, 'check'>;
+  now?: () => number;
+  logger?: WarnLogger;
+  /** The shared reader; its own when left out. */
+  orgsOf?: (uid: string) => Promise<TeamOrgRow[]>;
+}): TeamProfilesView {
+  const { identities, checker } = options;
+  const orgsOf = options.orgsOf ?? createTeamOrgsReader(options);
 
   return {
     async decide(userId, businessIds) {
