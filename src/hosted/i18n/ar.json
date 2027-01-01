@@ -11777,7 +11777,8 @@
       "business": {
         "people": "الأشخاص",
         "business": "المصلحة",
-        "issuing": "الإصدار",
+        "money": "المالية",
+        "sharedPage": "صفحة المصلحة في برمجيات",
         "data": "البيانات"
       },
       "allBusinesses": "كل مصالحي",

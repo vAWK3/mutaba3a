@@ -41,7 +41,7 @@ How to read this file:
 | Budget | 0 | 7 | 0 | 0 | 0 | 0 | 0 | 7 |
 | You and goals | 0 | 0 | 0 | 11 | 0 | 0 | 0 | 11 |
 | Reports and VAT | 10 | 4 | 0 | 0 | 0 | 0 | 0 | 14 |
-| Profile settings | 17 | 4 | 0 | 1 | 1 | 0 | 0 | 23 |
+| Profile settings | 18 | 4 | 0 | 1 | 1 | 0 | 0 | 24 |
 | Sharing and owners | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 11 |
 | Firm | 1 | 4 | 0 | 0 | 1 | 0 | 0 | 6 |
 | Employees | 8 | 3 | 0 | 0 | 1 | 0 | 0 | 12 |
@@ -51,7 +51,7 @@ How to read this file:
 | Support and messages | 12 | 1 | 0 | 0 | 0 | 0 | 0 | 13 |
 | Accountant desk | 14 | 16 | 1 | 0 | 3 | 1 | 0 | 35 |
 | Operator | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
-| **All** | **275** | **59** | **3** | **13** | **14** | **13** | **2** | **379** |
+| **All** | **276** | **59** | **3** | **13** | **14** | **13** | **2** | **380** |
 
 ## Home
 
@@ -364,6 +364,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 
 | Area | Action | Portal (route/drawer) | Phone (screen) | Status | Notes | Ticket |
 |---|---|---|---|---|---|---|
+| Profile settings | Open the business on the shared Barmajiyat page (MUT-2507) | Business, top row | Business, top row | both |  | |
 | Profile settings | Create a profile (type) and preview a type change | ProfileCreateDrawer, ProfileEditForm | Profile new, Profile details | both |  | |
 | Profile settings | Confirm or change a business's billing address | ?billingAddress= BillingAddressDrawer; Home notice; Billing | none | gap: phone | Dark behind `core_invoicing` (MUT-2420) | MUT-907 |
 | Profile settings | Switch the current profile | ProfileChip (with `portal_nav` on, the name in the top bar only switches; MUT-2540) | Profile chip; with `phone_nav` on, the name in the top bar (MUT-2513) | both |  | |

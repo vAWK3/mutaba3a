@@ -1,5 +1,5 @@
 {
-  "version": "2.313.0",
+  "version": "2.314.0",
   "currencies": ["EGP", "EUR", "GBP", "ILS", "JOD", "KWD", "LBP", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2718,6 +2718,13 @@
       "emitters": ["portal"],
       "description": "MUT-2706 (contract 2.305.0): an owner opened a business's bill on business.brmajiyat.com from that business's page or settings. Once per click. Never a name or an id.",
       "properties": {}
+    },
+    "barmajiyat_page_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2507, MUT-1784 (contract 2.314.0): somebody opened a business on business.brmajiyat.com from MTB3A, other than its bill. Once per tap. Never a name or an id.",
+      "properties": {
+        "section": { "type": "enum", "values": ["business", "apps"], "description": "The section it opens on." }
+      }
     },
     "brand_saved": {
       "emitters": ["portal"],

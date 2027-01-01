@@ -617,6 +617,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.312.0': '52edc2c25e012ee746270af5e47bee9442b6511fa616cd7144ee785f3d1aa30c',
   // MUT-2763 and BAR-55 joined: 2.311.0 and 2.312.0 each held only one of them.
   '2.313.0': 'f11d787c2a66fc1a831535288f86ad83f03cf043a78a537ca15b4762f261026b',
+  // MUT-2507 and MUT-1784: barmajiyat_page_opened {section}, portal and phone.
+  '2.314.0': 'b29f4e822eda05f69fdce89045a57e03c859be40567b0060734dc984e4c18285',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1268,6 +1270,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       profile_settings_opened: ['portal', 'ios', 'android'],
       // MUT-2706: an owner opened a business's bill; the phone has no link.
       barmajiyat_bill_opened: ['portal'],
+      barmajiyat_page_opened: ['portal', 'ios', 'android'],
       more_item_opened: ['portal', 'ios', 'android'],
       quick_entry_completed: ['portal', 'ios', 'android'],
       outbox_settled_by_lookup: ['ios', 'android'],

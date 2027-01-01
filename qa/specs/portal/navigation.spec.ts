@@ -86,7 +86,7 @@ test('Business holds the organization, and Back returns to where the person came
   await step('Open Business and its groups', async () => {
     await world().open(page, `/p/${OFFICE_A}`);
     await place(page, 'Business').click();
-    await expect(page.getByRole('heading', { level: 2, name: 'The business' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Money' })).toBeVisible();
     await attachScreenshot(page, 'portal-navigation-business');
   });
   await step('Open Business details, then Back: Business', async () => {
