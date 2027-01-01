@@ -57,7 +57,7 @@ export const businessRoute = createRoute({
 });
 export const imageRoute = createRoute({
   method: 'get', path: `${SETUP_BASE}/images/{slot}`, tags, security: PERSON,
-  summary: 'The logo, signature or stamp (MUT-2506)', description: `Signature and stamp: owners only. 404 when the slot is empty. Only the logo can be changed (PUT \`…/images/logo\`).${SINCE}`,
+  summary: 'The logo, signature or stamp (MUT-2506)', description: `Signature and stamp: owners only. 404 when the slot is empty.${SINCE}`,
   request: { params: S.SetupImageParamsSchema },
   responses: {
     200: { description: 'The image', content: imageContent },
@@ -76,6 +76,59 @@ export const changeLogoRoute = createRoute({
     413: S.refusal('PAYLOAD_TOO_LARGE: over 256 KB'),
     422: S.refusal('VALIDATION_FAILED, details { fields, reasons }, or { field: body, reason: LOGO_NOT_AN_IMAGE } for a file that is not a PNG or a JPEG; IDEMPOTENCY_KEY_REUSED'),
   },
+});
+
+const IMAGE_422 = S.refusal('VALIDATION_FAILED, details { fields, reasons }, or { field: body, reason: NOT_AN_IMAGE } for a file that is not a PNG or a JPEG; IDEMPOTENCY_KEY_REUSED');
+const SIGN_IMAGE = 'Owners and co-owners, confirmed with a passkey or an emailed code. If-Match: `versions.signature` or `versions.stamp` of the money read. Documents already issued keep the one they were issued with. Since 1.690.0-mut2790.';
+export const changeSignImageRoute = createRoute({
+  method: 'put', path: `${SETUP_BASE}/images/{slot}`, tags, security: PERSON,
+  summary: 'Set the signature or the stamp (MUT-2790)',
+  description: `The raw PNG or JPEG file, at most 256 KB (413 beyond): the cap, checks and storage of PUT /v1/issuer/signature and /v1/issuer/stamp. ${SIGN_IMAGE}${SINCE}`,
+  request: { params: S.SetupSignImageParamsSchema, headers: S.SetupChangeHeaderSchema, body: { required: true as const, content: imageContent } },
+  responses: { 200: json(S.SetupChangedSchema, 'Saved'), ...S.changeRefusals({ confirm: true, conflicts: 'BRAND_IMPORT_PENDING' }), 413: S.refusal('PAYLOAD_TOO_LARGE: over 256 KB'), 422: IMAGE_422 },
+});
+export const removeSignImageRoute = createRoute({
+  method: 'delete', path: `${SETUP_BASE}/images/{slot}`, tags, security: PERSON,
+  summary: 'Remove the signature or the stamp (MUT-2790)',
+  description: `New documents print without it. ${SIGN_IMAGE}${SINCE}`,
+  request: { params: S.SetupSignImageParamsSchema, headers: S.SetupChangeHeaderSchema },
+  responses: { 200: json(S.SetupChangedSchema, 'Removed'), ...S.changeRefusals({ confirm: true, conflicts: 'BRAND_IMPORT_PENDING' }) },
+});
+
+const PAPERS_SINCE = ' Since 1.690.0-mut2790. 404 while BUSINESS_SETUP or BUSINESS_PAPERS is off.';
+export const papersRoute = createRoute({
+  method: 'get', path: `${SETUP_BASE}/papers`, tags, security: PERSON,
+  summary: 'The business’s papers, one row per kind (MUT-2790)',
+  description: `Every kind of the business’s country in its order, then the custom ones it uses, each with its file or none. Owners and co-owners: the papers include the owner’s ID.${PAPERS_SINCE}`,
+  request: { params: S.SetupParamsSchema },
+  responses: { 200: json(S.SetupPapersSchema, 'The papers'), ...S.readRefusals },
+});
+export const savePaperRoute = createRoute({
+  method: 'put', path: `${SETUP_BASE}/papers/{kind}`, tags, security: PERSON,
+  summary: 'Add or replace a paper (MUT-2790)',
+  description: `The file with its dates, in one call: a PDF, JPEG, PNG or HEIC of at most 15 MB (413 beyond), checked and scanned as MTB3A’s own. It opens once the scan is clean (\`ready\`). The one before is kept 30 days. Owners and co-owners. If-Match: the kind’s \`version\`, also while it has no file.${PAPERS_SINCE}`,
+  request: { params: S.SetupPaperParamsSchema, headers: S.SetupChangeHeaderSchema, body: { required: true as const, content: { 'multipart/form-data': { schema: S.SetupPaperUploadSchema } } } },
+  responses: {
+    200: json(S.SetupChangedSchema, 'Saved'),
+    ...S.changeRefusals(),
+    413: S.refusal('PAYLOAD_TOO_LARGE: over 15 MB'),
+    422: S.refusal('VALIDATION_FAILED, details { fields, reasons }, or details.reason FILE_REQUIRED, MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, UPLOAD_MISMATCH (the file is not what it says) or EXPIRES_BEFORE_ISSUED; IDEMPOTENCY_KEY_REUSED'),
+    503: S.refusal('ATTACHMENTS_NOT_CONFIGURED; PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE'),
+  },
+});
+export const removePaperRoute = createRoute({
+  method: 'delete', path: `${SETUP_BASE}/papers/{kind}`, tags, security: PERSON,
+  summary: 'Remove a paper (MUT-2790)',
+  description: `Kept 30 days in MTB3A for the undo. 404 when the kind has no paper. Owners and co-owners. If-Match: the kind’s \`version\`.${PAPERS_SINCE}`,
+  request: { params: S.SetupPaperParamsSchema, headers: S.SetupChangeHeaderSchema },
+  responses: { 200: json(S.SetupChangedSchema, 'Removed'), ...S.changeRefusals() },
+});
+export const openPaperRoute = createRoute({
+  method: 'get', path: `${SETUP_BASE}/papers/{kind}/file`, tags, security: PERSON,
+  summary: 'Open a paper (MUT-2790)',
+  description: `A signed link to the file, working 120 seconds. 409 CONFLICT reason FILE_NOT_READY before its scan is clean. Owners and co-owners.${PAPERS_SINCE}`,
+  request: { params: S.SetupPaperParamsSchema },
+  responses: { 200: json(S.SetupPaperLinkSchema, 'The link'), ...S.readRefusals, 409: S.refusal('CONFLICT, details.reason FILE_NOT_READY, ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE'), 503: S.refusal('ATTACHMENTS_NOT_CONFIGURED; PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE') },
 });
 
 const businessChange = <P extends string, Z extends z.ZodType>(path: P, summary: string, description: string, schema: Z, options: { confirm?: boolean; conflicts?: string } = {}) =>

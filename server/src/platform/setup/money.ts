@@ -1,14 +1,19 @@
+import { createHash } from 'node:crypto';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { inviteAccountant, type InviteAccountantDeps } from '../../accountants/invite.js';
 import { assertNotYou, grantAudit, grantStatusView } from '../../accountants/grants.js';
 import { agentWriteGate } from '../../auth/billing-gate.js';
 import type { AppEnv } from '../../auth/middleware.js';
+import { ISSUER_LOGO_MAX_BYTES } from '../../business-brand/logo.js';
 import { brandImageOf } from '../../business-brand/partner.js';
+import { removeSignImage, saveSignImage, signImageTooLarge } from '../../business-brand/sign-image.js';
 import { ApiError } from '../../errors.js';
 import { hasFeature } from '../../features.js';
 import { hasClearance } from '../../jurisdictions/offered.js';
 import { brandImportPending, managedByOf } from '../../issuing/managed-by.js';
+import { SIGN_IMAGE_KINDS, SIGN_IMAGE_SLOT, type SignImageKind } from '../../issuing/types.js';
 import { checkedBankCode } from '../../payment-accounts/rules.js';
 import { assertBusinessDetailsOn, checkedNewTransfer } from '../../payment-accounts/transfer.js';
 import { UniqueViolation } from '../../repositories/memory.js';
@@ -23,6 +28,8 @@ export interface SetupMoneyOptions extends SetupDoorOptions {
   pepper: string;
   /** MTB3A's own invite (ACCOUNTANT_ACCESS); null while accountant access is off. */
   accountants: Omit<InviteAccountantDeps, 'store'> | null;
+  /** Whether the PDF engine can draw the file; null where documents aren't printed. */
+  logoPrints: ((bytes: Uint8Array) => Promise<boolean>) | null;
 }
 
 const blank = (v: string | null | undefined) => (v?.trim() ? v.trim() : null);
@@ -56,7 +63,9 @@ export function setupMoneyRoutes(app: OpenAPIHono<AppEnv>, options: SetupMoneyOp
       terms: setupVersion(pepper, terms),
       accountants: setupVersion(pepper, accountantValues(grants, now, writeOn)),
     };
-    return { organization: organization!, issuer, setup, banks, printed, terms, grants, versions, writeOn, now };
+    // Each upload is its own record, so its id is the version, as the logo's.
+    const imageVersions = { signature: setupVersion(pepper, { signature: setup?.signatureId ?? null }), stamp: setupVersion(pepper, { stamp: setup?.stampId ?? null }) };
+    return { organization: organization!, issuer, setup, banks, printed, terms, grants, versions, imageVersions, writeOn, now };
   }
 
   const accountView = (account: PaymentAccountRecord, details: SetupRights['money']['bankDetails']) => ({
@@ -67,7 +76,7 @@ export function setupMoneyRoutes(app: OpenAPIHono<AppEnv>, options: SetupMoneyOp
     ...(details === 'full' && account.onDocuments ? { accountNumber: account.accountNumber, branch: account.branchCode, holder: account.holderName } : {}),
   });
 
-  const image = async (organizationId: string, slot: 'signature' | 'stamp') => {
+  const image = async (organizationId: string, slot: SignImageKind) => {
     const found = await brandImageOf(store, organizationId, slot);
     return found ? { sha256: found.sha256, contentType: found.contentType } : null;
   };
@@ -101,7 +110,7 @@ export function setupMoneyRoutes(app: OpenAPIHono<AppEnv>, options: SetupMoneyOp
       ...(rights.signatureAndStamp ? { signature: await image(profileId, 'signature'), stamp: await image(profileId, 'stamp') } : {}),
       ...(listed ? { accountants: await accountantsView(current.grants, current.now, current.writeOn) } : {}),
       rights,
-      versions: current.versions,
+      versions: { ...current.versions, ...(rights.signatureAndStamp ? current.imageVersions : {}) },
     }, 200);
   });
 
@@ -110,11 +119,12 @@ export function setupMoneyRoutes(app: OpenAPIHono<AppEnv>, options: SetupMoneyOp
   /** Rights, then the confirmation, then once per key under the lease. */
   async function change<T extends { status: 200 | 201; body: unknown }>(
     c: Context<AppEnv>,
-    input: { provider: Parameters<typeof setupCaller>[2]; profileId: string; operation: string; key: string; request: unknown; confirm: boolean; writable?: boolean },
+    input: { provider: Parameters<typeof setupCaller>[2]; profileId: string; operation: string; key: string; request: unknown; confirm: boolean; writable?: boolean; /** A right the change needs beside `edit`. */ need?: 'signatureAndStamp' },
     write: (caller: SetupCaller, now: Date) => Promise<T>,
   ): Promise<T> {
     const caller = await setupCaller(c, options, input.provider, input.profileId);
     assertMay(caller, 'money', 'edit');
+    if (input.need) assertMay(caller, 'money', input.need);
     const now = options.now();
     if (input.confirm) assertConfirmed(caller, now);
     if (input.writable !== false) await assertWritable(c, store, caller.organization, now);
@@ -197,6 +207,46 @@ export function setupMoneyRoutes(app: OpenAPIHono<AppEnv>, options: SetupMoneyOp
       return { status: 200 as const, body: { version: after.versions.terms, changed: [...changed] } };
     });
     return c.json(answer, status);
+  });
+
+  // ---- Signature and stamp (MUT-2790) --------------------------------------------------------------------------------
+
+  async function changeImage(
+    c: Context<AppEnv>,
+    input: { provider: Parameters<typeof setupCaller>[2]; profileId: string; slot: SignImageKind; headers: { 'idempotency-key': string; 'if-match': string }; bytes: Uint8Array | null },
+  ) {
+    const { provider, profileId, slot, headers, bytes } = input;
+    const request = { version: headers['if-match'], slot, sha256: bytes && createHash('sha256').update(bytes).digest('hex') };
+    return change(c, { provider, profileId, operation: `setup.money.${slot}.${bytes ? 'save' : 'remove'}`, key: headers['idempotency-key'], request, confirm: true, need: 'signatureAndStamp' }, async (caller, now) => {
+      const before = await read(c, profileId);
+      assertVersion(headers['if-match'], before.imageVersions[slot], { [slot]: await image(profileId, slot) });
+      // Branding, as the logo: a firm Malafat manages keeps its old brand pack until the import (MUT-1883).
+      if (managedByOf(before.organization, c.get('malafatFirmIssuing')) && (await store.brandPacks.get(profileId))) throw brandImportPending(slot);
+      const had = before.setup?.[SIGN_IMAGE_SLOT[slot]] ?? null;
+      if (bytes || had) {
+        const saved = bytes ? await saveSignImage(store, { organizationId: profileId, kind: slot, bytes, at: now, prints: options.logoPrints }) : null;
+        if (!saved) await removeSignImage(store, { organizationId: profileId, kind: slot, at: now });
+        await store.audit.append({ organizationId: profileId, actorType: 'USER', actorId: caller.person.userId, action: `issuer_${slot}.${saved ? 'saved' : 'removed'}`, entityType: 'issuer_details', entityId: profileId, metadata: { ...(saved ? { [`${slot}Id`]: saved.id, bytes: bytes!.length } : {}), via: caller.provider }, requestId: c.get('requestId') ?? null });
+        await audit(c, caller, profileId, slot, [slot]);
+      }
+      return { status: 200 as const, body: { version: (await read(c, profileId)).imageVersions[slot], changed: bytes || had ? [slot] : [] } };
+    });
+  }
+
+  // The cap answers 413 before the file is read.
+  for (const slot of SIGN_IMAGE_KINDS) {
+    const path = R.changeSignImageRoute.getRoutingPath().replace(':slot', slot);
+    app.use(path, bodyLimit({ maxSize: ISSUER_LOGO_MAX_BYTES, onError: (c) => c.json(signImageTooLarge(slot).toEnvelope(c.get('requestId')), signImageTooLarge(slot).status) }));
+  }
+  app.openapi(R.changeSignImageRoute, async (c) => {
+    const { provider, profileId, slot } = c.req.valid('param');
+    const { status, body } = await changeImage(c, { provider, profileId, slot, headers: c.req.valid('header'), bytes: new Uint8Array(await c.req.arrayBuffer()) });
+    return c.json(body, status);
+  });
+  app.openapi(R.removeSignImageRoute, async (c) => {
+    const { provider, profileId, slot } = c.req.valid('param');
+    const { status, body } = await changeImage(c, { provider, profileId, slot, headers: c.req.valid('header'), bytes: null });
+    return c.json(body, status);
   });
 
   // ---- Accountants --------------------------------------------------------------------------------------------------
