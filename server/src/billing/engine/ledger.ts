@@ -1063,7 +1063,8 @@ export class Ledger {
   /** An add-on paid for alone that a plan just added includes isn't paid for twice: it ends with what is charged, or the day before the plan. */
   private endIncluded(org: OrgState, c: CatalogLine, plan: OwnLine): void {
     const today = this.today();
-    org.lines = org.lines.filter((l) => !(c.includes?.includes(l.line) && l.since > today));
+    // One that starts while the plan before still carries it runs until this one.
+    org.lines = org.lines.filter((l) => !(c.includes?.includes(l.line) && l.since > today && l.since >= plan.since));
     for (const l of org.lines) if (c.includes?.includes(l.line)) {
       // Not charged yet this month: it ends today, before it is.
       const paidTo = this.cat(l.line).pack ? this.periodEnd(l, today) : l.paid && l.paid.to >= today ? l.paid.to : today;
@@ -1083,7 +1084,7 @@ export class Ledger {
   }
   /**
    * A yearly line that is charged again before its last day, and would be charged past it, is charged by the month until then: never
-   * a year for what is about to end. Kept after all, it goes by the year again.
+   * a year for what is about to end, unless the year costs less. Kept after all, it goes by the year again.
    */
   private byMonth(org: OrgState): void {
     for (const l of org.lines) {
@@ -1095,7 +1096,18 @@ export class Ledger {
       if (l.interval !== 'year') continue;
       const from = l.paid ? addDays(l.paid.to, 1) : l.trialEndsOn ? addDays(l.trialEndsOn, 1) : [l.since, periodOf(org.day).from].sort().at(-1)!;
       if (from > l.endsAt || this.coverage(l, from).period.to <= l.endsAt) continue;
-      if (priceAt(this.catalog, l.line, this.currencyOf(org), 'month', l.since)) Object.assign(l, { interval: 'month', yearly: true });
+      const currency = this.currencyOf(org), month: OwnLine = { ...l, interval: 'month' };
+      if (!priceAt(this.catalog, l.line, currency, 'month', l.since)) continue;
+      let months = 0;
+      for (let d = from; d <= l.endsAt; d = firstOf(addMonths(monthOf(d), 1))) months += Math.round(this.price(org, month, currency, d) * this.coverage(month, d).share);
+      if (months < Math.round(this.price(org, l, currency, from) * this.coverage(l, from).share)) Object.assign(l, { interval: 'month', yearly: true });
+    }
+  }
+  /** Every line has a price for whoever pays while it runs, a payer already chosen for later too: found out now, not on the day it is charged. */
+  private pricedForAll(org: OrgState): void {
+    for (const k of org.links) for (const l of org.lines) {
+      if ((k.to !== undefined && (k.to < l.since || k.to < this.today())) || (l.endsAt !== undefined && l.endsAt < k.from)) continue;
+      this.row(l, this.s.accounts[k.accountId]!.currency);
     }
   }
   private payingAccount(org: OrgState, day: Day): Account {
@@ -1114,6 +1126,7 @@ export class Ledger {
     for (const l of gone) this.freeIncluded(org, l.line);
     if (gone.length) for (const l of plans()) { this.endIncluded(org, this.cat(l.line), l); this.endDependents(org, l.line, today, today); }
     this.follow(orgId, org, app);
+    this.pricedForAll(org);
   }
   /**
    * BAR-350: an add-on bought beside a given plan goes on when a plan that follows needs it bought. Without one, or when that plan
@@ -1226,8 +1239,6 @@ export class Ledger {
         if (!ended) current.endedWith = 'next';
       }
       const replaced = !org.lines.includes(current), last = replaced ? addDays(line.since, -1) : current.endsAt!;
-      // No price on its first day: it isn't sold, rather than found out on the day it is charged.
-      this.row(line, account.currency);
       org.lines.push(line);
       // Its per-unit line stops with it, also when its owner had ended it for later.
       for (const l of org.lines) if (this.cat(current.line).comesWith?.includes(l.line) && l.endsAt !== undefined && l.endsAt > last) l.endsAt = last;

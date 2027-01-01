@@ -495,10 +495,20 @@ export class BillingEngine {
     const now = this.now();
     const day = dayOf(now);
     if (this.passed === day) return;
+    const stuck = new Set<string>();
     for (;;) {
-      const ids = await this.o.store.behind(day, BATCH);
+      const ids = (await this.o.store.behind(day, BATCH + stuck.size)).filter((id) => !stuck.has(id));
       if (!ids.length) break;
-      await this.change(ids, now, (l) => l.catchUp(ids));
+      try { await this.change(ids, now, (l) => l.catchUp(ids)); }
+      catch (err) {
+        if (!(err instanceof EngineError)) throw err;
+        // One business that can't pass its days never holds up the rest: each alone, and the one that fails is tried again next time.
+        for (const id of ids) await this.change([id], now, (l) => l.catchUp([id])).catch((e: unknown) => {
+          if (!(e instanceof EngineError)) throw e;
+          stuck.add(id);
+          this.o.logger.error({ err: e, orgId: id }, 'billing engine: a business could not pass its days');
+        });
+      }
     }
     this.passed = day;
   }

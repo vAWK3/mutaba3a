@@ -66,6 +66,29 @@ describe('when the money and the answer come apart', () => {
   });
 });
 
+describe('BAR-350: one business that can’t pass its days', () => {
+  it('stops no other: the rest are charged and written to, it is logged, and passes once it is put right', async () => {
+    const { h, buy, orgId, accountId } = await paying();
+    expect((await buy('k1')).status).toBeLessThan(300);
+    const uid = [...h.people.values()][0]!.uid, other = await h.adapter.seedOrg(uid);
+    await h.call('PUT', `/engine/v1/orgs/${other}/payer`, { uid, body: { accountId } });
+    expect((await h.call('PUT', `/engine/v1/orgs/${other}/lines/mtb3a.solo`, { uid, key: 'k2', body: {} })).status).toBeLessThan(300);
+    const memory = h.store as MemoryEngineStore;
+    const since = (day?: string) => memory.amend((state) => { const l = state.orgs[orgId]!.lines.find((x) => x.line === 'mtb3a.solo')!, was = l.since; if (day) l.since = day; return was; });
+    // A line with no price on its first day.
+    const was = since('2020-01-01');
+    h.setNow(new Date('2027-04-04T12:00:00Z'));
+    await h.engine.job();
+    const april = () => memory.charges.filter((c) => c.month === '2027-04').map((c) => c.orgId).sort();
+    expect(april()).toEqual([other]);
+    expect(h.errors).toHaveLength(1);
+    expect((await h.call('PUT', `/engine/v1/orgs/${other}/payer`, { uid, body: { accountId } })).status).toBe(200);
+    since(was);
+    await h.engine.job();
+    expect(april()).toEqual([orgId, other].sort());
+  });
+});
+
 describe('MUT-2740: the tax on our price is the live countries’', () => {
   const taxOf = async (vat: Record<string, number>, country: string, table?: JurisdictionTable) => {
     const { h, buy } = await paying(vat, country, table);

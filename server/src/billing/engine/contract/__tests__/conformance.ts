@@ -853,6 +853,35 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
           await e.advanceTo('2027-01-04');
           expect((await bill(org)).lines.map((l: any) => l.line)).toEqual(['mtb3a.firm']);
         });
+        it('a yearly add-on that ends eleven months after it renews is charged the year, which costs less than the months', async () => {
+          const b = await biz();
+          await ok(e.call('POST', `${at(b)}/trials`, { operator: true, body: { app: 'malafat' } }));
+          await e.advanceTo('2027-01-10'); await ok(add(b, STARTER, { interval: 'year' }));
+          await e.advanceTo('2027-02-10'); await ok(add(b, API, { interval: 'year' }));
+          await e.advanceTo('2028-01-10'); await ok(end(b, STARTER));
+          const { nextCharge } = await bill(b);
+          await e.advanceTo('2028-03-04');
+          expect((await charges(b, '2028-02', '2028-03')).filter((c) => c.line === API).map((c) => c.amountMinor)).toEqual([nextCharge.amountMinor]);
+          expect((await line(b, API)).endsAt).toBe('2028-12-31');
+        });
+        it('a payer already chosen for later, in a currency the line isn\'t sold in: refused now, and every business is still charged', async () => {
+          const [b, other] = [await biz(), await biz()];
+          await ok(add(other, STARTER));
+          await ok(pay(b, owner.uid, await account(owner.uid, 'USD')));
+          await refused(add(b, STARTER), 409, 'NO_PRICE');
+          expect((await bill(b)).lines).toEqual([]);
+          await e.advanceTo('2027-02-04');
+          expect(await paid(other, '2027-02')).toEqual([STARTER]);
+        });
+        it('an add-on that starts before the plan that includes it, with a plan that carries it until then: it runs until then', async () => {
+          const b = await biz();
+          await ok(add(b, STARTER, { interval: 'year' })); await approve(b, { line: LIT });
+          await e.advanceTo('2027-01-15'); // the trial is over, the year is charged
+          await approve(b, { line: FIRM });
+          const [lit, firm] = [await line(b, LIT), await line(b, FIRM)];
+          expect(firm.since > '2027-02-01').toBe(true);
+          expect(lit).toMatchObject({ since: '2027-02-01', endsAt: new Date(Date.parse(firm.since) - 864e5).toISOString().slice(0, 10) });
+        });
         it('an add-on the new plan includes: not charged again, also when it was to end later or this month isn\'t charged yet', async () => {
           const [later, early] = [await biz(), await biz()];
           await ok(add(later, STARTER, { interval: 'year' })); await ok(add(later, LIT)); await ok(add(early, STARTER)); await ok(add(early, LIT));

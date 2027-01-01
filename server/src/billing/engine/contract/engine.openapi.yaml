@@ -32,13 +32,14 @@ info:
       is already charged. Another plan bought in those days is charged for the rest of the month at the month's prices, less what
       is paid, and by the year from the next month; a smaller one starts the next month (0.18.0).
     - A yearly line is never charged for a year it won't run (0.18.0): ended, or changed for a smaller plan, before its renewal is
-      charged, it is charged by the month to its last day. A bigger plan bought then is charged for its year once, from that day.
+      charged, it is charged by the month to its last day, unless the year costs less. A bigger plan bought then is charged for its year once, from that day.
     - An add-on bought alone that a plan `includes` isn't paid for twice (0.18.0): when that plan is bought, the add-on ends with what
       is charged for it (the same day when this month isn't charged yet), or the day before the plan starts if that is later. One
-      that was to end later than that ends then too. It goes on again only when that plan is called off
-      before its first day, or another plan of the app that doesn't include it takes its place. When that plan runs and ends, the
+      that was to end later than that ends then too. It goes on again only if it is
+      still on when that plan is called off before its first day, or another plan of the app that doesn't include it takes its place. When that plan runs and ends, the
       add-on isn't brought back. One its owner ended stays ended. An add-on that hasn't started is
       dropped when no plan would carry it on its first day. An add-on whose plan is ending can't be kept alone: `LINE_REQUIRES`.
+      A line with no price for a payer already chosen for later is refused now: `NO_PRICE`.
       While a plan that includes it runs, also one with a last day, it isn't sold: `LINE_COVERED`.
     - An organization is charged once a month, on the 4th: this month's flat lines and last month's counts, on one invoice.
       `(orgId, line, month)` is charged at most once, whoever pays; a pack line is the one exception.
