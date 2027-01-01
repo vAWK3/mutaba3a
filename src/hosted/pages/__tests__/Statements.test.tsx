@@ -588,7 +588,7 @@ describe('money in that is a payment already recorded (MUT-2558)', () => {
     const R = 'b1111111-1111-4111-8111-111111111111';
     const person = me([profile({ writerOfRecord: null, owned: true, type: 'BUSINESS', isPersonalDefault: false, income: { received: true, owed: true, customer: 'optional' }, access: { payments: 'read-write', expenses: 'read-write', capture: 'read-write' } })]);
     person.user.features = ['withholding_tax'];
-    const { user } = portal(`${BASE}/statements/${READ}`, {
+    const { api, user } = portal(`${BASE}/statements/${READ}`, {
       read: withRows([row({ amountMinor: '369930', suggestion: { choice: 'INCOME', reason: null, customerId: C1 } })]),
       routes: {
         'GET /v1/me': () => ok(person),
@@ -597,10 +597,17 @@ describe('money in that is a payment already recorded (MUT-2558)', () => {
         [`POST /v1/receivables/${R}/settle`]: () => fail(503, 'UNAVAILABLE'),
       },
     });
-    await user.click(await screen.findByRole('button', { name: 'Withheld at source' }));
+    const withheld = await screen.findByRole('button', { name: 'Withheld at source' });
+    expect(screen.getByRole('textbox', { name: 'Description' })).toBeTruthy();
+    await user.click(withheld);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Still to collect' })).toBeNull());
     expect(screen.getByRole('button', { name: 'Withheld at source' })).toBeEnabled();
     expect(screen.getByTestId('statement-confirm')).toBeDisabled();
+    // Saved again as Income it would count as decided after that payment, and be written beside it.
+    expect(screen.queryByRole('textbox', { name: 'Description' })).toBeNull();
+    screen.getAllByRole('checkbox', { name: 'Select row' })[0]!.focus();
+    await user.keyboard('i');
+    expect(api.count(`PUT /v1/bank-statements/reads/${READ}/choices`)).toBe(0);
   });
 
   it('a probable duplicate says so with its month, and a refund names its expense', async () => {

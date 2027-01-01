@@ -389,13 +389,16 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
   const unreadable = read.reading?.unreadable ?? [];
   const hasIncome = !isMalafatMoney(profile);
 
-  const send = (items: ReturnType<typeof itemFor>[]) => {
+  const send = (asked: ReturnType<typeof itemFor>[]) => {
+    // A payment that may be saved already: saying Income again, or moving the row, would read as decided after it and be written twice.
+    const items = asked.filter((i) => !((i.choice === 'INCOME' || i.choice === undefined) && isHeld(i.rowKey)));
     if (items.length === 0 || !editable) return;
     save.mutate(items, { onError: () => showToast(t('hosted.statements.confirmFailed')) });
   };
   // MUT-2763: a row's answer that recorded its payment but not the link, or that got no reply. Confirm waits for it: the row would be written as a second income.
   const [held, setHeld] = useState<Readonly<Record<string, HeldPayment>>>({});
   const hold = (row: ReviewRow, value: HeldPayment | null) => setHeld((old) => ({ ...Object.fromEntries(Object.entries(old).filter(([key]) => key !== row.rowKey)), ...(value ? { [row.rowKey]: value } : {}) }));
+  const isHeld = (rowKey: string) => rows.some((r) => r.rowKey === rowKey && stillHeld(r, held[rowKey]));
   const settling = useIsMutating({ predicate: (m) => m.options.mutationKey?.includes('settle') === true }) > 0;
   const paid = (row: ReviewRow, paymentId: string) => {
     hold(row, { kind: 'paid', paymentId });
@@ -504,7 +507,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
       header: t('hosted.statements.dateLabel'),
       cell: (row) => {
         const choice = effectiveChoice(row);
-        const editableRow = editable && (choice === 'EXPENSE' || choice === 'INCOME');
+        const editableRow = editable && !isHeld(row.rowKey) && (choice === 'EXPENSE' || choice === 'INCOME');
         const dateCell = editableRow ? (
           <DateInput
             className="input hp-stmt-date"
@@ -535,7 +538,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
         const text = row.choice?.description ?? row.description;
         return (
           <div className="hp-stmt-desc">
-            {editable && (choice === 'EXPENSE' || choice === 'INCOME') ? (
+            {editable && !isHeld(row.rowKey) && (choice === 'EXPENSE' || choice === 'INCOME') ? (
               <input
                 className="input"
                 dir="auto"
@@ -602,7 +605,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
               const suggested = row.suggestedProfileId && row.suggestedProfileId !== here ? row.suggestedProfileId : null;
               return (
                 <div className="hp-stmt-profile">
-                  <Select aria-label={t('hosted.statements.profileLabel')} value={here} disabled={!editable} onChange={(e) => e.target.value && moveRows([row.rowKey], e.target.value, 'picker')}>
+                  <Select aria-label={t('hosted.statements.profileLabel')} value={here} disabled={!editable || isHeld(row.rowKey)} onChange={(e) => e.target.value && moveRows([row.rowKey], e.target.value, 'picker')}>
                     {!here && <option value="">{t('hosted.review.chip.PROFILE')}</option>}
                     {targets.map((x) => (
                       <option key={x.id} value={x.id}>
@@ -610,7 +613,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
                       </option>
                     ))}
                   </Select>
-                  {suggested && editable && (
+                  {suggested && editable && !isHeld(row.rowKey) && (
                     <Button variant="ghost" size="sm" onClick={() => moveRows([row.rowKey], suggested, 'suggestion')} data-testid="statement-suggested-profile">
                       {t('hosted.statements.moveTo', { name: nameOf(suggested) })}
                     </Button>

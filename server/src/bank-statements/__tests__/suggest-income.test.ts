@@ -127,10 +127,31 @@ describe('several fit', () => {
     expect(ask([late, paid('p2', { ...cedar, createdAt: T(6) })]).suggestion).toEqual({ choice: 'SKIP', reason: 'choose' });
     expect(ask([late, paid('p3', { ...olive, createdAt: T(6) })]).suggestion).toEqual({ choice: 'SKIP', reason: 'choose' });
   });
-  it('two rows and one payment of that client: one takes it, the other stays income for the client they chose (MUT-2763)', () => {
+  it('two rows and one payment of that client: one takes it, and the other keeps what the person chose (MUT-2763)', () => {
     const two = [tx('OLIVE HOUSE transfer', '50000'), tx('OLIVE HOUSE transfer', '50000', { occurrence: 1 })];
     const both = new Map(two.map((r): [string, DecidedRow] => [r.rowKey, { choice: 'INCOME', link: null, customerId: 'c-cedar', updatedAt: T(5) }]));
-    expect(suggest(reading(two), context({ recorded: [paid('p1', { ...cedar, createdAt: T(6) })] }), both).transactions.map((r) => r.suggestion)).toEqual([link('p1'), { choice: 'INCOME', reason: null, customerId: 'c-cedar' }]);
+    const { transactions, outdated } = suggest(reading(two), context({ recorded: [paid('p1', { ...cedar, createdAt: T(6) })] }), both);
+    expect(transactions[0]!.suggestion).toEqual(link('p1'));
+    expect(outdated).toEqual([two[0]!.rowKey]);
+  });
+  it('a payment the person saw and left is never linked by itself when another comes in (MUT-2763)', () => {
+    const ask = (customerId: string | null, seen: PaymentCandidate, description = 'Transfer in') => {
+      const r = tx(description, '50000');
+      const out = suggest(reading([r]), context({ recorded: [seen, paid('p2', { createdAt: T(6) })] }), decided(r.rowKey, { choice: 'INCOME', customerId }));
+      return [out.outdated.length, out.transactions[0]!.suggestion];
+    };
+    const choose = [1, { choice: 'SKIP', reason: 'choose' }];
+    expect(ask('c-cedar', paid('p1', { ...cedar, createdAt: T(4) }))).toEqual(choose);
+    expect(ask(null, paid('p1', { ...cedar, createdAt: T(4) }), 'CEDAR STUDIO transfer')).toEqual(choose);
+  });
+  it('a payment of a client nobody named leaves the income as chosen; of the one the bank names, it asks (MUT-2763)', () => {
+    const at = (description: string) => {
+      const r = tx(description, '50000');
+      return suggest(reading([r]), context({ recorded: [paid('p1', { ...olive, createdAt: T(6) })] }), decided(r.rowKey, { choice: 'INCOME', customerId: 'c-cedar' }));
+    };
+    expect(at('Transfer in').outdated).toEqual([]);
+    expect(at('OLIVE HOUSE transfer').outdated).toHaveLength(1);
+    expect(at('OLIVE HOUSE transfer').transactions[0]!.suggestion).toEqual({ choice: 'SKIP', reason: 'choose' });
   });
 });
 
