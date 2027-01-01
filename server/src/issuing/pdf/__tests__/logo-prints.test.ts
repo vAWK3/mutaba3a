@@ -184,8 +184,8 @@ describe('what the engine gets of a PNG', () => {
   });
   it('the same picture on every page is counted once', async () => {
     const image = `data:image/png;base64,${png({ color: 4, width: 3_500, height: 3_500 }).toString('base64')}`;
-    const footer = () => ({ image, fit: [16, 16] });
-    expect((await printPdf({ content: ['1', { text: '2', pageBreak: 'before' }, { text: '3', pageBreak: 'before' }], footer })).length).toBeGreaterThan(0);
+    const page = () => ({ canvas: [{ type: 'rect', x: 0, y: 0, w: 1, h: 1 }] }), footer = () => ({ image, fit: [16, 16] });
+    expect((await printPdf({ content: [page(), { ...page(), pageBreak: 'before' }, { ...page(), pageBreak: 'before' }], footer })).length).toBeGreaterThan(0);
   });
 });
 
