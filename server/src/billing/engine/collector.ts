@@ -31,5 +31,8 @@ export interface Collector {
   invoiceFile(stripeInvoiceId: string): Promise<string>;
 }
 
-/** The bill can't be asked for as it is, and asking again won't help. No card was asked. The operator looks at it. */
-export class BillHeld extends Error {}
+/** The bill can't be asked for as it is, and asking again won't help. No card was asked. The operator looks at it.
+ * `taken`: Stripe has settled it all the same, and this is how. */
+export class BillHeld extends Error {
+  constructor(message?: string, readonly taken?: Extract<Collected, { paid: true }>) { super(message); }
+}

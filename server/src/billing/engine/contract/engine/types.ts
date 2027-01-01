@@ -4,8 +4,18 @@ import type { Day, Month } from '../calendar.js';
 /** The engine port's answers (`engine.openapi.yaml`). Amounts are integer minor units before VAT, with the VAT and their sum beside them. */
 export interface Money { amountMinor: number; taxMinor: number; /** With VAT: the engine adds them, nobody else does. */ totalMinor: number }
 
-/** `address.country` decides the VAT and who issues the invoice. */
+/**
+ * An account's invoice address. It is the bill-to only of an organization that has no sold-to of its own (0.15.0): its
+ * `address.country` then picks the jurisdiction row. `email` is where the documents go, whoever they are made out to.
+ */
 export interface BillTo { legalName: string; taxNumber?: string; email: string; address: { country: string; line1?: string; city?: string; postalCode?: string } }
+/** Who an organization is, for a bill (0.15.0, BAR-219). Its country is the organization's jurisdiction. */
+export type SoldTo = Omit<BillTo, 'email'>;
+export interface NewOrg { soldTo: SoldTo; accountId: string; group?: string | undefined }
+/** `lockedOn`: the day its first document was issued. The country can't change from then on. */
+export interface OrgDetails { orgId: string; soldTo: SoldTo | null; lockedOn?: Day }
+/** `confirmed` exactly when `country` is known. `version` grows with every change of the two, and is its own count. */
+export interface OrgJurisdiction { orgId: string; version: number; country: string | null; confirmed: boolean }
 export interface PaymentMethod { brand: string; last4: string; expMonth: number; expYear: number }
 
 /** A payer: a person's, not an organization's. */
@@ -273,7 +283,16 @@ export interface Invoice extends Money {
   /** With VAT. */
   totalMinor: number;
   status: 'paid' | 'open' | 'void';
-  issuer: 'stripe' | 'mtb3a';
+  /** @deprecated 0.15.0: `issuedBy` and `provider`. */
+  issuer: string;
+  /** Who it is made out to: the organization's sold-to, or the paying firm's while it pays for a client. */
+  billTo: SoldTo;
+  /** The jurisdiction row it was made under, which it keeps. */
+  provider: string;
+  seller: string;
+  issuedBy: 'provider' | 'mtb3a';
+  /** The provider's own id for the payment, once there is one. */
+  providerRef?: string;
   /** All that discounts took off its lines, before VAT. Absent when none did (0.14.0). */
   discountMinor?: number;
   lines: ({ orgId: string; line: string; month: Month; quantity?: number; discount?: DiscountTaken } & Money)[];
@@ -285,4 +304,4 @@ export interface EntitlementItem { key: string; on: boolean; limits: Record<stri
 export interface Entitlements { orgId: string; version: number; items: EntitlementItem[]; nextChangeAt?: string }
 
 /** Sent to the door after the engine commits; signed by the sender. */
-export interface EngineEvent { id: string; type: 'entitlements.changed'; orgId: string; version: number; at: string }
+export interface EngineEvent { id: string; type: 'entitlements.changed' | 'jurisdiction.changed'; orgId: string; version: number; at: string }

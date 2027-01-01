@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { engineConformance } from '../contract/__tests__/conformance.js';
 import { PrismaLedgerStore } from '../../../repositories/prisma.js';
 import { entitlementsFor } from '../../coverage.js';
@@ -95,6 +95,65 @@ if (!url) {
       expect([await bill(), await h.engine.entitlements(orgId), await prisma.suiteEvent.count()]).toEqual(before);
       expect(await prisma.suiteOrg.findUniqueOrThrow({ where: { orgId } })).toEqual(row);
       expect(h.collector.bills).toHaveLength(1);
+    });
+  });
+
+  describe('BAR-219: who a bill is made out to', () => {
+    it('a firm’s client, and the firm’s change of country, are read from rows; what an older server wrote is read at the account’s address', async () => {
+      await empty();
+      last = harness('2027-03-02', { store, newOrg: randomUUID });
+      const h = last, { uid } = await h.adapter.seedPerson(), firm = randomUUID(), client = randomUUID();
+      const { body } = await h.call('POST', '/engine/v1/accounts', { uid, body: { name: 'A', currency: 'ILS', billTo: { legalName: 'Office', email: 'a@example.test', address: { country: 'IL' } } } });
+      const accountId = (body as { id: string }).id;
+      await h.engine.saveCard(accountId, CARD);
+      const party = (legalName: string, country = 'IL') => ({ legalName, address: { country } });
+      expect((await h.call('POST', `/engine/v1/orgs/${firm}`, { uid, body: { soldTo: party('Firm'), accountId } })).status).toBe(201);
+      expect((await h.call('POST', `/engine/v1/orgs/${client}`, { uid, body: { soldTo: party('Client'), accountId, group: firm } })).status).toBe(201);
+      expect((await h.call('PUT', `/engine/v1/orgs/${client}/lines/makhzan.plus`, { uid, body: {} })).status).toBeLessThan(300);
+      expect((await h.call('PUT', `/engine/v1/orgs/${firm}/sold-to`, { body: { soldTo: party('Firm', 'JO') } })).status).toBe(200);
+      // The client is billed as it was until April, though only the firm was written to.
+      expect((await prisma.suiteOrg.findUniqueOrThrow({ where: { orgId: client } })).state).toMatchObject({ billed: { [`${accountId}|2027-03`]: { to: party('Firm'), of: firm } } });
+      await h.adapter.advanceTo('2027-04-05');
+      expect(h.collector.bills.map((b) => [b.billTo.legalName, b.billTo.address.country])).toEqual([['Firm', 'IL'], ['Firm', 'JO']]);
+      expect(await prisma.suitePayment.count({ where: { billTo: { not: Prisma.DbNull } } })).toBe(0);
+      await prisma.$executeRaw`UPDATE "suite_documents" SET "billTo" = NULL, "provider" = NULL, "seller" = NULL, "issuedBy" = NULL`;
+      const invoices = (await h.call('GET', `/engine/v1/accounts/${accountId}/invoices`, { uid })).body as { items: unknown[] };
+      expect(invoices.items).toHaveLength(2);
+      for (const i of invoices.items) expect(i).toMatchObject({ billTo: party('Office'), provider: 'stripe', seller: 'Barmajiyat Ltd' });
+      expect((await prisma.suiteEvent.findMany({ where: { orgId: firm, type: 'jurisdiction.changed' }, orderBy: { version: 'asc' } })).map((e) => e.version)).toEqual([1, 2]);
+    });
+  });
+
+  describe('BAR-219: a firm’s details while a payment in its name waits', () => {
+    it('the payment is finished first, though its account isn’t linked to either yet', async () => {
+      await empty();
+      last = harness('2027-03-02', { store, newOrg: randomUUID });
+      const h = last, { uid } = await h.adapter.seedPerson(), firm = randomUUID(), client = randomUUID();
+      const party = (legalName: string) => ({ legalName, address: { country: 'IL' } });
+      const account = async (name: string) => {
+        const { body } = await h.call('POST', '/engine/v1/accounts', { uid, body: { name, currency: 'ILS', billTo: { ...party(name), email: 'a@example.test' } } });
+        const { id } = body as { id: string };
+        await h.engine.saveCard(id, CARD);
+        return id;
+      };
+      const a = await account('A'), b = await account('B');
+      await h.call('POST', `/engine/v1/orgs/${firm}`, { uid, body: { soldTo: party('Firm'), accountId: a } });
+      await h.call('POST', `/engine/v1/orgs/${client}`, { uid, body: { soldTo: party('Client'), accountId: a } });
+      await h.call('PUT', `/engine/v1/orgs/${client}/lines/makhzan.plus`, { uid, body: {} });
+      await h.adapter.setCard(a, 'declines');
+      await h.adapter.advanceTo('2027-04-05');
+      // B takes what is open, in the firm's name, and the answer is lost.
+      h.collector.failAfter = new Error('lost');
+      expect((await h.engine.write({ op: 'setPayer', args: [client, uid, { accountId: b, group: firm }], orgId: client, accountId: b, person: { uid }, key: 'move', request: {} }).catch((e: Error) => e.constructor.name))).toBe('EngineBusy');
+      h.collector.failAfter = null;
+      await h.engine.write({ op: 'setSoldTo', args: [firm, party('Firm renamed')], orgId: firm, person: { uid }, key: 'rename', request: {} });
+      const paid = await prisma.suiteDocument.findFirstOrThrow({ where: { accountId: b } });
+      expect([paid.status, paid.billTo, paid.billToOf]).toEqual(['paid', party('Firm'), firm]);
+      expect(h.collector.bills.at(-1)!.billTo.legalName).toBe('Firm');
+      expect(await prisma.suitePayment.count({ where: { status: { in: ['pending', 'held'] } } })).toBe(0);
+      // A's refused bill is void now, and still says whose it was: closing the client's profile clears it too.
+      const voided = await prisma.suiteDocument.findFirstOrThrow({ where: { accountId: a, status: 'void' } });
+      expect([voided.billTo, voided.billToOf]).toEqual([party('Client'), client]);
     });
   });
 

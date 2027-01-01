@@ -5,7 +5,7 @@ import type { IdentityVerifier } from '../../identity/token.js';
 import { IdentityUnavailable } from '../../identity/token.js';
 import type { Logger } from '../../logger.js';
 import { APPS } from './contract/catalog.schema.js';
-import { askSomeone, editAccount, inviteManager, lineChoice, newAccount } from './contract/engine/bodies.js';
+import { askSomeone, editAccount, editSoldTo, inviteManager, lineChoice, newAccount, newOrg } from './contract/engine/bodies.js';
 import { StripeGatewayError } from '../stripe/errors.js';
 import { ENGINE_ERRORS, EngineError, type EnginePerson, type Ledger } from './ledger.js';
 import { EngineBusy, type BillingEngine, type Write } from './service.js';
@@ -99,6 +99,8 @@ export function engineRoutes(o: EngineRoutesOptions): Hono {
     });
   const month = (m: string | undefined, field: string) => { if (!m || !MONTH.test(m)) throw invalid(field); return m; };
   const org = ({ p }: { p: Record<string, string> }) => p.orgId!.toLowerCase();
+  /** A firm is looked up by its organization's id, which is kept in lower case. */
+  const firm = <B extends { group?: string | undefined }>(b: B): B => (b.group !== undefined && UUID.test(b.group) ? { ...b, group: b.group.toLowerCase() } : b);
 
   // ─── People and accounts ──────────────────────────────────────────────────
   read('/people/:uid/accounts', true, ({ who }) => ({ uid: who.uid }), (l, { who }) => l.accounts(who.uid));
@@ -127,6 +129,11 @@ export function engineRoutes(o: EngineRoutesOptions): Hono {
   route('get', '/orgs', false, null, async ({ q }, c) => { if (q.cursor !== undefined && !UUID.test(q.cursor)) throw invalid('/query/cursor'); return c.json(await engine.orgsToday(q.cursor)); });
   ofOrg('post', '/cover/move', false, refBody.extend({ until: day }), ({ body }, id) => ({ op: 'moveCover', args: [id, body] }));
   ofOrg('post', '/cover/move/undo', false, refBody, ({ body }, id) => ({ op: 'undoMove', args: [id, body] }));
+  ofOrg('post', '', true, newOrg, ({ who, body }, id) => ({ op: 'createOrg', args: [id, who.uid, firm(body)], accountId: body.accountId, status: 201 }));
+  read('/orgs/:orgId/sold-to', false, orgScope, (l, call) => l.orgDetails(org(call)));
+  ofOrg('put', '/sold-to', false, editSoldTo, ({ body }, id) => ({ op: 'setSoldTo', args: [id, body.soldTo] }));
+  ofOrg('post', '/document-issued', false, null, (_, id) => ({ op: 'documentIssued', args: [id] }));
+  read('/orgs/:orgId/jurisdiction', false, orgScope, (l, call) => l.jurisdiction(org(call)));
   const feeApp = (v: string | undefined) => { const a = z.enum(APPS).safeParse(v); if (!a.success) throw invalid('/path/app'); return a.data; };
   read('/orgs/:orgId/setup-fees', false, orgScope, (l, call) => l.setupFees(org(call)));
   ofOrg('put', '/setup-fees/:app', false, feeBody, ({ p, body }, id) => ({ op: 'putSetupFee', args: [id, feeApp(p.app), body] }));
@@ -135,8 +142,8 @@ export function engineRoutes(o: EngineRoutesOptions): Hono {
   ofOrg('put', '/discount', false, discountBody, ({ body }, id) => ({ op: 'putDiscount', args: [id, body] }));
   ofOrg('delete', '/discount', false, null, (_, id) => ({ op: 'dropDiscount', args: [id] }));
   read('/orgs/:orgId/payer', false, orgScope, (l, call) => l.payer(org(call)));
-  ofOrg('put', '/payer', true, payerBody, ({ who, body }, id) => ('email' in body ? { op: 'askPayer', args: [id, who.uid, body], status: 202 } : { op: 'setPayer', args: [id, who.uid, body], accountId: body.accountId }));
-  route('post', '/orgs/:orgId/payer/preview', true, ownAccount, async (call, c) => c.json(await engine.offer({ ...orgScope(call), accountIds: [call.body.accountId] }, (l) => l.previewPayer(org(call), call.who.uid, call.body))));
+  ofOrg('put', '/payer', true, payerBody, ({ who, body }, id) => ('email' in body ? { op: 'askPayer', args: [id, who.uid, body], status: 202 } : { op: 'setPayer', args: [id, who.uid, firm(body)], accountId: body.accountId }));
+  route('post', '/orgs/:orgId/payer/preview', true, ownAccount, async (call, c) => c.json(await engine.offer({ ...orgScope(call), accountIds: [call.body.accountId], ...(call.body.group !== undefined ? { groupIds: [call.body.group] } : {}) }, (l) => l.previewPayer(org(call), call.who.uid, firm(call.body)))));
   ofOrg('delete', '/payer', true, null, ({ who }, id) => ({ op: 'stopPaying', args: [id, who.uid] }));
   ofOrg('put', '/payer/keep', true, null, ({ who }, id) => ({ op: 'keepPaying', args: [id, who.uid] }));
   ofOrg('post', '/payer/requests/:id/approve', true, z.strictObject({ accountId: z.string().min(1).max(128) }), ({ p, who, body }, id) => ({ op: 'approve', args: [id, p.id, who, body.accountId], accountId: body.accountId }));

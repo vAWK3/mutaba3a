@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { dayOf, type Day } from './contract/calendar.js';
-import type { BillTo, PayerLink, WantedLine } from './contract/engine/types.js';
-import { anonymousBillTo, decideSuiteClosure, linksWithout, nothingKept, type SuiteClosure, type SuiteFootprint } from './closure.js';
+import type { BillTo, PayerLink, SoldTo, WantedLine } from './contract/engine/types.js';
+import { anonymousBillTo, anonymousParty, decideSuiteClosure, detailsWithout, linksWithout, namesNobody, nothingKept, type SuiteClosure, type SuiteFootprint } from './closure.js';
 import type { OrgState } from './ledger.js';
 import { ENGINE_LOCK } from './prisma-store.js';
 
@@ -10,9 +10,9 @@ type Db = Prisma.TransactionClient;
 
 const uniq = <T>(xs: Iterable<T>): T[] => [...new Set(xs)];
 const json = (v: unknown): Prisma.InputJsonValue => JSON.parse(JSON.stringify(v)) as Prisma.InputJsonValue;
-const state = (o: { state: Prisma.JsonValue }) => o.state as unknown as Pick<OrgState, 'links' | 'lines' | 'counted'>;
+const state = (o: { state: Prisma.JsonValue }) => o.state as unknown as Pick<OrgState, 'links' | 'lines' | 'counted' | 'soldTo' | 'billed'>;
 
-export async function suiteFootprint(db: Db, userId: string): Promise<SuiteFootprint | null> {
+export async function suiteFootprint(db: Db, userId: string, deletedOrgIds: readonly string[] = []): Promise<SuiteFootprint | null> {
   const user = await db.user.findUnique({ where: { id: userId }, select: { email: true, emailVerifiedAt: true } });
   if (!user) return null;
   // Null compares equal to nothing in SQL, as intended.
@@ -35,7 +35,10 @@ export async function suiteFootprint(db: Db, userId: string): Promise<SuiteFootp
   const [unfinished] = await db.$queryRaw<Array<{ n: bigint }>>`
     SELECT count(*) AS n FROM "suite_payments" p
     WHERE p."status" IN ('pending', 'held')
-      AND (p."accountId" = ANY(${own}::text[]) OR p."command"->'person'->>'uid' = ANY(${uids}::text[]) OR lower(p."command"->'person'->>'email') = ${email})`;
+      AND (p."accountId" = ANY(${own}::text[]) OR p."command"->'person'->>'uid' = ANY(${uids}::text[]) OR lower(p."command"->'person'->>'email') = ${email}
+        OR p."orgIds"::text[] && ${[...deletedOrgIds]}::text[] OR (p."command"->>'op' IN ('setPayer', 'createOrg') AND lower(p."command"->'args'->2->>'group') = ANY(${[...deletedOrgIds]}::text[]))
+        OR EXISTS (SELECT 1 FROM "suite_orgs" o, jsonb_array_elements(coalesce(o."state"->'links', '[]'::jsonb)) l WHERE o."orgId"::text = ANY(p."orgIds"::text[]) AND lower(l->>'group') = ANY(${[...deletedOrgIds]}::text[]))
+        OR EXISTS (SELECT 1 FROM "suite_documents" d WHERE d."id" = p."documentId" AND d."billToOf" = ANY(${[...deletedOrgIds]}::text[])))`;
   return {
     uids,
     email,
@@ -52,8 +55,8 @@ export async function suiteFootprint(db: Db, userId: string): Promise<SuiteFootp
 }
 
 /** The decision as it stands, without writing. Null for an unknown user. */
-export async function suiteClosureOf(db: Db, userId: string, at: Date): Promise<SuiteClosure | null> {
-  const footprint = await suiteFootprint(db, userId);
+export async function suiteClosureOf(db: Db, userId: string, at: Date, deletedOrgIds: readonly string[] = []): Promise<SuiteClosure | null> {
+  const footprint = await suiteFootprint(db, userId, deletedOrgIds);
   return footprint && decideSuiteClosure(footprint, dayOf(at));
 }
 
@@ -63,7 +66,7 @@ export async function suiteClosureOf(db: Db, userId: string, at: Date): Promise<
  */
 export async function closeOutSuite(db: Db, userId: string, deletedOrgIds: readonly string[], at: Date): Promise<SuiteClosure | null> {
   await db.$executeRaw`SELECT pg_advisory_xact_lock(${ENGINE_LOCK}::bigint)`;
-  const d = await suiteClosureOf(db, userId, at);
+  const d = await suiteClosureOf(db, userId, at, deletedOrgIds);
   if (!d) return null;
   await apply(db, d, deletedOrgIds, dayOf(at));
   return d;
@@ -71,10 +74,18 @@ export async function closeOutSuite(db: Db, userId: string, deletedOrgIds: reado
 
 async function apply(db: Db, d: SuiteClosure, deletedOrgIds: readonly string[], today: Day): Promise<void> {
   const touched = [...d.anonymize, ...d.remove];
-  for (const o of touched.length ? await db.suiteOrg.findMany({ where: { accountIds: { hasSome: touched } } }) : []) {
+  const gone = [...deletedOrgIds];
+  const clients = gone.length ? (await db.$queryRaw<Array<{ id: string }>>`
+    SELECT o."orgId"::text AS "id" FROM "suite_orgs" o WHERE EXISTS (SELECT 1 FROM jsonb_each(coalesce(o."state"->'billed', '{}'::jsonb)) b WHERE b.value->>'of' = ANY(${gone}::text[]))`).map((o) => o.id) : [];
+  for (const o of touched.length || gone.length ? await db.suiteOrg.findMany({ where: { OR: [{ accountIds: { hasSome: touched } }, { orgId: { in: [...gone, ...clients] } }] } }) : []) {
     const links: PayerLink[] = linksWithout(state(o).links, d, today);
-    await db.suiteOrg.update({ where: { orgId: o.orgId }, data: { state: json({ ...state(o), links }), accountIds: uniq(links.map((l) => l.accountId)) } });
+    await db.suiteOrg.update({ where: { orgId: o.orgId }, data: { state: json({ ...detailsWithout(state(o), gone.includes(o.orgId), d, gone), links }), accountIds: uniq(links.map((l) => l.accountId)) } });
   }
+  // Who a bill was made out to, voided ones too.
+  for (const i of await db.suiteDocument.findMany({ where: { OR: [{ accountId: { in: d.anonymize } }, { billToOf: { in: gone } }] }, select: { id: true, accountId: true, billToOf: true, billTo: true } }))
+    if (i.billTo !== null && namesNobody({ accountId: i.accountId, of: i.billToOf }, d, gone)) await db.suiteDocument.update({ where: { id: i.id }, data: { billTo: json(anonymousParty(i.billTo as unknown as SoldTo)), billToOf: null } });
+  // A finished payment needs none; one finished by a server from before kept it.
+  await db.$executeRaw`UPDATE "suite_payments" SET "billTo" = NULL WHERE "status" IN ('paid', 'declined') AND "billTo" IS NOT NULL`;
   if (d.inviteIds.length) await db.suiteManagerInvite.deleteMany({ where: { id: { in: d.inviteIds } } });
   if (d.requestIds.length) await db.suitePayerRequest.deleteMany({ where: { id: { in: d.requestIds } } });
   if (d.remove.length) await db.suiteAccount.deleteMany({ where: { id: { in: d.remove } } });
@@ -92,7 +103,7 @@ async function apply(db: Db, d: SuiteClosure, deletedOrgIds: readonly string[], 
     UPDATE "suite_payments" SET "command" = NULL
     WHERE "status" IN ('paid', 'declined') AND ("command"->'person'->>'uid' = ANY(${d.uids}::text[]) OR lower("command"->'person'->>'email') = ${d.email})`;
   // Replayed answers: a cache of 30 days that can hold the person's accounts and address.
-  for (const needle of [...d.uids, ...(d.email ? [d.email] : [])]) await db.$executeRaw`DELETE FROM "suite_answers" WHERE strpos(lower("body"::text), lower(${needle})) > 0`;
+  for (const needle of [...d.uids, ...(d.email ? [d.email] : []), ...deletedOrgIds]) await db.$executeRaw`DELETE FROM "suite_answers" WHERE strpos(lower("body"::text), lower(${needle})) > 0`;
   if (deletedOrgIds.length) {
     const orgIds = [...deletedOrgIds];
     await db.suitePayerRequest.deleteMany({ where: { orgId: { in: orgIds } } });

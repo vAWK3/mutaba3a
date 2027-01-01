@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AccountView, Invoice, LinePreview, Subscription } from '../contract/engine/types.js';
 import { closeOutState, decideSuiteClosure, footprintOf } from '../closure.js';
 import type { Carried } from '../ledger.js';
+import { BillHeld } from '../collector.js';
 import { PriceChanged } from '../service.js';
 import type { MemoryEngineStore } from '../store.js';
 import { CARD, harness } from './harness.js';
@@ -138,6 +139,17 @@ describe('MUT-2827: what a bill too small to charge left owing', () => {
     memory.amend((s, payments) => {
       expect([...payments.values()].map((p) => p.status)).toEqual(['paid', 'paid']);
       expect(s.accounts[accountId]!.carriedMinor).toBe(77);
+    });
+  });
+
+  it('what Stripe took and the collector holds is owed too', async () => {
+    const { h, accountId, org, buy, left, memory } = await office();
+    await h.adapter.advanceTo('2027-04-30');
+    h.collector.failBefore = new BillHeld('in somebody else’s name', { paid: true, stripeInvoiceId: 'in_x', carriedMinor: 0, leftMinor: left + 50 });
+    expect((await buy(await org(), 'makhzan.basic')).status).toBe(503);
+    memory.amend((s, payments) => {
+      expect([...payments.values()].at(-1)).toMatchObject({ status: 'held', stripeInvoiceId: 'in_x' });
+      expect(s.accounts[accountId]!.carriedMinor).toBe(left + 50);
     });
   });
 

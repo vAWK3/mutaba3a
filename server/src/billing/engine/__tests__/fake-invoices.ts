@@ -14,11 +14,14 @@ export function stripe(o: { on?: (r: SeenRequest) => Reply | 'lost' | undefined;
   const moves: { id: string; type: string; amount: number; invoice: string | null; ending_balance: number }[] = [];
   const balance = () => moves[0]?.ending_balance ?? 0;
   const move = (type: string, amount: number, invoice: string | null = null) => { if (amount !== 0) moves.unshift({ id: `cbtxn_${moves.length + 1}`, type, amount, invoice, ending_balance: balance() + amount }); };
+  /** Whoever the customer is when an invoice is finalized is on it for good. */
+  const customer = { customer_name: null as string | null, customer_address: null as { country: string | null } | null };
   const charged: number[] = [];
   if (o.balance) move(o.balance.type, o.balance.amount);
   const real = (r: SeenRequest): Reply => {
     const [, , kind, id = '', action] = r.path.split('/');
     if (kind === 'customers' && action === 'balance_transactions') return { status: 200, body: { object: 'list', data: moves, has_more: false } };
+    if (kind === 'customers' && r.form.has('name')) Object.assign(customer, { customer_name: r.form.get('name'), customer_address: { country: r.form.get('address[country]') } });
     if (kind === 'customers') return { status: 200, body: { id: id || 'cus_new' } };
     if (r.method === 'GET' && !id) return { status: 200, body: { object: 'list', data: [...invoices.values()], has_more: false } };
     if (!id) {
@@ -39,6 +42,7 @@ export function stripe(o: { on?: (r: SeenRequest) => Reply | 'lost' | undefined;
       if (o.draftDue === 'zero when small' && invoice.amount_due < MINIMUM) invoice.amount_due = 0;
     }
     if (action === 'finalize') {
+      Object.assign(invoice, customer);
       const due = invoice.total + invoice.starting_balance;
       invoice.status = due < MINIMUM ? 'paid' : 'open';
       invoice.amount_due = due < MINIMUM ? 0 : due;

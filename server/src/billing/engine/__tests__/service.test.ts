@@ -1,17 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { StripeGatewayError } from '../../stripe/errors.js';
 import { BillHeld } from '../collector.js';
-import { SUITE_CATALOG } from '../catalog.js';
+import { WITH_ZZ } from '../../jurisdictions/__tests__/fake-layer.js';
+import { billingTaxes, NO_BILLING_TAXES } from '../../jurisdictions/index.js';
+import { SUITE_CATALOG, SUITE_JURISDICTIONS } from '../catalog.js';
+import type { JurisdictionTable } from '../contract/jurisdictions.js';
 import { RULES } from '../ledger.js';
 import { engineRoutes } from '../routes.js';
-import { lineName } from '../start.js';
+import { lineName, taxesInTable } from '../start.js';
 import type { MemoryEngineStore } from '../store.js';
 import { CARD, harness, OPERATOR, TOKEN } from './harness.js';
 
 const ACCOUNT = { name: 'Olive', currency: 'ILS', billTo: { legalName: 'Olive Studio', email: 'pay@olive.example.test', address: { country: 'IL' } } };
 
-async function paying(vat?: Record<string, number>, country = 'IL') {
-  const h = harness('2027-03-10', vat ? { vat } : {});
+async function paying(vat?: Record<string, number>, country = 'IL', jurisdictions?: JurisdictionTable) {
+  const h = harness('2027-03-10', { ...(vat ? { vat } : {}), ...(jurisdictions ? { jurisdictions } : {}) });
   // The trial is behind them, so a plan is paid for at once.
   h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a'] }]));
   const p = await h.adapter.seedPerson();
@@ -64,8 +67,8 @@ describe('when the money and the answer come apart', () => {
 });
 
 describe('MUT-2740: the tax on our price is the live countries’', () => {
-  const taxOf = async (vat: Record<string, number>, country: string) => {
-    const { h, buy } = await paying(vat, country);
+  const taxOf = async (vat: Record<string, number>, country: string, table?: JurisdictionTable) => {
+    const { h, buy } = await paying(vat, country, table);
     expect((await buy('k1')).status).toBeLessThan(300);
     const [bill] = h.collector.bills;
     return { price: bill!.totalMinor - bill!.taxMinor, tax: bill!.taxMinor };
@@ -75,9 +78,19 @@ describe('MUT-2740: the tax on our price is the live countries’', () => {
     const { price, tax } = await taxOf({ IL: 18 }, 'IL');
     expect(tax).toBe(Math.round(price * 0.18));
   });
-  it('a second country needs only its rate', async () => {
-    const { price, tax } = await taxOf({ ZZ: 7.5 }, 'ZZ');
+  it('a second country needs its rate and its row, and neither alone', async () => {
+    const table = { ...SUITE_JURISDICTIONS, rows: [...SUITE_JURISDICTIONS.rows, { ...SUITE_JURISDICTIONS.rows.find((r) => r.country === 'IL')!, country: 'ZZ', tax: { addedBy: 'us' as const, name: 'ZZ tax', percent: 7.5 } }] };
+    const { price, tax } = await taxOf({ ZZ: 7.5 }, 'ZZ', table);
     expect(tax).toBe(Math.round(price * 0.075));
+    expect(await taxOf({ ZZ: 7.5 }, 'ZZ')).toMatchObject({ tax: 0 });
+    expect(await taxOf({}, 'ZZ', table)).toMatchObject({ tax: 0 });
+  });
+  it('the server doesn’t start with a tax on that the table doesn’t add, or adds at another percent', () => {
+    expect(() => taxesInTable(NO_BILLING_TAXES)).not.toThrow();
+    expect(() => taxesInTable(billingTaxes(['IL']))).not.toThrow();
+    expect(() => taxesInTable(billingTaxes(['ZZ'], WITH_ZZ))).toThrow('ZZ');
+    const at17 = { ...SUITE_JURISDICTIONS, rows: SUITE_JURISDICTIONS.rows.map((r) => (r.country === 'IL' ? { ...r, tax: { addedBy: 'us' as const, name: 'VAT', percent: 17 } } : r)) };
+    expect(() => taxesInTable(billingTaxes(['IL']), at17)).toThrow('18%');
   });
   it('the engine has no rate of its own', () => expect(RULES.vat).toEqual({}));
 });

@@ -84,38 +84,42 @@ export function createStripeCollector(o: StripeCollectorOptions): Collector {
    * MUT-2826: Stripe doesn't charge a bill under its minimum. It calls it paid and owed, and adds it to what the customer's next
    * invoice asks for. MUT-2827: ours may ask for what the payer was shown of that, or less; for anything else on the balance, it waits.
    */
+  /** Stripe takes the customer's details as it finalizes: under another bill at that moment, they are somebody else's. */
+  const named = (bill: Bill, i: Stripe.Invoice): boolean => (i.customer_name ?? '') === bill.billTo.legalName && (i.customer_address?.country ?? '') === bill.billTo.address.country;
   const ours = (bill: Bill, invoice: Stripe.Invoice): boolean =>
     invoice.total === bill.totalMinor && invoice.starting_balance >= 0 && invoice.starting_balance <= bill.carriedMinor;
   /** Paid with nothing taken from the card: too small, and all of it is owed on. */
-  const paid = (invoice: Stripe.Invoice): Collected => {
+  const paid = (invoice: Stripe.Invoice): Extract<Collected, { paid: true }> => {
     // Below zero: somebody gave a credit as it was finalized. That is theirs to see in Stripe; nothing is owed.
     const owed = Math.max(0, invoice.total + invoice.starting_balance);
     return { paid: true, stripeInvoiceId: invoice.id!, ...(invoice.amount_paid === 0 ? { carriedMinor: 0, leftMinor: owed } : { carriedMinor: invoice.starting_balance, leftMinor: 0 }) };
   };
-  const held = (bill: Bill, i: Stripe.Invoice) => new BillHeld(`Stripe's total for ${i.id} is ${i.total} with ${i.amount_due} due and ${i.starting_balance} from before, ours ${bill.totalMinor} and ${bill.carriedMinor}`);
+  const held = (bill: Bill, i: Stripe.Invoice, taken?: ReturnType<typeof paid>) => new BillHeld(`Stripe's total for ${i.id} is ${i.total} with ${i.amount_due} due and ${i.starting_balance} from before, ours ${bill.totalMinor} and ${bill.carriedMinor}${i.status === 'draft' || named(bill, i) ? '' : '; it is made out to somebody else'}`, taken);
+
+  /** Paid, in the right name. In another's it waits for the operator, who is told what was taken and what is owed. */
+  const settled = (bill: Bill, i: Stripe.Invoice): Collected => { if (!named(bill, i)) throw held(bill, i, paid(i)); return paid(i); };
 
   async function collect(bill: Bill): Promise<Collected> {
     let invoice = await begun(bill);
-    if (invoice?.status === 'paid') return paid(invoice);
+    if (invoice?.status === 'paid') return settled(bill, invoice);
     if (invoice?.status === 'void') {
       // Refused by the card, or voided by us before it was asked and the answer was lost.
-      if (!ours(bill, invoice)) throw held(bill, invoice);
+      if (!named(bill, invoice) || !ours(bill, invoice)) throw held(bill, invoice);
       return { paid: false };
     }
-    if (!invoice) {
-      await ask(() => stripe.customers.update(bill.customer, describe(bill.billTo)));
-      invoice = await make(bill);
-    }
+    if (!invoice) invoice = await make(bill);
     const id = invoice.id!;
     if (invoice.status === 'draft') {
       invoice = await fill(bill, invoice);
       if (!ours(bill, invoice)) throw held(bill, invoice);
+      // An account's bills can be made out to different organizations, and Stripe takes the customer's details as it finalizes.
+      await ask(() => stripe.customers.update(bill.customer, describe(bill.billTo)));
       invoice = await ask(() => stripe.invoices.finalizeInvoice(id, { auto_advance: false }, again(bill.id, 'finalize')));
-      // Too small to charge: Stripe has called it paid already.
-      if (invoice.status === 'paid') return paid(invoice);
+      // Too small to charge: Stripe has called it paid already, and a paid one can't be voided.
+      if (invoice.status === 'paid') return settled(bill, invoice);
     }
-    // What the card is about to be asked for. The balance can have changed since the draft.
-    if (invoice.amount_due !== invoice.total + invoice.starting_balance || !ours(bill, invoice)) {
+    // What the card is about to be asked for. The balance can have changed since the draft, and the customer's details under another bill.
+    if (!named(bill, invoice) || invoice.amount_due !== invoice.total + invoice.starting_balance || !ours(bill, invoice)) {
       await ask(() => stripe.invoices.voidInvoice(id, {}, again(bill.id, 'void')));
       throw held(bill, invoice);
     }

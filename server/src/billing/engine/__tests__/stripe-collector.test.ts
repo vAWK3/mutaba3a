@@ -45,6 +45,20 @@ describe('taking money through Stripe', () => {
     expect(s.invoices.get('in_1')).toMatchObject({ total: 6962 });
   });
 
+  it('BAR-219: an invoice that came out in somebody else’s name is voided, and no card is asked', async () => {
+    const mixed = stripe({ on: (r) => (r.path.endsWith('/customers/cus_1') && r.form.get('name') === 'Olive Studio' ? { status: 200, body: { id: 'cus_1' } } : undefined) });
+    await expect(mixed.collector.collect(BILL)).rejects.toBeInstanceOf(BillHeld);
+    expect(mixed.asked('/pay')).toHaveLength(0);
+    expect(mixed.invoices.get('in_1')!.status).toBe('void');
+  });
+  it('BAR-219: the same when the answer to the void was lost: held, not a refused card', async () => {
+    let lose = true;
+    const s = stripe({ on: (r) => (r.path.endsWith('/customers/cus_1') ? { status: 200, body: { id: 'cus_1' } } : lose && r.path.endsWith('/void') ? 'lost' : undefined) });
+    await expect(s.collector.collect(BILL)).rejects.toMatchObject({ transient: true });
+    lose = false;
+    await expect(s.collector.collect(BILL)).rejects.toBeInstanceOf(BillHeld);
+    expect(s.asked('/pay')).toHaveLength(0);
+  });
   it('a refused card leaves no open invoice, and the same payment stays refused', async () => {
     const s = stripe({ on: (r) => (r.path.endsWith('/pay') ? declined : undefined) });
     expect(await s.collector.collect(BILL)).toEqual({ paid: false });
@@ -161,8 +175,16 @@ describe('taking money through Stripe', () => {
       await expect(s.collector.collect(bill('pay_1', 1200))).rejects.toBeInstanceOf(BillHeld);
       expect(s.charged).toEqual([]);
     });
+    it('BAR-219: taken in somebody else’s name, it waits for the operator and says what is owed, and no card is asked', async () => {
+      const paid = { id: 'in_1', status: 'paid', total: 39, amount_due: 0, amount_paid: 0, starting_balance: 0, customer_name: 'Somebody else', customer_address: BILL.billTo.address };
+      const s = stripe({ on: (r) => (r.path.endsWith('/finalize') ? { status: 200, body: paid } : undefined) });
+      const err = await s.collector.collect(bill('pay_1', 39)).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(BillHeld);
+      expect((err as BillHeld).taken).toMatchObject({ stripeInvoiceId: 'in_1', carriedMinor: 0, leftMinor: 39 });
+      expect(s.charged).toEqual([]);
+    });
     it('MUT-2827: a credit somebody gave as it was finalized leaves nothing owed, never less than nothing', async () => {
-      const s = stripe({ on: (r) => (r.path.endsWith('/finalize') ? { status: 200, body: { id: 'in_1', status: 'paid', total: 1200, amount_due: 0, amount_paid: 0, starting_balance: -5000 } } : undefined) });
+      const s = stripe({ on: (r) => (r.path.endsWith('/finalize') ? { status: 200, body: { id: 'in_1', status: 'paid', total: 1200, amount_due: 0, amount_paid: 0, starting_balance: -5000, customer_name: BILL.billTo.legalName, customer_address: BILL.billTo.address } } : undefined) });
       expect(await s.collector.collect(bill('pay_1', 1200))).toMatchObject({ paid: true, leftMinor: 0 });
     });
     it('MUT-2827: what was carried is never charged to somebody who wasn’t shown it', async () => {

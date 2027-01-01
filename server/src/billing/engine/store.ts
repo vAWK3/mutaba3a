@@ -1,12 +1,16 @@
 import type { Month } from './contract/calendar.js';
 import { chargeKey, emptyState, type EnginePerson, type OrgState, type State } from './ledger.js';
-import type { DiscountTaken, EngineEvent } from './contract/engine/types.js';
+import type { DiscountTaken, EngineEvent, SoldTo } from './contract/engine/types.js';
 
 /** Which part of the state a call needs. An organization brings its payers; an account, the organizations it pays for. */
 export interface Scope {
   /** With every charge of theirs. */
   orgIds?: readonly string[];
   accountIds?: readonly string[];
+  /** Firms' own organizations, for who they are on a bill. Every organization's present one comes with it. */
+  groupIds?: readonly string[];
+  /** The organizations this one pays for as a firm. */
+  clientsOf?: string;
   /** Every account this person is on. */
   uid?: string;
   /** What waits for this address: requests to pay, invites. */
@@ -26,6 +30,8 @@ export interface Payment {
   documentId: string | null;
   /** `step`: what the person asked, to run again once it is paid. Gone after that. */
   command: StoredCommand | null;
+  /** Who the bill is made out to, until it is finished. Not there on one written before port 0.15.0: then the account's address. */
+  billTo?: SoldTo | null;
   currency: string;
   lines: PaymentLine[];
   taxMinor: number;
@@ -42,6 +48,8 @@ export interface StoredCommand {
   /** MUT-2740: the taxes that were on when the payment was written, by country. Not there on one written up to api 0.44.7. */
   vat?: Record<string, number>;
 }
+/** The firm a step puts an organization under: `setPayer` and `createOrg` have it in their third argument. */
+export const groupOf = (c: Pick<StoredCommand, 'op' | 'args'> | null): string | undefined => (c?.op === 'setPayer' || c?.op === 'createOrg' ? (c.args[2] as { group?: string }).group : undefined);
 export type QueuedEvent = EngineEvent & { tries: number };
 
 /** Inside one write. Nobody else writes to the engine until it ends. */
@@ -54,7 +62,8 @@ export interface EngineTx {
   payment(id: string): Promise<Payment | null>;
   putPayment(payment: Payment): Promise<void>;
   /** Payments that nobody has finished: still waiting on one of these, or held for the operator on one of the organizations. */
-  waiting(ids: { orgIds: readonly string[]; accountIds: readonly string[] }): Promise<Payment[]>;
+  /** `group`: also a step that puts a client under this firm, for its bill is in the firm's name. */
+  waiting(of: { orgIds: readonly string[]; accountIds: readonly string[]; group?: string }): Promise<Payment[]>;
 }
 
 export interface EngineStore {
@@ -111,7 +120,7 @@ export class MemoryEngineStore implements EngineStore {
     keepAnswer: async (key, hash, a) => { this.answers.set(key, structuredClone({ hash, ...a })); },
     payment: async (id) => this.payment(id),
     putPayment: async (p) => { this.payments.set(p.id, structuredClone(p)); },
-    waiting: async ({ orgIds, accountIds }) => [...this.payments.values()].filter((p) => (p.status === 'pending' && accountIds.includes(p.accountId)) || (['pending', 'held'].includes(p.status) && p.orgIds.some((o) => orgIds.includes(o)))),
+    waiting: async ({ orgIds, accountIds, group }) => [...this.payments.values()].filter((p) => (p.status === 'pending' && (accountIds.includes(p.accountId) || (group !== undefined && groupOf(p.command) === group))) || (['pending', 'held'].includes(p.status) && p.orgIds.some((o) => orgIds.includes(o)))),
   };
   async read(): Promise<State> { return { ...structuredClone(this.s), events: [] }; }
   /** MUT-2653: the account purge's side reads and changes the kept state itself (`closure.ts`). */
