@@ -18,6 +18,8 @@ export const WITHHOLDING_ANCHOR = 'withholding';
 export function WithholdingCard({ profileId, range }: { profileId: string; range: Range }) {
   const { t, language } = useLanguage();
   const tp = useTp();
+  // Only Arabic counts zero by a form of its own.
+  const payments = (count: number) => (count === 0 ? t('hosted.withholding.report.payments.zero') : tp('hosted.withholding.report.payments', count));
   const query = useWithholdingSummary(profileId, range, true);
   const rows = query.data?.rows ?? [];
   const section = useRef<HTMLElement>(null);
@@ -49,7 +51,7 @@ export function WithholdingCard({ profileId, range }: { profileId: string; range
               </div>
               {r.items && (
                 <details>
-                  <summary aria-label={`${name}: ${tp('hosted.withholding.report.payments', r.payments)}`}>{tp('hosted.withholding.report.payments', r.payments)}</summary>
+                  <summary aria-label={`${name}: ${payments(r.payments)}`}>{payments(r.payments)}</summary>
                   <ul data-testid="withholding-payments">
                     {r.items.map((p) => (
                       <li key={p.paymentId} className="hp-withholding-payment">

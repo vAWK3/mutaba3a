@@ -61,6 +61,12 @@ describe('WithholdingCard (MUT-1322)', () => {
     expect([...payments].map((li) => strip(li.textContent))).toEqual([expect.stringMatching(/^₪10,000\.00Bank transfer · .*₪500\.00$/), expect.stringMatching(/^₪2,000\.00Bank transfer · .*₪100\.00$/)]);
   });
 
+  it.each([['en', 'No payments'], ['ar', 'لا دفعات'], ['he', 'אין תשלומים']])('a row with no payment behind it says so (%s)', async (language, words) => {
+    localStorage.setItem(PORTAL_LANGUAGE_KEY, language);
+    show([{ customerId: 'c1', customerName: 'Nour Design', currency: 'ILS', withheld: '50.00', settled: '0.00', payments: 0, items: [] }]);
+    expect(await screen.findByText(words)).toBeTruthy();
+  });
+
   it('nothing withheld: no card', async () => {
     const { seen, view } = show([]);
     await vi.waitFor(() => expect(seen.length).toBe(1));

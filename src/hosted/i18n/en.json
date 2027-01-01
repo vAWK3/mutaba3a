@@ -2463,6 +2463,7 @@
         "title": "Withholding tax",
         "noClient": "No client",
         "payments": {
+          "zero": "No payments",
           "one": "1 payment",
           "other": "{count} payments"
         }
