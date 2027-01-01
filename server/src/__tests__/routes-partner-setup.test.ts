@@ -583,6 +583,17 @@ describe('MTB3A’s own rules on the setup routes (MUT-2506)', () => {
     expect((await save(second.uid, 'Atelier Two', 'passkey')).status).toBe(200);
     expect((await get('/business')).legalName).toBe('Atelier Two');
     expect((await save('admin', 'Atelier Three', 'passkey')).status).toBe(403);
+
+    // The owner's own ID number stays the main owner's, and through an app the firm's lock stays (MUT-2647).
+    const asSecond = (provider: 'SETUP' | 'MALAFAT', path: string, verb: string, body: unknown, ifMatch: string) =>
+      h.call(provider, id, path, { uid: second.uid, method: 'passkey', verb, body, headers: { ...key(), 'if-match': ifMatch } });
+    expect((await asSecond('SETUP', '/business/owner-id', 'PUT', { idNumber: '123456782' }, 'any')).status).toBe(403);
+    await h.connect(id, 'MALAFAT');
+    expect(await code(await asSecond('MALAFAT', '/business/legal', 'PATCH', { legalName: 'Atelier Three' }, await version()))).toEqual([409, 'CONFLICT', 'MANAGED_IN_MALAFAT']);
+
+    // Removed from the firm's team on Barmajiyat: no owner here, though MTB3A's own row is still there.
+    h.teamRows.set(`${id}:${second.uid}`, { verdict: 'REMOVED', stale: false, source: 'TEAM', role: 'MEMBER' });
+    expect(await code(await asSecond('SETUP', '/business/legal', 'PATCH', { legalName: 'Atelier Three' }, 'any'))).toEqual([404, 'NOT_FOUND', 'NOT_A_MEMBER']);
     expect((await get('/business')).legalName).toBe('Atelier Two');
   });
 

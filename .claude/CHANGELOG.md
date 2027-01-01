@@ -1,7 +1,8 @@
 ## 2027-01-02 - Every owner can change a Malafat firm's registered details on the setup page (MUT-2857, ADR-840)
 - Why: Malafat is about to show them read-only and send people to the shared setup page, which took the change from the main owner only.
 - Changed (server): on the setup page any owner of the business in MTB3A may save them, freshly confirmed. MTB3A's own screens and an app calling the same routes keep the lock. The owner's ID number stays the main owner's. No contract or migration change.
-- Files: server/src/platform/setup/business.ts; test server/src/__tests__/routes-partner-setup.test.ts.
+- Changed (server): somebody removed from the business's team is refused on the whole setup page, whatever TEAM_ACCESS says.
+- Files: server/src/platform/setup/{business,door}.ts; test server/src/__tests__/routes-partner-setup.test.ts.
 
 ## 2027-01-01 - Another business can be bought past a plan's, pilot's or trial's count (MUT-2855, ADR-839)
 - Why: with the paid plans' business counts on, only a person on Starter could add and buy one more; everybody else was refused.

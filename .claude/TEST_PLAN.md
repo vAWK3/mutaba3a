@@ -1,5 +1,5 @@
 ## MUT-2857 (2027-01-02): registered details on the setup page
-- `server/src/__tests__/routes-partner-setup.test.ts`, "lets every owner of a firm Malafat syncs…": a second owner saves once confirmed, and a team Admin is refused. The lock on MTB3A's own screens is in routes-malafat-firm-tax-identity.test.ts.
+- `server/src/__tests__/routes-partner-setup.test.ts`, "lets every owner of a firm Malafat syncs…": a second owner saves once confirmed; a team Admin, somebody removed from the team and the same owner through Malafat are refused; the ID number stays the main owner's. The lock on MTB3A's own screens is in routes-malafat-firm-tax-identity.test.ts.
 - Written and not run (sprint rule).
 
 ## MUT-2855 (2027-01-01): another business past a plan's count

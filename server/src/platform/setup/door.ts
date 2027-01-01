@@ -120,11 +120,13 @@ async function namedPeopleEditor(options: SetupDoorOptions, organizationId: stri
 }
 
 async function rightsOf(options: SetupDoorOptions, organization: Organization, claims: IdentityClaims, userId: string | null): Promise<SetupRights> {
-  // The store's membership read asks the business's team first: someone removed there has no role here.
-  const membership = userId ? await options.store.memberships.find(userId, organization.id) : null;
+  const held = userId ? await options.store.memberships.find(userId, organization.id) : null;
+  const team = await options.team?.check(organization.id, claims.uid);
+  // MUT-2857: somebody the business's own team removed has no role here, whether or not TEAM_ACCESS already asks for every route.
+  const removed = team?.source === 'TEAM' && team.verdict !== 'ACTIVE' && team.verdict !== 'UNAVAILABLE';
+  const membership = removed ? null : held;
   const owner = membership !== null && ownsProfile(organization, userId!, membership.role);
   const peopleEditor = await namedPeopleEditor(options, organization.id, claims.uid);
-  const team = owner ? null : await options.team?.check(organization.id, claims.uid);
   const own = personRights({
     owner,
     mainOwner: owner && mainOwnerOf(organization) === userId,
