@@ -123,6 +123,24 @@ describe('MUT-2827: what a bill too small to charge left owing', () => {
     expect((await buy(other, 'makhzan.pro')).status).toBeLessThan(300);
   });
 
+  it('a payment another server finished isn’t held by one that fails after it', async () => {
+    const { h, accountId, org, buy, memory } = await office();
+    await h.adapter.advanceTo('2027-04-01');
+    const orgId = await org();
+    // The other server writes it paid, and a later small bill leaves 77 owed, while this one still asks; then this one fails.
+    const facts = h.options.facts.of;
+    h.collector.during = () => {
+      h.collector.during = null;
+      memory.amend((s, payments) => { const p = [...payments.values()].find((x) => x.status === 'pending')!; p.status = 'paid'; s.accounts[accountId]!.carriedMinor = 77; });
+      h.options.facts.of = async () => { h.options.facts.of = facts; throw new Error('database'); };
+    };
+    expect((await buy(orgId, 'makhzan.pro')).status).toBe(503);
+    memory.amend((s, payments) => {
+      expect([...payments.values()].map((p) => p.status)).toEqual(['paid', 'paid']);
+      expect(s.accounts[accountId]!.carriedMinor).toBe(77);
+    });
+  });
+
   it('a next bill of nothing takes nothing from before, and doesn’t say it does', async () => {
     const { get, small, memory } = await office();
     memory.amend((s) => { s.orgs[small]!.discount = { percent: 100, until: '2027-12-31' } as never; });

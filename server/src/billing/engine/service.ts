@@ -281,14 +281,18 @@ export class BillingEngine {
     return this.o.collector.collect({ id: p.id, customer, billTo, currency: p.currency, lines: p.lines, taxMinor: p.taxMinor, totalMinor: p.totalMinor, carriedMinor: p.carriedMinor, since: p.createdAt });
   }
   private async hold(p: Payment, err: Error, asked?: Extract<Collected, { paid: true }>): Promise<void> {
-    await this.commit(async (tx) => {
+    const held = await this.commit(async (tx) => {
+      // Another server finished it: what it wrote stands, and so does what it says is owed.
+      if ((await tx.payment(p.id))?.status !== 'pending') return false;
       await tx.putPayment({ ...p, status: 'held', stripeInvoiceId: asked?.stripeInvoiceId ?? null, finishedAt: this.now() });
-      if (asked?.leftMinor === undefined) return;
+      if (asked?.leftMinor === undefined) return true;
       // What Stripe says is owed now is so whatever became of the step: without it every later bill of the account is held too.
       const before = await tx.load({ accountIds: [p.accountId] }), after = structuredClone(before);
       after.accounts[p.accountId]!.carriedMinor = asked.leftMinor;
       await tx.save(before, after, this.now());
+      return true;
     });
+    if (!held) return;
     this.o.logger.error({ paymentId: p.id, accountId: p.accountId, reason: err.message }, 'billing engine: a payment needs the operator');
     this.o.alert?.(p.id);
   }
