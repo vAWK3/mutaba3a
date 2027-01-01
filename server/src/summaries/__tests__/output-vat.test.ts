@@ -209,15 +209,17 @@ describe('countedByItself / paidOwedBy / outputVatRowOfDocument', () => {
   it('paidOwedBy: what was on an Owed by then, a part released since included; not what came later, was free again or an Undo took off', () => {
     const at = (day: string) => new Date(`2026-${day}T10:00:00Z`);
     const row = (amountMinor: bigint, createdAt: string, releasedAt: string | null = null, byCreditNote = false, receivableId = 'r1'): AllocationHistoryRow => ({ paymentId: 'p1', receivableId, amountMinor, createdAt: at(createdAt), releasedAt: releasedAt ? at(releasedAt) : null, byCreditNote, bouncedOn: null });
-    const by = (...rows: AllocationHistoryRow[]) => paidOwedBy(rows, ['p1'], at('10-12'));
+    const by = (...rows: AllocationHistoryRow[]) => paidOwedBy(paidMoneyOf(rows, (d) => d.toISOString().slice(0, 10)), ['p1'], at('10-12'));
     expect(by(row(100n, '10-12'))).toBe(100n);
     expect(by(row(100n, '10-13'))).toBe(0n);
     expect(by(row(100n, '10-01', '10-05', true))).toBe(0n);
     expect(by(row(100n, '10-01', '11-05', true), row(40n, '10-01'))).toBe(100n);
     expect(by(row(100n, '10-01', '11-05'))).toBe(0n);
     expect(by(row(100n, '10-01', '11-05'), row(100n, '11-05', null, false, 'r2'))).toBe(100n);
-    expect(paidOwedBy([row(100n, '10-01')], ['p2'], at('10-12'))).toBe(0n);
-    expect(paidOwedBy([row(100n, '10-01'), row(40n, '10-02', null, false, 'noVat')], ['p1'], at('10-12'), (id) => id !== 'noVat')).toBe(100n);
+    // A correction to a lower amount: what the corrected charge no longer takes counts on the document.
+    expect(by(row(100n, '10-01', '11-05'), row(60n, '11-05', null, false, 'r2'))).toBe(60n);
+    expect(paidOwedBy(paidMoneyOf([row(100n, '10-01')], (d) => d.toISOString().slice(0, 10)), ['p2'], at('10-12'))).toBe(0n);
+    expect(paidOwedBy(paidMoneyOf([row(100n, '10-01'), row(40n, '10-02', null, false, 'noVat')], (d) => d.toISOString().slice(0, 10)), ['p1'], at('10-12'), (id) => id !== 'noVat')).toBe(100n);
   });
 
   it('its row is for what does not count through an Owed', () => {
