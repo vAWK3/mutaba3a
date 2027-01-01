@@ -66697,7 +66697,7 @@ export interface paths {
         };
         /**
          * The logo, signature or stamp (MUT-2506)
-         * @description Signature and stamp: owners only. 404 when the slot is empty. Only the logo can be changed (PUT `…/images/logo`). 404 while BUSINESS_SETUP is off.
+         * @description Signature and stamp: owners only. 404 when the slot is empty. 404 while BUSINESS_SETUP is off.
          */
         get: {
             parameters: {
@@ -66780,9 +66780,235 @@ export interface paths {
                 };
             };
         };
-        put?: never;
+        /**
+         * Set the signature or the stamp (MUT-2790)
+         * @description The raw PNG or JPEG file, at most 256 KB (413 beyond): the cap, checks and storage of PUT /v1/issuer/signature and /v1/issuer/stamp. Owners and co-owners, confirmed with a passkey or an emailed code. If-Match: `versions.signature` or `versions.stamp` of the money read. Documents already issued keep the one they were issued with. Since 1.690.0-mut2790. 404 while BUSINESS_SETUP is off.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key. */
+                    "idempotency-key": string;
+                    /** @description The `version` of this group as you read it. A stale one is 409 with the values as they are now. */
+                    "if-match": string;
+                };
+                path: {
+                    /** @description Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app. */
+                    provider: components["schemas"]["SetupProvider"];
+                    /** @description The MTB3A business. It is the Team service’s `orgId` for the same business. */
+                    profileId: string;
+                    slot: "signature" | "stamp";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SetupChanged"];
+                    };
+                };
+                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID; or UNAUTHENTICATED, details { reason: CONFIRM_REQUIRED, windowSeconds, methods }: confirm with a passkey or an emailed code and send again with the same Idempotency-Key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; BRAND_IMPORT_PENDING; OPERATION_IN_PROGRESS for a key still running */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PAYLOAD_TOO_LARGE: over 256 KB */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details { fields, reasons }, or { field: body, reason: NOT_AN_IMAGE } for a file that is not a PNG or a JPEG; IDEMPOTENCY_KEY_REUSED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         post?: never;
-        delete?: never;
+        /**
+         * Remove the signature or the stamp (MUT-2790)
+         * @description New documents print without it. Owners and co-owners, confirmed with a passkey or an emailed code. If-Match: `versions.signature` or `versions.stamp` of the money read. Documents already issued keep the one they were issued with. Since 1.690.0-mut2790. 404 while BUSINESS_SETUP is off.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key. */
+                    "idempotency-key": string;
+                    /** @description The `version` of this group as you read it. A stale one is 409 with the values as they are now. */
+                    "if-match": string;
+                };
+                path: {
+                    /** @description Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app. */
+                    provider: components["schemas"]["SetupProvider"];
+                    /** @description The MTB3A business. It is the Team service’s `orgId` for the same business. */
+                    profileId: string;
+                    slot: "signature" | "stamp";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SetupChanged"];
+                    };
+                };
+                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID; or UNAUTHENTICATED, details { reason: CONFIRM_REQUIRED, windowSeconds, methods }: confirm with a passkey or an emailed code and send again with the same Idempotency-Key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; BRAND_IMPORT_PENDING; OPERATION_IN_PROGRESS for a key still running */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details { fields, reasons }; IDEMPOTENCY_KEY_REUSED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -68260,6 +68486,447 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/{provider}/profiles/{profileId}/setup/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business’s papers, one row per kind (MUT-2790)
+         * @description Every kind of the business’s country in its order, then the custom ones it uses, each with its file or none. Owners and co-owners: the papers include the owner’s ID. Since 1.690.0-mut2790. 404 while BUSINESS_SETUP or BUSINESS_PAPERS is off.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app. */
+                    provider: components["schemas"]["SetupProvider"];
+                    /** @description The MTB3A business. It is the Team service’s `orgId` for the same business. */
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The papers */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SetupPapers"];
+                    };
+                };
+                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason ACCOUNT_NOT_CONNECTED (their MTB3A account has this address but is not connected to Barmajiyat: they sign in to MTB3A with Barmajiyat first) or ACCOUNT_UNAVAILABLE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/{provider}/profiles/{profileId}/setup/papers/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add or replace a paper (MUT-2790)
+         * @description The file with its dates, in one call: a PDF, JPEG, PNG or HEIC of at most 15 MB (413 beyond), checked and scanned as MTB3A’s own. It opens once the scan is clean (`ready`). The one before is kept 30 days. Owners and co-owners. If-Match: the kind’s `version`, also while it has no file. Since 1.690.0-mut2790. 404 while BUSINESS_SETUP or BUSINESS_PAPERS is off.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key. */
+                    "idempotency-key": string;
+                    /** @description The `version` of this group as you read it. A stale one is 409 with the values as they are now. */
+                    "if-match": string;
+                };
+                path: {
+                    /** @description Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app. */
+                    provider: components["schemas"]["SetupProvider"];
+                    /** @description The MTB3A business. It is the Team service’s `orgId` for the same business. */
+                    profileId: string;
+                    /** @description A `kind` of the papers read. */
+                    kind: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": components["schemas"]["SetupPaperUpload"];
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SetupChanged"];
+                    };
+                };
+                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; OPERATION_IN_PROGRESS for a key still running */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PAYLOAD_TOO_LARGE: over 15 MB */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details { fields, reasons }, or details.reason FILE_REQUIRED, MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, UPLOAD_MISMATCH (the file is not what it says) or EXPIRES_BEFORE_ISSUED; IDEMPOTENCY_KEY_REUSED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED; PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Remove a paper (MUT-2790)
+         * @description Kept 30 days in MTB3A for the undo. 404 when the kind has no paper. Owners and co-owners. If-Match: the kind’s `version`. Since 1.690.0-mut2790. 404 while BUSINESS_SETUP or BUSINESS_PAPERS is off.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key. */
+                    "idempotency-key": string;
+                    /** @description The `version` of this group as you read it. A stale one is 409 with the values as they are now. */
+                    "if-match": string;
+                };
+                path: {
+                    /** @description Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app. */
+                    provider: components["schemas"]["SetupProvider"];
+                    /** @description The MTB3A business. It is the Team service’s `orgId` for the same business. */
+                    profileId: string;
+                    /** @description A `kind` of the papers read. */
+                    kind: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SetupChanged"];
+                    };
+                };
+                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; OPERATION_IN_PROGRESS for a key still running */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED, details { fields, reasons }; IDEMPOTENCY_KEY_REUSED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/{provider}/profiles/{profileId}/setup/papers/{kind}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open a paper (MUT-2790)
+         * @description A signed link to the file, working 120 seconds. 409 CONFLICT reason FILE_NOT_READY before its scan is clean. Owners and co-owners. Since 1.690.0-mut2790. 404 while BUSINESS_SETUP or BUSINESS_PAPERS is off.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app. */
+                    provider: components["schemas"]["SetupProvider"];
+                    /** @description The MTB3A business. It is the Team service’s `orgId` for the same business. */
+                    profileId: string;
+                    /** @description A `kind` of the papers read. */
+                    kind: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SetupPaperLink"];
+                    };
+                };
+                /** @description SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason FILE_NOT_READY, ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ATTACHMENTS_NOT_CONFIGURED; PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -116258,7 +116925,7 @@ export interface components {
                 windowSeconds: number;
                 /** @description What confirms: a Barmajiyat passkey or an emailed code. A password, Google, Apple or an authenticator app does not. */
                 methods: ("passkey" | "email")[];
-                groups: ("legal" | "bank" | "accountant" | "idNumber" | "ownerId")[];
+                groups: ("legal" | "bank" | "accountant" | "idNumber" | "ownerId" | "signatureAndStamp")[];
             };
         };
         SetupRights: {
@@ -116363,7 +117030,7 @@ export interface components {
             ownerId?: {
                 last4: string | null;
             };
-            /** @description View only. */
+            /** @description What is kept, in the person’s language. `…/setup/papers` has every kind, and changes them (MUT-2790). */
             papers?: {
                 id: string;
                 name: string;
@@ -116459,13 +117126,13 @@ export interface components {
             footer: string | null;
             invoicingReady: boolean;
             taxAuthorityConnected?: boolean;
-            /** @description The owners’ alone; view only. */
+            /** @description The owners’ alone. */
             signature?: {
                 sha256: string;
                 /** @enum {string} */
                 contentType: "image/png" | "image/jpeg";
             } | null;
-            /** @description The owners’ alone; view only. */
+            /** @description The owners’ alone. */
             stamp?: {
                 sha256: string;
                 /** @enum {string} */
@@ -116487,6 +117154,10 @@ export interface components {
                 terms: string;
                 /** @description Opaque. It changes when the group’s values change. */
                 accountants: string;
+                /** @description Opaque. It changes when the group’s values change. */
+                signature?: string;
+                /** @description Opaque. It changes when the group’s values change. */
+                stamp?: string;
             };
         };
         /** @description The account printed on invoices. Left null with `bankDetails: none`. */
@@ -116534,6 +117205,58 @@ export interface components {
         };
         SetupAccountantAccess: {
             canWrite: boolean;
+        };
+        SetupPapers: {
+            items: components["schemas"]["SetupPaper"][];
+            /** @description Whether this person may change them through this caller. */
+            edit: boolean;
+        };
+        SetupPaper: {
+            kind: string;
+            labels: {
+                he: string;
+                ar: string;
+                en: string;
+            };
+            /**
+             * @description typical: it usually carries an expiry, so ask for the date.
+             * @enum {string}
+             */
+            expires: "typical" | "never";
+            /**
+             * @description expiring: within 30 days of its expiry; expired: from the day after it; missing: no file.
+             * @enum {string}
+             */
+            state: "ok" | "expiring" | "expired" | "missing";
+            paper: components["schemas"]["SetupPaperFile"];
+            /** @description Opaque. It changes when the group’s values change. */
+            version: string;
+        };
+        SetupPaperFile: {
+            /** Format: uuid */
+            id: string;
+            issuedOn: string | null;
+            expiresOn: string | null;
+            /** Format: date-time */
+            savedAt: string;
+            file: {
+                name: string;
+                mimeType: string;
+                sizeBytes: number;
+                /** @description Scanned and clean: it can be opened. */
+                ready: boolean;
+            } | null;
+        } | null;
+        SetupPaperUpload: {
+            /** Format: binary */
+            file: string;
+            issuedOn?: string;
+            expiresOn?: string;
+        };
+        SetupPaperLink: {
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         SetupEmployeeIdNumber: {
             idNumber: string | null;
