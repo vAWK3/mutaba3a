@@ -21,6 +21,20 @@ export function readablePicture(bytes: Uint8Array, room: PngRoom, stored = false
   return `data:image/${png ? 'png' : 'jpeg'};base64,${plain.toString('base64')}`;
 }
 
+/** One document's stored pictures, in the order that matters: null for one that can't be read or that the ones before it leave no room for. */
+export function picturesThatFit(pictures: readonly (Uint8Array | null)[]): (Uint8Array | null)[] {
+  const room = { ...DOCUMENT_ROOM };
+  return pictures.map((bytes) => {
+    if (!bytes) return null;
+    try {
+      readablePicture(bytes, room, true);
+      return bytes;
+    } catch {
+      return null;
+    }
+  });
+}
+
 /**
  * MUT-2838: every picture is read before the engine gets it. One it can't read would stop the whole server, not only its
  * document; here it throws to the caller. It covers a picture stored before uploads were checked.

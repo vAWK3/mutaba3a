@@ -62,7 +62,8 @@ function partsOf(bytes: Uint8Array): PngParts | null {
     if (type === 'tRNS' && size > 0 && (!header || alpha)) return null;
     // Clear entries of a palette are looked up pixel by pixel; one clear colour is only named.
     if (type === 'tRNS' && header && palette) header.opened = true;
-    if (KEPT.includes(type)) kept.push(file.subarray(at, body + size + 4));
+    // A full-colour picture may suggest a palette: the engine would take it for one drawn from it.
+    if (KEPT.includes(type) && (type !== 'PLTE' || palette)) kept.push(file.subarray(at, body + size + 4));
     if (type === 'IDAT') data.push(file.subarray(body, body + size));
     if (type === 'IEND') return header && data.length > 0 ? { ...header, data: Buffer.concat(data), plain: Buffer.concat(kept) } : null;
     at = body + size + 4;

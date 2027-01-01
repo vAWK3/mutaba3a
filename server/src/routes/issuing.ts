@@ -1,4 +1,5 @@
 import { withOpenInquiries } from './inquiries.js';
+import { picturesThatFit, UnreadablePicture } from '../pdf/readable-images.js';
 import { grantedAllocator } from '../issuing/allocation-grant.js';
 import { assertWithholdingAvailable, withholdingAllowedOn, withholdingFields, withholdingFromBody, withholdingInvalid, type Withholding } from '../issuing/withholding.js';
 import { featureOn, requireFeature } from '../feature-grants.js';
@@ -244,6 +245,17 @@ export async function renderIssuedWithLogo(store: LedgerStore, issuedPdf: Issued
     return await render(doc, { ...options, logo, signatureImage, stampImage });
   } catch (error) {
     issuedPdf?.logoFailed?.({ organizationId: doc.organizationId, documentId: doc.id, error });
+    if (error instanceof UnreadablePicture) {
+      // MUT-2838: only what can't be read, or no longer fits beside the others, is left out.
+      const [sign, stamp, mark] = picturesThatFit([signatureImage, stampImage, logo]);
+      if (sign || stamp || mark) {
+        try {
+          return await render(doc, { ...options, logo: mark ?? null, signatureImage: sign ?? null, stampImage: stamp ?? null });
+        } catch (again) {
+          issuedPdf?.logoFailed?.({ organizationId: doc.organizationId, documentId: doc.id, error: again });
+        }
+      }
+    }
     return render(doc, { ...options, logo: null, signatureImage: null, stampImage: null });
   }
 }
