@@ -218,6 +218,8 @@ const lifeOf = (plan: string, bigger?: string): [string, Way][] => [
   }],
   [`${plan} by the year, and its next year`, async (x) => {
     const [paid] = await first(plan, { interval: 'year' })(x);
+    // Until its last month, the next bill is the month's count of what comes with the plan, if anything is counted.
+    await x.days('2028-02-10');
     const { nextCharge } = await x.bill();
     await x.days('2028-03-05');
     return [paid!, nextCharge.amountMinor];
@@ -284,7 +286,7 @@ const lifeOf = (plan: string, bigger?: string): [string, Way][] => [
   ] as [string, Way][]) : []),
 ];
 
-const PACKS = ['mtb3a.pack_documents', 'mtb3a.pack_receipts', 'mtb3a.pack_seat'];
+const PACKS = ['mtb3a.pack_documents', 'mtb3a.pack_receipts'];
 /** A pack on MTB3A's plan, and what the plan cost. */
 const packed = async (x: Shop, pack: string, body: object = {}, interval = 'month'): Promise<number[]> => {
   const [plan] = await first('mtb3a.solo', { interval })(x);
@@ -322,19 +324,6 @@ const PACK_WAYS: [string, Way][] = [
       return [...paid, priceOf('mtb3a.solo'), priceOf(pack)];
     }],
   ]),
-  ['three seats, then two more in the same month', async (x) => {
-    const paid = await packed(x, 'mtb3a.pack_seat', { quantity: 3 });
-    const { amountMinor } = await x.ask('mtb3a.pack_seat', { quantity: 5 });
-    await x.add('mtb3a.pack_seat', { quantity: 5 });
-    expect([paid[1], amountMinor]).toEqual([3 * priceOf('mtb3a.pack_seat'), 2 * priceOf('mtb3a.pack_seat')]);
-    return [...paid, amountMinor];
-  }],
-  ['five seats, two from the next month', async (x) => {
-    const paid = await packed(x, 'mtb3a.pack_seat', { quantity: 5 });
-    await x.add('mtb3a.pack_seat', { quantity: 2 });
-    await x.days('2027-04-05');
-    return [...paid, priceOf('mtb3a.solo'), 2 * priceOf('mtb3a.pack_seat')];
-  }],
   ['a refused month of a plan and its pack, taken over by a new payer', async (x) => {
     const paid = await packed(x, PACKS[0]!);
     x.refusing(true);
@@ -349,7 +338,7 @@ const PACK_WAYS: [string, Way][] = [
   ['two businesses, each with its own plan and packs, on one account', async (x) => {
     const accountId = await x.account(x.owner.uid), second = await x.another();
     const shown: number[] = [];
-    for (const [one, lines] of [[x, ['mtb3a.solo', PACKS[0]!]], [second, ['mtb3a.solo', PACKS[1]!, PACKS[2]!]]] as const) {
+    for (const [one, lines] of [[x, ['mtb3a.solo', PACKS[0]!]], [second, ['mtb3a.solo', PACKS[1]!]]] as const) {
       await one.pay(accountId);
       for (const line of lines) {
         shown.push((await one.ask(line)).amountMinor);
@@ -357,7 +346,7 @@ const PACK_WAYS: [string, Way][] = [
       }
     }
     await x.days('2027-04-05');
-    return [...shown, ...['mtb3a.solo', PACKS[0]!, 'mtb3a.solo', PACKS[1]!, PACKS[2]!].map((l) => priceOf(l))];
+    return [...shown, ...['mtb3a.solo', PACKS[0]!, 'mtb3a.solo', PACKS[1]!].map((l) => priceOf(l))];
   }],
   ['a business with all four apps', async (x) => {
     await x.pay(await x.account(x.owner.uid));

@@ -28,7 +28,8 @@ export function personFacts(o: { store: FactsStore; catalog: Catalog; idsAfter: 
   const billing: LedgerStore['billing'] = Object.create(store.billing, {
     factsFor: { value: async (input: Parameters<LedgerStore['billing']['factsFor']>[0]): Promise<BillingFactsRecord> => { const { lines, ...facts } = await store.billing.factsFor(input); return { ...facts, ...(lines ? { lines: lines.filter((l) => l.movedFrom !== undefined), linesLeftOut: new Set(lines.filter((l) => l.movedFrom === undefined).map((l) => l.organizationId)) } : {}) }; } },
   });
-  const grantsOf = (plan: string) => o.catalog.apps.flatMap((a) => a.lines).find((l) => l.line === `mtb3a.${plan}`)?.grants ?? [];
+  /** Without what only a bought or given plan adds to another app (BAR-347). */
+  const grantsOf = (plan: string) => (o.catalog.apps.flatMap((a) => a.lines).find((l) => l.line === `mtb3a.${plan}`)?.grants ?? []).filter((g) => !g.add);
 
   const paidOnce = (facts: Pick<BillingFactsRecord, 'subscriptions'>, userId: string) => facts.subscriptions.some((s) => s.userId === userId && !NEVER_PAID_STATUSES.has(s.status));
 

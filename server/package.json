@@ -114,6 +114,7 @@
     "billing:tax-check": "tsx src/scripts/billing-tax-check.ts",
     "billing:tax-remove": "tsx src/scripts/billing-tax-remove.ts",
     "billing:malafat-grants": "tsx src/scripts/malafat-grants.ts",
+    "billing:malafat-grants-end": "tsx src/scripts/malafat-grants-end.ts",
     "billing:held": "tsx src/scripts/billing-held.ts",
     "accounts:purge": "tsx src/scripts/users.ts accounts-purge",
     "issuing:retained": "tsx src/scripts/issuing-retained.ts",

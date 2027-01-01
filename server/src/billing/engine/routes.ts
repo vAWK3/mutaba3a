@@ -5,7 +5,7 @@ import type { IdentityVerifier } from '../../identity/token.js';
 import { IdentityUnavailable } from '../../identity/token.js';
 import type { Logger } from '../../logger.js';
 import { APPS } from './contract/catalog.schema.js';
-import { askSomeone, editAccount, editSoldTo, inviteManager, lineChoice, newAccount, newOrg } from './contract/engine/bodies.js';
+import { askSomeone, editAccount, editSoldTo, inviteManager, lineBuy, lineChoice, newAccount, newOrg, shown } from './contract/engine/bodies.js';
 import { StripeGatewayError } from '../stripe/errors.js';
 import { ENGINE_ERRORS, EngineError, type EnginePerson, type Ledger } from './ledger.js';
 import { EngineBusy, type BillingEngine, type Write } from './service.js';
@@ -27,16 +27,21 @@ export interface EngineRoutesOptions {
 
 const day = z.iso.date();
 const ownAccount = z.strictObject({ accountId: z.string().min(1).max(128), group: z.string().min(1).max(128).optional() });
-const payerBody = z.union([ownAccount, askSomeone]);
+const payerBody = z.union([ownAccount.extend({ carriedMinor: shown }), askSomeone]);
 const previewBody = lineChoice.extend({ currency: z.string().regex(/^[A-Z]{3}$/).optional() });
 const quantityBody = z.strictObject({ quantity: z.int().min(0).max(1_000_000), digest: z.string().min(1).max(128), through: day.optional() });
 const claimBody = z.strictObject({ claimedOn: day.optional(), previousOwner: z.string().min(1).max(128) });
 const refBody = z.strictObject({ grantRef: z.string().min(1).max(128) });
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const feeBody = z.strictObject({ amountMinor: z.int().min(1).max(100_000_000), currency: z.string().regex(/^[A-Z]{3}$/), month: z.string().regex(MONTH) });
+/** BAR-350: a plan an operator gives, or a change of one. */
+const addOns = z.array(z.string().min(1).max(80)).max(20).optional();
+const why = { reason: z.string().min(1).max(200), by: z.string().min(1).max(80) };
+const giftBody = z.strictObject({ app: z.string().min(1), plan: z.string().min(1), until: day.optional(), addOns, ...why });
+const giftChange = z.strictObject({ until: day.optional(), addOns, ...why }).refine((b) => b.until !== undefined || b.addOns !== undefined);
 const discountBody = z.strictObject({ percent: z.int().min(1).max(100), until: day });
-/** The operator's key opens these and the door's doesn't; `SHARED`, either. */
-const OPERATORS = /^\/engine\/v1\/orgs(\/[^/]+\/(cover\/move(\/undo)?|setup-fees(\/[^/]+)?|discount))?$/, SHARED = /^\/engine\/v1\/people\/[^/]+\/move-plan$/;
+/** The operator's key opens these and the door's doesn't; `SHARED`, either. Pilot invoices aren't issued here yet: 404 (BAR-326). */
+const OPERATORS = /^\/engine\/v1\/orgs(\/[^/]+\/(cover\/move(\/undo)?|gift(\/[^/]+)?|trials|setup-fees(\/[^/]+)?|discount|pilot-invoices\/[^/]+))?$|^\/engine\/v1\/pilot-invoices\/[^/]+$/, SHARED = /^\/engine\/v1\/people\/[^/]+\/move-plan$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_KEY = 255;
 
@@ -88,7 +93,7 @@ export function engineRoutes(o: EngineRoutesOptions): Hono {
     });
   const read = (path: string, person: boolean, scope: (call: Call<object>) => Scope, ask: (l: Ledger, call: Call<object>) => unknown) =>
     route<object>('get', path, person, null, async (call, c) => c.json((await engine.look(scope(call), (l) => ask(l, call))) as object));
-  type Step = Pick<Write, 'op' | 'args'> & Partial<Pick<Write, 'orgId' | 'accountId' | 'status'>>;
+  type Step = Pick<Write, 'op' | 'args'> & Partial<Pick<Write, 'orgId' | 'accountId' | 'status' | 'shownCarriedMinor'>>;
   /** Every write takes an Idempotency-Key; the same key and request get the first answer again. */
   const write = <B>(method: Method, path: string, person: boolean, schema: z.ZodType<B> | null, step: (call: Call<B>) => Step) =>
     route(method, path, person, schema, async (call, c) => {
@@ -129,6 +134,9 @@ export function engineRoutes(o: EngineRoutesOptions): Hono {
   route('get', '/orgs', false, null, async ({ q }, c) => { if (q.cursor !== undefined && !UUID.test(q.cursor)) throw invalid('/query/cursor'); return c.json(await engine.orgsToday(q.cursor)); });
   ofOrg('post', '/cover/move', false, refBody.extend({ until: day }), ({ body }, id) => ({ op: 'moveCover', args: [id, body] }));
   ofOrg('post', '/cover/move/undo', false, refBody, ({ body }, id) => ({ op: 'undoMove', args: [id, body] }));
+  ofOrg('post', '/gift', false, giftBody, ({ body }, id) => ({ op: 'givePlan', args: [id, body] }));
+  ofOrg('put', '/gift/:app', false, giftChange, ({ p, body }, id) => ({ op: 'changeGift', args: [id, p.app, body] }));
+  ofOrg('post', '/trials', false, z.strictObject({ app: z.string().min(1), endsOn: day.optional() }), ({ body }, id) => ({ op: 'markTrialUsed', args: [id, body.app, body.endsOn] }));
   ofOrg('post', '', true, newOrg, ({ who, body }, id) => ({ op: 'createOrg', args: [id, who.uid, firm(body)], accountId: body.accountId, status: 201 }));
   read('/orgs/:orgId/sold-to', false, orgScope, (l, call) => l.orgDetails(org(call)));
   ofOrg('put', '/sold-to', false, editSoldTo, ({ body }, id) => ({ op: 'setSoldTo', args: [id, body.soldTo] }));
@@ -142,11 +150,17 @@ export function engineRoutes(o: EngineRoutesOptions): Hono {
   ofOrg('put', '/discount', false, discountBody, ({ body }, id) => ({ op: 'putDiscount', args: [id, body] }));
   ofOrg('delete', '/discount', false, null, (_, id) => ({ op: 'dropDiscount', args: [id] }));
   read('/orgs/:orgId/payer', false, orgScope, (l, call) => l.payer(org(call)));
-  ofOrg('put', '/payer', true, payerBody, ({ who, body }, id) => ('email' in body ? { op: 'askPayer', args: [id, who.uid, body], status: 202 } : { op: 'setPayer', args: [id, who.uid, firm(body)], accountId: body.accountId }));
+  /** What was shown as carried is checked and isn't part of the step. */
+  const seen = (carriedMinor: number | undefined) => (carriedMinor !== undefined ? { shownCarriedMinor: carriedMinor } : {});
+  ofOrg('put', '/payer', true, payerBody, ({ who, body }, id) => {
+    if ('email' in body) return { op: 'askPayer', args: [id, who.uid, body], status: 202 };
+    const { carriedMinor, ...choice } = body;
+    return { op: 'setPayer', args: [id, who.uid, firm(choice)], accountId: choice.accountId, ...seen(carriedMinor) };
+  });
   route('post', '/orgs/:orgId/payer/preview', true, ownAccount, async (call, c) => c.json(await engine.offer({ ...orgScope(call), accountIds: [call.body.accountId], ...(call.body.group !== undefined ? { groupIds: [call.body.group] } : {}) }, (l) => l.previewPayer(org(call), call.who.uid, firm(call.body)))));
   ofOrg('delete', '/payer', true, null, ({ who }, id) => ({ op: 'stopPaying', args: [id, who.uid] }));
   ofOrg('put', '/payer/keep', true, null, ({ who }, id) => ({ op: 'keepPaying', args: [id, who.uid] }));
-  ofOrg('post', '/payer/requests/:id/approve', true, z.strictObject({ accountId: z.string().min(1).max(128) }), ({ p, who, body }, id) => ({ op: 'approve', args: [id, p.id, who, body.accountId], accountId: body.accountId }));
+  ofOrg('post', '/payer/requests/:id/approve', true, z.strictObject({ accountId: z.string().min(1).max(128), carriedMinor: shown }), ({ p, who, body }, id) => ({ op: 'approve', args: [id, p.id, who, body.accountId], accountId: body.accountId, ...seen(body.carriedMinor) }));
   ofOrg('post', '/payer/requests/:id/deny', true, null, ({ p, who }, id) => ({ op: 'deny', args: [id, p.id, who] }));
   ofOrg('delete', '/payer/requests/:id', true, null, ({ p }, id) => ({ op: 'withdraw', args: [id, p.id] }));
   ofOrg('post', '/payer/handover', false, claimBody, ({ body }, id) => ({ op: 'handover', args: [id, body] }));
@@ -154,7 +168,7 @@ export function engineRoutes(o: EngineRoutesOptions): Hono {
   // ─── Lines and the bill ───────────────────────────────────────────────────
   read('/orgs/:orgId/subscription', false, orgScope, (l, call) => l.subscription(org(call)));
   ofOrg('delete', '/subscription/next/:line', true, null, ({ p }, id) => ({ op: 'endPlanned', args: [id, p.line] }));
-  ofOrg('put', '/lines/:line', true, lineChoice, ({ p, body }, id) => ({ op: 'putLine', args: [id, { line: p.line, ...body }] }));
+  ofOrg('put', '/lines/:line', true, lineBuy, ({ p, body: { carriedMinor, ...choice } }, id) => ({ op: 'putLine', args: [id, { line: p.line, ...choice }], ...seen(carriedMinor) }));
   ofOrg('delete', '/lines/:line', true, null, ({ p }, id) => ({ op: 'endLine', args: [id, p.line] }));
   route('post', '/orgs/:orgId/lines/:line/preview', true, previewBody, async (call, c) => { const { currency, ...choice } = call.body; return c.json(await engine.offer(orgScope(call), (l) => l.preview(org(call), { line: call.p.line!, ...choice } as Parameters<Ledger['preview']>[1], currency))); });
   route('get', '/lines', false, null, async ({ q }, c) => c.json(await engine.countedLines(q.unit, month(q.month, '/query/month'))));

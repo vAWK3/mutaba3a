@@ -125,10 +125,24 @@ export function harness(start: string, o: { store?: EngineStore; newOrg?: () => 
       });
     },
     async setCard(id, card) {
+      // What the day's job asked of the card before is done by then.
+      await job();
       if (card === 'declines') collector.declining.add(`cus_${id}`);
       else collector.declining.delete(`cus_${id}`);
       await engine.saveCard(id, CARD);
     },
+    // Not built here yet (BAR-326); service.test.ts holds that the routes answer 404.
+    pilotInvoices: false,
+    async carry(id, minor) {
+      await store.write(async (tx) => {
+        const before = await tx.load({ accountIds: [id] }), after = structuredClone(before);
+        after.accounts[id]!.carriedMinor = minor;
+        await tx.save(before, after, now);
+      });
+      collector.owed.set(`cus_${id}`, minor);
+    },
+    /** PAYMENTS_OPEN, as the server has it: what the engine says of sales and what it takes are one setting. */
+    async setSales(open) { options.paymentsOpen = open; },
     async events() { return (await store.unsentEvents(new Date('2100-01-01'), 1000)).map(({ tries: _, ...e }) => e); },
   };
   return { engine, options, store, collector, adapter, call, app, people, covered, given, paying, errors, setNow: (d: Date) => { now = d; } };

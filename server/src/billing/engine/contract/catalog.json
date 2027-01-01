@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-29.2",
+  "version": "2027-01-01.1",
   "apps": [
     {
       "app": "mtb3a",
@@ -12,8 +12,6 @@
             {"key": "mtb3a.tax_authority"},
             {"key": "mtb3a.payroll"},
             {"key": "mtb3a.books_check"},
-            {"key": "mtb3a.partners", "limits": {"max": 1}},
-            {"key": "mtb3a.members", "limits": {"max": 3}},
             {"key": "mtb3a.employees", "limits": {"max": 1000000}},
             {"key": "mtb3a.documents_per_month", "limits": {"max": 100}},
             {"key": "mtb3a.scans_per_month", "limits": {"max": 200}},
@@ -24,7 +22,8 @@
             {"key": "mtb3a.document_sms_per_month", "limits": {"max": 0}},
             {"key": "mtb3a.saved_items", "limits": {"max": 500}},
             {"key": "mtb3a.budget_lines", "limits": {"max": 100}},
-            {"key": "mtb3a.budget_years", "limits": {"max": 2}}
+            {"key": "mtb3a.budget_years", "limits": {"max": 2}},
+            {"key": "docs.requests_per_month", "limits": {"max": 10}, "add": true}
           ],
           "prices": [
             {"currency": "ILS", "amountMinor": 3900, "interval": "month", "from": "2026-11-22", "to": "2026-12-25"},
@@ -70,22 +69,6 @@
           ]
         },
         {
-          "line": "mtb3a.pack_seat",
-          "kind": "flat",
-          "pack": true,
-          "many": true,
-          "requires": ["mtb3a.solo"],
-          "grants": [
-            {"key": "mtb3a.extra_seats", "limits": {"max": 1}}
-          ],
-          "prices": [
-            {"currency": "ILS", "amountMinor": 1500, "interval": "month", "from": "2027-01-01"},
-            {"currency": "ILS", "amountMinor": 16500, "interval": "year", "from": "2027-01-01"},
-            {"currency": "USD", "amountMinor": 500, "interval": "month", "from": "2027-01-01"},
-            {"currency": "USD", "amountMinor": 5500, "interval": "year", "from": "2027-01-01"}
-          ]
-        },
-        {
           "line": "mtb3a.business",
           "plan": "business",
           "kind": "flat",
@@ -95,8 +78,6 @@
             {"key": "mtb3a.payroll"},
             {"key": "mtb3a.books_check"},
             {"key": "mtb3a.businesses", "limits": {"max": 3}},
-            {"key": "mtb3a.partners", "limits": {"max": 2}},
-            {"key": "mtb3a.members", "limits": {"max": 2}},
             {"key": "mtb3a.employees", "limits": {"max": 1000000}},
             {"key": "mtb3a.documents_per_month", "limits": {"max": 250}},
             {"key": "mtb3a.scans_per_month", "limits": {"max": 500}},
@@ -107,7 +88,8 @@
             {"key": "mtb3a.document_sms_per_month", "limits": {"max": 50}},
             {"key": "mtb3a.saved_items", "limits": {"max": 500}},
             {"key": "mtb3a.budget_lines", "limits": {"max": 1000000}},
-            {"key": "mtb3a.budget_years", "limits": {"max": 2}}
+            {"key": "mtb3a.budget_years", "limits": {"max": 2}},
+            {"key": "docs.requests_per_month", "limits": {"max": 10}, "add": true}
           ],
           "prices": [
             {"currency": "ILS", "amountMinor": 8900, "interval": "month", "from": "2026-11-22", "to": "2026-12-25"},
@@ -126,8 +108,6 @@
             {"key": "mtb3a.payroll"},
             {"key": "mtb3a.books_check"},
             {"key": "mtb3a.businesses", "limits": {"max": 6}},
-            {"key": "mtb3a.partners", "limits": {"max": 3}},
-            {"key": "mtb3a.members", "limits": {"max": 5}},
             {"key": "mtb3a.employees", "limits": {"max": 1000000}},
             {"key": "mtb3a.documents_per_month", "limits": {"max": 1000}},
             {"key": "mtb3a.scans_per_month", "limits": {"max": 2000}},
@@ -138,7 +118,8 @@
             {"key": "mtb3a.document_sms_per_month", "limits": {"max": 200}},
             {"key": "mtb3a.saved_items", "limits": {"max": 500}},
             {"key": "mtb3a.budget_lines", "limits": {"max": 1000000}},
-            {"key": "mtb3a.budget_years", "limits": {"max": 2}}
+            {"key": "mtb3a.budget_years", "limits": {"max": 2}},
+            {"key": "docs.requests_per_month", "limits": {"max": 10}, "add": true}
           ],
           "prices": [
             {"currency": "ILS", "amountMinor": 24900, "interval": "month", "from": "2026-11-22", "to": "2026-12-25"},
@@ -156,8 +137,9 @@
           "line": "malafat.starter",
           "plan": "starter",
           "kind": "flat",
+          "comesWith": ["malafat.extra_users_starter"],
           "trialDays": 14,
-          "grants": [{"key": "legal.case_management"}],
+          "grants": [{"key": "legal.case_management"}, {"key": "docs.requests_per_month", "limits": {"max": 15}, "add": true}],
           "prices": [
             {"currency": "ILS", "amountMinor": 24000, "interval": "month", "from": "2026-10-06"},
             {"currency": "ILS", "amountMinor": 244800, "interval": "year", "from": "2026-10-06"}
@@ -167,9 +149,10 @@
           "line": "malafat.professional",
           "plan": "professional",
           "kind": "flat",
+          "comesWith": ["malafat.extra_users_professional"],
           "trialDays": 14,
           "includes": ["malafat.custom_domain"],
-          "grants": [{"key": "legal.case_management"}],
+          "grants": [{"key": "legal.case_management"}, {"key": "docs.requests_per_month", "limits": {"max": 15}, "add": true}],
           "prices": [
             {"currency": "ILS", "amountMinor": 72000, "interval": "month", "from": "2026-10-06"},
             {"currency": "ILS", "amountMinor": 708500, "interval": "year", "from": "2026-10-06"}
@@ -179,9 +162,10 @@
           "line": "malafat.firm",
           "plan": "firm",
           "kind": "flat",
+          "comesWith": ["malafat.extra_users_firm"],
           "trialDays": 14,
           "includes": ["malafat.custom_domain", "malafat.guest_collaborate_upgrade", "malafat.annex_generator", "malafat.litigation_tracking"],
-          "grants": [{"key": "legal.case_management"}],
+          "grants": [{"key": "legal.case_management"}, {"key": "docs.requests_per_month", "limits": {"max": 15}, "add": true}],
           "prices": [
             {"currency": "ILS", "amountMinor": 180000, "interval": "month", "from": "2026-10-06"},
             {"currency": "ILS", "amountMinor": 1706400, "interval": "year", "from": "2026-10-06"}
@@ -221,7 +205,7 @@
           "line": "malafat.guest_collaborate_upgrade",
           "kind": "flat",
           "requires": ["malafat.starter", "malafat.professional", "malafat.firm"],
-          "grants": [],
+          "grants": [{"key": "legal.guest_collaboration"}],
           "prices": [
             {"currency": "ILS", "amountMinor": 12900, "interval": "month", "from": "2026-10-06"},
             {"currency": "ILS", "amountMinor": 131600, "interval": "year", "from": "2026-10-06"}
@@ -231,7 +215,7 @@
           "line": "malafat.custom_domain",
           "kind": "flat",
           "requires": ["malafat.starter", "malafat.professional", "malafat.firm"],
-          "grants": [],
+          "grants": [{"key": "legal.custom_domain"}],
           "prices": [
             {"currency": "ILS", "amountMinor": 3900, "interval": "month", "from": "2026-10-06"},
             {"currency": "ILS", "amountMinor": 39800, "interval": "year", "from": "2026-10-06"}
@@ -241,7 +225,7 @@
           "line": "malafat.annex_generator",
           "kind": "flat",
           "requires": ["malafat.starter", "malafat.professional", "malafat.firm"],
-          "grants": [],
+          "grants": [{"key": "legal.annex_generator"}],
           "prices": [
             {"currency": "ILS", "amountMinor": 3900, "interval": "month", "from": "2026-10-06"},
             {"currency": "ILS", "amountMinor": 39800, "interval": "year", "from": "2026-10-06"}
@@ -250,8 +234,9 @@
         {
           "line": "malafat.client_portal",
           "kind": "flat",
+          "offSale": true,
           "requires": ["malafat.starter", "malafat.professional", "malafat.firm"],
-          "grants": [],
+          "grants": [{"key": "legal.client_portal"}],
           "prices": [
             {"currency": "ILS", "amountMinor": 9900, "interval": "month", "from": "2026-10-06"},
             {"currency": "ILS", "amountMinor": 101000, "interval": "year", "from": "2026-10-06"}
@@ -260,6 +245,7 @@
         {
           "line": "malafat.work_hours",
           "kind": "flat",
+          "offSale": true,
           "requires": ["malafat.starter", "malafat.professional", "malafat.firm"],
           "grants": [{"key": "hr.work_hours"}],
           "prices": [
@@ -271,7 +257,7 @@
           "line": "malafat.hr_compliance",
           "kind": "flat",
           "requires": ["malafat.starter", "malafat.professional", "malafat.firm"],
-          "grants": [],
+          "grants": [{"key": "legal.hr_compliance"}],
           "prices": [
             {"currency": "ILS", "amountMinor": 7900, "interval": "month", "from": "2026-10-06"},
             {"currency": "ILS", "amountMinor": 80600, "interval": "year", "from": "2026-10-06"}
@@ -281,7 +267,7 @@
           "line": "malafat.litigation_tracking",
           "kind": "flat",
           "requires": ["malafat.starter", "malafat.professional", "malafat.firm"],
-          "grants": [],
+          "grants": [{"key": "legal.litigation_tracking"}],
           "prices": [
             {"currency": "ILS", "amountMinor": 7900, "interval": "month", "from": "2026-10-06"},
             {"currency": "ILS", "amountMinor": 80600, "interval": "year", "from": "2026-10-06"}
@@ -291,7 +277,7 @@
           "line": "malafat.custom_integration",
           "kind": "flat",
           "requires": ["malafat.starter", "malafat.professional", "malafat.firm"],
-          "grants": [],
+          "grants": [{"key": "legal.custom_integration"}],
           "prices": [
             {"currency": "ILS", "amountMinor": 19900, "interval": "month", "from": "2026-10-06"},
             {"currency": "ILS", "amountMinor": 203000, "interval": "year", "from": "2026-10-06"}

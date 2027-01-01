@@ -14422,7 +14422,7 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 5. To the billing engine its owner's plan and grants do not reach it while it waits or has its line, so its plan can be sold, keeps being billed, and no grant of theirs is moved to it. A grant on the business itself still counts, and every other business under a grant still can't be charged.
 6. One waits at a time. Starter is unchanged: a person past its count picks their active business first.
 
-**Consequences.** The mark stays when a business is handed over. A grant moved to a marked business leaves it on the free plan when it ends, as for any other. An operator who gives a grant to a business with a running line ends the line by hand: the engine charges on. The lock uses the highest count a plan ever had, as Starter's does, so after a count is lowered one more business may open unpaid. PAID_BUSINESS_CAPS on is what starts all of this.
+**Consequences.** The mark stays when a business is handed over. A grant moved to a marked business leaves it on the free plan when it ends, as for any other. An operator who gives a grant to a business with a running line ends the line by hand: the engine charges on. While a marked business past the count is kept open by a grant of its own, its owner's higher plan applies to it too, as it does for any open business. The lock uses the highest count a plan ever had, as Starter's does, so after a count is lowered one more business may open unpaid. PAID_BUSINESS_CAPS on is what starts all of this.
 
 ## ADR-838: the Barmajiyat address is remembered at sign-in, and business apps are managed on the business's page (MUT-1784), 2027-01-01
 

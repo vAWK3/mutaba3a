@@ -89,7 +89,7 @@ export const OPERATOR_ONLY: readonly Listed[] = [
   },
   {
     reason: 'Billing by the operator, the Stripe webhook and the billing mails: keyed by the paying person.',
-    methods: ['billing.recordPilotEndNotice', 'billing.pilotEndCandidates', 'billing.pilotEndNoticesOf', 'billing.markPaidTrialUsed', 'billing.setTrialStart', 'billing.trialMailCandidates', 'billing.accountantTrialCandidates', 'billing.offerRenewalCandidates', 'billing.cardTrialCandidates', 'billing.pastDueCandidates', 'billing.comebackCandidates', 'billing.monthlySummaryCandidates', 'billing.createGrant', 'billing.revokeGrant', 'billing.getGrant', 'billing.setGrantAllowance', 'billing.listGrants', 'billing.linkAccount', 'billing.getSubscription', 'billing.getAccount', 'billing.listAccounts', 'billing.saveAccount', 'billing.saveSubscription', 'billing.beginStripeEvent', 'billing.finishStripeEvent', 'billing.pruneStripeEvents'],
+    methods: ['billing.recordPilotEndNotice', 'billing.pilotEndCandidates', 'billing.pilotEndNoticesOf', 'billing.markPaidTrialUsed', 'billing.setTrialStart', 'billing.trialMailCandidates', 'billing.accountantTrialCandidates', 'billing.offerRenewalCandidates', 'billing.cardTrialCandidates', 'billing.pastDueCandidates', 'billing.comebackCandidates', 'billing.monthlySummaryCandidates', 'billing.createGrant', 'billing.revokeGrant', 'billing.getGrant', 'billing.setGrantAllowance', 'billing.setGrantEnd', 'billing.listGrants', 'billing.linkAccount', 'billing.getSubscription', 'billing.getAccount', 'billing.listAccounts', 'billing.saveAccount', 'billing.saveSubscription', 'billing.beginStripeEvent', 'billing.finishStripeEvent', 'billing.pruneStripeEvents'],
   },
   {
     reason: 'The mailer’s log and suppressions: keyed by address.',

@@ -354,7 +354,7 @@ describe('a business with its own line is metered on its own', () => {
       aiReadsPerWeek: base.aiReadsPerWeek + 250,
     });
     // Pro's own row is the business's alone: the person-wide one is as it was.
-    expect(base).toMatchObject({ documentsPerMonth: 100, scansPerMonth: 200, members: 3, partners: 1 });
+    expect(base).toMatchObject({ documentsPerMonth: 100, scansPerMonth: 200 });
     expect((await stamp(free)).limits!.solo).toEqual(PLAN_LIMITS.solo);
   });
 });
