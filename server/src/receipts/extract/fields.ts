@@ -1,5 +1,7 @@
 import { type Buyer, EMAIL, isCustomerLabel, isTableHeader, PHONE_NUMBER, REGISTRATION_NUMBER, startsBody } from './buyer.js';
-import { ALLOCATION, COMPANY, CUSTOMER, CUSTOMER_NUMBER, DATE_LABEL, DETAIL_SECTION, hasKeyword, NOT_TOTAL, NOT_VENDOR, PHONE, REGISTRATION, STREET, TOTAL, VENDOR_PHONE_LABEL } from './keywords.js';
+import { companyIn } from './company.js';
+import { isNotIssuer, isOwnName, labelledIssuer, sameName, soleCompany } from './issuer.js';
+import { ALLOCATION, COMPANY, CUSTOMER, CUSTOMER_NUMBER, DATE_LABEL, DETAIL_SECTION, hasKeyword, NOT_TOTAL, NOT_VENDOR, PERSONAL_ID, PHONE, REGISTRATION, STREET, TABLE_COLUMN, TOTAL, VENDOR_PHONE_LABEL } from './keywords.js';
 import { countMatches, foldForMatch, hasEmbeddedLatin } from './normalize.js';
 import type { Row } from './types.js';
 
@@ -32,23 +34,50 @@ export function isValidIsraeliRegistration(digits: string): boolean {
 
 const RULE_REGISTRATION = 0.9;
 
-/** A registration number after its label (on the label's row or the next), whose check digit holds. A failing one is no answer. */
-export function readRegistration(rows: readonly Row[], buyer: Buyer): Reading<string> | null {
-  for (let i = 0; i < rows.length; i += 1) {
+/** An eight-digit dealer number is a nine-digit ID printed without its leading zero. */
+const asRegistration = (raw: string) => raw.replace(/\D/g, '').padStart(ISRAELI_REGISTRATION_DIGITS, '0');
+
+/** MUT-591: the numbers the receipt also labels as a person's ID: the first number after such a label. */
+function personalIds(rows: readonly Row[]): Set<string> {
+  const ids = rows.flatMap((row) =>
+    PERSONAL_ID.flatMap((pattern) => {
+      const label = pattern.exec(row.folded);
+      const number = label ? row.folded.slice(label.index + label[0].length).match(REGISTRATION_NUMBER)?.[0] : undefined;
+      return number ? [asRegistration(number)] : [];
+    }),
+  );
+  return new Set(ids);
+}
+
+/**
+ * A registration number after its label (on the label's row or the next), whose check digit holds. A failing one is no
+ * answer. MUT-591: among several, the one printed on the issuer's own line, else the first that the receipt doesn't
+ * also call a person's ID (an exempt dealer's only number is their ID, and is still read).
+ */
+export function readRegistration(rows: readonly Row[], buyer: Buyer, issuer: string | null = null): Reading<string> | null {
+  const found: Array<{ digits: string; row: Row }> = [];
+  scan: for (let i = 0; i < rows.length; i += 1) {
     if (!hasKeyword(rows[i]!.folded, REGISTRATION) || buyer.rows.has(rows[i]!)) continue;
     for (const row of [rows[i]!, rows[i + 1]].filter((r): r is Row => r !== undefined && !buyer.rows.has(r))) {
+      const before = found.length;
       for (const match of row.text.matchAll(REGISTRATION_NUMBER)) {
-        // An eight-digit dealer number is a nine-digit ID printed without its leading zero.
-        const digits = match[0].replace(/\D/g, '').padStart(ISRAELI_REGISTRATION_DIGITS, '0');
+        const digits = asRegistration(match[0]);
         if (!isValidIsraeliRegistration(digits)) continue;
         // MUT-514: the buyer's number where the vendor's is expected: whatever follows is a guess, unless another
         // registration label follows on the row (MUT-590: a placed layer puts the bill-to's and the vendor's side by side).
-        if (!buyer.has(digits)) return { value: digits, rule: RULE_REGISTRATION, conf: row.conf };
-        if (!hasKeyword(foldForMatch(row.text.slice(match.index + match[0].length)), REGISTRATION)) return null;
+        if (!buyer.has(digits)) found.push({ digits, row });
+        else if (!hasKeyword(foldForMatch(row.text.slice(match.index + match[0].length)), REGISTRATION)) break scan;
       }
+      if (found.length > before) break;
     }
   }
-  return null;
+  const personal = personalIds(rows);
+  const onIssuerLine = (row: Row) => {
+    const company = companyIn(row.text);
+    return issuer !== null && company !== null && sameName(company, issuer);
+  };
+  const pick = found.find((f) => onIssuerLine(f.row)) ?? found.find((f) => !personal.has(f.digits)) ?? found[0];
+  return pick ? { value: pick.digits, rule: RULE_REGISTRATION, conf: pick.row.conf } : null;
 }
 
 /** Nine digits, also printed in threes with a space or a dash between (`304 512 876`). */
@@ -177,6 +206,7 @@ const VENDOR_MAX_LENGTH = 60;
 const VENDOR_MAX_DIGIT_SHARE = 0.25;
 const RULE_VENDOR = 0.7;
 const RULE_VENDOR_COMPANY = 0.85;
+const RULE_VENDOR_LABELLED = 0.9;
 /** MUT-514 (O1): a street and house number between words (`הגפן 22 רמת גן`): an address line, not a name. */
 const ADDRESS = /^[\p{L}"'.\s-]+\s\d{1,4}[\s,-]+[\p{L}"'.\s-]*\p{L}[\p{L}"'.\s-]*$/u;
 
@@ -233,6 +263,25 @@ function nameBesideAddressee(row: Row): { value: string } | null {
   return pick ? { value: pick.value } : null;
 }
 
+/** MUT-591: a table's column headings (`תאריך … תיאור`): what is under them is data, never the shop's name. */
+const isColumnHeadings = (row: Row) => hasKeyword(row.folded, DATE_LABEL) && hasKeyword(row.folded, TABLE_COLUMN);
+
+/**
+ * MUT-591: on a document its vendor's software made (`ownNames`: the profile's own, never the vendor's), the legal
+ * issuer: the company under an issuer's label; else a company heading the document; else the only company it names,
+ * when no name heads it or the one that does is part of the company's (a brand). An unrelated heading stays: the one
+ * company may be a courier's or a customer's.
+ */
+export function readIssuer(rows: readonly Row[], buyer: Buyer, ownNames: readonly string[]): Reading<string> | null {
+  const labelled = labelledIssuer(rows, ownNames);
+  if (labelled) return { ...labelled, rule: RULE_VENDOR_LABELLED };
+  const found = readVendor(rows, buyer);
+  const top = found && !isOwnName(found.value, ownNames) && !rows.some((row) => row.text.includes(found.value) && isNotIssuer(row.folded)) ? found : null;
+  if (top && companyIn(top.value) !== null) return top;
+  const sole = soleCompany(rows, ownNames);
+  return sole && (!top || sameName(sole.value, top.value)) ? { ...sole, rule: RULE_VENDOR_COMPANY } : top;
+}
+
 /**
  * The first of the top rows that reads as a name (not a title, a number, a date or a contact line); surer with a
  * company form. Never a bill-to row (MUT-514). MUT-631: never from the body (a money row or an item table's header
@@ -244,7 +293,7 @@ export function readVendor(rows: readonly Row[], buyer: Buyer): Reading<string> 
     const beside = buyer.rows.has(row) ? nameBesideAddressee(row) : null;
     if (beside) return { value: beside.value, rule: RULE_VENDOR_BESIDE_ADDRESSEE, conf: row.conf };
     // MUT-504: a top row longer than a name is two columns OCR joined; the rows under it are its address, not a name.
-    if (row.text.length > VENDOR_MAX_LENGTH || startsBody(row)) return null;
+    if (row.text.length > VENDOR_MAX_LENGTH || startsBody(row) || isColumnHeadings(row)) return null;
     // MUT-514 (OV-8): a bill-to block or an address before any name: the name was not read, and a row under it would
     // be a guess (the customer's name, a project's).
     if (buyer.rows.has(row) || looksLikeAddress(row, i === 0)) return null;

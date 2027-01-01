@@ -19,7 +19,7 @@ const MORE: ReadonlyArray<Marks> = [
 ];
 const SUPPORTED: ReadonlyArray<Marks> = [
   ...(MORE_CURRENCIES_ON ? MORE : []),
-  ['ILS', ['₪'], wordSet('ils', 'nis', 'ש"ח', 'שח', /* MUT-632: "in shekels", with or without its quotes */ 'בש"ח', 'בשח', 'שקל', 'שקלים', 'شيكل', 'شيقل', 'ش.ج')],
+  ['ILS', ['₪'], wordSet('ils', 'nis', 'ש"ח', 'שח', /* MUT-632: "in shekels", with or without its quotes */ 'בש"ח', 'בשח', /* MUT-591: ש"ח as some PDF layers print it, backwards */ 'ח"ש', 'שקל', 'שקלים', 'شيكل', 'شيقل', 'ش.ج')],
   ['USD', ['$'], wordSet('usd', 'dollar', 'دولار', 'דולר')],
   ['EUR', ['€'], wordSet('eur', 'euro', 'יורו', 'يورو')],
   // The dinar and dirham abbreviations differ only in their alef (د.أ, د.إ), which folding merges: matched unfolded.

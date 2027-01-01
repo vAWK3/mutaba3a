@@ -1,3 +1,8 @@
+## MUT-2821 (2027-01-01): dinar prices
+- `data/__tests__/priceDecimals.test.ts`, `PriceListPage.test.tsx`, `DeliveryNote.test.tsx`: JOD and KWD three decimals, ILS refuses a third, JOD to ILS with three typed.
+- `server/src/__tests__/routes-mut2821-price-decimals.test.ts`: price list to note, invoice and paper (JOD, Israel); price list to quote, invoice and paper (Jordan, Kuwait core rules).
+- Not covered: Postgres, a recorded flow.
+
 ## MUT-2690 (2026-12-31): the client's side of a document request
 - `components/asked/__tests__/asked.test.tsx`: the drawer, the code, a failed sending under one key, read-only, decline, signer, Arabic, Home's section.
 - Flow `portal.document-requests.answer` (`qa/specs/portal/document-requests-answer.spec.ts`, stub `AskedStub`). Not covered: a real PNG/HEIC conversion, a real signing tab.
@@ -5045,6 +5050,13 @@ Full map: `.claude/designs/MUT-562-client-books-desk-tests.md`.
 - `extract.test.ts` also: an ordinal day (`6th May 2026`); a buyer's number first on a row gives way to the vendor's labelled one after it, and with no label after it still ends the search.
 - `store-contract-receipt-reading.ts`: F8 pins the skip reason (deleted, filed) for memory and Prisma.
 - Release-QA `portal-selfservice.receipts.vendor-pdf` (live API + sidecar). Bench `vendor-pdf` scope on Basel's 17 real invoices: 57/82 (TD-307, MUT-591).
+
+## MUT-591 — vendor-made invoices, more printed fields
+
+- `server/src/receipts/extract/__tests__/mut591-dates.test.ts`: date label ranks and print stamps (he, ar, en).
+- `mut591-issuer.test.ts`: issuer labels, the only company, what is never the vendor, the vendor's number among two.
+- `mut591-money.test.ts`: summary lines, zero VAT, the breakdown's rate, the paid column, a backwards shekel mark.
+- Bench: `server/ocr/bench/run.py --rescore … --compare`; real invoices stay outside the repo.
 
 ## MUT-587 — Levantine Arabic months everywhere (ADR-253)
 

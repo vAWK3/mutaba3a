@@ -1,7 +1,7 @@
 import type { Currency } from '../../money.js';
 import { moneyIn } from './amounts.js';
 import { isConfident } from './confidence.js';
-import { BALANCE, CARD_SLIP, CASH, CHANGE, DEPOSIT, DISCOUNT, hasKeyword, INCLUSIVE, isInstallment, type KeywordSet, NOT_TOTAL, PAID, REGISTRATION, SUBTOTAL, OTHER_TENDER, REFUND, TENDERED, TIP, TIP_APART, TOTAL, UNIT, VAT } from './keywords.js';
+import { BALANCE, CARD_SLIP, CASH, CHANGE, DEPOSIT, DISCOUNT, hasKeyword, INCLUSIVE, isInstallment, type KeywordSet, NOT_TOTAL, PAID, REGISTRATION, SUBTOTAL, OTHER_TENDER, PAID_COLUMN, REFUND, TENDERED, TIP, TIP_APART, TOTAL, UNIT, VAT, VAT_TOTAL } from './keywords.js';
 import { confOf, labelConf } from './rows.js';
 import type { Row } from './types.js';
 
@@ -179,6 +179,24 @@ function vatRateOn(row: Row): number | null {
   return percent > 0 && percent <= MAX_VAT_RATE_PERCENT ? Math.round(percent * 100) : null;
 }
 
+/**
+ * MUT-591: one line holding the amount before VAT, the VAT and the total (`לפני מע"מ: 100 | מע"מ: 18 | כולל: 118`),
+ * whatever their order: two of the three add up to the third, and the smallest is the other part's VAT at its rate.
+ */
+function summaryRow(rows: readonly Row[], exponent: number | null, knownRates: readonly number[]): { subtotal: Labelled; vat: Labelled } | null {
+  for (const row of rows) {
+    if (!hasKeyword(row.folded, SUBTOTAL) || !hasKeyword(row.folded, VAT)) continue;
+    const amounts = moneyIn(row.text, exponent, false);
+    if (amounts.length !== 3) continue;
+    const [vat, base, total] = [...amounts].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) as [bigint, bigint, bigint];
+    const printed = vatRateOn(row);
+    if (!near(base + vat, total) || !(printed !== null ? [printed] : knownRates).some((rate) => vatOf(vat, base, rate))) continue;
+    const labelled = (minor: bigint, labels: KeywordSet): Labelled => ({ minor, row, conf: Math.min(amountConf(row, minor, exponent, false), labelConf(row, labels)) });
+    return { subtotal: labelled(base, SUBTOTAL), vat: labelled(vat, VAT) };
+  }
+  return null;
+}
+
 function partsOf(rows: readonly Row[], exponent: number | null, knownRates: readonly number[]): Parts {
   const kinds = rowKinds(rows, exponent);
   const all = rows.flatMap((row) => moneyIn(row.text, exponent, false).map((minor) => ({ minor, conf: amountConf(row, minor, exponent, false), row })));
@@ -194,8 +212,9 @@ function partsOf(rows: readonly Row[], exponent: number | null, knownRates: read
   // (the total, or the amount before VAT) and the next VAT row is read.
   const largestLabelled = max(labelled.map((t) => t.minor));
   const plausible = (minor: bigint) => labelled.every((t) => minor < t.minor) && (largestLabelled === null || plausibleVat(minor, largestLabelled));
-  const vat = firstAmount(rows, (r) => isVatRow(r) && !ZERO_RATE.test(r.text), VAT, exponent, integers, (r) => hasKeyword(r.folded, TOTAL), plausible);
-  const subtotal = firstAmount(rows, isSubtotalRow, SUBTOTAL, exponent, integers);
+  const summary = summaryRow(rows, exponent, knownRates);
+  const vat = summary?.vat ?? firstAmount(rows, (r) => isVatRow(r) && !ZERO_RATE.test(r.text), VAT, exponent, integers, (r) => hasKeyword(r.folded, TOTAL), plausible);
+  const subtotal = summary?.subtotal ?? firstAmount(rows, isSubtotalRow, SUBTOTAL, exponent, integers);
   const rateBasisPoints = vat ? vatRateOn(vat.row) : (rows.filter(isVatRow).map(vatRateOn).find((r) => r !== null) ?? null);
   // MUT-514: an Israeli bill prints its rate on the subtotal row ("סה"כ סכומים ב-18% מע"מ"): a rate to check against,
   // though not the VAT row's own.
@@ -474,7 +493,7 @@ const isExemptNote = (row: Row) => EXEMPT_NOTE.some((pattern, i) => pattern.test
 
 /** A VAT row that prints a zero amount and no other: «מע"מ 0.00». */
 const isZeroVatRow = (row: Row, exponent: number | null) =>
-  isVatRow(row) && !hasKeyword(row.folded, SUBTOTAL) && !hasKeyword(row.folded, TOTAL) && ZERO_AMOUNT.test(row.text) && moneyIn(row.text, exponent, false).length === 0;
+  isVatRow(row) && !hasKeyword(row.folded, SUBTOTAL) && (!hasKeyword(row.folded, TOTAL) || hasKeyword(row.folded, VAT_TOTAL)) && ZERO_AMOUNT.test(row.text) && moneyIn(row.text, exponent, false).length === 0;
 
 /**
  * MUT-1792 (AC3): an explicit "no VAT" (0 minor units), read from an exemption note or a zero VAT line, when no VAT
@@ -487,8 +506,10 @@ function readExemptVat(parts: Parts, rows: readonly Row[], exponent: number | nu
 }
 
 /** The printed rate, when the VAT filled is that rate of the subtotal or of the total (a misread rate stays out). */
-function readRate(parts: Parts, vat: MoneyReading | null, total: MoneyReading | null): MoneyFields['vatRate'] {
-  const rate = parts.rateBasisPoints;
+function readRate(rows: readonly Row[], parts: Parts, vat: MoneyReading | null, total: MoneyReading | null, exponent: number | null): MoneyFields['vatRate'] {
+  // MUT-591: a VAT line with no rate, and the tax breakdown's line that repeats its amount beside one.
+  const repeated = new Set(vat ? rows.filter((row) => moneyIn(row.text, exponent, false).includes(vat.minor)).flatMap((row) => vatRateOn(row) ?? []) : []);
+  const rate = parts.rateBasisPoints ?? (repeated.size === 1 ? [...repeated][0]! : null);
   if (rate === null || !vat) return null;
   const agrees = (parts.subtotal && vatOf(vat.minor, parts.subtotal.minor, rate)) || (total && vatIn(vat.minor, total.minor, rate));
   return agrees ? { basisPoints: rate, rule: RULE_VAT_RATE, conf: vat.conf } : null;
@@ -499,6 +520,31 @@ export interface MoneyOptions {
   loneCardSlip?: boolean | undefined;
 }
 
+/** The box of `cells` under the most of `heading`'s width. */
+function under(heading: Row['parts'][number], cells: Row['parts']): Row['parts'][number] | null {
+  const overlap = (cell: Row['parts'][number]) => (cell.x && heading.x ? Math.min(cell.x[1], heading.x[1]) - Math.max(cell.x[0], heading.x[0]) : 0);
+  return cells.reduce<Row['parts'][number] | null>((best, cell) => (overlap(cell) > (best ? overlap(best) : 0) ? cell : best), null);
+}
+
+/**
+ * MUT-591: a table of "to pay" and "paid" columns over their amounts: with 0.00 left to pay, what was paid is the
+ * total. Needs the boxes' places.
+ */
+function paidColumnTotal(rows: readonly Row[], exponent: number | null): MoneyReading | null {
+  for (let i = 0; i + 1 < rows.length; i += 1) {
+    const paidHeading = rows[i]!.parts.find((p) => hasKeyword(p.folded, PAID_COLUMN));
+    const dueHeading = rows[i]!.parts.find((p) => p !== paidHeading && (hasKeyword(p.folded, TOTAL) || hasKeyword(p.folded, BALANCE)));
+    if (!paidHeading || !dueHeading) continue;
+    const cells = rows[i + 1]!.parts;
+    const due = under(dueHeading, cells);
+    const paid = under(paidHeading, cells);
+    if (!due || !paid || due === paid || !ZERO_AMOUNT.test(due.text)) continue;
+    const amounts = moneyIn(paid.text, exponent, false);
+    if (amounts.length === 1) return { minor: amounts[0]!, rule: RULE_LABELLED_LOOSELY_CONFIRMED, conf: Math.min(paid.conf, paidHeading.conf), row: rows[i + 1]! };
+  }
+  return null;
+}
+
 /** `knownRates`: the VAT rates of the receipt's currency (`knownVatRates`), for a receipt that prints none. */
 export function readMoney(rows: readonly Row[], exponent: number | null, knownRates: readonly number[] = [], options: MoneyOptions = {}): MoneyFields {
   const parts = partsOf(rows, exponent, knownRates);
@@ -506,6 +552,7 @@ export function readMoney(rows: readonly Row[], exponent: number | null, knownRa
   const decided = isStatement(rows, parts, exponent)
     ? null
     : firstSure([
+        { read: () => paidColumnTotal(rows, exponent), binding: true },
         { read: () => labelledTotal(rows, parts, exponent, options.loneCardSlip ?? true), binding: true },
         { read: () => guidedTotal(parts), binding: true },
         { read: () => votedTotal(parts), binding: false },
@@ -523,5 +570,5 @@ export function readMoney(rows: readonly Row[], exponent: number | null, knownRa
   const total = decided && decided.rule === RULE_TWO_AMOUNTS_AGREE && belowLargest(decided) ? null : decided;
   const read = readVat(parts, total, exponent);
   const vat = read ?? readExemptVat(parts, rows, exponent);
-  return { total, vat, vatRate: read ? readRate(parts, read, total) : null };
+  return { total, vat, vatRate: read ? readRate(rows, parts, read, total, exponent) : null };
 }

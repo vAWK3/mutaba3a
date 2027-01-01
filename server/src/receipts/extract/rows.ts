@@ -38,7 +38,7 @@ function toRow(draft: RowDraft): Row | null {
   if (!text) return null;
   const parts = ordered.flatMap((s): RowPart[] => {
     const partText = normalizeText(s.text);
-    return partText ? [{ text: partText, folded: foldForMatch(partText), conf: s.conf }] : [];
+    return partText ? [{ text: partText, folded: foldForMatch(partText), conf: s.conf, x: [s.box[0], s.box[2]] }] : [];
   });
   return { text, folded: foldForMatch(text), conf: Math.min(...draft.segments.map((s) => s.conf)), parts };
 }

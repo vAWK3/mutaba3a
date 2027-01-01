@@ -1,3 +1,16 @@
+## 2027-01-01 - Vendor-made invoices: the legal issuer, the issue date and summary lines (MUT-591)
+- Why: on vendor-made invoice PDFs the vendor was missed on about half, some fields were filled wrong, and several labelled dates left the date empty.
+- Changed (server reader): the issue date's label outranks a plain one, which outranks others; print stamps yield. On text-layer PDFs the vendor is the company under an issuer label, else one heading the page, else the only company named. Among several registration numbers the issuer's line wins and a number also labelled as an ID loses. Three-amount summary lines, zero VAT totals, the rate on a breakdown line, a paid column beside 0.00 due, and a backwards shekel mark are read.
+- `SERVER_READER_GENERATION` 5 → 6. No migration, no contract change, no visible text.
+- Bench (Basel's 14 vendor-made invoices): 58/82 with 4 wrong → 78/82 with 0 wrong; nothing right before is lost. The same files guided the rules, so this is not a measure of unseen invoices.
+- Files: server/src/receipts/extract/{company,issuer,fields,buyer,dates,total,keywords,currency,rows,types,extract}.ts, reading/reader.ts; tests mut591-{dates,issuer,money}.test.ts.
+
+## 2027-01-01 - Dinar prices keep three decimals (MUT-2821)
+- Why: the price list's "save for next" and "save this line" and a delivery note's price took two decimals only, so 1.250 JOD couldn't be kept.
+- Changed (website): a price or discount takes its currency's decimals everywhere it is typed (`validPrice`, on `currencyExponent`): three for JOD and KWD, two for the others. A delivery note's line and total are worked out in those decimals. The price list refuses a third decimal before sending, with the issue drawer's existing line.
+- No server change, no migration, no contract change: amounts are already parsed per currency and stored as minor units.
+- Files: src/hosted/data/{documentCurrency,deliveryNote,priceList}.ts, components/{IssueDocumentDrawer,issuing/{DeliveryNoteFields,LineDescription}}.tsx, pages/price-list/PriceItemDrawer.tsx; tests beside each, server/src/__tests__/routes-mut2821-price-decimals.test.ts.
+
 ## 2026-12-31 - Money for a Malafat firm: the second reader's findings after the merge (MUT-2824, MUT-2763, MUT-2560)
 - Why: a request key used again with other details, more than a day later, was answered with the first payment; tax withheld on a corrected payment could be carried twice; joining two entries for one payment could fail with a 500.
 - Changed: a stored payment, bill, cheque or settlement keeps its request's fingerprint beside its key, and the same key with other details is refused (422 IDEMPOTENCY_KEY_REUSED). Rows written before this still answer a retry as they did.

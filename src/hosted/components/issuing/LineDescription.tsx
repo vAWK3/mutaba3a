@@ -5,6 +5,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { ApiError, apiErrorReason, type Currency } from '../../api/client';
 import { trackPriceList } from '../../analytics/priceListAnalytics';
 import { useIssuedDocuments } from '../../data/issuedQueries';
+import { validPrice } from '../../data/documentCurrency';
 import { groupItems, itemName, lineFromItem, recentLinesOf, type DocLanguage, type RecentLine, type SavedItem } from '../../data/priceList';
 import { useSavedItemMutations, useSavedItems } from '../../data/savedItemQueries';
 import { formatDecimal } from '../../format/DecimalAmount';
@@ -123,7 +124,7 @@ export function LineDescription({
     trackPriceList('saved_item_picked', { from: option.from });
     setOpen(false);
   };
-  const priceOk = /^\d{1,13}(\.\d{1,2})?$/.test(linePrice.trim());
+  const priceOk = validPrice(linePrice, currency);
   const saveKey = `${value.trim()}|${linePrice}`;
   const canAdd = on && canSave && value.trim().length > 0 && priceOk && saved !== saveKey;
   const addToList = () =>

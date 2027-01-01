@@ -83,4 +83,28 @@ describe('the price list page (MUT-2217)', () => {
     await waitFor(() => expect(api.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/saved-items')?.body).toMatchObject({ names: { en: 'Consulting hour' }, unitPrice: '250', currency: 'ILS' }));
     expect(trackPortal).toHaveBeenCalledWith('saved_item_created', { source: 'settings' });
   });
+
+  it('MUT-2821: a JOD price with three decimals is saved as typed', async () => {
+    const { user, api } = portal({ 'POST /v1/saved-items': () => ok({ ...ITEM, id: 'n3' }, 201) });
+    await user.click(await screen.findByTestId('price-list-new'));
+    await user.type(await screen.findByLabelText('Name (English)'), 'Bread');
+    await user.selectOptions(screen.getByLabelText('Currency'), 'JOD');
+    await user.type(screen.getByLabelText('Price'), '1.250');
+    await user.click(screen.getByTestId('price-item-save'));
+    await waitFor(() => expect(api.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/saved-items')?.body).toMatchObject({ unitPrice: '1.250', currency: 'JOD' }));
+  });
+
+  it('MUT-2821: switching to ILS with three decimals typed says the currency cannot hold them and sends nothing', async () => {
+    const { user, api } = portal({ 'POST /v1/saved-items': () => ok({ ...ITEM, id: 'n4' }, 201) });
+    await user.click(await screen.findByTestId('price-list-new'));
+    await user.type(await screen.findByLabelText('Name (English)'), 'Bread');
+    await user.selectOptions(screen.getByLabelText('Currency'), 'JOD');
+    await user.type(screen.getByLabelText('Price'), '1.255');
+    expect(screen.queryByText(/decimals in/)).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Currency'), 'ILS');
+    expect(screen.getByText(/decimals in ILS/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Price')).toHaveValue('1.255');
+    await user.click(screen.getByTestId('price-item-save'));
+    expect(api.calls.some((c) => c.method === 'POST' && c.url.pathname === '/v1/saved-items')).toBe(false);
+  });
 });
