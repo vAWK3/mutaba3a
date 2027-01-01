@@ -65,7 +65,10 @@ const refuse = async (user: User) => {
 };
 const accountantOn = { 'GET /v1/threads': () => ok({ threads: [], nextCursor: null, startable: [{ grantId: 'g-1', accountantName: 'Sami' }] }) };
 
-beforeEach(() => localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en'));
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe('a held allocation number (ADR-560)', () => {
@@ -161,6 +164,83 @@ describe('a held allocation number (ADR-560)', () => {
     const resent = api.calls.filter((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents')[1]!;
     expect((resent.body as { withoutAllocation: unknown }).withoutAllocation).toEqual({ heldKey: HELD_KEY });
     expect(resent.headers.get('idempotency-key')).not.toBe(api.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents')!.headers.get('idempotency-key'));
+  });
+
+  it('after an edit, issuing without a number sends the form as it is now (MUT-2829)', async () => {
+    const approved = { heldKey: HELD_KEY, docType: 'TAX_INVOICE', documentDate: '', currency: 'ILS', grossMinor: '11800', customerName: 'Acme', authorityMessage: AUTHORITY_TEXT, status: 'CONTINUE_APPROVED', decidedVia: 'ACCOUNTANT', decidedAt: '2026-12-14T10:00:00Z', createdAt: '2026-12-14T09:00:00Z' };
+    let first = true;
+    let date = '';
+    const { user, api } = portal(
+      (request) => {
+        date = (request.body as { documentDate: string }).documentDate;
+        if (first) {
+          first = false;
+          return HELD();
+        }
+        return ok({ id: 'd1', docType: 'TAX_INVOICE', allocationSource: null, vatTreatment: 'STANDARD', number: 1, request: request.body });
+      },
+      { 'GET /v1/issuing/allocation-holds': () => ok({ holds: [{ ...approved, documentDate: date }] }) },
+    );
+    const drawer = await refuse(user);
+    expect(await drawer.findByText('Your accountant approved issuing the held invoice without a number.')).toBeInTheDocument();
+    // One change, and the total stays: the approval still stands for it.
+    await user.type(drawer.getByLabelText('Description'), 's');
+    await user.click(await drawer.findByRole('button', { name: 'Issue without a number' }));
+    await user.click(drawer.getByTestId('issue-action-issue_without-confirm'));
+    await waitFor(() => expect(api.count('POST /v1/issued-documents')).toBe(2));
+    const resent = api.calls.filter((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents')[1]!;
+    expect(resent.body).toMatchObject({ withoutAllocation: { heldKey: HELD_KEY }, lines: [{ description: 'Works' }] });
+  });
+});
+
+describe('an answer that is missing (MUT-2829)', () => {
+  const sent = (api: ReturnType<typeof portal>['api']) => api.calls.filter((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents');
+  const keys = (api: ReturnType<typeof portal>['api']) => sent(api).map((c) => c.headers.get('idempotency-key'));
+  const ISSUED = () => ok({ id: 'd1', docType: 'TAX_INVOICE', allocationSource: null, vatTreatment: 'STANDARD', number: 1 });
+  const answers = (...list: Handler[]): Handler => (request) => (list.length > 1 ? list.shift()! : list[0]!)(request);
+
+  it('locks the form, and only the same request goes again, a 429 in between included', async () => {
+    const { user, api } = portal(answers(() => fail(503, 'UNAVAILABLE'), () => fail(429, 'RATE_LIMITED'), ISSUED));
+    const drawer = await refuse(user);
+    expect(drawer.getByLabelText('Description')).toBeDisabled();
+    expect(drawer.getByLabelText('Price')).toBeDisabled();
+    await user.click(drawer.getByTestId('issue-submit'));
+    await waitFor(() => expect(sent(api)).toHaveLength(2));
+    expect(drawer.getByLabelText('Description')).toBeDisabled();
+    await user.click(drawer.getByTestId('issue-submit'));
+    await waitFor(() => expect(sent(api)).toHaveLength(3));
+    expect(new Set(keys(api)).size).toBe(1);
+    expect(new Set(sent(api).map((c) => JSON.stringify(c.body))).size).toBe(1);
+  });
+
+  it('a refusal opens the form again, the Tax Authority’s silence too: nothing was issued', async () => {
+    const { user } = portal(() => fail(502, 'TAX_AUTHORITY_UNAVAILABLE'));
+    const drawer = await refuse(user);
+    expect(drawer.getByLabelText('Description')).toBeEnabled();
+  });
+
+  it('after a refusal the same form goes under a new key: the server keeps the refusal under the old one', async () => {
+    const { user, api } = portal(answers(() => fail(409, 'CONFLICT', { reason: 'ORIGINAL_CHANGED' }), ISSUED));
+    const drawer = await refuse(user);
+    await user.click(drawer.getByTestId('issue-submit'));
+    await waitFor(() => expect(sent(api)).toHaveLength(2));
+    expect(new Set(keys(api)).size).toBe(2);
+  });
+
+  it('"Try again" pressed twice, its preview failing, still hears the answer', async () => {
+    let give: (r: Response) => void = () => {};
+    const waiting = new Promise<Response>((resolve) => { give = resolve; });
+    let down = false;
+    const { user, api } = portal(answers(() => fail(503, 'UNAVAILABLE'), () => waiting), { 'POST /v1/issued-documents/preview': () => (down ? fail(503, 'UNAVAILABLE') : ok(PREVIEW)) });
+    const drawer = await refuse(user);
+    down = true;
+    await user.click(drawer.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(sent(api)).toHaveLength(2));
+    const again = await drawer.findByRole('button', { name: 'Try again' });
+    await user.click(again);
+    give(await ISSUED());
+    await waitFor(() => expect(screen.queryByTestId('issue-submit')).toBeNull());
+    expect(sent(api)).toHaveLength(2);
   });
 });
 

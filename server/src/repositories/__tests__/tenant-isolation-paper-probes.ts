@@ -295,6 +295,7 @@ write('issuing.clearSignImage', ({ s, org }) => s.issuing.clearSignImage(org, 's
 read('issuing.getOriginalPdf', ({ s, org, w }) => s.issuing.getOriginalPdf(org, w.receiptDoc.id));
 read('issuing.originalCopyIndex', ({ s, org, w }) => s.issuing.originalCopyIndex(org, w.receiptDoc.id));
 write('issuing.saveAllocationGrant', ({ s, org }) => s.issuing.saveAllocationGrant({ ...allocationGrant(org), requestKey: randomUUID() }, at(20)));
+read('issuing.issuedByKey', ({ s, org, w }) => s.issuing.issuedByKey(org, w.invoice.requestKey));
 read('issuing.allocationGrant', ({ s, org }) => s.issuing.allocationGrant(org, 'shared'));
 write('issuing.saveAllocationHold', ({ s, org, user }) => s.issuing.saveAllocationHold({ ...allocationHold(org, user), requestKey: randomUUID() }, at(20)));
 read('issuing.allocationHold', ({ s, org }) => s.issuing.allocationHold(org, 'shared'));

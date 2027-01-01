@@ -83,8 +83,8 @@ export function moneyOf(p: PaymentRecord, chequeNumber: string | null): MoneyIn 
 }
 
 /** The payments already recorded that `asked` may be, likeliest first. */
-export async function lookalikesOf(store: LookalikeStore, organizationId: string, asked: MoneyIn, limit: number): Promise<Recorded[]> {
+export async function lookalikesOf(store: LookalikeStore, organizationId: string, asked: MoneyIn, limit: number, only: { noClient?: boolean } = {}): Promise<Recorded[]> {
   const range = { from: addDays(asked.receivedOn, -LOOKALIKE_DAYS), to: addDays(asked.receivedOn, LOOKALIKE_DAYS), currency: asked.currency };
   const recorded = await recordedBetween(store, organizationId, range);
-  return recorded.filter((r) => isLookalike(asked, r.money)).sort(byLikeness(asked)).slice(0, limit);
+  return recorded.filter((r) => (!only.noClient || r.money.customerId === null) && isLookalike(asked, r.money)).sort(byLikeness(asked)).slice(0, limit);
 }

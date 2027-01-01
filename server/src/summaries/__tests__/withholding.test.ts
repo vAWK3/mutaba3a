@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PaymentRecord } from '../../repositories/ports.js';
-import { withholdingByClient } from '../withholding.js';
+import { withholdingByClient, withholdingTotals } from '../withholding.js';
 
 const pay = (over: Partial<PaymentRecord>): PaymentRecord => ({ id: 'p', customerId: 'c1', currency: 'ILS', amountMinor: 1_000_000n, withheldMinor: 50_000n, receivedOn: '2026-12-10', status: 'POSTED', ...over }) as PaymentRecord;
 
@@ -26,9 +26,17 @@ describe('withholdingByClient (MUT-1322, ADR-705)', () => {
       ],
       { from: '2026-12-01', to: '2026-12-31' },
     );
-    expect(rows).toEqual([
-      { customerId: 'c1', currency: 'ILS', withheldMinor: 70_000n, settledMinor: 1_200_000n, payments: 2 },
-      { customerId: 'c2', currency: 'USD', withheldMinor: 2_500n, settledMinor: 50_000n, payments: 1 },
+    expect(rows.map(({ items, ...row }) => ({ ...row, items: items.map((p) => p.id) }))).toEqual([
+      { customerId: 'c1', currency: 'ILS', withheldMinor: 70_000n, settledMinor: 1_200_000n, payments: 2, items: ['a', 'b'] },
+      { customerId: 'c2', currency: 'USD', withheldMinor: 2_500n, settledMinor: 50_000n, payments: 1, items: ['c'] },
+    ]);
+  });
+
+  it('MUT-2763: totals add the clients of one currency, never two currencies', () => {
+    const rows = withholdingByClient([pay({}), pay({ customerId: 'c2', withheldMinor: 1_000n }), pay({ customerId: 'c2', currency: 'USD', withheldMinor: 2_500n })], { from: '2026-12-01', to: '2026-12-31' });
+    expect(withholdingTotals(rows)).toEqual([
+      { currency: 'ILS', withheldMinor: 51_000n, settledMinor: 2_000_000n },
+      { currency: 'USD', withheldMinor: 2_500n, settledMinor: 1_000_000n },
     ]);
   });
 
