@@ -1,0 +1,13 @@
+{
+  "source": "barmajiyat-platform",
+  "package": "@barmajiyat/brand",
+  "commit": "54ac7b6d995e49c1c4b8af726f12bbe16b45e3f3",
+  "sha256": "72e624e7412006b972acb30f170f67d0e3d070c1a1dce8eb42062f15eacb73a1",
+  "note": "Change it in barmajiyat-platform, then run pnpm vendor-engines again. Check with: node brand/check.mjs",
+  "files": {
+    "art.gen.ts": "6e218275ae37bd2e966dc0c9cfd1491f53eb20c98ea90703223f649aec21348a",
+    "brands.ts": "9441b12c2e50b3e24771ecf387caf1377a6b5f0cc5e7317f71e4782ad09c6147",
+    "check.mjs": "e3a0e217aba7663e31d09fd9a73d819196678f014ac2f534aa29ced3594b5503",
+    "index.ts": "5a6be5b8189f0f495cbcc4cd8b84241af86c9352feeb560f0fbc600fb5047a72"
+  }
+}

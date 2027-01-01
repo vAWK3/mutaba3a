@@ -34,9 +34,13 @@ export const lineSchema = z.strictObject({
   /** Units the plan already includes: only the count above it is charged. */
   includedUnits: z.int().min(0).optional(),
   /** Entitlement keys it turns on, in ADR-519's names. */
-  grants: z.array(z.strictObject({ key: z.string(), limits: z.record(z.string(), z.int().min(0)).optional() })),
+  grants: z.array(z.strictObject({ key: z.string(), limits: z.record(z.string(), z.int().min(0)).optional(), /** BAR-347: its limits add to what other lines and plans give the same key, instead of the highest winning. */ add: z.literal(true).optional() })),
   /** Lines that come with it at no charge. */
   includes: z.array(lineId).optional(),
+  /** BAR-347: not offered for a person to add or price (`LINE_UNKNOWN`). Kept for whoever has it and for the operator's move; its prices stay as they are. */
+  offSale: z.literal(true).optional(),
+  /** BAR-349: per-unit lines that start, change and end with this plan, in one step. They can't be bought or ended alone. */
+  comesWith: z.array(lineId).min(1).optional(),
   /** The organization must have one of these. */
   requires: z.array(lineId).min(1).optional(),
   trialDays: z.int().positive().optional(),
@@ -78,7 +82,12 @@ export const catalogSchema = z
         if (l.many && !l.pack) issue(`${l.line}: only a pack can be bought more than once`);
         if (l.line === setupFeeLine(a.app)) issue(`${l.line} is the operator's setup fee, not a line`);
         if (overlaps(l)) issue(`${l.line}: two prices in one currency and interval overlap`);
-        for (const other of [...(l.includes ?? []), ...(l.requires ?? [])]) if (!ids.has(other)) issue(`${l.line} names ${other}, which is not in the catalog`);
+        for (const w of l.comesWith ?? []) {
+          const target = lines.find((x) => x.line === w);
+          if (!l.plan) issue(`${l.line}: only a plan has lines that come with it`);
+          else if (target && (target.kind !== 'per_unit' || target.requires?.length !== 1 || target.requires[0] !== l.line)) issue(`${l.line}: ${w} must be a per-unit line that requires only ${l.line}`);
+        }
+        for (const other of [...(l.includes ?? []), ...(l.requires ?? []), ...(l.comesWith ?? [])]) if (!ids.has(other)) issue(`${l.line} names ${other}, which is not in the catalog`);
       }
   });
 

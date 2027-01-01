@@ -3,6 +3,23 @@
 - Changed (server): customer names are one read instead of one per customer; the due inputs are read in two steps instead of three; Home reads the repeat dates alongside the list. Same answers. Files: server/src/home/sources/issuing.ts, server/src/repositories/prisma.ts; test server/src/__tests__/routes-to-issue-pin.test.ts.
 - No migration, no contract change. The pool (`db_pool_size` 5) and the database tier are unchanged.
 
+## 2027-01-01 - A role for somebody already on the Barmajiyat team (MUT-1893, ADR-837)
+- Why: a person added to the business on Barmajiyat was not on the Team page, so the owner had to invite them again.
+- Changed (server): for the owner of a business whose team Barmajiyat keeps, `GET /v1/members?include=team` also lists who is on the team with no MTB3A role (`onTeam`); who was removed there keeps their row until the owner removes it. `POST /v1/members {userId, role}` gives the role, after asking the Team service whether the person is on the team now. Plan seats as for an invitation; the person's own open invitation ends. Only with TEAM_ACCESS on. API 1.698.0-mut1893. No migration.
+- Changed (website): that person is in the list as No access in MTB3A. The owner picks a role there; it saves at once, with Undo.
+- Files: server/src/identity/{team-roster,team-client}.ts, routes/{members,firm-members}.ts, repositories/{ports,prisma,memory}.ts; src/hosted/pages/members/{MembersPage,MemberRow}.tsx, data/memberQueries.ts; test server/src/__tests__/routes-team-role.test.ts.
+
+## 2027-01-01 - Business page in the shared page's groups, with a link to it (MUT-2507)
+- Why: MTB3A and the shared Barmajiyat business page ordered the same settings differently.
+- Changed (website): Business has the groups Business, People, Money and Data. Price list, accounts, categories and the bill sit with Invoicing under Money; Copies from another program sits under Data. Every row and address is the one it was. Somebody with a Barmajiyat account gets Barmajiyat business page at the top.
+- Analytics 2.314.0: `barmajiyat_page_opened {section}`. No server change.
+- Files: src/hosted/pages/business/{businessCards.ts,BusinessPage.tsx,business.css}, pages/profile/billPage.ts.
+
+## 2027-01-01 - An expense waiting for approval says so in the Expenses list, not Paid (MUT-2822)
+- Why: an expense nobody had approved yet read Paid. Basel approved the older list's text and badge.
+- Changed (website): the row reads Waiting for approval, with or without a document. Totals unchanged.
+- Files: src/hosted/pages/expenses/expenseDocumentRows.ts, pages/views/ExpenseDocumentRow.tsx; tests.
+
 ## 2027-01-01 - Confirm it's you with Barmajiyat, in place of the MTB3A password (MUT-2586, ADR-836)
 - Why: an account that started from Barmajiyat has no password its person knows, so they could not close it.
 - Changed (server): `POST /v1/sessions/current/confirm` takes the token of the Barmajiyat page's `mode=confirm` and marks this session for 10 minutes. Only the connected Barmajiyat account, signed in there at most 10 minutes ago. Closing the account, adding a passkey and the two-step routes then need no current password; a password still works, the second step is still asked for, and an operator is refused. Migration 20270101160000 adds `sessions.confirmedAt` (nullable). Contract 1.697.0-mut2586.

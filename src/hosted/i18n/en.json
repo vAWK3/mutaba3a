@@ -10969,8 +10969,9 @@
       "new": "New",
       "business": {
         "people": "People",
-        "business": "The business",
-        "issuing": "Issuing",
+        "business": "Business",
+        "money": "Money",
+        "sharedPage": "Barmajiyat business page",
         "data": "Data"
       },
       "allBusinesses": "All my businesses",

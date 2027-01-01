@@ -36,6 +36,7 @@ import { customerRoutes } from './customers.js';
 import { paymentRoutes } from './payments.js';
 import { profileRoutes } from './profiles.js';
 import type { RegisterBusinessTeam } from '../identity/team-register.js';
+import type { TeamRoster } from '../identity/team-roster.js';
 import { memberRoutes } from './members.js';
 import { monthCloseRoutes } from './month-close.js';
 import { reviewRoutes, type ReviewRouteOptions } from './review.js';
@@ -62,6 +63,8 @@ import { supplierRoutes } from './suppliers.js';
  */
 export interface PortalRouteDependencies {
   store: LedgerStore;
+  /** MUT-1893: who is on a business's Barmajiyat team (GET /v1/members?include=team); null or absent = memberships alone. */
+  teamRoster?: TeamRoster | null;
   /** MUT-640: the issued-document PDF renderer; the hosted server's only (the signed-out portal has none). */
   issuedPdf?: IssuedPdf | null;
   /** MUT-571/572: the Tax Authority, hosted only and only where configured; the portal origin its callback returns to. */
@@ -168,7 +171,7 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   (deps) => ownWithdrawalRoutes(deps.store),
   (deps) => profileRoutes(deps.store, { registerTeam: deps.registerBusinessTeam ?? null }),
   // MUT-596: who is on the profile, read-only (a Malafat firm's seats).
-  (deps) => memberRoutes(deps.store),
+  (deps) => memberRoutes(deps.store, deps.teamRoster ?? null),
   // MUT-312: a firm's month close.
   (deps) => monthCloseRoutes(deps.store, deps.ledgerClose ?? null),
   // MUT-1489 (epic MUT-1402): To review, one read model over every intake source; empty and zero signed out.

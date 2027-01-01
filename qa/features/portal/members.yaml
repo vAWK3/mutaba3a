@@ -50,6 +50,17 @@ features:
     expect:
       - The change is saved at once and Undo puts the old role back
       - The row asks "Remove" in place and is gone after the confirm
+  - id: team-role
+    title: Somebody on the Barmajiyat team takes a role in the list, with Undo
+    tier: secondary
+    tickets: [MUT-1893]
+    steps:
+      - As a business owner with a Barmajiyat team, open Team
+      - Choose Bookkeeper for a person who reads No access in MTB3A
+      - Press Undo
+    expect:
+      - The role saves at once, and Undo puts No access in MTB3A back
+      - A person who hasn't signed in yet is listed and has no role list
   - id: seat-limit
     title: With 5 staff the owner can still invite, and no number of people shows
     tier: secondary

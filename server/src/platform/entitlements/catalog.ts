@@ -64,6 +64,8 @@ export const CATALOG: Readonly<Record<string, CatalogItem>> = {
   'hr.work_hours': { app: 'MTHOOL', kind: 'feature', limits: ['employees'], sellers: ['MTB3A', 'MALAFAT', 'MTHOOL'] },
   'pos.issuing': { app: 'SONDOK', kind: 'feature', limits: ['devices'], sellers: ['MTB3A', 'SONDOK'] },
   'legal.case_management': { app: 'MALAFAT', kind: 'feature', limits: [], sellers: ['MALAFAT'] },
+  /** BAR-347: Malafat's add-ons on the Barmajiyat bill. Only the billing engine turns them on, and only its answer says so. */
+  ...Object.fromEntries(['guest_collaboration', 'custom_domain', 'annex_generator', 'client_portal', 'hr_compliance', 'litigation_tracking', 'custom_integration'].map((k) => [`legal.${k}`, { app: 'MALAFAT', kind: 'feature', limits: [], sellers: [] } satisfies CatalogItem])),
   /** MUT-1843: Makhzan's document requests and signatures. Only MTB3A sells them: Makhzan cannot switch itself on. */
   'docs.requests': { app: 'DOCS', kind: 'feature', limits: [], sellers: ['MTB3A'] },
   'docs.signatures': { app: 'DOCS', kind: 'feature', limits: [], sellers: ['MTB3A'] },
@@ -80,6 +82,8 @@ export const CATALOG_KEYS: readonly string[] = Object.keys(CATALOG);
  */
 export function visibleTo(app: IntegrationProvider | null, key: string): boolean {
   const item = catalogItem(key);
+  // BAR-347: what only the billing engine answers is no item here, for anyone.
+  if (item !== null && item.app !== 'MTB3A' && item.sellers.length === 0) return false;
   return item === null || item.app === 'MTB3A' || item.app === app || !readsEntitlementsOnly(item.app);
 }
 

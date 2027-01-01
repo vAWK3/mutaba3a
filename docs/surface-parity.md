@@ -41,9 +41,9 @@ How to read this file:
 | Budget | 0 | 7 | 0 | 0 | 0 | 0 | 0 | 7 |
 | You and goals | 0 | 0 | 0 | 11 | 0 | 0 | 0 | 11 |
 | Reports and VAT | 10 | 4 | 0 | 0 | 0 | 0 | 0 | 14 |
-| Profile settings | 17 | 4 | 0 | 1 | 1 | 0 | 0 | 23 |
+| Profile settings | 18 | 4 | 0 | 1 | 1 | 0 | 0 | 24 |
 | Sharing and owners | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 11 |
-| Firm | 1 | 4 | 0 | 0 | 1 | 0 | 0 | 6 |
+| Firm | 2 | 4 | 0 | 0 | 1 | 0 | 0 | 7 |
 | Employees | 8 | 3 | 0 | 0 | 1 | 0 | 0 | 12 |
 | Account and security | 23 | 3 | 1 | 0 | 1 | 5 | 1 | 34 |
 | Auth and onboarding | 11 | 2 | 0 | 0 | 0 | 1 | 1 | 15 |
@@ -51,7 +51,7 @@ How to read this file:
 | Support and messages | 12 | 1 | 0 | 0 | 0 | 0 | 0 | 13 |
 | Accountant desk | 14 | 16 | 1 | 0 | 3 | 1 | 0 | 35 |
 | Operator | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
-| **All** | **275** | **59** | **3** | **13** | **14** | **13** | **2** | **379** |
+| **All** | **277** | **59** | **3** | **13** | **14** | **13** | **2** | **381** |
 
 ## Home
 
@@ -364,6 +364,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 
 | Area | Action | Portal (route/drawer) | Phone (screen) | Status | Notes | Ticket |
 |---|---|---|---|---|---|---|
+| Profile settings | Open the business on the shared Barmajiyat page (MUT-2507) | Business, top row | Business, top row | both |  | |
 | Profile settings | Create a profile (type) and preview a type change | ProfileCreateDrawer, ProfileEditForm | Profile new, Profile details | both |  | |
 | Profile settings | Confirm or change a business's billing address | ?billingAddress= BillingAddressDrawer; Home notice; Billing | none | gap: phone | Dark behind `core_invoicing` (MUT-2420) | MUT-907 |
 | Profile settings | Switch the current profile | ProfileChip (with `portal_nav` on, the name in the top bar only switches; MUT-2540) | Profile chip; with `phone_nav` on, the name in the top bar (MUT-2513) | both |  | |
@@ -418,7 +419,8 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 |---|---|---|---|---|---|---|
 | Firm | Invite a firm member | P/firm InviteDrawer | none | gap: phone | Related: MUT-1131 (Done, accept only), MUT-1774 (Backlog, office team section), MUT-1100 (Done, co-owner invite, a different feature) | MUT-2352 |
 | Firm | Resend or revoke a firm invite | MemberRow | none | gap: phone | Related: MUT-1131 Done (accept), MUT-1100 Done (co-owner invite/cancel), MUT-1130 (portal firm invites) | MUT-2352 |
-| Firm | Change a member's role | MemberRow | none | gap: phone | Related: MUT-1893 Backlog (role source); no phone ticket | MUT-2352 |
+| Firm | Give a role to somebody on the Barmajiyat team with none here | MemberRow (Team) | People > Team, a tap on the row | both |  | MUT-1893 |
+| Firm | Change a member's role | MemberRow | none | gap: phone | No phone ticket of its own | MUT-2352 |
 | Firm | Remove a member | MemberRow | none | partial | the phone removes a co-owner and cancels an accountant invite, not a firm member. Re-audited 2026-12-22: Phone profile_owners_section.dart and accountant_access_screen.dart (cancel invite, stop access); the event co_owner_invite_cancelled lists ios and android; CHANGELOG MUT-1100 "remove a co-owner". No firm-member removal (MemberRow equivalent). Related: MUT-1100 Done, MUT-1131 Done (accept an invitation only) | MUT-2352 |
 | Firm | Accept, decline or redeem a firm invitation | /firm-invite | Join firm sheet | both |  | |
 | Firm | Set a firm approval rule | MembersPage | none | gap: phone |  | MUT-2352 |

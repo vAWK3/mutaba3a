@@ -1214,8 +1214,10 @@ export const api = {
   listBusinessApps: (signal?: AbortSignal) => request<Schemas['BusinessAppList']>('GET', '/v1/me/business-apps', { signal }),
   /** MUT-596: ends every connection of that app in that firm; its next call fails. */
   revokeConnectedApp: (grantId: string) => request<void>('DELETE', `/v1/me/connected-apps/${encodeURIComponent(grantId)}`),
-  /** MUT-596: who is on the profile, read-only (a Malafat firm's seats, managed in Malafat). */
-  profileMembers: (profileId: string, signal?: AbortSignal) => request<ProfileMembers>('GET', '/v1/members', { profileId, signal }),
+  /** MUT-596: who is on the profile (a Malafat firm's seats, managed in Malafat). MUT-1893: an owner also gets who is on the business's Barmajiyat team with no role here. */
+  profileMembers: (profileId: string, signal?: AbortSignal) => request<ProfileMembers>('GET', '/v1/members?include=team', { profileId, signal }),
+  /** MUT-1893: a first role for somebody on the business's Barmajiyat team. */
+  addTeamMember: (profileId: string, body: Schemas['AddTeamMemberRequest']) => request<Schemas['MemberRole']>('POST', '/v1/members', { profileId, body }),
   businessSummary: (profileId: string, signal?: AbortSignal) => request<BusinessSummary>('GET', '/v1/business-summary', { profileId, signal }),
   // MUT-1130 (MUT-306): a firm owner invites, re-sends, withdraws, re-roles and removes; an invitee checks, redeems, accepts or declines.
   inviteFirmMember: (profileId: string, body: FirmInviteRequest) => request<FirmInviteSent>('POST', '/v1/members/invitations', { profileId, body }),

@@ -12,10 +12,12 @@
 .hp-room-band h2 { margin: 0; font-size: var(--text-body); font-weight: var(--weight-bold); }
 .hp-room[data-group='people'] .hp-room-band { background: var(--accent-subtle); color: var(--on-accent-subtle); }
 .hp-room[data-group='business'] .hp-room-band { background: var(--success-subtle); color: var(--success); }
-.hp-room[data-group='issuing'] .hp-room-band { background: var(--warning-subtle); color: var(--warning); }
+.hp-room[data-group='money'] .hp-room-band { background: var(--warning-subtle); color: var(--warning); }
 /* Data has no picture: its heading only */
 .hp-room[data-group='data'] .hp-room-band { min-height: 0; padding-block-end: 0; color: var(--muted); }
 @media (max-width: 759px) { .hp-room-band { min-height: 100px; } }
+
+.hp-business-shared { margin-block-end: var(--space-4); }
 
 .hp-room ul { list-style: none; margin: 0; padding: 0; }
 .hp-room li + li { border-block-start: 1px solid var(--border); }

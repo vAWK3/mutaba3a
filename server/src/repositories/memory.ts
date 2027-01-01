@@ -5542,6 +5542,28 @@ export class MemoryLedgerStore implements LedgerStore {
       this.events.push({ id: randomUUID(), createdAt: input.at, ...roleChangedAudit(input.audit, existing.role, input.role) });
       return { kind: 'updated', membership: { ...membership }, from: existing.role };
     },
+    addFromTeam: async (input) => {
+      const { organizationId, userId, role, at } = input;
+      const organization = this.teamOrg(organizationId);
+      const person = this.people.get(userId);
+      if (!organization || !person) return { kind: 'not_found' };
+      const team = teamRefusal(organization);
+      if (team) return team;
+      const key = membershipKey(userId, organizationId);
+      if (this.members.has(key)) return { kind: 'already_member' };
+      const open = [...this.firmInvitationMap.values()].find((i) => i.organizationId === organizationId && i.email === person.email && i.status === 'PENDING');
+      const seat = seatRefusal(role, this.staffSeatsOf(organizationId, at, open?.id ?? null), input.maxStaff);
+      if (seat) return seat;
+      if (open) {
+        Object.assign(open, { status: 'REVOKED', decidedAt: at });
+        this.pushEvents([invitationAudit(open, 'invitation.revoked', input.audit.actorId!, input.audit.requestId ?? null)], at);
+      }
+      this.startAccess(userId, organizationId, at);
+      const membership: MembershipRecord = { userId, organizationId, role, createdAt: at };
+      this.members.set(key, membership);
+      this.events.push({ id: randomUUID(), createdAt: at, ...input.audit, metadata: { ...(input.audit.metadata ?? {}), role } });
+      return { kind: 'added', membership: { ...membership } };
+    },
     // MUT-306: single-threaded, like setRole, so the owner count can't change before the delete.
     removeMember: async (input) => {
       const organization = this.teamOrg(input.organizationId);
@@ -11903,6 +11925,13 @@ export class MemoryLedgerStore implements LedgerStore {
       grant.documentsPerMonth = documentsPerMonth;
       for (const event of audit) this.events.push({ id: randomUUID(), createdAt: at, ...event });
       return { ...grant };
+    },
+    setGrantEnd: async (id, { from, to }, at, audit) => {
+      const grant = this.grants.get(id);
+      if (!grant || grant.revokedAt || grant.expiresAt?.getTime() !== from?.getTime()) return false;
+      grant.expiresAt = to;
+      for (const event of audit) this.events.push({ id: randomUUID(), createdAt: at, ...event });
+      return true;
     },
     listGrants: async ({ userId, organizationId, activeAt }) =>
       [...this.grants.values()]

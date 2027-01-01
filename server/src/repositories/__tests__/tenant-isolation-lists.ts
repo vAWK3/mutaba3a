@@ -89,7 +89,7 @@ export const OPERATOR_ONLY: readonly Listed[] = [
   },
   {
     reason: 'Billing by the operator, the Stripe webhook and the billing mails: keyed by the paying person.',
-    methods: ['billing.recordPilotEndNotice', 'billing.pilotEndCandidates', 'billing.pilotEndNoticesOf', 'billing.markPaidTrialUsed', 'billing.setTrialStart', 'billing.trialMailCandidates', 'billing.accountantTrialCandidates', 'billing.offerRenewalCandidates', 'billing.cardTrialCandidates', 'billing.pastDueCandidates', 'billing.comebackCandidates', 'billing.monthlySummaryCandidates', 'billing.createGrant', 'billing.revokeGrant', 'billing.getGrant', 'billing.setGrantAllowance', 'billing.listGrants', 'billing.linkAccount', 'billing.getSubscription', 'billing.getAccount', 'billing.listAccounts', 'billing.saveAccount', 'billing.saveSubscription', 'billing.beginStripeEvent', 'billing.finishStripeEvent', 'billing.pruneStripeEvents'],
+    methods: ['billing.recordPilotEndNotice', 'billing.pilotEndCandidates', 'billing.pilotEndNoticesOf', 'billing.markPaidTrialUsed', 'billing.setTrialStart', 'billing.trialMailCandidates', 'billing.accountantTrialCandidates', 'billing.offerRenewalCandidates', 'billing.cardTrialCandidates', 'billing.pastDueCandidates', 'billing.comebackCandidates', 'billing.monthlySummaryCandidates', 'billing.createGrant', 'billing.revokeGrant', 'billing.getGrant', 'billing.setGrantAllowance', 'billing.setGrantEnd', 'billing.listGrants', 'billing.linkAccount', 'billing.getSubscription', 'billing.getAccount', 'billing.listAccounts', 'billing.saveAccount', 'billing.saveSubscription', 'billing.beginStripeEvent', 'billing.finishStripeEvent', 'billing.pruneStripeEvents'],
   },
   {
     reason: 'The mailer’s log and suppressions: keyed by address.',
@@ -492,7 +492,7 @@ export const NOT_EXERCISED: readonly Listed[] = [
   },
   {
     reason: 'Team changes: need a firm with members in several roles; store-contract-firm-roles covers them.',
-    methods: ['memberships.removeOwner', 'memberships.setRole', 'memberships.removeMember', 'firmInvitations.create', 'firmInvitations.resend', 'firmInvitations.revoke', 'firmInvitations.listPending', 'ownerInvites.invite', 'ownerInvites.requestHandover', 'externalIdentities.syncMembers', 'externalIdentities.listByOrganization', 'apiKeys.listByOrganization'],
+    methods: ['memberships.removeOwner', 'memberships.setRole', 'memberships.addFromTeam', 'memberships.removeMember', 'firmInvitations.create', 'firmInvitations.resend', 'firmInvitations.revoke', 'firmInvitations.listPending', 'ownerInvites.invite', 'ownerInvites.requestHandover', 'externalIdentities.syncMembers', 'externalIdentities.listByOrganization', 'apiKeys.listByOrganization'],
   },
   {
     reason: 'VAT period records are opened by the daily sweep; settings and rhythm are exercised.',

@@ -4,6 +4,7 @@ import { sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { isLiveInvitation, teamRefusal } from '../firm.js';
 import { isMalafatFirm } from '../personal-profile.js';
 import type { LedgerStore, MalafatRole, MembershipRole } from '../repositories/ports.js';
+import type { TeamRoster } from '../identity/team-roster.js';
 import { errorResponses } from './shared.js';
 import { PERSON } from './security.js';
 
@@ -32,6 +33,8 @@ const MemberSchema = z
     expired: z.boolean().optional(),
     /** MUT-2574: on an accountant’s office, for its OWNER: whether this BOOKKEEPER opens clients’ payroll. Absent on anyone else’s row and for anyone else. Additive since 1.617.0-mut2574. */
     clientPayroll: z.boolean().optional(),
+    /** MUT-1893: on the business's team with no MTB3A role (`include=team`): give one with POST /v1/members. `pending`: they haven't signed in to MTB3A yet, so they can't take one. Additive since 1.698.0-mut1893. */
+    onTeam: z.literal(true).optional(),
   })
   .openapi('ProfileMember');
 
@@ -39,7 +42,10 @@ const MembersSchema = z.object({ managedInMalafat: z.boolean(), items: z.array(M
 
 type Member = z.infer<typeof MemberSchema>;
 
-export function memberRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
+/** MUT-1893: asked for by name, so an app that doesn't know people without a role is never sent one. */
+const MembersQuerySchema = z.object({ include: z.enum(['team']).optional().openapi({ param: { name: 'include', in: 'query' } }) });
+
+export function memberRoutes(store: LedgerStore, roster: TeamRoster | null = null): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
   app.openapi(
@@ -48,8 +54,9 @@ export function memberRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/members',
       tags: ['Profiles'],
       summary: 'Who is on this profile (MUT-596); a firm owner also sees pending invitations (MUT-306)',
-      description: 'On a firm, not for a SUBMITTER: 403 ROLE_NOT_PERMITTED { domain: members } (MUT-305). MUT-306: members carry `userId`; for the firm’s OWNER, pending invitations follow the members (`kind: invitation`, expired ones included).',
+      description: 'On a firm, not for a SUBMITTER: 403 ROLE_NOT_PERMITTED { domain: members } (MUT-305). MUT-306: members carry `userId`; for the firm’s OWNER, pending invitations follow the members (`kind: invitation`, expired ones included). MUT-1893: with `include=team`, for the OWNER of a business whose team Barmajiyat keeps, the people on that team with no MTB3A role are listed too (`onTeam`), and somebody removed from it and added again is there without their old role.',
       security: PERSON,
+      request: { query: MembersQuerySchema },
       responses: { 200: { description: 'Members', content: { 'application/json': { schema: MembersSchema } } }, ...errorResponses },
     }),
     async (c) => {
@@ -62,13 +69,35 @@ export function memberRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const payrollStaff = switches ? new Set(await store.clientRecords.payrollAllowedIn(organization.id)) : null;
       const payrollOf = (userId: string | null, role: MembershipRole | null) => (payrollStaff && userId && role === 'BOOKKEEPER' ? { clientPayroll: payrollStaff.has(userId) } : {});
       if (!isMalafatFirm(organization)) {
-        const memberships = await store.memberships.listByOrganization(organization.id);
+        const managesTeam = firmRole === 'OWNER' && teamRefusal(organization) === null;
+        const people = managesTeam && c.req.valid('query').include === 'team' ? ((await roster?.people(organization.id, user.id)) ?? null) : null;
+        const held = await store.memberships.listByOrganization(organization.id);
+        // `find` asks the team (team-access.ts): the role of somebody removed and added again opens nothing, so they read as
+        // without one. Who left and stayed out keeps their row: it holds a seat until the owner removes it.
+        const teamNow = new Set((people ?? []).map((p) => p.userId));
+        const stands = await Promise.all(held.map(async (m) => !teamNow.has(m.userId) || (await store.memberships.find(m.userId, organization.id)) !== null));
+        const memberships = held.filter((_, i) => stands[i]);
+        const withRole = new Set(memberships.map((m) => m.userId));
+        const noRole: Member[] = await Promise.all(
+          (people ?? []).filter((p) => (p.userId ? !withRole.has(p.userId) : p.name)).map(async (p) => ({
+            name: p.userId ? await nameOf(p.userId) : (p.name ?? ''),
+            role: null,
+            malafatRole: null,
+            pending: p.userId === null,
+            you: false,
+            kind: 'member' as const,
+            userId: p.userId,
+            invitationId: null,
+            expiresAt: null,
+            onTeam: true as const,
+          })),
+        );
         const items: Member[] = await Promise.all(
           memberships.map(async (m) => ({ name: await nameOf(m.userId), role: m.role, malafatRole: null, pending: false, you: m.userId === user.id, kind: 'member' as const, userId: m.userId, invitationId: null, expiresAt: null, ...payrollOf(m.userId, m.role) })),
         );
         // MUT-306: the firm's OWNER also sees its pending invitations, expired ones included (Resend or Revoke).
         const now = c.get('now')();
-        const invitations = firmRole === 'OWNER' && teamRefusal(organization) === null ? await store.firmInvitations.listPending(organization.id) : [];
+        const invitations = managesTeam ? await store.firmInvitations.listPending(organization.id) : [];
         const invited: Member[] = invitations.map((i) => ({
           name: i.email,
           role: i.role,
@@ -81,7 +110,7 @@ export function memberRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
           expiresAt: i.expiresAt.toISOString(),
           expired: !isLiveInvitation(i, now),
         }));
-        return c.json({ managedInMalafat: false, items: [...inListOrder(items), ...inListOrder(invited)] }, 200);
+        return c.json({ managedInMalafat: false, items: [...inListOrder(items), ...inListOrder(noRole), ...inListOrder(invited)] }, 200);
       }
       const [seats, memberships] = await Promise.all([store.externalIdentities.listByOrganization(organization.id), store.memberships.listByOrganization(organization.id)]);
       const roleOf = new Map<string, MembershipRole>(memberships.map((m) => [m.userId, m.role]));

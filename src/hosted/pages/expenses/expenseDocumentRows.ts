@@ -22,9 +22,9 @@ export function documentKindOf(documents: ReadonlyArray<{ kind: DocumentKind | n
 
 /**
  * MUT-2387: what a row with no document at all says, shown only while "Show without document" is on. MUT-2822: a rejected
- * expense says Rejected in place of Paid, always.
+ * expense says Rejected in place of Paid, always, and one waiting for approval says so.
  */
-export type ExpenseMark = 'NEEDS_RECEIPT' | 'WITHOUT_RECEIPT' | 'REJECTED';
+export type ExpenseMark = 'NEEDS_RECEIPT' | 'WITHOUT_RECEIPT' | 'REJECTED' | 'WAITING_APPROVAL';
 
 export interface DocumentRow {
   key: string;
@@ -87,6 +87,7 @@ const hasNoDocument = (expense: ExpenseListItem) => expense.backing !== undefine
 
 function expenseMark(expense: ExpenseListItem, marks: boolean): ExpenseMark | null {
   if (expense.approval === 'REJECTED') return 'REJECTED';
+  if (expense.approval === 'PENDING') return 'WAITING_APPROVAL';
   return marks && hasNoDocument(expense) ? (expense.backing?.awaiting ?? null) : null;
 }
 

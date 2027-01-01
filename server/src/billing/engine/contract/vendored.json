@@ -1,17 +1,17 @@
 {
   "source": "barmajiyat-platform services/billing",
-  "ref": "3346b7d",
-  "commit": "3346b7d6d",
-  "version": "0.15.0",
+  "ref": "98e14f45b2aed8c64b0f921a498a043b80d62c20",
+  "commit": "98e14f45b",
+  "version": "0.20.0",
   "files": {
-    "engine.openapi.yaml": "2c81be9e698e0537c9a7397abb7393fd165c884f169926cd11e65fd439a57993",
-    "catalog.json": "3afc13b52833920ed51607e80f99155bb5f5b1fadce9c25534d6e335900f304c",
+    "engine.openapi.yaml": "647dd2e1b91d631c4eb130813f41960890235b904fc1232d6b498f5121218765",
+    "catalog.json": "c44a8a6196619492512547e3a01ef8b4606edf0fa49cf3c8724c94c5eb755487",
     "jurisdictions.json": "00938cf0b1d1b543e00e4280ad91a5a01cb2ffef3b3a66f9e4853af22fdbf09d",
-    "catalog.schema.ts": "e24a8c17f702ec1078917864ed5d86f1f40bdd9b6659a5edd00af4ab907673da",
+    "catalog.schema.ts": "7f5657dddd41f7dfa98c4dce26d76f6e70548b037062554e4f96ad8760b62a98",
     "jurisdictions.ts": "25037bac86609b530b47538667de7ea488e6cd90f97b7da555893d58d36c2ed9",
     "calendar.ts": "dc4147e57e6a1e3ffaeb0c1d7c6072309fc45a0e2e9fa047c5dd4645ba5b76ce",
-    "engine/types.ts": "db6fba4ff0aa20680066c79fc33beea41b7d23d080af04a3fbfecea70165f508",
-    "engine/bodies.ts": "512422f283d14110b9a88a526ecc8802b4aeba462235952275bf5f1afdbc86c7",
-    "__tests__/conformance.ts": "457bde54d3d833edfb93b2a93d13b11585ef96aacf54243e1896aedf1b3687ac"
+    "engine/types.ts": "b5fe093a57157e7fc5d14b10cfdcbfd78ae343b1bdce46f8f63ef386f2c606d1",
+    "engine/bodies.ts": "dcd92a23dd73f53550329d684ebb354f0b428c4cc39e6ec64aa968c8bd8d002c",
+    "__tests__/conformance.ts": "7e8b42966bc97c9ed7ecca29bb24db51272c032c1f53830a01a4fd90a349c5b2"
   }
 }

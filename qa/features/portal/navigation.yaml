@@ -91,7 +91,8 @@ features:
       - Press Back
       - Open Income filtered to USD, open Settings from the avatar and press Back
     expect:
-      - Business groups its cards as People, The business, Issuing and Data, each card saying its state
+      - Business groups its cards as Business, People, Money and Data, each card saying its state (MUT-2507)
+      - Somebody with a Barmajiyat account also sees Barmajiyat business page at the top
       - Back from Business details is Business
       - Settings shows Sign out and nothing of the business, and Back is Income still on USD
   - id: create

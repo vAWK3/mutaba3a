@@ -91,13 +91,25 @@ describe('the bill (MUT-2706)', () => {
   });
 });
 
+describe('the shared page (MUT-2507)', () => {
+  it('opens from the top for a person with a Barmajiyat account', async () => {
+    const body = person([profile({ ...base, owned: true })]);
+    portal(`/p/${ORG_A}/business`, { ...body, user: { ...body.user, identity: { passkeys: 1, passkeyDoor: true } } });
+    expect(within(await page()).getByRole('link', { name: 'Barmajiyat business page' })).toHaveAttribute('href', `https://business.brmajiyat.com/?business=${ORG_A}&section=business&from=mtb3a`);
+  });
+  it('is not there without one', async () => {
+    portal(`/p/${ORG_A}/business`);
+    expect(within(await page()).queryByRole('link', { name: 'Barmajiyat business page' })).toBeNull();
+  });
+});
+
 describe('what each role sees', () => {
   it('an owner: four groups in order, each card with its state', async () => {
     portal(`/p/${ORG_A}/business`);
     const el = await page();
     await within(el).findByText('4 people · 1 invited');
-    expect(within(el).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['People', 'The business', 'Data'].filter((n) => n !== 'Data' || cardsOf(el).includes('import')));
-    expect(cardsOf(el)).toEqual(['team', 'accountant', 'employees', 'details', 'accounts', 'categories']);
+    expect(within(el).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Business', 'People', 'Money', 'Data'].filter((n) => n !== 'Data' || cardsOf(el).includes('import')));
+    expect(cardsOf(el)).toEqual(['details', 'team', 'accountant', 'employees', 'accounts', 'categories']);
     expect(card(el, 'accountant')).toHaveTextContent('No accountant yet');
     expect(card(el, 'employees')).toHaveTextContent('6 on payroll');
     expect(card(el, 'details')).toHaveTextContent('510000042 · ILS');
@@ -109,7 +121,7 @@ describe('what each role sees', () => {
   it('a co-owner sees what the owner sees', async () => {
     const coOwned = profile({ ...base, owned: true, owners: [{ userId: 'u0', displayName: 'Hala', creator: true }, { userId: 'u1', displayName: 'Nur', creator: false }] } as Partial<HostedProfile>);
     portal(`/p/${ORG_A}/business`, person([coOwned]));
-    expect(cardsOf(await page())).toEqual(['team', 'accountant', 'employees', 'details', 'accounts', 'categories']);
+    expect(cardsOf(await page())).toEqual(['details', 'team', 'accountant', 'employees', 'accounts', 'categories']);
   });
 
   it('a bookkeeper: the team, and no owner’s card', async () => {
