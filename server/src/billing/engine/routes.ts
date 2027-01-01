@@ -40,8 +40,8 @@ const why = { reason: z.string().min(1).max(200), by: z.string().min(1).max(80) 
 const giftBody = z.strictObject({ app: z.string().min(1), plan: z.string().min(1), until: day.optional(), addOns, ...why });
 const giftChange = z.strictObject({ until: day.optional(), addOns, ...why }).refine((b) => b.until !== undefined || b.addOns !== undefined);
 const discountBody = z.strictObject({ percent: z.int().min(1).max(100), until: day });
-/** The operator's key opens these and the door's doesn't; `SHARED`, either. */
-const OPERATORS = /^\/engine\/v1\/orgs(\/[^/]+\/(cover\/move(\/undo)?|gift(\/[^/]+)?|trials|setup-fees(\/[^/]+)?|discount))?$/, SHARED = /^\/engine\/v1\/people\/[^/]+\/move-plan$/;
+/** The operator's key opens these and the door's doesn't; `SHARED`, either. Pilot invoices aren't issued here yet: 404 (BAR-326). */
+const OPERATORS = /^\/engine\/v1\/orgs(\/[^/]+\/(cover\/move(\/undo)?|gift(\/[^/]+)?|trials|setup-fees(\/[^/]+)?|discount|pilot-invoices\/[^/]+))?$|^\/engine\/v1\/pilot-invoices\/[^/]+$/, SHARED = /^\/engine\/v1\/people\/[^/]+\/move-plan$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_KEY = 255;
 

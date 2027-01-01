@@ -66,6 +66,18 @@ describe('when the money and the answer come apart', () => {
   });
 });
 
+describe('BAR-326: pilot invoices aren’t issued here yet', () => {
+  it('answers 404 to the operator and 401 to anyone else, and issues nothing', async () => {
+    const { h, orgId } = await paying();
+    const body = { currency: 'ILS', language: 'en', note: 'n', lines: [{ app: 'mtb3a', line: 'mtb3a.solo', listMinor: 3900 }] };
+    for (const [method, path, opts] of [['GET', '/engine/v1/pilot-invoices/2027-01', {}], ['PUT', `/engine/v1/orgs/${orgId}/pilot-invoices/2027-01`, { body }]] as const) {
+      expect(await h.call(method, path, { ...opts, operator: true })).toMatchObject({ status: 404, body: { error: { code: 'NOT_FOUND' } } });
+      expect((await h.call(method, path, opts)).status).toBe(401);
+    }
+    expect(h.collector.bills).toEqual([]);
+  });
+});
+
 describe('BAR-350: one business that can’t pass its days', () => {
   it('stops no other: the rest are charged and written to, it is logged, and passes once it is put right', async () => {
     const { h, buy, orgId, accountId } = await paying();
@@ -125,6 +137,40 @@ describe('BAR-350: one business that can’t pass its days', () => {
     bad();
     h.setNow(new Date('2027-04-05T05:00:00Z')); await h.engine.job();
     expect((await h.call('PUT', `/engine/v1/orgs/${healthy}/lines/mtb3a.pack_receipts`, { uid, body: {} })).status).toBeLessThan(300);
+  });
+  it('on a firm’s document, is marked paid while it is off and stuck, and is on and charged from that day once put right', async () => {
+    const { h, uid, accountId, stuck, healthy, memory, bad } = await firm();
+    h.collector.declining.add(`cus_${accountId}`);
+    h.setNow(new Date('2027-04-04T12:00:00Z')); await h.engine.job();
+    bad();
+    h.setNow(new Date('2027-04-20T12:00:00Z')); await h.engine.job();
+    h.collector.declining.delete(`cus_${accountId}`);
+    const paid = h.collector.charged.length;
+    await h.engine.saveCard(accountId, CARD);
+    expect(h.collector.charged).toHaveLength(paid + 1);
+    const status = async (o: string) => ((await h.call('GET', `/engine/v1/orgs/${o}/subscription`, { uid })).body as { status: string }).status;
+    expect(await status(healthy)).toBe('active');
+    expect((await h.call('PUT', `/engine/v1/orgs/${healthy}/lines/mtb3a.pack_receipts`, { uid, body: {} })).status).toBeLessThan(300);
+    memory.amend((state) => { const o = state.orgs[stuck]!; o.lines = o.lines.filter((l) => l.line !== 'malafat.hr_compliance'); });
+    h.setNow(new Date('2027-05-05T12:00:00Z')); await h.engine.job();
+    expect(await status(stuck)).toBe('active');
+    const months = memory.charges.filter((c) => c.orgId === stuck && c.status === 'paid').map((c) => c.month).sort();
+    expect(months).toEqual([...new Set(months)]);
+    expect(months).toEqual(expect.arrayContaining(['2027-04', '2027-05']));
+    expect((await memory.waitingPayments(new Date('2100-01-01'))).length).toBe(0);
+  });
+  it('on a firm’s document whose payment could not be written down, asks no card, and who pays waits for it', async () => {
+    const { h, uid, accountId, stuck, healthy, memory } = await firm();
+    h.setNow(new Date('2027-04-04T05:00:00Z')); await h.engine.job();
+    memory.amend((state) => { state.orgs[stuck]!.lines.push({ line: 'nope.nope', kind: 'flat', interval: 'month', since: '2027-04-01', endsAt: '2027-12-31' }); });
+    const paid = h.collector.charged.length;
+    h.setNow(new Date('2027-04-05T12:00:00Z')); await h.engine.job().catch(() => undefined);
+    expect(h.collector.charged).toHaveLength(paid);
+    expect((await h.call('PUT', `/engine/v1/orgs/${healthy}/payer`, { uid, body: { accountId } })).status).toBe(503);
+    expect((await h.call('PUT', `/engine/v1/orgs/${healthy}/lines/mtb3a.pack_receipts`, { uid, body: {} })).status).toBeLessThan(300);
+    memory.amend((state) => { const o = state.orgs[stuck]!; o.lines = o.lines.filter((l) => l.line !== 'nope.nope'); });
+    await h.engine.job();
+    expect(memory.charges.filter((c) => c.month === '2027-04').every((c) => c.status === 'paid')).toBe(true);
   });
   it('a business whose day is behind for a moment only passes it and gets its answer', async () => {
     const { h, orgId, buy } = await paying();

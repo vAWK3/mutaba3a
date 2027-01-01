@@ -49,6 +49,10 @@ export class EngineBusy extends Error {
 
 /** A business whose days up to today have not passed: nothing is changed or charged for it until they have. */
 export class DaysBehind extends EngineBusy {}
+/** A document whose payment, or refusal, could not be written down: its card isn't asked. */
+export class DocumentStuck extends EngineBusy {}
+/** What may go on while a document is stuck because of another business on it. Not who pays: that waits for the document. */
+const BESIDE_STUCK = new Set(['putLine', 'endLine']);
 
 /** MUT-2748: only a held payment is settled by hand, and only once. */
 export class NotHeld extends Error {
@@ -185,8 +189,7 @@ export class BillingEngine {
       await this.passDays();
       // Whoever pays or whatever is on changes only after this month's document has been tried.
       if (!this.closed && w.orgId !== undefined && w.op !== 'setQuantity') for (const d of await this.o.store.toCollect(dayOf(this.now()), w.orgId)) if (d.status === 'due') {
-        // Held up by another business on the same document: that one waits, this one goes on.
-        await this.collectDocument(d.id).catch((err: unknown) => { if (!(err instanceof DaysBehind)) throw err; });
+        await this.collectDocument(d.id).catch((err: unknown) => { if (!(err instanceof DocumentStuck) || !BESIDE_STUCK.has(w.op)) throw err; });
       }
       let r;
       try { r = await this.tryWrite(w, hash); }
@@ -433,8 +436,10 @@ export class BillingEngine {
   /** Tries the account's card for one document. */
   private async collectDocument(id: string): Promise<void> {
     if (this.closed) return;
-    const { accountId } = (await this.o.store.read({ documentIds: [id] })).invoices[id] ?? {};
+    const now = this.now(), known = await this.o.store.read({ documentIds: [id] });
+    const { accountId } = known.invoices[id] ?? {};
     if (accountId === undefined) return;
+    const facts = await this.o.facts.of([...new Set(Object.values(known.charges).filter((c) => c.invoiceId === id).map((c) => c.orgId))], now);
     const payment = await this.commit(async (tx) => {
       // One bill of an account at a time (see tryWrite).
       const others = await tx.waiting({ orgIds: [], accountIds: [accountId] });
@@ -444,9 +449,14 @@ export class BillingEngine {
       const doc = state.invoices[id];
       if (!doc || doc.paymentId !== undefined || (doc.status !== 'due' && doc.status !== 'open')) return null;
       const rows = Object.values(state.charges).filter((c) => c.invoiceId === id);
-      // Paid, a business that is off is charged for today at once: not while its days could not pass. Any other is only marked paid.
-      const off = rows.map((c) => c.orgId).filter((o) => { const due = before.orgs[o]?.pastDue; return due !== undefined && due.readOnlyFrom <= dayOf(this.now()); });
-      if (this.behind(before, off)) throw new DaysBehind();
+      // Either answer of the card must be one that can be written down: tried on a copy before any money is taken.
+      for (const paid of [true, false]) {
+        try { this.ledger(structuredClone(before), facts, now).collected(id, paid); }
+        catch (err) {
+          this.o.logger.error({ err, documentId: id, orgIds: [...new Set(rows.map((c) => c.orgId))] }, 'billing engine: a document could not be settled, so its card is not asked');
+          throw new DocumentStuck();
+        }
+      }
       const p: Payment = {
         id: `pay_${randomUUID().replaceAll('-', '')}`, kind: 'document', accountId: doc.accountId, orgIds: [...new Set(rows.map((c) => c.orgId))], documentId: id, command: null, billTo: doc.billTo,
         currency: doc.currency, lines: rows.map(lineOf), taxMinor: doc.taxMinor, totalMinor: doc.totalMinor, carriedMinor: state.accounts[doc.accountId]!.carriedMinor ?? 0, status: 'pending', stripeInvoiceId: null, createdAt: this.now(), finishedAt: null,

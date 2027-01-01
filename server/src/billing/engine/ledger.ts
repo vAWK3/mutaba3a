@@ -112,7 +112,8 @@ export interface OrgState {
   handover?: { claimedOn: Day; graceEndsOn: Day };
   /** The day of each month it was claimed in. Kept: the month is counted after the handover is over. */
   claims: Record<Month, Day>;
-  pastDue?: { since: Day; readOnlyFrom: Day };
+  /** `paidOn`: paid that day while off, before its days could pass. It is on again from that day, once they do. */
+  pastDue?: { since: Day; readOnlyFrom: Day; paidOn?: Day };
   /** BAR-338: the operator's. Kept after its last day until it is taken back or replaced. */
   discount?: Discount;
   /** BAR-219: whose country is its jurisdiction, and who it is invoiced as unless a firm pays for it. Absent: from before. */
@@ -307,6 +308,11 @@ export class Ledger {
       delete l.lower;
     }
     for (const c of this.openCharges(id)) if (c.invoiceId !== null && org.pastDue && day <= org.pastDue.readOnlyFrom) this.s.invoices[c.invoiceId]!.tryOn = day;
+    if (org.pastDue?.paidOn === day) {
+      delete org.pastDue.paidOn;
+      if (!this.openCharges(id).length) this.paidUp(id, day);
+      return;
+    }
     if (org.paused || this.isOff(org, day)) return;
     const h = org.handover;
     if (h && day > h.graceEndsOn && !this.payerFor(org, monthOf(day))) {
@@ -544,7 +550,12 @@ export class Ledger {
       this.total(doc);
       for (const orgId of new Set(rows.map((c) => c.orgId))) {
         if (rows.some((c) => c.orgId === orgId && c.status === 'open')) this.org(orgId).pastDue ??= { since: today, readOnlyFrom: addDays(today, this.rules.retryDays) };
-        else if (this.org(orgId).pastDue && !this.openCharges(orgId).length) this.paidUp(orgId, today);
+        else if (this.org(orgId).pastDue && !this.openCharges(orgId).length) {
+          // Off, it would be charged for today at once: not before the days until today have passed.
+          const org = this.org(orgId);
+          if (org.day < today && this.isOff(org, today)) org.pastDue!.paidOn = today;
+          else this.paidUp(orgId, today);
+        }
       }
     });
   }
