@@ -58,7 +58,7 @@ describe('MUT-2827: what a bill too small to charge left owing', () => {
     await h.adapter.advanceTo('2027-04-05');
     const { unpaid } = await get<AccountView>(`accounts/${accountId}`);
     expect(unpaid).toMatchObject({ carriedMinor: left });
-    await h.adapter.setCard(accountId, 'works');
+    await h.adapter.setCard(accountId, 'pays');
     expect(h.collector.charged).toEqual([unpaid!.totalMinor + left]);
     expect(await get<AccountView>(`accounts/${accountId}`)).not.toHaveProperty('unpaid');
   });
