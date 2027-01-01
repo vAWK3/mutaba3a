@@ -12,6 +12,7 @@ import type { StatementAiModel } from './ai-model.js';
 import { loadProfileContext } from './context.js';
 import { suggest } from './suggest.js';
 import type { StatementReading } from './types.js';
+import { silentFor } from '../reviewers.js';
 
 /**
  * MUT-1361 (ADR-536): the AI step of a statement read, run once by the read job when the rows are read and before the
@@ -59,7 +60,7 @@ export async function statementAiStep(options: StatementAiStepOptions, record: B
   const started = Date.now();
   const end = (event: StatementAiReadEvent, value: StatementAiSuggestions | null) => {
     logger.info({ readId: record.id, phase: 'ai', outcome: event.outcome, code: event.reason, model: event.model, rows: event.rows_sent, filled: event.filled_count, durationMs: Date.now() - started }, 'statement ai');
-    options.events?.statementAiRead(event);
+    silentFor(record.organizationId, () => options.events?.statementAiRead(event));
     return value;
   };
   if (!options.flagOn || !model) return null;

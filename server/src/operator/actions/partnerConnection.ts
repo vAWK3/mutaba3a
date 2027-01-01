@@ -4,6 +4,7 @@ import { UniqueViolation } from '../../repositories/memory.js';
 import { readsEntitlementsOnly } from '../../platform/partner-apps.js';
 import type { IntegrationProvider, IntegrationRecord, LedgerStore } from '../../repositories/ports.js';
 import { auditActorIdOf, type ActionContext } from '../actor.js';
+import { isReviewers, ReviewersBusinessError } from '../../reviewers.js';
 
 /**
  * MUT-1881 (ADR-543, ADR-514 d1): the operator connects a profile to a partner app's tenant (Mthool first; Sader's
@@ -74,6 +75,8 @@ export function partnerConnectionActions({ store }: { store: LedgerStore }) {
     if (!(await store.organizations.getById(organizationId))) throw new ApiError('NOT_FOUND', 'No such organization');
     const integration = await store.integrations.findByOrganizationAndProvider(organizationId, provider);
     if (!integration) throw new ApiError('NOT_FOUND', 'This profile was never connected to this app');
+    // MUT-2860: the store reviewers' business stays connected.
+    if (isReviewers(organizationId)) throw new ApiError('CONFLICT', new ReviewersBusinessError().message, { reason: 'REVIEWERS_BUSINESS' });
     return { outcome: integration.status === 'CONNECTED' ? 'disconnect' : 'unchanged', integration };
   }
 

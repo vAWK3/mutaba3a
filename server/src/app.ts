@@ -397,6 +397,7 @@ import { integrationRoutes } from './routes/integration.js';
 import { securityTxt, wellKnownRoutes, type AppAssociationConfig } from './routes/well-known.js';
 import { CaptureSourceSchema, CONFLICT_REASONS, TermsStatusSchema, VALIDATION_REASONS, VatPeriodViewSchema } from './schemas.js';
 import { DAYS_IN_PAST_LIMIT } from './agreements/compose.js';
+import { isReviewerEmail, isReviewers, runMeasured, silenceThisCall } from './reviewers.js';
 
 export interface AppDependencies {
   /** MUT-2243: the host names a deployed server answers to (besides run.app); unset = no Host check. */
@@ -1262,6 +1263,8 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
 
   // The store guard reads the request it runs in from here (store-guard.ts).
   app.use('*', contextStorage());
+  // MUT-2860: each request says for itself whether it is the store reviewers'.
+  app.use('*', (_c, next) => runMeasured(next));
   // MUT-2241: a JSON body is at most 1 MiB (per-route overrides in http/json-body-cap.ts).
   app.use('*', jsonBodyCap());
   // MUT-2243: deployed servers answer only to their own host names (index.ts passes the set; unset = off, as in tests and dev).
@@ -1505,6 +1508,11 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
       ...(deps.refuseKeyMoneyWrites ? { refuseKeyMoneyWrites: true } : {}),
     }),
   );
+  // MUT-2860: nothing the store reviewers do, and nothing done on their business, is counted.
+  app.use('/v1/*', async (c, next) => {
+    if (isReviewers(c.get('auth')?.organization?.id) || isReviewerEmail(c.get('identity')?.user.email)) silenceThisCall();
+    await next();
+  });
   // MUT-459 (ADR-212): after authenticate(), so a signed-out caller has its 401; a signed-in non-operator gets 404.
   app.use('/v1/operator/*', operatorGate());
   // MUT-2233: one failed-token budget per address for /admin and /jobs, so guessing a token is limited on the direct run.app host too.

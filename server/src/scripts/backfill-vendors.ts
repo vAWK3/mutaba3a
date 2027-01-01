@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import { categoryNameKey } from '../expenses/names.js';
 import { PrismaLedgerStore } from '../repositories/prisma.js';
 import { vendorNameKey } from '../vendors/keys.js';
+import { REVIEWERS_PROFILE_ID } from '../reviewers.js';
 
 /**
  * MUT-254 (ADR-183, A9/A10): links expenses to their profile's vendors. The migration adds `expenses.vendorId` empty,
@@ -47,6 +48,8 @@ export async function backfillVendors(db: PrismaClient, options: { dry?: boolean
     const rows: Array<{ id: string; organizationId: string; vendor: string | null; vendorId: string | null; createdAt: Date }> = await db.expense.findMany({
       where: {
         deletedAt: null,
+        // MUT-2860: a run over all businesses passes the store reviewers' one by.
+        organizationId: { not: REVIEWERS_PROFILE_ID },
         AND: [
           { OR: [{ vendorId: null, vendor: { not: null } }, { vendorId: { not: null }, ...(options.relinkSince ? { updatedAt: { gte: options.relinkSince } } : {}) }] },
           ...(after ? [{ OR: [{ createdAt: { gt: after.createdAt } }, { createdAt: after.createdAt, id: { gt: after.id } }] }] : []),

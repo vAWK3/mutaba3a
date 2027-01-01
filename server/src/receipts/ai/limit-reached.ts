@@ -7,6 +7,7 @@ import { usageStampFor } from '../../usage/plan-of.js';
 import { usageWeekOf } from '../../usage/week.js';
 import type { AiLimitWindow } from './gate.js';
 import { POSTHOG_CAPTURE_URL } from './posthog-events.js';
+import { silentFor } from '../../reviewers.js';
 
 /**
  * MUT-1647 (Basel 2026-12-14): `ai_read_limit_reached {plan, window}`, once per payer per window. AI reads run in jobs, so
@@ -38,7 +39,8 @@ export async function noteAiLimitReached(deps: { store: LimitStore; events: AiLi
     const period = input.window === 'week' ? usageWeekOf(input.now) : usageMonthOf(input.now);
     const hit = usageEvent(stamp, { kind: 'AI_LIMIT_HIT', detail: input.window === 'week' ? 'WEEK' : 'MONTH', entityKey: `${stamp.subjectKey}:${input.window}:${period}`, organizationId: input.organization.id }, input.now);
     if ((await deps.store.usage.record(hit, null)).kind !== 'recorded') return;
-    deps.events.aiReadLimitReached({ plan: stamp.plan, window: input.window });
+    const events = deps.events;
+    silentFor(input.organization.id, () => events.aiReadLimitReached({ plan: stamp.plan, window: input.window }));
   } catch {
     // A failed note is a missing data point, never a failed read.
   }

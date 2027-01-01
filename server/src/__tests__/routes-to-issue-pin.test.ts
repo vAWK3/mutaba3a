@@ -74,9 +74,9 @@ describe('MUT-2844: To issue answers the same', () => {
   it('names: archived customers keep theirs; the walk-in account and strangers have none', async () => {
     const { h, profileId, clients } = await setup();
     const amal = (await h.store.customers.getById(profileId, clients.Amal))!;
-    await h.store.customers.update(profileId, amal.id, amal.version, { status: 'ARCHIVED' }, h.now());
+    expect((await h.store.customers.archive(profileId, amal.id, h.now()))?.status).toBe('ARCHIVED');
     const walkIn = walkInSalesCustomerIdOf(profileId);
-    const ctx = { store: h.store, organization: (await h.store.organizations.getById(profileId))! } as HomeContext;
+    const ctx = { store: h.store, organization: (await h.store.organizations.getById(profileId))! } as unknown as HomeContext;
     expect(walkInSalesCustomer(profileId, h.now()).id).toBe(walkIn);
     const names = await customerNames(ctx, [clients.Amal, clients.Basma, walkIn, '00000000-0000-4000-8000-000000000000']);
     expect(Object.fromEntries(names)).toEqual({ [clients.Amal]: 'Amal', [clients.Basma]: 'Basma' });

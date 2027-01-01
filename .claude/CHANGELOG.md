@@ -1,3 +1,7 @@
+## 2027-01-02 - The store reviewers' business is kept and not counted (MUT-2860)
+- Why: app store reviewers sign in to "Demo Bakery (DEMO)"; it must survive account closure and purges, never be charged, and stay out of analytics and operator figures.
+- Changed (server): `server/src/reviewers.ts` names that one profile; closure and purge block it, the billing engine and Checkout refuse it, operator handover and disconnect refuse it, cross-business scripts and usage and billing lists skip it, and no PostHog event is sent for it or its sign-ins. The portal and phone send none either.
+
 ## 2027-01-02 - See, Record and Manage on a Malafat firm's money, off (MUT-2856, ADR-841)
 - Why: in Malafat an owner wants to let somebody see the firm's money, or manage its agreements, without making them a Partner.
 - Changed (server), behind MALAFAT_MONEY_RIGHTS (off): a right per person beside their membership. See reads and changes nothing; Record is a Bookkeeper; Manage adds fee agreements and retainers through Malafat, owed amounts and money settings. A Partner gives it with `PUT /v1/members/money-rights/{uid}` (through Malafat only); the firm's key only lowers it with `PUT /v1/integration/members/{uid}/money-right`. `Me.profiles[].moneyRight` says what somebody has, and by being there that rights are on. Contract 1.701.0-mut2856. Migration 20270102090000 (three nullable columns).

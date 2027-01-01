@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { countFiledHours } from '../repositories/prisma-payroll-hours.js';
 import { auditRows, lockOrganization } from '../repositories/prisma.js';
+import { isReviewers, ReviewersBusinessError } from '../reviewers.js';
 
 /**
  * MUT-2554 follow-up (ADR-799 d9): moves one Mthool business's connection from the profile it is on to another profile of the
@@ -104,6 +105,11 @@ export async function runPartnerMove({ db, now, out, err }: PartnerMoveDeps, giv
   if (![tenant, from, to].every((id) => UUID_RE.test(id))) {
     err(`${TAG} --tenant, --from and --to are uuids; send all three`);
     return 2;
+  }
+  // MUT-2860: the store reviewers' business is not re-linked.
+  if (isReviewers(from) || isReviewers(to)) {
+    err(`${TAG} refused: ${new ReviewersBusinessError().message}`);
+    return 1;
   }
   if (from === to) {
     err(`${TAG} --from and --to are the same profile`);

@@ -17,7 +17,8 @@ import { EMAIL_SHAPE } from './selfService';
 import { UnderReviewNotice } from './UnderReviewNotice';
 import { SignInCodeStep } from './SignInCodeStep';
 import { EmailFirstSignIn, type EmailFirstStep } from './EmailFirstSignIn';
-import { countPublicPage } from '../../analytics/portalAnalytics';
+import { countPublicPage, setReviewersQuiet } from '../../analytics/portalAnalytics';
+import { isReviewersView } from '../../analytics/reviewers';
 import { keptSignIn, type KeptSignIn } from './signInResume';
 import { useKeepWhileAway } from '../../session/keptStep';
 import { useTypedEmail } from '../../session/useTypedEmail';
@@ -276,6 +277,8 @@ function SignInForm({ next, reason }: SignInPageProps) {
 
   /** MUT-2319: one press on a method button, counted without the address (cookieless). */
   function chose(method: 'code' | 'passkey' | 'password') {
+    // MUT-2860: the store reviewers are not counted, before sign-in either.
+    setReviewersQuiet(isReviewersView(email, null));
     countPublicPage({ event: 'sign_in_method_chosen', properties: { method, again: chosenBefore.current } });
     chosenBefore.current = true;
     setBanner(null);

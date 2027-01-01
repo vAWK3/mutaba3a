@@ -2,6 +2,7 @@ import { normalizeIdentifier } from '../receipts/extract/buyer.js';
 import { READ_FIELDS, type SuggestionField } from '../receipts/extract/merge.js';
 import { BUYER_MEMORY_RECEIPTS, organizationBuyerIds, SERVER_READER_GENERATION, serverReaderGeneration } from '../receipts/reading/reader.js';
 import type { LedgerStore, ReceiptSuggestion, SuggestionSource } from '../repositories/ports.js';
+import { isReviewers } from '../reviewers.js';
 
 /**
  * MUT-514 (D11, reversed by Basel 2026-11-03: "Keep the fixed command"): ask the server to read again the To-review
@@ -140,7 +141,7 @@ function buyerFields(learned: ReadonlySet<string>, contact: { phone: string | nu
  */
 export async function buyerContactReport(store: LedgerStore): Promise<BuyerContactItem[]> {
   const items: BuyerContactItem[] = [];
-  for (const organizationId of (await store.organizations.list()).map((o) => o.id).sort()) {
+  for (const organizationId of (await store.organizations.list()).map((o) => o.id).filter((id) => !isReviewers(id)).sort()) {
     const learned = new Set(await organizationBuyerIds(store, organizationId));
     if (learned.size === 0) continue;
     for (const { vendor } of await store.vendors.search(organizationId, '', VENDORS_PER_PROFILE)) {

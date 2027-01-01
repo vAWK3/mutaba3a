@@ -1,5 +1,6 @@
 import type { AuditEventInput } from '../repositories/ports.js';
 import type { PaperState } from '../makhzan/paper-copies.js';
+import { isReviewers } from '../reviewers.js';
 
 /**
  * MUT-2496 (ADR-822): what is owed to Makhzan of the business papers. MTB3A keeps the original. The papers' own changes
@@ -128,7 +129,8 @@ export function copyCounts(rows: readonly CopyRow[], on: ReadonlySet<string>): P
     }
     if (row.errorCode !== null) counts.codes[row.errorCode] = (counts.codes[row.errorCode] ?? 0) + 1;
   }
-  return [...all.values()].sort((a, b) => a.organizationId.localeCompare(b.organizationId));
+  // MUT-2860: the store reviewers' business is in no operator list.
+  return [...all.values()].filter((c) => !isReviewers(c.organizationId)).sort((a, b) => a.organizationId.localeCompare(b.organizationId));
 }
 
 export const stateOf = (paper: { replacedAt: Date | null; deletedAt: Date | null }): PaperState => (paper.replacedAt ? 'replaced' : paper.deletedAt ? 'removed' : 'current');

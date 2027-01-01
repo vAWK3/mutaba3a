@@ -14,6 +14,7 @@ import type {
   UsageRecordResult,
   UsageRepository,
 } from './ports.js';
+import { isReviewers, REVIEWERS_PROFILE_ID } from '../reviewers.js';
 
 /**
  * MUT-735 (ADR-281): the usage ledger in memory, one definition with the Postgres one (the shared contract tests).
@@ -92,7 +93,7 @@ export class MemoryUsage implements UsageRepository {
   readonly rollup: UsageRepository['rollup'] = async (month) => {
     const groups = new Map<string, { plan: UsageEventInput['plan']; kind: UsageEventInput['kind']; events: number; subjects: Set<string> }>();
     for (const e of this.events.values()) {
-      if (e.month !== month) continue;
+      if (e.month !== month || isReviewers(e.organizationId)) continue;
       const key = `${e.plan}:${e.kind}`;
       const g = groups.get(key) ?? { plan: e.plan, kind: e.kind, events: 0, subjects: new Set<string>() };
       g.events += 1;
@@ -110,6 +111,7 @@ export class MemoryUsage implements UsageRepository {
     const table = await this.#limits();
     const per = new Map<string, { plan: UsageCounterRecord['plan']; near: boolean; capped: boolean; over: boolean }>();
     for (const c of this.monthCounters(month)) {
+      if (c.subjectKey === `org:${REVIEWERS_PROFILE_ID}`) continue;
       const p = per.get(c.subjectKey) ?? { plan: c.plan, near: false, capped: false, over: false };
       if (c.plan > p.plan) p.plan = c.plan; // the same pick as Postgres's max(plan)
       p.near ||= matches(c, 'near', table);

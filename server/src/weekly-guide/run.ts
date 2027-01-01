@@ -13,6 +13,7 @@ import { guideFeaturesOf, guidePersonSkip, guideProfilesOf, isGuideOwner, type G
 import { guidePath, WEEKLY_GUIDE_APPROVED, WEEKLY_GUIDE_ORDER, type GuideEntry } from './catalog.js';
 import { pickGuide } from './pick.js';
 import { isoWeekOf } from './week.js';
+import { isReviewerEmail } from '../reviewers.js';
 
 /**
  * MUT-2053 (epic MUT-2048, ADR-745): the Sunday mail that teaches each consenting owner one feature they do not use yet.
@@ -184,7 +185,8 @@ async function sendGuide(options: WeeklyGuideRunOptions, person: GuidePerson, lo
   // When this mail left, not when the run began: a scanner's click is told by the first minute.
   const at = new Date(options.now.getTime() + (Date.now() - startedAt));
   await recordWeeklyGuideSent(store, { userId, week, guideId, feature: usedWhen, at }, logger);
-  if (result.status === 'sent') await recordMailSend({ store, events: tracking, logger }, { id, userId, mail: 'weekly-guide', campaign: week, feature: usedWhen, locale, at });
+  // MUT-2860: mail to the store reviewers is not measured.
+  if (result.status === 'sent' && !isReviewerEmail(person.email)) await recordMailSend({ store, events: tracking, logger }, { id, userId, mail: 'weekly-guide', campaign: week, feature: usedWhen, locale, at });
   return result;
 }
 

@@ -111,6 +111,7 @@ import { createTeamRegister, TEAM_REGISTER_BUDGET_MS } from './identity/team-reg
 import { barmajiyatDoorOf } from './auth/barmajiyat-door.js';
 import { createTeamOwnerMove } from './identity/team-owner-move.js';
 import { createIdentityVerifier } from './identity/token.js';
+import { measuredFetch } from './reviewers.js';
 
 const config = loadConfig();
 assertPacksFor(config.INVOICING_JURISDICTIONS);
@@ -128,7 +129,7 @@ const reporter = createSentryReporter({
 });
 const posthogKey = config.POSTHOG_PROJECT_KEY;
 const posthogEnabled = serverPostHogEnabled({ runtimeEnv: config.NODE_ENV, flag: parseTelemetryFlag(POSTHOG_ENABLED_FLAG, config.POSTHOG_ENABLED), key: posthogKey });
-const serverEvents = posthogEnabled && posthogKey ? posthogServerEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) : loggedServerEvents(logger);
+const serverEvents = posthogEnabled && posthogKey ? posthogServerEvents({ fetchImpl: measuredFetch, key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) : loggedServerEvents(logger);
 // MUT-731 (ADR-284): STARTER_PLAN is the store's, so every entitlement reader (routes and jobs) resolves the same way.
 // MUT-1102 (ADR-388): PILOT_END likewise, so the pilot grace resolves the same in every reader.
 // MUT-1282 (epic MUT-1277): with GENERAL_LEDGER on, every money write posts to the profile's books; off, the store is as before.
@@ -395,16 +396,16 @@ const app = createApp({
   store,
   logger,
   ...(statementAiModel
-    ? { statementAi: { model: statementAiModel, ...(posthogEnabled && posthogKey ? { events: posthogStatementAiEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}) } }
+    ? { statementAi: { model: statementAiModel, ...(posthogEnabled && posthogKey ? { events: posthogStatementAiEvents({ fetchImpl: measuredFetch, key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}) } }
     : {}),
-  ...(posthogEnabled && posthogKey ? { receiptAiEvents: posthogReceiptAiEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
-  ...(posthogEnabled && posthogKey ? { aiLimitEvents: posthogAiLimitEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
-  ...(posthogEnabled && posthogKey ? { trialEvents: posthogTrialEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
+  ...(posthogEnabled && posthogKey ? { receiptAiEvents: posthogReceiptAiEvents({ fetchImpl: measuredFetch, key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
+  ...(posthogEnabled && posthogKey ? { aiLimitEvents: posthogAiLimitEvents({ fetchImpl: measuredFetch, key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
+  ...(posthogEnabled && posthogKey ? { trialEvents: posthogTrialEvents({ fetchImpl: measuredFetch, key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   // MUT-1356: card_trial_mail_sent, behind the same telemetry gate.
   // MUT-1902: the employee's Form 101 events, behind the same gate.
   serverEvents,
-  ...(posthogEnabled && posthogKey ? { form101Events: posthogForm101Events({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
-  ...(posthogEnabled && posthogKey ? { cardTrialMailEvents: posthogCardTrialMailEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
+  ...(posthogEnabled && posthogKey ? { form101Events: posthogForm101Events({ fetchImpl: measuredFetch, key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
+  ...(posthogEnabled && posthogKey ? { cardTrialMailEvents: posthogCardTrialMailEvents({ fetchImpl: measuredFetch, key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   rateLimiter,
   routeMeter,
   // MUT-710 (ADR-274 D4): its own key on production and staging (config refuses to start without it); elsewhere

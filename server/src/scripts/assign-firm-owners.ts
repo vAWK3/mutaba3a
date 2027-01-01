@@ -1,6 +1,7 @@
 import { type Prisma, PrismaClient } from '@prisma/client';
 import { TeamClient, type TeamSource } from '../identity/team-client.js';
 import { firmOwnerAudit, rankFirmOwners, type FirmOwnerCandidate } from '../firm-owner.js';
+import { isReviewers } from '../reviewers.js';
 
 /**
  * MUT-2651 (ADR-792): names an owner on every firm that has members and none. Run once, after the API release that
@@ -117,7 +118,8 @@ export async function planFirmOwners(db: Db, only?: readonly string[], teamSourc
     select: { id: true, name: true, memberSyncAt: true, integrations: { select: { provider: true } } },
   });
   const plans: FirmPlan[] = [];
-  for (const firm of firms) {
+  // MUT-2860: the store reviewers' business gets its owner by hand, never from this run.
+  for (const firm of firms.filter((f) => !isReviewers(f.id))) {
     const people = await peopleOf(db, firm.id);
     const apps = firm.integrations.map((i) => i.provider).join(', ');
     const owner = planOwner(people);

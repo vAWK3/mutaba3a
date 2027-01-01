@@ -374,6 +374,11 @@ let testerCohort: string | undefined;
 export function setTesterCohort(slug: string | null): void {
   testerCohort = slug === null ? undefined : pilotCohortOf(slug);
 }
+/** MUT-2860: the store reviewers are looking; the guard drops every event. */
+let reviewersQuiet = false;
+export function setReviewersQuiet(quiet: boolean): void {
+  reviewersQuiet = quiet;
+}
 let loading: Promise<PostHogLike | null> | null = null;
 let openedCounted = false;
 /** True once this page has opted out: turning it on again starts a fresh ID. */
@@ -388,7 +393,7 @@ function loadSdk(): Promise<PostHogLike | null> {
       const posthog = sdkModule.default as unknown as PostHogLike;
       posthog.init(
         POSTHOG_KEY,
-        posthogInitOptions(() => ({ surface: 'portal', appVersion: APP_VERSION, locale: documentLocale(), ...(testerCohort ? { pilotCohort: testerCohort } : {}) })),
+        posthogInitOptions(() => ({ surface: 'portal', appVersion: APP_VERSION, locale: documentLocale(), ...(testerCohort ? { pilotCohort: testerCohort } : {}), ...(reviewersQuiet ? { silent: true } : {}) })),
       );
       sdk = posthog;
       return posthog;
@@ -410,7 +415,7 @@ function loadPublicInstance(): Promise<PostHogLike | null> {
     try {
       const [sdkModule, { documentLocale, posthogInitOptions }] = await Promise.all([import('posthog-js'), import('../../lib/analytics/posthogConfig')]);
       const posthog = sdkModule.default as unknown as PostHogLike;
-      const options = posthogInitOptions(() => ({ surface: 'portal', appVersion: APP_VERSION, locale: documentLocale(), cookieless: true }));
+      const options = posthogInitOptions(() => ({ surface: 'portal', appVersion: APP_VERSION, locale: documentLocale(), cookieless: true, ...(reviewersQuiet ? { silent: true } : {}) }));
       return (posthog.init(POSTHOG_KEY, options, PUBLIC_INSTANCE) as PostHogLike | undefined) ?? null;
     } catch {
       return null;

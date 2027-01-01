@@ -6,6 +6,7 @@ import { localClock } from '../reminders/local-time.js';
 import { resolveReminderPrefs } from '../reminders/prefs.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { collectionsDueToday } from './due.js';
+import { isReviewerEmail, silentFor } from '../reviewers.js';
 
 /**
  * MUT-2339 (epic MUT-2321): the one daily "steps are due" push (09:00 Asia/Jerusalem, Cloud Scheduler with the job
@@ -63,7 +64,8 @@ export async function runCollectionsPush(deps: { store: LedgerStore; push: PushS
       const result = await push.notifyUser(userId, { kind: 'collections_due', vars: { count: due.count }, data: { profileId: top.organizationId, route } }, now);
       if (result.sent > 0) {
         summary.sent += 1;
-        events.emit('collection_push_sent', { count_bucket: countBucket(due.count) });
+        // MUT-2860: a push to the store reviewers, or about their business, is not counted.
+        if (!isReviewerEmail(user.email)) silentFor(top.organizationId, () => events.emit('collection_push_sent', { count_bucket: countBucket(due.count) }));
       } else if (result.failed > 0) summary.failed += 1;
     } catch (err) {
       summary.failed += 1;

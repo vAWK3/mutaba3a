@@ -8,6 +8,7 @@ import type { IntegrationProvider, LedgerStore, Organization } from '../reposito
 import type { PartnerServiceTokens } from '../routes/partner-provisioning.js';
 import { connectedProfile } from './entitlements/read.js';
 import { partnerMayHold } from './partner-apps.js';
+import { isReviewers, silenceThisCall } from '../reviewers.js';
 
 const digest = (value: string) => createHash('sha256').update(value, 'utf8').digest();
 const notFound = () => new ApiError('NOT_FOUND', 'Not found');
@@ -75,6 +76,8 @@ export async function partnerProfileCaller(c: Context<AppEnv>, options: PartnerD
   if (!(await connectedProfile(options.store, provider, profileId))) throw notFound();
   const organization = await options.store.organizations.getById(profileId);
   if (!organization || !isBusinessProfile(organization)) throw notFound();
+  // MUT-2860: nothing a partner app does on the store reviewers' business is counted.
+  if (isReviewers(organization.id)) silenceThisCall();
   const holds = (scope: PartnerScope) => partnerMayHold(provider, caller.kind, scope) && (held === null || held.includes(scope));
   if (!anyOf.some(holds)) throw new ApiError('INSUFFICIENT_SCOPE', `This operation requires the "${anyOf[0]}" scope`, { required: anyOf[0] });
   return { ...caller, provider, organization, holds };
