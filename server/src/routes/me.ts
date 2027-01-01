@@ -869,7 +869,8 @@ export function withInvoicingForAll(granted: readonly string[], invoicingForAll:
  * person's own standing: no accountant client books, no billing standing (their own profiles' bills), no operator flag.
  */
 function delegatedMe(me: Awaited<ReturnType<typeof buildMe>>, via: DelegatedVia): Awaited<ReturnType<typeof buildMe>> {
-  const { operator, identity, ...rest } = me.user;
+  // `withIdentity` adds it after Me is built, so the built type doesn't name it.
+  const { operator, identity, ...rest } = me.user as typeof me.user & { identity?: { passkeys: number | null; passkeyDoor: boolean; email?: string } };
   void operator;
   // MUT-1784: the address they sign in to Barmajiyat with is theirs to read, not a connected app's.
   const person = identity ? { ...rest, identity: { passkeys: identity.passkeys, passkeyDoor: identity.passkeyDoor } } : rest;

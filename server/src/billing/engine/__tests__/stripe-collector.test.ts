@@ -257,7 +257,7 @@ describe('the card page', () => {
   const reading = (body: object) => stripe({ on: (r) => (r.path.includes('/checkout/sessions/') ? { status: 200, body } : undefined) });
   it('MUT-2631: is headed by Barmajiyat, whichever app sent the person', async () => {
     const s = stripe({ on: (r) => (r.path.endsWith('/checkout/sessions') ? { status: 200, body: { id: 'cs_1', url: 'https://pay.example.test', expires_at: 1_800_000_000 } } : undefined) });
-    await s.collector.cardPage({ accountId: 'acc_1', customer: 'cus_1', returnTo: 'https://business.example.test' });
+    await s.collector.cardPage({ accountId: 'acc_1', customer: 'cus_1', currency: 'ILS', returnTo: 'https://business.example.test' });
     expect(s.asked('/checkout/sessions')[0]!.form.get('branding_settings[display_name]')).toBe('Barmajiyat');
   });
   it('gives the card of a finished page, and makes it the one that pays', async () => {

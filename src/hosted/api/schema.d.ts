@@ -99548,7 +99548,7 @@ export interface components {
                 /** @description The plan whose count it is (starter, solo, business, firm). */
                 plan: string;
                 /**
-                 * @description MUT-2630: at the cap, one more business may be made with `billedSeparately` and bought on its bill page. Additive since 1.653.0.
+                 * @description MUT-2630: at the cap (MUT-2855: or past it, on a plan, pilot or trial), one more business may be made with `billedSeparately` and bought on its bill page. Absent while one waits to be bought. Additive since 1.653.0.
                  * @enum {boolean}
                  */
                 payPerBusiness?: true;
