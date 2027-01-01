@@ -604,7 +604,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-824 | a document's numbers speak before the amount and the date (MUT-2764), 2026-12-31 |  | 2026-12-31 |
 | ADR-825 | the vendor behind a bank card name, and whose history picks the profile (MUT-2768), 2027-01-01 |  | 2027-01-01 |
 | ADR-826 | The client's side of a document request on the website (MUT-2690; extends ADR-817), 2026-12-31 |  | 2026-12-31 |
-| ADR-827 | Unapplied money beside an owed tax invoice belongs to that invoice until a person says otherwise (MUT-2828, MUT-2829; amends ADR-270), 2027-01-01 | Active. | 2027-01-01 |
+| ADR-828 | Unapplied money beside an owed tax invoice belongs to that invoice until a person says otherwise (MUT-2828, MUT-2829; amends ADR-270), 2027-01-01 | Active. | 2027-01-01 |
 <!-- index:end -->
 
 ---
@@ -14355,7 +14355,7 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 - **Already elsewhere, uploaded statements:** linked there by default only for the same vendor and in one other profile; found in two, nothing is chosen.
 - `vendorFilingsBy` stays for the inbox's matching (`unassigned/`).
 
-## ADR-827: Unapplied money beside an owed tax invoice belongs to that invoice until a person says otherwise (MUT-2828, MUT-2829; amends ADR-270), 2027-01-01
+## ADR-828: Unapplied money beside an owed tax invoice belongs to that invoice until a person says otherwise (MUT-2828, MUT-2829; amends ADR-270), 2027-01-01
 
 - **Status**: Active.
 
