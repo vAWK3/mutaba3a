@@ -1,6 +1,6 @@
 import { plainJpeg } from './jpeg.js';
 import type { DocDefinition } from './print.js';
-import { pngDecodes, PRINT_LIMIT, type PngLimit } from './png.js';
+import { DOCUMENT_ROOM, plainPng, type PngRoom } from './png.js';
 
 const IMAGE_URL = /^data:image\/[a-z+]+;base64,/;
 /** What the engine calls while it draws each page, with nodes as the answer. */
@@ -13,12 +13,12 @@ export class UnreadablePicture extends Error {
   }
 }
 
-/** The picture as the engine may have it. Throws for one it can't read. */
-export function readablePicture(bytes: Uint8Array, limit: PngLimit = PRINT_LIMIT): string {
-  if (bytes[0] === 0x89 && pngDecodes(bytes, limit)) return `data:image/png;base64,${Buffer.from(bytes).toString('base64')}`;
-  const jpeg = plainJpeg(bytes);
-  if (!jpeg) throw new UnreadablePicture();
-  return `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+/** The picture as the engine may have it. Throws for one it can't read, or that `room` is too small for. */
+export function readablePicture(bytes: Uint8Array, room: PngRoom, stored = false): string {
+  const png = bytes[0] === 0x89;
+  const plain = png ? plainPng(bytes, room, stored) : plainJpeg(bytes);
+  if (!plain) throw new UnreadablePicture();
+  return `data:image/${png ? 'png' : 'jpeg'};base64,${plain.toString('base64')}`;
 }
 
 /**
@@ -27,9 +27,11 @@ export function readablePicture(bytes: Uint8Array, limit: PngLimit = PRINT_LIMIT
  */
 export function withReadableImages(definition: DocDefinition): DocDefinition {
   const known = new Map<string, string>();
+  const room = { ...DOCUMENT_ROOM };
   const read = (url: string): string => {
-    const done = known.get(url) ?? readablePicture(Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
+    const done = known.get(url) ?? readablePicture(Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'), room, true);
     known.set(url, done);
+    known.set(done, done); // a node drawn again on the next page
     return done;
   };
   const check = (node: unknown): void => {
