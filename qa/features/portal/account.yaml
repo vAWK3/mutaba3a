@@ -133,6 +133,20 @@ features:
     expect:
       - The Kept section says invoices and receipts issued with MTB3A, and the business details printed on them, are kept for 7 years from the date of each one, then deleted, and to write for a copy
       - The same line reads in Arabic, right to left
+  - id: which-email
+    title: Sign-in & security says which email is which, and Manage opens the business's apps (MUT-1784)
+    tier: secondary
+    paths:
+      - src/hosted/components/EmailRows.tsx
+      - src/hosted/components/ConnectedAppsDrawer.tsx
+      - server/src/routes/identity-sign-in.ts
+    steps:
+      - As a person with a Barmajiyat account, open Settings, then Sign-in & security
+      - Open Connected apps
+    expect:
+      - Sign-in email shows the Barmajiyat address with Manage; Mail from MTB3A goes to shows MTB3A's own
+      - Business emails lists the business with its own address
+      - Makhzan has Manage, a link to that business's apps on its Barmajiyat page
   - id: settings-rows
     title: Every Settings row has an icon, Plan opens the subscription, and Connected apps lists what is connected to a business (MUT-2620)
     tier: secondary
@@ -149,4 +163,4 @@ features:
     expect:
       - Every row of the list carries an icon
       - Plan opens the subscription over Settings, with no page between
-      - Connected apps names Makhzan under Connected to a business with what it sees, and offers no Disconnect for it
+      - Connected apps names Makhzan and the business in one row under Connected to a business with what it sees, and offers no Disconnect for it

@@ -1,3 +1,9 @@
+## 2027-01-01 - Which email is which, and one row per connected app and business (MUT-1784, MUT-2649, ADR-838)
+- Why: a person with a Barmajiyat account couldn't see which address signs them in, and Connected apps named only Malafat in its texts.
+- Changed (website): Sign-in & security shows the sign-in email with Manage (the Barmajiyat account page), where MTB3A's mail goes, and each business's own email. Connected apps has one row per app and business, with Manage to that business's Apps on its Barmajiyat page.
+- Changed (server): `Me.user.identity.email`, the connected Barmajiyat account's verified address as last seen at a sign-in. Never under a delegated token. Contract 1.699.0-mut1784. Migration 20270101170000 (one nullable column).
+- Files: server/src/routes/{identity-sign-in,me}.ts, repositories/{ports,prisma,memory}.ts; src/hosted/components/{EmailRows,ConnectedAppsDrawer,YouRows}.tsx, pages/settings/*; tests.
+
 ## 2027-01-01 - A role for somebody already on the Barmajiyat team (MUT-1893, ADR-837)
 - Why: a person added to the business on Barmajiyat was not on the Team page, so the owner had to invite them again.
 - Changed (server): for the owner of a business whose team Barmajiyat keeps, `GET /v1/members?include=team` also lists who is on the team with no MTB3A role (`onTeam`); who was removed there keeps their row until the owner removes it. `POST /v1/members {userId, role}` gives the role, after asking the Team service whether the person is on the team now. Plan seats as for an invitation; the person's own open invitation ends. Only with TEAM_ACCESS on. API 1.698.0-mut1893. No migration.

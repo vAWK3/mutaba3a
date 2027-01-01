@@ -7,6 +7,7 @@ import { AppDownloadRows } from '../../components/AppDownloadRows';
 import { ConnectClaudeRowSub } from '../../components/ConnectClaudeDrawer';
 import { Wordmark } from '../../components/Brand';
 import { PasskeyIcon } from '../../components/Icons';
+import { BusinessEmailRows, PersonEmailRows } from '../../components/EmailRows';
 import { LoggingStartsInRows } from '../../components/LoggingStartsInRows';
 import { RowIcon } from '../../components/RowIcon';
 import { MalafatRows } from '../../components/MalafatPortal';
@@ -35,7 +36,7 @@ import { termsHref } from '../../terms';
 const APP_MARK_SIZE = 32;
 
 /** Sign-in & security: the ways in, and the apps and keys that act for the person. */
-export function SecurityPane() {
+export function SecurityPane({ workId }: { workId: string | null }) {
   const t = useT();
   const drawers = useAccountDrawers();
   const me = useMe();
@@ -43,22 +44,27 @@ export function SecurityPane() {
   const reviewer = useIsReviewer();
   const PhoneMark = useDirection() === 'rtl' ? PhoneCallRtlIcon : PhoneCallIcon;
   return (
-    <RowGroup>
-      <RowButton label={t('hosted.auth.changePassword')} lead={<RowIcon icon={PasswordIcon} />} onClick={drawers.open} />
-      {/* MUT-762: the person's own phone, shown to an accountant they share books with */}
-      <RowButton label={t('hosted.phone.title')} lead={<RowIcon icon={PhoneMark} />} sub={me.user.phone ? <bdi dir="ltr">{me.user.phone}</bdi> : t('hosted.phone.rowAdd')} onClick={drawers.openPhone} />
-      {/* MUT-115 (DR2): directly after Change password, where passkeys work on this host */}
-      {passkeySupport() && <RowButton label={t('hosted.account.passkeys.title')} lead={<span className="hp-you-row-icon" aria-hidden="true"><PasskeyIcon /></span>} sub={t('hosted.account.passkeys.rowSub')} onClick={drawers.openPasskeys} />}
-      {/* MUT-710: after the other ways in; an API older than 1.135.0 sends no twoFactor */}
-      {me.user.twoFactor && <RowButton label={t('hosted.twoFactor.title')} lead={<RowIcon icon={LockIcon} />} sub={twoFactorRowSub(me.user.twoFactor, t)} onClick={drawers.openTwoFactor} />}
-      {/* MUT-1158: for everyone signed in; the person's own switch is inside the drawer */}
-      <RowButton label={t('hosted.connect.title')} sub={<ConnectClaudeRowSub on={agentAccess} />} onClick={drawers.openConnectClaude} />
-      <RowButton label={t('hosted.connectedApps.title')} lead={<RowIcon icon={LinkIcon} />} onClick={drawers.openConnectedApps} />
-      {/* MUT-1631: an accountant's client number ranges (the desk's own button opens the same drawer) */}
-      {clientIdentityOn(me) && isAccountantRole(me) && <RowNavLink label={t('hosted.desk.identity.ranges.title')} lead={<RowIcon icon={ClientBooksIcon} />} to="/client-books" search={{ ranges: true }} />}
-      {/* MUT-2270 (ux.md R4.5): reviewers only; a change applies to later approvals, a published byline never changes */}
-      {reviewer && <RowNavLink label={t('hosted.account.reviewerName')} lead={<RowIcon icon={PersonIcon} />} to="/client-books/reviews" search={{ name: true, via: 'account' }} />}
-    </RowGroup>
+    <>
+      <RowGroup>
+        {/* MUT-1784: which address is which */}
+        <PersonEmailRows />
+        <RowButton label={t('hosted.auth.changePassword')} lead={<RowIcon icon={PasswordIcon} />} onClick={drawers.open} />
+        {/* MUT-762: the person's own phone, shown to an accountant they share books with */}
+        <RowButton label={t('hosted.phone.title')} lead={<RowIcon icon={PhoneMark} />} sub={me.user.phone ? <bdi dir="ltr">{me.user.phone}</bdi> : t('hosted.phone.rowAdd')} onClick={drawers.openPhone} />
+        {/* MUT-115 (DR2): directly after Change password, where passkeys work on this host */}
+        {passkeySupport() && <RowButton label={t('hosted.account.passkeys.title')} lead={<span className="hp-you-row-icon" aria-hidden="true"><PasskeyIcon /></span>} sub={t('hosted.account.passkeys.rowSub')} onClick={drawers.openPasskeys} />}
+        {/* MUT-710: after the other ways in; an API older than 1.135.0 sends no twoFactor */}
+        {me.user.twoFactor && <RowButton label={t('hosted.twoFactor.title')} lead={<RowIcon icon={LockIcon} />} sub={twoFactorRowSub(me.user.twoFactor, t)} onClick={drawers.openTwoFactor} />}
+        {/* MUT-1158: for everyone signed in; the person's own switch is inside the drawer */}
+        <RowButton label={t('hosted.connect.title')} sub={<ConnectClaudeRowSub on={agentAccess} />} onClick={drawers.openConnectClaude} />
+        <RowButton label={t('hosted.connectedApps.title')} lead={<RowIcon icon={LinkIcon} />} onClick={drawers.openConnectedApps} />
+        {/* MUT-1631: an accountant's client number ranges (the desk's own button opens the same drawer) */}
+        {clientIdentityOn(me) && isAccountantRole(me) && <RowNavLink label={t('hosted.desk.identity.ranges.title')} lead={<RowIcon icon={ClientBooksIcon} />} to="/client-books" search={{ ranges: true }} />}
+        {/* MUT-2270 (ux.md R4.5): reviewers only; a change applies to later approvals, a published byline never changes */}
+        {reviewer && <RowNavLink label={t('hosted.account.reviewerName')} lead={<RowIcon icon={PersonIcon} />} to="/client-books/reviews" search={{ name: true, via: 'account' }} />}
+      </RowGroup>
+      <BusinessEmailRows workId={workId} />
+    </>
   );
 }
 

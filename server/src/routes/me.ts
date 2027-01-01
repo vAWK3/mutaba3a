@@ -746,7 +746,7 @@ export async function withIdentity(c: Context<AppEnv>, store: LedgerStore, user:
   const [passkeys, passkeyDoor] = service ? await Promise.all([service.count(link.uid), service.door()]) : [null, true];
   const suppressed = passkeys === null || passkeys > 0;
   const { passkeyPrompt } = me.user;
-  return { ...me, user: { ...me.user, ...(passkeyPrompt && suppressed ? { passkeyPrompt: { ...passkeyPrompt, due: false } } : {}), identity: { passkeys, passkeyDoor } } } as MeBody;
+  return { ...me, user: { ...me.user, ...(passkeyPrompt && suppressed ? { passkeyPrompt: { ...passkeyPrompt, due: false } } : {}), identity: { passkeys, passkeyDoor, ...(link.email ? { email: link.email } : {}) } } } as MeBody;
 }
 
 /** MUT-2706: marks the profiles whose bill the person can open (identity/bill-page.ts). */
@@ -867,8 +867,10 @@ export function withInvoicingForAll(granted: readonly string[], invoicingForAll:
  * person's own standing: no accountant client books, no billing standing (their own profiles' bills), no operator flag.
  */
 function delegatedMe(me: Awaited<ReturnType<typeof buildMe>>, via: DelegatedVia): Awaited<ReturnType<typeof buildMe>> {
-  const { operator, ...person } = me.user;
+  const { operator, identity, ...rest } = me.user;
   void operator;
+  // MUT-1784: the address they sign in to Barmajiyat with is theirs to read, not a connected app's.
+  const person = identity ? { ...rest, identity: { passkeys: identity.passkeys, passkeyDoor: identity.passkeyDoor } } : rest;
   // MUT-509: the inbox's routes are a person's session only (PERSON), never a delegated token's.
   const user = { ...person, features: person.features.filter((f) => f !== 'invoice_inbox' && f !== 'invoice_copies' && f !== 'accountant_threads' && f !== 'savings_goals' && f !== 'own_withdrawals' && f !== 'phone_nav' && f !== 'approval_notices' && f !== 'document_requests') };
   return { user, profiles: me.profiles.filter((p) => p.id === via.organizationId), limits: me.limits, currencies: me.currencies, terms: me.terms, billingStanding: null };

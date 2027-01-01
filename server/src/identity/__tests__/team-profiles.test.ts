@@ -20,7 +20,7 @@ function setup(opts: { linked?: boolean; rows?: Record<string, TeamMembership | 
     return opts.orgs ?? [];
   });
   const checker = createTeamMembershipChecker({ client: { memberOf }, store: createLocalMembershipStore(now), pepper: 'p', now });
-  const identities = { findByUser: vi.fn(async () => (opts.linked === false ? null : { id: 'l1', uid: 'uid-1', userId: 'user-1', proof: 'EMAIL_CODE' as never, linkedAt: new Date(0) })) };
+  const identities = { findByUser: vi.fn(async () => (opts.linked === false ? null : { id: 'l1', uid: 'uid-1', userId: 'user-1', proof: 'EMAIL_CODE' as never, linkedAt: new Date(0), email: null })) };
   const view = createTeamProfilesView({ identities, client: { orgsOf }, checker, now });
   return { view, memberOf, orgsOf, identities, advance: (s: number) => { t += s * 1000; } };
 }

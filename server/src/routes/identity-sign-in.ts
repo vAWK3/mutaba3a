@@ -249,6 +249,7 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
           throw invalidCredentials();
         }
         if (user.status === 'PENDING_REVIEW') throw underReview();
+        await noteAddress(claims);
         return c.json(await signedIn(c, body.client, user, claims), 200);
       });
     },
@@ -308,7 +309,9 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
         const byUid = await store.barmajiyatIdentities.findByUid(claims.uid);
         if (byUid && byUid.userId !== user.id) throw identityLinkConflict('UID_TAKEN');
         if (!byUid && (await store.barmajiyatIdentities.findByUser(user.id))) throw identityLinkConflict('USER_LINKED');
-        return c.json(await signedIn(c, body.client, user, claims, { uid: claims.uid, proof: body.password !== undefined ? 'PASSWORD' : 'EMAIL' }), 200);
+        const state = await signedIn(c, body.client, user, claims, { uid: claims.uid, proof: body.password !== undefined ? 'PASSWORD' : 'EMAIL' });
+        await noteAddress(claims);
+        return c.json(state, 200);
       });
     },
   );
@@ -358,7 +361,10 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
         }
         const me = async () => c.json(await buildMeFor(c, store, user, terms, c.get('now')()), 200);
         const byUid = await store.barmajiyatIdentities.findByUid(claims.uid);
-        if (byUid?.userId === user.id) return me();
+        if (byUid?.userId === user.id) {
+          await noteAddress(claims);
+          return me();
+        }
         await linkBudget(c, claims.uid, now);
         if (byUid) throw identityLinkConflict('UID_TAKEN');
         if (await store.barmajiyatIdentities.findByUser(user.id)) throw identityLinkConflict('USER_LINKED');
@@ -383,6 +389,7 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
           throw e;
         }
         if (!outcome.linked) throw identityLinkConflict(outcome.reason);
+        await noteAddress(claims);
         if (outcome.created) {
           options.twoFactor.log(c, 'identity.linked', user.id, { method: proof.toLowerCase(), sessionKind: session.kind });
           await options.ownLinkAlerts.identityLinked(c, user);
@@ -439,11 +446,17 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
         }));
         // Conditional on the session still being live: a password change that commits first wins.
         if (!(await store.sessions.markConfirmed(session.id, now, audit))) throw new ApiError('UNAUTHENTICATED', 'This session has ended; sign in again');
+        await noteAddress(claims);
         options.twoFactor.log(c, 'identity.confirmed', user.id, { method: 'identity', sessionKind: session.kind });
         return c.json({ confirmedUntil: new Date(now.getTime() + BARMAJIYAT_CONFIRM_WINDOW_MS).toISOString() }, 200);
       });
     },
   );
+
+  /** MUT-1784: Settings shows the address the person signs in with. Only one Identity verified, and only for a uid connected here. */
+  async function noteAddress(claims: IdentityClaims): Promise<void> {
+    if (claims.emailVerified && claims.email !== null) await store.barmajiyatIdentities.noteEmail(claims.uid, normalizeEmail(claims.email));
+  }
 
   /** AC11: per Barmajiyat account. Its id is never a limiter key as it is: the shared limiter's store is another company's. */
   async function linkBudget(c: Context<AppEnv>, uid: string, now: Date): Promise<void> {
@@ -577,6 +590,7 @@ export function identitySignInRoutes(options: IdentitySignInRouteOptions): OpenA
             now,
           },
         );
+        await noteAddress(claims);
         options.twoFactor.log(c, 'identity.linked', user.id, { method: 'signup', sessionKind });
         attempt.userId = user.id;
         if (user.status === 'PENDING_REVIEW') {

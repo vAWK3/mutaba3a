@@ -7847,6 +7847,8 @@ model BarmajiyatIdentity {
   /// 'PASSWORD' | 'EMAIL' | 'OPERATOR': what proved control.
   proof    String   @db.VarChar(16)
   linkedAt DateTime
+  /// MUT-1784: the verified address of that Barmajiyat account at its last sign-in here, shown to the person alone.
+  email    String?  @db.VarChar(320)
 
   @@map("barmajiyat_identities")
 }

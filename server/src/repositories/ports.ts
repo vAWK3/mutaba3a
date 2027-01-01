@@ -938,6 +938,8 @@ export interface BarmajiyatIdentityRecord {
   userId: string;
   proof: IdentityProof;
   linkedAt: Date;
+  /** MUT-1784: that account's verified address at its last sign-in here; null until one is seen. */
+  email: string | null;
 }
 /** MUT-1753 (ADR-782): a proved connection not written yet. It is saved with the session or the account it belongs to. */
 export type PendingIdentityLink = {
@@ -969,6 +971,8 @@ export interface BarmajiyatIdentityRepository {
   /** One conditional write: refused when the uid belongs to another person or the person already has another uid. Same pair again = linked, nothing changed. `audit` is written only on a new link, and `created` says it was one.
    * `session`: linked from an open session. In the same transaction the session must still be live, and its person ACTIVE, no operator and with this password hash; else StateConflict('user', 'CREDENTIAL_CHANGED'). */
   link(input: { uid: string; userId: string; proof: IdentityProof; at: Date; audit: AuditEventInput[]; session?: { id: string; passwordHash: string | null } }): Promise<LinkIdentityOutcome>;
+  /** MUT-1784: what Identity verified as this account's address, kept for the person to read. Nothing when the uid is connected to nobody. */
+  noteEmail(uid: string, email: string): Promise<void>;
   /** MUT-2584: the operator's way to remove a person's connection, `audit` in the same transaction. Null when there is none. */
   unlink(input: { userId: string; at: Date; audit: AuditEventInput[] }): Promise<BarmajiyatIdentityRecord | null>;
 }

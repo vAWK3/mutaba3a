@@ -6588,14 +6588,20 @@
         "passkeyRefused": "مفتاح المرور هذا ليس لهذا الحساب. جرّب مفتاحًا آخر أو كلمة المرور."
       }
     },
+    "emails": {
+      "signIn": "بريد الدخول",
+      "mail": "رسائل متابعة تصل إلى",
+      "businesses": "بريد المصالح"
+    },
     "connectedApps": {
       "title": "التطبيقات المرتبطة",
       "since": "متصل منذ {date}",
       "lastUsed": "آخر استخدام {date}",
+      "manage": "إدارة",
       "disconnect": "فصل",
-      "confirm": "فصل Malafat عن {firm}؟",
+      "confirm": "فصل {app} عن {firm}؟",
       "keep": "إبقاء",
-      "disconnected": "فُصل Malafat عن {firm}.",
+      "disconnected": "فُصل {app} عن {firm}.",
       "unknownFirm": "مصلحة لم تعد متصلة",
       "empty": "لا توجد تطبيقات متصلة.",
       "acting": "تعمل باسمك",
@@ -6604,10 +6610,10 @@
       "changes": "يعدّل: {list}",
       "readsAndChanges": "يطّلع ويعدّل",
       "readsOnly": "يطّلع فقط",
-      "stops": "يتوقف Malafat عن التصرف باسمك في {firm}.",
+      "stops": "يتوقف {app} عن التصرف باسمك في {firm}.",
       "app": {
         "MALAFAT": "Malafat",
-        "MTHOOL": "Mthool",
+        "MTHOOL": "مثول",
         "SONDOK": "Sondok",
         "DOCS": "مخزن"
       },

@@ -616,6 +616,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-835 | someone invited again gets the new role only, and the inviter is told first (MUT-2781), 2027-01-01 |  | 2027-01-01 |
 | ADR-836 | a fresh Barmajiyat sign-in confirms the open session in place of MTB3A's password (MUT-2586), 2027-01-01 |  | 2027-01-01 |
 | ADR-837 | Barmajiyat says who is on the team, MTB3A says what they may do (MUT-1893), 2027-01-01 |  | 2027-01-01 |
+| ADR-838 | the Barmajiyat address is remembered at sign-in, and business apps are managed on the business's page (MUT-1784), 2027-01-01 |  | 2027-01-01 |
 <!-- index:end -->
 
 ---
@@ -14408,6 +14409,17 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 - **Already elsewhere, uploaded statements:** linked there by default only for the same vendor and in one other profile; found in two, nothing is chosen.
 - `vendorFilingsBy` stays for the inbox's matching (`unassigned/`).
 
+## ADR-838: the Barmajiyat address is remembered at sign-in, and business apps are managed on the business's page (MUT-1784), 2027-01-01
+
+**Context.** A connected person's Barmajiyat address can differ from MTB3A's, and MTB3A kept only the account's id. Basel picked the three email rows and Manage for connected apps (drawing A).
+
+**Decision.**
+1. `barmajiyat_identities.email` holds the address Identity verified, written each time its token is checked here for the connected account. It is for the person to read: it never finds an account, never links one, and mail still goes to MTB3A's own address.
+2. Until one is seen, the row says Barmajiyat with no address. MTB3A's own is never shown in its place.
+3. A delegated token's `/v1/me` leaves it out.
+4. An app connected to a business is connected and disconnected on the business's Barmajiyat page, so MTB3A links there and has no Disconnect of its own.
+
+**Consequences.** After a change of address on Barmajiyat, the row is right from the next sign-in.
 ## ADR-837: Barmajiyat says who is on the team, MTB3A says what they may do (MUT-1893), 2027-01-01
 
 **Context.** A business's people are kept in the Team service, and a person removed there is already refused here within a minute. Nothing here showed a person who was on the team with no MTB3A role. Basel picked the role list in the Team page (wireframe A).

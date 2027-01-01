@@ -119,6 +119,17 @@ export function RowNavLink({ label, sub, to, search, lead, current, dot }: { lab
   );
 }
 
+/** A fact with at most one action beside it: the row itself does nothing (MUT-1784). */
+export function RowFact({ label, sub, lead, action }: { label: ReactNode; sub?: ReactNode; lead?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="hp-you-row hp-you-row--static">
+      {lead}
+      <RowText label={label} sub={sub} />
+      {action}
+    </div>
+  );
+}
+
 /** A row that names something not yet actionable (an app with no store listing yet). */
 export function RowNote({ label, lead }: { label: ReactNode; lead?: ReactNode }) {
   return (

@@ -45,13 +45,13 @@ How to read this file:
 | Sharing and owners | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 11 |
 | Firm | 2 | 4 | 0 | 0 | 1 | 0 | 0 | 7 |
 | Employees | 8 | 3 | 0 | 0 | 1 | 0 | 0 | 12 |
-| Account and security | 23 | 3 | 1 | 0 | 1 | 5 | 1 | 34 |
+| Account and security | 25 | 2 | 1 | 0 | 1 | 5 | 1 | 35 |
 | Auth and onboarding | 11 | 2 | 0 | 0 | 0 | 1 | 1 | 15 |
 | Billing | 4 | 1 | 0 | 0 | 0 | 1 | 0 | 6 |
 | Support and messages | 12 | 1 | 0 | 0 | 0 | 0 | 0 | 13 |
 | Accountant desk | 14 | 16 | 1 | 0 | 3 | 1 | 0 | 35 |
 | Operator | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
-| **All** | **277** | **59** | **3** | **13** | **14** | **13** | **2** | **381** |
+| **All** | **279** | **58** | **3** | **13** | **14** | **13** | **2** | **382** |
 
 ## Home
 
@@ -455,7 +455,8 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Account and security | Set my phone number | PhoneDrawer | Phone sheet | both |  | |
 | Account and security | Connect Claude (agent access) | ConnectClaudeDrawer | none | gap: phone | Related: MUT-434 Done (server+portal Connect Claude), MUT-1393 Planned (phone: Claude lines in To review + Claude on/off switch in Settings), MUT-432 epic I... | MUT-2354 |
 | Account and security | Revoke a connected app | ConnectedAppsDrawer | Connected apps | both |  | |
-| Account and security | See the apps connected to a business I own (MUT-2620) | ConnectedAppsDrawer › Connected to a business | none | gap: phone | portal reads GET /v1/me/business-apps; the phone's Connected apps screen lists only apps acting in the person's name | MUT-2649 |
+| Account and security | See the apps connected to a business I own, and manage them on its Barmajiyat page (MUT-2620, MUT-1784) | ConnectedAppsDrawer › Connected to a business | Connected apps | both |  | |
+| Account and security | See which email signs me in, where MTB3A’s mail goes and each business’s own (MUT-1784) | Settings › Sign-in & security | Sign-in and security | both |  | |
 | Account and security | Approve or deny an app connection | /connect/approve | none (disconnect only) | gap: phone | portal /connect/approve page; phone has connected_apps_repository (list, disconnect) and no approve/deny screen (grep of screens finds none) | MUT-2354 |
 | Account and security | Link or use Malafat sign-in | /malafat | Malafat section | both |  | |
 | Account and security | Change language | Settings language | Language control | both |  | |

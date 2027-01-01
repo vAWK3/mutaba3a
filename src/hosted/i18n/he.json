@@ -6306,14 +6306,20 @@
         "passkeyRefused": "מפתח הגישה הזה אינו של החשבון הזה. נסו מפתח אחר או את הסיסמה."
       }
     },
+    "emails": {
+      "signIn": "האימייל להתחברות",
+      "mail": "הודעות מ-MTB3A נשלחות אל",
+      "businesses": "האימיילים של העסקים"
+    },
     "connectedApps": {
       "title": "אפליקציות מחוברות",
       "since": "מחובר מאז {date}",
       "lastUsed": "שימוש אחרון {date}",
+      "manage": "ניהול",
       "disconnect": "ניתוק",
-      "confirm": "לנתק את Malafat מ-{firm}?",
+      "confirm": "לנתק את {app} מ-{firm}?",
       "keep": "השארה",
-      "disconnected": "Malafat נותק מ-{firm}.",
+      "disconnected": "{app} נותק מ-{firm}.",
       "unknownFirm": "עסק שכבר אינו מחובר",
       "empty": "אין אפליקציות מחוברות.",
       "acting": "פועלות בשמכם",
@@ -6322,7 +6328,7 @@
       "changes": "שינוי: {list}",
       "readsAndChanges": "צפייה ושינוי",
       "readsOnly": "צפייה בלבד",
-      "stops": "Malafat יפסיק לפעול בשמכם ב-{firm}.",
+      "stops": "{app} יפסיק לפעול בשמכם ב-{firm}.",
       "app": {
         "MALAFAT": "Malafat",
         "MTHOOL": "Mthool",

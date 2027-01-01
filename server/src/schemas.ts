@@ -2308,7 +2308,7 @@ export const MeSchema = z
       passkeyPrompt: PasskeyPromptSchema.nullable(),
       /** BAR-77: present only for a person with a Barmajiyat link on a server with the passkey service. `passkeys` null = unknown (the offer is hidden); `passkeyDoor` false = the service's kill switch is on. */
       barmajiyatId: z.string().optional().openapi({ description: 'MAL-1837: the person’s Barmajiyat account. Only under a delegated token, and only when they have one. Since 1.668.0-mut2438.' }),
-      identity: z.object({ passkeys: z.number().int().min(0).nullable(), passkeyDoor: z.boolean() }).strict().optional(),
+      identity: z.object({ passkeys: z.number().int().min(0).nullable(), passkeyDoor: z.boolean(), email: z.string().optional().openapi({ description: 'MUT-1784: the Barmajiyat account’s verified address, as last seen at a sign-in here. Absent until one is seen, and never under a delegated token. Since 1.699.0-mut1784.' }) }).strict().optional(),
       /**
        * MUT-367 (D16): the account's status, for billing to read. Behind a session it is always ACTIVE: a
        * PENDING_REVIEW or DISABLED account can't sign in. Additive since 1.57.0-mut367.

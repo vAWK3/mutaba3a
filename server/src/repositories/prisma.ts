@@ -4907,6 +4907,9 @@ export class PrismaLedgerStore implements LedgerStore {
         return linkIdentityTx(tx, input);
       })));
     },
+    noteEmail: async (uid, email) => {
+      await this.prisma.barmajiyatIdentity.updateMany({ where: { uid, OR: [{ email: null }, { email: { not: email } }] }, data: { email } });
+    },
     unlink: ({ userId, at, audit }) =>
       this.prisma.$transaction(async (tx) => {
         const row = await tx.barmajiyatIdentity.findUnique({ where: { userId } });
@@ -11855,8 +11858,8 @@ function toMembership(row: Prisma.MembershipGetPayload<object>): MembershipRecor
   return { userId: row.userId, organizationId: row.organizationId, role: row.role, createdAt: row.createdAt };
 }
 
-function toBarmajiyatIdentity(row: { id: string; uid: string; userId: string; proof: string; linkedAt: Date }): BarmajiyatIdentityRecord {
-  return { id: row.id, uid: row.uid, userId: row.userId, proof: row.proof as IdentityProof, linkedAt: row.linkedAt };
+function toBarmajiyatIdentity(row: { id: string; uid: string; userId: string; proof: string; linkedAt: Date; email: string | null }): BarmajiyatIdentityRecord {
+  return { id: row.id, uid: row.uid, userId: row.userId, proof: row.proof as IdentityProof, linkedAt: row.linkedAt, email: row.email };
 }
 
 function mapNullable<A, B>(value: A | null, fn: (a: A) => B): B | null {

@@ -10,6 +10,8 @@ export interface SettingsRow {
 }
 
 export const SETTINGS_ROWS: readonly SettingsRow[] = [
+  { id: 'signInEmail', group: 'security' },
+  { id: 'mailEmail', group: 'security' },
   { id: 'changePassword', group: 'security' },
   { id: 'phone', group: 'security' },
   { id: 'passkeys', group: 'security' },
@@ -18,6 +20,7 @@ export const SETTINGS_ROWS: readonly SettingsRow[] = [
   { id: 'connectedApps', group: 'security' },
   { id: 'clientNumbers', group: 'security' },
   { id: 'reviewerName', group: 'security' },
+  { id: 'businessEmails', group: 'security' },
   { id: 'billing', group: 'plan' },
   { id: 'phoneReminders', group: 'notifications' },
   { id: 'tips', group: 'notifications' },

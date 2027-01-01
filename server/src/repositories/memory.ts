@@ -5799,6 +5799,10 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       return this.linkIdentityNow(input);
     },
+    noteEmail: async (uid, email) => {
+      const linked = [...this.identityLinks.values()].find((r) => r.uid === uid);
+      if (linked) this.identityLinks.set(linked.id, { ...linked, email });
+    },
     unlink: async ({ userId, at, audit }) => {
       const linked = [...this.identityLinks.values()].find((r) => r.userId === userId);
       if (!linked) return null;
@@ -5825,7 +5829,7 @@ export class MemoryLedgerStore implements LedgerStore {
     if (byUid?.userId === userId) return { linked: true, identity: byUid, created: false };
     if (byUid) return { linked: false, reason: 'UID_TAKEN' };
     if ([...this.identityLinks.values()].some((r) => r.userId === userId)) return { linked: false, reason: 'USER_LINKED' };
-    const identity: BarmajiyatIdentityRecord = { id: randomUUID(), uid, userId, proof, linkedAt: at };
+    const identity: BarmajiyatIdentityRecord = { id: randomUUID(), uid, userId, proof, linkedAt: at, email: null };
     this.identityLinks.set(identity.id, identity);
     this.pushEvents(audit, at);
     return { linked: true, identity, created: true };

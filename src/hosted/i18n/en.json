@@ -6178,14 +6178,20 @@
         "passkeyRefused": "That passkey isn't this account's. Try another one, or your password."
       }
     },
+    "emails": {
+      "signIn": "Sign-in email",
+      "mail": "Mail from MTB3A goes to",
+      "businesses": "Business emails"
+    },
     "connectedApps": {
       "title": "Connected apps",
       "since": "Connected {date}",
       "lastUsed": "last used {date}",
+      "manage": "Manage",
       "disconnect": "Disconnect",
-      "confirm": "Disconnect Malafat from {firm}?",
+      "confirm": "Disconnect {app} from {firm}?",
       "keep": "Keep",
-      "disconnected": "Malafat is disconnected from {firm}.",
+      "disconnected": "{app} is disconnected from {firm}.",
       "unknownFirm": "an office no longer connected",
       "empty": "No connected apps.",
       "acting": "Acting in your name",
@@ -6194,7 +6200,7 @@
       "changes": "Changes: {list}",
       "readsAndChanges": "Reads and changes",
       "readsOnly": "Reads only",
-      "stops": "Malafat stops acting for you in {firm}.",
+      "stops": "{app} stops acting for you in {firm}.",
       "app": {
         "MALAFAT": "Malafat",
         "MTHOOL": "Mthool",
