@@ -25,14 +25,14 @@ export function MoneyQuestion({ title, rows, action, busy, onPick, testId }: { t
       <ul className="hp-settle-list">
         {rows.map((row) => (
           <li key={row.id} className="hp-settle-row" data-testid={`${testId}-row`}>
-            <div className="hp-settle-row-main">
+            <div className="hp-settle-row-main" id={`hosted-${testId}-${row.id}`}>
               <span className="hp-settle-row-title">{row.title}</span>
               <span className="hp-settle-row-amount">
                 <bdi dir="ltr">{formatDecimal(row.amount, row.currency, language)}</bdi>
               </span>
             </div>
             <p className="hp-settle-row-meta">{row.meta}</p>
-            <Button type="button" variant="secondary" size="sm" disabled={busy} aria-describedby={`hosted-${testId}-title`} onClick={() => onPick(row.id)}>
+            <Button type="button" variant="secondary" size="sm" disabled={busy} aria-describedby={`hosted-${testId}-${row.id}`} onClick={() => onPick(row.id)}>
               {action}
             </Button>
           </li>

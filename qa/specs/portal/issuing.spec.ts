@@ -874,15 +874,20 @@ test('a payment that has its receipt goes on the invoice, and comes off again', 
     await page.getByTestId('issued-receipt').click();
     await drawer.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(drawer.getByRole('heading', { name: 'Already recorded?' })).toBeVisible();
+    await expect(drawer.getByTestId('recorded-payment-row')).toContainText('500');
+    await expect(drawer.getByTestId('recorded-payment-row')).toContainText('Receipt 4');
   });
   await step('Choose Same payment', async () => {
     await drawer.getByRole('button', { name: 'Same payment' }).click();
     await expect(drawer).toHaveCount(0);
     await expect(page.getByTestId('payments-on-invoice')).toContainText('500');
+    await expect(page.getByTestId('issued-receipt')).toHaveCount(0); // Nothing is owed: no receipt is offered.
     expect(issuedBodies(api)).toHaveLength(0);
   });
   await step('Choose Undo on the invoice', async () => {
     await page.getByTestId('payments-on-invoice').getByRole('button', { name: 'Undo' }).click();
     await expect(page.getByTestId('payments-on-invoice')).toHaveCount(0);
+    await expect(page.getByTestId('issued-outstanding')).toContainText('500');
+    await expect(page.getByTestId('issued-receipt')).toBeVisible();
   });
 });

@@ -35,14 +35,10 @@ export function onInvoice(body: IssueDocumentRequest, invoice: Pick<OwedInvoice,
   };
 }
 
-/** "Same payment" for one with no receipt yet: the document is issued from it, for its own amount; no second payment is recorded. */
-export function fromRecorded(body: IssueDocumentRequest, payment: Pick<RecordedPayment, 'id' | 'amount'>, gross: string): IssueDocumentRequest {
+/** "Same payment" for one of the same total with no receipt yet: the document is issued from it, and no second payment is recorded. */
+export function fromRecorded(body: IssueDocumentRequest, payment: Pick<RecordedPayment, 'id'>): IssueDocumentRequest {
   const rest = { ...body };
   delete rest.payment;
   delete rest.projectId;
-  return {
-    ...rest,
-    fromEntry: { kind: 'received', id: payment.id },
-    ...(payment.amount === gross ? {} : { pricesIncludeVat: true, lines: oneLine(body.lines[0]!.description, payment.amount) }),
-  };
+  return { ...rest, fromEntry: { kind: 'received', id: payment.id } };
 }

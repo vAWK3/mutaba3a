@@ -42,12 +42,9 @@ describe('onInvoice', () => {
 });
 
 describe('fromRecorded', () => {
-  it('issues from the payment, with the same lines when the totals are equal', () => {
-    const sent = fromRecorded(body, { id: 'p1', amount: '1180.00' }, '1180.00');
+  it('issues from the payment, with the same lines', () => {
+    const sent = fromRecorded(body, { id: 'p1' });
     expect(sent).toMatchObject({ docType: 'TAX_INVOICE_RECEIPT', fromEntry: { kind: 'received', id: 'p1' }, lines: body.lines, pricesIncludeVat: false });
     expect(sent).not.toHaveProperty('payment');
-  });
-  it('is for the payment’s own amount when it differs', () => {
-    expect(fromRecorded(body, { id: 'p1', amount: '900.00' }, '1180.00')).toMatchObject({ pricesIncludeVat: true, lines: [{ description: 'Design', quantity: '1', unitPrice: '900.00', pricesIncludeVat: true }] });
   });
 });

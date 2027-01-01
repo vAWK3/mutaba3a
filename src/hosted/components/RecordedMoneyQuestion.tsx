@@ -31,7 +31,7 @@ export function RecordedMoneyQuestion({ asked, busy, onInvoice, onSame }: { aske
       action={t('hosted.booksCheck.lib.samePayment')}
       busy={busy}
       onPick={(id) => onSame(asked.payments.find((p) => p.id === id)!)}
-      rows={asked.payments.map((p) => ({ id: p.id, title: formatDay(p.receivedOn, language), amount: p.amount, currency: p.currency, meta: [p.receipt ? `${t('hosted.issue.types.RECEIPT')} ${p.receipt.number}` : null, t(`hosted.payments.method.${p.method}`)].filter(Boolean).join(' · ') }))}
+      rows={asked.payments.map((p) => ({ id: p.id, title: formatDay(p.receivedOn, language), amount: p.samePayment === 'PUT_ON_INVOICE' ? p.unapplied : p.amount, currency: p.currency, meta: [p.receipt ? `${t('hosted.issue.types.RECEIPT')} ${p.receipt.number}` : null, t(`hosted.payments.method.${p.method}`)].filter(Boolean).join(' · ') }))}
     />
   );
 }

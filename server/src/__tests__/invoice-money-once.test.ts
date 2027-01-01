@@ -109,6 +109,17 @@ describe('money for an invoice that is still owed', () => {
     expect((await w.get(`/v1/issuing/recorded-money?documentId=${invoice.id}`)).payments).toEqual([expect.objectContaining({ id: payment.id })]);
   });
 
+  it('a payment request is paid by a payment recorded already: its invoice-receipt, and no second payment', async () => {
+    const w = await world();
+    const request = await w.must(w.issue('PAYMENT_REQUEST', '500.00', { payment: undefined }), 201);
+    const payment = await w.received('500.00');
+    await w.must(w.h.app.request(`/v1/issuing/recorded-money?documentId=${request.id}&amount=500.00`, { headers: w.on }), 404);
+    expect((await w.get(`/v1/issuing/recorded-money?customerId=${w.nour.id}&currency=ILS&amount=500.00`)).payments).toMatchObject([{ id: payment.id, samePayment: 'ISSUE_FROM_PAYMENT' }]);
+    await w.must(w.issue('TAX_INVOICE_RECEIPT', '500.00', { payment: undefined, fromEntry: { kind: 'received', id: payment.id }, appliesToDocumentId: request.id }), 201);
+    expect((await w.get(`/v1/issued-documents/${request.id}`)).paymentRequest).toMatchObject({ status: 'PAID', covered: '500.00' });
+    expect(await w.money()).toEqual({ payments: ['500.00'], owed: ['0.00'] });
+  });
+
   it('a payment with no receipt is not put on an invoice without one', async () => {
     const w = await world();
     const invoice = await w.must(w.issue('TAX_INVOICE', '500.00'), 201);

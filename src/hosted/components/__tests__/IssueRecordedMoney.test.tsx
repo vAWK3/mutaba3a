@@ -39,6 +39,18 @@ function portal(recorded: (query: URLSearchParams) => object, routes: Record<str
   return { ...renderPortal(`/p/${ORG_A}/documents/issued/${INV}`), api };
 }
 type Api = ReturnType<typeof portal>['api'];
+/** The question takes no answer for its first half second. */
+const answer = async (user: ReturnType<typeof portal>['user'], drawer: ReturnType<typeof within>, name: string) => {
+  const button = await drawer.findByRole('button', { name });
+  await waitFor(() => expect(button).toBeEnabled());
+  await user.click(button);
+};
+/** An answer the test gives when it wants to. */
+const later = () => {
+  let give: (r: Response) => void = () => undefined;
+  const answered = new Promise<Response>((resolve) => (give = resolve));
+  return { answered, give };
+};
 const bodies = (api: Api, path: string) => api.calls.filter((c) => c.method === 'POST' && c.url.pathname === path).map((c) => c.body as Record<string, unknown>);
 const issue = async (user: ReturnType<typeof portal>['user']) => {
   await user.click(await screen.findByRole('button', { name: /similar/i }));
@@ -58,7 +70,7 @@ describe('an invoice-receipt beside an owed tax invoice (MUT-2829)', () => {
     expect(await drawer.findByRole('heading', { name: 'Is this payment for this invoice?' })).toHaveFocus();
     expect(drawer.getByTestId('owed-invoice-row')).toHaveTextContent('Tax invoice 12');
     expect(bodies(api, '/v1/issued-documents')).toHaveLength(0);
-    await user.click(drawer.getByRole('button', { name: 'This invoice' }));
+    await answer(user, drawer, 'This invoice');
     await waitFor(() => expect(bodies(api, '/v1/issued-documents')).toHaveLength(1));
     expect(bodies(api, '/v1/issued-documents')[0]).toMatchObject({ docType: 'RECEIPT', appliesToDocumentId: INV, lines: [{ description: 'Payment for Tax invoice 12', unitPrice: '500.00', pricesIncludeVat: true }] });
   });
@@ -67,7 +79,7 @@ describe('an invoice-receipt beside an owed tax invoice (MUT-2829)', () => {
     const { user, api } = portal(() => ({ ...NOTHING, invoices: [OWED, { ...OWED, documentId: 'i2', number: 13 }] }));
     const drawer = await issue(user);
     expect(await drawer.findByRole('heading', { name: 'Is this payment for one of these invoices?' })).toBeInTheDocument();
-    await user.click(drawer.getByRole('button', { name: 'Something else' }));
+    await answer(user, drawer, 'Something else');
     await waitFor(() => expect(bodies(api, '/v1/issued-documents')).toHaveLength(1));
     expect(bodies(api, '/v1/issued-documents')[0]).toMatchObject({ docType: 'TAX_INVOICE_RECEIPT' });
     expect(bodies(api, '/v1/issued-documents')[0]).not.toHaveProperty('appliesToDocumentId');
@@ -79,9 +91,9 @@ describe('an invoice-receipt beside an owed tax invoice (MUT-2829)', () => {
       [`DELETE /v1/issued-documents/${INV}/recorded-payment/${PAY}`]: () => ok(invoice()),
     });
     const drawer = await issue(user);
-    await user.click(await drawer.findByRole('button', { name: 'This invoice' }));
+    await answer(user, drawer, 'This invoice');
     expect(await drawer.findByRole('heading', { name: 'Already recorded?' })).toHaveFocus();
-    await user.click(drawer.getByRole('button', { name: 'Same payment' }));
+    await answer(user, drawer, 'Same payment');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(bodies(api, `/v1/issued-documents/${INV}/recorded-payment`)).toEqual([{ paymentId: PAY, version: 3 }]);
     expect(bodies(api, '/v1/issued-documents')).toHaveLength(0);
@@ -93,7 +105,7 @@ describe('an invoice-receipt beside an owed tax invoice (MUT-2829)', () => {
     const { user, api } = portal(() => ({ ...NOTHING, payments: [payment('ISSUE_FROM_PAYMENT')] }));
     const drawer = await issue(user);
     expect(await drawer.findByRole('button', { name: 'Different payment' })).toBeInTheDocument();
-    await user.click(drawer.getByRole('button', { name: 'Same payment' }));
+    await answer(user, drawer, 'Same payment');
     await waitFor(() => expect(bodies(api, '/v1/issued-documents')).toHaveLength(1));
     expect(bodies(api, '/v1/issued-documents')[0]).toMatchObject({ docType: 'TAX_INVOICE_RECEIPT', fromEntry: { kind: 'received', id: PAY } });
     expect(bodies(api, '/v1/issued-documents')[0]).not.toHaveProperty('payment');
@@ -114,11 +126,107 @@ describe('an invoice-receipt beside an owed tax invoice (MUT-2829)', () => {
       [`POST /v1/issued-documents/${INV}/recorded-payment`]: () => fail(409, 'PERIOD_CLOSED', { month: '2026-10' }),
     });
     const drawer = await issue(user);
-    await user.click(await drawer.findByRole('button', { name: 'This invoice' }));
-    await user.click(await drawer.findByRole('button', { name: 'Same payment' }));
+    await answer(user, drawer, 'This invoice');
+    await answer(user, drawer, 'Same payment');
     expect(await screen.findByText(/October 2026/)).toBeInTheDocument();
     expect(drawer.queryByTestId('recorded-payment-question')).toBeNull();
     expect(bodies(api, '/v1/issued-documents')).toHaveLength(0);
+  });
+
+  it('a second press while it looks, or while it issues, sends nothing more', async () => {
+    const looked = later();
+    const sent = later();
+    const { user, api } = portal(() => NOTHING, { 'GET /v1/issuing/recorded-money': () => looked.answered, 'POST /v1/issued-documents': () => sent.answered });
+    const drawer = await issue(user);
+    await user.click(drawer.getByTestId('issue-submit'));
+    looked.give(ok(NOTHING));
+    await waitFor(() => expect(bodies(api, '/v1/issued-documents')).toHaveLength(1));
+    await user.click(drawer.getByTestId('issue-submit'));
+    sent.give(ok({ ...invoice(), id: 'new', allocationSource: null }, 201));
+    await waitFor(() => expect(screen.queryByTestId('issue-submit')).toBeNull());
+    expect(bodies(api, '/v1/issued-documents')).toHaveLength(1);
+    expect(api.calls.filter((c) => c.url.pathname === '/v1/issuing/recorded-money')).toHaveLength(1);
+  });
+
+  it('closed while it looks, it issues nothing', async () => {
+    const looked = later();
+    const { user, api } = portal(() => NOTHING, { 'GET /v1/issuing/recorded-money': () => looked.answered });
+    const drawer = await issue(user);
+    await waitFor(() => expect(api.calls.some((c) => c.url.pathname === '/v1/issuing/recorded-money')).toBe(true));
+    await user.click(drawer.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByTestId('issue-submit')).toBeNull());
+    looked.give(ok(NOTHING));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(bodies(api, '/v1/issued-documents')).toHaveLength(0);
+  });
+
+  it('a double click on Issue does not answer the question', async () => {
+    const { user, api } = portal(() => ({ ...NOTHING, invoices: [OWED] }));
+    const drawer = await issue(user);
+    const none = await drawer.findByRole('button', { name: 'Something else' });
+    expect(none).toBeDisabled();
+    await user.click(none);
+    expect(drawer.getByTestId('owed-invoice-question')).toBeInTheDocument();
+    expect(bodies(api, '/v1/issued-documents')).toHaveLength(0);
+  });
+
+  it('"Same payment" for another amount fills the form from it and issues only on Issue, asking nothing again', async () => {
+    const { user, api } = portal(() => ({ ...NOTHING, payments: [payment('ISSUE_FROM_PAYMENT', { amount: '300.00', unapplied: '300.00' })] }));
+    const drawer = await issue(user);
+    await answer(user, drawer, 'Same payment');
+    await waitFor(() => expect(screen.getByDisplayValue('300.00')).toBeInTheDocument());
+    expect(bodies(api, '/v1/issued-documents')).toHaveLength(0);
+    await waitFor(() => expect(screen.getByTestId('issue-submit')).toBeEnabled());
+    await user.click(screen.getByTestId('issue-submit'));
+    await waitFor(() => expect(bodies(api, '/v1/issued-documents')).toHaveLength(1));
+    expect(bodies(api, '/v1/issued-documents')[0]).toMatchObject({ docType: 'TAX_INVOICE_RECEIPT', fromEntry: { kind: 'received', id: PAY }, lines: [{ description: 'Design', quantity: '1', unitPrice: '300.00' }] });
+    expect(bodies(api, '/v1/issued-documents')[0]).not.toHaveProperty('payment');
+  });
+
+  it('"Same payment" with no answer keeps the question, and the retry is the same request', async () => {
+    let tries = 0;
+    const { user, api } = portal((q) => (q.get('documentId') ? { ...NOTHING, payments: [payment('PUT_ON_INVOICE')] } : { ...NOTHING, invoices: [OWED] }), {
+      [`POST /v1/issued-documents/${INV}/recorded-payment`]: () => (++tries === 1 ? fail(503, 'UNAVAILABLE') : ok(invoice({ settled: '500.00' }))),
+    });
+    const drawer = await issue(user);
+    await answer(user, drawer, 'This invoice');
+    await answer(user, drawer, 'Same payment');
+    await waitFor(() => expect(tries).toBe(1));
+    expect(drawer.getByTestId('recorded-payment-question')).toBeInTheDocument();
+    await answer(user, drawer, 'Same payment');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const keys = api.calls.filter((c) => c.method === 'POST' && c.url.pathname.endsWith('/recorded-payment')).map((c) => c.headers.get('idempotency-key'));
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+    expect(bodies(api, '/v1/issued-documents')).toHaveLength(0);
+  });
+
+  it('paying a payment request asks about a payment of the same amount recorded already, and only that', async () => {
+    const OWES = 'b1111111-1111-4111-8111-111111111111';
+    const request = invoice({ docType: 'PAYMENT_REQUEST', receivableId: OWES, number: 1, displayNumber: 'PR-0001', paymentRequest: { status: 'UNPAID', covered: '0.00', linked: [], cancellation: null } });
+    const other = payment('ISSUE_FROM_PAYMENT', { id: 'a2222222-2222-4222-8222-222222222222', amount: '300.00', unapplied: '300.00' });
+    const { user, api } = portal(() => ({ ...NOTHING, invoices: [OWED], payments: [other, payment('ISSUE_FROM_PAYMENT')] }), {
+      'GET /v1/issuing/recorded-money': (r) => (r.url.searchParams.get('documentId') ? fail(404, 'NOT_FOUND') : ok({ ...NOTHING, invoices: [OWED], payments: [other, payment('ISSUE_FROM_PAYMENT')] })),
+      [`GET /v1/receivables/${OWES}`]: () => ok({ id: OWES, customerId: CLIENT, origin: 'ADJUSTMENT', originId: null, currency: 'ILS', gross: '500.00', outstanding: '500.00', credited: '0.00', status: 'OPEN', dueDate: '2026-12-05', version: 1 }),
+    }, request);
+    await user.click(await screen.findByTestId('payment-request-pay'));
+    const drawer = within(await screen.findByRole('dialog'));
+    await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
+    await user.click(drawer.getByTestId('issue-submit'));
+    expect(await drawer.findAllByTestId('recorded-payment-row')).toHaveLength(1);
+    await answer(user, drawer, 'Same payment');
+    await waitFor(() => expect(bodies(api, '/v1/issued-documents')).toHaveLength(1));
+    expect(bodies(api, '/v1/issued-documents')[0]).toMatchObject({ docType: 'TAX_INVOICE_RECEIPT', appliesToDocumentId: INV, fromEntry: { kind: 'received', id: PAY } });
+  });
+
+  it('a partly used payment shows what is left of it, and each button names its row', async () => {
+    const { user } = portal((q) => (q.get('documentId') ? { ...NOTHING, payments: [payment('PUT_ON_INVOICE', { amount: '1000.00', unapplied: '300.00' })] } : { ...NOTHING, invoices: [OWED] }));
+    const drawer = await issue(user);
+    expect(await drawer.findByRole('button', { name: 'This invoice' })).toHaveAccessibleDescription(/Tax invoice 12/);
+    await answer(user, drawer, 'This invoice');
+    const row = await drawer.findByTestId('recorded-payment-row');
+    expect(row).toHaveTextContent('300.00');
+    expect(row).not.toHaveTextContent('1,000.00');
   });
 });
 

@@ -5,7 +5,7 @@ import { usePaymentsOnInvoice, useTakePaymentOff } from '../data/recordedMoneyQu
 import { formatDecimal } from '../format/DecimalAmount';
 import { formatDay } from '../format/dates';
 import { useToast } from './Toast';
-import { issueErrorText } from './issueErrorText';
+import { moneyMoveErrorText } from './issueErrorText';
 
 /** MUT-2829: the payments "Same payment" put on this tax invoice, each with its Undo; nothing when there are none. */
 export function PaymentsOnInvoice({ profileId, doc, canIssue }: { profileId: string; doc: Pick<IssuedDocument, 'id' | 'docType' | 'settled'>; canIssue: boolean }) {
@@ -25,7 +25,7 @@ export function PaymentsOnInvoice({ profileId, doc, canIssue }: { profileId: str
             </span>
           </div>
           <p className="hp-settle-row-meta">{formatDay(p.receivedOn, language)}</p>
-          <Button type="button" variant="secondary" size="sm" disabled={off.isPending} onClick={() => off.mutate({ documentId: doc.id, paymentId: p.paymentId }, { onError: (error) => toast(issueErrorText(error, t, language, p.currency)) })}>
+          <Button type="button" variant="secondary" size="sm" disabled={off.isPending} onClick={() => off.mutate({ documentId: doc.id, paymentId: p.paymentId }, { onError: (error) => toast(moneyMoveErrorText(error, t, language)) })}>
             {t('hosted.linkedDocs.undo')}
           </Button>
         </li>

@@ -3818,6 +3818,8 @@ export class FakeApi {
       const paid = (asked.payments as Array<Record<string, Json>>)[0];
       if (!d || !paid) return notFound();
       const on = method === 'POST';
+      const owes = state.owed.get(String(d.receivableId));
+      if (owes) owes.outstanding = on ? 0 : owes.gross;
       Object.assign(d, { settlement: on ? 'PAID' : 'OPEN', settled: on ? d.gross : '0.00', outstanding: on ? '0.00' : d.gross });
       asked.onInvoice = on ? [{ paymentId: paid.id!, number: paid.number!, amount: paid.amount!, currency: paid.currency!, receivedOn: paid.receivedOn! }] : [];
       return json(withFacts(d));

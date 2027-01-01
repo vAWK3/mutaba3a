@@ -24,3 +24,11 @@ export function refusalMessage(error: ApiError, t: (key: string, vars?: Record<s
 
 /** The same for any error, a lost connection included. */
 export const issueErrorText = (error: unknown, t: Parameters<typeof refusalMessage>[1], language: Parameters<typeof refusalMessage>[2], currency: string): string => (error instanceof ApiError ? refusalMessage(error, t, language, currency) : t('hosted.issue.failed'));
+
+/** MUT-2829: why a recorded payment wasn't put on an invoice, or taken off it: nothing is issued, so no issuing refusal says it. */
+export function moneyMoveErrorText(error: unknown, t: Parameters<typeof refusalMessage>[1], language: Parameters<typeof refusalMessage>[2]): string {
+  if (!(error instanceof ApiError) || error.status === 0 || error.status >= 500) return t('hosted.settleClient.failed');
+  const month = (error.details as { month?: unknown } | null)?.month;
+  if (apiErrorReason(error) === 'PERIOD_CLOSED' || error.code === 'PERIOD_CLOSED') return typeof month === 'string' ? t('hosted.expenses.drawer.receipts.refile.closed', { month: formatMonth(month, language) }) : t('hosted.cheques.errors.periodClosed');
+  return t(error.code === 'RATE_LIMITED' ? 'hosted.settleClient.failed' : 'hosted.priceList.changedMeanwhile');
+}
