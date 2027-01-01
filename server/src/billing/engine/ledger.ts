@@ -67,6 +67,8 @@ export interface OwnLine {
   ownerEnd?: Day;
   /** Starts later, with the account that said yes to it: if that account doesn't become the payer after all, neither does this. */
   approvedBy?: string;
+  /** Its owner had ended it for `endsAt`, and it goes on because that account, which pays later, said yes to it. */
+  keptBy?: { accountId: string; endsAt: Day };
   /** A pack: how many are on, how many from next month, and what is charged ahead for them (`paid` is not used). */
   quantity?: number;
   lower?: { quantity: number; from: Day };
@@ -113,7 +115,7 @@ export interface OrgState {
   /** Kept after its last day: the person's grant doesn't come back over the organization. */
   planGrants: OwnGrant[];
   /** By app: a line that starts when its cover ends (BAR-201). `free`: ending it first leaves the business on a free plan. */
-  planned: Record<string, { line: string; from: Day; free: boolean; /** Absent: a month. */ interval?: Interval; /** Bought beside a given plan, not planned by an operator (BAR-350). */ bought?: true }>;
+  planned: Record<string, { line: string; from: Day; free: boolean; /** Absent: a month. */ interval?: Interval; /** Bought beside a given plan, not planned by an operator (BAR-350). */ bought?: true; /** As on a line. */ approvedBy?: string }>;
   /** By app, the operator's one-time setup fee. `month`: the earliest, then the one it was charged in. Kept: there is no second. */
   fees: Record<string, NewSetupFee & { charged: boolean }>;
   /** The first day paid features are off, after a planned line of an organization that isn't free was ended. */
@@ -894,9 +896,7 @@ export class Ledger {
     const account = this.account(accountId, uid);
     const org = this.org(orgId);
     const current = this.linkOn(org, today);
-    // What a payer who doesn't come after all said yes to goes with them: nobody else agreed to pay for it.
-    const gone = org.links.filter((l) => l.from > today && l.accountId !== accountId).map((l) => l.accountId);
-    for (const l of org.lines.filter((x) => x.since > today && x.approvedBy !== undefined && gone.includes(x.approvedBy))) this.callOff(org, l);
+    this.callOffUnagreed(org, today, accountId);
     const open = this.openCharges(orgId);
     const coming = Object.values(org.planned);
     if ((org.lines.length || coming.some((p) => p.bought)) && account.paymentMethod === null) throw new EngineError('NO_PAYMENT_METHOD');
@@ -1020,10 +1020,17 @@ export class Ledger {
     this.account(accountId, uid, 'owner');
     const change = this.changePayer(r.orgId, uid, accountId);
     // A payer who starts next month pays for nothing before it, so the waiting lines start with them.
-    const waits = change.effectiveFrom > this.today(), org = this.org(r.orgId);
+    const today = this.today(), waits = change.effectiveFrom > today, org = this.org(r.orgId);
     for (const w of r.lines) {
+      const app = appOf(w.line), was = org.lines.find((l) => l.line === w.line), booked = was && was.since > today && was.approvedBy === undefined;
+      const end = was && was.since <= today && was.endedWith === undefined ? was.endsAt : was?.ownerEnd, planned = org.planned[app];
       this.addLine(r.orgId, w, waits ? change.effectiveFrom : undefined);
-      for (const l of org.lines) if (waits && l.line === w.line && l.since > this.today()) l.approvedBy = accountId;
+      if (!waits) continue;
+      for (const l of org.lines) if (l.line === w.line) {
+        if (l.since > today) { if (!booked) l.approvedBy = accountId; } else if (end !== undefined && l.endsAt === undefined) l.keptBy = { accountId, endsAt: end };
+      }
+      const next = org.planned[app];
+      if (next?.line === w.line && (planned?.line !== w.line || planned.approvedBy !== undefined)) next.approvedBy = accountId;
     }
     delete this.s.requests[r.id];
     return change;
@@ -1086,6 +1093,7 @@ export class Ledger {
       if (done) return answer;
       if (!link) throw new EngineError('NO_PAYER');
       if (this.s.accounts[link.accountId]!.ownerUid !== b.previousOwner) throw new EngineError('PAYER_NOT_PREVIOUS_OWNER');
+      this.callOffUnagreed(org, day);
       org.links = org.links.filter((l) => l.from <= day);
       Object.assign(link, { to: last, ending: 'handover' });
       org.claims[monthOf(day)] = day;
@@ -1324,17 +1332,7 @@ export class Ledger {
     if (!c.plan && org.lines.some((l) => alive(l, day) && this.cat(l.line).includes?.includes(c.line))) throw new EngineError('LINE_COVERED');
     // An add-on whose plan is ending can't be kept past it.
     if (mine && this.missing(org, c)) throw new EngineError('LINE_REQUIRES', { line: c.requires![0]!, lines: c.requires! });
-    if (mine) {
-      delete mine.endsAt;
-      delete mine.endedWith;
-      delete mine.ownerEnd;
-      mine.interval = boughtBy(mine);
-      delete mine.yearly;
-      if (c.plan) org.lines = org.lines.filter((l) => !(l.plan && l !== mine && appOf(l.line) === app));
-      for (const l of org.lines) if (l.endedWith === c.line) { delete l.endsAt; delete l.endedWith; }
-      if (c.plan) { this.endDependents(org, c.line, today, today); this.attach(org, c, mine, today); }
-      return;
-    }
+    if (mine) { this.goesOn(org, c, mine); return; }
 
     if (org.paused) throw new EngineError('PAUSED');
     const account = this.payingAccount(org, day);
@@ -1591,6 +1589,43 @@ export class Ledger {
     };
   }
 
+  /** A line that was to end, kept after all. */
+  private goesOn(org: OrgState, c: CatalogLine, mine: OwnLine): void {
+    const today = this.today(), app = appOf(c.line);
+    delete mine.endsAt;
+    delete mine.endedWith;
+    delete mine.ownerEnd;
+    delete mine.keptBy;
+    mine.interval = boughtBy(mine);
+    delete mine.yearly;
+    if (c.plan) org.lines = org.lines.filter((l) => !(l.plan && l !== mine && appOf(l.line) === app));
+    for (const l of org.lines) if (l.endedWith === c.line) { delete l.endsAt; delete l.endedWith; }
+    if (c.plan) { this.endDependents(org, c.line, today, today); this.attach(org, c, mine, today); }
+  }
+  /**
+   * What an account that was to pay later said yes to goes with it when it doesn't come: nobody else agreed to pay for it (BAR-350).
+   * The plan before it goes on, or ends on the day its owner had chosen. Called before the links after `day` are dropped;
+   * `staying` is who pays from now on.
+   */
+  private callOffUnagreed(org: OrgState, day: Day, staying?: string): void {
+    const today = this.today();
+    const gone = (id: string | undefined): boolean => id !== undefined && id !== staying && (org.links.some((l) => l.from > day && l.accountId === id) || !org.links.some((l) => l.accountId === id));
+    for (const l of org.lines.filter((x) => x.since > today && gone(x.approvedBy))) {
+      if (!org.lines.includes(l)) continue;
+      const before = l.plan ? org.lines.find((x) => x.plan && x !== l && appOf(x.line) === appOf(l.line) && x.endedWith === 'next' && x.ownerEnd === undefined) : undefined;
+      this.callOff(org, l);
+      if (before) this.goesOn(org, this.cat(before.line), before);
+    }
+    for (const l of [...org.lines]) if (l.keptBy && gone(l.keptBy.accountId)) {
+      const { endsAt } = l.keptBy;
+      delete l.keptBy;
+      if (l.endsAt !== undefined || !org.lines.includes(l)) continue;
+      l.endsAt = endsAt >= today ? endsAt : this.periodEnd(l, today);
+      this.endDependents(org, l.line, l.endsAt);
+    }
+    for (const [app, p] of Object.entries(org.planned)) if (gone(p.approvedBy)) { delete org.planned[app]; this.endBesideGift(org, app); }
+    this.byMonth(org);
+  }
   /** A line that hasn't started never does. */
   private callOff(org: OrgState, l: OwnLine): void {
     const today = this.today();

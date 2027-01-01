@@ -26,7 +26,9 @@ info:
     - An organization has one plan of an app at a time, and one that waits at most: a later purchase takes the place of the one that
       waits. A plan that comes with a new payer starts no earlier than they do; the plan before it stays on until then and is paid
       for by whoever pays now, also when its owner ended it, before or after the new payer said yes (0.19.0). If the new one is called off, the
-      owner's last day holds again, or the end of what is charged since. A trial still on when the new payer
+      owner's last day holds again, or the end of what is charged since. So it does when that payer never comes, because another is
+      chosen or the one before stays: what they said yes to goes with them, also behind a plan that was given, and a plan nobody had ended
+      goes on (0.19.0). A trial still on when the new payer
       starts, ended by its owner or not, goes on as the new plan's, which is charged the day after it; called off before its first
       day, the trial is the first plan's again, to its last day. A trial over before that day is charged for the days until it, by
       the month also when it was bought by the year. Kept after all, it goes by the year again, from the next month when this one
@@ -37,7 +39,7 @@ info:
     - An add-on never goes past its plan (0.19.0). Beside a plan by the month, or one that was given, it goes by the month: asking
       for the year is `409 INTERVAL_KEPT`. Beside a plan by the year it goes by either, and a pack by the year unless the month is
       asked for. By the year, it is charged to the end of the plan's year, a twelfth of the price for each month and this month by
-      its days, and renews with the plan.
+      its days, and renews with the plan. One that ends on the 1st, 2nd or 3rd isn't charged for those days.
     - An add-on or a pack bought while its plan is on trial is on trial too, to the plan's last trial day (0.19.0): its line has
       `trialEndsOn`, it is charged the day after, and ended before then it costs nothing.
     - A yearly line is never charged for a year it won't run (0.18.0): ended, or changed for a smaller plan, before its renewal is
@@ -1576,7 +1578,8 @@ paths:
         with (`409 LINE_COVERED`). It is paid for, by the month, until it ends. It goes on with a plan bought to follow
         that it can be bought beside. Without one, or when that plan includes it, it ends the same day as the given plan (0.19.0),
         and has `endsAt` as soon as that has a last day. Its last month is charged to that day when it is known by then; charged
-        before that, nothing is given back, and bought again in the days already charged it isn't charged twice. Once a
+        before that, nothing is given back, and bought again in the days already charged it isn't charged twice; bought again later
+        in that month, its remaining days are a second charge. Once a
         bought plan has started, it ends with that plan as any add-on does.
         One for each app. The same again: the same answer, with the first `reason` and `by`. Anything else for that app, also after
         it ran out: `409 ALREADY_GIVEN`; its last day is set with `PUT .../gift/{app}`. Another plan can be given once it ran out.
