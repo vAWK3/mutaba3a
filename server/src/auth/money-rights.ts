@@ -75,16 +75,24 @@ export function moneyRightRefusal(
   return null;
 }
 
+/** Where a seat's role comes from: Malafat's list now, or a person's first sign-in claiming a seat kept from it (`RIGHTS`: on a firm whose owners give the rights). */
+export type SeatSource = 'LIST' | 'SIGN_IN' | 'SIGN_IN_RIGHTS';
+
 /**
- * What a seat from Malafat's list makes of a person's membership; null = nothing changes. Where owners give the rights
- * (`rightsGiven`), an old seat never gives or takes one: a Partner's still makes an owner, anybody else starts with
- * their own expenses. Elsewhere, and with the switch off again, the list decides and a right given before it ends.
+ * What a seat makes of a person's membership; null = nothing changes. Only the list itself ends a right given before it
+ * (it is refused while owners give the rights). A kept seat never does, whatever became of the firm's connection. Where
+ * owners give the rights it gives none either: a Partner's makes an owner, anybody else starts with their own expenses.
  */
-export function roleFromSeat(existing: Pick<MembershipRecord, 'role' | 'moneyRightAt'> | null, seat: MembershipRole, rightsGiven: boolean): MembershipRole | null {
-  if (!rightsGiven) return seat;
+export function roleFromSeat(existing: Pick<MembershipRecord, 'role' | 'moneyRightAt'> | null, seat: MembershipRole, source: SeatSource): MembershipRole | null {
+  if (source === 'LIST') return seat;
   if (existing?.moneyRightAt) return null;
-  if (seat === 'OWNER') return 'OWNER';
+  if (source === 'SIGN_IN' || seat === 'OWNER') return seat;
   return existing ? null : 'SUBMITTER';
+}
+
+/** The seat's role at a first sign-in: where owners give the rights the list stands still, so a Partner's counts only while Malafat still says so. */
+export function seatRoleAtSignIn(kept: MembershipRole, said: MembershipRole, rightsGiven: boolean): MembershipRole {
+  return rightsGiven && kept === 'OWNER' && said !== 'OWNER' ? 'SUBMITTER' : kept;
 }
 
 /** The audit action of every giving and taking (`metadata: { from, to }`; `from` is null for somebody who had no role here). */

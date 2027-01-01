@@ -14421,7 +14421,7 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 3. SEE reads as a Bookkeeper and writes nothing, refused in three places: before the route, in its scopes, and in the store guard, which also refuses a write from another profile that names this one. Its row says SUBMITTER, so anything that knows only roles gives less, not more.
 4. Two doors. A Partner acting through Malafat gives or takes any right; never their own, never an owner's. For more than the person has, the Team service is asked at that moment. The firm's key has a route and a store method of its own that can only lower. The design had one route; two make "the key never gives" a fact of the code.
 5. Only on a firm connected to Malafat whose team is TEAM. There the key's member list is refused with the switch on. Any other firm keeps its roles, and `Me` carries no `moneyRight`, which is how Malafat knows.
-6. An owner who sets a role in MTB3A replaces the right given before it. While rights are given, a seat from Malafat's old list gives none: a Partner's seat still makes an owner, anybody else starts with their own expenses. With the switch off again the list decides as before, and the right ends.
+6. An owner who sets a role in MTB3A replaces the right given before it. While rights are given, a seat from Malafat's old list gives none: a Partner's seat makes an owner only while Malafat still says they are one, anybody else starts with their own expenses. With the switch off again the list decides as before, and the right ends.
 
 **Consequences.** With the switch off again the row's role decides: SEE falls to the person's own expenses, MANAGE to RECORD. Connected agents still need an owner, so no right reaches them.
 

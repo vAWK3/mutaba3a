@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heldMoneyRight, moneyRightRefusal, MONEY_RIGHTS, moneyStandingOf, raisesMoneyRight, roleFromSeat, storedMoneyRight } from '../auth/money-rights.js';
+import { heldMoneyRight, moneyRightRefusal, MONEY_RIGHTS, moneyStandingOf, raisesMoneyRight, roleFromSeat, seatRoleAtSignIn, storedMoneyRight } from '../auth/money-rights.js';
 
 /** MUT-2856 (ADR-841): one person's money right, as it is kept, read and compared. */
 const firm = { ownerUserId: null, personalOwnerUserId: null };
@@ -46,11 +46,14 @@ describe('a money right', () => {
 
   it('a seat from Malafat’s list gives no right where owners give them, and decides elsewhere', () => {
     const given = { role: 'SUBMITTER' as const, moneyRightAt: new Date() };
-    expect(roleFromSeat(null, 'BOOKKEEPER', true)).toBe('SUBMITTER');
-    expect(roleFromSeat(null, 'OWNER', true)).toBe('OWNER');
-    expect(roleFromSeat(given, 'BOOKKEEPER', true)).toBeNull();
-    expect(roleFromSeat({ role: 'BOOKKEEPER' }, 'SUBMITTER', true)).toBeNull();
-    expect(roleFromSeat(given, 'BOOKKEEPER', false)).toBe('BOOKKEEPER');
-    expect(roleFromSeat(null, 'BOOKKEEPER', false)).toBe('BOOKKEEPER');
+    expect(roleFromSeat(null, 'BOOKKEEPER', 'SIGN_IN_RIGHTS')).toBe('SUBMITTER');
+    expect(roleFromSeat(null, 'OWNER', 'SIGN_IN_RIGHTS')).toBe('OWNER');
+    expect(roleFromSeat({ role: 'BOOKKEEPER' }, 'SUBMITTER', 'SIGN_IN_RIGHTS')).toBeNull();
+    for (const source of ['SIGN_IN', 'SIGN_IN_RIGHTS'] as const) expect(roleFromSeat(given, 'OWNER', source)).toBeNull();
+    expect(roleFromSeat(null, 'BOOKKEEPER', 'SIGN_IN')).toBe('BOOKKEEPER');
+    expect(roleFromSeat(given, 'BOOKKEEPER', 'LIST')).toBe('BOOKKEEPER');
+    expect(seatRoleAtSignIn('OWNER', 'SUBMITTER', true)).toBe('SUBMITTER');
+    expect(seatRoleAtSignIn('OWNER', 'OWNER', true)).toBe('OWNER');
+    expect(seatRoleAtSignIn('OWNER', 'SUBMITTER', false)).toBe('OWNER');
   });
 });

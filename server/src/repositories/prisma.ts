@@ -134,7 +134,7 @@ import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js'
 import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
 import { issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail, currenciesWrite } from '../personal-profile.js';
-import { heldMoneyRight, moneyRightRefusal, roleFromSeat, storedMoneyRight } from '../auth/money-rights.js';
+import { heldMoneyRight, moneyRightRefusal, roleFromSeat, seatRoleAtSignIn, storedMoneyRight, type SeatSource } from '../auth/money-rights.js';
 import { firmAuditRow, invitationAudit, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal, withOwnerTeamAccessOne } from '../firm.js';
 import { OWNERS_CEILING, grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
@@ -4696,7 +4696,7 @@ export class PrismaLedgerStore implements LedgerStore {
           if (current === input.role && !member?.moneyRightAt) return { kind: 'unchanged' as const, membership: toMembership(await tx.membership.findUniqueOrThrow({ where: key })) };
           // MUT-2856: a role an owner sets replaces the money right given before it.
           const row = await tx.membership.update({ where: key, data: { role: input.role, moneyRight: null, moneyRightByUserId: null, moneyRightAt: null } });
-          await endStaffPayroll(tx, input.organizationId, [input.userId]);
+          if (current !== input.role) await endStaffPayroll(tx, input.organizationId, [input.userId]);
           await tx.auditEvent.createMany({ data: auditRows([roleChangedAudit(input.audit, current, input.role)], input.at) });
           return { kind: 'updated' as const, membership: toMembership(row), from: current };
         }),
@@ -4871,7 +4871,7 @@ export class PrismaLedgerStore implements LedgerStore {
             if (row.userId) {
               const role = membershipRoleOf(m.role);
               const before = await tx.membership.findUnique({ where: { userId_organizationId: { userId: row.userId, organizationId } }, select: { role: true, moneyRight: true } });
-              await upsertSeatMembershipInTx(tx, row.userId, organizationId, role, at);
+              await upsertSeatMembershipInTx(tx, row.userId, organizationId, role, at, 'LIST');
               // MUT-2856: a right that ends with the list is written down too.
               if (before && (before.role !== role || before.moneyRight)) roleChanges.push(memberSyncRoleChangeAudit(organizationId, row.userId, before.role, role, roleAudit ?? SYSTEM_ACTOR));
             } else result.pending++;
@@ -4909,7 +4909,7 @@ export class PrismaLedgerStore implements LedgerStore {
           const row = await tx.externalIdentity.findUnique({ where: { provider_tenantId_subject: { provider, tenantId, subject } } });
           if (count === 0 || !row) return { claimed: false, identity: mapNullable(row, toExternalIdentity) };
           // A link with no firm (the tenant isn't bound to MTB3A) makes no membership.
-          if (row.organizationId) await upsertSeatMembershipInTx(tx, userId, row.organizationId, membershipRoleOf(row.malafatRole as MalafatRole), at);
+          if (row.organizationId) await upsertSeatMembershipInTx(tx, userId, row.organizationId, membershipRoleOf(row.malafatRole as MalafatRole), at, 'SIGN_IN');
           if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows([...audit], at) });
           return { claimed: true, identity: toExternalIdentity(row) };
         }),
@@ -4928,7 +4928,7 @@ export class PrismaLedgerStore implements LedgerStore {
           const { count } = await tx.externalIdentity.updateMany({ where: { id: seat.id, userId: null }, data: { userId: input.userId, linkedAt: input.at, updatedAt: input.at, ...NO_HELD_MARKETING } });
           row = await tx.externalIdentity.findUniqueOrThrow({ where });
           if (count === 0) return row.userId === input.userId ? { kind: 'linked' as const, identity: toExternalIdentity(row) } : { kind: 'elsewhere' as const };
-          if (row.organizationId && !row.removedAt) await upsertSeatMembershipInTx(tx, input.userId, row.organizationId, membershipRoleOf(row.malafatRole as MalafatRole), input.at, input.rightsGiven);
+          if (row.organizationId && !row.removedAt) await upsertSeatMembershipInTx(tx, input.userId, row.organizationId, seatRoleAtSignIn(membershipRoleOf(row.malafatRole as MalafatRole), membershipRoleOf(input.malafatRole), input.rightsGiven === true), input.at, input.rightsGiven ? 'SIGN_IN_RIGHTS' : 'SIGN_IN');
         } else {
           try {
             row = await tx.externalIdentity.create({
@@ -10535,10 +10535,10 @@ async function revokeOAuthGrantsAuditedInTx(tx: Prisma.TransactionClient, userId
 }
 
 /** MUT-594: a seat's membership, created or re-roled by D3. */
-async function upsertSeatMembershipInTx(tx: Prisma.TransactionClient, userId: string, organizationId: string, seatRole: MembershipRole, at: Date, rightsGiven = false): Promise<void> {
+async function upsertSeatMembershipInTx(tx: Prisma.TransactionClient, userId: string, organizationId: string, seatRole: MembershipRole, at: Date, source: SeatSource): Promise<void> {
   await startAccess(tx, { organizationId, userId, at });
   const where = { userId_organizationId: { userId, organizationId } };
-  const role = roleFromSeat(mapNullable(await tx.membership.findUnique({ where }), toMembership), seatRole, rightsGiven);
+  const role = roleFromSeat(mapNullable(await tx.membership.findUnique({ where }), toMembership), seatRole, source);
   if (!role) return;
   await tx.membership.upsert({ where, create: { userId, organizationId, role, createdAt: at }, update: { role, moneyRight: null, moneyRightByUserId: null, moneyRightAt: null } });
   if (role !== 'BOOKKEEPER') await endStaffPayroll(tx, organizationId, [userId]);

@@ -479,7 +479,7 @@ import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMone
 import { allocationStateOf } from '../payments/allocation-state.js';
 import { isBusinessProfile, issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail, currenciesWrite } from '../personal-profile.js';
 import { OWNERS_CEILING, grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
-import { heldMoneyRight, moneyRightRefusal, roleFromSeat, storedMoneyRight } from '../auth/money-rights.js';
+import { heldMoneyRight, moneyRightRefusal, roleFromSeat, seatRoleAtSignIn, storedMoneyRight, type SeatSource } from '../auth/money-rights.js';
 import { firmAuditRow, invitationAudit, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal } from '../firm.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import { memberSyncRoleChangeAudit, membershipRoleOf, SYSTEM_ACTOR } from '../malafat-members.js';
@@ -5572,7 +5572,7 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-2856: a role an owner sets replaces the money right given before it.
       const membership: MembershipRecord = { userId: existing.userId, organizationId: existing.organizationId, role: input.role, createdAt: existing.createdAt };
       this.members.set(key, membership);
-      this.clientRecords.endStaffPayroll(input.organizationId, input.userId);
+      if (existing.role !== input.role) this.clientRecords.endStaffPayroll(input.organizationId, input.userId);
       this.events.push({ id: randomUUID(), createdAt: input.at, ...roleChangedAudit(input.audit, existing.role, input.role) });
       return { kind: 'updated', membership: { ...membership }, from: existing.role };
     },
@@ -5761,7 +5761,7 @@ export class MemoryLedgerStore implements LedgerStore {
           const before = member?.role;
           // MUT-2856: a right that ends with the list is written down too.
           const hadRight = Boolean(member?.moneyRight);
-          this.seatMembership(current.userId, organizationId, role, at);
+          this.seatMembership(current.userId, organizationId, role, at, 'LIST');
           if (before && (before !== role || hadRight)) roleChanges.push(memberSyncRoleChangeAudit(organizationId, current.userId, before, role, roleAudit ?? SYSTEM_ACTOR));
         } else result.pending++;
       }
@@ -5791,7 +5791,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!this.people.has(userId)) throw new ForeignKeyViolation('external_identities.userId');
       Object.assign(seat, { userId, linkedAt: at, marketingEmail: null, updatedAt: at });
       // A link with no firm (the tenant isn't bound to MTB3A) makes no membership.
-      if (seat.organizationId) this.seatMembership(userId, seat.organizationId, membershipRoleOf(seat.malafatRole), at);
+      if (seat.organizationId) this.seatMembership(userId, seat.organizationId, membershipRoleOf(seat.malafatRole), at, 'SIGN_IN');
       this.pushEvents(audit, at);
       return { claimed: true, identity: { ...seat } };
     },
@@ -5806,7 +5806,7 @@ export class MemoryLedgerStore implements LedgerStore {
         : { id: randomUUID(), provider, tenantId, subject, organizationId, email, malafatRole, userId, linkedAt: at, removedAt: null, marketingEmail: null, createdAt: at, updatedAt: at };
       this.seats.set(key, linked);
       // A pending seat's membership comes with the link (D7); a removed seat or a bare link makes none.
-      if (linked.organizationId && !linked.removedAt && seat) this.seatMembership(userId, linked.organizationId, membershipRoleOf(linked.malafatRole), at, rightsGiven);
+      if (linked.organizationId && !linked.removedAt && seat) this.seatMembership(userId, linked.organizationId, seatRoleAtSignIn(membershipRoleOf(linked.malafatRole), membershipRoleOf(malafatRole), rightsGiven === true), at, rightsGiven ? 'SIGN_IN_RIGHTS' : 'SIGN_IN');
       this.pushEvents(audit, at);
       return { kind: 'linked', identity: { ...linked } };
     },
@@ -5936,11 +5936,11 @@ export class MemoryLedgerStore implements LedgerStore {
   }
 
   /** MUT-594: a seat's membership, created or re-roled (the Prisma store's upsert). */
-  private seatMembership(userId: string, organizationId: string, seatRole: MembershipRole, at: Date, rightsGiven = false): void {
+  private seatMembership(userId: string, organizationId: string, seatRole: MembershipRole, at: Date, source: SeatSource): void {
     this.startAccess(userId, organizationId, at);
     const key = membershipKey(userId, organizationId);
     const existing = this.members.get(key);
-    const role = roleFromSeat(existing ?? null, seatRole, rightsGiven);
+    const role = roleFromSeat(existing ?? null, seatRole, source);
     if (!role) return;
     if (existing) {
       existing.role = role;
