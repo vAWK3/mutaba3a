@@ -420,7 +420,7 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
         role,
         at: now,
         maxStaff: cap,
-        audit: withAuditMetadata({ organizationId: organization.id, actorType: 'USER' as const, actorId: user.id, action: 'membership.granted', entityType: 'user', entityId: userId, requestId }, { ...again, via: 'team' }),
+        audit: { organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'membership.granted', entityType: 'user', entityId: userId, requestId, metadata: { ...again, via: 'team' } },
       });
       if (result.kind === 'already_member') throw new ApiError('CONFLICT', 'This person already has a role here', { reason: 'ALREADY_MEMBER' });
       if (result.kind !== 'added') throw refusalError(c, result, plan);
