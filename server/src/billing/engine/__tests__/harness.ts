@@ -137,6 +137,8 @@ export function harness(start: string, o: { store?: EngineStore; newOrg?: () => 
       });
       collector.owed.set(`cus_${id}`, minor);
     },
+    /** PAYMENTS_OPEN, as the server has it: what the engine says of sales and what it takes are one setting. */
+    async setSales(open) { options.paymentsOpen = open; },
     async events() { return (await store.unsentEvents(new Date('2100-01-01'), 1000)).map(({ tries: _, ...e }) => e); },
   };
   return { engine, options, store, collector, adapter, call, app, people, covered, given, paying, errors, setNow: (d: Date) => { now = d; } };

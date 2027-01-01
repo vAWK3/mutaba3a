@@ -140,7 +140,10 @@ export class BillingEngine {
         if (!org.planGrants.some((x) => x.grantRef === grantRef)) given.orgs.push(id);
       }
     }
-    return new Ledger({ state, now, catalog: this.o.catalog, newId: (prefix) => `${prefix}_${randomUUID().replaceAll('-', '')}`, known: new Set(facts.keys()), rules, ...(this.o.jurisdictions ? { jurisdictions: this.o.jurisdictions } : {}) });
+    const ledger = new Ledger({ state, now, catalog: this.o.catalog, newId: (prefix) => `${prefix}_${randomUUID().replaceAll('-', '')}`, known: new Set(facts.keys()), rules, ...(this.o.jurisdictions ? { jurisdictions: this.o.jurisdictions } : {}) });
+    // BAR-341: always yes or no, from the setting that refuses a purchase.
+    ledger.setSales(!this.closed);
+    return ledger;
   }
 
   /** What one call sees. It changes nothing. */
