@@ -37,6 +37,11 @@
 - Changed (website): the row reads Waiting for approval, with or without a document. Totals unchanged.
 - Files: src/hosted/pages/expenses/expenseDocumentRows.ts, pages/views/ExpenseDocumentRow.tsx; tests.
 
+## 2027-01-01 - "To issue" ran out of time on Home and Waiting for you (MUT-2844)
+- Why: opening the portal or the phone app sends about 20 reads at once to a pool of 5 database connections; To issue takes the most steps, so it passed the 1.5 s source limit first. The queries themselves were not slow.
+- Changed (server): customer names are one read instead of one per customer; the due inputs are read in two steps instead of three; Home reads the repeat dates alongside the list. Same answers. Files: server/src/home/sources/issuing.ts, server/src/repositories/prisma.ts; test server/src/__tests__/routes-to-issue-pin.test.ts.
+- No migration, no contract change. The pool (`db_pool_size` 5) and the database tier are unchanged.
+
 ## 2027-01-01 - Confirm it's you with Barmajiyat, in place of the MTB3A password (MUT-2586, ADR-836)
 - Why: an account that started from Barmajiyat has no password its person knows, so they could not close it.
 - Changed (server): `POST /v1/sessions/current/confirm` takes the token of the Barmajiyat page's `mode=confirm` and marks this session for 10 minutes. Only the connected Barmajiyat account, signed in there at most 10 minutes ago. Closing the account, adding a passkey and the two-step routes then need no current password; a password still works, the second step is still asked for, and an operator is refused. Migration 20270101160000 adds `sessions.confirmedAt` (nullable). Contract 1.697.0-mut2586.
