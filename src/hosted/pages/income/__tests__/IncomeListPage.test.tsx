@@ -57,10 +57,10 @@ afterEach(() => {
 });
 
 describe('Income of the new navigation (MUT-2539)', () => {
-  it('has its five states, asks the server for each and keeps it in the address', async () => {
+  it('has its states, asks the server for each and keeps it in the address', async () => {
     const { user, router, asked } = setup();
     await screen.findAllByTestId('income-row');
-    expect(within(screen.getByRole('tablist', { name: 'Income' })).getAllByRole('tab').map((x) => x.textContent)).toEqual(['All', 'To collect', 'Collected', 'To issue', 'Written off']);
+    expect(within(screen.getByRole('tablist', { name: 'Income' })).getAllByRole('tab').map((x) => x.textContent)).toEqual(['All', 'To collect', 'Collected', 'To issue', 'Written off', 'Reversed']);
     expect(asked()).toMatchObject({ list: 'full' });
     for (const [tab, state, server] of [['To collect', 'to-collect', 'unpaid'], ['Collected', 'collected', 'paid'], ['To issue', 'to-issue', 'to-issue'], ['Written off', 'written-off', 'written-off']] as const) {
       await user.click(screen.getByRole('tab', { name: tab }));
@@ -324,5 +324,41 @@ describe('Income of the new navigation (MUT-2539)', () => {
     await screen.findAllByTestId('income-document-row');
     expect(screen.queryByTestId('income-totals')).toBeNull();
     expect(stub.calls.some((c) => c.url.pathname === '/v1/income/amounts')).toBe(false);
+  });
+});
+
+describe('Reversed payments, from Income (MUT-2761)', () => {
+  const pay = (n: number, o: Record<string, unknown> = {}) => ({
+    id: id(900 + n), number: `PAY-${n}`, customerId: C1, projectId: P1, receivedOn: '2026-11-02', method: 'BANK', currency: 'ILS', amount: '500.00', unallocated: '500.00', status: 'REVERSED', allocations: [],
+    reversedAt: '2026-11-03T10:00:00Z', reversalReason: 'Wrong job', reversalReasonCode: null, replacedByPaymentId: null, origin: 'capture', capturedBy: { userId: 'u', name: 'N' }, captureSource: null, madeIn: null, notForInvoice: false, version: 2, createdAt: '2026-11-02T10:00:00Z', walkIn: false, reference: null, ...o,
+  });
+  const reversedRoutes = (items: unknown[]) => ({ 'GET /v1/payments': () => ok({ items, nextCursor: null }) });
+  const paymentCalls = (stub: ReturnType<typeof setup>['stub']) => stub.calls.filter((c) => c.url.pathname === '/v1/payments');
+
+  it('lists the reversed payments, not one the person only undid, with no total and no export', async () => {
+    const { user, router, stub } = setup(undefined, { routes: reversedRoutes([pay(1), pay(2, { reversalReason: 'capture_undo' })]) });
+    await screen.findAllByTestId('income-row');
+    expect(paymentCalls(stub)).toHaveLength(0);
+    await user.click(screen.getByRole('tab', { name: 'Reversed' }));
+    await waitFor(() => expect(locationOf(router)).toContain('state=reversed'));
+    expect(await screen.findByText('PAY-1')).toBeInTheDocument();
+    expect(screen.queryByText('PAY-2')).toBeNull();
+    expect(Object.fromEntries(paymentCalls(stub).at(-1)!.url.searchParams)).toMatchObject({ status: 'REVERSED' });
+    expect(screen.queryByTestId('income-totals')).toBeNull();
+    expect(screen.queryAllByTestId('income-row')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /export/i })).toBeNull();
+    // The only tabs are Income's own: the old list's All / Posted / Reversed chips are not drawn under them.
+    expect(screen.queryByRole('tab', { name: 'Posted' })).toBeNull();
+  });
+
+  it('opens from the address, narrowed by the customer, and says so when there is none', async () => {
+    const { stub } = setup(undefined, { path: `/owed?view=documents&state=reversed&customerId=${C1}`, routes: reversedRoutes([]) });
+    await screen.findByRole('button', { name: /clear filters/i });
+    expect(Object.fromEntries(paymentCalls(stub).at(-1)!.url.searchParams)).toMatchObject({ status: 'REVERSED', customerId: C1 });
+  });
+
+  it('with none at all, says nothing is here', async () => {
+    setup(undefined, { path: '/owed?view=documents&state=reversed', routes: reversedRoutes([]) });
+    expect(await screen.findByText('Nothing here.')).toBeInTheDocument();
   });
 });

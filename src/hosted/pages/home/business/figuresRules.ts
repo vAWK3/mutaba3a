@@ -1,4 +1,4 @@
-import type { ActivitySummary, Currency, HostedProfile } from '../../../api/client';
+import type { ActivitySummary, Currency, HostedProfile, WithholdingSummary } from '../../../api/client';
 import { canReadReports } from '../../../data/reports';
 import { isZeroDecimal } from '../../../format/DecimalAmount';
 import type { HomeRead } from './useHomeViewed';
@@ -22,6 +22,14 @@ export function figureLines(currencies: ActivitySummary['currencies'], side: Fig
   const rank = (line: FigureLine) => (line.currency === main ? 0 : 1);
   lines.sort((a, b) => rank(a) - rank(b));
   return lines.length > 0 ? lines : [{ currency: main, value: ZERO }];
+}
+
+export type WithheldTotals = NonNullable<WithholdingSummary['totals']>;
+
+/** MUT-2763: one line per currency something was withheld in, the main one first; never added together. */
+export function withheldLines(totals: WithheldTotals, main: Currency): FigureLine[] {
+  const lines = totals.map((t) => ({ currency: t.currency, value: t.withheld }));
+  return lines.sort((a, b) => (a.currency === main ? 0 : 1) - (b.currency === main ? 0 : 1));
 }
 
 /** Staff who can read neither income nor expenses don't get the block (reports' own rule). */

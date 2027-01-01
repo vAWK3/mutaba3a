@@ -66,6 +66,53 @@ test('Reports lists what each client withheld in the period', { tag: '@portal.wi
     await expect(card.getByRole('heading', { name: 'Withholding tax' })).toBeVisible();
     await expect(card.getByTestId('withholding-row')).toHaveText(/Client 1.*500\.00/);
   });
+
+  await step('Open Client 1 in the card', async () => {
+    const row = page.getByTestId('withholding-row');
+    await row.locator('summary').click();
+    await expect(row.locator('details')).toHaveAttribute('open', '');
+    await expect(row.locator('details')).toContainText('10,000.00');
+  });
+});
+
+test('A payment short of what was owed asks where the rest is, and withheld settles it', { tag: '@portal.withholding.short-question' }, async ({ page, step }) => {
+  const api = world();
+  const drawer = page.getByRole('dialog', { name: /Record payment/ });
+  await step('Open Record payment on a 10,000 entry and type 9,500', async () => {
+    await api.open(page, `/p/${OFFICE_A}/receivables`);
+    await recordPayment(page);
+    await drawer.getByLabel('Amount (ILS)').fill('9500');
+    await expect(drawer.getByTestId('shortfall-question')).toContainText('500.00 less than owed');
+  });
+  await step('Press Record payment with no answer', async () => {
+    await drawer.getByRole('button', { name: 'Record payment' }).click();
+    await expect(drawer.getByTestId('shortfall-question').getByRole('alert')).toBeVisible();
+    expect(api.calls('POST', /^\/v1\/receivables\/[^/]+\/settle(-and-issue)?$/)).toHaveLength(0);
+  });
+  await step('Choose Withheld at source and record', async () => {
+    await page.addLocatorHandler(page.getByTestId('next-step-done'), (done) => done.click());
+    await drawer.getByRole('radio', { name: 'Withheld at source' }).click();
+    await drawer.getByRole('button', { name: 'Record payment' }).click();
+    await expect(drawer).toHaveCount(0);
+    const [sent] = api.calls('POST', /^\/v1\/receivables\/[^/]+\/settle(-and-issue)?$/);
+    expect(sent!.body).toMatchObject({ amount: '10000.00', withholding: { amount: '500.00' } });
+  });
+});
+
+test('The home page shows what was withheld this year and opens the report', { tag: '@portal.withholding.home-line' }, async ({ page, step }) => {
+  const api = world();
+  await recordWithFivePercent(api, page, async (_title, body) => body());
+  const line = page.getByRole('group', { name: /^Withholding tax · \d{4}$/ });
+  await step('Open the home page', async () => {
+    await api.open(page, `/p/${OFFICE_A}`);
+    await expect(line).toBeVisible();
+    await expect(line).not.toContainText('500.00');
+  });
+  await step('Press Show, then the amount', async () => {
+    await page.getByRole('button', { name: /Show/ }).first().click();
+    await line.getByRole('link', { name: /500\.00/ }).click();
+    await expect(page.getByTestId('withholding-report')).toBeInViewport();
+  });
 });
 
 test('Withholding tax stays hidden while the API does not name it', { tag: '@portal.withholding.hidden-off' }, async ({ page, step }) => {

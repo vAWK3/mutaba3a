@@ -543,7 +543,7 @@ export type QuoteState = (typeof QUOTE_STATES)[number];
 
 export interface DocumentsListSearch {
   /** The older table's chip (unpaid, overdue, paid, cancelled), or layout C's segment (to-collect, collected). */
-  state?: DocState | Exclude<IncomeDocState, 'all'> | 'to-review' | 'to-issue' | 'written-off';
+  state?: DocState | Exclude<IncomeDocState, 'all'> | 'to-review' | 'to-issue' | 'written-off' | 'reversed';
   /** MUT-1975: the Quotes chip (quotes only; the payment chips don't apply), and a quote state within it. */
   quotes?: true;
   quoteState?: QuoteState;
@@ -562,7 +562,7 @@ export interface DocumentsListSearch {
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const parseDocumentsList = (raw: Raw): DocumentsListSearch =>
   compact({
-    state: oneOf(raw.state, DOC_STATES) ?? oneOf(raw.state, ['to-collect', 'collected', 'to-issue', 'written-off'] as const),
+    state: oneOf(raw.state, DOC_STATES) ?? oneOf(raw.state, ['to-collect', 'collected', 'to-issue', 'written-off', 'reversed'] as const),
     quotes: flag(raw.quotes),
     quoteState: flag(raw.quotes) ? oneOf(raw.quoteState, QUOTE_STATES) : undefined,
     accepted: flag(raw.quotes) ? flag(raw.accepted) : undefined,
@@ -794,6 +794,8 @@ export interface ProfileDrawerSearch {
   inquiry?: string;
   /** MUT-2002 (MUT-1425 R2): an accountant's connection request in its accept drawer (`?request=<id>`), over any page; the push and the mail land here. */
   request?: string;
+  /** MUT-2690: an accountant's document request in its drawer (`?asked=<id>`), over any page of the profile. */
+  asked?: string;
   /**
    * MUT-362 DR2: the Subscribe step inside the Billing drawer, deep-linkable (MUT-361's locked screen opens it).
    * MUT-418: `welcome`, the first-run "Your 14-day free trial has started" step.
@@ -815,7 +817,7 @@ export interface ProfileDrawerSearch {
   /** MUT-2324: `?chase=<customerId>:<currency>`, the collections chase drawer. */
   chase?: string;
 }
-export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'create', 'find', 'found', 'issueDocument', 'addInvoices', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'billingAddress', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread', 'talk', 'talks', 'inquiry', 'request', 'chase'] as const;
+export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'create', 'find', 'found', 'issueDocument', 'addInvoices', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'billingAddress', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread', 'talk', 'talks', 'inquiry', 'request', 'asked', 'chase'] as const;
 
 /** MUT-1384: the server's support categories (server/src/support/priority.ts), for `?askCategory=`. */
 const SUPPORT_CATEGORY_KEYS = ['signin', 'money', 'tax_authority', 'security', 'how_to', 'billing', 'idea', 'other'] as const;
@@ -962,6 +964,7 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     talks: id(raw.talks),
     inquiry: id(raw.inquiry),
     request: id(raw.request),
+    asked: id(raw.asked),
     chase: typeof raw.chase === 'string' && /^[0-9a-f-]{36}:[A-Z]{3}$/i.test(raw.chase) ? raw.chase : undefined,
     step: raw.step === 'subscribe' || raw.step === 'switch' || raw.step === 'cancel' || raw.step === 'change' ? raw.step : undefined,
     billingPlan: raw.billingPlan === 'starter' || raw.billingPlan === 'solo' || raw.billingPlan === 'business' || raw.billingPlan === 'firm' ? raw.billingPlan : undefined,
@@ -1022,3 +1025,15 @@ export interface ReviewsSearch {
 }
 export const parseReviewsSearch = (raw: Raw): ReviewsSearch =>
   compact({ item: id(raw.item), name: flag(raw.name), tab: raw.tab === 'history' ? ('history' as const) : undefined, via: oneOf(raw.via, ['email', 'pill', 'account'] as const) });
+
+/** MUT-2817: a month's page keeps the step that is open (`part`: `step` is the Billing drawer's), and the paper open in To review. */
+export interface BooksMonthSearch {
+  part?: 'review' | 'statements' | 'needs' | 'check' | 'close';
+  item?: string;
+}
+
+export function parseBooksMonthSearch(search: Raw): BooksMonthSearch {
+  const part = oneOf(search.part, ['review', 'statements', 'needs', 'check', 'close'] as const);
+  const item = text(search.item);
+  return { ...(part ? { part } : {}), ...(item ? { item } : {}) };
+}

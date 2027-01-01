@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useEffect, useRef, type ReactNode, type Ref } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode, type Ref } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { ChevronIcon } from '../../../components/icons/generated';
@@ -17,19 +17,37 @@ export type SectionPage = { to: string; search?: Record<string, string> } | null
 export const HEAD_ID = 'hp-wait-open';
 export const focusHead = () => requestAnimationFrame(() => document.getElementById(HEAD_ID)?.focus());
 
-export function WaitingSections({ sections, open, onPick, children }: { sections: readonly WaitingGroup[]; open: WaitingGroup; onPick: (source: WaitingSource) => void; children: ReactNode }) {
+/** MUT-2817: the heading over the book sections, with their total and the way to the months. */
+export interface BooksHead {
+  to: string;
+  sources: readonly WaitingSource[];
+}
+
+export function WaitingSections({ sections, open, onPick, children, books }: { sections: readonly WaitingGroup[]; open: WaitingGroup; onPick: (source: WaitingSource) => void; children: ReactNode; books?: BooksHead }) {
   const { t } = useLanguage();
+  const inBooks = books ? sections.filter((s) => books.sources.includes(s.source)) : [];
+  // A closing reminder is not one of the things to finish
+  const booksCount = inBooks.reduce((sum, s) => sum + (s.source === 'month_not_closed' ? 0 : s.count), 0);
   return (
     <div className="hp-wait-split">
       <nav className="hp-wait-rail" aria-label={t('hosted.nav.places.waiting')}>
         {sections.map((section) => {
           const Icon = SOURCE_ICON[section.source];
+          const head = books && section === inBooks[0];
           return (
-            <button key={section.source} type="button" className="hp-wait-pick press" aria-current={section.source === open.source ? 'true' : undefined} data-source={section.source} onClick={() => onPick(section.source)}>
+            <Fragment key={section.source}>
+              {head && (
+                <Link to={books.to} className="hp-wait-books">
+                  <span className="hp-wait-pick-title">{t('hosted.booksCheck.g.books')}</span>
+                  <span className="hp-wait-count">{booksCount}</span>
+                </Link>
+              )}
+              <button type="button" className="hp-wait-pick press" aria-current={section.source === open.source ? 'true' : undefined} data-source={section.source} onClick={() => onPick(section.source)}>
               <Icon size={22} aria-hidden="true" />
               <span className="hp-wait-pick-title">{t(SOURCE_TITLE[section.source])}</span>
               <span className="hp-wait-count">{section.count}</span>
-            </button>
+              </button>
+            </Fragment>
           );
         })}
       </nav>

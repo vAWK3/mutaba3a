@@ -1,3 +1,5 @@
+import type { CreateExpenseReceiptInput } from '../ports.js';
+import type { PaymentRecord } from '../ports.js';
 import { randomUUID } from 'node:crypto';
 import type { StatementReading } from '../../bank-statements/types.js';
 import { ENGINE_VERSION, type Finding, type RunCounts } from '../../books-check/types.js';
@@ -91,7 +93,7 @@ const must = <T extends { kind: string }, K extends T['kind']>(result: T, kind: 
   return result as Extract<T, { kind: K }>;
 };
 
-export async function readyReceipt(store: LedgerStore, organizationId: string, input: ReturnType<ReturnType<typeof inputs>['receipt']>) {
+export async function readyReceipt(store: LedgerStore, organizationId: string, input: ReturnType<ReturnType<typeof inputs>['receipt']> & Pick<CreateExpenseReceiptInput, 'suggested'>) {
   const made = await store.expenseReceipts.create(input, at(1));
   return (await store.expenseReceipts.complete(organizationId, made.id, at(1)))!;
 }
@@ -154,7 +156,8 @@ export async function seedWorld(store: LedgerStore) {
   const toWaive = await store.expenses.create(make.expense(), at(2));
   const waivedExpense = (await store.expenses.setReceiptWaived(A, toWaive.id, true, at(3)))!.record;
   const batchId = randomUUID();
-  const filedReceipt = await readyReceipt(store, A, make.receipt(expense.id));
+  // MUT-2764: a paper with a number, so `papersCarrying` has something of A’s to find.
+  const filedReceipt = await readyReceipt(store, A, { ...make.receipt(expense.id), suggested: { readerVersion: 't', documentNumber: { value: '47820', source: 'ocr', confidence: 0.9 } } });
   const loose = await readyReceipt(store, A, make.receipt(null, batchId));
   await store.expenseReceipts.setKey(A, loose.id, `k/${loose.id}`);
   await store.expenseReceipts.setContentHash(loose.id, 'a'.repeat(64));
@@ -228,6 +231,10 @@ export async function seedWorld(store: LedgerStore) {
   const note = must(await store.issuing.issue(make.document(customer.id, { docType: 'DELIVERY_NOTE' }), at(2)), 'issued').document;
   await store.issuing.setNoteNotForInvoice(A, note.id, true, user.id, at(2));
   const receiptDoc = must(await store.issuing.issue(make.document(customer.id, { docType: 'TAX_INVOICE_RECEIPT' }), at(2)), 'issued').document;
+  // MUT-2829: two payments with a receipt from elsewhere: one free, one put on the invoice.
+  const [receipted, putOn] = [await store.payments.create(make.payment({ customerId: customer.id, amountMinor: 1_000n, receiptNumber: '771', allocations: [] }), at(2)), await store.payments.create(make.payment({ customerId: customer.id, amountMinor: 1_000n, receiptNumber: '772', allocations: [] }), at(2))].map((c) => c.payment) as [PaymentRecord, PaymentRecord];
+  const putInvoice = must(await store.issuing.issue(make.document(customer.id), at(2)), 'issued').document;
+  must(await store.issuing.putPaymentOnInvoice(A, { documentId: putInvoice.id, receivableId: putInvoice.receivableId!, paymentId: putOn.id, expectedVersion: putOn.version }, at(3)), 'done');
   const externalFile = randomUUID();
   const external = (await store.issuing.attachExternal({ organizationId: A, entryKind: 'OWED', entryId: partPaid.id, attachmentId: externalFile, number: MARK, documentDate: TODAY, createdByUserId: user.id, createdAt: at(3) }, { filename: `${MARK}.pdf`, mimeType: 'application/pdf', sizeBytes: 1, storageKey: `k/${externalFile}`, customerId: customer.id, paymentId: null, requestId: null })).record;
   const saved = must(await store.savedItems.create(A, savedItem, user.id, null, at(1)), 'created').item;
@@ -271,7 +278,7 @@ export async function seedWorld(store: LedgerStore) {
     customer, emptyCustomer, project, emptyProject, proposed, archivedProject, category, vendor, unusedVendor, account, agreement, installments, owed, invoiceable, partPaid, credited, writtenOff,
     allocated, unallocated: allocatedLater.payment, captured, anonymous, byCheque, bareCheque, chequeIn, bounced, chequeOut, chequeExpense, chequeIntake, replaced, joined, firstMatter,
     expense, bareExpense, waivedExpense, filedReceipt, looseReceipt, pendingReceipt, pendingOnExpense, batchId, bill, unpaidBill, billReceipt, billPayment, supplierCredit: (await store.supplierCredits.getById(A, supplierCredit.view.credit.id))!, creditNote, looseCreditNote, external, glSpare,
-    attachment, conversion, group, budget: budget.budget, lines: budget.lines, goal, goalEntry, regularItem, boughtGoal, withdrawal, regularMonth, readId, statementConfirm, invoice, quote, spareQuote, paymentRequest, note, receiptDoc, saved, books, glAccounts, entry, run, finding: foundFinding!,
+    attachment, conversion, group, budget: budget.budget, lines: budget.lines, goal, goalEntry, regularItem, boughtGoal, withdrawal, regularMonth, readId, statementConfirm, invoice, receipted, putOn, putInvoice, quote, spareQuote, paymentRequest, note, receiptDoc, saved, books, glAccounts, entry, run, finding: foundFinding!,
     bCustomer, bProject, bVendor, bPayment, bExpense, bReceipt, bBill, bFinding: bFinding!,
   };
 }

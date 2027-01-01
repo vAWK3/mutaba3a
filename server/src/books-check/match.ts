@@ -29,15 +29,6 @@ export const VENDOR_EQUAL_SCORE = 0.9;
 /** MUT-1306 (ADR-432 Amendment 2): with no vendor to compare, an exact match is sure only this many days apart, or fewer. */
 export const UNKNOWN_VENDOR_MAX_DAYS = 1;
 
-/** Document numbers compare on letters and digits, upper case, without a leading `INV-`, `Receipt-`, `Invoice-`… */
-export function normalizeDocumentNumber(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  let s = raw.normalize('NFKC').toUpperCase().trim();
-  s = s.replace(/^(?:TAX\s*INVOICE|INVOICE|RECEIPT|INV|RCPT|NO\.?|#)[\s.#:-]*/u, '');
-  s = s.replace(/[^\p{L}\p{N}]/gu, '');
-  return s.length >= 3 ? s : null;
-}
-
 const SYMBOL: Readonly<Record<string, string>> = { $: 'USD', '€': 'EUR', '£': 'GBP' };
 const CODE = MORE_CURRENCIES_ON ? '(USD|EUR|GBP|JOD|ILS|EGP|LBP|KWD|\\$|€|£)' : '(USD|EUR|GBP|JOD|ILS|\\$|€|£)';
 const NUMBER = '(\\d+(?:[.,]\\d{1,3})?)';

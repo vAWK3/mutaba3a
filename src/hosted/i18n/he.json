@@ -29,6 +29,13 @@
     "loadingSlow": "עדיין נטען…"
   },
   "hosted": {
+    "earlierAccess": {
+      "accountant": "רואה חשבון",
+      "hadBetween": "הצטרפות קודמת בתפקיד {role}: {from} – {until}.",
+      "had": "הצטרפות קודמת בתפקיד {role}.",
+      "seesAll": "התפקיד הזה רואה את כל העסק, כולל רישומים קודמים.",
+      "seesOwn": "בתפקיד הזה רואים רק את ההוצאות של אותו אדם, כולל הקודמות."
+    },
     "copies": {
       "lackOf": "בלי מספר הקצאה · {m} מתוך {n}",
       "downloadAnyway": "להוריד בכל זאת",
@@ -153,6 +160,49 @@
         "toCollect": "לגבייה",
         "expenses": "הוצאות"
       }
+    },
+    "asked": {
+      "title": "בקשת מסמכים",
+      "from": "בקשת מסמכים מאת {name}",
+      "signFrom": "מסמך לחתימה מאת {name}",
+      "yourAccountant": "רואה החשבון שלכם",
+      "all": "הכול",
+      "left": "נותרו: {count}",
+      "due": "עד {date}",
+      "late": "באיחור",
+      "requested": "התבקש",
+      "sentBack": "הוחזר",
+      "checking": "בבדיקה",
+      "received": "התקבל",
+      "toSign": "ממתין לחתימה",
+      "sealing": "בתהליך חתימה סופית",
+      "signed": "נחתם",
+      "cantSign": "לא ניתן עוד לחתום",
+      "sending": "בשליחה",
+      "notSent": "לא נשלח",
+      "toConfirm": "יש לאשר כדי לשלוח",
+      "tooBig": "הקובץ גדול מ־10 מ״ב",
+      "tooMany": "עד 20 עמודים",
+      "kinds": "⁦PDF⁩, ⁦JPG⁩ או ⁦PNG⁩",
+      "already": "המסמך כבר התקבל",
+      "unsafe": "הקובץ לא עבר בדיקה והתבקש שוב",
+      "readSign": "קריאה וחתימה",
+      "signer": "חתימה: {name}",
+      "signedCopy": "צפייה בעותק החתום",
+      "code": "הקוד מהדוא״ל",
+      "decline": "דחיית הבקשה",
+      "declined": "הבקשה נדחתה",
+      "cancelled": "הבקשה בוטלה",
+      "allIn": "המסמכים התקבלו",
+      "offline": "אין חיבור",
+      "gone": "הבקשה כבר אינה זמינה",
+      "readOnly": "הגישה לקריאה בלבד",
+      "useLink": "יש להשתמש בקישור ששלח רואה החשבון",
+      "confirmTitle": "אימות זהות",
+      "reasonNone": "המסמכים אינם ברשותי",
+      "reasonMe": "הבקשה אינה מיועדת אליי",
+      "reasonOther": "סיבה אחרת",
+      "remove": "הסרה"
     },
     "docRequests": {
       "tab": "מסמכים",
@@ -2450,9 +2500,22 @@
       "percent": "אחוז ניכוי במקור",
       "received": "התקבל {amount}",
       "invalid": "יש להזין אחוז גדול מ-0 וקטן מ-100",
+      "amount": "סכום",
+      "amountLabel": "הסכום שנוכה במקור",
+      "amountInvalid": "יש להזין סכום גדול מ-0 וקטן מהסכום המלא",
+      "full": "הסכום המלא ({currency})",
+      "short": "חסרים {amount}",
+      "withheld": "נוכה במקור",
+      "still": "עדיין לגבייה",
       "report": {
         "title": "ניכוי במקור",
-        "noClient": "ללא לקוח"
+        "noClient": "ללא לקוח",
+        "payments": {
+          "zero": "אין תשלומים",
+          "one": "תשלום אחד",
+          "two": "שני תשלומים",
+          "other": "{count} תשלומים"
+        }
       }
     },
     "settle": {
@@ -8529,6 +8592,12 @@
       "malafat": "מ-Malafat",
       "mtb3a": "מ-MTB3A"
     },
+    "recordedMoney": {
+      "one": "האם התשלום הזה עבור החשבונית הזו?",
+      "several": "האם התשלום הזה עבור אחת מהחשבוניות האלה?",
+      "thisInvoice": "החשבונית הזו",
+      "somethingElse": "משהו אחר"
+    },
     "lookalike": {
       "title": "כבר נרשם?",
       "different": "תשלום אחר",
@@ -9595,6 +9664,18 @@
       },
       "reasonRequired": "ציינו סיבה"
     },
+    "books": {
+      "toFinish": "{month}: {count} לסיום",
+      "left": {
+        "one": "נשאר פריט אחד",
+        "two": "נשארו שני פריטים",
+        "other": "נשארו {count} פריטים"
+      },
+      "noStatement": "אין דף חשבון ל{month}",
+      "due": "להגשה עד {day}",
+      "handOver": "מסירה לרואה החשבון",
+      "earlierClose": "גם החודשים הקודמים ייסגרו"
+    },
     "close": {
       "tab": "סגירת חודש",
       "closeMonth": "סגירת {month}",
@@ -9965,6 +10046,17 @@
       "confirmFailed": "לא נוסף דבר. נסו שוב.",
       "profileLabel": "פרופיל",
       "moveTo": "העברה אל {name}",
+      "profileWhy": {
+        "last": {
+          "one": "כמו החיוב האחרון",
+          "two": "כמו שני החיובים האחרונים",
+          "other": "כמו {count} החיובים האחרונים"
+        },
+        "monthly": "אותו חיוב חודשי",
+        "card": "אותו כרטיס",
+        "sameNumber": "אותו מספר · {no}",
+        "alreadyIn": "כבר ב־{profile}"
+      },
       "doneTitle": "בוצע",
       "fileDeleted": "קובץ הדף נמחק.",
       "undo": "ביטול פעולה",
@@ -11042,6 +11134,7 @@
     },
     "nav": {
       "places": {
+        "books": "ספרים",
         "home": "ראשי",
         "waiting": "לטיפולך",
         "unassigned": "לא משויכים",

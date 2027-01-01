@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useT } from '../../../lib/i18n/core';
 import { api } from '../../api/client';
 import { selfServiceQuery } from '../../session/selfServiceDoors';
+import { useTypedEmail } from '../../session/useTypedEmail';
 import { SUPPORT_EMAIL } from '../../terms';
 import { AuthLayout } from './AuthLayout';
 import { CheckingSession } from './BootScreens';
@@ -31,7 +32,9 @@ export function RecoverPage() {
 function Recover() {
   const t = useT();
   const doors = useQuery(selfServiceQuery);
-  const [phase, setPhase] = useState<Phase>({ kind: 'form', email: '' });
+  // MUT-2765: starts with what was typed at sign-in, and an edit here goes back with the person.
+  const [typed, setTyped] = useTypedEmail();
+  const [phase, setPhase] = useState<Phase>({ kind: 'form', email: typed });
 
   if (doors.isPending) return <CheckingSession />;
   if (doors.isError) return <DoorsUnreachable onRetry={() => void doors.refetch()} retrying={doors.isFetching} />;
@@ -53,6 +56,7 @@ function Recover() {
           lead={t('hosted.recover.lead')}
           submitLabel={t('hosted.recover.submit')}
           initialEmail={phase.email}
+          onEmailChange={setTyped}
           send={api.recoverAccount}
           onSent={(email) => setPhase({ kind: 'sent', email, sentAt: Date.now() })}
         />

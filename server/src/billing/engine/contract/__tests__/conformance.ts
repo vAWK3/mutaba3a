@@ -24,8 +24,19 @@ export interface EngineAdapter {
   events(): Promise<{ id: string; type: string; orgId?: string; version: number; at: string }[]>;
 }
 
+/** What the engine's jurisdiction table says of an invoice address (0.15.0, BAR-219). */
+export interface ConformanceRow { provider: string; seller: string; issuedBy: 'provider' | 'mtb3a' }
+export interface ConformanceOptions {
+  /** The part of an amount the engine adds as VAT for an address in Israel. 0 while that tax is switched off there. Default 0.18. */
+  vat?: number;
+  /** Israel's row, and that of a country with none of its own (the suite uses GB). Default: the table as Barmajiyat ships it. */
+  rows?: { il: ConformanceRow; other: ConformanceRow };
+}
+
 /** `make` gives a fresh engine whose clock is at noon on `start`. Every test makes its own. */
-export function engineConformance(make: (start: string) => Promise<EngineAdapter> | EngineAdapter): void {
+export function engineConformance(make: (start: string) => Promise<EngineAdapter> | EngineAdapter, options: ConformanceOptions = {}): void {
+  const vat = options.vat ?? 0.18;
+  const rows = options.rows ?? { il: { provider: 'stripe', seller: 'Barmajiyat Ltd', issuedBy: 'mtb3a' }, other: { provider: 'stripe', seller: 'Barmajiyat Ltd', issuedBy: 'provider' } };
   const SOLO = 'mtb3a.solo';
   /** Two plans of one app with a trial. MTB3A's line has neither a trial nor a bigger plan. */
   const STARTER = 'malafat.starter';
@@ -164,7 +175,7 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         const a = await account(owner.uid);
         await pastTrial(a);
         const [c] = await charges(org, '2027-03');
-        expect(c.taxMinor).toBe(Math.round(c.amountMinor * 0.18));
+        expect(c.taxMinor).toBe(Math.round(c.amountMinor * vat));
         expect((await bill(org)).nextCharge).toMatchObject({ on: '2027-04-04', amountMinor: c.amountMinor, taxMinor: c.taxMinor });
       });
     });
@@ -843,6 +854,215 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
       });
     });
 
+    /** Port 0.14.0 (BAR-338): the operator's discount on a business. Every price on the bill stays the full one. */
+    describe('a discount on a business', () => {
+      const path = (orgId = org) => `${at(orgId)}/discount`;
+      const give = (percent: unknown, until: unknown, orgId = org) => e.call('PUT', path(orgId), { body: { percent, until }, operator: true });
+      const drop = () => e.call('DELETE', path(), { operator: true });
+      const months = ['2027-01', '2027-02', '2027-03', '2027-04'];
+
+      it('isn\'t there unless the operator gives it', async () => {
+        await pastTrial(await account(owner.uid));
+        expect(await bill(org)).not.toHaveProperty('discount');
+        expect((await bill(org)).nextCharge).not.toHaveProperty('discount');
+        for (const c of await charges(org, ...months)) expect(c).not.toHaveProperty('discount');
+        await refused(drop(), 404, 'DISCOUNT_NOT_FOUND');
+      });
+
+      it('takes all of every charge up to its last day, says how much, and none of the first one after', async () => {
+        const a = await account(owner.uid);
+        await ok(pay(org, owner.uid, a));
+        expect(await ok(give(100, '2027-03-31'))).toEqual({ percent: 100, until: '2027-03-31' });
+        await ok(add(org, SOLO));
+        const price = await priceOf(org, SOLO);
+        const s = await bill(org);
+        expect(s.discount).toEqual({ percent: 100, until: '2027-03-31' });
+        expect(s.nextCharge).toMatchObject({ on: '2027-02-04', amountMinor: 0, taxMinor: 0, totalMinor: 0, discount: { percent: 100, amountMinor: price } });
+        await e.advanceTo('2027-04-10');
+        const rows = await charges(org, ...months);
+        onlyOnce(rows);
+        const [february, march, april] = ['2027-02', '2027-03', '2027-04'].map((m) => rows.find((c) => c.month === m));
+        for (const c of [february, march]) expect(c).toMatchObject({ line: SOLO, accountId: a, status: 'paid', amountMinor: 0, taxMinor: 0, totalMinor: 0, discount: { percent: 100, amountMinor: price } });
+        expect(april).toMatchObject({ status: 'paid', amountMinor: price });
+        expect(april).not.toHaveProperty('discount');
+        const after = await bill(org);
+        expect(after).not.toHaveProperty('discount');
+        expect(after.nextCharge).toMatchObject({ on: '2027-05-04', amountMinor: price });
+        expect(after.nextCharge).not.toHaveProperty('discount');
+      });
+
+      it('is on the invoice, line by line and in all', async () => {
+        const a = await account(owner.uid);
+        await ok(pay(org, owner.uid, a));
+        await ok(give(100, '2027-03-31'));
+        await ok(add(org, SOLO));
+        const price = await priceOf(org, SOLO);
+        await e.advanceTo('2027-02-04');
+        const { items } = await ok(e.call('GET', `${at(org)}/invoices`, { uid: owner.uid }));
+        const inv = items.find((i: any) => i.issuedOn === '2027-02-04');
+        expect(inv).toMatchObject({ status: 'paid', amountMinor: 0, taxMinor: 0, totalMinor: 0, discountMinor: price });
+        expect(inv.lines).toMatchObject([{ line: SOLO, month: '2027-02', amountMinor: 0, discount: { percent: 100, amountMinor: price } }]);
+      });
+
+      it('takes a part off the amount, and the VAT is that of what is left', async () => {
+        const a = await account(owner.uid);
+        await ok(pay(org, owner.uid, a));
+        await ok(add(org, SOLO));
+        const line = (await bill(org)).lines.find((l: any) => l.line === SOLO);
+        await ok(give(25, '2027-12-31'));
+        expect((await bill(org)).lines.find((l: any) => l.line === SOLO)).toMatchObject({ amountMinor: line.amountMinor, taxMinor: line.taxMinor });
+        await e.advanceTo('2027-02-04');
+        const [c] = await charges(org, '2027-02');
+        const off = Math.round(line.amountMinor * 0.25);
+        expect(c).toMatchObject({ amountMinor: line.amountMinor - off, discount: { percent: 25, amountMinor: off }, status: 'paid' });
+        expect(c.totalMinor).toBe(c.amountMinor + c.taxMinor);
+        expect(c.taxMinor).toBe(Math.round(c.amountMinor * vat));
+        expect((await bill(org)).nextCharge).toMatchObject({ on: '2027-03-04', amountMinor: line.amountMinor - off, discount: { percent: 25, amountMinor: off } });
+      });
+
+      it('asks the card for nothing while the charge is nothing, and for all of it from the day after', async () => {
+        const a = await account(owner.uid, 'ILS', 'declines');
+        await ok(pay(org, owner.uid, a));
+        await ok(give(100, '2027-02-28'));
+        await ok(add(org, SOLO));
+        await e.advanceTo('2027-02-10');
+        expect(await bill(org)).toMatchObject({ status: 'active' });
+        expect(await bill(org)).not.toHaveProperty('unpaid');
+        await e.advanceTo('2027-03-04');
+        expect(await bill(org)).toMatchObject({ status: 'past_due', unpaid: { amountMinor: await priceOf(org, SOLO), since: '2027-03-04' } });
+      });
+
+      it('is replaced or taken back, and what was charged stays as it was', async () => {
+        const a = await account(owner.uid);
+        await ok(pay(org, owner.uid, a));
+        await ok(give(100, '2027-06-30'));
+        await ok(add(org, SOLO));
+        const price = await priceOf(org, SOLO);
+        await ok(give(50, '2027-02-28'));
+        expect((await bill(org)).discount).toEqual({ percent: 50, until: '2027-02-28' });
+        await e.advanceTo('2027-02-04');
+        await ok(drop());
+        expect(await bill(org)).not.toHaveProperty('discount');
+        await e.advanceTo('2027-03-04');
+        const rows = await charges(org, '2027-01', '2027-02', '2027-03');
+        expect(rows.find((c) => c.month === '2027-01')).toMatchObject({ amountMinor: 0, discount: { percent: 100 } });
+        expect(rows.find((c) => c.month === '2027-02')).toMatchObject({ discount: { percent: 50, amountMinor: Math.round(price * 0.5) } });
+        expect(rows.find((c) => c.month === '2027-03')).toMatchObject({ amountMinor: price });
+        expect(rows.find((c) => c.month === '2027-03')).not.toHaveProperty('discount');
+      });
+
+      it('needs a whole percent from 1 to 100 and a last day still to come', async () => {
+        for (const [percent, until] of [[0, '2027-06-30'], [101, '2027-06-30'], [12.5, '2027-06-30'], [undefined, '2027-06-30'], [50, undefined], [50, '2027-13-01'], [50, '2026-12-31']] as const) await refused(give(percent, until), 400, 'VALIDATION_FAILED');
+        await ok(give(50, '2027-01-01'));
+      });
+
+      it('is the operator\'s to give: the door\'s key opens none of it', async () => {
+        for (const method of ['GET', 'PUT', 'DELETE'] as const) expect((await e.call(method, path(), { ...(method === 'PUT' ? { body: { percent: 100, until: '2027-06-30' } } : {}) })).status).toBe(401);
+        await ok(give(100, '2027-06-30'));
+        expect(await ok(e.call('GET', path(), { operator: true }))).toEqual({ discount: { percent: 100, until: '2027-06-30' } });
+        await ok(drop());
+        expect(await ok(e.call('GET', path(), { operator: true }))).toEqual({ discount: null });
+      });
+    });
+
+    describe('who is sold to, who is invoiced, and by whom (0.15.0)', () => {
+      const party = (country: string, legalName = `${country} Ltd`) => ({ legalName, address: { country } });
+      const create = (orgId: string, soldTo: unknown, accountId: unknown, group?: string) => e.call('POST', at(orgId), { uid: owner.uid, body: { soldTo, accountId, ...(group ? { group } : {}) } });
+      const correct = (orgId: string, soldTo: unknown) => e.call('PUT', `${at(orgId)}/sold-to`, { body: { soldTo } });
+      const where = (orgId: string) => ok(e.call('GET', `${at(orgId)}/jurisdiction`));
+      const bills = async (accountId: string, issuedOn: string, uid = owner.uid): Promise<any[]> => (await ok(e.call('GET', `/engine/v1/accounts/${accountId}/invoices`, { uid }))).items.filter((i: any) => i.issuedOn === issuedOn && i.status !== 'void');
+      const issued = (orgId: string) => e.call('POST', `${at(orgId)}/document-issued`, { body: {} });
+
+      it('starts an organization only with who it is, its country, and an account that pays', async () => {
+        const a = await account(owner.uid);
+        for (const [soldTo, accountId] of [[undefined, a], [{ legalName: 'X Ltd', address: {} }, a], [{ address: { country: 'GB' } }, a], [party('gb'), a], [party('GB'), undefined]]) await refused(create(org, soldTo, accountId), 400, 'VALIDATION_FAILED');
+        await refused(create(org, party('GB'), 'ba_none'), 404, 'ACCOUNT_NOT_FOUND');
+        expect(await where(org)).toEqual({ orgId: org, version: 0, country: null, confirmed: false });
+        expect(await ok(create(org, party('GB'), a), 201)).toEqual({ orgId: org, soldTo: party('GB') });
+        expect((await ok(e.call('GET', `${at(org)}/payer`))).payer).toMatchObject({ accountId: a, from: '2027-01-01' });
+        await refused(create(org, party('GB'), a), 409, 'ORG_EXISTS');
+      });
+
+      it('keeps two organizations of one account apart: each its own bill, row and jurisdiction', async () => {
+        const a = await account(owner.uid), other = await e.seedOrg(owner.uid);
+        await ok(create(org, party('IL'), a), 201);
+        await ok(create(other, party('GB'), a), 201);
+        await ok(add(org, SOLO));
+        await ok(add(other, SOLO));
+        await e.advanceTo('2027-02-04');
+        const docs = await bills(a, '2027-02-04');
+        expect(docs).toHaveLength(2);
+        expect(docs.find((d) => d.lines[0].orgId === org)).toMatchObject({ ...rows.il, billTo: party('IL') });
+        expect(docs.find((d) => d.lines[0].orgId === other)).toMatchObject({ ...rows.other, billTo: party('GB') });
+        expect([(await where(org)).country, (await where(other)).country]).toEqual(['IL', 'GB']);
+        const [mine] = await charges(org, '2027-02');
+        expect(mine.taxMinor).toBe(Math.round(mine.amountMinor * vat));
+      });
+
+      it('invoices the firm while it pays for a client, and the client from the month after the hand-over', async () => {
+        const firm = await account(owner.uid), firmOrg = await e.seedOrg(owner.uid), client = await e.seedPerson();
+        await ok(create(firmOrg, party('IL', 'Firm Ltd'), firm), 201);
+        await ok(create(org, party('GB', 'Client Ltd'), firm, firmOrg), 201);
+        await ok(add(org, SOLO));
+        await e.advanceTo('2027-02-04');
+        expect(await bills(firm, '2027-02-04')).toMatchObject([{ ...rows.il, billTo: party('IL', 'Firm Ltd'), group: firmOrg }]);
+        expect(await where(org)).toMatchObject({ country: 'GB' });
+        const before = (await bill(org)).lines[0];
+        await ok(claim('2027-02-04'));
+        const own = await account(client.uid);
+        await ok(pay(org, client.uid, own));
+        await e.advanceTo('2027-03-04');
+        expect(await bills(own, '2027-03-04', client.uid)).toMatchObject([{ ...rows.other, billTo: party('GB', 'Client Ltd') }]);
+        expect(await bills(firm, '2027-03-04')).toEqual([]);
+        expect(await where(org)).toMatchObject({ country: 'GB', version: 1 });
+        const { line, since, amountMinor, currency } = before;
+        expect((await bill(org)).lines).toMatchObject([{ line, since, amountMinor, currency }]);
+        onlyOnce(await charges(org, '2027-01', '2027-02', '2027-03'));
+      });
+
+      it('takes a new country from next month: this month stays where it is, and is charged once', async () => {
+        const a = await account(owner.uid);
+        await ok(create(org, party('IL'), a), 201);
+        await ok(add(org, SOLO));
+        await e.advanceTo('2027-02-02');
+        await ok(correct(org, party('GB')));
+        expect(await where(org)).toEqual({ orgId: org, version: 2, country: 'GB', confirmed: true });
+        await e.advanceTo('2027-02-10');
+        expect(await bills(a, '2027-02-04')).toMatchObject([{ ...rows.il, billTo: party('IL') }]);
+        await e.advanceTo('2027-03-04');
+        expect(await bills(a, '2027-02-04')).toMatchObject([{ ...rows.il, billTo: party('IL') }]);
+        expect(await bills(a, '2027-03-04')).toMatchObject([{ ...rows.other, billTo: party('GB') }]);
+        const all = await charges(org, '2027-01', '2027-02', '2027-03');
+        expect(all).toHaveLength(3);
+        onlyOnce(all);
+      });
+
+      it('locks the country, and only that, at the first issued document', async () => {
+        await refused(issued(org), 409, 'SOLD_TO_MISSING');
+        await ok(create(org, party('GB'), await account(owner.uid)), 201);
+        expect(await ok(issued(org))).toEqual({ orgId: org, soldTo: party('GB'), lockedOn: '2027-01-01' });
+        await e.advanceTo('2027-01-05');
+        expect(await ok(issued(org))).toMatchObject({ lockedOn: '2027-01-01' });
+        await refused(correct(org, party('IL')), 409, 'JURISDICTION_LOCKED');
+        expect(await ok(correct(org, party('GB', 'New Name Ltd')))).toMatchObject({ soldTo: party('GB', 'New Name Ltd'), lockedOn: '2027-01-01' });
+        expect(await where(org)).toEqual({ orgId: org, version: 1, country: 'GB', confirmed: true });
+      });
+
+      it('knows no country for an organization from before until it is confirmed, whoever pays, and bills the account\'s address', async () => {
+        const a = await account(owner.uid);
+        await ok(pay(org, owner.uid, a));
+        await ok(add(org, SOLO));
+        expect(await where(org)).toEqual({ orgId: org, version: 0, country: null, confirmed: false });
+        expect(await ok(e.call('GET', `${at(org)}/sold-to`))).toEqual({ orgId: org, soldTo: null });
+        await e.advanceTo('2027-02-04');
+        expect(await bills(a, '2027-02-04')).toMatchObject([{ ...rows.il, billTo: { legalName: 'Account Ltd', address: { country: 'IL' } } }]);
+        await ok(correct(org, party('GB')));
+        expect(await where(org)).toEqual({ orgId: org, version: 1, country: 'GB', confirmed: true });
+        const told = (await e.events()).filter((x) => x.type === 'jurisdiction.changed' && x.orgId === org);
+        expect(told).toMatchObject([{ version: 1 }]);
+      });
+    });
+
     describe('a card that is refused', () => {
       it('leaves everything on until the read-only day, off from it, and on again once paid', async () => {
         const a = await account(owner.uid);
@@ -1096,7 +1316,7 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         const a = await account(owner.uid);
         await pastTrial(a);
         const s = await bill(org);
-        expect(s.lines[0].taxMinor).toBeGreaterThan(0);
+        expect(s.lines[0].taxMinor).toBe(Math.round(s.lines[0].amountMinor * vat));
         for (const m of [s.lines[0], s.nextCharge]) summed(m);
         const p = await ok(e.call('POST', `${at(org)}/lines/${BASIC}/preview`, { uid: owner.uid, body: {} }));
         for (const m of [p, p.nextFull]) summed(m);

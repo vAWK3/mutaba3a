@@ -217,6 +217,8 @@ export async function syncSources(tx: JournalTx, posting: Posting, organizationI
       if (isClosed(entryDate)) {
         // The money moved in a closed month. What it settles may still change: that difference is this month's adjustment.
         if (live && (dependent || sameEvent(live.fingerprint, fingerprint))) entryDate = today;
+        // MUT-2836: posted before, taken back since, and now it stands again (its money came off an Owed): this month's adjustment too.
+        else if (!live && (await tx.postings(organizationId, ref)) > 0) entryDate = today;
         // A record nobody touched and never posted: the replay's or books check's to find, not a reason to refuse this write.
         else if (dependent) return false;
         else throw new PeriodClosed(closedMonthAmong(closedThroughMonth, [entryDate])!, closedThroughMonth!);

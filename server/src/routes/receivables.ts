@@ -11,7 +11,7 @@ import type { IsoDate } from '../dates.js';
 import { postDueItems } from '../agreements/posting.js';
 import { ApiError } from '../errors.js';
 import { accountSummaries, resolvePaymentAccount } from '../payment-accounts/compose.js';
-import { applyRequestKey, idempotent, paymentRequestKey } from '../idempotency.js';
+import { applyRequestKey, assertSameRequest, idempotent, paymentRequestKey } from '../idempotency.js';
 import { writeRefusal } from '../auth/writability.js';
 import { assertNoInvoiceDocument } from '../payments/document-guard.js';
 import { isMalafatsOwnCredit, isOwnCapture, isOwnProfile, mayCorrectMoney, isWorkableCharge, mayRecordReceived, pastMoneyDate, roleDecidesMoney, type FirmMoney } from '../income/compose.js';
@@ -57,6 +57,14 @@ export const WRITE_OFF_ENDPOINTS: ReadonlySet<string> = new Set([
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 
+/** MUT-709: the payment an earlier attempt of this same request recorded, or null. The same key with other details is refused. */
+export async function settledBefore(store: LedgerStore, c: Context<AppEnv>): Promise<PaymentRecord | null> {
+  const request = paymentRequestKey(c);
+  const earlier = request ? await store.payments.findByClientRequestKey(sessionAuth(c).organization.id, { prefix: request.prefix }) : null;
+  assertSameRequest(request, earlier?.clientRequestKey);
+  return earlier;
+}
+
 /**
  * MUT-65 / MUT-709 / MUT-661: one payment against a captured Owed, with its one allocation. The settle route and the
  * settle-and-issue route (ADR-280) both run exactly this; `earlier` is true when the Idempotency-Key had already
@@ -75,8 +83,8 @@ export async function settleOwed(
   const currency = receivable.currency as Currency;
       // MUT-709: an earlier attempt of this request recorded the payment and then failed (a 5xx releases the key): answer
       // with that payment, before the outstanding check it would now fail, and record nothing.
-      const clientRequestKey = paymentRequestKey(c);
-      const earlier = clientRequestKey ? await store.payments.findByClientRequestKey(organization.id, clientRequestKey) : null;
+      const clientRequestKey = paymentRequestKey(c)?.value ?? null;
+      const earlier = await settledBefore(store, c);
       if (earlier) {
         const allocations = (await store.payments.listAllocations(organization.id, earlier.id)).map((a) => serializeAllocation(a, receivable, currency, today));
         return { receivable: serializeReceivable(receivable, today), payment: serializePayment(earlier, allocations, null, { userId: user.id, displayName: user.displayName }, 0n, undefined, await accountsOf(store, organization.id, earlier)), earlier: true };
@@ -302,14 +310,28 @@ export async function applyReceived(
     return { payment: serializePayment(current, views, null, { userId: user.id, displayName: user.displayName }, 0n, undefined, await accountsOf(store, organization.id, current)), inShares: splitsByEntry({ origin: current.origin, amountMinor: current.amountMinor, allocations: live }) };
   };
 
-  const clientRequestKey = applyRequestKey(c);
-  const earlier = clientRequestKey ? await store.payments.allocationsByRequestKey(organization.id, clientRequestKey) : [];
+  // MUT-1476 (ADR-482): the account the money went into; absent keeps what it has.
+  const resolveNamedAccount = async () => (body.paymentAccountId === undefined ? undefined : ((await resolvePaymentAccount(store, organization.id, 'income', payment.method, body.paymentAccountId, { defaultWhenAbsent: false })) ?? null));
+  const withAccount = async (current: PaymentRecord, named: string | null | undefined): Promise<PaymentRecord> => {
+    if (named === undefined || named === (current.paymentAccountId ?? null)) return current;
+    const set = await store.payments.setPaymentAccount(organization.id, current.id, user.id, current.version, named, now, roleDecidesMoney(auth));
+    if (set.kind === 'not_found') throw notFound();
+    if (set.kind === 'stale') throw new ApiError('CONFLICT', 'The payment changed while applying; re-read and retry', { reason: 'VERSION_MISMATCH' });
+    await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'payment.account_set', entityType: 'payment', entityId: current.id, metadata: { named: named !== null, version: set.record.version }, requestId: c.get('requestId') });
+    return set.record;
+  };
+
+  const request = applyRequestKey(c);
+  const clientRequestKey = request?.value ?? null;
+  const earlier = request ? await store.payments.allocationsByRequestKey(organization.id, { prefix: request.prefix }) : [];
+  assertSameRequest(request, earlier[0]?.clientRequestKey);
   if (earlier.length > 0 && earlier.every((a) => a.paymentId === payment.id)) {
     const ids = earlier.map((a) => a.receivableId);
     const byId = new Map((await store.receivables.getByIds(organization.id, ids)).map((r) => [r.id, r]));
     const receivables = ids.flatMap((id) => byId.get(id) ?? []);
     // The documents are the route's to find again (it answers with those issued before, or issues what is missing).
-    return { ...(await view(payment, receivables)), receivables, documented: false, earlier: true };
+    // MUT-2832: the earlier attempt may have stopped at the account (the payment's month was closed): this one sets it.
+    return { ...(await view(await withAccount(payment, await resolveNamedAccount()), receivables)), receivables, documented: false, earlier: true };
   }
 
   if (!payment.customerId) throw validationError('CUSTOMER_REQUIRED', 'Link this payment to a client first (PUT /v1/payments/{id}/client)', { paymentId: payment.id });
@@ -333,8 +355,8 @@ export async function applyReceived(
     if (withRequest) throw new ApiError('CONFLICT', 'This money already has its document, and this entry has a payment request', { reason: 'HAS_DOCUMENT', documentId: document.id, docType: document.docType, number: document.number, receivableId: withRequest.id });
   }
 
-  // MUT-1476 (ADR-482): the account the money went into, checked before anything is written; absent keeps what it has.
-  const namedAccount = body.paymentAccountId === undefined ? undefined : ((await resolvePaymentAccount(store, organization.id, 'income', payment.method, body.paymentAccountId, { defaultWhenAbsent: false })) ?? null);
+  // Checked before anything is written.
+  const namedAccount = await resolveNamedAccount();
 
   let applied;
   try {
@@ -345,13 +367,7 @@ export async function applyReceived(
     throw err;
   }
   if (!applied) throw notFound();
-  if (namedAccount !== undefined && namedAccount !== (applied.payment.paymentAccountId ?? null)) {
-    const set = await store.payments.setPaymentAccount(organization.id, payment.id, user.id, applied.payment.version, namedAccount, now, roleDecidesMoney(sessionAuth(c)));
-    if (set.kind === 'not_found') throw notFound();
-    if (set.kind === 'stale') throw new ApiError('CONFLICT', 'The payment changed while applying; re-read and retry', { reason: 'VERSION_MISMATCH' });
-    applied = { ...applied, payment: set.record };
-    await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'payment.account_set', entityType: 'payment', entityId: payment.id, metadata: { named: namedAccount !== null, version: set.record.version }, requestId: c.get('requestId') });
-  }
+  applied = { ...applied, payment: await withAccount(applied.payment, namedAccount) };
   const after = await store.receivables.getByIds(organization.id, ids);
   const byId = new Map(after.map((r) => [r.id, r]));
   const receivables = ids.flatMap((id) => byId.get(id) ?? []);
@@ -397,8 +413,10 @@ export async function settleOwedBatch(
     return serializePayment(payment, views, null, { userId: user.id, displayName: user.displayName }, 0n, undefined, await accountsOf(store, organization.id, payment));
   };
 
-  const clientRequestKey = paymentRequestKey(c);
-  const earlier = clientRequestKey ? await store.payments.findByClientRequestKey(organization.id, clientRequestKey) : null;
+  const request = paymentRequestKey(c);
+  const clientRequestKey = request?.value ?? null;
+  const earlier = request ? await store.payments.findByClientRequestKey(organization.id, { prefix: request.prefix }) : null;
+  assertSameRequest(request, earlier?.clientRequestKey);
   if (earlier) {
     const allocations = await store.payments.listAllocations(organization.id, earlier.id);
     const receivables = await store.receivables.getByIds(organization.id, allocations.map((a) => a.receivableId));
@@ -740,7 +758,8 @@ export function receivableRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // Malafat's allocation engine, and a disconnected integration would otherwise hand this session
       // payments:write over that whole historical ledger. 404, not 403 — same non-leaking discipline as
       // DELETE /v1/income/{id} (routes/income.ts). MUT-2786: on a connected firm whose money MTB3A owns they are paid here too.
-      if (!receivable || !isWorkableCharge(sessionAuth(c), receivable)) throw new ApiError('NOT_FOUND', 'No such receivable');
+      // MUT-2824: an invoice may have taken the entry since an earlier attempt paid it; the retry still finds that payment.
+      if (!receivable || (!isWorkableCharge(sessionAuth(c), receivable) && !(await settledBefore(store, c)))) throw new ApiError('NOT_FOUND', 'No such receivable');
       const { payment, receivable: settled } = await settleOwed(store, c, receivable, body);
       // MUT-1957: this route never issues, so the document is offered, or the place it waits is named.
       const next = await nextStepFor(store, c, { paymentId: payment.id, customerId: receivable.customerId, attempt: { status: 'none' }, ...(body.offerAfterSaving === false ? { offerAfterSaving: false } : {}) });

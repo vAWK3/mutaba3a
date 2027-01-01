@@ -203,6 +203,9 @@ export function describeLedgerStoreBillContract(name: string, makeStore: () => P
       if (first.kind !== 'recorded') throw new Error(first.kind);
       expect((await store.bills.findPaymentByClientRequestKey(p.organizationId, key))?.payment.id).toBe(first.view.payment.id);
       expect(await store.bills.findPaymentByClientRequestKey(p.organizationId, 'x'.repeat(64))).toBeNull();
+      // MUT-2824: by its first half, whatever the details in the second.
+      expect((await store.bills.findPaymentByClientRequestKey(p.organizationId, { prefix: key.slice(0, 32) }))?.payment.id).toBe(first.view.payment.id);
+      expect(await store.bills.findPaymentByClientRequestKey(p.organizationId, { prefix: 'x'.repeat(32) })).toBeNull();
     });
 
     it('lists bills soonest due first with a cursor, and filters', async () => {

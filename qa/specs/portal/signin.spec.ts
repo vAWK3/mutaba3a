@@ -436,6 +436,18 @@ test('Email-first sign-in: Password opens its field in the card; a wrong passwor
     await expect(page.getByRole('button', { name: 'Another way' })).toBeVisible();
   });
 
+  await step('Forgot your password? has the email filled in, and Back to sign in keeps an edit', async () => {
+    await page.getByRole('link', { name: 'Forgot your password?' }).click();
+    await expect(page).toHaveURL(/\/recover$/);
+    await expect(page.getByLabel('Email')).toHaveValue('nour@office.ps');
+    await page.getByLabel('Email').fill('dana@office.ps');
+    await page.getByRole('link', { name: 'Back to sign in' }).click();
+    await expect(page).toHaveURL(/\/sign-in$/);
+    await expect(page.getByLabel('Email')).toHaveValue('dana@office.ps');
+    await page.getByLabel('Email').fill('nour@office.ps');
+    await page.getByRole('button', { name: 'Password' }).click();
+  });
+
   await step('A wrong password answers the same message every refusal gives', async () => {
     api.once('POST', /^\/v1\/sessions$/, apiError(401, 'INVALID_CREDENTIALS'));
     await page.getByLabel('Password').fill('not the password');

@@ -12,7 +12,7 @@ import type { VatTreatment } from '../vat.js';
  *
  *  - 305 tax invoice: an Owed; MUT-2167 (ADR-642): nothing when it documents a receipt (`appliesToDocumentId`)
  *  - 320 invoice-receipt: an Owed and a Received that pays it in full
- *  - 400 receipt: a Received, paying an open 305 when `appliesToDocumentId` names one
+ *  - 400 receipt: a Received, paying an open 305 when `appliesToDocumentId` names one (MUT-2828: a linked payment too, `linkedPays`)
  *  - MUT-1481 (ADR-534): a 320 or 400 posts one Received per payment line, each with its own method and amount
  *  - MUT-1322 (ADR-705): withholding rides on the first line's Received (amount = line + withheld, withheldMinor set)
  *  - 330 credit note: a credit on its original's Owed. MUT-643: on an Owed the original owns it may reach past what is
@@ -66,7 +66,8 @@ export function documentTitle(input: Pick<IssueDocumentInput, 'titlePrefix'>, nu
   return `${input.titlePrefix} ${number}`;
 }
 
-export function ledgerPlan(input: IssueDocumentInput, number: number): LedgerPlan {
+/** `restOfReceipt` (MUT-2835): a tax invoice for the unused rest of a receipt, which posts an Owed that the rest pays. */
+export function ledgerPlan(input: IssueDocumentInput, number: number, restOfReceipt = false): LedgerPlan {
   const { composed } = input;
   const title = documentTitle(input, number);
   const owed = (customerId: string): PlannedReceivable => ({
@@ -104,7 +105,7 @@ export function ledgerPlan(input: IssueDocumentInput, number: number): LedgerPla
   switch (input.docType) {
     case 'TAX_INVOICE':
       // MUT-2167 (ADR-642): a tax invoice for a receipt documents money already received: it posts nothing.
-      if (input.appliesToDocumentId) return { receivable: null, payments: [], credit: null };
+      if (input.appliesToDocumentId && !restOfReceipt) return { receivable: null, payments: [], credit: null };
       return { receivable: owed(requireCustomer(input)), payments: [], credit: null };
     case 'TAX_INVOICE_RECEIPT':
       // MUT-662: applying a payment request, it pays the request's Owed and posts no Owed of its own.
@@ -183,6 +184,14 @@ export function fromEntryMode(entry: EntryState | null, docType: IssueDocumentIn
   if (entry.origin === 'INTEGRATION') return 'link';
   if (entry.allocatedMinor === 0n && (entry.customerId || docType === 'RECEIPT')) return 'take';
   return 'link';
+}
+
+/**
+ * MUT-2828: a recorded payment that paid nothing yet pays the invoice or request its linked document names, so the same
+ * money is not asked for again. One that already paid something only gets the document: its money stays where it is.
+ */
+export function linkedPays(entry: EntryState | null): boolean {
+  return entry?.kind === 'payment' && entry.posted && entry.allocatedMinor === 0n;
 }
 
 /**

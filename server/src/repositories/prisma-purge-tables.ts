@@ -69,6 +69,9 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-2568: delivery notes marked not for invoice (also ON DELETE CASCADE); the notes are retained.
   'delivery_note_marks',
   // MUT-2012: business papers and their links go with the profile (also ON DELETE CASCADE); the files with the bucket prefix.
+  // MUT-2496: what was owed to Makhzan of them; `makhzan_erasures` says that all of it goes there too.
+  'makhzan_paper_copies',
+  'makhzan_paper_switches',
   'business_paper_links',
   'business_papers',
   // MUT-2400: the profile's copies of the custom document types it uses (also ON DELETE CASCADE).
@@ -253,6 +256,7 @@ export const PURGE_PROFILE_TABLES = [
 export const PURGE_PROFILE_TABLES_EXEMPT: Readonly<Record<string, string>> = {
   billing_subscriptions: 'SET NULL: a subscription is its payer’s; the closing person’s own are deleted with their billing account',
   storage_purges: 'the queue of deleted profiles whose bucket prefix still has to be emptied (R1)',
+  makhzan_erasures: 'the queue of what deleted profiles still have at Makhzan, until it confirms (MUT-2496)',
   // MUT-568 (ADR-260, Basel 2026-11-22): issued documents and the details printed on them outlive the account; no
   // foreign keys hold them, a trigger refuses their deletion, and MUT-644's sweep removes each document 7 years after
   // its own date, the profile's own rows with the last (ADR-277 as amended 2026-11-25).
@@ -314,6 +318,8 @@ export const RETAINED_ISSUING_TABLES = [...RETAINED_ISSUING_DOCUMENT_TABLES.map(
  */
 export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' | 'owner'>> = {
   'account_setup_tokens.userId': 'delete',
+  // MUT-2768: the person's names for vendors (ON DELETE CASCADE).
+  'person_vendor_aliases.userId': 'delete',
   'billing_accounts.userId': 'delete',
   'entitlement_grants.userId': 'delete',
   // MUT-752: a pilot grant the person referred stays on its tester, with no referrer named (SET NULL).

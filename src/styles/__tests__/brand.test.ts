@@ -963,6 +963,8 @@ const ALLOWED_LITERAL_FILES: Record<string, string> = {
   'src/hosted/pages/invoicing/setupSteps.ts': "the API's ink values (BLACK, BLUE)",
   // MUT-1883: the same accent presets as #rrggbb, offered as brand colour suggestions (what the brand colour stores).
   'src/hosted/pages/invoicing/letterheadAccents.ts': 'the accent presets as #rrggbb, the brand colour suggestions',
+  // MUT-2690: the white laid under a PNG before it becomes a JPEG: the picture's content, not the screen.
+  'src/hosted/data/askedRules.ts': 'the white under a converted picture',
 };
 
 /**

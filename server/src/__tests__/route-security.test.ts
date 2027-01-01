@@ -273,6 +273,9 @@ const ISSUING_OPERATIONS = [
   // MUT-1607: a per-document due date suggestion.
   'GET /v1/issuing/due-suggestion',
   'GET /v1/issuing/type-suggestion',
+  // MUT-2829: what to ask before a receipt is issued.
+  'GET /v1/issuing/recorded-money',
+  'GET /v1/issuing/requests/{idempotencyKey}',
   'GET /v1/issuing/order-ref-suggestion',
   'POST /v1/issued-documents/preview',
   'POST /v1/issued-documents',
@@ -317,6 +320,9 @@ const ISSUING_OPERATIONS = [
   'POST /v1/issuing/letterhead/preview/pdf',
   // MUT-662: cancelling a payment request (owner only).
   'POST /v1/issued-documents/{documentId}/cancel',
+  // MUT-2829: a payment that has its receipt, put on the invoice it was for, and taken off (owner or bookkeeper).
+  'POST /v1/issued-documents/{documentId}/recorded-payment',
+  'DELETE /v1/issued-documents/{documentId}/recorded-payment/{paymentId}',
   // MUT-2568: a delivery note marked not for invoice (owner or bookkeeper).
   'PUT /v1/issued-documents/{documentId}/not-for-invoice',
   // MUT-660: documents due, Issue all and the not-for-invoice marks.
@@ -743,6 +749,9 @@ const OPERATOR_OPERATIONS = [
   'POST /v1/operator/organizations/{organizationId}/integrations/{provider}/delegation',
   'POST /v1/operator/organizations/{organizationId}/malafat-delegation',
   'POST /v1/operator/organizations/{organizationId}/money-owner',
+  // MUT-2496: the paper copies in Makhzan.
+  'POST /v1/operator/organizations/{organizationId}/paper-copies',
+  'GET /v1/operator/paper-copies',
   // MUT-764: approving an accountant to create customers, and the accounts not yet claimed.
   'GET /v1/operator/accounts/{userId}/accountant-provisioning',
   'PUT /v1/operator/accounts/{userId}/accountant-provisioning',
@@ -981,6 +990,7 @@ const SESSION_OPERATIONS = [
   'PATCH /v1/me/books-check-window',
   // MUT-333: a person closes their account, or keeps it (organization-independent, like GET /v1/me)
   'POST /v1/me/barmajiyat-link',
+  'POST /v1/sessions/current/confirm',
   'POST /v1/me/closure',
   'DELETE /v1/me/closure',
   // MUT-115: a person's own passkeys (organization-independent, like GET /v1/me)
@@ -1143,9 +1153,9 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
 const PASSKEY_OPERATIONS = ['GET /v1/passkeys', 'POST /v1/passkeys/creation-options', 'POST /v1/passkeys', 'PATCH /v1/passkeys/{passkeyId}', 'DELETE /v1/passkeys/{passkeyId}', 'PATCH /v1/me/passkey-prompt'];
 // MUT-710 (ADR-274 D8): the person's own two-step sign-in, cookie or device.
 const TWO_FACTOR_OPERATIONS = ['GET /v1/me/two-factor', 'POST /v1/me/two-factor/challenge', 'POST /v1/me/two-factor/enrolment', 'POST /v1/me/two-factor/enrolment/confirm', 'POST /v1/me/two-factor/recovery-codes', 'DELETE /v1/me/two-factor'];
-const IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'GET /v1/receipt-email', 'GET /v1/receipt-email/arrivals', 'POST /v1/receipt-email/intro-seen', 'PUT /v1/receipt-email/enabled', 'POST /v1/receipt-email/senders', 'POST /v1/receipt-email/senders/{senderId}/resend', 'PATCH /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/gmail-confirmations/{confirmationId}', 'DELETE /v1/push-devices', 'GET /v1/me', 'PATCH /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'PATCH /v1/me/books-check-window', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'GET /v1/me/mail-prefs', 'PUT /v1/me/mail-prefs', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'POST /v1/me/security-alerts/seen', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'GET /v1/me/consents', 'PUT /v1/me/consents/{consentId}', 'GET /v1/me/moments/next', 'POST /v1/me/moments/events', 'GET /v1/me/moments/push-plan', 'GET /v1/support/threads', 'POST /v1/support/threads', 'GET /v1/support/threads/{id}', 'POST /v1/support/threads/{id}/messages', 'POST /v1/support/threads/{id}/seen', 'POST /v1/support/threads/{id}/calls/{callId}/pick', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/sessions/current', 'POST /v1/me/barmajiyat-link', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
+const IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'GET /v1/receipt-email', 'GET /v1/receipt-email/arrivals', 'POST /v1/receipt-email/intro-seen', 'PUT /v1/receipt-email/enabled', 'POST /v1/receipt-email/senders', 'POST /v1/receipt-email/senders/{senderId}/resend', 'PATCH /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/gmail-confirmations/{confirmationId}', 'DELETE /v1/push-devices', 'GET /v1/me', 'PATCH /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'PATCH /v1/me/books-check-window', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'GET /v1/me/mail-prefs', 'PUT /v1/me/mail-prefs', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'POST /v1/me/security-alerts/seen', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'GET /v1/me/consents', 'PUT /v1/me/consents/{consentId}', 'GET /v1/me/moments/next', 'POST /v1/me/moments/events', 'GET /v1/me/moments/push-plan', 'GET /v1/support/threads', 'POST /v1/support/threads', 'GET /v1/support/threads/{id}', 'POST /v1/support/threads/{id}/messages', 'POST /v1/support/threads/{id}/seen', 'POST /v1/support/threads/{id}/calls/{callId}/pick', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/sessions/current', 'POST /v1/me/barmajiyat-link', 'POST /v1/sessions/current/confirm', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
 /** MUT-64: the device-session equivalent of IDENTITY_OPERATIONS — GET /v1/me is shared, sign-out is its own route. */
-const DEVICE_IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'GET /v1/receipt-email', 'GET /v1/receipt-email/arrivals', 'POST /v1/receipt-email/intro-seen', 'PUT /v1/receipt-email/enabled', 'POST /v1/receipt-email/senders', 'POST /v1/receipt-email/senders/{senderId}/resend', 'PATCH /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/gmail-confirmations/{confirmationId}', 'DELETE /v1/push-devices', 'GET /v1/me', 'PATCH /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'PATCH /v1/me/books-check-window', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'GET /v1/me/mail-prefs', 'PUT /v1/me/mail-prefs', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'POST /v1/me/security-alerts/seen', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'GET /v1/me/consents', 'PUT /v1/me/consents/{consentId}', 'GET /v1/me/moments/next', 'POST /v1/me/moments/events', 'GET /v1/me/moments/push-plan', 'GET /v1/support/threads', 'POST /v1/support/threads', 'GET /v1/support/threads/{id}', 'POST /v1/support/threads/{id}/messages', 'POST /v1/support/threads/{id}/seen', 'POST /v1/support/threads/{id}/calls/{callId}/pick', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/device-sessions/current', 'POST /v1/me/barmajiyat-link', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
+const DEVICE_IDENTITY_OPERATIONS = ['POST /v1/push-devices', 'GET /v1/receipt-email', 'GET /v1/receipt-email/arrivals', 'POST /v1/receipt-email/intro-seen', 'PUT /v1/receipt-email/enabled', 'POST /v1/receipt-email/senders', 'POST /v1/receipt-email/senders/{senderId}/resend', 'PATCH /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/senders/{senderId}', 'DELETE /v1/receipt-email/gmail-confirmations/{confirmationId}', 'DELETE /v1/push-devices', 'GET /v1/me', 'PATCH /v1/me', 'GET /v1/partner', 'POST /v1/partner/terms', 'PATCH /v1/me/malafat-suggestions', 'PATCH /v1/me/locale', 'PATCH /v1/me/books-check-window', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'GET /v1/me/mail-prefs', 'PUT /v1/me/mail-prefs', 'POST /v1/me/signup-choice', 'PUT /v1/me/phone', 'POST /v1/me/security-alerts/seen', 'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PATCH /v1/me/trial-prompt', 'GET /v1/me/consents', 'PUT /v1/me/consents/{consentId}', 'GET /v1/me/moments/next', 'POST /v1/me/moments/events', 'GET /v1/me/moments/push-plan', 'GET /v1/support/threads', 'POST /v1/support/threads', 'GET /v1/support/threads/{id}', 'POST /v1/support/threads/{id}/messages', 'POST /v1/support/threads/{id}/seen', 'POST /v1/support/threads/{id}/calls/{callId}/pick', 'POST /v1/me/password', 'POST /v1/me/terms-acceptance', 'DELETE /v1/device-sessions/current', 'POST /v1/me/barmajiyat-link', 'POST /v1/sessions/current/confirm', 'POST /v1/me/closure', 'DELETE /v1/me/closure', ...PASSKEY_OPERATIONS, ...TWO_FACTOR_OPERATIONS];
 
 interface Operation {
   key: string;
@@ -1405,7 +1415,7 @@ describe('authenticate() enforces each declaration', () => {
   const LEDGER_KEY = /\/ledger\//;
 
   /** Off on this harness, so the route isn't there for anyone; the link with its switch on: routes-barmajiyat-door.test.ts. */
-  const HIDDEN_WHILE_OFF = [...SAVINGS_GOAL_OPERATIONS, 'POST /v1/me/barmajiyat-link'];
+  const HIDDEN_WHILE_OFF = [...SAVINGS_GOAL_OPERATIONS, 'POST /v1/me/barmajiyat-link', 'POST /v1/sessions/current/confirm'];
 
   it('an API key is refused on every session-only operation', async () => {
     const sessionOnly = operations.filter((o) => accepts(o, 'session') && !accepts(o, 'apiKey') && !LEDGER_KEY.test(o.key));

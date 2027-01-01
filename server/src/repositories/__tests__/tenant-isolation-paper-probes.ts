@@ -214,6 +214,9 @@ write('businessPapers.patch', ({ s, org }) => s.businessPapers.patch({ organizat
 write('businessPapers.createLink', ({ s, org, user, w }) => s.businessPapers.createLink({ id: randomUUID(), organizationId: org, paperId: w.papers.paper.id, kind: 'BOOKS_CERTIFICATE', tokenDigest: digest(), expiresAt: at(9_999), createdByUserId: user, at: at(20) }, 10), 'to A’s paper');
 read('businessPapers.liveLinks', ({ s, org }) => s.businessPapers.liveLinks(org, at(20)));
 write('businessPapers.revokeLink', ({ s, org, w }) => s.businessPapers.revokeLink({ organizationId: org, id: w.papers.paperLink.id, at: at(20) }));
+read('paperCopies.papersOf', ({ s, org }) => s.paperCopies.papersOf(org));
+write('paperCopies.queue', ({ s, org }) => s.paperCopies.queue(org, at(20)));
+write('paperCopies.again', async ({ s, org, w }) => (await s.paperCopies.queue(org, at(20)), s.paperCopies.again(org, [w.papers.paper.id], at(21))));
 write('businessPapers.remove', ({ s, org }) => s.businessPapers.remove({ organizationId: org, kind: 'BOOKS_CERTIFICATE', at: at(21) }));
 
 // Contact imports, incoming invoices, fee proposals
@@ -244,6 +247,7 @@ write('feeProposals.transition', ({ s, org, w }) => s.feeProposals.transition(or
 read('memberships.listByOrganization', ({ s, org }) => s.memberships.listByOrganization(org));
 read('memberships.listOwnersOf', ({ s, org }) => s.memberships.listOwnersOf([org]));
 read('memberships.find', ({ s, org, w }) => s.memberships.find(w.userA, org));
+read('accountantGrants.lastEnded', ({ s, org, w }) => s.accountantGrants.lastEnded(org, w.papers.endedEmail, null));
 read('accountantGrants.listByOrganization', ({ s, org }) => s.accountantGrants.listByOrganization(org));
 write('accountantGrants.invite', ({ s, org, user }) => s.accountantGrants.invite({ organizationId: org, inviteEmail: `${randomUUID()}@office.ps`, locale: 'ar', invitedByUserId: user, tokenDigest: digest(), at: at(20), expiresAt: at(9_999), max: 5, auditFor: noAudit }));
 write('accountantGrants.setCanWrite', ({ s, org, w }) => s.accountantGrants.setCanWrite({ organizationId: org, grantId: w.papers.grant.id, canWrite: !w.papers.grant.canWrite, at: at(20), auditFor: noAudit }));
@@ -292,6 +296,7 @@ write('issuing.clearSignImage', ({ s, org }) => s.issuing.clearSignImage(org, 's
 read('issuing.getOriginalPdf', ({ s, org, w }) => s.issuing.getOriginalPdf(org, w.receiptDoc.id));
 read('issuing.originalCopyIndex', ({ s, org, w }) => s.issuing.originalCopyIndex(org, w.receiptDoc.id));
 write('issuing.saveAllocationGrant', ({ s, org }) => s.issuing.saveAllocationGrant({ ...allocationGrant(org), requestKey: randomUUID() }, at(20)));
+read('issuing.issuedByKey', ({ s, org, w }) => s.issuing.issuedByKey(org, w.invoice.requestKey));
 read('issuing.allocationGrant', ({ s, org }) => s.issuing.allocationGrant(org, 'shared'));
 write('issuing.saveAllocationHold', ({ s, org, user }) => s.issuing.saveAllocationHold({ ...allocationHold(org, user), requestKey: randomUUID() }, at(20)));
 read('issuing.allocationHold', ({ s, org }) => s.issuing.allocationHold(org, 'shared'));

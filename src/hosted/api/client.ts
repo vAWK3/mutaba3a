@@ -558,6 +558,8 @@ export type IncomeCaptureResponse = Schemas['IncomeCaptureResponse'];
 export type NextStep = Schemas['NextStep'];
 export type PaymentMethod = Schemas['PaymentMethod'];
 export type SettleReceivableRequest = Schemas['SettleReceivableRequest'];
+/** The generated type loses the `null` of a nullable reference; null removes what was withheld. */
+export type SetPaymentWithholdingRequest = Omit<Schemas['SetPaymentWithholdingRequest'], 'withholding'> & { withholding: Schemas['WithholdingInput'] | null };
 export type ReversePaymentRequest = Schemas['ReversePaymentRequest'];
 export type CreditRequest = Schemas['CreditRequest'];
 export type CreditResponse = Schemas['CreditResponse'];
@@ -571,6 +573,9 @@ export type SettleAndIssueRequest = Schemas['SettleAndIssueRequest'];
 export type LookalikePayment = Schemas['LookalikePayment'];
 export type LookalikePayments = Schemas['LookalikePayments'];
 export type LookalikesQuery = Query<'/v1/payments/lookalikes'>;
+/** MUT-2829: what to ask before a receipt or an invoice-receipt is issued. */
+export type RecordedMoney = Schemas['RecordedMoney'];
+export type RecordedMoneyQuery = Query<'/v1/issuing/recorded-money'>;
 export type SettleBatchRequest = Schemas['SettleBatchRequest'];
 export type SettleBatchResponse = Schemas['SettleBatchResponse'];
 /** MUT-1015 (ADR-373): apply money logged as Received to Owed entries (an allocation of that payment). */
@@ -1000,7 +1005,25 @@ type Get<P extends keyof paths> = OkJson<P, 'get'>;
 /** One function per operation the portal uses (hosted-portal.md §6, §7.3). */
 export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews' | 'weeklyGuide' | 'teamNotices';
 
+const ownRequest = (requestId: string) => `/v1/document-requests/${encodeURIComponent(requestId)}`;
+const ownDocument = (requestId: string, documentId: string) => `${ownRequest(requestId)}/documents/${encodeURIComponent(documentId)}`;
+
 export const api = {
+  /** MUT-2690: what accountants asked of this business (owners; 404 while the switch is off). */
+  ownDocumentRequests: (profileId: string, signal?: AbortSignal) => request<Schemas['OwnDocumentRequestList']>('GET', '/v1/document-requests', { profileId, signal }),
+  ownDocumentRequest: (profileId: string, requestId: string, signal?: AbortSignal) => request<Schemas['OwnDocumentRequestRead']>('GET', `${ownRequest(requestId)}?latest=true`, { profileId, signal }),
+  sendOwnDocument: (profileId: string, requestId: string, documentId: string, files: readonly File[], idempotencyKey: string) => {
+    const form = new FormData();
+    for (const file of files) form.append('files', file, file.name);
+    return request<Schemas['OwnDocumentRequest']>('POST', `${ownDocument(requestId, documentId)}/files`, { profileId, form, idempotencyKey });
+  },
+  declineOwnDocumentRequest: (profileId: string, requestId: string, reason: 'NOT_AVAILABLE' | 'NOT_FOR_ME' | 'OTHER', idempotencyKey: string) =>
+    request<Schemas['OwnDocumentRequest']>('POST', `${ownRequest(requestId)}/decline`, { profileId, body: { reason }, idempotencyKey }),
+  askOwnConfirmationCode: (profileId: string, requestId: string) => request<{ confirmed: boolean; email: string | null; minutes: number | null }>('POST', `${ownRequest(requestId)}/confirmation/code`, { profileId }),
+  confirmOwnCode: (profileId: string, requestId: string, code: string) => request<{ confirmed: boolean }>('POST', `${ownRequest(requestId)}/confirmation`, { profileId, body: { code } }),
+  /** The signing page's address: opened at once, never kept. */
+  ownSignLink: (profileId: string, requestId: string) => request<{ url: string }>('POST', `${ownRequest(requestId)}/sign-link`, { profileId }),
+  ownSignedCopy: (profileId: string, requestId: string, documentId: string) => request<{ url: string; expiresAt: string }>('GET', `${ownDocument(requestId, documentId)}/signed-copy`, { profileId }),
   /** MUT-1850: the desk's counts, a client's requests and what a new one can ask for. 404 where Makhzan is not connected. */
   documentRequestCounts: (signal?: AbortSignal) => request<Schemas['ClientDocumentRequestCounts']>('GET', '/v1/clients/document-requests', { signal }),
   documentRequests: (profileId: string, signal?: AbortSignal) => request<Schemas['DocumentRequestList']>('GET', requestsOf(profileId), { signal }),
@@ -1175,6 +1198,8 @@ export const api = {
   identityLinkCode: (idToken: string, email: string) => request<{ sent: true; resendAfterSeconds: number }>('POST', '/v1/auth/identity/link/code', { body: { idToken, email, client: 'web' } }),
   /** The Barmajiyat door: links the account whose session is open. 403 RECENT_SIGN_IN_REQUIRED (PASSWORD_NEEDED) asks for its password. */
   barmajiyatLink: (body: Schemas['BarmajiyatLinkRequest']) => request<Me>('POST', '/v1/me/barmajiyat-link', { body }),
+  /** MUT-2586: the token of the Barmajiyat page's `mode=confirm`; for 10 minutes this session needs no password to close the account. */
+  confirmBarmajiyat: (idToken: string) => request<Schemas['BarmajiyatConfirmed']>('POST', '/v1/sessions/current/confirm', { body: { idToken } }),
   identitySignup: (body: Omit<Schemas['IdentitySignupRequest'], 'client'>) => request<IdentityState>('POST', '/v1/auth/identity/signup', { body: { ...body, client: 'web' } }),
   malafatExchange: (result: string) => request<MalafatSignInState>('POST', '/v1/auth/malafat/exchange', { body: { result } }),
   /** MUT-596: prove the MTB3A account that has the email, with its password or a passkey assertion. */
@@ -1347,7 +1372,8 @@ export const api = {
       throw error;
     }),
   previewPack: (profileId: string, pack: BusinessPackName, quantity: number) => request<BusinessPackPreview>('POST', `/v1/billing/businesses/${profileId}/packs/${pack}/preview`, { body: { quantity } }),
-  putPack: (profileId: string, pack: BusinessPackName, quantity: number) => request<BusinessBill>('PUT', `/v1/billing/businesses/${profileId}/packs/${pack}`, { body: { quantity } }),
+  /** `carriedMinor`: the preview's (MUT-2827). When more is owed by now it is refused with PRICE_CHANGED. */
+  putPack: (profileId: string, pack: BusinessPackName, quantity: number, carriedMinor?: number) => request<BusinessBill>('PUT', `/v1/billing/businesses/${profileId}/packs/${pack}`, { body: { quantity, ...(carriedMinor ? { carriedMinor } : {}) } }),
   removePack: (profileId: string, pack: BusinessPackName) => request<BusinessBill>('DELETE', `/v1/billing/businesses/${profileId}/packs/${pack}`),
   startCheckout: (body: CheckoutSessionRequest) => request<BillingRedirect>('POST', '/v1/billing/checkout-session', { body }),
   openBillingPortal: (body: Schemas['PortalSessionRequest']) => request<BillingRedirect>('POST', '/v1/billing/portal-session', { body }),
@@ -1525,6 +1551,17 @@ export const api = {
   /** Irreversible: the document takes the next number. A retry with the same key returns the same document. */
   issueDocument: (profileId: string, body: IssueDocumentRequest, idempotencyKey: string) =>
     request<IssuedDocument>('POST', '/v1/issued-documents', { profileId, body, idempotencyKey }),
+  /** MUT-2829: the client's recorded payments a receipt may be for, and the owed tax invoices it may pay. */
+  recordedMoney: (profileId: string, query: RecordedMoneyQuery, signal?: AbortSignal) =>
+    request<RecordedMoney>('GET', '/v1/issuing/recorded-money', { profileId, query, signal }),
+  /** MUT-2829: what became of an issue whose answer was lost, by the key it was sent with. */
+  issueRequest: (profileId: string, key: string) => request<Schemas['IssueRequestOutcome']>('GET', `/v1/issuing/requests/${encodeURIComponent(key)}`, { profileId }),
+  /** MUT-2829: "Same payment" for one that has its receipt: its money pays the invoice; nothing is issued. */
+  putPaymentOnInvoice: (profileId: string, documentId: string, body: Schemas['PutPaymentOnInvoice'], idempotencyKey: string) =>
+    request<IssuedDocument>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/recorded-payment`, { profileId, body, idempotencyKey }),
+  /** MUT-2829: its Undo. Sent again it answers the same. */
+  takePaymentOffInvoice: (profileId: string, documentId: string, paymentId: string) =>
+    request<IssuedDocument>('DELETE', `/v1/issued-documents/${encodeURIComponent(documentId)}/recorded-payment/${encodeURIComponent(paymentId)}`, { profileId }),
   /** MUT-660: what each income entry is due, grouped by client (or the entries marked not for invoice). */
   documentsDue: (profileId: string, query: { view: 'to-issue' | 'not-for-invoice'; olderThanMonths: number }, signal?: AbortSignal) =>
     request<DocumentsDue>('GET', '/v1/documents-due', { profileId, query, signal }),
@@ -1995,7 +2032,13 @@ export const api = {
   /** MUT-2542: everything that waits on the person on this profile, by filter and source; each group's first rows. */
   /** MUT-2767: one of the sections whose rows are marked together, whole. */
   waitingSection: (profileId: string, source: Schemas['WaitingSection']['source'], signal?: AbortSignal) => request<Schemas['WaitingSection']>('GET', `/v1/waiting/${source}`, { profileId, signal }),
-  waiting: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/waiting'>>('GET', '/v1/waiting', { profileId, signal }),
+  /** MUT-2817: `books` puts statements apart and counts Books check as the months do; an older server ignores it. */
+  waiting: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/waiting'>>('GET', '/v1/waiting', { profileId, query: { books: '1' }, signal }),
+  /** MUT-2817: each month's five steps. */
+  booksMonths: (profileId: string, year: number, signal?: AbortSignal) => request<Schemas['BooksMonths']>('GET', '/v1/books/months', { profileId, query: { year }, signal }),
+  /** MUT-2519: a financial year's VAT periods, for the month page's filing day and hand-over. 404 on a personal profile. */
+  booksYear: (profileId: string, year: number, signal?: AbortSignal) =>
+    request<Get<'/v1/profiles/{profileId}/books-year'>>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/books-year`, { query: { year }, signal }),
   /** MUT-2547: the files nobody recognised, each with a suggestion or why there is none, and the number of them. */
   unassigned: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/unassigned'>>('GET', '/v1/unassigned', { profileId, signal }),
   unassignedCount: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/unassigned/count'>>('GET', '/v1/unassigned/count', { profileId, signal }),
@@ -2108,6 +2151,9 @@ export const api = {
   // MUT-453: correcting money a person recorded. Both carry the attempt's Idempotency-Key.
   reversePayment: (profileId: string, paymentId: string, body: ReversePaymentRequest, idempotencyKey: string) =>
     request<Payment>('POST', `/v1/payments/${encodeURIComponent(paymentId)}/reverse`, { profileId, body, idempotencyKey }),
+  /** MUT-2763: what was withheld at source, on a payment already recorded; at the version the drawer loaded. */
+  setPaymentWithholding: (profileId: string, paymentId: string, body: SetPaymentWithholdingRequest, version: string, idempotencyKey: string) =>
+    request<Schemas['CorrectPaymentResponse']>('PUT', `/v1/payments/${encodeURIComponent(paymentId)}/withholding`, { profileId, body, ifMatchVersion: version, idempotencyKey }),
   /** MUT-1662: the unpaid rest of an Owed will not be paid; the date and reason are optional. */
   writeOffReceivable: (profileId: string, receivableId: string, body: Schemas['WriteOffRequest'], idempotencyKey: string) =>
     request<WriteOffResponse>('POST', `/v1/receivables/${encodeURIComponent(receivableId)}/write-off`, { profileId, body, idempotencyKey }),
@@ -2176,8 +2222,8 @@ export const api = {
     request<RemoveProfileOwnerResponse>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/owners/${encodeURIComponent(userId)}`, { idempotencyKey }),
   // MUT-1099 (MUT-1098, ADR-387): the main owner invites a partner, and cancels a pending invite or dismisses a declined
   // or ended one (the same DELETE). Session routes, attempt-scoped keys; 404 while OWNER_INVITES is off.
-  inviteOwner: (profileId: string, email: string, idempotencyKey: string) =>
-    request<OwnerInvite>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/owner-invites`, { body: { email }, idempotencyKey }),
+  inviteOwner: (profileId: string, email: string, idempotencyKey: string, earlierAccess?: Schemas['EarlierAccessChoice']) =>
+    request<OwnerInvite>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/owner-invites`, { body: { email, earlierAccess }, idempotencyKey }),
   endOwnerInvite: (profileId: string, inviteId: string, idempotencyKey: string) =>
     request<Schemas['EndOwnerInviteResult']>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/owner-invites/${encodeURIComponent(inviteId)}`, { idempotencyKey }),
   // MUT-834 (Q2 = B): the main owner asks a co-owner to take over, or cancels; the co-owner answers in the app.

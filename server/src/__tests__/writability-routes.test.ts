@@ -231,7 +231,8 @@ describe('every route sits inside the matrix', () => {
     // MUT-2560: payments that may be the same money (GET /v1/payments/lookalikes) make 160.
     // MUT-2817: each month's five steps (GET /v1/books/months) make 161.
     // MUT-2799: the documents without an allocation number (GET /v1/issued-documents/without-allocation) make 162.
-    expect(SESSION_READS.length).toBe(162);
+    // MUT-2829: what to ask before a receipt is issued (GET /v1/issuing/recorded-money) makes 163, and what became of an issue whose answer was lost (GET /v1/issuing/requests/{idempotencyKey}) makes 164.
+    expect(SESSION_READS.length).toBe(164);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {

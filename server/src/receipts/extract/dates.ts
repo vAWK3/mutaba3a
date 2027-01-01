@@ -1,6 +1,8 @@
 import { isConfident } from './confidence.js';
-import { DATE_LABEL, DUE, hasKeyword, VALIDITY } from './keywords.js';
+import { DATE_LABEL, DUE, hasKeyword, ISSUE_DATE, OTHER_DATE, PRINT_STAMP, VALIDITY } from './keywords.js';
 import { foldForMatch } from './normalize.js';
+import { otherInvoiceRows } from './other-invoice.js';
+import { withoutReference } from './referenced-number.js';
 import { confOf } from './rows.js';
 import type { Row } from './types.js';
 
@@ -109,8 +111,14 @@ function dateIn(text: string, folded: string): Found | null {
   return null;
 }
 
+/** MUT-591: how telling a row's date label is: the issue date's own, a plain one, or another date's. */
+const RANK_ISSUE = 2;
+const RANK_PLAIN = 1;
+const RANK_OTHER = 0;
+
 interface Candidate extends DateReading {
   labelled: boolean;
+  rank: number;
   /**
    * MUT-514 (D1, D2): outside the upload window, or its first digit damaged. Never the answer, but it still counts
    * when the dates disagree (OV-2): a bill that lists an older date is still a bill.
@@ -134,14 +142,17 @@ export function dateWindow(receivedOn: string | undefined): DateWindow | null {
 function candidateOn(row: Row, window: DateWindow | null): Candidate | null {
   // MUT-504: a card's or a contract's validity date, and an invoice's due date, are never the receipt's.
   if (hasKeyword(row.folded, VALIDITY) || hasKeyword(row.folded, DUE)) return null;
-  const found = dateIn(row.text.replace(DATE_RANGE, ' '), row.folded.replace(DATE_RANGE, ' '));
+  // MUT-2797: a date printed after «about invoice …» is that invoice's.
+  const own = withoutReference(row.folded);
+  const found = dateIn((own === row.folded ? row.text : own).replace(DATE_RANGE, ' '), own.replace(DATE_RANGE, ' '));
   if (!found) return null;
   const labelled = hasKeyword(row.folded, DATE_LABEL);
   const rule = Math.min(RULE_CAP, found.rule + (labelled ? LABELLED_BONUS : 0));
   const printed = foldForMatch(found.printed);
   const outside = window !== null && (found.iso < window.from || found.iso > window.to);
   const damaged = found.before !== null && ONE_GLYPH.test(found.before);
-  return { iso: found.iso, rule, conf: confOf(row, (part) => part.folded.includes(printed)), labelled, excluded: outside || damaged };
+  const rank = hasKeyword(row.folded, ISSUE_DATE) ? RANK_ISSUE : hasKeyword(row.folded, OTHER_DATE) ? RANK_OTHER : RANK_PLAIN;
+  return { iso: found.iso, rule, conf: confOf(row, (part) => part.folded.includes(printed)), labelled, rank, excluded: outside || damaged };
 }
 
 /**
@@ -152,28 +163,40 @@ function candidateOn(row: Row, window: DateWindow | null): Candidate | null {
 const PERIOD_ROW = /(?<![\p{L}])(?:לתקופה|תקופת|תקופה|billing period)(?![\p{L}])|\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4}\D{0,6}(?<![\p{L}])(?:עד|to|until)(?![\p{L}])\D{0,6}\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4}/u;
 const PAYMENT_ROW = /(?<![\p{L}])(?:אשראי|ויזה|ישראכרט|מאסטרקארד|דיינרס|העברה בנקאית|המחאה|שיק|מזומן|visa|mastercard|isracard|amex|diners)(?![\p{L}])|[*xX•]{3,}\s*\d{3,4}(?!\d)/u;
 
-/** A period row always sits out; a payment row only when it is unlabelled (`תאריך תשלום 12/05/2026` stays a date). */
-const ancillary = (row: Row, c: Candidate): boolean => PERIOD_ROW.test(row.folded) || (!c.labelled && PAYMENT_ROW.test(row.folded));
+/** MUT-591: a browser's page header (`11/03/2026, 10:30`), on a print that carries its address. */
+const BROWSER_STAMP = /\d{1,2}:\d{2}\s+\d{1,2}\/\d{1,2}\/\d{2,4},|\d{1,2}\/\d{1,2}\/\d{2,4},\s*\d{1,2}:\d{2}/;
+const isBrowserHeader = (rows: readonly Row[], index: number): boolean => index === 0 && BROWSER_STAMP.test(rows[0]!.text) && rows.some((row) => /https?:\/\//.test(row.folded));
+
+/**
+ * A period row always sits out; a payment row or a print stamp only when it is unlabelled (`תאריך תשלום 12/05/2026`
+ * stays a date).
+ */
+const ancillary = (row: Row, c: Candidate): boolean => PERIOD_ROW.test(row.folded) || (!c.labelled && (PAYMENT_ROW.test(row.folded) || hasKeyword(row.folded, PRINT_STAMP)));
 
 const score = (c: DateReading) => c.rule * c.conf;
 const surest = (candidates: readonly Candidate[]) => candidates.reduce<Candidate | null>((best, c) => (!best || score(c) > score(best) ? c : best), null);
 
 /**
  * The receipt's date. A sure date after a date label wins (an invoice's issue date over the dates it lists), unless
- * two sure labelled dates differ. With none, the surest date, but only when every date on the receipt is the same day
+ * two sure dates of the same label rank differ (MUT-591: the issue date's label, then a plain one, then others). With none, the surest date, but only when every date on the receipt is the same day
  * and the receipt prints no billing period: a bill or a statement lists many dates (trips, earlier payments), and
  * picking one would suggest a wrong date (MUT-504). The first wins a tie. MUT-514: an excluded date (outside the upload
  * window, or glyph-damaged) is never the answer, but it still counts as one of the dates that must agree.
  */
 export function readDate(rows: readonly Row[], window: DateWindow | null = null): DateReading | null {
-  const entries = rows.flatMap((row) => {
-    const c = candidateOn(row, window);
-    return c ? [{ c, other: ancillary(row, c) }] : [];
+  // MUT-2797: a sentence about another invoice holds none of this one's dates, not even one to disagree with.
+  const elsewhere = otherInvoiceRows(rows);
+  const entries = rows.flatMap((row, index) => {
+    const c = elsewhere.has(index) ? null : candidateOn(row, window);
+    return c ? [{ c, other: ancillary(row, c) || isBrowserHeader(rows, index) }] : [];
   });
   // MUT-1792: the header's own dates decide; a period's or a payment's date only counts when the header prints none.
   const header = entries.filter((e) => !e.other);
   const candidates = (header.length ? header : entries).map((e) => e.c);
-  const sureLabelled = candidates.filter((c) => c.labelled && isConfident(score(c)));
+  const sure = candidates.filter((c) => c.labelled && isConfident(score(c)));
+  // MUT-591: only the best-ranked labels present speak.
+  const best = Math.max(...sure.map((c) => c.rank));
+  const sureLabelled = sure.filter((c) => c.rank === best);
   if (sureLabelled.length) return new Set(sureLabelled.map((c) => c.iso)).size > 1 ? null : strip(surest(sureLabelled.filter((c) => !c.excluded)));
   const bill = rows.some((row) => HAS_DATE_RANGE.test(row.text));
   if (bill || new Set(candidates.map((c) => c.iso)).size > 1) return null;

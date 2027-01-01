@@ -29,6 +29,13 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "earlierAccess": {
+      "accountant": "Accountant",
+      "hadBetween": "Here before as {role}: {from} – {until}.",
+      "had": "Here before as {role}.",
+      "seesAll": "This role sees the whole business, earlier records included.",
+      "seesOwn": "This role sees only their own expenses, earlier ones included."
+    },
     "copies": {
       "lackOf": "No allocation number · {m} of {n}",
       "downloadAnyway": "Download anyway",
@@ -153,6 +160,49 @@
         "toCollect": "To collect",
         "expenses": "Expenses"
       }
+    },
+    "asked": {
+      "title": "Document request",
+      "from": "Document request from {name}",
+      "signFrom": "Document to sign from {name}",
+      "yourAccountant": "Your accountant",
+      "all": "All",
+      "left": "Left: {count}",
+      "due": "Due {date}",
+      "late": "Late",
+      "requested": "Requested",
+      "sentBack": "Sent back",
+      "checking": "Being checked",
+      "received": "Received",
+      "toSign": "To sign",
+      "sealing": "Sealing",
+      "signed": "Signed",
+      "cantSign": "Can no longer be signed",
+      "sending": "Sending",
+      "notSent": "Not sent",
+      "toConfirm": "Confirm to send",
+      "tooBig": "File is over 10 MB",
+      "tooMany": "Up to 20 pages",
+      "kinds": "PDF, JPG or PNG",
+      "already": "Already received",
+      "unsafe": "The file failed the check and was asked for again",
+      "readSign": "Read and sign",
+      "signer": "Signer: {name}",
+      "signedCopy": "View signed copy",
+      "code": "Code from the email",
+      "decline": "Decline",
+      "declined": "Request declined",
+      "cancelled": "Request cancelled",
+      "allIn": "Documents received",
+      "offline": "No connection",
+      "gone": "This request is no longer available",
+      "readOnly": "Your access is read-only",
+      "useLink": "Use the link from your accountant",
+      "confirmTitle": "Confirm it’s you",
+      "reasonNone": "I don’t have the documents",
+      "reasonMe": "This request is not for me",
+      "reasonOther": "Another reason",
+      "remove": "Remove"
     },
     "docRequests": {
       "tab": "Documents",
@@ -2409,9 +2459,21 @@
       "percent": "Withholding tax percent",
       "received": "Collected {amount}",
       "invalid": "Enter a percent above 0 and below 100",
+      "amount": "Amount",
+      "amountLabel": "Amount withheld",
+      "amountInvalid": "Enter an amount above 0 and below the full amount",
+      "full": "Full amount ({currency})",
+      "short": "{amount} less than owed",
+      "withheld": "Withheld at source",
+      "still": "Still to collect",
       "report": {
         "title": "Withholding tax",
-        "noClient": "No client"
+        "noClient": "No client",
+        "payments": {
+          "zero": "No payments",
+          "one": "1 payment",
+          "other": "{count} payments"
+        }
       }
     },
     "settle": {
@@ -8247,6 +8309,12 @@
       "malafat": "From Malafat",
       "mtb3a": "From MTB3A"
     },
+    "recordedMoney": {
+      "one": "Is this payment for this invoice?",
+      "several": "Is this payment for one of these invoices?",
+      "thisInvoice": "This invoice",
+      "somethingElse": "Something else"
+    },
     "lookalike": {
       "title": "Already recorded?",
       "different": "Different payment",
@@ -9070,6 +9138,16 @@
       "confirmFailed": "Nothing was added. Try again.",
       "profileLabel": "Profile",
       "moveTo": "Move to {name}",
+      "profileWhy": {
+        "last": {
+          "one": "Same as last charge",
+          "other": "Same as last {count} charges"
+        },
+        "monthly": "Same monthly charge",
+        "card": "Same card",
+        "sameNumber": "Same number · {no}",
+        "alreadyIn": "Already in {profile}"
+      },
       "doneTitle": "Done",
       "fileDeleted": "The statement file is deleted.",
       "undo": "Undo",
@@ -9307,6 +9385,17 @@
         "actions": "Decision"
       },
       "reasonRequired": "Say why"
+    },
+    "books": {
+      "toFinish": "{month}: {count} to finish",
+      "left": {
+        "one": "{count} left",
+        "other": "{count} left"
+      },
+      "noStatement": "No {month} statement",
+      "due": "Due {day}",
+      "handOver": "Hand to your accountant",
+      "earlierClose": "Earlier months close too"
     },
     "close": {
       "tab": "Month close",
@@ -10844,6 +10933,7 @@
     },
     "nav": {
       "places": {
+        "books": "Books",
         "home": "Home",
         "waiting": "Waiting for you",
         "unassigned": "Unassigned",

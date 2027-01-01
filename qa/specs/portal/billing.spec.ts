@@ -48,7 +48,7 @@ test('Before Stripe or the GA prices are set, Billing says subscriptions aren’
  * MUT-361 (ADR-181): the lapse gate as the portal shows it. /v1/me carries each profile's billing and the person's
  * standing; Settings › Billing is stubbed so Subscribe can be offered. The server's own refusals run in portal-live.
  */
-type Billing = { state: 'ACTIVE' | 'GRACE' | 'READ_ONLY' | 'LOCKED'; source: 'MALAFAT' | 'OPERATOR' | 'STRIPE' | 'TRIAL' | 'NONE'; tier: 'SOLO' | null; until: string | null; paused?: boolean };
+type Billing = { state: 'ACTIVE' | 'GRACE' | 'READ_ONLY' | 'LOCKED'; source: 'MALAFAT' | 'OPERATOR' | 'STRIPE' | 'TRIAL' | 'NONE'; tier: 'SOLO' | null; until: string | null; paused?: boolean; onBill?: boolean };
 const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString();
 const PHONE = { width: 375, height: 812 };
 
@@ -174,6 +174,39 @@ test('A cancelled subscription leaves the profile read-only for good, and says i
     await expect(banner.getByText(/^Your subscription has ended\. Subscribe again to keep going\.$/)).toBeVisible();
     await expect(banner.getByRole('button', { name: 'Subscribe' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add income' })).toHaveCount(0);
+  });
+});
+
+// MUT-2813: the one Barmajiyat bill wasn't paid in time.
+test("A business whose bill is unpaid is read-only; its owner gets the bill, a bookkeeper isn't told why", { tag: '@portal.billing.unpaid-bill' }, async ({ page, step }) => {
+  const billing: Billing = { state: 'READ_ONLY', source: 'NONE', tier: null, until: null, onBill: true };
+  const bill = {
+    profileId: OFFICE_A,
+    name: 'Nour Studio',
+    plan: 'solo' as const,
+    readOnly: true,
+    billPage: true,
+    line: { interval: 'month' as const, amountMinor: 3900, totalMinor: 4602, currency: 'ILS' as const, renewsOn: '2027-02-01' },
+    meters: [],
+    staffLimit: null,
+    packs: [],
+  };
+  const banner = page.getByRole('region', { name: 'Your plan' });
+
+  await step('The owner opens Expenses: read-only, with a way to the bill', async () => {
+    const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), billing }], billingStanding: 'read-only', starter: { paymentsClosed: false, businessBills: [bill] } });
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await expect(banner.getByText('This profile is read-only')).toBeVisible();
+    await expect(banner.getByRole('link', { name: 'Manage billing' })).toHaveAttribute('href', new RegExp(`business=${OFFICE_A}`));
+    await expect(page.getByRole('button', { name: 'Record expense' })).toHaveCount(0);
+  });
+  await step('Someone who does not pay the bill opens the same page: read-only, and nothing about paying', async () => {
+    const api = new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), billing }], billingStanding: 'read-only', billing: billingOverview([]) });
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await expect(banner.getByText('This profile is read-only')).toBeVisible();
+    await expect(banner.getByRole('button', { name: 'Download my records' })).toBeVisible();
+    await expect(banner.getByText(/subscribe|pay|bill/i)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Record expense' })).toHaveCount(0);
   });
 });
 

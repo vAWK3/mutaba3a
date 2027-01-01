@@ -1,9 +1,10 @@
 import { addDays, startOfDay } from '../contract/calendar.js';
 import type { App } from '../contract/catalog.schema.js';
+import type { JurisdictionTable } from '../contract/jurisdictions.js';
 import type { EngineAdapter } from '../contract/__tests__/conformance.js';
 import { NO_BILLING_TAXES } from '../../jurisdictions/index.js';
 import { SUITE_CATALOG } from '../catalog.js';
-import type { Bill, Collected, Collector, SavedCard } from '../collector.js';
+import { BillHeld, type Bill, type Collected, type Collector, type SavedCard } from '../collector.js';
 import { Ledger, type OrgState } from '../ledger.js';
 import { engineRoutes } from '../routes.js';
 import { BillingEngine, type FactsReader } from '../service.js';
@@ -22,18 +23,33 @@ export class FakeCollector implements Collector {
   /** Thrown instead of an answer: before the card is asked, or after it was. */
   failBefore: Error | null = null;
   failAfter: Error | null = null;
+  /** Under it nothing is charged and it is owed, as Stripe does. */
+  minimum = 0;
+  readonly owed = new Map<string, number>();
+  /** Something else that happens while the card is asked. */
+  during: (() => void) | null = null;
+  readonly charged: number[] = [];
   readonly pages = new Map<string, SavedCard>();
   async customer(accountId: string) { return `cus_${accountId}`; }
   async collect(bill: Bill): Promise<Collected> {
     if (this.failBefore) throw this.failBefore;
     let r = this.results.get(bill.id);
     if (!r) {
-      r = this.declining.has(bill.customer) ? { paid: false } : { paid: true, stripeInvoiceId: `in_${bill.id}` };
+      r = this.declining.has(bill.customer) ? { paid: false } : this.take(bill);
       this.results.set(bill.id, r);
       this.bills.push(bill);
     }
     if (this.failAfter) throw this.failAfter;
     return r;
+  }
+  private take(bill: Bill): Collected {
+    this.during?.();
+    const before = this.owed.get(bill.customer) ?? 0, asked = bill.totalMinor + before;
+    if (before > bill.carriedMinor) throw new BillHeld('the balance');
+    const small = asked < this.minimum;
+    this.owed.set(bill.customer, small ? asked : 0);
+    if (!small) this.charged.push(asked);
+    return { paid: true, stripeInvoiceId: `in_${bill.id}`, ...(small ? { carriedMinor: 0, leftMinor: asked } : { carriedMinor: before, leftMinor: 0 }) };
   }
   async cardPage(o: { accountId: string }) { return { url: `https://checkout.example.test/${o.accountId}`, expiresAt: '2027-01-01T00:00:00.000Z' }; }
   async savedCard(sessionId: string) { return this.pages.get(sessionId) ?? null; }
@@ -42,7 +58,7 @@ export class FakeCollector implements Collector {
 export const CARD = { brand: 'visa', last4: '4242', expMonth: 12, expYear: 2030 };
 
 /** MUT-2740: the contract's suite expects Israel's 18%, so its tax is on unless a test gives other rates. */
-export function harness(start: string, o: { store?: EngineStore; newOrg?: () => string; vat?: Record<string, number>; paymentsOpen?: boolean } = {}) {
+export function harness(start: string, o: { store?: EngineStore; newOrg?: () => string; vat?: Record<string, number>; paymentsOpen?: boolean; jurisdictions?: JurisdictionTable } = {}) {
   let now = noon(start);
   let n = 0;
   const people = new Map<string, { uid: string; email: string }>();
@@ -68,7 +84,7 @@ export function harness(start: string, o: { store?: EngineStore; newOrg?: () => 
   const options = {
     store, collector, catalog: SUITE_CATALOG, logger, now: () => now,
     facts, rules: { vat: o.vat ?? { IL: 18 } }, knownVat: engineTaxes(NO_BILLING_TAXES).knownVat,
-    paymentsOpen: o.paymentsOpen ?? true,
+    paymentsOpen: o.paymentsOpen ?? true, ...(o.jurisdictions ? { jurisdictions: o.jurisdictions } : {}),
   };
   const engine = new BillingEngine(options);
   const verifier = { verify: async (t: string) => { const p = people.get(t); return p ? { uid: p.uid, email: p.email, emailVerified: true, authTime: null } : null; } };

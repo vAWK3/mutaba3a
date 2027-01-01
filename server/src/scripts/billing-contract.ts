@@ -21,7 +21,9 @@ const CONTRACT = 'engine.openapi.yaml';
 export const FILES: Readonly<Record<string, string>> = {
   [CONTRACT]: CONTRACT,
   'catalog/catalog.json': 'catalog.json',
+  'catalog/jurisdictions.json': 'jurisdictions.json',
   'src/catalog.schema.ts': 'catalog.schema.ts',
+  'src/jurisdictions.ts': 'jurisdictions.ts',
   'src/calendar.ts': 'calendar.ts',
   'src/engine/types.ts': 'engine/types.ts',
   'src/engine/bodies.ts': 'engine/bodies.ts',

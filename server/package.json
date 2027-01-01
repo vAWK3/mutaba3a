@@ -1,7 +1,7 @@
 {
   "name": "@mutaba3a/api",
   "private": true,
-  "version": "0.46.0",
+  "version": "0.47.0",
   "description": "Mutaba3a hosted financial API — organization-scoped ledger service consumed by Malafat (MUT/MAL Money v1)",
   "type": "module",
   "engines": {
@@ -115,6 +115,7 @@
     "billing:tax-remove": "tsx src/scripts/billing-tax-remove.ts",
     "billing:malafat-grants": "tsx src/scripts/malafat-grants.ts",
     "billing:malafat-grants-end": "tsx src/scripts/malafat-grants-end.ts",
+    "billing:held": "tsx src/scripts/billing-held.ts",
     "accounts:purge": "tsx src/scripts/users.ts accounts-purge",
     "issuing:retained": "tsx src/scripts/issuing-retained.ts",
     "report:income-backing": "tsx src/scripts/report-income-backing.ts",
@@ -137,6 +138,7 @@
     "qa:payroll-seed": "tsx src/scripts/qa-payroll-seed.ts",
     "receipts:reread": "tsx src/scripts/receipts-reread.ts",
     "books-check:bench": "tsx src/scripts/books-check-bench.ts",
+    "bank-text:bench": "tsx src/scripts/bank-text-bench.ts",
     "cheques:bench": "tsx src/scripts/cheque-bench.ts",
     "receipts:hash-backfill": "tsx src/scripts/receipts-hash-backfill.ts",
     "post-roll": "tsx src/scripts/post-roll.ts",

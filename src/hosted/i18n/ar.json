@@ -29,6 +29,13 @@
     "loadingSlow": "ما زلنا نحمّل…"
   },
   "hosted": {
+    "earlierAccess": {
+      "accountant": "محاسب",
+      "hadBetween": "انضمام سابق بدور {role}: {from} – {until}.",
+      "had": "انضمام سابق بدور {role}.",
+      "seesAll": "هذا الدور يرى المصلحة كلها، بما فيها التسجيلات السابقة.",
+      "seesOwn": "هذا الدور يرى مصاريف هذا الشخص فقط، بما فيها السابقة."
+    },
     "copies": {
       "lackOf": "بلا رقم تخصيص · {m} من {n}",
       "downloadAnyway": "التنزيل على أي حال",
@@ -153,6 +160,49 @@
         "toCollect": "للتحصيل",
         "expenses": "المصاريف"
       }
+    },
+    "asked": {
+      "title": "طلب مستندات",
+      "from": "طلب مستندات من {name}",
+      "signFrom": "مستند للتوقيع من {name}",
+      "yourAccountant": "محاسبك",
+      "all": "الكل",
+      "left": "المتبقي: {count}",
+      "due": "حتى {date}",
+      "late": "متأخر",
+      "requested": "مطلوب",
+      "sentBack": "أُعيد",
+      "checking": "قيد الفحص",
+      "received": "وصل",
+      "toSign": "للتوقيع",
+      "sealing": "جارٍ الختم",
+      "signed": "موقّع",
+      "cantSign": "لم يعد التوقيع ممكنًا",
+      "sending": "جارٍ الإرسال",
+      "notSent": "لم يُرسل",
+      "toConfirm": "يلزم التأكيد للإرسال",
+      "tooBig": "الملف أكبر من 10 ميغابايت",
+      "tooMany": "حتى 20 صفحة",
+      "kinds": "PDF أو JPG أو PNG",
+      "already": "وصل المستند من قبل",
+      "unsafe": "تعذّر فحص الملف، وطُلب من جديد",
+      "readSign": "قراءة وتوقيع",
+      "signer": "التوقيع: {name}",
+      "signedCopy": "عرض النسخة الموقّعة",
+      "code": "الرمز من البريد",
+      "decline": "رفض الطلب",
+      "declined": "تم رفض الطلب",
+      "cancelled": "أُلغي الطلب",
+      "allIn": "تم استلام المستندات",
+      "offline": "لا يوجد اتصال",
+      "gone": "لم يعد الطلب متاحًا",
+      "readOnly": "الصلاحية للقراءة فقط",
+      "useLink": "استخدام الرابط المرسل من المحاسب",
+      "confirmTitle": "تأكيد هويتك",
+      "reasonNone": "المستندات غير متوفرة",
+      "reasonMe": "الطلب ليس لي",
+      "reasonOther": "سبب آخر",
+      "remove": "إزالة"
     },
     "docRequests": {
       "tab": "المستندات",
@@ -2573,9 +2623,24 @@
       "percent": "نسبة الاقتطاع من المصدر",
       "received": "محصَّل {amount}",
       "invalid": "أدخل نسبة أكبر من 0 وأقل من 100",
+      "amount": "مبلغ",
+      "amountLabel": "المبلغ المقتطع من المصدر",
+      "amountInvalid": "أدخل مبلغًا أكبر من 0 وأقل من المبلغ الكامل",
+      "full": "المبلغ الكامل ({currency})",
+      "short": "المبلغ أقل بـ{amount}",
+      "withheld": "اقتُطع من المصدر",
+      "still": "ما زال للتحصيل",
       "report": {
         "title": "اقتطاع الضريبة من المصدر",
-        "noClient": "بلا زبون"
+        "noClient": "بلا زبون",
+        "payments": {
+          "zero": "لا دفعات",
+          "one": "دفعة واحدة",
+          "two": "دفعتان",
+          "few": "{count} دفعات",
+          "many": "{count} دفعة",
+          "other": "{count} دفعة"
+        }
       }
     },
     "settle": {
@@ -8795,6 +8860,12 @@
       "malafat": "من Malafat",
       "mtb3a": "من متابعة"
     },
+    "recordedMoney": {
+      "one": "هل هذه الدفعة لهذه الفاتورة؟",
+      "several": "هل هذه الدفعة لإحدى هذه الفواتير؟",
+      "thisInvoice": "هذه الفاتورة",
+      "somethingElse": "لأمر آخر"
+    },
     "lookalike": {
       "title": "هل سُجّلت سابقًا؟",
       "different": "دفعة أخرى",
@@ -9750,6 +9821,20 @@
       "confirmFailed": "لم يُضف شيء. حاول مجددًا.",
       "profileLabel": "الملف",
       "moveTo": "نقل إلى {name}",
+      "profileWhy": {
+        "last": {
+          "zero": "مثل آخر عملية",
+          "one": "مثل آخر عملية",
+          "two": "مثل آخر عمليتين",
+          "few": "مثل آخر {count} عمليات",
+          "many": "مثل آخر {count} عمليات",
+          "other": "مثل آخر {count} عمليات"
+        },
+        "monthly": "الخصم الشهري نفسه",
+        "card": "البطاقة نفسها",
+        "sameNumber": "الرقم نفسه · {no}",
+        "alreadyIn": "موجود في {profile}"
+      },
       "doneTitle": "تم",
       "fileDeleted": "حُذف ملف الكشف.",
       "undo": "تراجع",
@@ -10007,6 +10092,21 @@
         "actions": "القرار"
       },
       "reasonRequired": "اذكر السبب"
+    },
+    "books": {
+      "toFinish": "{month}: بانتظار الإكمال {count}",
+      "left": {
+        "zero": "لم يبقَ شيء",
+        "one": "بقي بند واحد",
+        "two": "بقي بندان",
+        "few": "بقيت {count} بنود",
+        "many": "بقي {count} بندًا",
+        "other": "بقي {count} بند"
+      },
+      "noStatement": "لا يوجد كشف لشهر {month}",
+      "due": "الاستحقاق {day}",
+      "handOver": "تسليم للمحاسب",
+      "earlierClose": "وتُغلق الأشهر السابقة أيضًا"
     },
     "close": {
       "tab": "إغلاق الشهر",
@@ -11640,6 +11740,7 @@
     },
     "nav": {
       "places": {
+        "books": "الدفاتر",
         "home": "الرئيسية",
         "waiting": "بانتظارك",
         "unassigned": "غير مصنّفة",

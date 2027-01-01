@@ -1,3 +1,36 @@
+## MUT-2763 (2027-01-01): tax withheld at source
+- `WithholdingPane.test.tsx`, `RecordPaymentDrawer.withholding.test.tsx`, `ShortInvoice.test.tsx`, `statementReview.test.ts` (`shortEntryFor`), `WithholdingCard.test.tsx`, `HomeFigures.test.tsx` (covered until Show, and in no cache).
+- `server/src/__tests__/routes-withholding.test.ts`: totals equal the client rows and their payments, per currency.
+- Flows `portal.withholding.{report,short-question,home-line}`; `set-on-payment` and `statement-short` by hand for now.
+## BAR-131 (2027-01-01): a business started in another app gets its record here
+- `server/src/__tests__/team-businesses.test.ts`: the owner's visit makes it once; a member's, an invited person's or an unlinked one's does not; erased here or someone else's stays as it is; the partner call with `organizationId` and its refusals make nothing.
+- Store contract (`store-contract-partner-profiles.ts`, both stores), the Team contract calls, and `/v1/me` listing the business on the first visit.
+- An erased business's id waits for its clean-up (store contract, both stores). Refusals come before the connection; two organizations for one tenant; no write after the visit's time is over.
+- Not run: a real Team service or a real Barmajiyat token.
+
+## MUT-2809 (2027-01-01): one ticked bank account
+- `pages/invoicing/__tests__/BankDetailsSwitch.test.tsx`: choose the other, press the printed one again, Cancel; exactly one is checked each time.
+
+## MUT-2765 (2027-01-01): the typed email on Forgot your password
+- `pages/auth/__tests__/TypedEmail.test.tsx`: both layouts in ar, en, he (filled, editable, kept on the way back, never in storage or history); a sign-in drops it.
+- QA: `portal.signin.email-first-password` gained the step.
+
+## MUT-2761 (2027-01-01): reversed payments from Income
+- `IncomeListPage.test.tsx`, `incomePlace.test.ts`: the Reversed state, no total or export, an undone capture left out.
+- `server/src/__tests__/routes-payments-receivable.test.ts`: a reversed payment listed for its entry and by status; Income's rows, totals and count as before; another business, an outsider and a submitter read none.
+- Flow `portal.income.reverse-payment`.
+
+## MUT-2821 (2027-01-01): dinar prices
+- `data/__tests__/priceDecimals.test.ts`, `PriceListPage.test.tsx`, `DeliveryNote.test.tsx`: JOD and KWD three decimals, ILS refuses a third, JOD to ILS with three typed.
+- `server/src/__tests__/routes-mut2821-price-decimals.test.ts`: price list to note, invoice and paper (JOD, Israel); price list to quote, invoice and paper (Jordan, Kuwait core rules).
+- Not covered: Postgres, a recorded flow.
+
+## MUT-2690 (2026-12-31): the client's side of a document request
+- `components/asked/__tests__/asked.test.tsx`: the drawer, the code, a failed sending under one key, read-only, decline, signer, Arabic, Home's section.
+- Flow `portal.document-requests.answer` (`qa/specs/portal/document-requests-answer.spec.ts`, stub `AskedStub`). Not covered: a real PNG/HEIC conversion, a real signing tab.
+## MUT-2817 (2026-12-31): Books on the website
+- `pages/books/__tests__/{booksRules.test.ts,Books.test.tsx}`: month order and steps, the older server, step lists by month, close (first close, approvals, reopen), filing day and hand-over, Waiting for you's Books group, Home's line, the automatic check. Flow `portal/books.month-close` (stubbed).
+
 ## 2026-12-31 - Outdated QA flows and the sign-out race
 - Release-QA, stubbed: 8 updated `portal` flows pass; `usage-analytics.sign-out-resets` 10 of 10. `documents-list.search-sort-month`, `.side-panel`, `.empty` and `guides.invoice-from-issued-and-setup` fail for the earlier reason (MUT-2539).
 
@@ -249,6 +282,13 @@
 - **MUT-2542 (2026-12-24):** server `waiting` tests (each source, roles, the desk's periods, a failing source, Postgres reads); `pages/waiting/__tests__/` (words in three languages, filters, doors, the next one; the real router: off, empty, loading, error, partial, offline, Arabic, Delete with Undo, an approver's drawer, a submitter, the desk); `notificationRules.test.ts` (where a bell row leads). QA `portal.waiting.*` written, not run.
 - **MUT-1941, MUT-1942 (2026-12-17):** `pages/__tests__/AddInvoicesDrawer.test.tsx` (drawer over the page, inbox off opens nothing, two files walked to the end with `quick_entry_completed saved`, closing the review ends `cancelled`), `IncomeCaptureDrawer.cheques.test.tsx` (`initialMethod`), `ExpenseDrawerCheques.test.tsx` (`startPaidBy`), `data/__tests__/filters.test.ts` (`by`, `paidBy`, `addInvoices`), `quickEntries.test.ts`, `SpecialCorner.test.tsx` (the three tiles' addresses and drawers). QA `@portal.shell.special-quick-entries` (cheque method, Invoice walk) written, not yet recorded.
 - **MUT-1935 (2026-12-15):** ✦ Add tiles: `shell/__tests__/quickEntries.test.ts` (rules table per role and switch, targets, open predicates), `analytics/__tests__/quickEntryAnalytics.test.ts` (saved / cancelled once; no tile, no event; allocation hand-over), `shell/__tests__/SpecialCorner.test.tsx` (tiles above rows, hidden not greyed, keyboard, each tile's address, Issue over the page). QA `@portal.shell.special-quick-entries`.
+- **MUT-2837 (2027-01-01):** credits, a receipt's own tax invoice and a 320 with no Owed: `summaries/__tests__/output-vat.test.ts` (the rules) and `__tests__/output-vat-later-changes.test.ts` (each case by month and year, both stores; 3, 3c and 3e are skipped until the accountant answers).
+- **MUT-2845 (2027-01-01):** which charges are locked: `issuing/__tests__/documented-charge.test.ts`; what a correction does with them: `agreements/__tests__/correct-terms.test.ts`, `store-contract-mut444.ts` (both stores) and `__tests__/malafat-firm-issuing.test.ts` (the months' VAT stays the same).
+- **MUT-2836 (2027-01-01):** a later change leaves an earlier month's VAT: `summaries/__tests__/output-vat.test.ts` (returned cheque with and without a tax invoice, a 320, a tax invoice credited whole, freed money put to use again, partial releases, Undo), `__tests__/closed-month-vat.test.ts` (both cases through the API with the month closed), `store-contract-cheques.ts` and `store-contract-gl-posting.ts` (`allocationHistory` and the ledger adjustment, both stores).
+- **MUT-2829 on the website (2027-01-01):** `data/__tests__/recordedMoney.test.ts` (which documents are asked about, what each answer sends), `components/__tests__/IssueRecordedMoney.test.tsx` (each answer, nothing to ask, can't ask, a refusal, Undo from the message and on the invoice; a second press, a double click, closing meanwhile, a lost answer and its retry, another amount, a partly used payment, a payment request). Server: `__tests__/invoice-money-once.test.ts` (a payment request paid by a recorded payment). Recorded QA to run: `portal.issuing.owed-invoice-question`, `portal.issuing.same-payment-undo`.
+- **MUT-2835 (2027-01-01):** the rest of a receipt: `__tests__/closed-month-vat.test.ts` (the step's amount, VAT once with the receipt's month closed), `store-contract-issuing.ts` (two at once, both stores; credited and asked again), `store-contract-gl-posting.ts` (income and VAT once).
+- **MUT-2832 (2027-01-01):** the same key before and after a month is reopened: `__tests__/routes-month-close-income.test.ts` (saved once, then replayed), `__tests__/routes-income-payment-account.test.ts` (apply sets the account, money applied once).
+- **MUT-2828 / MUT-2829 (2027-01-01):** money beside an owed tax invoice is counted once: `issuing/__tests__/documents-due.test.ts` (receipt whatever the preference, exact amount first, currency, more than is owed, several payments, closed invoices, refunded money), `document-flow.test.ts` (waiting money is not asked for again), `store-contract-issuing.ts` (a linked receipt pays what it names, or is only linked; put on an invoice once of two at a time, and Undo; memory and Postgres), `routes-issuing-api-payment.test.ts` (money Malafat recorded), `invoice-money-once.test.ts` (the question, Same payment, Undo, a caller that does not ask). The question on screen is not built. Both stores: the ledger after put, Undo and the receipt's own tax invoice (`store-contract-gl-posting`), a closed month, a write-off in between, and a receipt that names the invoice without paying it (`store-contract-issuing`).
 - **MUT-1957 (2026-12-14):** next step after money (server): `issuing/__tests__/next-step.test.ts` (every state of `nextStepAfterMoney`: NONE, ISSUED, OFFER, LATER, HELD/FAILED/SETUP_INCOMPLETE, NOT_ISSUABLE, tax invoice first, Without document, no customer with and without Skip, `customerSkipAllowed`, Issue all items) and `routes-next-step.test.ts` (settle-and-issue per preference, plain settle, offer off, a USD settle issued in USD with the gate on and NOT_ISSUABLE with it off, a profile without invoicing, direct Received with and without a customer and with Skip, the issue request's Skip, settle several, apply, Issue all, the cheque bundle, an Idempotency-Key replay). MUT-660 N1 tests in `documents-due.test.ts` and `routes-documents-due.test.ts` are marked superseded by ADR-558. Analytics contract 2.154.0 pinned in `analytics-taxonomy.test.ts`. Portal, phone and QA specs (T2-T4) not yet written.
 
 - **MUT-1952 part 2, server (2026-12-14):** `routes-client-allocation-holds.test.ts` (the held refusal carries heldKey, the owner's cancel-only choice, the accountant's choices and the Tax Authority's text, which is not logged; the owner is refused a hearing and an issue without a number and the Tax Authority hears nothing; the owner cancels; the accountant lists the holds with the summary, asks for a review under their name, approves and the owner's re-sent issue goes through, tells the Tax Authority CONTINUE and closes the hold; cancel after approval; no double approval; a Tax Authority refusal leaves the hold as it was; a read-only grant and ACCOUNTANT_WRITE off decide nothing; a stranger, the owner, a signed-out caller and a revoked accountant are refused), `store-contract-issuing.ts` on memory and Prisma (one hold per key, guarded transitions, the decision kept when closed as issued), `routes-tax-authority.test.ts` (owner choices), `routes-issuing-foreign-currency.test.ts` (CURRENCY_MISMATCH both ways), `support/__tests__/context-pack.test.ts` (errorCode, requestId), route-security, accountant-route-matrix, purge catalog. Not run: a sandbox check, the portal, phone and desk screens, QA recording (sprint mode).
@@ -5039,6 +5079,13 @@ Full map: `.claude/designs/MUT-562-client-books-desk-tests.md`.
 - `extract.test.ts` also: an ordinal day (`6th May 2026`); a buyer's number first on a row gives way to the vendor's labelled one after it, and with no label after it still ends the search.
 - `store-contract-receipt-reading.ts`: F8 pins the skip reason (deleted, filed) for memory and Prisma.
 - Release-QA `portal-selfservice.receipts.vendor-pdf` (live API + sidecar). Bench `vendor-pdf` scope on Basel's 17 real invoices: 57/82 (TD-307, MUT-591).
+
+## MUT-591 — vendor-made invoices, more printed fields
+
+- `server/src/receipts/extract/__tests__/mut591-dates.test.ts`: date label ranks and print stamps (he, ar, en).
+- `mut591-issuer.test.ts`: issuer labels, the only company, what is never the vendor, the vendor's number among two.
+- `mut591-money.test.ts`: summary lines, zero VAT, the breakdown's rate, the paid column, a backwards shekel mark.
+- Bench: `server/ocr/bench/run.py --rescore … --compare`; real invoices stay outside the repo.
 
 ## MUT-587 — Levantine Arabic months everywhere (ADR-253)
 

@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { trackBellItemOpened } from '../analytics/bellAnalytics';
+import { rememberAskedFrom } from '../data/askedDoor';
 import { useWaitingOn } from '../data/waitingQueries';
 import { useAccountDrawers } from '../shell/AccountDrawers';
 import { useMarkNotificationRead } from './notificationQueries';
@@ -14,6 +15,7 @@ export function useOpenNotification(): (item: NotificationItem) => void {
   return (item) => {
     trackBellItemOpened(item.kind);
     if (!item.read) mark.mutate(item.id);
+    if (item.target.type === 'document_request' && item.target.requestId) rememberAskedFrom(item.target.requestId, 'bell');
     const destination = destinationOf(item, waiting);
     if (!destination) return;
     if (destination.kind === 'request') drawers.openRequest(destination.requestId);

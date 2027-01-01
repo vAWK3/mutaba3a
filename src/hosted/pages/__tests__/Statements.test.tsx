@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, fail, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
 import type { StatementRead } from '../../api/client';
+import { CUSTOMERS, PROJECTS, receivable } from './fixtures';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 
 /** MUT-793/794: Spent › Statements (review table, one Confirm, Undo) and Needs receipt. */
@@ -374,6 +375,16 @@ describe('a profile per row (MUT-1359)', () => {
     expect(counts.map((c) => c.textContent)).toEqual(['Studio A 0 expenses · 0 income · 1 linked · 2 skipped', ' · Studio B 1 expenses · 0 income · 0 linked · 0 skipped']);
   });
 
+  it('MUT-2768: says why a profile was suggested, and names the one a found row is already in', async () => {
+    const found = split({ suggestedFor: 'k1' });
+    const [first, second] = found.reading!.transactions;
+    first!.suggestedProfile = { id: B, reason: 'last', count: 3, number: null, sure: true };
+    Object.assign(second!, { profileId: B, suggestedProfileId: B, suggestedProfile: { id: B, reason: 'alreadyIn', count: null, number: null, sure: true } });
+    portal(`${BASE}/statements/${READ}`, { read: found });
+    await screen.findByTestId('statement-suggested-profile');
+    expect(screen.getAllByTestId('statement-profile-why').map((e) => e.textContent).sort()).toEqual(['Already in Studio B', 'Same as last 3 charges']);
+  });
+
   it('moves every selected row with the bulk bar', async () => {
     let saved: { choices: unknown[] } | null = null;
     const { user } = portal(`${BASE}/statements/${READ}`, {
@@ -542,6 +553,61 @@ describe('money in that is a payment already recorded (MUT-2558)', () => {
     expect(within(entry).getAllByRole('option').map((o) => o.textContent)).toEqual(['Link to existing', expect.stringMatching(/^Acme · /), expect.stringMatching(/^No client · /)]);
     await user.selectOptions(entry, P2);
     await waitFor(() => expect(sent).toEqual({ choices: [{ rowKey: 'in1', choice: 'LINK', linkTo: { kind: 'payment', id: P2 } }] }));
+  });
+
+  it('MUT-2763: a row short of what is owed records the payment, and Confirm waits until the row is linked to it', async () => {
+    const C1 = CUSTOMERS[0].id;
+    const R = 'b1111111-1111-4111-8111-111111111111';
+    const inRow = { amountMinor: '369930', suggestion: { choice: 'INCOME', reason: null, customerId: C1 } };
+    const linked = withRows([row({ ...inRow, choice: { choice: 'LINK', categoryId: null, customerId: null, link: { kind: 'payment', id: P1 }, description: null, occurredOn: null, sign: null, targetProfileId: null, updatedAt: '' }, matches: [pay(P1, 'Acme', '2026-11-05')] })], { version: 4 });
+    const person = me([profile({ writerOfRecord: null, owned: true, type: 'BUSINESS', isPersonalDefault: false, income: { received: true, owed: true, customer: 'optional' }, access: { payments: 'read-write', expenses: 'read-write', capture: 'read-write' } })]);
+    person.user.features = ['withholding_tax'];
+    const puts: unknown[] = [];
+    let settled = false;
+    const { api, user } = portal(`${BASE}/statements/${READ}`, {
+      read: withRows([row(inRow)]),
+      routes: {
+        'GET /v1/me': () => ok(person),
+        'GET /v1/customers': () => ok({ items: CUSTOMERS, nextCursor: null }),
+        'GET /v1/receivables': ({ url }) => ok({ items: !settled && url.searchParams.get('origin') === 'ADJUSTMENT' ? [{ ...receivable(R, C1, PROJECTS[0].id, '3894.00', 'DUE', '2026-12-30'), origin: 'ADJUSTMENT' }] : [], nextCursor: null }),
+        [`POST /v1/receivables/${R}/settle`]: () => ((settled = true), ok({ receivable: {}, payment: { id: P1 } })),
+        [`PUT /v1/bank-statements/reads/${READ}/choices`]: ({ body }) => (puts.push(body), puts.length === 1 ? fail(503, 'UNAVAILABLE') : ok(linked)),
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Withheld at source' }));
+    const again = await screen.findByRole('button', { name: 'Link to existing' });
+    expect(screen.getByTestId('statement-confirm')).toBeDisabled();
+    await user.click(again);
+    await waitFor(() => expect(screen.getByTestId('statement-confirm')).toBeEnabled());
+    expect(puts.at(-1)).toEqual({ choices: [{ rowKey: 'in1', choice: 'LINK', linkTo: { kind: 'payment', id: P1 } }] });
+    expect(api.count(`POST /v1/receivables/${R}/settle`)).toBe(1);
+  });
+
+  it('MUT-2763: an answer that got no reply holds Confirm until it is sent again', async () => {
+    const C1 = CUSTOMERS[0].id;
+    const R = 'b1111111-1111-4111-8111-111111111111';
+    const person = me([profile({ writerOfRecord: null, owned: true, type: 'BUSINESS', isPersonalDefault: false, income: { received: true, owed: true, customer: 'optional' }, access: { payments: 'read-write', expenses: 'read-write', capture: 'read-write' } })]);
+    person.user.features = ['withholding_tax'];
+    const { api, user } = portal(`${BASE}/statements/${READ}`, {
+      read: withRows([row({ amountMinor: '369930', suggestion: { choice: 'INCOME', reason: null, customerId: C1 } })]),
+      routes: {
+        'GET /v1/me': () => ok(person),
+        'GET /v1/customers': () => ok({ items: CUSTOMERS, nextCursor: null }),
+        'GET /v1/receivables': ({ url }) => ok({ items: url.searchParams.get('origin') === 'ADJUSTMENT' ? [{ ...receivable(R, C1, PROJECTS[0].id, '3894.00', 'DUE', '2026-12-30'), origin: 'ADJUSTMENT' }] : [], nextCursor: null }),
+        [`POST /v1/receivables/${R}/settle`]: () => fail(503, 'UNAVAILABLE'),
+      },
+    });
+    const withheld = await screen.findByRole('button', { name: 'Withheld at source' });
+    expect(screen.getByRole('textbox', { name: 'Description' })).toBeTruthy();
+    await user.click(withheld);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Still to collect' })).toBeNull());
+    expect(screen.getByRole('button', { name: 'Withheld at source' })).toBeEnabled();
+    expect(screen.getByTestId('statement-confirm')).toBeDisabled();
+    // Saved again as Income it would count as decided after that payment, and be written beside it.
+    expect(screen.queryByRole('textbox', { name: 'Description' })).toBeNull();
+    screen.getAllByRole('checkbox', { name: 'Select row' })[0]!.focus();
+    await user.keyboard('i');
+    expect(api.count(`PUT /v1/bank-statements/reads/${READ}/choices`)).toBe(0);
   });
 
   it('a probable duplicate says so with its month, and a refund names its expense', async () => {

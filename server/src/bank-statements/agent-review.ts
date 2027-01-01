@@ -1,5 +1,9 @@
+import { numbersOf, type DocumentNumber } from '../expenses/identifiers.js';
 import { createHash } from 'node:crypto';
-import { vendorKeyOf, suggestHistoryStart, suggestProfileForVendor } from '../expenses/profile-suggestion.js';
+import type { SuggestedProfile } from '../expenses/profile-suggestion.js';
+import { firstElsewhere, inBooks } from './other-profiles.js';
+import { loadPersonHistory, type PersonHistory } from './person-history.js';
+import { profilePicks } from './profile-picks.js';
 import type { Currency } from '../money.js';
 import type { IsoDate } from '../dates.js';
 import type { BankStatementReadRecord, LedgerStore, Organization, StatementChoiceRecord } from '../repositories/ports.js';
@@ -95,13 +99,34 @@ export function lacksProfile(read: BankStatementReadRecord, choices: readonly St
   });
 }
 
+/**
+ * MUT-2764: a line that came with its receipt has that receipt's numbers; give them and the expenses' own to the
+ * matcher. A line without one has no number: a bank's reference is not a document's.
+ */
+async function numbered(store: LedgerStore, targets: readonly Organization[], rows: readonly StatementTransaction[], context: SuggestContext): Promise<SuggestContext> {
+  const rowNumbers = new Map<string, DocumentNumber[]>();
+  for (const row of rows) {
+    for (const o of targets) {
+      const receipt = await store.expenseReceipts.getById(o.id, row.receiptId!);
+      if (!receipt) continue;
+      const numbers = numbersOf(receipt.suggested, receipt.documentKind);
+      if (numbers.length) rowNumbers.set(row.rowKey, numbers);
+      break;
+    }
+  }
+  if (rowNumbers.size === 0) return context;
+  const theirs = new Map<string, DocumentNumber[]>();
+  for (const p of await store.expenseReceipts.papersOnExpenses(targets.map((o) => o.id), context.candidates.map((c) => c.id))) {
+    theirs.set(p.expenseId, [...(theirs.get(p.expenseId) ?? []), ...numbersOf(p.suggested, p.documentKind)]);
+  }
+  return { ...context, rowNumbers, candidates: context.candidates.map((c) => (theirs.has(c.id) ? { ...c, numbers: theirs.get(c.id)! } : c)) };
+}
+
 export interface AgentRowDecisions {
   results: Map<string, RowResult>;
   /** The profile each row goes to now; null: the person chooses. */
   profileOf: Map<string, string | null>;
 }
-
-const inBooks = (r: RowResult): boolean => (r.suggestion.choice === 'LINK' && r.suggestion.link?.kind === 'expense') || r.suggestion.reason === 'dup';
 
 /**
  * Each row's suggestion and profile. A row is worked out against the profile it goes to, with the statements' own rules;
@@ -109,16 +134,16 @@ const inBooks = (r: RowResult): boolean => (r.suggestion.choice === 'LINK' && r.
  */
 export async function decideAgentRows(
   store: LedgerStore,
-  input: { userId: string; readId: string; reading: StatementReading; choices: ReadonlyMap<string, StatementChoiceRecord>; targets: readonly Organization[] },
+  input: { userId: string; readId: string; reading: StatementReading; choices: ReadonlyMap<string, StatementChoiceRecord>; targets: readonly Organization[]; history?: PersonHistory | null },
 ): Promise<AgentRowDecisions> {
-  const { reading, choices, targets } = input;
+  const { reading, choices, targets, history } = input;
   const results = new Map<string, RowResult>();
   const profileOf = new Map<string, string | null>();
   const debits = reading.transactions.filter((t) => !isCredit(t));
   const reachable = new Set(targets.map((o) => o.id));
   const only = (rows: StatementTransaction[]): StatementReading => ({ ...reading, transactions: rows, undecided: [] });
   const contexts = new Map<string, SuggestContext>(
-    debits.length === 0 ? [] : await Promise.all(targets.map(async (o) => [o.id, (await loadProfileContext(store, o, input.readId, only(debits), { agentSenderId: input.userId })).suggest] as const)),
+    debits.length === 0 ? [] : await Promise.all(targets.map(async (o) => [o.id, (await loadProfileContext(store, o, input.readId, only(debits), { agentSenderId: input.userId, history: history ?? null })).suggest] as const)),
   );
   const expensesOnly = (c: SuggestContext): SuggestContext => ({ ...c, candidates: c.candidates.filter((x) => x.kind !== 'receipt') });
 
@@ -137,17 +162,13 @@ export async function decideAgentRows(
     const own = new Set(reading.transactions.flatMap((t) => (t.receiptId ? [t.receiptId] : [])));
     const free = { ...context, candidates: context.candidates.filter((c) => c.kind !== 'receipt' || !own.has(c.id)) };
     for (const r of suggest(only(rows.filter((t) => !t.receiptId)), free).transactions) results.set(r.rowKey, r);
-    for (const r of suggest(only(rows.filter((t) => t.receiptId)), expensesOnly(context)).transactions) results.set(r.rowKey, r);
+    const withReceipt = rows.filter((t) => t.receiptId);
+    for (const r of suggest(only(withReceipt), await numbered(store, targets, withReceipt, expensesOnly(context))).transactions) results.set(r.rowKey, r);
   }
   const open = debits.filter((t) => !choices.has(t.rowKey) && results.get(t.rowKey)!.suggestion.choice === 'EXPENSE');
-  for (const profile of targets) {
-    const rows = open.filter((t) => profileOf.get(t.rowKey) !== profile.id && !inBooks(results.get(t.rowKey)!));
-    if (rows.length === 0) continue;
-    for (const r of suggest(only(rows), expensesOnly(contexts.get(profile.id)!)).transactions) {
-      if (!inBooks(r)) continue;
-      results.set(r.rowKey, r);
-      profileOf.set(r.rowKey, profile.id);
-    }
+  for (const [rowKey, found] of firstElsewhere(reading, open, targets.map((o) => ({ id: o.id, context: contexts.get(o.id)! })), profileOf)) {
+    results.set(rowKey, found.result);
+    profileOf.set(rowKey, found.profileId);
   }
   return { results, profileOf };
 }
@@ -180,14 +201,26 @@ export async function suggestAgentProfiles(
   input: { userId: string; readId: string; reading: StatementReading; targets: readonly Organization[]; receiptProfiles: ReadonlyMap<string, string>; now: Date },
 ): Promise<StatementReading> {
   const { reading, targets } = input;
-  const keys = [...new Set(reading.transactions.map((t) => vendorKeyOf(t.description)).filter((k) => k !== ''))];
-  const filings = keys.length > 0 && targets.length > 0 ? await store.expenses.vendorFilingsBy({ userId: input.userId, profileIds: targets.map((o) => o.id), vendorKeys: keys, since: suggestHistoryStart(input.now) as IsoDate }) : [];
+  const ids = targets.map((o) => o.id);
+  // MUT-2768: a history read that fails still leaves the review, without what history would say.
+  const history = await loadPersonHistory(store, input.userId, ids, input.now).catch(() => null);
+  const lines = reading.transactions.filter((t) => !isCredit(t)).map((t) => ({ key: t.rowKey, text: t.description, date: t.date, amountMinor: -BigInt(t.amountMinor), currency: t.currency, cardTail: null }));
+  const picks = history ? await profilePicks(store, ids, lines, history).catch(() => new Map<string, SuggestedProfile>()) : new Map<string, SuggestedProfile>();
   const transactions = reading.transactions.map((t) => ({
     ...t,
-    suggestedProfileId: suggestProfileForVendor(filings, vendorKeyOf(t.description)) ?? (t.receiptId ? (input.receiptProfiles.get(t.receiptId) ?? null) : null),
+    suggestedProfileId: picks.get(t.rowKey)?.id ?? (t.receiptId ? (input.receiptProfiles.get(t.receiptId) ?? null) : null),
   }));
-  const { profileOf } = await decideAgentRows(store, { userId: input.userId, readId: input.readId, reading: { ...reading, transactions }, choices: new Map(), targets });
-  return { ...reading, transactions: transactions.map((t) => ({ ...t, suggestedProfileId: profileOf.get(t.rowKey) ?? null })) };
+  const { results, profileOf } = await decideAgentRows(store, { userId: input.userId, readId: input.readId, reading: { ...reading, transactions }, choices: new Map(), targets, history });
+  return {
+    ...reading,
+    transactions: transactions.map((t) => {
+      const suggestedProfileId = profileOf.get(t.rowKey) ?? null;
+      const pick = picks.get(t.rowKey);
+      const found = suggestedProfileId && inBooks(results.get(t.rowKey)!) ? { id: suggestedProfileId, reason: 'alreadyIn' as const, count: null, number: null, sure: true } : null;
+      const suggestedProfile = found ?? (pick && pick.id === suggestedProfileId ? pick : null);
+      return { ...t, suggestedProfileId, ...(suggestedProfile ? { suggestedProfile } : {}) };
+    }),
+  };
 }
 
 /** Where the record lives: the profile most lines were suggested into; a tie or none, the person's own, else their first. */

@@ -59,4 +59,20 @@ describe('month close on income (MUT-1452)', () => {
     expect((await call(h, owner, profileId, '/v1/close/reopen', { month: '2026-10', reason: 'late receipt' })).status).toBe(200);
     expect((await income('received', '2026-10-20')).status).toBe(201);
   });
+
+  it('MUT-2832: the same request saves once the month is reopened, one time', async () => {
+    const { h, owner, profileId, close } = await served();
+    const client = await read(await call(h, owner, profileId, '/v1/customers', { name: 'Nour Design' }));
+    expect((await close()).status).toBe(200);
+    const body = { kind: 'received', amount: '70.00', currency: 'ILS', occurredOn: '2026-10-20', customerId: client.id };
+    const again = () => call(h, owner, profileId, '/v1/income', body, 'POST', { 'idempotency-key': 'the-form-is-still-open' });
+    await closedMonth(await again());
+    await closedMonth(await again());
+    expect((await call(h, owner, profileId, '/v1/close/reopen', { month: '2026-10', reason: 'late receipt' })).status).toBe(200);
+    const saved = await again();
+    expect(saved.status).toBe(201);
+    const replay = await again();
+    expect([replay.status, replay.headers.get('idempotent-replayed'), (await read(replay)).id]).toEqual([201, 'true', (await read(saved)).id]);
+    expect((await h.store.payments.list(profileId, { customerId: client.id }, { limit: 10, cursor: null })).items).toHaveLength(1);
+  });
 });

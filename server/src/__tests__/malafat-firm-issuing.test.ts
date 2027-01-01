@@ -67,6 +67,55 @@ async function member(f: Firm, role: MalafatRole) {
   return lawyer(f.h, f.firm, role);
 }
 
+/** MUT-2841: the old charge belongs to an earlier month, so a month's report does not read it with its own charges. */
+describe('output VAT when an agreement’s terms are corrected (MUT-2841, MUT-2845)', () => {
+  // What the month of the invoice-receipt (590.00, 90.00 of it VAT) says must not move, whatever is corrected.
+  it.each([
+    ['the payment terms', {}, { paymentTerms: 'EOM_30' }, 200],
+    ['to without VAT', {}, { vatTreatment: 'EXEMPT' }, 422],
+    ['to with VAT', { vatTreatment: 'EXEMPT' }, { vatTreatment: 'STANDARD_RATED' }, 422],
+    ['to a lower amount', {}, { amount: '295.00', installments: [{ label: 'Fee', amount: '295.00', trigger: { type: 'IMMEDIATE' } }] }, 422],
+  ])('an invoice-receipt keeps its charge, so its VAT stays in its month: %s', async (_what, first, correction, status) => {
+    const f = await firmFor();
+    await setUp(f);
+    const as = on(f.partner, f.firm);
+    const post = async (path: string, body: unknown, headers: Record<string, string>, status: number) => {
+      const res = await f.h.app.request(path, json(body, { ...headers, ...idem() }));
+      expect(res.status, `${path} ${await res.clone().text()}`).toBe(status);
+      return read(res);
+    };
+    const issuedOn = f.h.now();
+    const monthOf = (at: Date) => at.toISOString().slice(0, 7);
+    const earlier = new Date(issuedOn.getTime() - 40 * 86_400_000);
+    f.h.setNow(earlier);
+    await f.h.app.request('/v1/settings/vat', json({ rateBasisPoints: 1800, effectiveFrom: '2025-01-01' }, f.key, 'PUT'));
+    const terms = { amount: '590.00', pricingBasis: 'VAT_INCLUSIVE', installments: [{ label: 'Fee', amount: '590.00', trigger: { type: 'IMMEDIATE' } }], ...first };
+    const agreed = { ...terms, projectId: f.project.id, agreementDate: earlier.toISOString().slice(0, 10), paymentTerms: 'EOM' };
+    const made = await post('/v1/agreements', { ...agreed, previewToken: (await post('/v1/agreements/preview', agreed, f.key, 200)).previewToken }, f.key, 201);
+    f.h.setNow(issuedOn);
+    const payment = await post('/v1/income', { kind: 'received', amount: '590.00', currency: 'ILS', occurredOn: f.today, customerId: f.customer.id, projectId: f.project.id }, as, 201);
+    const allocations = [{ receivableId: made.installments[0].receivableId, amount: '590.00' }];
+    await post(`/v1/payments/${payment.id}/allocations`, { allocations, previewToken: (await post('/v1/allocations/preview', { paymentId: payment.id, allocations }, f.key, 200)).previewToken }, f.key, 200);
+    f.h.setNow(new Date(issuedOn.getTime() + 60_000));
+    await post('/v1/issued-documents', { docType: 'TAX_INVOICE_RECEIPT', documentDate: f.today, currency: 'ILS', language: 'en', customerId: f.customer.id, fromEntry: { kind: 'received', id: payment.id }, pricesIncludeVat: true, lines: line('590.00') }, as, 201);
+    const vat = async (from: string, to: string) => ((await read(await f.h.app.request(`/v1/summaries/vat?from=${from}&to=${to}`, { headers: as }))).currencies as Array<{ outputVat: string }>)[0]?.outputVat ?? '0.00';
+    const month = (key: string) => vat(`${key}-01`, new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5)), 0)).toISOString().slice(0, 10));
+    const reported = async () => ({ before: await month(monthOf(earlier)), issued: await month(monthOf(issuedOn)) });
+    expect(await reported()).toEqual({ before: '0.00', issued: '90.00' });
+
+    f.h.setNow(new Date(issuedOn.getTime() + 3_600_000));
+    const changed = { ...terms, ...correction };
+    const plan = await post(`/v1/agreements/${made.agreement.id}/correct/preview`, changed, f.key, status);
+    if (status === 422) expect(plan.error.details).toMatchObject({ reason: 'DOCUMENTED_INSTALLMENT_CHANGED', position: 1 });
+    else {
+      const corrected = await post(`/v1/agreements/${made.agreement.id}/correct`, { ...changed, reasonCode: 'ENTERED_BY_MISTAKE', previewToken: plan.previewToken }, f.key, 200);
+      expect(corrected).toMatchObject({ allocations: [], credits: [], receivables: [], agreement: { paymentTerms: 'EOM_30' } });
+      expect(corrected.installments).toMatchObject([{ id: made.installments[0].id, receivableId: made.installments[0].receivableId }]);
+    }
+    expect(await reported()).toEqual({ before: '0.00', issued: '90.00' });
+  });
+});
+
 describe('MALAFAT_FIRM_ISSUING off (MUT-725 AC1)', () => {
   it('every issuing route on a Malafat firm answers 404, as before', async () => {
     const f = await firmFor({ on: false });

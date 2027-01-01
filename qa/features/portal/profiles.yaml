@@ -160,7 +160,7 @@ features:
       - The client, the income, the payment and the expense are each sent for the shared profile
       - The rename sends PATCH {name} only, says Profile saved, and the island shows the new name
   - id: co-owner-invite
-    title: The main owner invites a partner in Owners; the pending row shows its end date; full seats read "3 of 3 owners" (MUT-1099, MUT-1098)
+    title: The main owner invites a partner in Owners; the pending row shows its end date (MUT-1099, MUT-1098)
     tier: secondary
     tickets: [MUT-1099]
     paths:
@@ -177,21 +177,35 @@ features:
       - The owners list shows "Main owner" on your row
       - POST /v1/profiles/{id}/owner-invites goes once with the address and an Idempotency-Key; the toast reads "Invitation sent to reem@studio.ps"
       - The pending row reads "reem@studio.ps · Pending · ends {date}" with Cancel invitation
-      - With three owners and invitations, "3 of 3 owners" replaces Invite a partner
+      - Invite a partner stays, and no number of owners shows (MUT-2634)
       - Keep closes the confirm and the invitation stays
   - id: co-owner-seats
-    title: Solo has no Invite a partner; Business invites two partners and the third is not offered (MUT-704)
+    title: The free plan has no Invite a partner; a paid business invites partners with no number shown (MUT-704, MUT-2634)
     tier: secondary
-    tickets: [MUT-704]
+    tickets: [MUT-704, MUT-2634]
     paths:
       - src/hosted/components/ProfileOwnersSection.tsx
       - src/hosted/data/ownerInvites.ts
     steps:
-      - As the main owner of a Solo profile, open its Team page
-      - As the main owner of a Business profile, open it and invite reem@studio.ps, then omar@studio.ps
+      - As the main owner of a business on the free Starter plan, open its Team page
+      - As the main owner of a paid business, open it and invite reem@studio.ps, then omar@studio.ps
     expect:
-      - The Solo profile reads "Only you own this profile." and "1 of 1 owners", with no Invite a partner
-      - The Business profile offers Invite a partner twice; after two invitations it reads "3 of 3 owners" and the button is gone
+      - The free business reads "Only you own this profile." and "1 of 1 owners", with no Invite a partner
+      - The paid business offers Invite a partner, still offers it after two invitations, and shows no number of owners
+  - id: co-owner-invite-again
+    title: Inviting a former co-owner says what they had; sending again invites them (MUT-2781)
+    tier: secondary
+    tickets: [MUT-2781]
+    paths:
+      - src/hosted/components/EarlierAccessNotice.tsx
+      - src/hosted/data/earlierAccess.ts
+      - src/hosted/components/ProfileOwnersSection.tsx
+    steps:
+      - On the shared profile's Team page, invite an address that co-owned it before
+      - Send again
+    expect:
+      - The form reads "Here before as Owner" with the dates, and no invitation shows yet
+      - The second press sends it
   - id: co-owner-invite-cancel
     title: The main owner cancels a pending invitation after an in-place confirm, and dismisses a declined one (MUT-1099)
     tier: secondary

@@ -11,11 +11,11 @@ import { partnerAppOpen, readsEntitlementsOnly, readsPeopleDirectory } from '../
 import { UniqueViolation } from '../repositories/memory.js';
 import type { IntegrationProvider, IntegrationRecord, LedgerStore, UserLocale, UserRecord } from '../repositories/ports.js';
 import { normalizeEmail } from '../auth/users.js';
-import { highWaterLimitsOf } from '../billing/plan-limits-store.js';
-import { FREE_PLAN } from '../billing/plans.js';
 import { PartnerPersonBusinessesSchema, ProvisionPartnerProfileRequestSchema, ProvisionPartnerProfileResponseSchema } from '../business-identity/schemas.js';
 import { announcePendingSignup } from '../email/under-review.js';
 import { checkedClaims, startAccount, unusableAccount, verifiedEmailOf, type StartAccountDeps } from '../identity/start-account.js';
+import { addTeamBusiness, mayAdd, nameOf, freeBusinessCapAt } from '../identity/team-businesses.js';
+import { TeamClientError, type TeamClient, type TeamOrg } from '../identity/team-client.js';
 import type { RegisterBusinessTeam } from '../identity/team-register.js';
 import { FRESH_SIGN_IN_MS, type IdentityClaims, type IdentityVerifier } from '../identity/token.js';
 import type { BusinessIdentityPatch } from '../business-identity/write.js';
@@ -128,15 +128,19 @@ export interface PartnerPersonOptions {
   account: Omit<StartAccountDeps, 'store'>;
   /** Null = no Team service here. */
   registerTeam: RegisterBusinessTeam | null;
+  /** BAR-131: reads and connects a business that started in another app; null = no Team service here. */
+  organizations: Pick<TeamClient, 'organization' | 'connectSelf'> | null;
 }
 
 const ownerRequired = () => new ApiError('VALIDATION_FAILED', 'A new business needs the person who owns it: send their Barmajiyat token', { reason: 'OWNER_REQUIRED' });
+const unavailable = () => new ApiError('ORGANIZATION_MISMATCH', 'MTB3A can’t make the record of this organization', { reason: 'ORGANIZATION_UNAVAILABLE' });
+const operatorOnly = () => new ApiError('CONFLICT', 'This app’s existing businesses are connected by the operator', { reason: 'OPERATOR_ONLY' });
 const noSuchBusiness = () => new ApiError('NOT_FOUND', 'Not found');
 const accountUnavailable = () => new ApiError('CONFLICT', 'This person’s MTB3A account can’t be used', { reason: 'ACCOUNT_UNAVAILABLE' });
 
 export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?: SealedIdVault | null; person: PartnerPersonOptions }): OpenAPIHono<AppEnv> {
   const vault = options.vault ?? null;
-  const { verifier, account, registerTeam } = options.person;
+  const { verifier, account, registerTeam, organizations } = options.person;
   const app = new OpenAPIHono<AppEnv>();
 
   /** The person behind `Authorization: Bearer`, checked; null when the app sent none. */
@@ -158,10 +162,13 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
     return user;
   }
 
-  /** The person's account, made when they have none: on the free plan, no trial and no pilot; MTB3A asks for its terms at their first sign-in there. */
-  async function accountOf(claims: IdentityClaims, input: { locale: UserLocale; defaultCurrency: string; timezone: string; provider: IntegrationProvider; requestId: string; now: Date }): Promise<UserRecord> {
+  /** The person's account, checked now and made only when the answer is called (a refusal makes nothing). When they have none: on the free plan, no trial and no pilot; MTB3A asks for its terms at their first sign-in there. */
+  async function accountOf(claims: IdentityClaims, input: { locale: UserLocale; defaultCurrency: string; timezone: string; provider: IntegrationProvider; requestId: string; now: Date }): Promise<() => Promise<UserRecord>> {
     const existing = await linkedUser(claims);
-    if (existing) return usable(existing, input.now);
+    if (existing) {
+      const user = usable(existing, input.now);
+      return async () => user;
+    }
     const { signup } = account;
     const email = normalizeEmail(verifiedEmailOf(claims));
     // Read before the switch, so a person who only has to connect their account is told so while signup is closed.
@@ -169,19 +176,46 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
     if (!signup.enabled) throw signupClosed();
     const screened = await signup.domainScreen().screen(email);
     if (screened.kind === 'refused') throw emailNotAccepted(screened.reason);
+    return async () => {
+      try {
+        const user = await startAccount(
+          { store, ...account },
+          { uid: claims.uid, email, domain: { domainClass: screened.domainClass, domainReasons: screened.reasons }, locale: input.locale, defaultCurrency: input.defaultCurrency, timezone: input.timezone, acceptance: null, trial: false, via: `partner:${input.provider}`, requestId: input.requestId, now: input.now },
+        );
+        if (user.status === 'PENDING_REVIEW') await announcePendingSignup(signup, user);
+        return user;
+      } catch (error) {
+        // Another call of the same person's made the account meanwhile.
+        const raced = await linkedUser(claims);
+        if (raced) return usable(raced, input.now);
+        throw error;
+      }
+    };
+  }
+
+  /**
+   * BAR-131: the business in the Team service, with MTB3A connected to it by its owner's own token. The Team service refuses
+   * an unknown business, another person and a sign-in that is not fresh. Asked last, after MTB3A's own refusals: the
+   * connection stays, and from then on only MTB3A renames the business.
+   */
+  async function ownedOrganization(c: Context<AppEnv>, organizationId: string, claims: IdentityClaims): Promise<TeamOrg> {
+    if (!organizations) throw new ApiError('SERVICE_UNAVAILABLE', 'The Team service is not on here, so the organization can’t be checked');
+    const idToken = /^Bearer\s+(\S+)$/i.exec(c.req.header('authorization') ?? '')![1]!;
+    let org: TeamOrg | null;
     try {
-      const user = await startAccount(
-        { store, ...account },
-        { uid: claims.uid, email, domain: { domainClass: screened.domainClass, domainReasons: screened.reasons }, locale: input.locale, defaultCurrency: input.defaultCurrency, timezone: input.timezone, acceptance: null, trial: false, via: `partner:${input.provider}`, requestId: input.requestId, now: input.now },
-      );
-      if (user.status === 'PENDING_REVIEW') await announcePendingSignup(signup, user);
-      return user;
+      await organizations.connectSelf(organizationId, idToken);
+      org = await organizations.organization(organizationId);
     } catch (error) {
-      // Another call of the same person's made the account meanwhile.
-      const raced = await linkedUser(claims);
-      if (raced) return usable(raced, input.now);
-      throw error;
+      if (!(error instanceof TeamClientError) || error.status >= 500 || error.status === 429) throw new ApiError('SERVICE_UNAVAILABLE', 'The Team service did not answer; try again');
+      if (error.code === 'CONFIRM_REQUIRED') throw new ApiError('UNAUTHENTICATED', 'The sign-in to Barmajiyat is too old for this', { reason: 'TOKEN_STALE' });
+      if (error.code === 'STRONG_FACTOR_REQUIRED') throw new ApiError('UNAUTHENTICATED', 'This needs a sign-in to Barmajiyat with a second step', { reason: 'STRONG_FACTOR_REQUIRED' });
+      if (error.status === 401) throw new ApiError('UNAUTHENTICATED', 'The Team service did not accept the sign-in to Barmajiyat', { reason: 'TOKEN_INVALID' });
+      if (error.status === 403 || error.code === 'ORG_NOT_FOUND') throw noSuchBusiness();
+      throw new ApiError('CONFLICT', 'The Team service refused to connect MTB3A to this organization', { reason: 'TEAM_REFUSED' });
     }
+    if (!org || org.ownerId !== claims.uid) throw noSuchBusiness();
+    if (!mayAdd(org, claims.uid)) throw unavailable();
+    return org;
   }
 
   const countryOf = async (organizationId: string) => countryViewOf((await store.issuing.rulesFactsOf([organizationId])).get(organizationId));
@@ -203,7 +237,7 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
       summary: 'Find or create the business profile for a partner app’s tenant, with its owner (MUT-1881, MUT-2554)',
       description:
         'Idempotent by (provider, externalTenantId): a tenant that already has a profile gets its stored state (200, `created: false`); a new one gets a new Business profile, its connection and its owner, together or not at all (201). Audited. ' +
-        'MUT-2554 (ADR-799, since 1.638.0-mut2554): send the person’s Barmajiyat ID token as `Authorization: Bearer`, beside the service token. They own the new business; no field names an owner. A person with no MTB3A account gets one on the free plan, connected to their Barmajiyat account. A new business without a person is refused (422 OWNER_REQUIRED). With `profileId` the person’s own business is connected instead. Every refusal makes nothing, so the same call can be sent again. ' +
+        'MUT-2554 (ADR-799, since 1.638.0-mut2554): send the person’s Barmajiyat ID token as `Authorization: Bearer`, beside the service token. They own the new business; no field names an owner. A person with no MTB3A account gets one on the free plan, connected to their Barmajiyat account. A new business without a person is refused (422 OWNER_REQUIRED). With `profileId` the person’s own business is connected instead. BAR-131 (ADR-832, since 1.693.0-bar131): `organizationId` names a business that started in another app: its owner, by the Team service and a fresh token, gets its record here under that same id and name, or the record it has is connected. Every refusal makes nothing, so the same call can be sent again. ' +
         'MUT-1970 (ADR-557, with `one_business_identity`): `businessIdentity` gives the new profile its Business details and address, checked by Business details’ rules before anything is made (422, nothing created); a tenant that already has a profile, or a picked business, keeps its details (`businessIdentityApplied: false`).',
       security: [{ serviceToken: [] }, { serviceToken: [], identityToken: [] }],
       request: { params: ProviderParam, body: { required: true, content: { 'application/json': { schema: ProvisionPartnerProfileRequestSchema } } } },
@@ -211,9 +245,9 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
         200: { description: 'The tenant already had a profile, or the picked business was connected', content: { 'application/json': { schema: ProvisionPartnerProfileResponseSchema } } },
         201: { description: 'A profile was created', content: { 'application/json': { schema: ProvisionPartnerProfileResponseSchema } } },
         400: errorResponse('EMAIL_NOT_ACCEPTED: a disposable address can’t start an account'),
-        401: errorResponse('SERVICE_UNAUTHORIZED; or UNAUTHENTICATED about the person’s token, details.reason TOKEN_INVALID, TOKEN_STALE (signed in to Barmajiyat over 10 minutes ago) or EMAIL_NOT_VERIFIED (someone new whose address Barmajiyat has not verified)'),
+        401: errorResponse('SERVICE_UNAUTHORIZED; or UNAUTHENTICATED about the person’s token, details.reason TOKEN_INVALID, TOKEN_STALE (signed in to Barmajiyat over 10 minutes ago) or EMAIL_NOT_VERIFIED (someone new whose address Barmajiyat has not verified); with `organizationId` also STRONG_FACTOR_REQUIRED'),
         404: errorResponse('NOT_FOUND: `profileId` is not a business this person owns (see GET /partner/v1/{provider}/businesses); or the person is new and signup is closed'),
-        409: errorResponse('ORGANIZATION_MISMATCH: details.reason DISCONNECTED (the operator reconnects it), TENANT_CONNECTED or PROFILE_CONNECTED (a pick that is connected elsewhere). CONFLICT: details.reason ACCOUNT_EXISTS (their address has an MTB3A account that is not connected yet), ACCOUNT_UNAVAILABLE (disabled or closing), OPERATOR_ONLY (this app’s picks are the operator’s)'),
+        409: errorResponse('ORGANIZATION_MISMATCH: details.reason DISCONNECTED (the operator reconnects it), TENANT_CONNECTED or PROFILE_CONNECTED (a pick that is connected elsewhere), RETRY (the organization’s record was just made) or ORGANIZATION_UNAVAILABLE (MTB3A can’t make it: it was erased here, or an erased one left documents or files under its id). CONFLICT: details.reason ACCOUNT_EXISTS (their address has an MTB3A account that is not connected yet), ACCOUNT_UNAVAILABLE (disabled or closing), OPERATOR_ONLY (this app’s picks are the operator’s), TEAM_REFUSED (the Team service did not connect MTB3A to the organization)'),
         422: errorResponse('Validation failed; OWNER_REQUIRED (a new business with no person); FEATURE_OFF (businessIdentity while ONE_BUSINESS_IDENTITY is off); Business details’ refusals, details.field'),
         503: errorResponse('PARTNER_SERVICE_NOT_CONFIGURED; or SERVICE_UNAVAILABLE: the person’s token could not be checked, try again'),
       },
@@ -230,25 +264,32 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
       const stored = async (integration: IntegrationRecord) =>
         c.json({ profileId: integration.organizationId, created: false, integration: serializeIntegration(integration), ...(await ownerOf(integration, claims)), ...(await countryOf(integration.organizationId)), ...kept }, 200);
 
+      if (body.profileId && body.organizationId) throw new ApiError('VALIDATION_FAILED', 'Send profileId or organizationId, not both', { field: 'organizationId' });
+
       const found = await store.integrations.findByProviderAndTenant(provider, body.externalTenantId);
       if (found && found.status !== 'CONNECTED') throw new ApiError('ORGANIZATION_MISMATCH', 'This tenant’s profile was disconnected; an operator reconnects it', { reason: 'DISCONNECTED' });
       if (found) {
-        if (body.profileId && body.profileId !== found.organizationId) throw new ApiError('ORGANIZATION_MISMATCH', 'This tenant is already connected to another business', { reason: 'TENANT_CONNECTED' });
+        if ((body.profileId ?? body.organizationId ?? found.organizationId) !== found.organizationId) throw new ApiError('ORGANIZATION_MISMATCH', 'This tenant is already connected to another business', { reason: 'TENANT_CONNECTED' });
         return stored(found);
       }
       if (!claims) throw ownerRequired();
 
-      if (body.profileId) {
+      // The same answer whether its owner opened MTB3A first or not.
+      if (body.organizationId && provider === 'MALAFAT') throw operatorOnly();
+
+      // BAR-131: a record with the organization's id is there already (its owner opened MTB3A first): it is connected like a pick.
+      const pick = body.profileId ?? (body.organizationId && (await store.organizations.getById(body.organizationId)) ? body.organizationId : undefined);
+      if (pick) {
         // A connection to Malafat changes what the business pays and who runs its members: the operator makes it.
-        if (provider === 'MALAFAT') throw new ApiError('CONFLICT', 'This app’s existing businesses are connected by the operator', { reason: 'OPERATOR_ONLY' });
+        if (provider === 'MALAFAT') throw operatorOnly();
         const user = await linkedUser(claims);
         if (!user) throw noSuchBusiness();
         let result;
         try {
-          result = await store.partnerProfiles.connectOwned({ ownerUserId: usable(user, now).id, organizationId: body.profileId, provider, externalTenantId: body.externalTenantId, displayName: body.displayName, requestId, at: now });
+          result = await store.partnerProfiles.connectOwned({ ownerUserId: usable(user, now).id, organizationId: pick, provider, externalTenantId: body.externalTenantId, displayName: body.displayName, requestId, at: now });
         } catch (err) {
           if (!(err instanceof UniqueViolation)) throw err;
-          return stored(await concurrent(provider, body.externalTenantId, body.profileId));
+          return stored(await concurrent(provider, body.externalTenantId, pick));
         }
         if (result.kind === 'not_found') throw noSuchBusiness();
         if (result.kind === 'taken') {
@@ -259,10 +300,15 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
         return stored(result.integration);
       }
 
-      const owner = await accountOf(claims, { locale: body.locale ?? 'ar', defaultCurrency: body.defaultCurrency, timezone: body.timezone, provider, requestId, now });
+      if (body.organizationId && (await store.partnerProfiles.hasLeftovers(body.organizationId))) throw unavailable();
+      const startOwner = await accountOf(claims, { locale: body.locale ?? 'ar', defaultCurrency: body.defaultCurrency, timezone: body.timezone, provider, requestId, now });
+      const org = body.organizationId ? await ownedOrganization(c, body.organizationId, claims) : null;
+      const owner = await startOwner();
       let made;
       try {
-        made = await store.partnerProfiles.provision({
+        made = org ? await addTeamBusiness(store, org, {
+          ownerUserId: owner.id, name: nameOf(org) ?? body.displayName, defaultCurrency: body.defaultCurrency, timezone: body.timezone, freeBusinessCap: await freeBusinessCapAt(store, now), connection: { provider, externalTenantId: body.externalTenantId }, requestId, at: now,
+        }) : await store.partnerProfiles.provision({
           ownerUserId: owner.id,
           provider,
           externalTenantId: body.externalTenantId,
@@ -270,16 +316,22 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
           slug: `${slugify(body.displayName)}-${randomBytes(3).toString('hex')}`,
           defaultCurrency: body.defaultCurrency,
           timezone: body.timezone,
-          freeBusinessCap: (await highWaterLimitsOf(store, now))[FREE_PLAN].businesses,
+          freeBusinessCap: await freeBusinessCapAt(store, now),
           requestId,
           at: now,
         });
       } catch (err) {
         if (!(err instanceof UniqueViolation)) throw err;
-        return stored(await concurrent(provider, body.externalTenantId));
+        return stored(await concurrent(provider, body.externalTenantId, body.organizationId));
       }
-      if (made.kind === 'owner_unavailable') throw accountUnavailable();
-      const { organization, integration } = made;
+      if (made.kind !== 'created') {
+        if (made.kind === 'owner_unavailable') throw accountUnavailable();
+        // Made by another call between the two reads (the owner opened MTB3A): the app asks again and it is connected.
+        if (made.kind === 'exists') throw new ApiError('ORGANIZATION_MISMATCH', 'This organization’s record was just made; retry', { reason: 'RETRY' });
+        throw unavailable();
+      }
+      const { organization } = made;
+      const integration = made.integration!;
       if (details && vault) {
         await applyDetails(store, vault, organization.id, details, owner.id, now);
         const fields = [...(details.plan ? [...details.plan.changed, ...(details.plan.tradeNameChanged ? ['tradeName'] : [])] : []), ...(details.address ? ['address'] : [])];

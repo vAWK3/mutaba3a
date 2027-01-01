@@ -2,6 +2,7 @@ import type {
   AllocationRecord, BillAllocationRecord, BillPaymentRecord, BillRecord, ChequeRecord, ConversionRecord, CreditRecord, ExpenseRecord, IssuedDocumentRecord, OwnWithdrawalRecord, PaymentMethod, PaymentRecord, ReceivableRecord,
   RefundRecord, SupplierCreditApplicationRecord, SupplierCreditRecord,
 } from '../repositories/ports.js';
+import { wasUndone } from '../issuing/recorded-money.js';
 import type { DatedRef, SourceReader, SourceRef, SourceType } from './journal.js';
 import type { CreditSnapshot, PaymentSnapshot, ReceiptInvoiceSnapshot, ReceivableSnapshot, RefundSnapshot } from './rules/income.js';
 import type { ChequeSnapshot } from './rules/money.js';
@@ -16,6 +17,9 @@ export type LedgerDocument = Pick<
   IssuedDocumentRecord,
   'id' | 'docType' | 'documentDate' | 'issuedAt' | 'currency' | 'vatMinor' | 'baseCurrency' | 'fxRate' | 'fxRateDate' | 'receivableId' | 'paymentId' | 'shareReceivableId' | 'originalId'
 >;
+
+/** MUT-2829: a row that Undo took off an invoice never settled anything. */
+const everAllocated = (rows: readonly AllocationRecord[]): boolean => rows.some((a) => !wasUndone(a));
 
 type Owner = { paymentId: string } | { billPaymentId: string } | { expenseId: string };
 
@@ -86,7 +90,7 @@ export function sourceReader(find: RecordFinder): SourceReader {
       const all = await find.allocations(organizationId, { paymentId: id });
       const live = all.filter((a) => !a.releasedAt);
       return {
-        payment, allocations: live, everAllocated: all.length > 0, document: await paymentDocument(organizationId, payment, live),
+        payment, allocations: live, everAllocated: everAllocated(all), document: await paymentDocument(organizationId, payment, live),
         money: await money(organizationId, payment.method, payment.paymentAccountId, await chequeOf(organizationId, payment.method, { paymentId: id })),
       };
     },
@@ -97,7 +101,7 @@ export function sourceReader(find: RecordFinder): SourceReader {
       const credits = document.docType === 'CREDIT_NOTE';
       const invoice = credits ? (document.originalId ? (await find.documents(organizationId, { id: document.originalId }))[0] : undefined) : document;
       const payment = invoice && isReceiptInvoice(invoice) ? await find.payment(organizationId, invoice.paymentId!) : null;
-      return payment ? { document, credits, payment, everAllocated: (await find.allocations(organizationId, { paymentId: payment.id })).length > 0 } : null;
+      return payment ? { document, credits, payment, everAllocated: everAllocated(await find.allocations(organizationId, { paymentId: payment.id })) } : null;
     },
     async refund(organizationId, id): Promise<RefundSnapshot | null> {
       const refund = await find.refund(organizationId, id);

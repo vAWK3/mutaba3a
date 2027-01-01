@@ -95,6 +95,7 @@ describe('billing:malafat-grants-end', () => {
 
   it('reads only the file Malafat writes', () => {
     expect(readEndsFile('last-day 2027-02-15\nabc_1\nx-2\n')).toEqual({ lastDay: '2027-02-15', firms: ['abc_1', 'x-2'] });
-    for (const bad of ['', 'abc_1\n', 'last-day 2027-02-15\n', 'last-day soon\nabc\n', 'last-day 2027-02-15\na b\n']) expect(readEndsFile(bad)).toBeNull();
+    expect(readEndsFile('last-day 2027-02-15\n')).toEqual({ lastDay: '2027-02-15', firms: [] });
+    for (const bad of ['', 'abc_1\n', 'last-day soon\nabc\n', 'last-day 2027-02-15\na b\n']) expect(readEndsFile(bad)).toBeNull();
   });
 });

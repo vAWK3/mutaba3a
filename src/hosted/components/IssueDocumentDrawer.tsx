@@ -10,17 +10,18 @@ import { BackIcon, EditIcon, ErrorIcon, InfoIcon, LockIcon, OfflineIcon, Pending
 import { ApiError, apiErrorReason, api, type Currency, type Customer, type HostedProfile, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument } from '../api/client';
 import { trackQuoteDraftSaved, trackQuoteRoundSent } from '../analytics/quoteRounds';
 import { useAttemptKey } from '../data/attemptKey';
+import { putOnce, useSentIssues } from '../data/sentIssues';
 import { useDeleteQuoteDraft, useQuotesPlace, useSaveQuoteDraft } from '../data/quotePlaceQueries';
 import { refreshAfterDue } from '../data/documentsDueQueries';
 import { customerSkipAllowed, customerStepDocType, buyerStepOf } from '../data/customerStep';
-import { FIELD_CODES, ISSUE_REFUSALS, isHeldRefusal, issueRefusalCodeOf, issueRefusalEntry, issueRefusalKey, type RefusalAction } from '../data/issueRefusals';
+import { FIELD_CODES, ISSUE_REFUSALS, isHeldRefusal, issueRefusalCodeOf, issueRefusalEntry, type RefusalAction } from '../data/issueRefusals';
 import { approvedHoldFor, useCancelHold, useOwnHolds } from '../data/allocationHolds';
 import { accountantOptions, helpTargets } from '../data/issueHelp';
 import { useConversationsOn, useProfileConversations } from '../conversations/useConversations';
 import { useSupportEnabled } from '../support/useSupport';
 import { IssueRefusalBanner, type BannerAction } from './issuing/IssueRefusalBanner';
 import { IssueHelpPane } from './issuing/IssueHelpPane';
-import { formatMonth } from '../format/ledger';
+import { SentBeforeNotice } from './issuing/SentBeforeNotice';
 import { canAddClient } from '../data/incomeAffordances';
 import { issuedKey, openPdf, useConvertStart, useDocumentPreview, useDueSuggestion, useIssueDocument, useLastOrderRef } from '../data/issuedQueries';
 import { setupKey, useIssuer, useIssuingCounters, useIssuingSetup, useTypeSuggestion } from '../data/issuingQueries';
@@ -44,7 +45,7 @@ import { countryName } from '../data/countries';
 import { useBillingDetails } from '../data/billingDetailsQueries';
 import { offers } from '../data/jurisdiction';
 import { TAX_RATE_MAX_LENGTH, basisPointsOf, lineRateText, lineTaxOf, rateText, taxSetByBusiness, taxTotalsOf } from '../data/ownTax';
-import { baseCurrencyOf, currencyControlShown, currencyKind, currencyLockOf, entryCurrencyRefused, issuingCurrenciesOf, offeredCurrency, priceDecimalsOf, priceTooPrecise } from '../data/documentCurrency';
+import { baseCurrencyOf, currencyControlShown, currencyKind, currencyLockOf, entryCurrencyRefused, issuingCurrenciesOf, offeredCurrency, priceDecimalsOf, priceTooPrecise, validPrice } from '../data/documentCurrency';
 import type { RateReference } from './issuing/RateOverridePopover';
 import { useCreatePaymentAccount, usePaymentAccounts, useUpdatePaymentAccount } from '../data/paymentAccountQueries';
 import { useUpdateProfile } from '../data/profileQueries';
@@ -67,7 +68,11 @@ import { profilePagePath } from '../shell/youRoutes';
 import { firstFix, isManagedInMalafat } from '../data/malafatFirm';
 import { useProjectDirectory } from '../data/queries';
 import { allocationDigits } from './expenseForm/useHostedExpenseForm';
-import { isoExponent, minorDigitsToDecimal } from '../lib/receiptSuggestion';
+import { isoExponent } from '../lib/receiptSuggestion';
+import { moneyMoveErrorText, refusalMessage } from './issueErrorText';
+import { RecordedMoneyQuestion, type MoneyAsked } from './RecordedMoneyQuestion';
+import { asksAboutMoney, fromRecorded, onInvoice, type OwedInvoice, type RecordedPayment } from '../data/recordedMoney';
+import { moneyMovedOnInvoice } from '../data/recordedMoneyQueries';
 import { QUOTE_NOTE_MAX, QUOTE_VALID_DAYS, addDays, conversionProps, quoteIssuable, quoteTargetsOf, quotesOn, shareOf, startLinesOf, validDaysBucket, validUntilError, type QuoteOutcome, type QuoteSource, type ShareInput } from '../data/quotes';
 import { ManualAllocationPanel } from './ManualAllocationPanel';
 import { Drawer } from './Drawer';
@@ -155,6 +160,11 @@ export interface IssueStart {
   typeSource?: 'next_step';
   /** MUT-2171: a similar delivery note starts from this note's lines (quantities, units, prices) and address; they count as the person's. */
   note?: { lines: NoteLine[]; pricesShown: boolean };
+  /** MUT-2829: what the question about recorded money carries into the form it fills: the date, and that it was answered. */
+  documentDate?: string;
+  moneyAsked?: boolean;
+  /** MUT-2829: the VAT treatment chosen for the client, carried with it. */
+  vatTreatment?: Treatment;
 }
 
 /** MUT-1967: the drawer's second view: what opened it, the client it updates (null creates one), and the new client's start. */
@@ -183,10 +193,12 @@ const EMPTY_LINE: Line = { description: '', kind: 'SERVICE', quantity: '1', unit
 const QUANTITY = /^\d{1,9}(\.\d{1,3})?$/;
 const positiveQuantity = (q: string) => QUANTITY.test(q.trim()) && /[1-9]/.test(q);
 const DESCRIPTION_MAX = 300;
-/** A price or discount as the API takes it: two decimals, three for JOD (the document's currency, MUT-1955). */
-const money = (v: string, decimals = 2) => {
+/** A price or discount as the API takes it, in the document currency's decimals (MUT-1955, MUT-2821); null when it isn't one. */
+const money = (v: string, currency: string) => {
   const text = v.trim();
-  return new RegExp(`^\\d{1,13}(\\.\\d{1,${decimals}})?$`).test(text) ? (text.includes('.') ? text.padEnd(text.indexOf('.') + 3, '0') : `${text}.00`) : null;
+  if (!validPrice(text, currency)) return null;
+  const [whole, fraction = ''] = text.split('.');
+  return `${whole}.${fraction.padEnd(priceDecimalsOf(currency), '0')}`;
 };
 
 /** MUT-2539: the types that bill a delivery note (the server's NOTE_INVOICE_TYPES). */
@@ -195,12 +207,37 @@ const BILLS_A_NOTE: readonly IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST'
 /** A document type's own word for the button and the heading. */
 const TYPES: IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE'];
 
+/** MUT-2829: what is asked before issuing, the document as it was pressed (and how), and its total. */
+interface Asking {
+  key: string;
+  sent: IssueDocumentRequest;
+  gross: string;
+  asked: MoneyAsked;
+  via: IssuedVia;
+}
+type IssuedVia = 'continue' | undefined;
+/** What went out with no answer yet, and the button it came from (`NONE`, an invoice or a payment). */
+interface Unanswered {
+  from: string;
+  again: () => Promise<void> | void;
+}
+/** The question takes the place of what was just pressed: a second click of a double click is not its answer. */
+const SETTLE_MS = 500;
+/** The drawer's own button: none of what was asked about. */
+const NONE = 'none';
+/** No answer, the server's own failure (not the Tax Authority's: then the server says nothing was issued), or the first attempt still being worked on: it may have landed, so the same press goes again under the same key. */
+const mayHaveLanded = (error: unknown) => !(error instanceof ApiError) || error.status === 0 || (error.status >= 500 && error.code !== 'TAX_AUTHORITY_UNAVAILABLE') || error.code === 'OPERATION_IN_PROGRESS';
+/** Refused before the request was looked at: this says nothing about an earlier attempt. */
+const saysNothing = (error: unknown) => error instanceof ApiError && [401, 403, 429].includes(error.status);
+
 export function IssueDocumentDrawer(props: { profile: HostedProfile; start?: IssueStart; onClose: () => void; onIssued: (doc: IssuedDocument) => void }) {
   const { t } = useLanguage();
   const setup = useIssuingSetup(props.profile.id);
   const issuer = useIssuer(props.profile.id);
   // MUT-1975: a conversion's first type is the rules' first quote target, so it waits for the rules too.
   const rules = useIssuingRules(props.profile.id);
+  // MUT-2829: "Same payment" for another amount fills the form from that payment, for the person to read and issue.
+  const [again, setAgain] = useState<IssueStart | null>(null);
   // MUT-2420: outside a country layer the rules also say the currency and the types.
   const waitsForRules = (!!props.start?.quote || !offers(props.profile, 'STATUTORY_VAT')) && rules.data === undefined && !rules.error;
   // Review fix: the form starts from the issuer (dealer type, VAT pricing, language), so it waits for it.
@@ -211,10 +248,10 @@ export function IssueDocumentDrawer(props: { profile: HostedProfile; start?: Iss
       </Drawer>
     );
   }
-  return <IssueForm {...props} />;
+  return <IssueForm key={again ? 'again' : 'first'} {...props} {...(again ? { start: again } : {})} onStartAgain={setAgain} />;
 }
 
-function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: HostedProfile; start?: IssueStart; onClose: () => void; onIssued: (doc: IssuedDocument) => void }) {
+function IssueForm({ profile, start = {}, onClose, onIssued, onStartAgain }: { profile: HostedProfile; start?: IssueStart; onClose: () => void; onIssued: (doc: IssuedDocument) => void; onStartAgain: (start: IssueStart) => void }) {
   const { t, language } = useLanguage();
   const mattersOn = useMattersOn();
   const toast = useToast();
@@ -225,6 +262,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const issuer = useIssuer(profile.id);
   const issue = useIssueDocument(profile.id);
   const attempt = useAttemptKey();
+  const before = useSentIssues(profile.id);
   const quotesPlace = useQuotesPlace(profile);
   const saveDraft = useSaveQuoteDraft(profile.id);
   const deleteDraft = useDeleteQuoteDraft(profile.id);
@@ -264,7 +302,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   useMalafatReturn(profile.id, managed);
   // Linked to an entry (I1-a): an Owed takes a tax invoice, a Received an invoice-receipt or a receipt (review fix).
   // MUT-662: an Owed may also take a payment request (an exempt dealer's only document for one).
-  const entryTypes: IssuedDocType[] | null = start.fromEntry && ownRules ? [...(ownEntryTypes(rules.data)?.[start.fromEntry.kind === 'owed' ? 'owed' : 'received'] ?? [])] : start.fromEntry ? (start.fromEntry.kind === 'owed' ? (exempt ? ['PAYMENT_REQUEST'] : ['TAX_INVOICE', 'PAYMENT_REQUEST']) : start.fromEntry.kind === 'bundle' ? ['RECEIPT'] : exempt ? ['RECEIPT'] : ['TAX_INVOICE_RECEIPT', 'RECEIPT']) : null;
+  // MUT-2829: a receipt that pays an invoice stays one: an invoice-receipt would count the sale a second time.
+  const paysInvoice = start.docType === 'RECEIPT' && start.appliesToDocumentId !== undefined;
+  const entryTypes: IssuedDocType[] | null = paysInvoice ? ['RECEIPT'] : start.fromEntry && ownRules ? [...(ownEntryTypes(rules.data)?.[start.fromEntry.kind === 'owed' ? 'owed' : 'received'] ?? [])] : start.fromEntry ? (start.fromEntry.kind === 'owed' ? (exempt ? ['PAYMENT_REQUEST'] : ['TAX_INVOICE', 'PAYMENT_REQUEST']) : start.fromEntry.kind === 'bundle' ? ['RECEIPT'] : exempt ? ['RECEIPT'] : ['TAX_INVOICE_RECEIPT', 'RECEIPT']) : null;
   // MUT-1975: Quote is one more type while /v1/me names quotes and this business type issues them; a conversion offers its targets only.
   const quoteType: IssuedDocType[] = quotesOn(me?.user.features) && quoteIssuable(rules.data, issuer.data?.dealerType) && !start.originalId && !start.appliesToDocumentId ? ['QUOTE'] : [];
   // MUT-2141: with issue first on, the types are the business type's own (the rules' `issues`), not a list of ours; a credit note only from a document.
@@ -333,7 +373,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // MUT-2217: after Issue, the typed lines offered for the price list; the document is already issued, so closing finishes it.
   const [saveOffer, setSaveOffer] = useState<{ doc: IssuedDocument; candidates: SaveCandidate[] } | null>(null);
   const [vatIncluded, setVatIncluded] = useState<boolean | null>(start.pricesIncludeVat ?? null);
-  const [documentDate, setDocumentDate] = useState(today);
+  const [documentDate, setDocumentDate] = useState(start.documentDate ?? today);
   // MUT-1580: the due date is suggested (this customer's last, the profile's last, the legacy terms) until the person types one.
   const [dueOverride, setDueOverride] = useState<string | null>(null);
   const [method, setMethod] = useState<'BANK' | 'CASH'>('BANK');
@@ -417,7 +457,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const noteLines: NoteLine[] = noteEdited ?? (prefill ? linesFromPrefill(prefill) : [{ ...EMPTY_NOTE_LINE, quantity: '' }]);
   const pricesShown = notePrices ?? prefill?.pricesShown ?? false;
   const noteValid =
-    noteLines.length > 0 && noteLines.every((l) => l.description.trim() && positiveNoteQuantity(l.quantity) && (!pricesShown || validNotePrice(l.unitPrice))) && (exitTime === '' || EXIT_TIME.test(exitTime)) && (firstNumber === null || /^[1-9]\d{0,8}$/.test(firstNumber));
+    noteLines.length > 0 && noteLines.every((l) => l.description.trim() && positiveNoteQuantity(l.quantity) && (!pricesShown || validNotePrice(l.unitPrice, currency))) && (exitTime === '' || EXIT_TIME.test(exitTime)) && (firstNumber === null || /^[1-9]\d{0,8}$/.test(firstNumber));
   const validUntil = validOverride ?? addDays(documentDate, start.validDays ?? QUOTE_VALID_DAYS);
   const validInvalid = isQuote && validUntilError(documentDate, validUntil);
   const share = quote ? shareOf(shareInput, exponent) : null;
@@ -453,7 +493,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // A foreign-currency document meets a client with no country: asked once, the totals wait for the answer.
   const asksCountry = treatable && foreign && !!customer && customer.country === null;
   const showTreatment = treatable && offersExport(rules.data) && abroadCountry !== null;
-  const [treatmentOf, setTreatmentOf] = useState<{ customerId: string; value: Treatment } | null>(null);
+  const [treatmentOf, setTreatmentOf] = useState<{ customerId: string; value: Treatment } | null>(start.vatTreatment ? { customerId: start.customerId ?? '', value: start.vatTreatment } : null);
   const treatment: Treatment | null = showTreatment && treatmentOf?.customerId === customerId ? treatmentOf.value : null;
   const [committedRate, setCommittedRate] = useState<string | null>(null);
   const [rateDraft, setRateDraft] = useState<string | null>(null);
@@ -499,7 +539,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const updateAccount = useUpdatePaymentAccount(profile.id);
   const answerProfile = useUpdateProfile(profile.id);
 
-  const moneyIn = (v: string) => money(v, priceDecimalsOf(currency));
+  const moneyIn = (v: string) => money(v, currency);
   const discountInvalid = (l: Line) => !!l.discount.trim() && moneyIn(l.discount) === null;
   const rateInvalid = (l: Line) => ratesOnLines && basisPointsOf(rateShownOf(l)) === null;
   const taxOfLine = (l: Line) => lineTaxOf(l, ownRules, ratesOnLines);
@@ -543,7 +583,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                 kind: 'GOODS' as const,
                 quantity: l.quantity.trim(),
                 ...(l.unit.trim() ? { unit: l.unit.trim() } : {}),
-                ...(pricesShown ? { unitPrice: money(l.unitPrice)! } : {}),
+                ...(pricesShown ? { unitPrice: moneyIn(l.unitPrice)! } : {}),
               }))
             : lines.map((l) => ({
                 description: l.description.trim(),
@@ -596,7 +636,12 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const setLine = (index: number, patch: Partial<Line>) => setLines(lines.map((l, i) => (i === index ? { ...l, ...patch } : l)));
   // Review fix: a refusal of an earlier attempt goes once the draft changes.
   const [issuedFor, setIssuedFor] = useState(serialized);
-  if (issue.error && issuedFor !== serialized) {
+  // MUT-2829: while an answer is missing the form is locked, and any press sends that same request again: a changed one could be a second document.
+  const [unanswered, setUnanswered] = useState<Unanswered | null>(null);
+  /** The same, for a resend made from an earlier render. */
+  const missing = useRef(false);
+  const locked = issue.isPending || issue.isSuccess || unanswered !== null;
+  if (issue.error && !unanswered && issuedFor !== serialized) {
     setIssuedFor(serialized);
     issue.reset();
   }
@@ -621,7 +666,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const knownGift = (start.appliesToDocumentId && docType === 'RECEIPT') || isQuote ? null : giftBeforeTyping(paidUsage, 'documents');
   const planLimit = planLimitOf(issue.error) ?? knownLimit ?? knownGift;
   const acceptGift = useAcceptGift(profile.id);
-  const held = useRef<IssueDocumentRequest | null>(null);
+  /** What was sent last, and the form it was sent from: it goes again only while the form still says that. */
+  const held = useRef<{ body: IssueDocumentRequest; form: string } | null>(null);
+  const formSays = body ? `${JSON.stringify(withOutcome(withPaidPart(body)))}|${allocationDigits(allocationInput) ?? ''}` : '';
   // MUT-710 (D10): the two-step refusal is the prompt at the top, never the general failure.
   // MUT-727: a Malafat firm's missing items show in the banner (the setup is re-read), not as a refusal line.
   const incompleteOnMalafat = managed && refusal instanceof ApiError && apiErrorReason(refusal) === 'ISSUING_SETUP_INCOMPLETE';
@@ -720,7 +767,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     queryClient.setQueryData(profileKey(profile.id, 'customer', saved.id), saved);
     // The preview's body names only the client, so a number just added would keep the cached allocationSkipped line.
     void queryClient.invalidateQueries({ queryKey: issuedKey(profile.id, 'preview') });
-    issue.reset();
+    // While it is issuing, a reset would lose its answer.
+    if (!locked) issue.reset();
   };
   // MUT-1855's rule (MUT-1853 A, D1): picking a business client at home with no number for a tax document opens the fix, once per client.
   const fixMissing = customer !== null && customer.id === customerId && taxDetailsRequired && !freeTaxNumber(rules.data) && taxDocument && customer.kind === 'BUSINESS' && !customer.taxId && !(customer.country && customer.country !== home);
@@ -793,9 +841,50 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     }
   };
 
-  const submit = async (event: FormEvent) => {
+  // MUT-2829: the question about this money, for these values; any change to them asks again.
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const [looking, setLooking] = useState(false);
+  const askKey = `${serialized}|${allocationNumber ?? ''}`;
+  if (asking && asking.key !== askKey) setAsking(null);
+  const question = asking?.key === askKey ? asking : null;
+  const [settled, setSettled] = useState<Asking | null>(null);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(asking), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [asking]);
+  const settling = question !== null && settled !== question;
+  // Issuing can't be undone: one press at a time, and what was asked meanwhile counts only while the form is open and says the same.
+  const pressed = useRef(false);
+  const sending = useRef(false);
+  const shown = useRef<string | null>(null);
+  useEffect(() => {
+    shown.current = askKey;
+  }, [askKey]);
+  useEffect(
+    () => () => {
+      shown.current = null;
+    },
+    [],
+  );
+  const once = async (work: () => Promise<void> | void) => {
+    if (pressed.current || sending.current) return;
+    pressed.current = true;
+    try {
+      await work();
+    } finally {
+      pressed.current = false;
+    }
+  };
+
+  const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (!settling) void once(press);
+  };
+  const press = async () => {
     setTried(true);
+    if (unanswered) return unanswered.again();
+    if (before.unknown || mustWait()) return;
+    if (question) return noneOfThem(question);
     if (taxCardOn && taxRole === 'bookkeeper') return;
     if (taxFixer) {
       if (!taxCard.ready) {
@@ -821,7 +910,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     }
     const sent: IssueDocumentRequest = manual && allocationNumber ? { ...chosen, manualAllocation: { number: allocationNumber, forNumber: manual.nextNumber } } : chosen;
     if (isDelivery && !(await settleNoteExtras())) return;
-    send(sent);
+    await ask(sent);
   };
 
   // MUT-2171: what typed on a delivery note outside the request: the client's address (saved on the client) and a first number (the type's starting number).
@@ -848,12 +937,13 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const repeatRowShown = repeatOn(me?.user.features) && (REPEATABLE as readonly string[]).includes(docType) && customerId !== '' && !start.fromRepeat;
   // MUT-2217: the typed lines offered for the price list once the document is issued (and its repeat saved); none → done.
   const finishIssue = (doc: IssuedDocument) => {
-    const offer = priceList && writable && !linked ? saveCandidates(ownRules ? lines.map((l) => ({ ...l, vatExempt: basisPointsOf(lineRateText(l) ?? '') === 0 })) : lines, fromList, pricesIncludeVat) : [];
+    const offer = priceList && writable && !linked ? saveCandidates(ownRules ? lines.map((l) => ({ ...l, vatExempt: basisPointsOf(lineRateText(l) ?? '') === 0 })) : lines, fromList, pricesIncludeVat, currency) : [];
     if (offer.length > 0) setSaveOffer({ doc, candidates: offer });
     else onIssued(doc);
   };
   const afterIssue = (doc: IssuedDocument) => {
-    const end = repeatRowShown && repeat ? endOf(repeat) : null;
+    // MUT-2829: an invoice-receipt issued as the receipt of an earlier invoice has nothing to repeat.
+    const end = repeatRowShown && repeat && doc.docType === docType ? endOf(repeat) : null;
     if (!repeat || !end) return finishIssue(doc);
     api
       .createRepeatSchedule(profile.id, { fromDocumentId: doc.id, interval: repeat.interval, day: repeat.day, firstDate: repeat.firstDate, end })
@@ -866,15 +956,43 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
       .finally(() => finishIssue(doc));
   };
 
-  const send = (sent: IssueDocumentRequest, via?: 'continue') => {
-    held.current = sent;
+  /** What the answer to a send says about it: unknown (only the same can go again), or settled. */
+  const answered = (error: unknown, from: string, key: string, again: () => Promise<void> | void) => {
+    if (saysNothing(error) && missing.current) return;
+    missing.current = mayHaveLanded(error);
+    if (missing.current) return setUnanswered({ from, again });
+    before.forget(key);
+    setUnanswered(null);
+    // Refused: what was listed may have changed, and the next press asks again.
+    setAsking(null);
+    // The server keeps a 4xx under its key and would only repeat it; after a 5xx the key still holds.
+    if (error instanceof ApiError && error.status < 500) attempt.succeeded();
+  };
+  /** Nothing goes out from a form that was closed, or before it is known what became of one sent elsewhere. */
+  const mustWait = () => {
+    if (shown.current === null) return true;
+    if (!before.another()) return false;
+    setAsking(null);
+    return true;
+  };
+  const send = (sent: IssueDocumentRequest, via?: IssuedVia, answer: string = NONE, key: string = attempt.keyFor(sent), resend = false) => {
+    // While an answer is missing only that same request goes out.
+    if (sending.current || (missing.current && !resend) || (!resend && mustWait())) return;
+    sending.current = true;
+    before.remember(key);
+    held.current = { body: sent, form: formSays };
     setIssuedFor(serialized);
     setQuoteReloaded(false);
     issue.mutate(
-      { body: sent, key: attempt.keyFor(sent) },
+      { body: sent, key },
       {
+        // `sending` stays on: the document is out, and the form only waits for its repeat to be saved.
         onSuccess: (doc) => {
           attempt.succeeded();
+          before.forget(key);
+          missing.current = false;
+          setUnanswered(null);
+          setAsking(null);
           void trackPortal('document_issued', {
             doc_type: doc.docType.toLowerCase(),
             // MUT-2141 (contract 2.181.0): how the type and the customer were set; never the customer.
@@ -937,6 +1055,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           afterIssue(doc);
         },
         onError: (error) => {
+          sending.current = false;
+          answered(error, answer, key, () => send(sent, via, answer, key, true));
           if (via) void trackPortal('issue_allocation_decision', { choice: via, by: 'owner', result: 'failed', where: 'drawer' });
           if ((managed || taxIdentityRefusal(error)) && error instanceof ApiError && apiErrorReason(error) === 'ISSUING_SETUP_INCOMPLETE') void queryClient.invalidateQueries({ queryKey: setupKey(profile.id) });
           // MUT-1955 (S3): the entry keeps its currency; the refusal reads as the lock's own line.
@@ -957,6 +1077,107 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
         },
       },
     );
+  };
+
+  /** MUT-2829 (ADR-828): money for an invoice that is still owed, or recorded already, is counted once: asked before issuing, never refused. What can't be asked issues as before. */
+  const ask = async (sent: IssueDocumentRequest, via?: IssuedVia) => {
+    if (!body || start.moneyAsked || !asksAboutMoney(sent) || (ownRules && !allowedTypes.includes('RECEIPT')) || (sent.fromEntry && sent.appliesToDocumentId)) return send(sent, via);
+    const key = shown.current;
+    setLooking(true);
+    const found = await findMoney(sent, body).catch(() => null);
+    setLooking(false);
+    // Closed or changed meanwhile: nothing goes out that the person no longer sees.
+    if (key === null || shown.current !== key) return;
+    if (found) setAsking({ key, sent, via, ...found });
+    else send(sent, via);
+  };
+  const findMoney = async (sent: IssueDocumentRequest, typed: IssueDocumentRequest): Promise<{ asked: MoneyAsked; gross: string } | null> => {
+    const current = preview.data && !preview.isPlaceholderData && JSON.stringify(asked) === serialized ? preview.data : await api.previewDocument(profile.id, typed);
+    const gross = current.gross;
+    const ofClient = () => api.recordedMoney(profile.id, { customerId: sent.customerId!, currency: sent.currency ?? currency, amount: gross });
+    if (sent.appliesToDocumentId) {
+      const invoiceId = sent.appliesToDocumentId;
+      const onIt = await api.recordedMoney(profile.id, { documentId: invoiceId, amount: gross }).catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      });
+      // Not a tax invoice: it pays a payment request, so only a payment of the same amount recorded already is asked about.
+      const payments = onIt ? onIt.payments : (await ofClient()).payments.filter((p) => p.samePayment === 'ISSUE_FROM_PAYMENT' && p.amount === gross);
+      return payments.length > 0 ? { asked: { step: 'payments', payments, invoiceId: onIt ? invoiceId : null }, gross } : null;
+    }
+    // A payment recorded already: only the invoice is asked, and only while none of it is on anything (the server then pays the invoice with it).
+    const entry = sent.fromEntry?.kind === 'received' ? await api.payment(profile.id, sent.fromEntry.id) : null;
+    if (entry && /[1-9]/.test(entry.allocated)) return null;
+    const answer = await ofClient();
+    const payments = entry ? [] : answer.payments;
+    if (answer.invoices.length > 0) return { asked: { step: 'invoices', invoices: answer.invoices, payments }, gross };
+    return payments.length > 0 ? { asked: { step: 'payments', payments, invoiceId: null }, gross } : null;
+  };
+  const noneOfThem = (q: Asking) => {
+    if (q.asked.step === 'invoices' && q.asked.payments.length > 0) return setAsking({ ...q, asked: { step: 'payments', payments: q.asked.payments, invoiceId: null } });
+    send(q.sent, q.via);
+  };
+  const payInvoice = async (q: Asking, invoice: OwedInvoice) => {
+    if (unanswered) return unanswered.again();
+    const sent = onInvoice(q.sent, invoice, q.gross, t('hosted.issue.receiptLine', { document: `${typeLabel('TAX_INVOICE')} ${invoice.number}` }));
+    if (sent.fromEntry) return send(sent, q.via, invoice.documentId);
+    setLooking(true);
+    // Now with the invoice named, a payment that has its receipt can be put on it too.
+    const payments = await api.recordedMoney(profile.id, { documentId: invoice.documentId, amount: q.gross }).then((r) => r.payments, () => []);
+    setLooking(false);
+    if (shown.current !== q.key) return;
+    if (payments.length > 0) setAsking({ ...q, sent, asked: { step: 'payments', payments, invoiceId: invoice.documentId } });
+    else send(sent, q.via, invoice.documentId);
+  };
+  /** The form again, from the recorded payment: its own amount on one line taxed as the first taxed one was, so the person reads it before issuing. */
+  const startFrom = ({ sent }: Asking, payment: RecordedPayment): IssueStart => {
+    const first = sent.docType === docType ? (lines.find((l) => basisPointsOf(lineRateText(l) ?? '') !== 0) ?? lines[0]) : undefined;
+    return {
+      customerId,
+      docType: sent.docType,
+      documentDate,
+      currency,
+      fromEntry: { kind: 'received', id: payment.id },
+      moneyAsked: true,
+      ...(sent.appliesToDocumentId ? { appliesToDocumentId: sent.appliesToDocumentId } : {}),
+      ...(sent.notes ? { notes: sent.notes } : {}),
+      ...(sent.customerOrderRef ? { customerOrderRef: sent.customerOrderRef } : {}),
+      ...(treatment ? { vatTreatment: treatment } : {}),
+      pricesIncludeVat: true,
+      lines: [
+        {
+          ...EMPTY_LINE,
+          ...(first ? { kind: first.kind, ...(first.vatExempt !== undefined ? { vatExempt: first.vatExempt } : {}), ...(first.taxRate !== undefined ? { taxRate: first.taxRate } : {}) } : {}),
+          description: sent.lines[0]!.description,
+          unitPrice: payment.amount,
+        },
+      ],
+    };
+  };
+  const samePayment = async (q: Asking, payment: RecordedPayment) => {
+    if (unanswered) return unanswered.again();
+    const invoiceId = q.asked.step === 'payments' ? q.asked.invoiceId : null;
+    if (payment.samePayment === 'ISSUE_FROM_PAYMENT' || !invoiceId) return payment.amount === q.gross ? send(fromRecorded(q.sent, payment), q.via, payment.id) : onStartAgain(startFrom(q, payment));
+    const put = { paymentId: payment.id, version: payment.version };
+    return putOnInvoice(invoiceId, put, attempt.keyFor({ ...put, invoiceId }));
+  };
+  const putOnInvoice = async (invoiceId: string, put: { paymentId: string; version: number }, key: string, resend = false) => {
+    if (!resend && mustWait()) return;
+    setLooking(true);
+    before.remember(key, { invoiceId, paymentId: put.paymentId });
+    try {
+      moneyMovedOnInvoice(queryClient, profile.id, await putOnce(profile.id, invoiceId, put, key));
+      before.forget(key);
+      const undo = () => void api.takePaymentOffInvoice(profile.id, invoiceId, put.paymentId).then((invoice) => moneyMovedOnInvoice(queryClient, profile.id, invoice), (error) => toast(moneyMoveErrorText(error, t, language)));
+      toast(t('hosted.lookalike.saved'), { tone: 'info', action: { label: t('hosted.linkedDocs.undo'), onAction: undo } });
+      // Closed meanwhile: what is open now is another form.
+      if (shown.current !== null) onClose();
+    } catch (error) {
+      answered(error, put.paymentId, key, () => putOnInvoice(invoiceId, put, key, true));
+      toast(moneyMoveErrorText(error, t, language));
+    } finally {
+      setLooking(false);
+    }
   };
 
   // MUT-2545: a quote is kept without sending it, finished or not; it opens again from Quotes.
@@ -1068,8 +1289,12 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const countAction = (action: string) =>
     void trackPortal('issue_refusal_action', { code: issueRefusalCode(refusalCode), group: issueRefusalGroup(entry.group), action });
   const issueWithoutNumber = () => {
-    if (!body || !approved) return;
-    send({ ...withOutcome(withPaidPart(body)), withoutAllocation: { heldKey: approved.heldKey } }, 'continue');
+    if (!body || !approved || locked || before.unknown) return;
+    const withoutAllocation = { heldKey: approved.heldKey };
+    // MUT-2829: what was held is what the person had answered; a form opened again asks first.
+    const same = held.current?.form === formSays ? held.current.body : null;
+    if (same) void once(() => send({ ...same, withoutAllocation }, 'continue'));
+    else void once(() => ask({ ...withOutcome(withPaidPart(body)), withoutAllocation }, 'continue'));
   };
   const cancelInvoice = () => {
     if (!holdKey) return;
@@ -1083,9 +1308,12 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     });
   };
   const retry = () => {
-    issue.reset();
+    // A reset while it is issuing would lose its answer.
+    if (issue.isPending || issue.isSuccess) return;
+    const again = unanswered?.again ?? (issue.error && held.current?.form === formSays ? () => send(held.current!.body) : null);
+    if (!unanswered) issue.reset();
     void preview.refetch();
-    if (held.current) send(held.current);
+    if (again) void once(again);
   };
   const manualByHand = () => {
     setByHand(true);
@@ -1113,7 +1341,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const bannerActions = entry.actions.flatMap((a) => actionFor(a) ?? []);
   const heldWithAccountant = refusedHeld && hasAccountant;
   // The accountant approved: the held refusal (or a reload that lost it) shows one line and one tap.
-  const approvedBanner = approved && (refusalError === null || refusedHeld) && !ownPrompt;
+  const approvedBanner = approved && !unanswered && (refusalError === null || refusedHeld) && !ownPrompt;
   // MUT-1952: a refusal that appears is scrolled into view and takes focus (a screen reader reads it), wherever the form is scrolled to.
   useEffect(() => {
     if (!issue.error || clientView !== null) return;
@@ -1166,7 +1394,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
         ) : (
           <div className="hp-issue-footer">
             {isDelivery && noteCounter && (
-              <NoteNumberMeta next={noteCounter.next} changeable={!noteCounter.hasDocuments} value={firstNumber} onChange={setFirstNumber} tried={tried} />
+              <NoteNumberMeta next={noteCounter.next} changeable={!noteCounter.hasDocuments && !locked} value={firstNumber} onChange={setFirstNumber} tried={tried} />
             )}
             <p className="hp-issue-final">{t('hosted.issue.final')}</p>
             {/* Refused, the footer's own Upgrade to Solo button is the one offer; the line doesn't repeat it as a link. */}
@@ -1187,7 +1415,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                   onClick={() =>
                     acceptGift.mutate('documents', {
                       onSuccess: () => {
-                        const again = issue.error ? held.current : null;
+                        const again = issue.error && held.current?.form === formSays ? held.current.body : null;
                         issue.reset();
                         if (again) send(again);
                       },
@@ -1222,13 +1450,13 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               <Button
                 type="submit"
                 form={formId}
-                isLoading={issue.isPending || taxCard.saving}
+                isLoading={issue.isPending || issue.isSuccess || taxCard.saving || looking || before.asking}
                 keepLabelWhileLoading
-                disabled={awaitingAllocation || awaitingPaidChoice || awaitingRate || awaitingIncomeLink || (taxCardOn && taxRole === 'bookkeeper')}
-                aria-describedby={awaitingAllocation ? `${formId}-allocation-note` : awaitingPaidChoice ? `${formId}-paid-part` : awaitingIncomeLink ? `${formId}-add-income` : undefined}
+                disabled={before.unknown || settling || (question !== null && unanswered !== null && unanswered.from !== NONE) || awaitingAllocation || awaitingPaidChoice || awaitingRate || awaitingIncomeLink || (taxCardOn && taxRole === 'bookkeeper')}
+                aria-describedby={before.unknown ? `${formId}-sent-before` : awaitingAllocation ? `${formId}-allocation-note` : awaitingPaidChoice ? `${formId}-paid-part` : awaitingIncomeLink ? `${formId}-add-income` : undefined}
                 data-testid="issue-submit"
               >
-                {t('hosted.issue.issueAs', { type: typeLabel(docType) })}
+                {question ? t(question.asked.step === 'invoices' ? 'hosted.recordedMoney.somethingElse' : 'hosted.lookalike.different') : t('hosted.issue.issueAs', { type: typeLabel(docType) })}
               </Button>
             </div>
             )}
@@ -1288,9 +1516,11 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             onPendingChange={setHelpPending}
           />
         )}
-        <form id={formId} className="hp-issue-form" onSubmit={(event) => void submit(event)} noValidate data-refused={planLimit ? 'true' : undefined} hidden={clientView !== null || helpOpen}>
+        <form id={formId} className="hp-issue-form" onSubmit={submit} noValidate data-refused={planLimit ? 'true' : undefined} hidden={clientView !== null || helpOpen}>
           {taxCardOn && taxRole && <MissingTaxDetailsCard profile={profile} setup={setup.data!} role={taxRole} state={taxCard} />}
+          {question && <RecordedMoneyQuestion asked={question.asked} busy={settling || looking || issue.isPending} only={unanswered?.from} onInvoice={(invoice) => void once(() => payInvoice(question, invoice))} onSame={(payment) => void once(() => samePayment(question, payment))} />}
           {missingInMalafat && <MalafatMissing items={setup.data?.missingItems} profileId={profile.id} />}
+          <SentBeforeNotice id={`${formId}-sent-before`} profileId={profile.id} before={before} typeLabel={typeLabel} onLeave={onClose} />
           {planLimit && <PlanLimitNotice limit={planLimit} withUpgrade={false} />}
           <TwoFactorIssuingPrompt error={issue.error} />
           {fxUnavailable && (
@@ -1299,7 +1529,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               <div>
                 <p>{t('hosted.issue.fx.noRate')}</p>
                 <div className="hp-rate-actions">
-                  <Button type="button" size="sm" variant="secondary" onClick={() => { issue.reset(); void preview.refetch(); }} data-testid="fx-try-again">
+                  <Button type="button" size="sm" variant="secondary" onClick={() => { if (!locked) issue.reset(); void preview.refetch(); }} data-testid="fx-try-again">
                     {t('hosted.issue.fx.tryAgain')}
                   </Button>
                   <Button type="button" size="sm" onClick={() => setRateOpen(true)} data-testid="fx-set-rate">
@@ -1340,6 +1570,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               />
             )
           )}
+          <fieldset className="hp-issue-fields" disabled={locked}>
           {quote && (
             <p className="hp-issue-quote-source" data-testid="issue-quote-source">
               <SwapHorizontalIcon className="hp-banner-icon" />
@@ -1507,7 +1738,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               fromLast={prefill !== null}
               units={[...new Set([t('hosted.deliveryNote.unitHead'), t('hosted.deliveryNote.unitKg'), ...noteLines.map((l) => l.unit.trim()).filter(Boolean)])]}
               currency={currency}
-              total={preview.data?.gross ?? notesTotal(noteLines)}
+              total={preview.data?.gross ?? notesTotal(noteLines, currency)}
               tried={tried}
               onClearEmpty={() => ({ ...EMPTY_NOTE_LINE })}
             />
@@ -1577,7 +1808,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                   </span>
                 </div>
                 <div className="hp-issue-line-actions">
-                  {startLines && lineChanged(line, startLines[i]) && (
+                  {startLines && lineChanged(line, startLines[i], currency) && (
                     <span className="hp-issue-line-edited" role="img" aria-label={t('hosted.issue.quote.edited')} data-testid={`issue-line-edited-${i}`}>
                       <EditIcon />
                     </span>
@@ -1850,6 +2081,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               {t('hosted.issue.openSetup')}
             </SetupLink>
           )}
+          </fieldset>
         </form>
         </>
       )}
@@ -1918,10 +2150,10 @@ function NoteNumberMeta({ next, changeable, value, onChange, tried }: { next: nu
   );
 }
 
-function lineChanged(line: Line, from: Line | undefined): boolean {
+function lineChanged(line: Line, from: Line | undefined, currency: string): boolean {
   if (!from) return true;
   const same = (a: string, b: string) => a.trim() === b.trim();
-  return !same(line.description, from.description) || !same(line.quantity, from.quantity) || money(line.unitPrice) !== money(from.unitPrice) || (money(line.discount || '0') ?? line.discount) !== (money(from.discount || '0') ?? from.discount) || line.kind !== from.kind || (line.pricesIncludeVat ?? null) !== (from.pricesIncludeVat ?? null) || (line.vatExempt ?? false) !== (from.vatExempt ?? false) || basisPointsOf(lineRateText(line) ?? '') !== basisPointsOf(lineRateText(from) ?? '');
+  return !same(line.description, from.description) || !same(line.quantity, from.quantity) || money(line.unitPrice, currency) !== money(from.unitPrice, currency) || (money(line.discount || '0', currency) ?? line.discount) !== (money(from.discount || '0', currency) ?? from.discount) || line.kind !== from.kind || (line.pricesIncludeVat ?? null) !== (from.pricesIncludeVat ?? null) || (line.vatExempt ?? false) !== (from.vatExempt ?? false) || basisPointsOf(lineRateText(line) ?? '') !== basisPointsOf(lineRateText(from) ?? '');
 }
 
 /** The preview's one-decimal change as a signed whole percent ("−3%"), the minus a real minus sign. */
@@ -1998,24 +2230,6 @@ function AllocationSkippedLine({ reason, onAddNumber }: { reason: 'CUSTOMER_NO_N
       )}
     </p>
   );
-}
-
-function refusalMessage(error: ApiError, t: (key: string, vars?: Record<string, string>) => string, language: Parameters<typeof formatMonth>[1], currency: string): string {
-  const reason = apiErrorReason(error);
-  // MUT-647: the entry already has an invoice issued elsewhere; MTB3A issues none for it while it is attached.
-  if (reason === 'EXTERNAL_INVOICE_ATTACHED') return t('hosted.issue.refusals.EXTERNAL_INVOICE_ATTACHED', { number: String((error.details as { number?: unknown }).number ?? '') });
-  // MUT-711 (AC3): the previewed number was taken first; the allocation number must be requested again for the new one.
-  if (reason === 'ALLOCATION_NUMBER_MOVED') return t('hosted.issue.refusals.ALLOCATION_NUMBER_MOVED', { next: String((error.details as { next?: unknown }).next ?? '') });
-  // MUT-643: the credit notes on the original reached its total; `maximum` is in the document's minor units (JOD has 3 decimals).
-  if (reason === 'CREDIT_EXCEEDS_ORIGINAL') return t('hosted.issue.refusals.CREDIT_EXCEEDS_ORIGINAL', { maximum: minorDigitsToDecimal(String((error.details as { maximum?: unknown }).maximum ?? '0'), isoExponent(currency) ?? 2) });
-  // MUT-1952: a closed month and a rate limit name the month and the wait in their line.
-  if (reason === 'PERIOD_CLOSED' || error.code === 'PERIOD_CLOSED') {
-    const month = (error.details as { month?: unknown } | null)?.month;
-    return t(issueRefusalKey(error), { month: typeof month === 'string' ? formatMonth(month, language) : '' });
-  }
-  if (error.code === 'RATE_LIMITED') return t(issueRefusalKey(error), { seconds: String(error.retryAfterSeconds ?? 60) });
-  // MUT-1952: every other code answers through the map (a code with no message of its own: the general failure).
-  return t(issueRefusalKey(error));
 }
 
 /**

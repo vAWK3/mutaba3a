@@ -89,11 +89,11 @@ export async function runMalafatGrantsEnd(
   return result;
 }
 
-/** The file Malafat wrote: its day, then its firms. Null when it is anything else. */
+/** The file Malafat wrote: its day, then its firms. No firm is fine: only trials end then, and sending still needs the confirmed file. Null when it is anything else. */
 export function readEndsFile(text: string): { lastDay: string; firms: string[] } | null {
   const [first = '', ...firms] = text.split('\n').map((l) => l.trim()).filter(Boolean);
   const lastDay = /^last-day (\d{4}-\d{2}-\d{2})$/.exec(first)?.[1];
-  return lastDay && firms.length > 0 && firms.every((f) => /^[\w-]{1,128}$/.test(f)) ? { lastDay, firms } : null;
+  return lastDay && firms.every((f) => /^[\w-]{1,128}$/.test(f)) ? { lastDay, firms } : null;
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -101,7 +101,7 @@ async function main(argv: string[]): Promise<number> {
   const ends = values.file ? readEndsFile(readFileSync(values.file, 'utf8')) : null;
   const { apply, undo, confirmed } = values;
   if (!ends || (apply && !undo && (!confirmed || existsSync(confirmed)))) {
-    console.error('usage: npm run billing:malafat-grants-end -- --file <a file of Malafat\'s billing:notice, naming a firm at least> [--apply --confirmed <new file>] [--undo [--apply]]');
+    console.error('usage: npm run billing:malafat-grants-end -- --file <a file of Malafat\'s billing:notice> [--apply --confirmed <new file>] [--undo [--apply]]');
     return 2;
   }
   const url = process.env.DATABASE_URL;

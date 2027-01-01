@@ -7,6 +7,7 @@ import { isAutomaticOtherCategory } from '../vendors/keys.js';
 import type { AiProfileContext } from './ai.js';
 import { AI_LINK_MAX_DAYS } from './ai.js';
 import { CHEQUE_EARLY_DAYS, RECEIVED_CHEQUE_WINDOW_DAYS } from '../books-check/reconcile-config.js';
+import type { PersonHistory } from './person-history.js';
 import { dateRangeOf, PAYMENT_WINDOW_DAYS, paymentText, rowKeyHash, type SuggestCandidate, type SuggestContext } from './suggest.js';
 import type { StatementReading } from './types.js';
 
@@ -15,6 +16,14 @@ import type { StatementReading } from './types.js';
  * routes/bank-statements.ts (MUT-792, MUT-1358) so the read job (the AI step, ADR-536) and the route load the same
  * lists the same way. Reads only; nothing here is logged.
  */
+
+/** MUT-2768: the history's answer for a row as the rules read it. */
+function rowVendorIn(history: PersonHistory, profileId: string, live: ReadonlySet<string>) {
+  return (description: string) => {
+    const read = history.vendorOf(description);
+    return { name: read.certainName, bare: read.vendorName, categoryId: history.categoryOf(description, profileId, live) };
+  };
+}
 
 /** A row's rows of the book a suggestion can be checked against: bounded by the statement's own dates. */
 export const CANDIDATE_PAGE = 200;
@@ -67,6 +76,8 @@ export interface StatementContextOptions {
   agentSenderId?: string;
   /** MUT-2558: the caller may read this profile's payments; without it no recorded payment is loaded or offered. */
   canReadPayments?: boolean;
+  /** MUT-2768: what the person's own history says of a row's vendor in this profile. */
+  history?: PersonHistory | null;
 }
 
 export async function loadProfileContext(store: LedgerStore, profile: Organization, readId: string, reading: StatementReading, options: StatementContextOptions = {}): Promise<ProfileStatementContext> {
@@ -125,6 +136,7 @@ export async function loadProfileContext(store: LedgerStore, profile: Organizati
       customers: customers.map((x) => ({ id: x.id, name: x.name })),
       payments: payments.flatMap((p) => (p.customerId ? paymentText(p.reference, p.notes).map((text) => ({ customerId: p.customerId as string, text })) : [])),
       malafat: malafatBlocksMoney(profile),
+      ...(options.history ? { vendorOf: rowVendorIn(options.history, profile.id, liveCategories) } : {}),
       ...(ownPaid.length > 0 ? { ownPaid: ownPaid.map((w) => ({ amountMinor: w.amountMinor, currency: w.currency, occurredOn: w.occurredOn })) } : {}),
       recorded: recorded.map(({ payment, customerName, cheque }) => ({
         id: payment.id,

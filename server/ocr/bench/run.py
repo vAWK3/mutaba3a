@@ -104,7 +104,8 @@ def field_matches(name: str, got, want) -> bool:
 def score_one(suggestion: dict, truth: dict) -> dict:
     """Per field: `hit` (filled and right), `filled`, `wrong` (filled and wrong, or filled where the truth has none)."""
     out = {}
-    for name in FIELDS:
+    # MUT-2797: the document's own number is scored only where a sample states it.
+    for name in (*FIELDS, *(("documentNumber",) if "documentNumber" in truth else ())):
         want = truth.get(name)
         if name == "currency" and want not in API_CURRENCIES:
             want = None
@@ -149,7 +150,7 @@ def aggregate(rows: list[dict]) -> dict:
                 scored = [r for r in sel if r["scores"][name]["hit"] is not None]
                 k = sum(1 for r in scored if r["scores"][name]["hit"])
                 cell[name] = {"hit": k, "n": len(scored), "rate": k / len(scored) if scored else None, "ci95": wilson(k, len(scored))}
-            cell["wrongConfident"] = {name: sum(1 for r in sel if r["scores"][name]["wrong"]) for name in FIELDS}
+            cell["wrongConfident"] = {name: sum(1 for r in sel if r["scores"].get(name, {}).get("wrong")) for name in (*FIELDS, "documentNumber")}
             ms = [r["ms"] for r in sel if r.get("ms") is not None]
             cell["ms"] = {"p50": percentile(ms, 0.5), "p95": percentile(ms, 0.95), "max": max(ms) if ms else None}
             per_lang[lang] = cell

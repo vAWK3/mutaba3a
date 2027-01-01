@@ -363,6 +363,8 @@ model Organization {
   businessPaperTypes BusinessPaperType[]
   /// MUT-2398: documents its accountants' offices asked it for through Makhzan.
   documentRequests           DocumentRequest[]
+  /// MUT-2496: on = its papers are copied to Makhzan.
+  makhzanPaperSwitch         MakhzanPaperSwitch?
   /// MUT-2689: an office's saved document lists and batches, and the batches a client is in.
   documentRequestLists        DocumentRequestList[]
   documentRequestBatches      DocumentRequestBatch[]       @relation("BatchOffice")
@@ -880,6 +882,9 @@ model User {
   supportMessageFiles          SupportMessageFile[]      @relation("SupportMessageFileUploader")
   supportThreadReads           SupportThreadRead[]
 
+  /// MUT-2768 (ADR-825): their names for vendors.
+  personVendorAliases PersonVendorAlias[]
+
   /// MUT-763: the accountant's daily creation count, and the unclaimed list. The partial unclaimed-sweep index is raw SQL in the migration.
   @@index([provisionedByUserId, provisionedAt])
   /// MUT-1230: the learning job picks the stalest profiles first.
@@ -1272,6 +1277,8 @@ model Session {
   /// MUT-710 (ADR-274 D8, D10): when this session passed the second step (or turned it on). Issuing and the Tax
   /// Authority need it. A password-change rotation copies it: changing the password isn't losing a factor.
   twoFactorAt           DateTime?
+  /// MUT-2586: when this session last confirmed the person on the Barmajiyat page; 10 minutes in place of the password.
+  confirmedAt           DateTime?
   pushDevices           PushDevice[]
 
   @@index([userId])
@@ -3833,6 +3840,52 @@ model MakhzanEvent {
   @@map("makhzan_events")
 }
 
+/// MUT-2496 (ADR-822): the operator's switch `makhzan_paper_copies`: a row = the business's papers are copied to Makhzan.
+model MakhzanPaperSwitch {
+  organizationId String       @id @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  onSince        DateTime
+
+  @@map("makhzan_paper_switches")
+}
+
+/// MUT-2496: what is owed to Makhzan of one business paper, written with every change of it. Never a name, file name or
+/// kind. No foreign key: it stays, marked `erase`, after its paper is deleted.
+model MakhzanPaperCopy {
+  paperId         String    @id @db.Uuid
+  organizationId  String    @db.Uuid
+  /// Up by one with every change.
+  revision        Int
+  /// The last one Makhzan has, checked clean there.
+  arrivedRevision Int?
+  /// Of the bytes Makhzan took.
+  sha256          String?   @db.VarChar(64)
+  erase           Boolean   @default(false)
+  tries           Int       @default(0)
+  /// Null: nothing is due (arrived, or an infected file).
+  nextTryAt       DateTime?
+  errorCode       String?   @db.VarChar(40)
+
+  @@index([nextTryAt])
+  @@index([organizationId])
+  @@map("makhzan_paper_copies")
+}
+
+/// MUT-2496: what a deleted business still had at Makhzan: all of it (`id` is the business), or one request it asked
+/// (`id` is Makhzan's id of it). Stays until Makhzan confirms.
+model MakhzanErasure {
+  id               String   @id @db.Uuid
+  organizationId   String   @db.Uuid
+  makhzanRequestId String?  @db.Uuid
+  queuedAt         DateTime
+  tries            Int      @default(0)
+  nextTryAt        DateTime
+  errorCode        String?  @db.VarChar(40)
+
+  @@index([nextTryAt])
+  @@map("makhzan_erasures")
+}
+
 /// MUT-2012: a share link to one version of a paper (`/bp#token`), expiring (1, 7 or 30 days) and revocable.
 model BusinessPaperLink {
   id              String       @id @default(uuid()) @db.Uuid
@@ -5870,6 +5923,21 @@ model BankStatementChoice {
 
   @@id([readId, rowKey])
   @@map("bank_statement_choices")
+}
+
+/// MUT-2768 (ADR-825): a name one person gave the vendor behind a bank's text. Theirs alone: no organization, never a
+/// co-owner's. Removed with the account.
+model PersonVendorAlias {
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The key the bank's text reads as (vendors/bank-text.ts).
+  aliasKey   String   @db.VarChar(200)
+  vendorKey  String   @db.VarChar(200)
+  vendorName String   @db.VarChar(200)
+  updatedAt  DateTime
+
+  @@id([userId, aliasKey])
+  @@map("person_vendor_aliases")
 }
 
 /// MUT-792 (epic MUT-790; written by MUT-1135's Confirm): a row this profile already took from a statement, by the
@@ -8115,6 +8183,8 @@ model SuiteAccount {
   /// Brand, last four digits and expiry, for show. The card itself is Stripe's.
   paymentMethod    Json?
   stripeCustomerId String?  @unique @db.VarChar(64)
+  /// MUT-2827: owed from bills too small to charge, and added to the next charge.
+  carriedMinor     Int      @default(0)
   createdAt        DateTime @default(now())
   /// The order they were made in.
   seq              Int      @default(autoincrement())
@@ -8200,6 +8270,9 @@ model SuiteCharge {
   fromDay     String? @db.VarChar(10)
   toDay       String? @db.VarChar(10)
   through     String? @db.VarChar(10)
+  /// BAR-338: what the operator's discount took off: `amountMinor` is what is left. Both or neither.
+  discountPercent Int?
+  discountMinor   Int?
   /// due (no card tried yet) | open (refused, or nobody pays) | paid
   status      String  @db.VarChar(8)
   invoiceId   String? @db.VarChar(64)
@@ -8222,9 +8295,19 @@ model SuiteDocument {
   amountMinor     Int
   taxMinor        Int
   totalMinor      Int
+  /// MUT-2827: charged with it, from earlier bills too small to charge. Not in the total.
+  carriedMinor    Int          @default(0)
   /// due | open | paid | void
   status          String       @db.VarChar(8)
-  issuer          String       @db.VarChar(8)
+  issuer          String       @db.VarChar(32)
+  /// BAR-219: who it is made out to, and the jurisdiction row it was made under. Null: written by a server before port 0.15.0.
+  billTo          Json?
+  /// The organization whose details `billTo` is; null for the account's own address.
+  billToOf        String?      @db.VarChar(128)
+  provider        String?      @db.VarChar(32)
+  seller          String?      @db.VarChar(200)
+  /// provider | mtb3a
+  issuedBy        String?      @db.VarChar(16)
   lines           Json
   /// The payment trying it now.
   paymentId       String?      @db.VarChar(64)
@@ -8245,10 +8328,14 @@ model SuitePayment {
   orgIds          String[]
   documentId      String?   @db.VarChar(64)
   command         Json?
+  /// BAR-219: who the bill is made out to, until the payment is finished.
+  billTo          Json?
   currency        String    @db.VarChar(3)
   lines           Json
   taxMinor        Int
   totalMinor      Int
+  /// MUT-2827: asked with it, from earlier bills too small to charge.
+  carriedMinor    Int       @default(0)
   /// pending | paid | declined | held (needs the operator)
   status          String    @db.VarChar(8)
   stripeInvoiceId String?   @db.VarChar(64)

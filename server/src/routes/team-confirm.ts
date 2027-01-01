@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { EarlierAccessSchema } from '../schemas.js';
 import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import type { TeamConfirm } from '../identity/team-confirm.js';
@@ -24,7 +25,7 @@ const Role = z.enum(['ADMIN', 'MEMBER']);
 const ChangeSchema = z
   .discriminatedUnion('kind', [
     z.object({ kind: z.literal('add'), id: z.string().min(1).max(128), role: Role, status: z.enum(['INVITED', 'ACTIVE']).optional() }).strict(),
-    z.object({ kind: z.literal('invite'), email: z.string().min(3).max(254), role: Role }).strict(),
+    z.object({ kind: z.literal('invite'), email: z.string().min(3).max(254), role: Role, earlierAccess: EarlierAccessSchema.optional() }).strict(),
     z.object({ kind: z.literal('role'), id: z.string().min(1).max(128), role: Role }).strict(),
     z.object({ kind: z.literal('remove'), id: z.string().min(1).max(128) }).strict(),
     z.object({ kind: z.literal('approve'), requestId: z.string().min(1).max(128) }).strict(),

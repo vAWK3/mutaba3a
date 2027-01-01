@@ -1,6 +1,7 @@
 // MUT-1950: first, so the local flag layers are in process.env before anything reads it (dev and local QA only).
 import { MemoryDocumentTypeLibrary } from './business-papers/type-library.js';
 import { createMakhzanClient } from './makhzan/client.js';
+import { createPaperCopies } from './makhzan/paper-copies.js';
 import { MAKHZAN_WEBHOOK_POLICY } from './routes/makhzan-webhook.js';
 import { flagStartupLine } from './env/bootstrap.js';
 import { momentsSettingsFrom } from './moments/settings.js';
@@ -100,10 +101,11 @@ import { TeamClient } from './identity/team-client.js';
 import { createTeamAccessGate } from './identity/team-access.js';
 import { createTeamConfirm } from './identity/team-confirm.js';
 import { createTeamReconciler } from './identity/team-reconciler.js';
-import { createTeamProfilesView } from './identity/team-profiles.js';
+import { createTeamOrgsReader, createTeamProfilesView } from './identity/team-profiles.js';
 import { Redis } from '@upstash/redis';
 import { createLayeredMembershipStore, createLocalMembershipStore, createTeamMembershipChecker, createUpstashMembershipStore } from './identity/team-membership.js';
 import { prismaTeamSnapshotLoader } from './identity/team-snapshot-db.js';
+import { createAddOwnedTeamBusinesses } from './identity/team-businesses.js';
 import { createTeamRegister, TEAM_REGISTER_BUDGET_MS } from './identity/team-register.js';
 import { barmajiyatDoorOf } from './auth/barmajiyat-door.js';
 import { createTeamOwnerMove } from './identity/team-owner-move.js';
@@ -134,6 +136,9 @@ const store = PrismaLedgerStore.connect(config.DATABASE_URL, { billingDetailsDue
 // so the limits hold across Cloud Run instances; it is installed before the first limiter is built.
 /** BAR-46: this server's client of the Team service; null while no Team switch has given it an address and a key. */
 const teamClient = config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET ? new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }) : null;
+// BAR-69, BAR-131: one cached list of a person's businesses for both that read it.
+const teamVisitClient = config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET ? new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET, timeoutMs: 2_000 }) : null;
+const teamOrgsOf = teamVisitClient ? createTeamOrgsReader({ client: teamVisitClient, logger }) : null;
 /** BAR-66/BAR-69: one membership cache for the list and the access path, in Upstash when configured (shared by every instance), this process as the fallback. */
 function teamCheckerOf() {
   if (!config.TEAM_SERVICE_URL || !config.TEAM_SERVICE_SECRET) return null;
@@ -567,7 +572,7 @@ const app = createApp({
   // MUT-2012: dark unless BUSINESS_PAPERS.
   businessPapers: config.BUSINESS_PAPERS,
   // MUT-2400: the stand-in only, until MUT-2398 connects Makhzan.
-  makhzan: config.MAKHZAN_URL && config.MAKHZAN_SERVICE_KEY && config.MAKHZAN_WEBHOOK_SECRET ? { client: createMakhzanClient({ baseUrl: config.MAKHZAN_URL, serviceKey: config.MAKHZAN_SERVICE_KEY, pagesUrl: config.MAKHZAN_PAGES_URL }), webhookSecret: config.MAKHZAN_WEBHOOK_SECRET } : null,
+  makhzan: config.MAKHZAN_URL && config.MAKHZAN_SERVICE_KEY && config.MAKHZAN_WEBHOOK_SECRET ? { client: createMakhzanClient({ baseUrl: config.MAKHZAN_URL, serviceKey: config.MAKHZAN_SERVICE_KEY, pagesUrl: config.MAKHZAN_PAGES_URL }), webhookSecret: config.MAKHZAN_WEBHOOK_SECRET, papers: createPaperCopies({ baseUrl: config.MAKHZAN_URL, serviceKey: config.MAKHZAN_SERVICE_KEY }) } : null,
   makhzanWebhookIpLimiter,
   ...(config.DOCUMENT_TYPES_STAND_IN ? { documentTypes: new MemoryDocumentTypeLibrary() } : {}),
   // MUT-2010: dark unless QUOTE_ACCEPT.
@@ -625,7 +630,10 @@ const app = createApp({
   passkeyService: config.PASSKEY_SERVICE_URL && config.PASSKEY_SERVICE_SECRET ? createPasskeyServiceClient({ baseUrl: config.PASSKEY_SERVICE_URL, app: 'mtb3a', secret: config.PASSKEY_SERVICE_SECRET }) : null,
   // BAR-78: the MIRROR reconciler (every 5 minutes on the scheduler); off = the job answers 404.
   // BAR-69: /v1/me's profile list follows the Team service (off = MTB3A's own list).
-  teamProfiles: config.TEAM_PROFILE_LIST && teamClient && teamChecker ? createTeamProfilesView({ identities: store.barmajiyatIdentities, client: teamClient, checker: teamChecker, logger }) : null,
+  teamProfiles: config.TEAM_PROFILE_LIST && teamClient && teamChecker && teamOrgsOf ? createTeamProfilesView({ identities: store.barmajiyatIdentities, client: teamClient, checker: teamChecker, logger, orgsOf: teamOrgsOf }) : null,
+  // BAR-131: a business its owner started in another app gets its record when they open MTB3A.
+  addOwnedTeamBusinesses: config.TEAM_PROFILE_LIST && teamVisitClient && teamOrgsOf ? createAddOwnedTeamBusinesses({ store, client: teamVisitClient, orgsOf: teamOrgsOf, now: () => new Date(), logger }) : null,
+  teamOrganizations: config.TEAM_PROFILE_LIST ? teamClient : null,
   // MUT-1893: a person the team removed is refused on their next request (off = MTB3A's own memberships decide alone).
   teamAccess: config.TEAM_ACCESS && teamChecker ? createTeamAccessGate({ teams: store.businessTeams, identities: store.barmajiyatIdentities, checker: teamChecker }) : null,
   // BAR-85: team changes confirmed on the Barmajiyat page (off = /v1/team/* answers 404).

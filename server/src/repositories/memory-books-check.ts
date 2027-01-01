@@ -98,10 +98,11 @@ export class MemoryBooksCheck implements BooksCheckRepository {
     if (organizationIds.length === 0) return [];
     const hashes = new Set(filter.hashes);
     const amounts = new Set(filter.amounts);
+    const named = new Set(filter.expenseIds);
     const out: Awaited<ReturnType<BooksCheckRepository['siblingRows']>> = [];
     for (const organizationId of organizationIds) {
       const waiting = this.#waitingIds(organizationId);
-      const expenses = amounts.size === 0 ? [] : [...this.sources.expenses()].filter((e) => e.organizationId === organizationId && e.deletedAt === null && e.approval !== 'TO_REVIEW' && e.occurredOn >= filter.bounds.expensesFrom && amounts.has(e.amountMinor)).map((e) => ({ ...e }));
+      const expenses = amounts.size === 0 && named.size === 0 ? [] : [...this.sources.expenses()].filter((e) => e.organizationId === organizationId && e.deletedAt === null && e.approval !== 'TO_REVIEW' && e.occurredOn >= filter.bounds.expensesFrom && (amounts.has(e.amountMinor) || named.has(e.id))).map((e) => ({ ...e }));
       const inWindow = new Set([...this.sources.expenses()].filter((e) => e.organizationId === organizationId && e.deletedAt === null && e.occurredOn >= filter.bounds.expensesFrom).map((e) => e.id));
       const ids = new Set(expenses.map((e) => e.id));
       const live = [...this.sources.receipts()].filter((r) => r.organizationId === organizationId && r.deletedAt === null && r.status === 'READY' && !(r.expenseId !== null && waiting.has(r.expenseId)));

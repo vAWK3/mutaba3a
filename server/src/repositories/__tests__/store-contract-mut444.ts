@@ -71,6 +71,39 @@ export function describeLedgerStoreMut444Contract(name: string, makeStore: () =>
   }
 
   describe(`${name} LedgerStore MUT-444 contract`, () => {
+    it('MUT-2845: a charge with a document elsewhere is kept with its payment, and one that got it since the plan is stale', async () => {
+      const store = await makeStore();
+      const f = await firm(store);
+      const planned = await compose(store, f);
+      expect(await store.issuing.documentedReceivables(f.o.id, [f.signing.id])).toEqual([]);
+      const { user } = await store.users.create({ email: `rana-${unique()}@firm.ps`, displayName: 'Rana', passwordHash: 'x', locale: 'en', organizationId: f.o.id, personal: { name: 'Personal', slug: `personal-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(0) });
+      const attachmentId = crypto.randomUUID();
+      const file = { filename: 'inv.pdf', mimeType: 'application/pdf', sizeBytes: 10, storageKey: `org/${f.o.id}/${attachmentId}`, customerId: null, paymentId: null, requestId: null };
+      const attached = await store.issuing.attachExternal({ organizationId: f.o.id, entryKind: 'RECEIVED', entryId: f.P.id, attachmentId, number: 'A-1', documentDate: '2026-10-05', createdByUserId: user.id, createdAt: at(6) }, file);
+      expect(attached.kind).toBe('attached');
+      expect(await store.issuing.documentedReceivables(f.o.id, [f.signing.id])).toEqual([f.signing.id]);
+      const before = await ledger(store, f);
+      expect(await store.agreements.correct(f.o.id, f.agreement.id, planned, at(10))).toEqual({ kind: 'stale' });
+      expect(await ledger(store, f)).toEqual(before);
+
+      await expect(compose(store, f)).rejects.toMatchObject({ details: { reason: 'DOCUMENTED_INSTALLMENT_CHANGED', position: 1 } });
+      const rest: CorrectTermsBody = { ...raise, installments: [{ ...raise.installments[0]!, amount: '600.00' }, { ...raise.installments[1]!, amount: '600.00' }] };
+      const input = await compose(store, f, rest);
+      const moved = { ...input, keeps: input.keeps.map((k) => ({ ...k, expectedVersion: k.expectedVersion + 1 })) };
+      expect(await store.agreements.correct(f.o.id, f.agreement.id, moved, at(11))).toEqual({ kind: 'stale' });
+      expect(await ledger(store, f)).toEqual(before);
+      const result = await store.agreements.correct(f.o.id, f.agreement.id, input, at(12));
+      if (result.kind !== 'updated') throw new Error(result.kind);
+      expect(result.record).toMatchObject({ credits: [], receivables: [], allocations: [], payments: [], agreement: { grossMinor: 120_000n } });
+      expect(result.record.installments.map((i) => [i.position, i.grossMinor, i.voidedAt !== null, i.receivableId])).toEqual([
+        [2, 40_000n, true, null],
+        [3, 60_000n, false, f.signing.id],
+        [4, 60_000n, false, null],
+      ]);
+      expect(await store.receivables.getById(f.o.id, f.signing.id)).toMatchObject({ paidMinor: 30_000n, creditedMinor: 0n });
+      await sumsEqualRows(store, f);
+    });
+
     it('correct voids every line, credits the old charge on its own date, reposts and moves the payment, in one write', async () => {
       const store = await makeStore();
       const f = await firm(store);

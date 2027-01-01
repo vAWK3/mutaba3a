@@ -15,7 +15,7 @@ import { CHAIN_LIMIT, chainOf, chainStateOf, nextStepsOf, type ChainItem, type C
 import { preferenceOf } from './documents-due.js';
 import { dueWithInputsOf } from './issuer-pack.js';
 import { isLive } from './payment-request.js';
-import { billsRequestShare, creditableMinorOf, hasNoOwnOwed, owedOf, receiptPaymentIds } from './receipt-invoice.js';
+import { billsRequestShare, creditableMinorOf, hasNoOwnOwed, invoiceableMinor, owedOf, receiptMoneyOf, receiptPaymentIds } from './receipt-invoice.js';
 
 /** The most links a chain walks from a document to its root, and from the root down (credit note → 320 → 300 → quote is 3). */
 export const CHAIN_DEPTH = 4;
@@ -101,27 +101,27 @@ async function chainsOf(store: FlowStore, organizationId: string, start: readonl
 
 /**
  * MUT-2167 (ADR-642): of the page's receipts, those a tax invoice may still document (`receiptInvoiceRefusal`'s own
- * rules, read in a fixed number of reads): with a client, paying no invoice, every Received posted and none allocated, and
- * no live tax invoice naming it (MUT-2194). Answers each one's gross. The store asks again under the receipt's lock when the 305 is issued.
+ * rules, read in a fixed number of reads): with a client, naming no invoice, every Received posted, and no live tax
+ * invoice for the whole of it (MUT-2194). Answers each one's gross, or what is free when part is used (MUT-2835). The store asks again under the receipt's lock when the 305 is issued.
  */
 async function receiptsWithoutTaxDocument(store: FlowStore, organizationId: string, documents: readonly IssuedDocumentRecord[]): Promise<Map<string, bigint>> {
   const receipts = documents.filter((d) => d.docType === 'RECEIPT' && d.customerId && !d.originalId && receiptPaymentIds(d).length > 0);
   if (receipts.length === 0) return new Map();
   const paymentIds = [...new Set(receipts.flatMap(receiptPaymentIds))];
-  const [allocations, payments, linked] = await Promise.all([
-    store.payments.listAllocationsFor(organizationId, paymentIds),
+  const [payments, linked] = await Promise.all([
     Promise.all(paymentIds.map((id) => store.payments.getById(organizationId, id))),
     store.issuing.linkedDocuments(organizationId, { receivableIds: [], paymentIds: [], documentIds: receipts.map((d) => d.id) }),
   ]);
-  const allocated = new Set(allocations.filter((a) => !a.releasedAt).map((a) => a.paymentId));
-  const posted = new Set(payments.filter((p) => p !== null && p.status === 'POSTED').map((p) => p!.id));
-  const invoices = linked.filter((d) => d.docType === 'TAX_INVOICE' && d.originalId);
+  const posted = new Map(payments.flatMap((p) => (p?.status === 'POSTED' ? [[p.id, p] as const] : [])));
+  const invoices = linked.filter((d) => d.docType === 'TAX_INVOICE' && d.receivableId === null && d.originalId);
   const credited = await creditedOf(store, organizationId, invoices.map((d) => d.id));
   const documented = new Set(invoices.filter((d) => isLive({ grossMinor: d.grossMinor, creditedMinor: credited.get(d.id) ?? 0n })).map((d) => d.originalId!));
   const out = new Map<string, bigint>();
   for (const r of receipts) {
-    const ids = receiptPaymentIds(r);
-    if (!documented.has(r.id) && ids.every((id) => posted.has(id) && !allocated.has(id))) out.set(r.id, r.grossMinor);
+    const standing = receiptPaymentIds(r).map((id) => posted.get(id));
+    if (documented.has(r.id) || !standing.every((p) => p !== undefined)) continue;
+    const openMinor = invoiceableMinor(r, receiptMoneyOf(standing));
+    if (openMinor > 0n) out.set(r.id, openMinor);
   }
   return out;
 }

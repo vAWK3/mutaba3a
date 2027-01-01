@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.683.0-mut2813
+  version: 1.697.0-mut2586
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -204,7 +204,7 @@ info:
 
     409 CONFLICT responses carry details.reason, one of: VERSION_MISMATCH, CURRENCY_LOCKED, CUSTOMER_MISMATCH, HAS_ACTIVE_PROJECTS, PREVIEW_STALE, INTEGRATION_NOT_CONNECTED, RATE_ALREADY_SET, AGREEMENT_HAS_POSTED_RECEIVABLES, AGREEMENT_CANCELLED, PROJECT_HAS_OUTSTANDING, ALREADY_REVERSED, PROPOSAL_OPEN, PROPOSAL_NOT_OPEN, CATEGORY_NAME_TAKEN, ALREADY_SETTLED, ALREADY_ALLOCATED, REVERSED_BY_MALAFAT, ENTRY_KIND_MISMATCH, RECEIPT_ALREADY_FILED, OUTCOME_ALREADY_RECORDED, OUTCOME_NOT_RECORDED, OUTCOME_HAS_PAYMENTS, ALREADY_SUBSCRIBED, RESUME_IN_PORTAL, CONTACT_US, NOTHING_TO_COVER, COVERED_BY_MALAFAT, COVERED_BY_GRANT, BILLED_PER_BUSINESS, CONNECT_BARMAJIYAT_FIRST, BUSINESS_FIRST, NO_BILLING_ACCOUNT, BILLING_ACCOUNT_NEEDS_HELP, PASSKEY_EXISTS, INSTALLMENT_VOIDED, PAYMENT_NOT_POSTED, ALREADY_INVITED, ACCOUNTANT_LIMIT, ALREADY_HAS_ACCESS, ACCOUNT_EXISTS, HAS_DOCUMENT, NOT_A_FIRM, NOT_A_BUSINESS, BILL_HAS_PAYMENTS, POSTED_BY_BILL, RECEIPT_NOT_READY, STATEMENT_NOT_READY, ALREADY_CONFIRMED, STATEMENT_NOT_CONFIRMED, UNDO_TOO_LATE, NO_ACCOUNTANT, ACCOUNTANT_CHANGED, VERSION_OLD, VERSION_REUSED.
 
-    422 VALIDATION_FAILED responses raised by business rules carry details.reason, one of: EMPLOYEE_UNKNOWN, DAY_TOO_LONG, PASSWORD_COMMON, AMOUNT_INVALID, VAT_RATE_MISSING, INSTALLMENTS_DO_NOT_SUM, PERCENTS_DO_NOT_SUM, MIXED_INSTALLMENT_BASIS, NO_INSTALLMENTS, TOO_MANY_INSTALLMENTS, NON_POSITIVE_INSTALLMENT, CURRENCY_MISMATCH, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOT_MANUAL, NOT_FIXED, NOT_RECURRING, SUPPLEMENT_EXCEEDS_UNPOSTED, NEW_INSTALLMENT_REQUIRED, NEGATIVE_NEW_INSTALLMENT, BILLING_DAY_INVALID, START_MONTH_INVALID, END_MONTH_INVALID, END_BEFORE_START, DATE_INVALID, TRIGGER_DATE_REQUIRED, ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_EXCEEDS_OUTSTANDING, ALLOCATION_DUPLICATE, RECEIVABLE_NOT_FOUND, RECEIVABLE_NOT_OPEN, RECEIVABLE_CUSTOMER_MISMATCH, PAYMENT_NOT_POSTED, NO_UNALLOCATED_FUNDS, CREDIT_EXCEEDS_OUTSTANDING, REPLACES_NOT_REVERSED, REPLACES_CUSTOMER_MISMATCH, NO_ELIGIBLE_RECEIVABLES, CUSTOMER_NOT_FOUND, CHANGE_EFFECTIVE_INVALID, CHANGE_NOTHING_CHANGED, FINAL_MONTH_INVALID, PREVIEW_TOKEN_REQUIRED, UPLOAD_INCOMPLETE, UPLOAD_MISMATCH, ATTACHMENT_TARGET_REQUIRED, ATTACHMENT_TARGET_AMBIGUOUS, MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, ATTACHMENT_NOT_READY, PROJECT_NOT_FOUND, PROFILE_REQUIRED, PROJECT_CUSTOMER_MISMATCH, CATEGORY_NOT_FOUND, CATEGORY_ARCHIVED, TOO_MANY_RECEIPTS, CUSTOMER_REQUIRED_FOR_OWED, CUSTOMER_REQUIRED, CUSTOMER_NOT_LINKED, CUSTOMER_OR_SKIP_REQUIRED, REASON_RESERVED, EXTERNAL_REFERENCE_NOT_ALLOWED, PAYMENT_HAS_NO_CUSTOMER, COMMISSION_RATE_INVALID, NOT_CONTINGENCY, OUTCOME_DATE_INVALID, COMMISSION_LABEL_REQUIRED, SCHEDULE_REQUIRED, NAME_REQUIRED, GROUP_RANGE_TOO_LONG, GROUP_LIMIT, GROUP_ID_REQUIRED, AMOUNT_REQUIRED, SAME_CURRENCY, COUNTRY_NEEDS_BUSINESS, PASSKEY_NOT_VERIFIED, PERIOD_INVALID, RECEIPT_NUMBER_INVALID, RECEIPT_NUMBER_NOT_ALLOWED, REDUCTION_EXCEEDS_OPEN, USE_CANCEL, REASON_REQUIRED, DRAFT_CONFLICT, DRAFT_REQUIRED, AGREEMENT_TYPE_MISMATCH, PRICING_BASIS_MISMATCH, PAYMENT_NOT_CORRECTABLE, NOTHING_TO_CORRECT, POSTED_INSTALLMENT_CHANGED, SELF_INVITE, INVITE_ADDRESS_REFUSED, VENDOR_REQUIRED, DUE_BEFORE_ISSUE, ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH (schema failures carry the zod issues in details instead).
+    422 VALIDATION_FAILED responses raised by business rules carry details.reason, one of: EMPLOYEE_UNKNOWN, DAY_TOO_LONG, PASSWORD_COMMON, AMOUNT_INVALID, VAT_RATE_MISSING, INSTALLMENTS_DO_NOT_SUM, PERCENTS_DO_NOT_SUM, MIXED_INSTALLMENT_BASIS, NO_INSTALLMENTS, TOO_MANY_INSTALLMENTS, NON_POSITIVE_INSTALLMENT, CURRENCY_MISMATCH, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOT_MANUAL, NOT_FIXED, NOT_RECURRING, SUPPLEMENT_EXCEEDS_UNPOSTED, NEW_INSTALLMENT_REQUIRED, NEGATIVE_NEW_INSTALLMENT, BILLING_DAY_INVALID, START_MONTH_INVALID, END_MONTH_INVALID, END_BEFORE_START, DATE_INVALID, TRIGGER_DATE_REQUIRED, ALLOCATION_EXCEEDS_PAYMENT, ALLOCATION_EXCEEDS_OUTSTANDING, ALLOCATION_DUPLICATE, RECEIVABLE_NOT_FOUND, RECEIVABLE_NOT_OPEN, RECEIVABLE_CUSTOMER_MISMATCH, PAYMENT_NOT_POSTED, NO_UNALLOCATED_FUNDS, CREDIT_EXCEEDS_OUTSTANDING, REPLACES_NOT_REVERSED, REPLACES_CUSTOMER_MISMATCH, NO_ELIGIBLE_RECEIVABLES, CUSTOMER_NOT_FOUND, CHANGE_EFFECTIVE_INVALID, CHANGE_NOTHING_CHANGED, FINAL_MONTH_INVALID, PREVIEW_TOKEN_REQUIRED, UPLOAD_INCOMPLETE, UPLOAD_MISMATCH, ATTACHMENT_TARGET_REQUIRED, ATTACHMENT_TARGET_AMBIGUOUS, MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, ATTACHMENT_NOT_READY, PROJECT_NOT_FOUND, PROFILE_REQUIRED, PROJECT_CUSTOMER_MISMATCH, CATEGORY_NOT_FOUND, CATEGORY_ARCHIVED, TOO_MANY_RECEIPTS, CUSTOMER_REQUIRED_FOR_OWED, CUSTOMER_REQUIRED, CUSTOMER_NOT_LINKED, CUSTOMER_OR_SKIP_REQUIRED, REASON_RESERVED, EXTERNAL_REFERENCE_NOT_ALLOWED, PAYMENT_HAS_NO_CUSTOMER, COMMISSION_RATE_INVALID, NOT_CONTINGENCY, OUTCOME_DATE_INVALID, COMMISSION_LABEL_REQUIRED, SCHEDULE_REQUIRED, NAME_REQUIRED, GROUP_RANGE_TOO_LONG, GROUP_LIMIT, GROUP_ID_REQUIRED, AMOUNT_REQUIRED, SAME_CURRENCY, COUNTRY_NEEDS_BUSINESS, PASSKEY_NOT_VERIFIED, PERIOD_INVALID, RECEIPT_NUMBER_INVALID, RECEIPT_NUMBER_NOT_ALLOWED, REDUCTION_EXCEEDS_OPEN, USE_CANCEL, REASON_REQUIRED, DRAFT_CONFLICT, DRAFT_REQUIRED, AGREEMENT_TYPE_MISMATCH, PRICING_BASIS_MISMATCH, PAYMENT_NOT_CORRECTABLE, NOTHING_TO_CORRECT, POSTED_INSTALLMENT_CHANGED, DOCUMENTED_INSTALLMENT_CHANGED, SELF_INVITE, INVITE_ADDRESS_REFUSED, VENDOR_REQUIRED, DUE_BEFORE_ISSUE, ALLOCATIONS_OR_VENDOR, PAYMENT_NOT_FULLY_ALLOCATED, BILL_NOT_FOUND, BILL_NOT_OPEN, BILL_VENDOR_MISMATCH (schema failures carry the zod issues in details instead).
     A DATE_INVALID on a range check also carries details.bound: past when the date is more than ten years (3660 days) before the organization's today (the floor on every money date, MUT-227), future when it is later than allowed.
 
     Amounts are canonical decimal strings in the project currency; dates are YYYY-MM-DD in the organization timezone. VAT rates are basis points (1800 = 18 %).
@@ -2668,9 +2668,7 @@ components:
           type: string
           minLength: 1
           maxLength: 1024
-          description: The account password, typed again
-      required:
-        - password
+          description: The account password, typed again. Left out only within 10 minutes of POST /v1/sessions/current/confirm (1.697.0-mut2586)
       additionalProperties: false
     KeepAccountResponse:
       type: object
@@ -3456,6 +3454,25 @@ components:
       required:
         - idToken
       additionalProperties: false
+    BarmajiyatConfirmed:
+      type: object
+      properties:
+        confirmedUntil:
+          type: string
+          format: date-time
+      required:
+        - confirmedUntil
+    BarmajiyatConfirmRequest:
+      type: object
+      properties:
+        idToken:
+          type: string
+          minLength: 20
+          maxLength: 8192
+          description: The Barmajiyat Identity (Firebase Auth) ID token
+      required:
+        - idToken
+      additionalProperties: false
     IdentityLinkCodeSent:
       type: object
       properties:
@@ -3533,6 +3550,11 @@ components:
               type: string
               enum:
                 - cancelled
+            client:
+              type: string
+              enum:
+                - web
+                - app
           required:
             - outcome
           additionalProperties: false
@@ -3549,6 +3571,11 @@ components:
                 - network
                 - timeout
                 - other
+            client:
+              type: string
+              enum:
+                - web
+                - app
           required:
             - outcome
             - reason
@@ -3564,6 +3591,11 @@ components:
               enum:
                 - related_origins
                 - older_passkey
+            client:
+              type: string
+              enum:
+                - web
+                - app
           required:
             - outcome
             - reason
@@ -3634,8 +3666,17 @@ components:
           $ref: "#/components/schemas/UserLocale"
         canWrite:
           type: boolean
+        earlierAccess:
+          $ref: "#/components/schemas/EarlierAccessChoice"
       required:
         - email
+    EarlierAccessChoice:
+      type: string
+      enum:
+        - ASK
+        - KEEP
+        - NEW_ONLY
+      description: "MUT-2781, for someone who had access to this business before. ASK: send nothing and answer 409 CONFLICT, details.reason EARLIER_ACCESS { role, from, until }. Left out: NEW_ONLY. The earlier role never comes back."
     AccountantGrantList:
       type: object
       properties:
@@ -4079,6 +4120,8 @@ components:
             - SUBMITTER
         locale:
           $ref: "#/components/schemas/UserLocale"
+        earlierAccess:
+          $ref: "#/components/schemas/EarlierAccessChoice"
       required:
         - email
         - role
@@ -4229,6 +4272,8 @@ components:
           format: email
         locale:
           $ref: "#/components/schemas/UserLocale"
+        earlierAccess:
+          $ref: "#/components/schemas/EarlierAccessChoice"
       required:
         - email
     EndOwnerInviteResult:
@@ -10619,7 +10664,7 @@ components:
           items:
             $ref: "#/components/schemas/InstallmentSpec"
           maxItems: 60
-          description: "The full new schedule, matched to the agreement's live lines by order (k-th to k-th). A billed line keeps its place and its trigger (type, and for DATE the date): otherwise 422 POSTED_INSTALLMENT_CHANGED with details { position, change: TRIGGER | REMOVED }. Unbilled lines change freely, and lines may be added."
+          description: "The full new schedule, matched to the agreement's live lines by order (k-th to k-th). A billed line keeps its place and its trigger (type, and for DATE the date): otherwise 422 POSTED_INSTALLMENT_CHANGED with details { position, change: TRIGGER | REMOVED }. MUT-2845: a billed line with a receipt or an invoice stays as it is, with its charge, its payments and its id; sending it changed is 422 DOCUMENTED_INSTALLMENT_CHANGED with details { position }. Unbilled lines change freely, and lines may be added."
         reasonCode:
           $ref: "#/components/schemas/CreditReasonCode"
         note:
@@ -10948,7 +10993,7 @@ components:
           items:
             $ref: "#/components/schemas/InstallmentSpec"
           maxItems: 60
-          description: "The full new schedule, matched to the agreement's live lines by order (k-th to k-th). A billed line keeps its place and its trigger (type, and for DATE the date): otherwise 422 POSTED_INSTALLMENT_CHANGED with details { position, change: TRIGGER | REMOVED }. Unbilled lines change freely, and lines may be added."
+          description: "The full new schedule, matched to the agreement's live lines by order (k-th to k-th). A billed line keeps its place and its trigger (type, and for DATE the date): otherwise 422 POSTED_INSTALLMENT_CHANGED with details { position, change: TRIGGER | REMOVED }. MUT-2845: a billed line with a receipt or an invoice stays as it is, with its charge, its payments and its id; sending it changed is 422 DOCUMENTED_INSTALLMENT_CHANGED with details { position }. Unbilled lines change freely, and lines may be added."
         reasonCode:
           $ref: "#/components/schemas/CreditReasonCode"
         note:
@@ -15228,7 +15273,7 @@ components:
                 items:
                   type: string
               - nullable: true
-          description: Ids and field values the action needs.
+          description: Ids and field values the action needs. Since 1.685.0-mut2764, R2 and R6 may add `sameNumber` and `sameNumberKind` (the number the two documents carry) and `relation` `invoice_receipt` (an invoice and the receipt that pays it).
         receiptIds:
           type: array
           items:
@@ -18292,6 +18337,10 @@ components:
         customerId:
           type: string
           format: uuid
+        projectId:
+          type: string
+          format: uuid
+          description: "MAL-1935: the client's matter it is for, kept until it is applied. Left out keeps what the payment has."
       required:
         - customerId
     AllocatePaymentRequest:
@@ -18804,6 +18853,38 @@ components:
                 description: The gross those payments settled (withheld included).
               payments:
                 type: integer
+              items:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    paymentId:
+                      type: string
+                      format: uuid
+                    number:
+                      type: string
+                    receivedOn:
+                      type: string
+                      pattern: ^\d{4}-\d{2}-\d{2}$
+                      description: Calendar date in the organization timezone, YYYY-MM-DD
+                    method:
+                      $ref: "#/components/schemas/PaymentMethod"
+                    amount:
+                      type: string
+                      pattern: ^-?\d+(\.\d+)?$
+                      description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                    withheld:
+                      type: string
+                      pattern: ^-?\d+(\.\d+)?$
+                      description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+                  required:
+                    - paymentId
+                    - number
+                    - receivedOn
+                    - method
+                    - amount
+                    - withheld
+                description: "MUT-2763: the payments behind the row, newest first; `amount` is the whole payment, withheld included. Always sent since 1.690.0-mut2763."
             required:
               - customerId
               - customerName
@@ -18811,6 +18892,26 @@ components:
               - withheld
               - settled
               - payments
+        totals:
+          type: array
+          items:
+            type: object
+            properties:
+              currency:
+                $ref: "#/components/schemas/Currency"
+              withheld:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              settled:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            required:
+              - currency
+              - withheld
+              - settled
+          description: "MUT-2763: each currency's total, the sum of its rows; never added across currencies. Always sent since 1.690.0-mut2763."
       required:
         - from
         - to
@@ -20543,6 +20644,58 @@ components:
             - source
             - confidence
           description: "MUT-1799: on a credit note, the number of the invoice it corrects, as printed. Used only to suggest a match."
+        orderNumber:
+          type: object
+          properties:
+            value:
+              type: string
+              minLength: 1
+              maxLength: 40
+            source:
+              type: string
+              enum:
+                - qr
+                - pdf-text
+                - ocr
+                - vendor
+                - ai
+                - fingerprint
+                - rules
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+          required:
+            - value
+            - source
+            - confidence
+          description: "MUT-2764: the order's number as printed, apart from the document's own. Since 1.685.0-mut2764."
+        paymentNumber:
+          type: object
+          properties:
+            value:
+              type: string
+              minLength: 1
+              maxLength: 40
+            source:
+              type: string
+              enum:
+                - qr
+                - pdf-text
+                - ocr
+                - vendor
+                - ai
+                - fingerprint
+                - rules
+            confidence:
+              type: number
+              minimum: 0
+              maximum: 1
+          required:
+            - value
+            - source
+            - confidence
+          description: "MUT-2764: the payment's confirmation, reference or transaction number as printed. Since 1.685.0-mut2764."
         documentKind:
           type: object
           properties:
@@ -24742,7 +24895,7 @@ components:
         appliesToDocumentId:
           type: string
           format: uuid
-          description: "A receipt: the open tax invoice or payment request it pays. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted). A tax invoice (MUT-2167, ADR-642, while `document_flow` is on; else 422 FIELD_NOT_ALLOWED_FOR_TYPE): the receipt it documents, for the receipt's client, currency and amount; it posts nothing (no Owed, no Received: the receipt's money is the income), links to the receipt's Received, reads paid, and its VAT counts once, on its own date. Not with `fromEntry` or `dueDate`. 404 when the receipt is unknown or another client's; 409 RECEIPT_ALREADY_DOCUMENTED; 422 RECEIPT_PAYS_INVOICE (the receipt pays an invoice or an Owed), RECEIPT_REVERSED, CURRENCY_MISMATCH, AMOUNT_MISMATCH. Since 1.464.0-mut2167. MUT-2168: or the transaction invoice whose open amount it bills (its gross less what its documents cover, which must be what its Owed still owes): it posts no Owed of its own, bills the request's Owed (`shareReceivableId`) and closes the request, which then refuses a tax invoice/receipt or receipt (409 REQUEST_SETTLED; payments are receipts against the 305). 409 REQUEST_SETTLED when nothing is left; 422 AMOUNT_MISMATCH. Since 1.469.0-mut2168."
+          description: "A receipt: the open tax invoice or payment request it pays. With `fromEntry` a payment that paid nothing yet, that payment pays it when it owes that much (MUT-2828); otherwise it is only linked. An invoice-receipt (MUT-662): the payment request it settles (no Owed of its own is posted). A tax invoice (MUT-2167, ADR-642, while `document_flow` is on; else 422 FIELD_NOT_ALLOWED_FOR_TYPE): the receipt it documents, for the receipt's client, currency and amount; it posts nothing (no Owed, no Received: the receipt's money is the income), links to the receipt's Received, reads paid, and its VAT counts once, on its own date. Not with `fromEntry` or `dueDate`. 404 when the receipt is unknown or another client's; 409 RECEIPT_ALREADY_DOCUMENTED; 422 RECEIPT_PAYS_INVOICE (the receipt pays an invoice or an Owed), RECEIPT_REVERSED, CURRENCY_MISMATCH, AMOUNT_MISMATCH. Since 1.464.0-mut2167. MUT-2168: or the transaction invoice whose open amount it bills (its gross less what its documents cover, which must be what its Owed still owes): it posts no Owed of its own, bills the request's Owed (`shareReceivableId`) and closes the request, which then refuses a tax invoice/receipt or receipt (409 REQUEST_SETTLED; payments are receipts against the 305). 409 REQUEST_SETTLED when nothing is left; 422 AMOUNT_MISMATCH. Since 1.469.0-mut2168."
         payment:
           type: object
           properties:
@@ -25820,6 +25973,19 @@ components:
       required:
         - allocationNumber
       additionalProperties: false
+    IssueRequestOutcome:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - ISSUED
+            - RUNNING
+            - NONE
+        document:
+          $ref: "#/components/schemas/IssuedDocument"
+      required:
+        - status
     IssuedDocumentEvents:
       type: object
       properties:
@@ -27456,6 +27622,143 @@ components:
         - kind
         - id
         - notForInvoice
+        - version
+    RecordedMoney:
+      type: object
+      properties:
+        payments:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              version:
+                type: integer
+              number:
+                type: string
+              amount:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              unapplied:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: What of it is on no invoice yet.
+              currency:
+                $ref: "#/components/schemas/Currency"
+              receivedOn:
+                type: string
+                pattern: ^\d{4}-\d{2}-\d{2}$
+                description: Calendar date in the organization timezone, YYYY-MM-DD
+              method:
+                $ref: "#/components/schemas/PaymentMethod"
+              receipt:
+                type: object
+                nullable: true
+                properties:
+                  documentId:
+                    type: string
+                    format: uuid
+                  number:
+                    type: integer
+                required:
+                  - documentId
+                  - number
+                description: The MTB3A receipt it has.
+              samePayment:
+                type: string
+                enum:
+                  - ISSUE_FROM_PAYMENT
+                  - PUT_ON_INVOICE
+                description: 'What "Same payment" does. ISSUE_FROM_PAYMENT: issue the receipt with `fromEntry` naming it, for its own amount. PUT_ON_INVOICE (only with `documentId`): it has its receipt, so nothing is issued: POST /v1/issued-documents/{documentId}/recorded-payment.'
+            required:
+              - id
+              - version
+              - number
+              - amount
+              - unapplied
+              - currency
+              - receivedOn
+              - method
+              - receipt
+              - samePayment
+        invoices:
+          type: array
+          items:
+            type: object
+            properties:
+              documentId:
+                type: string
+                format: uuid
+              number:
+                type: integer
+              documentDate:
+                type: string
+                pattern: ^\d{4}-\d{2}-\d{2}$
+                description: Calendar date in the organization timezone, YYYY-MM-DD
+              dueDate:
+                type: string
+                pattern: ^\d{4}-\d{2}-\d{2}$
+                description: Calendar date in the organization timezone, YYYY-MM-DD
+              outstanding:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              currency:
+                $ref: "#/components/schemas/Currency"
+            required:
+              - documentId
+              - number
+              - documentDate
+              - dueDate
+              - outstanding
+              - currency
+          description: "The client's owed tax invoices the document may be for. \"This invoice\": issue a RECEIPT with `appliesToDocumentId`."
+        onInvoice:
+          type: array
+          items:
+            type: object
+            properties:
+              paymentId:
+                type: string
+                format: uuid
+              number:
+                type: string
+              amount:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              currency:
+                $ref: "#/components/schemas/Currency"
+              receivedOn:
+                type: string
+                pattern: ^\d{4}-\d{2}-\d{2}$
+                description: Calendar date in the organization timezone, YYYY-MM-DD
+            required:
+              - paymentId
+              - number
+              - amount
+              - currency
+              - receivedOn
+          description: 'With `documentId`: the payments "Same payment" put on it that can still be taken off.'
+      required:
+        - payments
+        - invoices
+        - onInvoice
+      description: "Empty lists: nothing to ask."
+    PutPaymentOnInvoice:
+      type: object
+      properties:
+        paymentId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          description: The payment's version as read.
+      required:
+        - paymentId
         - version
     RepeatSchedule:
       type: object
@@ -37240,6 +37543,8 @@ components:
           type: integer
         currency:
           type: string
+        carriedMinor:
+          type: integer
         next:
           type: object
           properties:
@@ -37263,6 +37568,17 @@ components:
           type: integer
           minimum: 1
           maximum: 100
+      additionalProperties: false
+    BusinessPackChange:
+      type: object
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 100
+        carriedMinor:
+          type: integer
+          minimum: 0
       additionalProperties: false
     PublicPlans:
       type: object
@@ -38220,11 +38536,13 @@ components:
           nullable: true
           format: uuid
           description: "MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358. On an agent’s review (MUT-1391): the profile suggested when the line was sent, whichever it is."
+        suggestedProfile:
+          $ref: "#/components/schemas/StatementSuggestedProfile"
         profileId:
           type: string
           nullable: true
           format: uuid
-          description: "MUT-1391, an agent’s review only (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Absent on an uploaded statement. Since 1.553.0-mut1391."
+          description: "MUT-1391, an agent’s review (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Since 1.553.0-mut1391. On an uploaded statement, since 1.687.0-mut2768, present only on a row with no choice that is already in another profile: Confirm links it there."
       required:
         - page
         - date
@@ -38361,6 +38679,17 @@ components:
         vendor:
           type: string
           nullable: true
+        sameNumber:
+          type: object
+          properties:
+            kind:
+              type: string
+            value:
+              type: string
+          required:
+            - kind
+            - value
+          description: "Since 1.685.0-mut2764: the number the line’s receipt and the entry both carry, with its kind (INVOICE, RECEIPT, CREDIT_NOTE, ORDER, PAYMENT, DOCUMENT)."
       required:
         - kind
         - id
@@ -38442,6 +38771,38 @@ components:
         - targetProfileId
         - updatedAt
       description: "What the person chose; it wins over the suggestion. Null: they have not."
+    StatementSuggestedProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          enum:
+            - alreadyIn
+            - sameNumber
+            - monthly
+            - card
+            - last
+          description: "alreadyIn: the purchase is already in that profile. sameNumber: the number in the bank’s text is on a document there. monthly: the same charge each month. card: this card’s charges from this vendor. last: the vendor’s last charges."
+        count:
+          type: integer
+          nullable: true
+          description: The earlier charges behind monthly, card and last.
+        number:
+          type: string
+          nullable: true
+          description: The number behind sameNumber.
+        sure:
+          type: boolean
+      required:
+        - id
+        - reason
+        - count
+        - number
+        - sure
+      description: "MUT-2768: `suggestedProfileId` with why. Since 1.687.0-mut2768."
     StatementUnreadableRow:
       type: object
       properties:
@@ -38530,11 +38891,13 @@ components:
           nullable: true
           format: uuid
           description: "MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358. On an agent’s review (MUT-1391): the profile suggested when the line was sent, whichever it is."
+        suggestedProfile:
+          $ref: "#/components/schemas/StatementSuggestedProfile"
         profileId:
           type: string
           nullable: true
           format: uuid
-          description: "MUT-1391, an agent’s review only (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Absent on an uploaded statement. Since 1.553.0-mut1391."
+          description: "MUT-1391, an agent’s review (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Since 1.553.0-mut1391. On an uploaded statement, since 1.687.0-mut2768, present only on a row with no choice that is already in another profile: Confirm links it there."
       required:
         - page
         - date
@@ -44132,6 +44495,10 @@ components:
           type: string
           minLength: 1
           default: Asia/Jerusalem
+        organizationId:
+          type: string
+          format: uuid
+          description: "BAR-131: the organization’s id in the Team service, when the business started in an app other than MTB3A. Its MTB3A record gets this id and the Team service’s name (`displayName` only when it has none). The person must be its owner. When MTB3A has the record already, it is connected to the tenant instead. Not with `profileId`. Since 1.693.0-bar131."
         businessIdentity:
           $ref: "#/components/schemas/BusinessIdentityInput"
       required:
@@ -44913,6 +45280,7 @@ components:
                       - accountant
                       - idNumber
                       - ownerId
+                      - signatureAndStamp
               required:
                 - windowSeconds
                 - methods
@@ -45219,7 +45587,7 @@ components:
               - id
               - name
               - validUntil
-          description: View only.
+          description: What is kept, in the person’s language. `…/setup/papers` has every kind, and changes them (MUT-2790).
         rights:
           type: object
           properties:
@@ -45501,7 +45869,7 @@ components:
           required:
             - sha256
             - contentType
-          description: The owners’ alone; view only.
+          description: The owners’ alone.
         stamp:
           type: object
           nullable: true
@@ -45516,7 +45884,7 @@ components:
           required:
             - sha256
             - contentType
-          description: The owners’ alone; view only.
+          description: The owners’ alone.
         accountants:
           type: array
           items:
@@ -45552,6 +45920,12 @@ components:
               type: string
               description: Opaque. It changes when the group’s values change.
             accountants:
+              type: string
+              description: Opaque. It changes when the group’s values change.
+            signature:
+              type: string
+              description: Opaque. It changes when the group’s values change.
+            stamp:
               type: string
               description: Opaque. It changes when the group’s values change.
           required:
@@ -45694,6 +46068,130 @@ components:
       required:
         - canWrite
       additionalProperties: false
+    SetupPapers:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SetupPaper"
+        edit:
+          type: boolean
+          description: Whether this person may change them through this caller.
+      required:
+        - items
+        - edit
+    SetupPaper:
+      type: object
+      properties:
+        kind:
+          type: string
+        labels:
+          type: object
+          properties:
+            he:
+              type: string
+            ar:
+              type: string
+            en:
+              type: string
+          required:
+            - he
+            - ar
+            - en
+        expires:
+          type: string
+          enum:
+            - typical
+            - never
+          description: "typical: it usually carries an expiry, so ask for the date."
+        state:
+          type: string
+          enum:
+            - ok
+            - expiring
+            - expired
+            - missing
+          description: "expiring: within 30 days of its expiry; expired: from the day after it; missing: no file."
+        paper:
+          $ref: "#/components/schemas/SetupPaperFile"
+        version:
+          type: string
+          description: Opaque. It changes when the group’s values change.
+      required:
+        - kind
+        - labels
+        - expires
+        - state
+        - paper
+        - version
+    SetupPaperFile:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: string
+          format: uuid
+        issuedOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        expiresOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        savedAt:
+          type: string
+          format: date-time
+        file:
+          type: object
+          nullable: true
+          properties:
+            name:
+              type: string
+            mimeType:
+              type: string
+            sizeBytes:
+              type: integer
+            ready:
+              type: boolean
+              description: "Scanned and clean: it can be opened."
+          required:
+            - name
+            - mimeType
+            - sizeBytes
+            - ready
+      required:
+        - id
+        - issuedOn
+        - expiresOn
+        - savedAt
+        - file
+    SetupPaperUpload:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+        issuedOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        expiresOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+      required:
+        - file
+    SetupPaperLink:
+      type: object
+      properties:
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+        - url
+        - expiresAt
     SetupEmployeeIdNumber:
       type: object
       properties:
@@ -47175,6 +47673,85 @@ components:
           type: boolean
       required:
         - enabled
+    OperatorPaperCopies:
+      type: object
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+        onSince:
+          type: string
+          nullable: true
+          format: date-time
+          description: Null = off
+      required:
+        - organizationId
+        - onSince
+    OperatorPaperCopiesRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+        - enabled
+    OperatorPaperCopiesOverview:
+      type: object
+      properties:
+        businesses:
+          type: array
+          items:
+            type: object
+            properties:
+              organizationId:
+                type: string
+                format: uuid
+              on:
+                type: boolean
+              wanted:
+                type: integer
+                description: arrived + waiting + failed
+              arrived:
+                type: integer
+              waiting:
+                type: integer
+                description: Not sent or not checked yet; goes by itself
+              failed:
+                type: integer
+                description: Infected, or refused by Makhzan
+              erasing:
+                type: integer
+                description: Deleted here, not yet confirmed there
+              codes:
+                type: object
+                additionalProperties:
+                  type: integer
+                description: How many wait or failed for each reason, by code
+            required:
+              - organizationId
+              - on
+              - wanted
+              - arrived
+              - waiting
+              - failed
+              - erasing
+              - codes
+        erasures:
+          type: object
+          properties:
+            waiting:
+              type: integer
+            codes:
+              type: object
+              additionalProperties:
+                type: integer
+              description: How many wait or failed for each reason, by code
+          required:
+            - waiting
+            - codes
+          description: Deleted businesses’ files and requests not yet confirmed erased
+      required:
+        - businesses
+        - erasures
     OperatorConnectPartnerResponse:
       type: object
       properties:
@@ -53836,6 +54413,22 @@ components:
         - files
         - retried
         - failed
+    MakhzanPapersRun:
+      type: object
+      properties:
+        arrived:
+          type: integer
+        waiting:
+          type: integer
+        failed:
+          type: integer
+        erased:
+          type: integer
+      required:
+        - arrived
+        - waiting
+        - failed
+        - erased
     SmsDlrResponse:
       type: object
       properties:
@@ -54208,6 +54801,8 @@ components:
               enum:
                 - ADMIN
                 - MEMBER
+            earlierAccess:
+              $ref: "#/components/schemas/EarlierAccessChoice"
           required:
             - kind
             - email
@@ -62727,7 +63322,7 @@ paths:
       tags:
         - Sessions
       summary: Close your account (MUT-333)
-      description: Starts 30 days of grace, then the account and every profile it created are deleted (a business profile shared with a co-owner passes to them; firms and Malafat profiles keep the records, anonymized). Paying Stripe subscriptions end at their period end; past-due ones are cancelled now. Every other session, web and phone, is signed out; this one stays, but until the account is kept it reaches only GET /v1/me, DELETE /v1/me/closure and sign-out (403 ACCOUNT_CLOSING). A wrong password counts toward the sign-in lockout.
+      description: Starts 30 days of grace, then the account and every profile it created are deleted (a business profile shared with a co-owner passes to them; firms and Malafat profiles keep the records, anonymized). Paying Stripe subscriptions end at their period end; past-due ones are cancelled now. Every other session, web and phone, is signed out; this one stays, but until the account is kept it reaches only GET /v1/me, DELETE /v1/me/closure and sign-out (403 ACCOUNT_CLOSING). A wrong password counts toward the sign-in lockout. Since 1.697.0-mut2586 `password` may be left out within 10 minutes of POST /v1/sessions/current/confirm.
       security:
         - session: []
         - deviceSession: []
@@ -62745,7 +63340,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CloseAccountResponse"
         "403":
-          description: CURRENT_PASSWORD_WRONG (wrong password, or the account is locked), ACCOUNT_CLOSING, CROSS_SITE_REQUEST or PRINCIPAL_NOT_ACCEPTED
+          description: CURRENT_PASSWORD_WRONG (wrong password, or the account is locked), RECENT_SIGN_IN_REQUIRED (no password sent and not confirmed in the last 10 minutes), ACCOUNT_CLOSING, CROSS_SITE_REQUEST or PRINCIPAL_NOT_ACCEPTED
           content:
             application/json:
               schema:
@@ -63753,6 +64348,70 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/sessions/current/confirm:
+    post:
+      tags:
+        - Sign in with Barmajiyat
+      summary: Confirm it’s you on the Barmajiyat page, in place of the MTB3A password (MUT-2586)
+      description: Takes the token the Barmajiyat page returns from `mode=confirm`. Only for the Barmajiyat account this person is connected to, signed in there at most 10 minutes ago. For 10 minutes after it, this session may close the account, add a passkey and change two-step sign-in without the current password; the password goes on working. It is never the second step, never an operator’s step-up, and a password change ends it. Additive since 1.697.0-mut2586.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BarmajiyatConfirmRequest"
+      responses:
+        "200":
+          description: Confirmed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarmajiyatConfirmed"
+        "401":
+          description: No valid session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED (also an operator), CROSS_SITE_REQUEST or ACCOUNT_CLOSING
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: Sign in with Barmajiyat is off on this server"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason NOT_LINKED (this person has no Barmajiyat account connected) or OTHER_ACCOUNT (the token is another Barmajiyat account’s)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED reason TOKEN_INVALID or TOKEN_STALE (sign in to Barmajiyat again)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "SERVICE_UNAVAILABLE: the token could not be checked; try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/auth/identity/link/code:
     post:
       tags:
@@ -63875,8 +64534,8 @@ paths:
     post:
       tags:
         - Sign in with Barmajiyat
-      summary: The portal reports a passkey sign-in that did not finish (BAR-77)
-      description: "Sends passkey_sign_in_cancelled, passkey_sign_in_unfinished or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. Same-site portal calls only. 204 always, whether or not analytics is on."
+      summary: A passkey sign-in that did not finish (BAR-77)
+      description: "Sends passkey_sign_in_cancelled, passkey_sign_in_unfinished or passkey_fallback_used to analytics with a coarse browser family and nothing else: no account, no address, no token. The portal calls it same-site; the phone sends `client: app` (BAR-55). Limited per address, apart from sign-in. 204 always, whether or not analytics is on."
       security: []
       requestBody:
         required: true
@@ -63942,7 +64601,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "CONFLICT: details.reason ALREADY_INVITED, ACCOUNTANT_LIMIT or PERSONAL_PROFILE (MUT-2449)"
+          description: "CONFLICT: details.reason EARLIER_ACCESS { role, from, until } (earlierAccess ASK), ALREADY_INVITED, ACCOUNTANT_LIMIT or PERSONAL_PROFILE (MUT-2449)"
           content:
             application/json:
               schema:
@@ -64351,7 +65010,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT"
+          description: "CONFLICT reason EARLIER_ACCESS { role, from, until } (earlierAccess ASK); PLAN_LIMIT { limit: members }; CONFLICT reason NOT_FIRM, PERSONAL_PROFILE, NOT_BUSINESS or MANAGED_IN_MALAFAT"
           content:
             application/json:
               schema:
@@ -64770,7 +65429,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "CONFLICT: details.reason OWNER_LIMIT, ALREADY_OWNER, ALREADY_INVITED, ROLE_CHANGE_NOT_SUPPORTED, USER_DISABLED, PERSONAL_PROFILE, NOT_BUSINESS or NOT_CO_OWNABLE"
+          description: "CONFLICT: details.reason EARLIER_ACCESS { role, from, until } (earlierAccess ASK), OWNER_LIMIT, ALREADY_OWNER, ALREADY_INVITED, ROLE_CHANGE_NOT_SUPPORTED, USER_DISABLED, PERSONAL_PROFILE, NOT_BUSINESS or NOT_CO_OWNABLE"
           content:
             application/json:
               schema:
@@ -70800,7 +71459,7 @@ paths:
       tags:
         - Agreements
       summary: "Preview correcting an agreement’s terms after posting: the new lines, the credits, the payments that move, the balance change"
-      description: "The only write is the lazy billing every read does. Every live line is replaced: each billed charge is credited for its remainder on its own posting date and the matching new line is billed on that same date; payments on the old charges move to the new ones oldest first, and what doesn’t fit stays unallocated. `balanceChange` is the change in the client’s balance (outstanding − unallocated). reasonCode and note are optional here and not part of the token. The token covers the resolved terms, the rate, today, the agreement’s lines and charges and the payments that move, so anything that moves in between is 409 PREVIEW_STALE at correct. Needs agreements:read and payments:read. FIXED, or CONTINGENCY before its outcome (the upfront; amount 0 with no installments is allowed). The body is the full new terms: amount and pricingBasis, vatTreatment and paymentTerms (left out keep the agreement’s), and the installments. agreementDate, description, the currency, the project and the customer can’t change here (the body is strict: 422 VALIDATION_FAILED). The rate is the one the agreement froze (if it froze 0 and a line is now STANDARD_RATED, the rate in force on agreementDate, or 422 VAT_RATE_MISSING). Lines are matched by order: a billed line keeps its place and trigger (422 POSTED_INSTALLMENT_CHANGED, details { position, change: TRIGGER | REMOVED }); unbilled lines change freely. Due lines are billed first, as on any read. Refusals: 422 NOT_FIXED (a retainer: POST /v1/retainers/{id}/change), AMOUNT_INVALID, the schedule reasons, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOTHING_TO_CORRECT; 409 AGREEMENT_CANCELLED, OUTCOME_ALREADY_RECORDED (use /outcome/correct). After a correction every installment id changes (the old lines read VOID; a manual trigger on one is 409 INSTALLMENT_VOIDED), and a moved payment’s version is bumped."
+      description: "The only write is the lazy billing every read does. Every live line but one kept for its document is replaced: each such billed charge is credited for its remainder on its own posting date and the matching new line is billed on that same date; payments on the old charges move to the new ones oldest first, and what doesn’t fit stays unallocated. `balanceChange` is the change in the client’s balance (outstanding − unallocated). reasonCode and note are optional here and not part of the token. The token covers the resolved terms, the rate, today, the agreement’s lines and charges and the payments that move, so anything that moves in between is 409 PREVIEW_STALE at correct. Needs agreements:read and payments:read. FIXED, or CONTINGENCY before its outcome (the upfront; amount 0 with no installments is allowed). The body is the full new terms: amount and pricingBasis, vatTreatment and paymentTerms (left out keep the agreement’s), and the installments. agreementDate, description, the currency, the project and the customer can’t change here (the body is strict: 422 VALIDATION_FAILED). The rate is the one the agreement froze (if it froze 0 and a line is now STANDARD_RATED, the rate in force on agreementDate, or 422 VAT_RATE_MISSING). Lines are matched by order: a billed line keeps its place and trigger (422 POSTED_INSTALLMENT_CHANGED, details { position, change: TRIGGER | REMOVED }); a billed line with a receipt or an invoice is kept as it is (422 DOCUMENTED_INSTALLMENT_CHANGED, details { position }: a credit note changes what it owes; a transaction invoice cancelled, or an attached invoice removed, frees it); unbilled lines change freely. Due lines are billed first, as on any read. Refusals: 422 NOT_FIXED (a retainer: POST /v1/retainers/{id}/change), AMOUNT_INVALID, the schedule reasons, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOTHING_TO_CORRECT; 409 AGREEMENT_CANCELLED, OUTCOME_ALREADY_RECORDED (use /outcome/correct). After a correction every installment id but a kept line’s changes (the old lines read VOID; a manual trigger on one is 409 INSTALLMENT_VOIDED), and a moved payment’s version is bumped."
       security:
         - apiKey: []
         - delegated: []
@@ -70865,7 +71524,7 @@ paths:
       tags:
         - Agreements
       summary: Correct an agreement’s terms after posting, in one atomic write
-      description: "The previewed plan, written at once or not at all: every live line voided; each billed charge credited for its remainder, dated its own posting date (reasonCode on each, source CORRECTION); the new lines added at the next positions, a billed one reposted on its original date with the next CHG number of that year; the payments’ allocations on the old charges released and placed on the new ones oldest first (the rest unallocated); the new totals; and a CORRECTION supplement row. reasonCode is required; OTHER needs a note (422 REASON_REQUIRED). Anything that moved since the preview (a payment, a credit, a billing, another change, or midnight) is 409 PREVIEW_STALE with nothing written. A replay with the same Idempotency-Key returns the stored answer. Needs agreements:write and payments:write. Audits agreement.corrected (before and after), receivable.credited per credit, installment.posted per repost (trigger CORRECTION) and receivable.settled per charge it settles. FIXED, or CONTINGENCY before its outcome (the upfront; amount 0 with no installments is allowed). The body is the full new terms: amount and pricingBasis, vatTreatment and paymentTerms (left out keep the agreement’s), and the installments. agreementDate, description, the currency, the project and the customer can’t change here (the body is strict: 422 VALIDATION_FAILED). The rate is the one the agreement froze (if it froze 0 and a line is now STANDARD_RATED, the rate in force on agreementDate, or 422 VAT_RATE_MISSING). Lines are matched by order: a billed line keeps its place and trigger (422 POSTED_INSTALLMENT_CHANGED, details { position, change: TRIGGER | REMOVED }); unbilled lines change freely. Due lines are billed first, as on any read. Refusals: 422 NOT_FIXED (a retainer: POST /v1/retainers/{id}/change), AMOUNT_INVALID, the schedule reasons, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOTHING_TO_CORRECT; 409 AGREEMENT_CANCELLED, OUTCOME_ALREADY_RECORDED (use /outcome/correct). After a correction every installment id changes (the old lines read VOID; a manual trigger on one is 409 INSTALLMENT_VOIDED), and a moved payment’s version is bumped."
+      description: "The previewed plan, written at once or not at all: every live line but one kept for its document voided; each of their billed charges credited for its remainder, dated its own posting date (reasonCode on each, source CORRECTION); the new lines added at the next positions, a billed one reposted on its original date with the next CHG number of that year; the payments’ allocations on the old charges released and placed on the new ones oldest first (the rest unallocated); the new totals; and a CORRECTION supplement row. reasonCode is required; OTHER needs a note (422 REASON_REQUIRED). Anything that moved since the preview (a payment, a credit, a billing, another change, or midnight) is 409 PREVIEW_STALE with nothing written. A replay with the same Idempotency-Key returns the stored answer. Needs agreements:write and payments:write. Audits agreement.corrected (before and after), receivable.credited per credit, installment.posted per repost (trigger CORRECTION) and receivable.settled per charge it settles. FIXED, or CONTINGENCY before its outcome (the upfront; amount 0 with no installments is allowed). The body is the full new terms: amount and pricingBasis, vatTreatment and paymentTerms (left out keep the agreement’s), and the installments. agreementDate, description, the currency, the project and the customer can’t change here (the body is strict: 422 VALIDATION_FAILED). The rate is the one the agreement froze (if it froze 0 and a line is now STANDARD_RATED, the rate in force on agreementDate, or 422 VAT_RATE_MISSING). Lines are matched by order: a billed line keeps its place and trigger (422 POSTED_INSTALLMENT_CHANGED, details { position, change: TRIGGER | REMOVED }); a billed line with a receipt or an invoice is kept as it is (422 DOCUMENTED_INSTALLMENT_CHANGED, details { position }: a credit note changes what it owes; a transaction invoice cancelled, or an attached invoice removed, frees it); unbilled lines change freely. Due lines are billed first, as on any read. Refusals: 422 NOT_FIXED (a retainer: POST /v1/retainers/{id}/change), AMOUNT_INVALID, the schedule reasons, PROJECT_ARCHIVED, CUSTOMER_ARCHIVED, NOTHING_TO_CORRECT; 409 AGREEMENT_CANCELLED, OUTCOME_ALREADY_RECORDED (use /outcome/correct). After a correction every installment id but a kept line’s changes (the old lines read VOID; a manual trigger on one is 409 INSTALLMENT_VOIDED), and a moved payment’s version is bumped."
       security:
         - apiKey: []
         - delegated: []
@@ -76031,6 +76690,14 @@ paths:
           in: query
         - schema:
             type: string
+            enum:
+              - "true"
+          required: false
+          description: "MAL-1935: only payments with no client yet."
+          name: noClient
+          in: query
+        - schema:
+            type: string
             format: uuid
           required: false
           description: Payments with an allocation on this project, or captured against it while they have no allocations at all (a captured matter is a hint until Malafat allocates).
@@ -76159,6 +76826,14 @@ paths:
             format: uuid
           required: false
           name: customerId
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+          required: false
+          description: "MAL-1935: only payments with no client, for a client MTB3A does not have yet."
+          name: noClient
           in: query
         - schema:
             type: string
@@ -76407,7 +77082,7 @@ paths:
       tags:
         - Payments
       summary: Link a payment saved with no client to a client (optimistic, If-Match)
-      description: "MUT-1956 (ADR-558): on the person's own profile, an owner or a Bookkeeper sets the client of a Received recorded with no client (the issue form's «Update the income too»; a document for the entry must name the entry's client, 409 ENTRY_MISMATCH otherwise); any client of the profile. For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. Malafat reaches it as the person with its delegated token."
+      description: "MUT-1956 (ADR-558): on the person's own profile, an owner or a Bookkeeper sets the client of a Received recorded with no client (the issue form's «Update the income too»; a document for the entry must name the entry's client, 409 ENTRY_MISMATCH otherwise); any client of the profile. For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. MAL-1935: `projectId` also sets the client's matter, in the payment's currency (422 PROJECT_CUSTOMER_MISMATCH, CURRENCY_MISMATCH); left out, the payment keeps what it has. Malafat reaches it as the person with its delegated token."
       security:
         - session: []
         - deviceSession: []
@@ -76768,7 +77443,7 @@ paths:
       tags:
         - Payments
       summary: Set, change or remove the tax withheld at source on a payment recorded in MTB3A
-      description: "For a person correcting a payment they may reverse: on a profile they own, one recorded here that pays only entries recorded here; on a firm whose money MTB3A owns, by role. In one transaction the original is REVERSED and the same payment is recorded again (replacesPaymentId, a new number) with the whole `amount` and its withheld part. It pays the same entries: more money tops them up to what they owe, less leaves the last one short. Everything else stays, its bank statement row included. 409 HAS_DOCUMENT when an issued receipt or invoice-receipt stands on it, or an invoice was issued for what it paid; 422 PAYMENT_NOT_CORRECTABLE for one by cheque, marked not for invoice, or with no client; 422 NOTHING_TO_CORRECT when nothing changes. Malafat corrects its own through POST /v1/payments/{paymentId}/correct. Since 1.669.0-mut2763."
+      description: "For a person correcting a payment they may reverse: on a profile they own, one recorded here that pays only entries recorded here; on a firm whose money MTB3A owns, by role. In one transaction the original is REVERSED and the same payment is recorded again (replacesPaymentId, a new number) with the whole `amount` and its withheld part. It pays the same entries: more money tops them up to what they owe, less leaves the last one short. Everything else stays, its bank statement row included. 409 HAS_DOCUMENT when an issued receipt or invoice-receipt stands on it, or an invoice took an entry it paid; 422 PAYMENT_NOT_CORRECTABLE for one by cheque, marked not for invoice, or with no client; 422 NOTHING_TO_CORRECT when nothing changes. Malafat corrects its own through POST /v1/payments/{paymentId}/correct. Since 1.669.0-mut2763."
       security:
         - session: []
         - deviceSession: []
@@ -76965,7 +77640,7 @@ paths:
       tags:
         - Summaries
       summary: Withholding tax (ניכוי במקור) per client over a period
-      description: "MUT-1322 (ADR-705): what each client withheld at source from its payments, per currency (never summed across currencies), with the gross those payments settled; POSTED payments dated in the range. Defaults to this calendar year. For the annual return: withheld tax is a credit against income tax."
+      description: "MUT-1322 (ADR-705): what each client withheld at source from its payments, per currency (never summed across currencies), with the gross those payments settled, the payments behind each row and a total per currency; POSTED payments dated in the range. Defaults to this calendar year. For the annual return: withheld tax is a credit against income tax. Needs `payments:read` beside `summaries:read` since it lists single payments (MUT-2763)."
       security:
         - apiKey: []
         - session: []
@@ -83710,6 +84385,61 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/requests/{idempotencyKey}:
+    get:
+      tags:
+        - Issuing
+      summary: What became of an issue whose answer was lost (MUT-2829)
+      description: "ISSUED carries the document. RUNNING: the request is still being worked on; ask again. NONE: it issued nothing. Found by the Idempotency-Key it was sent with, even when the server failed after the document was written. Since 1.692.0-mut2829."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+          required: true
+          name: idempotencyKey
+          in: path
+      responses:
+        "200":
+          description: What became of it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueRequestOutcome"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/issued-documents/{documentId}:
     get:
       tags:
@@ -86106,6 +86836,227 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/NotForInvoiceEntry"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing/recorded-money:
+    get:
+      tags:
+        - Issuing
+      summary: What to ask before a receipt or a tax invoice receipt is issued (MUT-2829)
+      description: "The client's recorded payments the document may be for, and the owed tax invoices it may pay: same client and currency, at most five of each, equal amounts first. A question for the person, never a refusal: issuing without asking works as before. Since 1.692.0-mut2829."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: The tax invoice the receipt is for. Its client and currency are used; `invoices` is empty.
+          required: false
+          description: The tax invoice the receipt is for. Its client and currency are used; `invoices` is empty.
+          name: documentId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: "Without `documentId`: the client the document is for."
+          required: false
+          description: "Without `documentId`: the client the document is for."
+          name: customerId
+          in: query
+        - schema:
+            allOf:
+              - $ref: "#/components/schemas/Currency"
+              - description: "Without `documentId`: the document's currency."
+          required: false
+          description: "Without `documentId`: the document's currency."
+          name: currency
+          in: query
+        - schema:
+            type: string
+            pattern: ^-?\d+(\.\d+)?$
+            description: The document's total. Equal amounts come first, and an invoice that owes less is left out.
+          required: false
+          description: The document's total. Equal amounts come first, and an invoice that owes less is left out.
+          name: amount
+          in: query
+      responses:
+        "200":
+          description: What to ask
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordedMoney"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/recorded-payment:
+    post:
+      tags:
+        - Issuing
+      summary: Put a payment that has its receipt on the tax invoice it was for (MUT-2829)
+      description: "\"Same payment\", when GET /v1/issuing/recorded-money says PUT_ON_INVOICE: the payment's free money pays the invoice, up to what it owes. Nothing is issued or recorded. 409 VERSION_MISMATCH when the payment changed since it was read; 422 PAYMENT_NOT_USABLE (it has no receipt yet, or a tax document stands on it) and INVOICE_NOT_OWED; 409 PERIOD_CLOSED when its receipt is dated in a month before the invoice's, so the VAT would move between their months, and one of those is closed. Owner or bookkeeper. Since 1.692.0-mut2829."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutPaymentOnInvoice"
+      responses:
+        "200":
+          description: The invoice as it reads now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedDocument"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/recorded-payment/{paymentId}:
+    delete:
+      tags:
+        - Issuing
+      summary: Take a payment "Same payment" put on a tax invoice off it again (MUT-2829)
+      description: "Undo: the invoice owes that money again and the payment is free, with its receipt. Only what POST .../recorded-payment put there and nothing changed since (`onInvoice`); anything else is 404. Sent again it answers the same. 409 PERIOD_CLOSED as above. Owner or bookkeeper. Since 1.692.0-mut2829."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: paymentId
+          in: path
+      responses:
+        "200":
+          description: The invoice as it reads now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedDocument"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:
@@ -98280,7 +99231,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES)"
+          description: "CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES), or PRICE_CHANGED: preview again"
           content:
             application/json:
               schema:
@@ -98320,7 +99271,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/BusinessPackRequest"
+              $ref: "#/components/schemas/BusinessPackChange"
       responses:
         "200":
           description: The business
@@ -98341,7 +99292,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES)"
+          description: "CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES), or PRICE_CHANGED: preview again"
           content:
             application/json:
               schema:
@@ -98395,7 +99346,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES)"
+          description: "CONFLICT, details.reason: the billing engine’s code (NO_PAYER, NO_PAYMENT_METHOD, PAYMENT_FAILED, PAUSED, LINE_REQUIRES), or PRICE_CHANGED: preview again"
           content:
             application/json:
               schema:
@@ -105599,7 +106550,7 @@ paths:
       tags:
         - Partner apps
       summary: Find or create the business profile for a partner app’s tenant, with its owner (MUT-1881, MUT-2554)
-      description: "Idempotent by (provider, externalTenantId): a tenant that already has a profile gets its stored state (200, `created: false`); a new one gets a new Business profile, its connection and its owner, together or not at all (201). Audited. MUT-2554 (ADR-799, since 1.638.0-mut2554): send the person’s Barmajiyat ID token as `Authorization: Bearer`, beside the service token. They own the new business; no field names an owner. A person with no MTB3A account gets one on the free plan, connected to their Barmajiyat account. A new business without a person is refused (422 OWNER_REQUIRED). With `profileId` the person’s own business is connected instead. Every refusal makes nothing, so the same call can be sent again. MUT-1970 (ADR-557, with `one_business_identity`): `businessIdentity` gives the new profile its Business details and address, checked by Business details’ rules before anything is made (422, nothing created); a tenant that already has a profile, or a picked business, keeps its details (`businessIdentityApplied: false`)."
+      description: "Idempotent by (provider, externalTenantId): a tenant that already has a profile gets its stored state (200, `created: false`); a new one gets a new Business profile, its connection and its owner, together or not at all (201). Audited. MUT-2554 (ADR-799, since 1.638.0-mut2554): send the person’s Barmajiyat ID token as `Authorization: Bearer`, beside the service token. They own the new business; no field names an owner. A person with no MTB3A account gets one on the free plan, connected to their Barmajiyat account. A new business without a person is refused (422 OWNER_REQUIRED). With `profileId` the person’s own business is connected instead. BAR-131 (ADR-832, since 1.693.0-bar131): `organizationId` names a business that started in another app: its owner, by the Team service and a fresh token, gets its record here under that same id and name, or the record it has is connected. Every refusal makes nothing, so the same call can be sent again. MUT-1970 (ADR-557, with `one_business_identity`): `businessIdentity` gives the new profile its Business details and address, checked by Business details’ rules before anything is made (422, nothing created); a tenant that already has a profile, or a picked business, keeps its details (`businessIdentityApplied: false`)."
       security:
         - serviceToken: []
         - serviceToken: []
@@ -105637,7 +106588,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "401":
-          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED about the person’s token, details.reason TOKEN_INVALID, TOKEN_STALE (signed in to Barmajiyat over 10 minutes ago) or EMAIL_NOT_VERIFIED (someone new whose address Barmajiyat has not verified)
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED about the person’s token, details.reason TOKEN_INVALID, TOKEN_STALE (signed in to Barmajiyat over 10 minutes ago) or EMAIL_NOT_VERIFIED (someone new whose address Barmajiyat has not verified); with `organizationId` also STRONG_FACTOR_REQUIRED
           content:
             application/json:
               schema:
@@ -105649,7 +106600,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: "ORGANIZATION_MISMATCH: details.reason DISCONNECTED (the operator reconnects it), TENANT_CONNECTED or PROFILE_CONNECTED (a pick that is connected elsewhere). CONFLICT: details.reason ACCOUNT_EXISTS (their address has an MTB3A account that is not connected yet), ACCOUNT_UNAVAILABLE (disabled or closing), OPERATOR_ONLY (this app’s picks are the operator’s)"
+          description: "ORGANIZATION_MISMATCH: details.reason DISCONNECTED (the operator reconnects it), TENANT_CONNECTED or PROFILE_CONNECTED (a pick that is connected elsewhere), RETRY (the organization’s record was just made) or ORGANIZATION_UNAVAILABLE (MTB3A can’t make it: it was erased here, or an erased one left documents or files under its id). CONFLICT: details.reason ACCOUNT_EXISTS (their address has an MTB3A account that is not connected yet), ACCOUNT_UNAVAILABLE (disabled or closing), OPERATOR_ONLY (this app’s picks are the operator’s), TEAM_REFUSED (the Team service did not connect MTB3A to the organization)"
           content:
             application/json:
               schema:
@@ -107462,7 +108413,7 @@ paths:
         - serviceToken: []
           identityToken: []
       summary: The logo, signature or stamp (MUT-2506)
-      description: "Signature and stamp: owners only. 404 when the slot is empty. Only the logo can be changed (PUT `…/images/logo`). 404 while BUSINESS_SETUP is off."
+      description: "Signature and stamp: owners only. 404 when the slot is empty. 404 while BUSINESS_SETUP is off."
       parameters:
         - schema:
             $ref: "#/components/schemas/SetupProvider"
@@ -107519,6 +108470,231 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: "CONFLICT, details.reason ACCOUNT_NOT_CONNECTED (their MTB3A account has this address but is not connected to Barmajiyat: they sign in to MTB3A with Barmajiyat first) or ACCOUNT_UNAVAILABLE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Set the signature or the stamp (MUT-2790)
+      description: "The raw PNG or JPEG file, at most 256 KB (413 beyond): the cap, checks and storage of PUT /v1/issuer/signature and /v1/issuer/stamp. Owners and co-owners, confirmed with a passkey or an emailed code. If-Match: `versions.signature` or `versions.stamp` of the money read. Documents already issued keep the one they were issued with. Since 1.690.0-mut2790. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - signature
+              - stamp
+          required: true
+          name: slot
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          required: true
+          description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupChanged"
+        "401":
+          description: "SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID; or UNAUTHENTICATED, details { reason: CONFIRM_REQUIRED, windowSeconds, methods }: confirm with a passkey or an emailed code and send again with the same Idempotency-Key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; BRAND_IMPORT_PENDING; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: "PAYLOAD_TOO_LARGE: over 256 KB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED, details { fields, reasons }, or { field: body, reason: NOT_AN_IMAGE } for a file that is not a PNG or a JPEG; IDEMPOTENCY_KEY_REUSED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Remove the signature or the stamp (MUT-2790)
+      description: "New documents print without it. Owners and co-owners, confirmed with a passkey or an emailed code. If-Match: `versions.signature` or `versions.stamp` of the money read. Documents already issued keep the one they were issued with. Since 1.690.0-mut2790. 404 while BUSINESS_SETUP is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - signature
+              - stamp
+          required: true
+          name: slot
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          required: true
+          description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          name: if-match
+          in: header
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupChanged"
+        "401":
+          description: "SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID; or UNAUTHENTICATED, details { reason: CONFIRM_REQUIRED, windowSeconds, methods }: confirm with a passkey or an emailed code and send again with the same Idempotency-Key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; BRAND_IMPORT_PENDING; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details { fields, reasons }; IDEMPOTENCY_KEY_REUSED
           content:
             application/json:
               schema:
@@ -108740,6 +109916,366 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/papers:
+    get:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: The business’s papers, one row per kind (MUT-2790)
+      description: "Every kind of the business’s country in its order, then the custom ones it uses, each with its file or none. Owners and co-owners: the papers include the owner’s ID. Since 1.690.0-mut2790. 404 while BUSINESS_SETUP or BUSINESS_PAPERS is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The papers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupPapers"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT, details.reason ACCOUNT_NOT_CONNECTED (their MTB3A account has this address but is not connected to Barmajiyat: they sign in to MTB3A with Barmajiyat first) or ACCOUNT_UNAVAILABLE"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/papers/{kind}:
+    put:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Add or replace a paper (MUT-2790)
+      description: "The file with its dates, in one call: a PDF, JPEG, PNG or HEIC of at most 15 MB (413 beyond), checked and scanned as MTB3A’s own. It opens once the scan is clean (`ready`). The one before is kept 30 days. Owners and co-owners. If-Match: the kind’s `version`, also while it has no file. Since 1.690.0-mut2790. 404 while BUSINESS_SETUP or BUSINESS_PAPERS is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            description: A `kind` of the papers read.
+          required: true
+          description: A `kind` of the papers read.
+          name: kind
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          required: true
+          description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/SetupPaperUpload"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupChanged"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: "PAYLOAD_TOO_LARGE: over 15 MB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details { fields, reasons }, or details.reason FILE_REQUIRED, MIME_TYPE_UNSUPPORTED, FILE_TOO_LARGE, FILENAME_INVALID, UPLOAD_MISMATCH (the file is not what it says) or EXPIRES_BEFORE_ISSUED; IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED; PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Remove a paper (MUT-2790)
+      description: "Kept 30 days in MTB3A for the undo. 404 when the kind has no paper. Owners and co-owners. If-Match: the kind’s `version`. Since 1.690.0-mut2790. 404 while BUSINESS_SETUP or BUSINESS_PAPERS is off."
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            description: A `kind` of the papers read.
+          required: true
+          description: A `kind` of the papers read.
+          name: kind
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          required: true
+          description: One per press. The same key with the same request answers as the first time; a 401 or a 409 does not hold the key.
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          required: true
+          description: The `version` of this group as you read it. A stale one is 409 with the values as they are now.
+          name: if-match
+          in: header
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupChanged"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED TOKEN_INVALID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "402":
+          description: "SUBSCRIPTION_LAPSED or ACCOUNTANT_PLAN_REQUIRED: the plan does not allow the change"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; OPERATION_IN_PROGRESS for a key still running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details { fields, reasons }; IDEMPOTENCY_KEY_REUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE: the token or the team could not be checked, try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/setup/papers/{kind}/file:
+    get:
+      tags:
+        - Business setup
+      security:
+        - serviceToken: []
+          identityToken: []
+      summary: Open a paper (MUT-2790)
+      description: A signed link to the file, working 120 seconds. 409 CONFLICT reason FILE_NOT_READY before its scan is clean. Owners and co-owners. Since 1.690.0-mut2790. 404 while BUSINESS_SETUP or BUSINESS_PAPERS is off.
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/SetupProvider"
+          required: true
+          description: "Who is asking on a setup route: `SETUP` (the business setup page on brmajiyat.com, which reaches nothing else) or a connected app."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          required: true
+          description: The MTB3A business. It is the Team service’s `orgId` for the same business.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            description: A `kind` of the papers read.
+          required: true
+          description: A `kind` of the papers read.
+          name: kind
+          in: path
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupPaperLink"
+        "401":
+          description: SERVICE_UNAUTHORIZED; or UNAUTHENTICATED, details.reason TOKEN_INVALID (none sent, or not verifiable). A read takes any current token, however old the sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "ROLE_NOT_PERMITTED, details { section, need }: this person may not; INSUFFICIENT_SCOPE: this app may not"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: NOT_FOUND, details.reason NO_RECORD (no such business) or NOT_A_MEMBER (this person has no part in it); plain for a feature that is off, or an app not connected to the business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason FILE_NOT_READY, ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: ATTACHMENTS_NOT_CONFIGURED; PARTNER_SERVICE_NOT_CONFIGURED; SERVICE_UNAVAILABLE
           content:
             application/json:
               schema:
@@ -110449,6 +111985,85 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: "CONFLICT with details.reason NOT_MALAFAT_FED: no CONNECTED Malafat integration on this profile"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/organizations/{organizationId}/paper-copies:
+    post:
+      tags:
+        - Operator
+      summary: Copy a business’s papers to Makhzan, or stop (MUT-2496, ADR-822)
+      description: The switch `makhzan_paper_copies`, off for every business. On, each paper changed from now on is copied; what is there already is not queued. Off, nothing more is sent and nothing here changes; what is deleted here is still erased there. Audited. Additive since 1.684.0-mut2496.
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: organizationId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorPaperCopiesRequest"
+      responses:
+        "200":
+          description: The switch as it now stands
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorPaperCopies"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator (or, on a decision, no review for this user)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/paper-copies:
+    get:
+      tags:
+        - Operator
+      summary: How many copies of business papers are behind in Makhzan (MUT-2496, ADR-822)
+      description: "Ids, counts and error codes only: never a paper’s kind, name or content. Every business that is on or has a copy. Additive since 1.684.0-mut2496."
+      security:
+        - session: []
+      responses:
+        "200":
+          description: By business, and what deleted businesses still have there
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorPaperCopiesOverview"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: 'CROSS_SITE_REQUEST; or, on a write, RECENT_SIGN_IN_REQUIRED `{ method: "passkey", windowMinutes }`: step up with the passkey first'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator (or, on a decision, no review for this user)
           content:
             application/json:
               schema:
@@ -114231,7 +115846,7 @@ paths:
       tags:
         - Receipts
       summary: "Receipts by email: the address, your addresses and this month’s count (MUT-1072)"
-      description: "Your account email is listed as soon as it is verified (made on this read, pointing to `profileId` if you can write there, else your personal profile). Losing write access to a profile pauses the addresses pointing there (`paused`), and getting it back resumes them, on this read. Without `profileId`: your addresses, plus the ones your accountant added for your profiles (`mine: false`). With a client’s `profileId` (an active accountant grant): only your addresses for it, and its payer’s month. `month` and `available` are the shown profile’s payer’s. `gmailConfirmations` (since 1.265.0-mut1088): Gmail asking to confirm forwarding from one of your verified addresses shown here. 404 where receipts by email is off for you. Additive since 1.260.0-mut1072."
+      description: "Your account email is listed as soon as it is verified (made on this read, pointing to `profileId` if you can write there, else your personal profile). Losing write access to a profile pauses the addresses pointing there (`paused`), and getting it back after read-only resumes them, on this read; someone given access again after losing it chooses the profile again (PATCH, or add the address again). Without `profileId`: your addresses, plus the ones your accountant added for your profiles (`mine: false`). With a client’s `profileId` (an active accountant grant): only your addresses for it, and its payer’s month. `month` and `available` are the shown profile’s payer’s. `gmailConfirmations` (since 1.265.0-mut1088): Gmail asking to confirm forwarding from one of your verified addresses shown here. 404 where receipts by email is off for you. Additive since 1.260.0-mut1072."
       security:
         - session: []
         - deviceSession: []
@@ -114408,7 +116023,7 @@ paths:
               $ref: "#/components/schemas/AddReceiptEmailSenderRequest"
       responses:
         "200":
-          description: Already yours, as it is
+          description: Already yours, as it is; one that was paused now files into `profileId` (since 1.696.0-mut2781)
           content:
             application/json:
               schema:
@@ -116581,6 +118196,33 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: Makhzan is not configured on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/makhzan/papers:
+    post:
+      tags:
+        - Business papers
+      summary: Copy changed business papers to Makhzan, and erase there what was deleted here (Cloud Scheduler, every 5 minutes)
+      description: MUT-2496 (ADR-822). Only papers that passed the malware scan, of businesses the operator switched on; erasing goes on whatever the switch says. What fails is tried again with longer gaps and never given up. Counts only. Additive since 1.684.0-mut2496.
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: What the run did
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MakhzanPapersRun"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Makhzan or the file storage is not configured on this server
           content:
             application/json:
               schema:

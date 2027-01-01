@@ -12,7 +12,7 @@ import type { z as zod } from '@hono/zod-openapi';
 import { CHEQUE_ACTIONS, isEditable, nextState, type ChequeAction } from '../cheques/states.js';
 import { isIsoDate, type IsoDate } from '../dates.js';
 import { ApiError } from '../errors.js';
-import { idempotent, paymentRequestKey } from '../idempotency.js';
+import { assertSameRequest, idempotent, paymentRequestKey } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import { isWorkableCharge, pastMoneyDate, type FirmMoney } from '../income/compose.js';
 import type { Currency } from '../money.js';
@@ -427,8 +427,10 @@ export function chequeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const today = todayFor(organization, now);
       const currency = body.currency as Currency;
       // MUT-709's rule: the first cheque's payment carries the request key, so a retry after a 5xx finds the bundle.
-      const clientRequestKey = paymentRequestKey(c);
-      const earlier = clientRequestKey ? await store.payments.findByClientRequestKey(organization.id, clientRequestKey) : null;
+      const request = paymentRequestKey(c);
+      const clientRequestKey = request?.value ?? null;
+      const earlier = request ? await store.payments.findByClientRequestKey(organization.id, { prefix: request.prefix }) : null;
+      assertSameRequest(request, earlier?.clientRequestKey);
       if (earlier) return c.json({ ...(await bundleView(organization.id, earlier)), next: await nextStepFor(store, c, { paymentId: earlier.id, customerId: body.customerId, attempt: { status: 'none' } }) }, 201);
 
       const customer = await store.customers.getById(organization.id, body.customerId);

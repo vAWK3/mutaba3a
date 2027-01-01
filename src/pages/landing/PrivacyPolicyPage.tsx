@@ -13,7 +13,7 @@ import { LegalPage } from './LegalPage';
 /** Each section in order, with the keys of its list. */
 const SECTIONS: readonly { key: string; body: boolean; items: readonly string[] }[] = [
   { key: 'responsible', body: true, items: ['business', 'us'] },
-  { key: 'data', body: true, items: ['account', 'business', 'records', 'payroll', 'device', 'technical', 'contact', 'links'] },
+  { key: 'data', body: true, items: ['account', 'business', 'records', 'payroll', 'device', 'technical', 'errors', 'contact', 'links'] },
   { key: 'purposes', body: true, items: ['service', 'legal', 'interest', 'consent'] },
   { key: 'recipients', body: true, items: ['people', 'authorities', 'anthropic', 'providers', 'group', 'apps', 'staff'] },
   { key: 'location', body: true, items: [] },

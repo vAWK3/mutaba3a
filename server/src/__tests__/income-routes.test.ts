@@ -307,7 +307,7 @@ async function receivableOn(h: Harness, organizationId: string, customerId: stri
   );
   return (await h.store.agreements.postInstallment(organizationId, installments[0]!.id, { postingDate: '2026-10-01', dueDate: '2026-10-31', at: h.clock.now }))!.receivable;
 }
-const writesOf = (h: Harness) => h.calls.filter((c) => c.repo === 'payments' || (c.repo === 'receivables' && c.method === 'createAdjustment')).filter((c) => !['getById', 'list', 'listAllocations', 'findReplacedBy'].includes(c.method));
+const writesOf = (h: Harness) => h.calls.filter((c) => c.repo === 'payments' || (c.repo === 'receivables' && c.method === 'createAdjustment')).filter((c) => !['getById', 'list', 'listAllocations', 'findReplacedBy', 'findStandingReplacement'].includes(c.method));
 
 describe('POST /v1/income on a Malafat-fed profile (M) — MUT-61', () => {
   it('Received for a Malafat-linked client → 201; an unallocated payment, origin CAPTURE, its source and its person (AC 1)', async () => {
@@ -1248,6 +1248,28 @@ describe('MUT-712: an unsorted payment is linked to a client later', () => {
     const again = await link(h, u.as(m.id), saved.id, linked.id, saved.version + 1);
     expect(again.status).toBe(409);
     expect((await read(again)).error.details).toMatchObject({ reason: 'ALREADY_LINKED' });
+  });
+
+  it("MAL-1935: with the client's matter it takes it; another client's matter, or one in another currency, is refused and links nothing", async () => {
+    const { h, m, mAuth, u, create } = await setup();
+    await reroleMember(h.store, u.userId, m.id, 'BOOKKEEPER');
+    const linked = await malafatClient(h, mAuth);
+    const other = await malafatClient(h, mAuth, { name: 'Other' });
+    const matter = await malafatMatter(h, mAuth, linked.id);
+    const foreign = await malafatMatter(h, mAuth, other.id);
+    const saved = await read(await create(BASE_RECEIVED, m.id));
+    const withMatter = (id: string, version: number, projectId: string) =>
+      h.app.request(`/v1/payments/${id}/client`, json({ customerId: linked.id, projectId }, { ...u.as(m.id), 'if-match': String(version) }, 'PUT'));
+
+    expect((await withMatter(saved.id, saved.version, foreign.id)).status).toBe(422);
+    const dollars = await read(await create({ ...BASE_RECEIVED, currency: 'USD' }, m.id));
+    const mismatch = await withMatter(dollars.id, dollars.version, matter.id);
+    expect(mismatch.status).toBe(422);
+    expect((await read(mismatch)).error.details).toMatchObject({ reason: 'CURRENCY_MISMATCH' });
+
+    const ok = await withMatter(saved.id, saved.version, matter.id);
+    expect(ok.status).toBe(200);
+    expect(await read(ok)).toMatchObject({ customerId: linked.id, projectId: matter.id, allocationState: 'unallocated' });
   });
 
   it('a Submitter cannot', async () => {

@@ -124,15 +124,19 @@ features:
   - id: email-first-password
     title: In the email-first card Password opens its field with Forgot your password? and Another way; a wrong password gets the generic message (MUT-2319)
     tier: core
-    tickets: [MUT-2319]
+    tickets: [MUT-2319, MUT-2765]
     paths:
       - src/hosted/pages/auth/EmailFirstSignIn.tsx
+      - src/hosted/pages/auth/RecoverPage.tsx
+      - src/hosted/session/useTypedEmail.ts
     steps:
       - Type a valid email and press Password
+      - Press Forgot your password?, change the email there, go Back to sign in and press Password again
       - Type a wrong password and press Sign in
       - Type the right password and press Sign in
     expect:
       - The field opens in the same card with Forgot your password? and Another way
+      - The typed email is filled in and editable on Forgot your password?, is still there on sign-in, and is never in the address
       - The refusal reads "That email and password don't match." like every sign-in refusal
       - The right password lands on Home
   - id: sign-out

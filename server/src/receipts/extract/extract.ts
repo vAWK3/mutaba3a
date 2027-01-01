@@ -5,9 +5,9 @@ import { exponentOf, inferFromDecimals, readCurrency, readUnsupportedCurrency } 
 import { dateWindow, readDate } from './dates.js';
 import { classifyDocumentKind } from './document-kind.js';
 import { readReferencedNumber } from './referenced-number.js';
-import { readDocumentNumber } from './docno.js';
+import { readDocumentNumber, readOrderNumber, readPaymentNumber } from './docno.js';
 import { readPayment } from './payment.js';
-import { readAllocationNumber, readEmail, readPhone, readRegistration, readVendor } from './fields.js';
+import { readAllocationNumber, readEmail, readIssuer, readPhone, readRegistration, readVendor } from './fields.js';
 import { MONEY_GROUP } from './merge.js';
 import { readQrFields, type QrParser } from './qr.js';
 import { orderedRows, pdfRows } from './rows.js';
@@ -74,14 +74,18 @@ export function readReceipt(input: ExtractInput, options: ExtractOptions): Recei
   const money = readMoney(rows, exponentOf(currency), knownVatRates(currency?.code ?? null), moneyOptions);
   const date = readDate(rows, dateWindow(options.receivedOn));
   const buyer = buyerOf(rows, options.buyerIds);
-  const vendor = readVendor(rows, buyer);
-  const registration = readRegistration(rows, buyer);
+  // MUT-591: a vendor's software prints its legal name; a photographed shop receipt is headed by its sign.
+  const vendor = fromPdf ? readIssuer(rows, buyer, options.ownNames ?? []) : readVendor(rows, buyer);
+  const registration = readRegistration(rows, buyer, vendor?.value ?? null);
   const phone = readPhone(rows, buyer);
   const email = readEmail(rows, buyer);
   const allocationNumber = readAllocationNumber(rows);
   // MUT-1059: the time only beside a date that was read (a receipt printing only a date stays date-only), and the document's own number.
   const time = date ? readTime(rows, date.iso) : null;
   const documentNumber = readDocumentNumber(rows);
+  // MUT-2764: the order's and the payment's numbers, never the document's own.
+  const orderNumber = readOrderNumber(rows);
+  const paymentNumber = readPaymentNumber(rows);
   // MUT-1421: what kind of document it is, from its title.
   const documentKind = classifyDocumentKind(rows);
   // MUT-1799: a credit note also says which invoice it corrects (a match aid only).
@@ -106,6 +110,8 @@ export function readReceipt(input: ExtractInput, options: ExtractOptions): Recei
     time: time ? field(time.value, time.rule, time.conf) : undefined,
     documentNumber: documentNumber ? field(documentNumber.value, documentNumber.rule, documentNumber.conf) : undefined,
     referencedNumber: referenced ? field(referenced.value, referenced.rule, referenced.conf) : undefined,
+    orderNumber: orderNumber ? field(orderNumber.value, orderNumber.rule, orderNumber.conf) : undefined,
+    paymentNumber: paymentNumber ? field(paymentNumber.value, paymentNumber.rule, paymentNumber.conf) : undefined,
     paidWith: payment.method ? field(payment.method.value, payment.method.rule, payment.method.conf) : undefined,
     cardTail: payment.cardTail ? field(payment.cardTail.value, payment.cardTail.rule, payment.cardTail.conf) : undefined,
     paymentDate: payment.date ? field(payment.date.value, payment.date.rule, payment.date.conf) : undefined,
@@ -137,7 +143,7 @@ export function readReceipt(input: ExtractInput, options: ExtractOptions): Recei
   const filled = { ...printed, ...qr } as unknown as ReceiptSuggestion;
   // MUT-633: a QR that names the currency settles it; the printed text's "unsupported" note no longer applies.
   if (filled.currency) delete filled.unsupportedCurrency;
-  return { suggestion: filled, buyerIdentifiers: buyer.ownIdentifiers, vendorIdentifiers: vendorIdentifiersOf(rows) };
+  return { suggestion: filled, buyerIdentifiers: buyer.ownIdentifiers, vendorIdentifiers: vendorIdentifiersOf(rows, vendor?.value ?? null) };
 }
 
 function withoutMoneyGroup(read: Partial<ReceiptSuggestion>): Partial<ReceiptSuggestion> {
@@ -150,7 +156,7 @@ function withoutMoneyGroup(read: Partial<ReceiptSuggestion>): Partial<ReceiptSug
  * never an email: an e-receipt printing the buyer's email unlabelled would unlearn it (a vendor email hidden this way
  * is left empty, not wrong).
  */
-function vendorIdentifiersOf(rows: Parameters<typeof buyerOf>[0]): string[] {
+function vendorIdentifiersOf(rows: Parameters<typeof buyerOf>[0], issuer: string | null): string[] {
   const ownBlocks = buyerOf(rows);
-  return [readRegistration(rows, ownBlocks), readPhone(rows, ownBlocks)].flatMap((r) => (r && isConfident(r.rule * r.conf) ? [normalizeIdentifier(r.value)] : []));
+  return [readRegistration(rows, ownBlocks, issuer), readPhone(rows, ownBlocks)].flatMap((r) => (r && isConfident(r.rule * r.conf) ? [normalizeIdentifier(r.value)] : []));
 }

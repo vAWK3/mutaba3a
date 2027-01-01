@@ -108,6 +108,31 @@ describe('the issue drawer by the server\'s offer (S1 to S5)', () => {
 });
 
 describe('the delivery note\'s body and request', () => {
+  it('closed while the address is still being saved: nothing is issued afterwards (MUT-2829)', async () => {
+    let give: (r: Response) => void = () => undefined;
+    const saved = new Promise<Response>((resolve) => (give = resolve));
+    const { user, api } = portal({ routes: { [`PATCH /v1/customers/${ACME.id}`]: () => saved as never } });
+    const drawer = await openDrawer(user);
+    await user.click(await drawer.findByRole('radio', { name: 'Delivery note' }));
+    await pickAcme(user, drawer);
+    const address = await drawer.findByLabelText('Address');
+    await waitFor(() => expect(address).toHaveValue('Wadi Rd 4'));
+    await user.clear(address);
+    await user.type(address, 'Wadi Rd 5');
+    await user.type(drawer.getByLabelText('Description'), 'Sheep');
+    const quantity = drawer.getByLabelText(/^Quantity/);
+    await user.clear(quantity);
+    await user.type(quantity, '12');
+    await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
+    await user.click(drawer.getByTestId('issue-submit'));
+    await waitFor(() => expect(api.calls.some((c) => c.method === 'PATCH')).toBe(true));
+    await user.click(drawer.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    give(ok({ ...ACME, address: 'Wadi Rd 5', version: 4 }));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(api.calls.filter((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents')).toHaveLength(0);
+  });
+
   it('replaces payment, VAT and due date with address, date, exit time and lines with a unit; issues without prices', async () => {
     const { user, api } = portal({ offer: 'CHIP' });
     const drawer = await openDrawer(user);
@@ -154,6 +179,44 @@ describe('the delivery note\'s body and request', () => {
     expect(within(total).queryByText(/VAT/)).not.toBeInTheDocument();
     await user.click(drawer.getByRole('button', { name: 'Remove prices' }));
     expect(drawer.queryByLabelText('Price')).not.toBeInTheDocument();
+  });
+
+  it.each(['JOD', 'KWD'])('MUT-2821: a %s note takes a price with three decimals and sends it as typed', async (currency) => {
+    const base = rules('CHIP');
+    const { user, api } = portal({
+      offer: 'CHIP',
+      routes: {
+        'GET /v1/issuing/rules': () => ok({ ...base, rules: { ...base.rules, currency: { ...base.rules.currency, issuing: ['ILS', currency], foreign: [currency] } } }),
+        // A document in another currency waits for the server's rate.
+        'POST /v1/issued-documents/preview': () => ok({ lines: [], totals: {}, allocation: null, gross: '3.750', fx: { baseCurrency: 'ILS', rate: '5.00000000', rateDate: '2026-11-06', source: 'BOI', proposed: null, netBase: '18.75', vatBase: '0.00', grossBase: '18.75' } }),
+      },
+    });
+    const drawer = await openDrawer(user);
+    await pickAcme(user, drawer);
+    await user.selectOptions(await drawer.findByTestId('issue-currency-lines'), currency);
+    await user.click(drawer.getByRole('radio', { name: 'Delivery note' }));
+    await user.click(await drawer.findByRole('button', { name: 'Add prices' }));
+    await user.type(drawer.getByLabelText('Description'), 'Bread');
+    await user.type(drawer.getByLabelText(/^Quantity/), '3');
+    await user.type(drawer.getByLabelText('Price'), '1.250');
+    expect(drawer.getByTestId('delivery-note-total')).toHaveTextContent('3.750');
+    await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
+    await user.click(drawer.getByTestId('issue-submit'));
+    await waitFor(() => expect(api.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents')?.body).toMatchObject({ currency, lines: [{ quantity: '3', unitPrice: '1.250' }] }));
+  });
+
+  it('MUT-2821: a shekel note still refuses a third decimal', async () => {
+    const { user, api } = portal({ offer: 'CHIP' });
+    const drawer = await openDrawer(user);
+    await pickAcme(user, drawer);
+    await user.click(await drawer.findByRole('radio', { name: 'Delivery note' }));
+    await user.click(await drawer.findByRole('button', { name: 'Add prices' }));
+    await user.type(drawer.getByLabelText('Description'), 'Bread');
+    await user.type(drawer.getByLabelText(/^Quantity/), '3');
+    await user.type(drawer.getByLabelText('Price'), '1.255');
+    await user.click(drawer.getByTestId('issue-submit'));
+    expect(await drawer.findByText('Enter a number.')).toBeInTheDocument();
+    expect(api.calls.filter((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents')).toHaveLength(0);
   });
 
   it('starts from the customer\'s last note when the server sends its lines, with the suggested mark on the heading', async () => {

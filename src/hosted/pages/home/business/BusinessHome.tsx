@@ -11,6 +11,7 @@ import { otherLines, useWaiting } from '../useWaiting';
 import { FiguresReveal } from './FiguresReveal';
 import { LeadCard } from './LeadCard';
 import { NeedsYou } from './NeedsYou';
+import { YourAccountant } from '../YourAccountant';
 import { RecentLists } from './RecentLists';
 import { useHomeViewed } from './useHomeViewed';
 
@@ -46,6 +47,7 @@ export function BusinessHome({ profile, onAddIncome, heading }: { profile: Hoste
             {!phone && figures}
           </div>
           <NeedsYou profile={profile} w={w} home={home.data?.needsYou} />
+          <YourAccountant profile={profile} />
           <div className="hp-home-figures-slot hp-home-figures-slot-phone" data-slot="figures-phone">
             {phone && figures}
           </div>

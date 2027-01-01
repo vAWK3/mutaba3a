@@ -1,12 +1,16 @@
 import type { Month } from './contract/calendar.js';
 import { chargeKey, emptyState, type EnginePerson, type OrgState, type State } from './ledger.js';
-import type { EngineEvent } from './contract/engine/types.js';
+import type { DiscountTaken, EngineEvent, SoldTo } from './contract/engine/types.js';
 
 /** Which part of the state a call needs. An organization brings its payers; an account, the organizations it pays for. */
 export interface Scope {
   /** With every charge of theirs. */
   orgIds?: readonly string[];
   accountIds?: readonly string[];
+  /** Firms' own organizations, for who they are on a bill. Every organization's present one comes with it. */
+  groupIds?: readonly string[];
+  /** The organizations this one pays for as a firm. */
+  clientsOf?: string;
   /** Every account this person is on. */
   uid?: string;
   /** What waits for this address: requests to pay, invites. */
@@ -17,7 +21,7 @@ export interface Scope {
 }
 
 export interface Answer { status: number; body: unknown }
-export interface PaymentLine { orgId: string; line: string; month: string; quantity?: number; /** The month's minimum was charged, and not the quantity's price. */ minimumMinor?: number; amountMinor: number; taxMinor: number }
+export interface PaymentLine { orgId: string; line: string; month: string; quantity?: number; /** The month's minimum was charged, and not the quantity's price. */ minimumMinor?: number; /** What a discount took off: `amountMinor` is what is left. */ discount?: DiscountTaken; amountMinor: number; taxMinor: number }
 export interface Payment {
   id: string;
   kind: 'step' | 'document';
@@ -26,11 +30,16 @@ export interface Payment {
   documentId: string | null;
   /** `step`: what the person asked, to run again once it is paid. Gone after that. */
   command: StoredCommand | null;
+  /** Who the bill is made out to, until it is finished. Not there on one written before port 0.15.0: then the account's address. */
+  billTo?: SoldTo | null;
   currency: string;
   lines: PaymentLine[];
   taxMinor: number;
   totalMinor: number;
+  /** What the account owed from bills too small to charge when this was written: asked with it (MUT-2827). */
+  carriedMinor: number;
   status: 'pending' | 'paid' | 'declined' | 'held';
+  /** On a pending one: the operator found it paid by this invoice (MUT-2748), and what it left owing is already on the account. */
   stripeInvoiceId: string | null;
   createdAt: Date;
   finishedAt: Date | null;
@@ -40,6 +49,8 @@ export interface StoredCommand {
   /** MUT-2740: the taxes that were on when the payment was written, by country. Not there on one written up to api 0.44.7. */
   vat?: Record<string, number>;
 }
+/** The firm a step puts an organization under: `setPayer` and `createOrg` have it in their third argument. */
+export const groupOf = (c: Pick<StoredCommand, 'op' | 'args'> | null): string | undefined => (c?.op === 'setPayer' || c?.op === 'createOrg' ? (c.args[2] as { group?: string }).group : undefined);
 export type QueuedEvent = EngineEvent & { tries: number };
 
 /** Inside one write. Nobody else writes to the engine until it ends. */
@@ -52,8 +63,13 @@ export interface EngineTx {
   payment(id: string): Promise<Payment | null>;
   putPayment(payment: Payment): Promise<void>;
   /** Payments that nobody has finished: still waiting on one of these, or held for the operator on one of the organizations. */
-  waiting(ids: { orgIds: readonly string[]; accountIds: readonly string[] }): Promise<Payment[]>;
+  /** `group`: also a step that puts a client under this firm, for its bill is in the firm's name. */
+  waiting(of: { orgIds: readonly string[]; accountIds: readonly string[]; group?: string }): Promise<Payment[]>;
+  /** What the operator did by hand, in the audit log of each of these organizations. Throws when none of them has one. */
+  note(note: OperatorNote, now: Date): Promise<void>;
 }
+/** MUT-2748. `facts`: ids and amounts, no person's name. */
+export interface OperatorNote { orgIds: readonly string[]; action: 'billing.payment_retried' | 'billing.payment_closed'; paymentId: string; reason: string; facts: Record<string, string | number | boolean | null> }
 
 export interface EngineStore {
   /** One at a time, across every instance. Rolled back when `fn` throws. */
@@ -63,6 +79,8 @@ export interface EngineStore {
   orgs(ids: readonly string[]): Promise<Map<string, OrgState>>;
   payment(id: string): Promise<Payment | null>;
   waitingPayments(before: Date): Promise<Payment[]>;
+  /** Held for the operator, and those they retried that the job hasn't finished. */
+  heldPayments(): Promise<Payment[]>;
   /** Organizations whose last day is before `day`, less those a step's payment waits on. */
   behind(day: string, limit: number): Promise<string[]>;
   /** Documents to try the card for: due, or open with a try on or before `day`. Not one that is being paid. */
@@ -109,7 +127,8 @@ export class MemoryEngineStore implements EngineStore {
     keepAnswer: async (key, hash, a) => { this.answers.set(key, structuredClone({ hash, ...a })); },
     payment: async (id) => this.payment(id),
     putPayment: async (p) => { this.payments.set(p.id, structuredClone(p)); },
-    waiting: async ({ orgIds, accountIds }) => [...this.payments.values()].filter((p) => (p.status === 'pending' && accountIds.includes(p.accountId)) || (['pending', 'held'].includes(p.status) && p.orgIds.some((o) => orgIds.includes(o)))),
+    waiting: async ({ orgIds, accountIds, group }) => [...this.payments.values()].filter((p) => (p.status === 'pending' && (accountIds.includes(p.accountId) || (group !== undefined && groupOf(p.command) === group))) || (['pending', 'held'].includes(p.status) && p.orgIds.some((o) => orgIds.includes(o)))),
+    note: async (note) => { this.notes.push(structuredClone(note)); },
   };
   async read(): Promise<State> { return { ...structuredClone(this.s), events: [] }; }
   /** MUT-2653: the account purge's side reads and changes the kept state itself (`closure.ts`). */
@@ -117,6 +136,8 @@ export class MemoryEngineStore implements EngineStore {
   async orgs(ids: readonly string[]) { return new Map(ids.flatMap((id) => (this.s.orgs[id] ? [[id, structuredClone(this.s.orgs[id])] as const] : []))); }
   async payment(id: string) { return structuredClone(this.payments.get(id) ?? null); }
   async waitingPayments(before: Date) { return [...this.payments.values()].filter((p) => p.status === 'pending' && p.createdAt <= before); }
+  async heldPayments() { return structuredClone([...this.payments.values()].filter((p) => p.status === 'held' || (p.status === 'pending' && p.stripeInvoiceId !== null))); }
+  readonly notes: OperatorNote[] = [];
   async behind(day: string, limit: number) {
     const held = new Set([...this.payments.values()].filter((p) => p.status === 'pending' && p.kind === 'step').flatMap((p) => p.orgIds));
     return Object.entries(this.s.orgs).filter(([id, o]) => o.day < day && !held.has(id)).map(([id]) => id).slice(0, limit);

@@ -9,7 +9,7 @@ import { assertIsoDate, assertNotAbsurdDate, assertNotTooOld, parseAmount, today
 import { postDueItems } from '../agreements/posting.js';
 import { compareIsoDates, type IsoDate } from '../dates.js';
 import { ApiError } from '../errors.js';
-import { idempotent, paymentRequestKey } from '../idempotency.js';
+import { assertSameRequest, idempotent, paymentRequestKey } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import { writeRefusal } from '../auth/writability.js';
 import { incomeCaptureRulesFor, isOwnCapture, isOwnProfile, mayCorrectMoney, mtb3aOwnsFirmMoney, redateTo, roleDecidesMoney, resolveIncomeLinks } from '../income/compose.js';
@@ -18,14 +18,14 @@ import { formatMoney, type Currency } from '../money.js';
 import { eligibleFor, outstandingOf, resultingBalances, suggestAllocations, validateAllocations, type AllocationRequest, type AllocationStrategy } from '../payments/allocate.js';
 import { allocationFailure } from '../payments/allocation-error.js';
 import { lookalikesOf, recordedIn, type MoneyIn } from '../payments/lookalike.js';
-import { assertCorrectable, captureCorrectable, carriedWithholding, composeCorrection, paymentNotPosted, sameEntries, sameWithholding, type CorrectionBody } from '../payments/correct.js';
+import { allocatable, assertCorrectable, captureCorrectable, carriedWithholding, composeCorrection, loadMissing, paymentNotPosted, sameEntries, sameWithholding, type CorrectionBody } from '../payments/correct.js';
 import { withholdingFields } from '../issuing/withholding.js';
 import { assertWithholdingOn } from '../jurisdictions/offered.js';
-import { assertNoInvoicedEntry, assertNoMoneyDocument } from '../payments/document-guard.js';
+import { assertNoInvoicedEntry, assertNoMoneyDocument, assertPaysNoInvoicedEntry } from '../payments/document-guard.js';
 import { allocationSnapshot, paymentPreviewToken } from '../payments/preview-token.js';
 import { carriedReceiptNumber, normalizeReceiptNumber } from '../payments/receipt-number.js';
 import { verifyPreviewToken } from '../preview-token.js';
-import { InsufficientCapacity, LockConflict, StateConflict } from '../repositories/memory.js';
+import { ForeignKeyViolation, InsufficientCapacity, LockConflict, StateConflict } from '../repositories/memory.js';
 import { CAPTURE_UNDO_REASON, type CreatePaymentInput, type JsonObject, type LedgerStore, type Organization, type PaymentAccountSummary, type PaymentRecord, type ReceivableRecord } from '../repositories/ports.js';
 import { accountSummaries, resolvePaymentAccount } from '../payment-accounts/compose.js';
 import {
@@ -180,23 +180,11 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     return raw.map((a, i) => ({ receivableId: a.receivableId, amountMinor: parseAmount(a.amount, currency, `allocations[${i}].amount`) }));
   }
 
-  /**
-   * Allocation ever only concerns a receivable with a project (Malafat's
-   * INSTALLMENT/RETAINER_CHARGE rows always have one). A personal profile's
-   * projectless "Owed" capture (MUT-65) is simply never eligible here — it is
-   * read and settled through /v1/income and /v1/receivables/{id}/settle
-   * instead, never through this allocation engine.
-   */
-  function allocatable(records: readonly ReceivableRecord[]): Array<ReceivableRecord & { projectId: string }> {
-    return records.filter((r): r is ReceivableRecord & { projectId: string } => r.projectId !== null);
-  }
-
   /** The validated set (explicit, suggested, or empty) plus everything the response and the token need. */
   async function plan(organization: Organization, src: { customerId: string; currency: Currency; amountMinor: bigint }, explicit: AllocationRequest[] | undefined, strategy: AllocationStrategy | undefined, today: IsoDate) {
     const eligible = allocatable(await store.receivables.listEligible(organization.id, src.customerId, src.currency));
     const referenced = explicit ? explicit.map((a) => a.receivableId).filter((id) => !eligible.some((r) => r.id === id)) : [];
-    const extra = referenced.length > 0 ? allocatable(await store.receivables.getByIds(organization.id, referenced)) : [];
-    const pool = [...eligible, ...extra];
+    const pool = [...eligible, ...(await loadMissing(store, organization.id, eligible, referenced))];
     const requested = explicit ?? (strategy ? suggestAllocations(strategy, src.amountMinor, eligibleFor(eligible, src.customerId, src.currency)) : []);
     const result = validateAllocations({ customerId: src.customerId, currency: src.currency, amountMinor: src.amountMinor, allocations: requested, receivables: pool });
     if (!result.ok) throw allocationFailure(result.error, src.currency);
@@ -280,8 +268,10 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const today = todayFor(organization, now);
       // MUT-709: an earlier attempt of this request recorded the payment and then failed (a 5xx releases the key): answer
       // with that payment, before the preview token it would now fail, and record nothing.
-      const clientRequestKey = paymentRequestKey(c);
-      const earlier = clientRequestKey ? await store.payments.findByClientRequestKey(organization.id, clientRequestKey) : null;
+      const request = paymentRequestKey(c);
+      const clientRequestKey = request?.value ?? null;
+      const earlier = request ? await store.payments.findByClientRequestKey(organization.id, { prefix: request.prefix }) : null;
+      assertSameRequest(request, earlier?.clientRequestKey);
       if (earlier) return c.json(await viewOf(organization.id, earlier, today), 201);
       assertIsoDate(body.receivedOn, 'receivedOn');
       assertNotAbsurdDate(body.receivedOn, today, 'receivedOn');
@@ -294,7 +284,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         if (!replaced || replaced.status !== 'REVERSED') throw validationError('REPLACES_NOT_REVERSED', 'replacesPaymentId must name a REVERSED payment', { field: 'replacesPaymentId' });
         if (replaced.customerId !== body.customerId) throw validationError('REPLACES_CUSTOMER_MISMATCH', 'The replaced payment belongs to another customer', { field: 'replacesPaymentId' });
         // Only the first replacement keeps the exemption below: it is the one correction, not a standing licence.
-        if (!(await store.payments.findReplacedBy(organization.id, replaced.id))) {
+        if (!(await store.payments.findStandingReplacement(organization.id, replaced.id))) {
           replacedOn = replaced.receivedOn;
           if (replaced.currency === body.currency) withheldBefore = replaced;
         }
@@ -308,7 +298,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const explicit = parseAllocations(body.allocations, src.currency) ?? [];
       const { value, token } = await plan(organization, src, explicit, undefined, today);
       // Recomputed through the same path as the preview: a mismatch is the allocation set or the balances.
-      if (!verifyPreviewToken(body.previewToken, tokenParts(organization.id, src, value.allocations, await store.receivables.listEligible(organization.id, src.customerId, src.currency)))) {
+      if (!verifyPreviewToken(body.previewToken, tokenParts(organization.id, src, value.allocations, allocatable(await store.receivables.listEligible(organization.id, src.customerId, src.currency))))) {
         throw new ApiError('CONFLICT', 'previewToken does not match this allocation set and the current balances; preview again', { reason: 'PREVIEW_STALE' });
       }
       void token;
@@ -326,9 +316,13 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         created = await store.payments.create(
           { organizationId: organization.id, customerId: src.customerId, projectId: null, currency: src.currency, amountMinor: src.amountMinor, receivedOn: body.receivedOn, method: body.method, reference: body.reference ?? null, receiptNumber: receipt.value, notes: body.notes ?? null, replacesPaymentId: body.replacesPaymentId ?? null, requestId: actor.requestId, createdByUserId: createdByOf(c), origin: 'INTEGRATION', captureSource: null, allocations: value.allocations, clientRequestKey, ...withholdingFields(withholding), ...(paymentAccountId ? { paymentAccountId } : {}), ...(cheque ? { cheque } : {}) },
           now,
+          { onlyReplacement: body.withholding === undefined && withheldBefore !== null && withholding !== null },
         );
       } catch (err) {
+        if (err instanceof StateConflict && err.reason === 'ALREADY_REPLACED') throw new ApiError('CONFLICT', 'This payment was replaced at the same moment; preview again', { reason: 'PREVIEW_STALE' });
         if (err instanceof InsufficientCapacity) throw new ApiError('CONFLICT', 'A receivable changed while the payment was being recorded; preview again', { reason: 'PREVIEW_STALE', entityId: err.entityId });
+        // An invoice took one of the entries at the same moment.
+        if (err instanceof ForeignKeyViolation) throw new ApiError('CONFLICT', 'A receivable changed while the payment was being recorded; preview again', { reason: 'PREVIEW_STALE' });
         if (err instanceof LockConflict) throw new ApiError('CONFLICT', 'A receivable was being changed at the same moment; nothing was recorded, preview again', { reason: 'PREVIEW_STALE' });
         throw err;
       }
@@ -364,6 +358,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         organization.id,
         {
           ...(q.customerId ? { customerId: q.customerId } : {}),
+          ...(q.noClient ? { noClient: true } : {}),
           ...(q.projectId ? { projectId: q.projectId } : {}),
           ...(q.receivableId ? { receivableId: q.receivableId } : {}),
           ...(q.status ? { status: q.status } : {}),
@@ -414,7 +409,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         chequeNumber: q.chequeNumber || null,
         onStatement: q.onStatement === 'true',
       };
-      const found = await lookalikesOf(store, auth.organization.id, asked, LOOKALIKES_SHOWN);
+      const found = await lookalikesOf(store, auth.organization.id, asked, LOOKALIKES_SHOWN, { noClient: q.noClient === 'true' });
       return c.json({ items: await Promise.all(found.map((r) => lookalikeView(store, r.payment))) }, 200);
     },
   );
@@ -518,7 +513,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Payments'],
       summary: 'Link a payment saved with no client to a client (optimistic, If-Match)',
       description:
-        'MUT-1956 (ADR-558): on the person\'s own profile, an owner or a Bookkeeper sets the client of a Received recorded with no client (the issue form\'s «Update the income too»; a document for the entry must name the entry\'s client, 409 ENTRY_MISMATCH otherwise); any client of the profile. For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. Malafat reaches it as the person with its delegated token.',
+        'MUT-1956 (ADR-558): on the person\'s own profile, an owner or a Bookkeeper sets the client of a Received recorded with no client (the issue form\'s «Update the income too»; a document for the entry must name the entry\'s client, 409 ENTRY_MISMATCH otherwise); any client of the profile. For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. MAL-1935: `projectId` also sets the client\'s matter, in the payment\'s currency (422 PROJECT_CUSTOMER_MISMATCH, CURRENCY_MISMATCH); left out, the payment keeps what it has. Malafat reaches it as the person with its delegated token.',
       security: [{ session: [] }, { deviceSession: [] }, { delegated: [] }],
       middleware: [requireScope('payments:write'), ifMatch()] as const,
       request: { params: PaymentIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(LinkPaymentClientRequestSchema) },
@@ -540,13 +535,18 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (payment.customerId) throw new ApiError('CONFLICT', 'This payment already has a client', { reason: 'ALREADY_LINKED' });
       if (payment.allocatedMinor > 0n) throw new ApiError('CONFLICT', 'This payment is applied to an entry', { reason: 'ALREADY_ALLOCATED' });
       await assertNoMoneyDocument(store, organization.id, payment.id);
-      const links = await resolveIncomeLinks(store, organization.id, 'received', { customerId: c.req.valid('json').customerId, projectId: null }, payment.currency, incomeCaptureRulesFor(writerOfRecord, membershipRole));
+      const body = c.req.valid('json');
+      const links = await resolveIncomeLinks(store, organization.id, 'received', { customerId: body.customerId, projectId: body.projectId ?? null }, payment.currency, incomeCaptureRulesFor(writerOfRecord, membershipRole));
+      // MAL-1935: a matter that is named is this client's and in the payment's currency, whoever keeps the firm's money.
+      const project = body.projectId ? await store.projects.getById(organization.id, body.projectId) : null;
+      if (project && project.customerId !== body.customerId) throw validationError('PROJECT_CUSTOMER_MISMATCH', 'The project belongs to another client', { field: 'projectId' });
+      if (project && project.currency !== null && project.currency !== payment.currency) throw validationError('CURRENCY_MISMATCH', `This matter is in ${project.currency}`, { field: 'projectId', projectCurrency: project.currency });
       const expected = c.get('expectedVersion');
       if (payment.version !== expected) throw versionMismatch(payment.version);
-      const result = await store.payments.linkCustomer(organization.id, payment.id, expected, links.customerId!, now);
+      const result = await store.payments.linkCustomer(organization.id, payment.id, expected, links.customerId!, now, links.projectId);
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such payment');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
-      await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'payment.client_linked', entityType: 'payment', entityId: payment.id, metadata: { customerId: links.customerId, version: result.record.version }, requestId: c.get('requestId') });
+      await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'payment.client_linked', entityType: 'payment', entityId: payment.id, metadata: { customerId: links.customerId, ...(links.projectId ? { projectId: links.projectId } : {}), version: result.record.version }, requestId: c.get('requestId') });
       return c.json(await viewOf(organization.id, result.record, todayFor(organization, now)), 200);
     },
   );
@@ -573,7 +573,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const src = await source(organization, { paymentId: c.req.valid('param').paymentId });
       const explicit = parseAllocations(body.allocations, src.currency) ?? [];
       const { value } = await plan(organization, src, explicit, undefined, today);
-      if (!verifyPreviewToken(body.previewToken, tokenParts(organization.id, src, value.allocations, await store.receivables.listEligible(organization.id, src.customerId, src.currency)))) {
+      if (!verifyPreviewToken(body.previewToken, tokenParts(organization.id, src, value.allocations, allocatable(await store.receivables.listEligible(organization.id, src.customerId, src.currency))))) {
         throw new ApiError('CONFLICT', 'previewToken does not match this allocation set and the current balances; preview again', { reason: 'PREVIEW_STALE' });
       }
       let result;
@@ -581,6 +581,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         result = await store.payments.allocate(organization.id, src.payment!.id, value.allocations, now);
       } catch (err) {
         if (err instanceof InsufficientCapacity) throw new ApiError('CONFLICT', 'The payment or a receivable changed while allocating; preview again', { reason: 'PREVIEW_STALE', entityId: err.entityId });
+        if (err instanceof ForeignKeyViolation) throw new ApiError('CONFLICT', 'A receivable changed while allocating; preview again', { reason: 'PREVIEW_STALE' });
         if (err instanceof LockConflict) throw new ApiError('CONFLICT', 'A receivable was being changed at the same moment; nothing was allocated, preview again', { reason: 'PREVIEW_STALE' });
         throw err;
       }
@@ -754,7 +755,9 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         // R4: reversed in between → PAYMENT_NOT_POSTED; still POSTED at another version → PREVIEW_STALE.
         if (err instanceof StateConflict && err.reason === 'PAYMENT_NOT_POSTED') throw await paymentNotPosted(store, organization.id, await mustGetPayment(organization.id, payment.id));
         if (err instanceof StateConflict && err.reason === 'PAYMENT_HAS_REFUND') throw paymentHasRefund();
-        if (err instanceof StateConflict) throw stale('The payment changed since the preview; preview again');
+        // An invoice took what it paid at the same moment.
+        if (err instanceof ForeignKeyViolation) await assertPaysNoInvoicedEntry(store, organization.id, payment.id);
+        if (err instanceof StateConflict || err instanceof ForeignKeyViolation) throw stale('The payment changed since the preview; preview again');
         if (err instanceof InsufficientCapacity) throw new ApiError('CONFLICT', 'A receivable changed while the correction was being recorded; nothing was written, preview again', { reason: 'PREVIEW_STALE', entityId: err.entityId });
         if (err instanceof LockConflict) throw stale('A receivable was being changed at the same moment; nothing was written, preview again');
         throw err;
@@ -796,7 +799,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Payments'],
       summary: 'Set, change or remove the tax withheld at source on a payment recorded in MTB3A',
       description:
-        'For a person correcting a payment they may reverse: on a profile they own, one recorded here that pays only entries recorded here; on a firm whose money MTB3A owns, by role. In one transaction the original is REVERSED and the same payment is recorded again (replacesPaymentId, a new number) with the whole `amount` and its withheld part. It pays the same entries: more money tops them up to what they owe, less leaves the last one short. Everything else stays, its bank statement row included. 409 HAS_DOCUMENT when an issued receipt or invoice-receipt stands on it, or an invoice was issued for what it paid; 422 PAYMENT_NOT_CORRECTABLE for one by cheque, marked not for invoice, or with no client; 422 NOTHING_TO_CORRECT when nothing changes. Malafat corrects its own through POST /v1/payments/{paymentId}/correct. Since 1.669.0-mut2763.',
+        'For a person correcting a payment they may reverse: on a profile they own, one recorded here that pays only entries recorded here; on a firm whose money MTB3A owns, by role. In one transaction the original is REVERSED and the same payment is recorded again (replacesPaymentId, a new number) with the whole `amount` and its withheld part. It pays the same entries: more money tops them up to what they owe, less leaves the last one short. Everything else stays, its bank statement row included. 409 HAS_DOCUMENT when an issued receipt or invoice-receipt stands on it, or an invoice took an entry it paid; 422 PAYMENT_NOT_CORRECTABLE for one by cheque, marked not for invoice, or with no client; 422 NOTHING_TO_CORRECT when nothing changes. Malafat corrects its own through POST /v1/payments/{paymentId}/correct. Since 1.669.0-mut2763.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('payments:write'), ifMatch(), idempotent(store, 'payments.withholding')] as const,
       request: { params: PaymentIdParamSchema, headers: IfMatchHeaderSchema.merge(IdempotencyHeaderSchema), body: jsonBody(SetPaymentWithholdingRequestSchema) },
@@ -850,6 +853,8 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       } catch (err) {
         if (err instanceof StateConflict && err.reason === 'PAYMENT_NOT_POSTED') throw await paymentNotPosted(store, organization.id, await mustGetPayment(organization.id, payment.id));
         if (err instanceof StateConflict && err.reason === 'PAYMENT_HAS_REFUND') throw paymentHasRefund();
+        // An invoice took what it paid at the same moment.
+        if (err instanceof ForeignKeyViolation) await assertPaysNoInvoicedEntry(store, organization.id, payment.id);
         if (err instanceof StateConflict || err instanceof InsufficientCapacity || err instanceof LockConflict) throw versionMismatch((await mustGetPayment(organization.id, payment.id)).version);
         throw err;
       }

@@ -1,0 +1,7 @@
+{
+  "version": "2026-12-31.1",
+  "rows": [
+    { "country": "default", "from": "2026-12-01", "provider": "stripe", "seller": "Barmajiyat Ltd", "issuedBy": "provider", "currency": "USD", "tax": { "addedBy": "provider" } },
+    { "country": "IL", "from": "2026-12-01", "provider": "stripe", "seller": "Barmajiyat Ltd", "issuedBy": "mtb3a", "currency": "ILS", "tax": { "addedBy": "us", "name": "VAT", "percent": 18 } }
+  ]
+}

@@ -7,6 +7,7 @@ import { CategoriesDrawer } from '../components/CategoriesDrawer';
 import { AddInvoicesDrawer } from '../components/invoices/AddInvoicesDrawer';
 import { BillingAddressDrawer } from '../components/BillingAddressDrawer';
 import { BusinessDetailsDrawer } from '../components/BusinessDetailsDrawer';
+import { AskedDrawer } from '../components/asked/AskedDrawer';
 import { ScheduleDrawer } from '../components/ScheduleDrawer';
 import { useMe, usePersonWritable, useWritableFor } from '../session/me';
 import { ChaseDrawer } from '../components/collections/ChaseDrawer';
@@ -65,6 +66,8 @@ export function ProfileDrawers({ active }: { active: HostedProfile | null }) {
   if (active && moved) return <Navigate to={profilePagePath(active.id, moved.profileId, moved.section)} replace />;
   // MUT-1941: the ✦ corner's Invoice tile; opens nothing where the inbox is off for the profile.
   if (state.addInvoices && active) return <AddInvoicesDrawer profile={active} onClose={drawers.close} />;
+  // MUT-2690: an owner's; the page under it stays.
+  if (state.asked && active?.owned === true) return <AskedDrawer key={state.asked} profile={active} requestId={state.asked} onClose={drawers.close} />;
   if (state.businessDetails) return <BusinessDetailsDrawer profileId={state.businessDetails} onClose={drawers.close} />;
   // MUT-2420: an owner's, where the server asks for it; read-only doesn't hold it back.
   const billed = state.billingAddress ? profiles.find((p) => p.id === state.billingAddress && p.owned === true && p.jurisdiction) : undefined;
