@@ -1,0 +1,85 @@
+import { afterAll, describe, expect, it } from 'vitest';
+import { MemoryLedgerStore } from '../repositories/memory.js';
+import type { LedgerStore } from '../repositories/ports.js';
+import { PrismaLedgerStore } from '../repositories/prisma.js';
+import { ADMIN, businessOf, idem, issuingHarness, json, person, read, type Loose } from './helpers/accountants.js';
+
+/** MUT-2837: money put on a charge, or a charge credited, after its receipt counted. Prices include 18% VAT: 590.00 holds 90.00. Today is 2026-11-06. */
+const url = process.env.MUTABA3A_TEST_DATABASE_URL;
+const prisma = url ? PrismaLedgerStore.connect(url) : null;
+afterAll(async () => void (await prisma?.disconnect()));
+const STORES: Array<[string, () => LedgerStore]> = [['memory', () => new MemoryLedgerStore()], ...(prisma ? [['Prisma', () => prisma] as [string, () => LedgerStore]] : [])];
+
+async function world(store: LedgerStore) {
+  const h = issuingHarness({ store });
+  const owner = await person(h);
+  await h.app.request(`/admin/v1/users/${owner.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN });
+  const profileId = await businessOf(h, owner, 'Barmajiyat');
+  const on = owner.on(profileId);
+  await h.app.request('/v1/issuer', json({ legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' }, on, 'PUT'));
+  await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, on, 'PUT'));
+  const must = async (path: string, body: unknown, status: number): Promise<Loose> => {
+    const res = await h.app.request(path, json(body, { ...on, ...idem() }));
+    expect(res.status, `${path} ${await res.clone().text()}`).toBe(status);
+    return read(res);
+  };
+  const customer = await must('/v1/customers', { name: 'Acme Digital Ltd.' }, 201);
+  const owed = (amount: string, occurredOn: string) => must('/v1/income', { kind: 'owed', amount, currency: 'ILS', occurredOn, customerId: customer.id, pricesIncludeVat: true }, 201);
+  const received = (amount: string, occurredOn: string) => must('/v1/income', { kind: 'received', amount, currency: 'ILS', occurredOn, customerId: customer.id }, 201);
+  const issue = (docType: string, documentDate: string, amount: string, over: Record<string, unknown>) =>
+    must('/v1/issued-documents', { docType, documentDate, currency: 'ILS', language: 'en', customerId: customer.id, pricesIncludeVat: true, lines: [{ description: 'Work', kind: 'SERVICE', quantity: '1', unitPrice: amount, pricesIncludeVat: true }], ...over }, 201);
+  const apply = (paymentId: string, receivableId: string, amount: string) => must(`/v1/payments/${paymentId}/apply`, { allocations: [{ receivableId, amount }], issue: false }, 200);
+  const credit = (receivableId: string, amount: string, effectiveDate: string) => must(`/v1/receivables/${receivableId}/credits`, { amount, reason: 'Discount', reasonCode: 'DISCOUNT', effectiveDate }, 201);
+  const vat = async (from: string, to: string): Promise<string> => ((await read(await h.app.request(`/v1/summaries/vat?from=${from}&to=${to}`, { headers: on }))).currencies as Loose[])[0]?.outputVat ?? '0.00';
+  const months = async () => ({ september: await vat('2026-09-01', '2026-09-30'), october: await vat('2026-10-01', '2026-10-31'), november: await vat('2026-11-01', '2026-11-30'), year: await vat('2026-01-01', '2026-12-31') });
+  return { owed, received, issue, apply, credit, months, close: (month: string) => must('/v1/close', { month }, 200) };
+}
+
+describe.each(STORES)('output VAT after a later change (MUT-2837, %s)', (_name, store) => {
+  it('1: crediting the unpaid part of a charge takes off no VAT that was never counted', async () => {
+    const w = await world(store());
+    const charge = await w.owed('1180.00', '2026-09-05');
+    const payment = await w.received('590.00', '2026-09-20');
+    await w.apply(payment.id, charge.id, '590.00');
+    await w.issue('RECEIPT', '2026-09-20', '590.00', { fromEntry: { kind: 'received', id: payment.id } });
+    expect(await w.months()).toMatchObject({ september: '90.00', year: '90.00' });
+    await w.credit(charge.id, '590.00', '2026-11-05');
+    expect(await w.months()).toEqual({ september: '90.00', october: '0.00', november: '0.00', year: '90.00' });
+  });
+
+  it("2: the tax invoice of a receipt is not the invoice of a whole other charge its money is put on", async () => {
+    const w = await world(store());
+    const payment = await w.received('590.00', '2026-09-20');
+    const receipt = await w.issue('RECEIPT', '2026-09-20', '590.00', { fromEntry: { kind: 'received', id: payment.id } });
+    await w.issue('TAX_INVOICE', '2026-10-10', '590.00', { appliesToDocumentId: receipt.id });
+    const reported = await w.months();
+    expect(reported.year).toBe('90.00');
+    const charge = await w.owed('2950.00', '2026-11-01');
+    await w.apply(payment.id, charge.id, '590.00');
+    expect(await w.months()).toEqual(reported);
+  });
+
+  it('3: a receipt whose money is put on a charge later leaves its closed month as reported', async () => {
+    const w = await world(store());
+    const payment = await w.received('590.00', '2026-09-20');
+    await w.issue('RECEIPT', '2026-09-20', '590.00', { fromEntry: { kind: 'received', id: payment.id } });
+    const reported = await w.months();
+    await w.close('2026-09');
+    const charge = await w.owed('1180.00', '2026-11-01');
+    await w.apply(payment.id, charge.id, '590.00');
+    const after = await w.months();
+    expect(after.september).toBe(reported.september);
+    expect(after.year).toBe('90.00');
+  });
+
+  it("3b: an invoice-receipt keeps its whole VAT when part of its money is put on a charge later", async () => {
+    const w = await world(store());
+    const payment = await w.received('1180.00', '2026-09-20');
+    await w.issue('TAX_INVOICE_RECEIPT', '2026-09-20', '1180.00', { fromEntry: { kind: 'received', id: payment.id } });
+    const reported = await w.months();
+    expect(reported).toEqual({ september: '180.00', october: '0.00', november: '0.00', year: '180.00' });
+    const charge = await w.owed('590.00', '2026-11-01');
+    await w.apply(payment.id, charge.id, '590.00');
+    expect(await w.months()).toEqual(reported);
+  });
+});
