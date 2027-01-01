@@ -1145,7 +1145,7 @@ export class PrismaLedgerStore implements LedgerStore {
             await tx.session.updateMany({
               where: { id: input.exceptSessionId, userId: input.userId, revokedAt: null },
               // MUT-459 (re-review C): a password change proves the password only, so the kept session loses its step-up.
-              data: { credentialsVerifiedAt: input.at, stepUpAt: null },
+              data: { credentialsVerifiedAt: input.at, stepUpAt: null, confirmedAt: null },
             });
           }
           if (input.audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(input.audit, input.at) });
@@ -1244,6 +1244,13 @@ export class PrismaLedgerStore implements LedgerStore {
       (await this.prisma.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: at, revokedReason: reason } })).count,
     // MUT-459: conditional on the session still being live, so a revocation that commits first wins.
     markStepUp: async (id, at) => (await this.prisma.session.updateMany({ where: { id, revokedAt: null }, data: { stepUpAt: at } })).count === 1,
+    // MUT-2586: as markStepUp, with the audit of it in the same transaction.
+    markConfirmed: (id, at, audit) =>
+      this.prisma.$transaction(async (tx) => {
+        if ((await tx.session.updateMany({ where: { id, revokedAt: null }, data: { confirmedAt: at } })).count !== 1) return false;
+        if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
+        return true;
+      }),
     // MUT-461: the operator's account view; uses @@index([userId]).
     countLiveForUser: (userId, at) => this.prisma.session.count({ where: { userId, revokedAt: null, idleExpiresAt: { gt: at }, absoluteExpiresAt: { gt: at } } }),
   };
@@ -11760,6 +11767,7 @@ function toSession(row: Prisma.SessionGetPayload<object>): SessionRecord {
     passkeyId: row.passkeyId,
     stepUpAt: row.stepUpAt,
     twoFactorAt: row.twoFactorAt,
+    confirmedAt: row.confirmedAt,
   };
 }
 

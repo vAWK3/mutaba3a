@@ -1,3 +1,9 @@
+## 2027-01-01 - Confirm it's you with Barmajiyat, in place of the MTB3A password (MUT-2586, ADR-836)
+- Why: an account that started from Barmajiyat has no password its person knows, so they could not close it.
+- Changed (server): `POST /v1/sessions/current/confirm` takes the token of the Barmajiyat page's `mode=confirm` and marks this session for 10 minutes. Only the connected Barmajiyat account, signed in there at most 10 minutes ago. Closing the account, adding a passkey and the two-step routes then need no current password; a password still works, the second step is still asked for, and an operator is refused. Migration 20270101160000 adds `sessions.confirmedAt` (nullable). Contract 1.697.0-mut2586.
+- Changed (website): Close my account shows "Confirm it's you" to a person with a Barmajiyat account and no password of their own, goes to the Barmajiyat page and comes back to the same drawer.
+- Files: server/src/auth/barmajiyat-confirm.ts, routes/{identity-sign-in,account-closure,passkeys,two-factor}.ts, repositories/{ports,prisma,memory}.ts; src/hosted/session/barmajiyatConfirm.ts, components/CloseAccountDrawer.tsx, pages/auth/identity/{identityPage.ts,IdentityReturnPage.tsx}; test server/src/__tests__/routes-barmajiyat-confirm.test.ts.
+
 ## 2027-01-01 - Invited again: the new role only, and the inviter is told (MUT-2781, ADR-835)
 - Why: a person removed and invited again could come back with old things, and the inviter wasn't told they had been there.
 - Changed (server): `earlierAccess` on the staff, co-owner and accountant invites and the team invite change; removal ends open invitations and deletes the addresses the person sent this business's receipts from; any kept from an earlier removal stay paused however the person gets access again, until they choose the business for it or add the address again (`POST /v1/receipt-email/senders` answers 200 with it); contract 1.696.0-mut2781. No migration.

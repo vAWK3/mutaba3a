@@ -1375,6 +1375,7 @@ export class MemoryLedgerStore implements LedgerStore {
         kept.credentialsVerifiedAt = input.at;
         // MUT-459 (re-review C): a password change proves the password only, so the kept session loses its step-up.
         kept.stepUpAt = null;
+        kept.confirmedAt = null;
       }
       for (const event of input.audit) this.events.push({ id: randomUUID(), createdAt: input.at, ...event });
       // MUT-434 (D11): a password change disconnects every agent too.
@@ -1441,6 +1442,7 @@ export class MemoryLedgerStore implements LedgerStore {
         // MUT-459: a passkey sign-in is itself the operator's step-up (step-up.ts); a password sign-in is none.
         stepUpAt: input.passkeyId ? input.at : null,
         twoFactorAt: input.twoFactorAt ?? null,
+        confirmedAt: null,
       };
       this.sessionsById.set(record.id, record);
       return { ...record, ...(link?.linked && link.created ? { identityLinked: true as const } : {}) };
@@ -1462,6 +1464,13 @@ export class MemoryLedgerStore implements LedgerStore {
       const s = this.sessionsById.get(id);
       if (!s || s.revokedAt) return false;
       s.stepUpAt = at;
+      return true;
+    },
+    markConfirmed: async (id, at, audit) => {
+      const s = this.sessionsById.get(id);
+      if (!s || s.revokedAt) return false;
+      s.confirmedAt = at;
+      this.pushEvents(audit, at);
       return true;
     },
     countLiveForUser: async (userId, at) =>
@@ -12567,6 +12576,7 @@ function rotatedSession(kept: SessionRecord, rotation: { tokenDigest: string; id
     revokedReason: null,
     // MUT-459 (review): a password change proves the password only, so the rotated session starts with no step-up.
     stepUpAt: null,
+    confirmedAt: null,
   };
 }
 

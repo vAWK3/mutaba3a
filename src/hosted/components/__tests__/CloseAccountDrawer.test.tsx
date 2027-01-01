@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler, type StubRequest } from '../../__tests__/harness';
+import { barmajiyatConfirmed, barmajiyatConfirmFailed, dropBarmajiyatConfirm } from '../../session/barmajiyatConfirm';
 import { closeAccountImpactOf, closingDayLabel } from '../../data/closeAccount';
 
 /**
@@ -102,6 +103,40 @@ describe('Close my account drawer (MUT-333)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Close my account' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('That password is wrong.');
     expect(within(dialog).getByLabelText('Your password')).toHaveValue('not it at all');
+  });
+
+  describe('with a Barmajiyat account and no password here (MUT-2586)', () => {
+    afterEach(dropBarmajiyatConfirm);
+    const fromBarmajiyat = () => {
+      const base = me([personal]);
+      return ok({ ...base, user: { ...base.user, ownPassword: false, identity: { passkeys: 1, passkeyDoor: true } } });
+    };
+
+    it('asks to confirm instead of a password, and waits for it', async () => {
+      const { user, api } = portal(`/p/${ORG_A}?closeAccount=true`, { 'GET /v1/me': fromBarmajiyat });
+      const dialog = await screen.findByRole('dialog', { name: 'Close my account' });
+      expect(within(dialog).queryByLabelText('Your password')).toBeNull();
+      expect(within(dialog).getByRole('button', { name: "Confirm it’s you" })).toBeEnabled();
+      expect(within(dialog).getByRole('button', { name: 'Close my account' })).toBeDisabled();
+      await user.click(within(dialog).getByRole('button', { name: 'Close my account' }));
+      expect(closeCalls(api.calls)).toHaveLength(0);
+    });
+
+    it('closes with no password once confirmed; when the server says it lapsed, the button is back', async () => {
+      barmajiyatConfirmed();
+      const { user, api } = portal(`/p/${ORG_A}?closeAccount=true`, { 'GET /v1/me': fromBarmajiyat, 'POST /v1/me/closure': () => fail(403, 'RECENT_SIGN_IN_REQUIRED') });
+      const dialog = await screen.findByRole('dialog', { name: 'Close my account' });
+      await user.click(within(dialog).getByRole('button', { name: 'Close my account' }));
+      expect(await within(dialog).findByRole('button', { name: "Confirm it’s you" })).toBeInTheDocument();
+      expect(closeCalls(api.calls)[0]?.body).toEqual({});
+    });
+
+    it('says when the confirmation failed', async () => {
+      barmajiyatConfirmFailed('failed');
+      portal(`/p/${ORG_A}?closeAccount=true`, { 'GET /v1/me': fromBarmajiyat });
+      const dialog = await screen.findByRole('dialog', { name: 'Close my account' });
+      expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+    });
   });
 
   it('names the profiles that block a close (R18)', async () => {

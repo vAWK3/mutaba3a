@@ -1,6 +1,7 @@
 import { coverageEndingOf, warnCoOwners } from '../billing/coverage-ending.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { closingRefusal, closureDeadline, deletionDayOf, subscriptionActionsAtClose } from '../accounts/closure.js';
+import { BARMAJIYAT_CONFIRM_WINDOW_MS, isBarmajiyatConfirmed } from '../auth/barmajiyat-confirm.js';
 import { verifyCurrentPassword } from '../auth/current-password.js';
 import { personSession, type AppEnv, type SessionSettings } from '../auth/middleware.js';
 import type { SignInLockout } from '../auth/sign-in-lockout.js';
@@ -19,8 +20,8 @@ import { signInLinkOf } from './account-setup.js';
  * MUT-333 (ADR-188): Close my account, and Keep my account during the 30 days' grace. Person-level (no
  * X-Mutaba3a-Profile), `open` in the lapse gate (a locked person can close), for a cookie and a device session alike.
  *
- *   POST /v1/me/closure {password}
- *     password ─► no created profile others belong to without a co-owner (else 409 ACCOUNT_CLOSE_BLOCKED, R18)
+ *   POST /v1/me/closure {password?}
+ *     password, or confirmed on the Barmajiyat page (MUT-2586) ─► no created profile others belong to without a co-owner (else 409 ACCOUNT_CLOSE_BLOCKED, R18)
  *              ─► Stripe: end paying subscriptions at the period end (undoable; a failure reverts it: 502, R6/R20)
  *              ─► closure + other sessions revoked (one transaction)
  *              ─► Stripe: cancel failing subscriptions now, expire open checkouts (after the commit, R20) ─► mail
@@ -56,12 +57,12 @@ export function accountClosureRoutes(options: AccountClosureRouteOptions): OpenA
         'Starts 30 days of grace, then the account and every profile it created are deleted (a business profile shared with a co-owner passes to them; ' +
         'firms and Malafat profiles keep the records, anonymized). Paying Stripe subscriptions end at their period end; past-due ones are cancelled now. ' +
         'Every other session, web and phone, is signed out; this one stays, but until the account is kept it reaches only GET /v1/me, ' +
-        'DELETE /v1/me/closure and sign-out (403 ACCOUNT_CLOSING). A wrong password counts toward the sign-in lockout.',
+        'DELETE /v1/me/closure and sign-out (403 ACCOUNT_CLOSING). A wrong password counts toward the sign-in lockout. Since 1.697.0-mut2586 `password` may be left out within 10 minutes of POST /v1/sessions/current/confirm.',
       security: [{ session: [] }, { deviceSession: [] }],
       request: { body: { required: true, content: { 'application/json': { schema: CloseAccountRequestSchema } } } },
       responses: {
         200: { description: 'Closing', content: { 'application/json': { schema: CloseAccountResponseSchema } } },
-        403: errorResponse('CURRENT_PASSWORD_WRONG (wrong password, or the account is locked), ACCOUNT_CLOSING, CROSS_SITE_REQUEST or PRINCIPAL_NOT_ACCEPTED'),
+        403: errorResponse('CURRENT_PASSWORD_WRONG (wrong password, or the account is locked), RECENT_SIGN_IN_REQUIRED (no password sent and not confirmed in the last 10 minutes), ACCOUNT_CLOSING, CROSS_SITE_REQUEST or PRINCIPAL_NOT_ACCEPTED'),
         409: errorResponse('ACCOUNT_CLOSE_BLOCKED: a profile the person created has other members and no co-owner (details.profiles names them), or since 1.634.0-mut2653 a billing account of theirs still pays for MTB3A (details.billingAccounts; details.profiles is then empty). CONFLICT reason OPERATOR_ACCOUNT: an operator (MUT-459)'),
         422: errorResponse('VALIDATION_FAILED'),
         502: errorResponse('STRIPE_UNAVAILABLE: Stripe could not be reached; nothing changed'),
@@ -72,7 +73,9 @@ export function accountClosureRoutes(options: AccountClosureRouteOptions): OpenA
       const { user, session } = personSession(c);
       const { password } = c.req.valid('json');
       const now = c.get('now')();
-      await verifyCurrentPassword(options, user, password, now, c.get('requestId'));
+      if (password !== undefined) await verifyCurrentPassword(options, user, password, now, c.get('requestId'));
+      // MUT-2586: no password sent, so the session must have confirmed the person on the Barmajiyat page just now.
+      else if (!(await isBarmajiyatConfirmed(store, user, session, now))) throw new ApiError('RECENT_SIGN_IN_REQUIRED', 'Confirm it’s you first', { windowMinutes: BARMAJIYAT_CONFIRM_WINDOW_MS / 60_000 });
       // MUT-459 (re-review cycle 3): an operator's account closes only after the CLI takes the mark off (ADR-212).
       // Otherwise a password alone could sign the operator out everywhere and lock the console for 30 days.
       if (user.operatorAt) throw new ApiError('CONFLICT', 'An operator account can’t be closed here: the operator mark is removed with the CLI first', { reason: 'OPERATOR_ACCOUNT' });

@@ -3232,6 +3232,8 @@ export interface SessionRecord {
   stepUpAt: Date | null;
   /** MUT-710 (ADR-274): when this session passed the second step or turned it on; issuing needs it. */
   twoFactorAt: Date | null;
+  /** MUT-2586: when this session last confirmed the person on the Barmajiyat page (auth/barmajiyat-confirm.ts). */
+  confirmedAt: Date | null;
 }
 
 export interface CreateSessionInput {
@@ -3273,6 +3275,8 @@ export interface SessionRepository {
   revokeAllForUser(userId: string, reason: string, at: Date): Promise<number>;
   /** MUT-459: stamps stepUpAt on a live (unrevoked) session; false when there is none. */
   markStepUp(id: string, at: Date): Promise<boolean>;
+  /** MUT-2586: stamps confirmedAt on a live session, `audit` in the same transaction; false (nothing written) when there is none. */
+  markConfirmed(id: string, at: Date, audit: AuditEventInput[]): Promise<boolean>;
   /** MUT-461: how many of the person's sessions still work at `at` (unrevoked, neither deadline passed), either kind. */
   countLiveForUser(userId: string, at: Date): Promise<number>;
 }

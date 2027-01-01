@@ -1198,6 +1198,8 @@ export const api = {
   identityLinkCode: (idToken: string, email: string) => request<{ sent: true; resendAfterSeconds: number }>('POST', '/v1/auth/identity/link/code', { body: { idToken, email, client: 'web' } }),
   /** The Barmajiyat door: links the account whose session is open. 403 RECENT_SIGN_IN_REQUIRED (PASSWORD_NEEDED) asks for its password. */
   barmajiyatLink: (body: Schemas['BarmajiyatLinkRequest']) => request<Me>('POST', '/v1/me/barmajiyat-link', { body }),
+  /** MUT-2586: the token of the Barmajiyat page's `mode=confirm`; for 10 minutes this session needs no password to close the account. */
+  confirmBarmajiyat: (idToken: string) => request<Schemas['BarmajiyatConfirmed']>('POST', '/v1/sessions/current/confirm', { body: { idToken } }),
   identitySignup: (body: Omit<Schemas['IdentitySignupRequest'], 'client'>) => request<IdentityState>('POST', '/v1/auth/identity/signup', { body: { ...body, client: 'web' } }),
   malafatExchange: (result: string) => request<MalafatSignInState>('POST', '/v1/auth/malafat/exchange', { body: { result } }),
   /** MUT-596: prove the MTB3A account that has the email, with its password or a passkey assertion. */

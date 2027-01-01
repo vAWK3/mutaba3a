@@ -1277,6 +1277,8 @@ model Session {
   /// MUT-710 (ADR-274 D8, D10): when this session passed the second step (or turned it on). Issuing and the Tax
   /// Authority need it. A password-change rotation copies it: changing the password isn't losing a factor.
   twoFactorAt           DateTime?
+  /// MUT-2586: when this session last confirmed the person on the Barmajiyat page; 10 minutes in place of the password.
+  confirmedAt           DateTime?
   pushDevices           PushDevice[]
 
   @@index([userId])
