@@ -1,4 +1,4 @@
-## 2027-01-01 - Invited again: the new role only, and the inviter is told (MUT-2781, ADR-834)
+## 2027-01-01 - Invited again: the new role only, and the inviter is told (MUT-2781, ADR-835)
 - Why: a person removed and invited again could come back with old things, and the inviter wasn't told they had been there.
 - Changed (server): `earlierAccess` on the staff, co-owner and accountant invites and the team invite change; removal ends open invitations and receipt sender addresses; contract 1.694.0-mut2781. No migration.
 - Changed (website): the invite forms say what the person had and send on the second press.

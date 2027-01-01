@@ -18,7 +18,7 @@ import {
 } from './helpers/accountants.js';
 
 /**
- * MUT-2781 (ADR-834): someone removed from a business and invited again gets the new role only. The inviter who asks
+ * MUT-2781 (ADR-835): someone removed from a business and invited again gets the new role only. The inviter who asks
  * (`earlierAccess: ASK`) is told first; a caller that says nothing gets NEW_ONLY and is never stopped.
  */
 async function firm(overrides: Parameters<typeof accountantHarness>[0] = {}) {

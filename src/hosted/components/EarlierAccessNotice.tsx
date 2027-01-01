@@ -3,7 +3,7 @@ import { formatDate } from '../../lib/utils';
 import type { EarlierAccess } from '../data/earlierAccess';
 
 /**
- * MUT-2781 (ADR-834): shown in an invite form when the address had access to this business before: what it had, and what
+ * MUT-2781 (ADR-835): shown in an invite form when the address had access to this business before: what it had, and what
  * the new role sees. Sending again confirms; only the new role is given, so there is no choice to offer.
  */
 export function EarlierAccessNotice({ earlier, invitedAs }: { earlier: EarlierAccess; invitedAs: EarlierAccess['role'] }) {

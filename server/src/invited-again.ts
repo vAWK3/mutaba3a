@@ -6,7 +6,7 @@ import type { EarlierAccessChoice } from './schemas.js';
 export type { EarlierAccessChoice };
 
 /**
- * MUT-2781 (ADR-834): someone invited again gets the role in the new invitation and nothing else. The three invite routes
+ * MUT-2781 (ADR-835): someone invited again gets the role in the new invitation and nothing else. The three invite routes
  * (staff, co-owner, accountant) ask here. `earlierAccess` mirrors the Team service (contract 0.30.0): ASK refuses with
  * what the person had, so the inviter reads it first; left out means NEW_ONLY, so an older app is never stopped.
  * Only a route that has already authorized the inviter may call this, and it answers from this business's own records

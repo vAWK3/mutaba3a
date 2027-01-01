@@ -431,7 +431,7 @@ test.describe('on the viewer’s own day', () => {
   });
 });
 
-// MUT-2781 (ADR-834): an accountant who had access before is announced in the same drawer.
+// MUT-2781 (ADR-835): an accountant who had access before is announced in the same drawer.
 test('Inviting a former accountant says what they had, and sends on the second press', { tag: '@portal.sharing.invite-again' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), studio()], accountants: { [OFFICE_B]: [] }, former: { 'sami@khoury-cpa.com': { role: 'ACCOUNTANT', from: '2026-03-02T09:00:00.000Z', until: '2026-09-14T09:00:00.000Z' } } });
   const drawer = page.getByRole('dialog');

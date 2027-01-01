@@ -179,7 +179,7 @@ test('A Malafat business has one Team page, which says it is managed there', { t
   });
 });
 
-// MUT-2781 (ADR-834): a former member is announced in the same drawer; only the role picked now is given.
+// MUT-2781 (ADR-835): a former member is announced in the same drawer; only the role picked now is given.
 test('Inviting a former bookkeeper says what they had, and sends on the second press', { tag: '@portal.members.invite-again' }, async ({ page, step }) => {
   const api = new MembersApi({ rows: [RANA, SAMI], former: { 'maya@ledger.co': { role: 'BOOKKEEPER', from: '2026-03-02T09:00:00.000Z', until: '2026-09-14T09:00:00.000Z' } } });
   const drawer = page.getByRole('dialog', { name: 'Invite' });
@@ -191,7 +191,7 @@ test('Inviting a former bookkeeper says what they had, and sends on the second p
     await drawer.getByRole('button', { name: 'Send invitation' }).click();
     const notice = drawer.getByTestId('earlier-access');
     await expect(notice).toContainText('Here before as Bookkeeper: ');
-    await expect(notice).toContainText('This role sees their own expenses, earlier ones included.');
+    await expect(notice).toContainText('This role sees only their own expenses, earlier ones included.');
   });
 
   await step('Pick Bookkeeper: the notice follows the role being given', async () => {

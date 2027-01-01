@@ -14353,7 +14353,7 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 - **Already elsewhere, uploaded statements:** linked there by default only for the same vendor and in one other profile; found in two, nothing is chosen.
 - `vendorFilingsBy` stays for the inbox's matching (`unassigned/`).
 
-## ADR-834: someone invited again gets the new role only, and the inviter is told first (MUT-2781), 2027-01-01
+## ADR-835: someone invited again gets the new role only, and the inviter is told first (MUT-2781), 2027-01-01
 
 **Context.** A person removed from a business can be invited again as staff, co-owner or accountant. Earlier records are not hidden from people who work in the whole business. Basel, 2027-01-01: the old role never comes back by itself; the inviter is told; nothing else returns unless they say so; an accountant's own notes, client number and assigned staff member (`AccountantClientRecord`) belong to the office, stay, and are never mentioned to the business.
 

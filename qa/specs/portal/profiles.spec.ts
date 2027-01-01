@@ -490,7 +490,7 @@ test('The main owner invites a partner in Owners; the pending row follows, with 
   });
 });
 
-// MUT-2781 (ADR-834): a former co-owner is announced in the same form; sending again gives the new role only.
+// MUT-2781 (ADR-835): a former co-owner is announced in the same form; sending again gives the new role only.
 test('Inviting a former co-owner says what they had, and sends on the second press', { tag: '@portal.profiles.co-owner-invite-again' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [{ ...sharedWithLina, ownerInvites: [], ownerLimit: 50 }, personal], former: { 'reem@studio.ps': { role: 'OWNER', from: '2026-03-02T09:00:00.000Z', until: '2026-09-14T09:00:00.000Z' } } });
   const owners = ownersOf(page);

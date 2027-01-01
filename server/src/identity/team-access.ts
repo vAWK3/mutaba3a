@@ -55,7 +55,7 @@ export function createTeamAccessGate(options: {
       // Handed back to MTB3A since the job last looked: MTB3A's own membership decides.
       if (check.source === 'MIRROR') return 'allowed';
       if (check.verdict !== 'ACTIVE') return 'removed';
-      // MUT-2781 (ADR-834): a role MTB3A held from before the person was removed and added again doesn't come back.
+      // MUT-2781 (ADR-835): a role MTB3A held from before the person was removed and added again doesn't come back.
       if (check.rejoinedAt && memberSince) {
         const since = await memberSince();
         if (since && since.getTime() < Date.parse(check.rejoinedAt)) return 'removed';

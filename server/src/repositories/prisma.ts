@@ -13641,7 +13641,7 @@ function chequesByOwner(rows: readonly ChequeRecord[], key: 'paymentId' | 'billP
 }
 
 /**
- * MUT-2781 (ADR-834): what would come back by itself if the person removed were invited again: invitations still open to
+ * MUT-2781 (ADR-835): what would come back by itself if the person removed were invited again: invitations still open to
  * their address, and the addresses they sent this profile's receipts from (paused on removal, resumed on return).
  */
 async function dropPersonalLeftovers(tx: Prisma.TransactionClient, organizationId: string, userId: string, at: Date) {
