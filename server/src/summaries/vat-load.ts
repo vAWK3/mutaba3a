@@ -62,8 +62,14 @@ export async function vatSourcesOf(store: LedgerStore, organizationId: string, f
     } else outputRows.push(...events.filter((e) => e.date >= from && e.date <= to));
   }
   // MUT-2194: a receipt's 305 that credit notes cover in full counts whole, and each note takes its own VAT off.
-  const withVat = new Set([...owed, ...fetched].filter((r) => (r.vatMinor ?? 0n) > 0n).map((r) => r.id));
-  for (const d of taxDocuments.filter(countedByItself)) {
+  const alone = taxDocuments.filter(countedByItself);
+  // MUT-2841: every Owed their money was ever on, also one a terms correction took it off, which is none of the period's own.
+  const alonePayments = new Set(alone.flatMap(paymentIdsOf));
+  const read = new Set([...owed, ...fetched].map((r) => r.id));
+  const left = [...new Set(history.filter((a) => alonePayments.has(a.paymentId)).map((a) => a.receivableId))].filter((id) => !read.has(id));
+  const leftOwed = left.length ? (await store.receivables.getByIds(organizationId, left)).filter((r) => !r.deletedAt) : [];
+  const withVat = new Set([...owed, ...fetched, ...leftOwed].filter((r) => (r.vatMinor ?? 0n) > 0n).map((r) => r.id));
+  for (const d of alone) {
     const elsewhereMinor = creditedReceiptInvoice(d) ? 0n : paidOwedBy(history, paymentIdsOf(d), d.issuedAt, (id) => withVat.has(id));
     if (elsewhereMinor < d.grossMinor) outputRows.push(outputVatRowOfDocument(d, elsewhereMinor));
   }

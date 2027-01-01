@@ -1,5 +1,6 @@
 ## 2027-01-01 - An invoice-receipt keeps its VAT when its money paid a charge recorded without VAT (MUT-2841)
 - Why: the money counted through the charge, which has no VAT, so the VAT the document prints was missing from the report. Live in api-v0.46.0. Counted on production on 2027-01-01: no business has such a document.
+- A charge the money has since left, by a correction of its agreement's terms, is read too, so a month's VAT stays as it was after the correction.
 - Changed: on a charge without VAT such money counts through its own tax document, on that document's date. Nothing stored changes.
 - No migration, contract or text change. Files: server/src/summaries/{output-vat,vat-load}.ts; tests output-vat, output-vat-later-changes.
 
