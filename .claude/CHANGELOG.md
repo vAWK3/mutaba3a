@@ -66,6 +66,10 @@
 - Not here: the question on the website and the phone. It waits for Basel's pick.
 - No migration. Contract 1.692.0-mut2829. Files: server/src/issuing/{documents-due,document-flow,ledger-plan,recorded-money}.ts, routes/recorded-money.ts, repositories/{memory,prisma,ports}.ts, auth/store-guard.ts. ADR-828.
 
+## 2027-01-01 - Passkey counts from the phone (BAR-55)
+- Why: the phone's Add a passkey sheet and a Passkey link that ended without a passkey were counted nowhere.
+- Changed (server): `POST /v1/auth/identity/passkey-ceremony` takes `client` (`web` by default); `app` needs no portal origin and adds `platform`, `os`. Analytics contract 2.312.0, API 1.692.0-bar55 (renumber at merge if taken). The phone sends `passkey_offer_shown|accepted|dismissed`. Files: server/src/routes/identity-sign-in.ts, analytics/sign-in-events.ts, docs/analytics.
+
 ## 2027-01-01 - Papers, signature and stamp can be changed from the business page (MUT-2790, ADR-806, contract 1.690.0-mut2790)
 - Why: the Barmajiyat business page showed them view only.
 - Added, on the setup routes: `GET …/setup/papers` (one row per kind), `PUT` and `DELETE …/papers/{kind}`, `GET …/papers/{kind}/file`; `PUT` and `DELETE …/images/{signature|stamp}`. Owners and co-owners. Each change carries the version it read (409 when newer) and answers once per Idempotency-Key. Signature and stamp also need a passkey or an emailed code (`confirm.groups` gains `signatureAndStamp`), and wait for a synced firm's brand import.
