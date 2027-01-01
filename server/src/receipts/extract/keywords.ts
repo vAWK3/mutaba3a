@@ -116,6 +116,8 @@ export const DATE_LABEL = keywords('תאריך', 'التاريخ', 'تاريخ',
 /** MUT-591: the document's own date, named: it wins over any other labelled date. */
 export const ISSUE_DATE = keywords(
   'תאריך חשבון', 'תאריך החשבון', 'תאריך חשבונית', 'תאריך החשבונית', 'תאריך עריכת חשבון', 'תאריך עריכת החשבון', 'תאריך עריכה',
+  // MUT-2797: «the invoice's production date» is its issue date; a bare «תאריך הפקה» (the file's) stays in OTHER_DATE.
+  'תאריך הפקת חשבונית', 'תאריך הפקת החשבונית', 'תאריך הפקת חשבון', 'תאריך הפקת החשבון',
   'invoice date', 'date of issue', 'issue date', 'تاريخ الفاتورة', 'تاريخ الاصدار',
 );
 
