@@ -5,15 +5,24 @@ import { createStripeCollector } from '../stripe-collector.js';
 export type Reply = { status: number; body: unknown };
 export const declined: Reply = { status: 402, body: { error: { type: 'card_error', code: 'card_declined', message: 'no' } } };
 
+/** What Stripe charges at least, and what it does with less: paid at once, and owed on the customer's balance. */
+export const MINIMUM = 50;
+
 /** Enough of Stripe to hold invoices. `on` answers a call instead, or runs it and then loses the answer (`lost`). */
-export function stripe(o: { on?: (r: SeenRequest) => Reply | 'lost' | undefined; total?: number; taxes?: BillingTaxes } = {}) {
-  const invoices = new Map<string, { id: string; status: string; total: number; amount_due: number; metadata: Record<string, string>; lines: { id: string; metadata: { n: string } }[] }>();
+export function stripe(o: { on?: (r: SeenRequest) => Reply | 'lost' | undefined; total?: number; taxes?: BillingTaxes; /** The customer's balance before, and what made it. */ balance?: { amount: number; type: string }; /** A draft under the minimum already says nothing is due. */ smallDraftIsZero?: boolean } = {}) {
+  const invoices = new Map<string, { id: string; status: string; total: number; amount_due: number; starting_balance: number; metadata: Record<string, string>; lines: { id: string; metadata: { n: string } }[] }>();
+  const moves: { id: string; type: string; amount: number }[] = [];
+  const move = (type: string, amount: number) => { if (amount !== 0) moves.unshift({ id: `cbtxn_${moves.length + 1}`, type, amount }); };
+  const balance = () => moves.reduce((n, m) => n + m.amount, 0);
+  const charged: number[] = [];
+  if (o.balance) move(o.balance.type, o.balance.amount);
   const real = (r: SeenRequest): Reply => {
     const [, , kind, id = '', action] = r.path.split('/');
+    if (kind === 'customers' && action === 'balance_transactions') return { status: 200, body: { object: 'list', data: moves, has_more: false } };
     if (kind === 'customers') return { status: 200, body: { id: id || 'cus_new' } };
     if (r.method === 'GET' && !id) return { status: 200, body: { object: 'list', data: [...invoices.values()], has_more: false } };
     if (!id) {
-      const made = { id: `in_${invoices.size + 1}`, status: 'draft', total: 0, amount_due: 0, metadata: { barmajiyat_payment: r.form.get('metadata[barmajiyat_payment]')! }, lines: [] };
+      const made = { id: `in_${invoices.size + 1}`, status: 'draft', total: 0, amount_due: 0, starting_balance: balance(), metadata: { barmajiyat_payment: r.form.get('metadata[barmajiyat_payment]')! }, lines: [] };
       invoices.set(made.id, made);
       return { status: 200, body: made };
     }
@@ -25,11 +34,22 @@ export function stripe(o: { on?: (r: SeenRequest) => Reply | 'lost' | undefined;
         invoice.lines.push({ id: `il_${invoice.lines.length}`, metadata: { n: r.form.get(`lines[${i}][metadata][n]`)! } });
       }
       if (o.total !== undefined) invoice.total = o.total;
-      invoice.amount_due = invoice.total;
+      invoice.amount_due = Math.max(0, invoice.total + invoice.starting_balance);
+      if (o.smallDraftIsZero && invoice.amount_due < MINIMUM) invoice.amount_due = 0;
     }
-    if (action === 'finalize') invoice.status = 'open';
-    if (action === 'pay') invoice.status = 'paid';
-    if (action === 'void') invoice.status = 'void';
+    if (action === 'finalize') {
+      const due = invoice.total + invoice.starting_balance;
+      invoice.status = due < MINIMUM ? 'paid' : 'open';
+      invoice.amount_due = due < MINIMUM ? 0 : due;
+      if (due < MINIMUM) move('invoice_too_small', invoice.total);
+      else move('applied_to_invoice', -invoice.starting_balance);
+    }
+    if (action === 'pay') {
+      if (invoice.status === 'paid') return { status: 400, body: { error: { type: 'invalid_request_error', message: 'Invoice is already paid' } } };
+      invoice.status = 'paid';
+      charged.push(invoice.amount_due);
+    }
+    if (action === 'void') { invoice.status = 'void'; move('unapplied_from_invoice', invoice.starting_balance); }
     return { status: 200, body: invoice };
   };
   const http = fakeStripe((r) => {
@@ -38,5 +58,5 @@ export function stripe(o: { on?: (r: SeenRequest) => Reply | 'lost' | undefined;
     return own ?? real(r);
   });
   const collector = createStripeCollector({ secretKey: 'sk_test_x', timeoutMs: 1000, maxNetworkRetries: 0, nameOf: (l) => l, taxes: o.taxes ?? billingTaxes(['IL']), httpClient: http.httpClient });
-  return { ...http, invoices, collector, asked: (action: string) => http.seen.filter((r) => r.method === 'POST' && r.path.endsWith(action)) };
+  return { ...http, invoices, collector, charged, balance, asked: (action: string) => http.seen.filter((r) => r.method === 'POST' && r.path.endsWith(action)) };
 }

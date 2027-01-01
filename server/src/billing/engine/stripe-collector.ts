@@ -7,6 +7,10 @@ import type { BillingTaxes } from '../jurisdictions/index.js';
 import type { BillTo } from './contract/engine/types.js';
 
 const LINES_A_CALL = 100;
+/** Stripe's minimums are 2.00 or less, and a little more when the currency isn't the one we are paid out in. A bill from here up is always charged. */
+const ALWAYS_CHARGED_MINOR = 500;
+/** How a bill too small to charge moves to the next one. Any other change of a customer's balance was made by somebody. */
+const CARRIED: ReadonlySet<string> = new Set(['invoice_too_small', 'applied_to_invoice', 'unapplied_from_invoice']);
 
 export interface StripeCollectorOptions {
   secretKey: string;
@@ -80,6 +84,25 @@ export function createStripeCollector(o: StripeCollectorOptions): Collector {
     return filled;
   }
 
+  /**
+   * MUT-2826: Stripe doesn't charge a bill under its minimum. It calls it paid, and adds it to what the customer's next invoice
+   * asks for. So ours may ask for that much more, or for nothing yet when it is the small one; for anything else, it waits.
+   */
+  async function asExpected(bill: Bill, invoice: Stripe.Invoice): Promise<boolean> {
+    const carried = invoice.starting_balance, due = bill.totalMinor + carried;
+    if (invoice.total !== bill.totalMinor || carried < 0) return false;
+    if (invoice.amount_due !== due && !(invoice.amount_due === 0 && due < ALWAYS_CHARGED_MINOR)) return false;
+    return carried === 0 || onlyCarried(bill.customer);
+  }
+  async function onlyCarried(customer: string): Promise<boolean> {
+    for (let after: string | undefined; ;) {
+      const page = await ask(() => stripe.customers.listBalanceTransactions(customer, { limit: 100, ...(after !== undefined ? { starting_after: after } : {}) }));
+      if (!page.data.every((t) => CARRIED.has(t.type))) return false;
+      after = page.data.at(-1)?.id;
+      if (!page.has_more || after === undefined) return true;
+    }
+  }
+
   async function collect(bill: Bill): Promise<Collected> {
     let invoice = await begun(bill);
     if (invoice?.status === 'paid') return { paid: true, stripeInvoiceId: invoice.id! };
@@ -91,8 +114,10 @@ export function createStripeCollector(o: StripeCollectorOptions): Collector {
     const id = invoice.id!;
     if (invoice.status === 'draft') {
       invoice = await fill(bill, invoice);
-      if (invoice.total !== bill.totalMinor || invoice.amount_due !== bill.totalMinor) throw new BillHeld(`Stripe's total for ${id} is ${invoice.total} with ${invoice.amount_due} due, ours ${bill.totalMinor}`);
+      if (!(await asExpected(bill, invoice))) throw new BillHeld(`Stripe's total for ${id} is ${invoice.total} with ${invoice.amount_due} due and ${invoice.starting_balance} from before, ours ${bill.totalMinor}`);
       invoice = await ask(() => stripe.invoices.finalizeInvoice(id, { auto_advance: false }, again(bill.id, 'finalize')));
+      // Too small to charge: Stripe has called it paid already.
+      if (invoice.status === 'paid') return { paid: true, stripeInvoiceId: id };
     }
     try {
       invoice = await ask(() => stripe.invoices.pay(id, { off_session: true }, again(bill.id, 'pay')));
