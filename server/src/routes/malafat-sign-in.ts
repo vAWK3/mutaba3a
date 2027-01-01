@@ -3,7 +3,6 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import { takesMoneyRights } from './money-rights.js';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
 import { defaultDisplayName } from '../auth/self-service.js';
 import { isSamePortalOrigin, requestClientIp, sessionCookieName, sessionDigest, sessionLifetime } from '../auth/sessions.js';
@@ -482,6 +481,8 @@ export function malafatSignInRoutes(options: MalafatSignInRouteOptions): OpenAPI
       }
       const integration = await store.integrations.findByProviderAndTenant('MALAFAT', facts.tenantId);
       const firmId = integration?.status === 'CONNECTED' ? integration.organizationId : null;
+      // MUT-2856: the kept seat's own firm, connected to Malafat or no longer: its list stood still while owners gave the rights.
+      const seatFirmId = existing?.organizationId ?? firmId;
       const linked = await store.externalIdentities.link({
         provider: 'MALAFAT',
         tenantId: facts.tenantId,
@@ -490,7 +491,7 @@ export function malafatSignInRoutes(options: MalafatSignInRouteOptions): OpenAPI
         email: facts.email,
         malafatRole: facts.role,
         organizationId: firmId,
-        rightsGiven: c.get('malafatMoneyRights') === true && firmId !== null && (await takesMoneyRights(store, firmId)),
+        rightsGiven: c.get('malafatMoneyRights') === true && seatFirmId !== null && (await store.businessTeams.get(seatFirmId))?.source === 'TEAM',
         at: now,
         audit: [],
       });
