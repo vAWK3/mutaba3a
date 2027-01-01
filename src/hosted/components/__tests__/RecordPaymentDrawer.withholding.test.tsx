@@ -131,4 +131,41 @@ describe('Record payment: withholding tax (MUT-1322)', () => {
     await waitFor(() => expect(onSettled).toHaveBeenCalled());
     expect(api.posted()[0]).not.toHaveProperty('withholding');
   });
+
+  it('MUT-2763: less than owed asks where the rest is; Withheld at source settles all of it with the difference withheld', async () => {
+    const api = stub();
+    const { onSettled, user } = renderDrawer(BUSINESS);
+    const amount = await screen.findByLabelText('Amount (ILS)');
+    expect(screen.queryByTestId('shortfall-question')).toBeNull();
+    await user.clear(amount);
+    await user.type(amount, '9500');
+    expect(strip(screen.getByTestId('shortfall-question').textContent)).toContain('₪500.00 less than owed');
+    expect(screen.getByRole('radio', { name: 'Withheld at source' }).getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByRole('radio', { name: 'Still to collect' }).getAttribute('aria-checked')).toBe('false');
+    expect(unnamedControls()).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Record payment' }));
+    expect(screen.getByText('Choose one.')).toBeTruthy();
+    expect(api.posted()).toEqual([]);
+    await user.click(screen.getByRole('radio', { name: 'Withheld at source' }));
+    expect(screen.queryByTestId('withholding-field')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Record payment' }));
+    await waitFor(() => expect(onSettled).toHaveBeenCalled());
+    expect(api.posted()[0]).toMatchObject({ amount: '10000.00', withholding: { amount: '500.00' } });
+  });
+
+  it('MUT-2763: Still to collect records what came in; a changed amount asks again', async () => {
+    const api = stub();
+    const { onSettled, user } = renderDrawer(BUSINESS);
+    const amount = await screen.findByLabelText('Amount (ILS)');
+    await user.clear(amount);
+    await user.type(amount, '950');
+    await user.click(screen.getByRole('radio', { name: 'Withheld at source' }));
+    await user.type(amount, '0');
+    expect(screen.getByRole('radio', { name: 'Withheld at source' }).getAttribute('aria-checked')).toBe('false');
+    await user.click(screen.getByRole('radio', { name: 'Still to collect' }));
+    await user.click(screen.getByRole('button', { name: 'Record payment' }));
+    await waitFor(() => expect(onSettled).toHaveBeenCalled());
+    expect(api.posted()[0]).toMatchObject({ amount: '9500.00' });
+    expect(api.posted()[0]).not.toHaveProperty('withholding');
+  });
 });

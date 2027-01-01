@@ -1,8 +1,93 @@
 ## 2027-01-01 - Invited again: the new role only, and the inviter is told (MUT-2781, ADR-835)
 - Why: a person removed and invited again could come back with old things, and the inviter wasn't told they had been there.
-- Changed (server): `earlierAccess` on the staff, co-owner and accountant invites and the team invite change; removal ends open invitations and receipt sender addresses; contract 1.694.0-mut2781. No migration.
+- Changed (server): `earlierAccess` on the staff, co-owner and accountant invites and the team invite change; removal ends open invitations and receipt sender addresses; contract 1.696.0-mut2781. No migration.
 - Changed (website): the invite forms say what the person had and send on the second press.
 - Files: server/src/invited-again.ts, routes/{firm-members,owner-invites,accountants}.ts, identity/team-{client,access,membership}.ts, src/hosted/components/EarlierAccessNotice.tsx; test server/src/__tests__/routes-invited-again.test.ts.
+
+## 2027-01-01 - A payment can get its matter with its client (MAL-1935)
+- Why: Malafat's "Choose client" for a payment recorded with no client also names the matter.
+- Changed (server): `PUT /v1/payments/{paymentId}/client` takes an optional `projectId`, the client's own and in the payment's currency (`PROJECT_CUSTOMER_MISMATCH`, `CURRENCY_MISMATCH` otherwise), whoever owns the firm's money. Left out, the payment keeps what it has, as before. `GET /v1/payments` and `/v1/payments/lookalikes` take `noClient=true`: only payments with no client (1.691.0-mut2763). No migration, and no portal or phone change.
+- Files: server/src/schemas.ts, routes/payments.ts, repositories/{ports,prisma,memory}.ts.
+
+## 2027-01-01 - Tax withheld at source: the year's total, and wherever a payment is short (MUT-2763)
+- Why: withheld tax could only be set while recording a payment, as a percent, and nothing showed the year's total with its payments.
+- Changed (website): Reports' card has the total per currency and each client's payments; the business Home shows a line for this year once something was withheld (amount covered until Show), which opens the card. A recorded payment without a document can have withheld tax set, changed or removed. Record payment asks where the rest is when the amount is less than owed, and so does a statement's money-in row: its answer records the payment on the owed amount at once and links the row to it. An answer that got no reply holds Confirm and is sent again as it was, so the payment is never recorded twice.
+- Changed (server): `GET /v1/summaries/withholding` also answers `totals` and each row's `items` (1.694.0-mut2763). No migration.
+- Files: server/src/summaries/withholding.ts, routes/summaries.ts, schemas.ts; src/hosted/components/{WithholdingPane,ShortfallQuestion,WithholdingField,RedateDrawer,RecordPaymentDrawer}.tsx, pages/statements/ShortInvoice.tsx, pages/views/WithholdingCard.tsx, pages/home/business/FiguresReveal.tsx.
+- `GET /v1/summaries/withholding` needs `payments:read` beside `summaries:read`, since it lists single payments; the card and Home's line are not offered without it. Malafat's key has both.
+- From the second read: a row whose payment was recorded and not linked goes back to that payment, never to income for the client the bank names; a payment the person saw and left, or one of a client nobody named, is never linked by itself; a row whose answer is unfinished can't be edited or moved until it is; the payment takes the day the person gave the row (more than 7 days from the bank's own day asks nothing, since the link could not stay); a refusal such as a closed month ends its attempt, so saving again after the month is reopened works.
+
+## 2027-01-01 - Before a receipt is issued, the website asks whether its money is for an owed invoice or recorded already (MUT-2829)
+- Why: a tax invoice/receipt or a receipt on its own, beside a tax invoice still owed, left the invoice owed and counted the sale and its VAT again; a receipt for money recorded already added a second payment.
+- Changed (website): after Issue, and only with something to ask, the drawer asks "Is this payment for this invoice?" (This invoice issues the receipt that pays it; Something else issues what was chosen), then "Already recorded?" (Same payment uses the recorded one: its receipt is issued from it, or, when it has one, its money goes on the invoice and nothing is issued). A recorded payment of another amount fills the form with that amount, to read before issuing. The question takes no answer for its first half second, and closing the drawer while it looks issues nothing. Never refused; what can't be asked issues as before. Not asked when converting a quote, billing a delivery note, for a repeat or for several cheques.
+- Undo: in the message after Same payment, and on the invoice's page beside the payment.
+- A receipt that pays an invoice no longer offers Tax invoice/receipt in the drawer. An invoice-receipt issued as an invoice's receipt starts no repeat.
+- Texts approved by Basel, 2027-01-01. Not here: the phone, and Malafat asking the same.
+- No migration or contract change. Files: src/hosted/components/{MoneyQuestion,RecordedMoneyQuestion,PaymentsOnInvoice,LookalikeQuestion,IssueDocumentDrawer}.tsx, components/issueErrorText.ts, data/recordedMoney*.ts, pages/views/IssuedDocuments.tsx. ADR-828.
+- While an answer is missing, the form's fields are locked and the drawer only sends that same request again, never another document. Closing the drawer forgets it. Offline, issuing fails at once. After a refusal the next press is a new request; a request is repeated only while the form still says what it said, so an edit before "Issue without a number" is kept.
+- A form closed or reloaded before its answer came asks on opening what became of that request, and issues nothing meanwhile: it names the document that was issued (or the invoice the payment was put on), waits while it runs, or says it can't reach the server. The same is asked when another tab, or a form closed while it was still saving, sent one meanwhile; a closed form sends nothing. The browser keeps the request's key and time only, and for Same payment the two ids.
+- Server: a resend of a request that had issued returns that document before any other check; a request that died is taken over after 5 minutes; `GET /v1/issuing/requests/{idempotencyKey}`. No new text. Files: src/hosted/data/sentIssues.ts, components/issuing/SentBeforeNotice.tsx, server/src/{idempotency,routes/issuing,routes/recorded-money}.ts; tests IssueLostAnswer, issue-lost-answer.
+
+## 2027-01-01 - An invoice-receipt keeps its VAT when its money paid a charge recorded without VAT (MUT-2841)
+- Why: the money counted through the charge, which has no VAT, so the VAT the document prints was missing from the report. Live in api-v0.46.0. Counted on production on 2027-01-01: no business has such a document.
+- A charge the money has since left, by a correction of its agreement's terms, is read too, so a month's VAT stays as it was after the correction.
+- Changed: on a charge without VAT such money counts through its own tax document, on that document's date. Nothing stored changes.
+- No migration, contract or text change. Files: server/src/summaries/{output-vat,vat-load}.ts; tests output-vat, output-vat-later-changes.
+- After an agreement's correction (terms, VAT or amount) the month of the invoice-receipt stays as it was: the document takes off what the corrected charge counts, so the two always add up to it. Files: server/src/summaries/{output-vat,vat-load}.ts.
+
+## 2027-01-01 - Output VAT: a credit, a receipt's tax invoice and an invoice-receipt count what they should (MUT-2837)
+- Why: three older faults in the VAT report, live in api-v0.46.0. Crediting the unpaid part of a charge took off VAT that was never counted. A receipt's own tax invoice was read as the invoice of any charge its money was put on later. An invoice-receipt with no charge lost VAT when its money was put on one later.
+- Changed (ADR-831): a credit takes off only VAT that was counted. A tax invoice or invoice-receipt with no charge of its own keeps its VAT on its own date, for what its money had not paid a charge by then.
+- **Release note:** a credit on the unpaid part of a charge no longer lowers VAT, and money that already has its tax document counts on that document's date, whatever charge it is put on later (a charge with no document of its own stops counting on its own date once the money is on it, as before). If that charge gets a tax invoice too, both invoices count until one is credited. Where a figure was wrong, the right one shows, in a closed month too. Counted on production on 2027-01-01: no business has such a case. Nothing stored changes.
+- Not here: the day VAT counts on money received before it was for any charge (cases 3, 3c, 3e) waits for the accountant.
+- No migration, contract or text change. Files: server/src/summaries/{output-vat,vat-load}.ts, repositories/{memory,prisma,ports}.ts (`creditsOn`, `LinkedDocumentRow.creditId`), auth/store-guard.ts; tests output-vat, output-vat-later-changes.
+
+## 2027-01-01 - A receipt used in part asks for a tax invoice for the rest (MUT-2835)
+- Why: once part of a receipt's money was put on an invoice, nothing asked for a tax invoice for the rest, so its VAT could be missed.
+- Changed: the receipt's "Issue tax invoice" step stays, with the amount left. Issuing it uses up the payment and counts the VAT once, on the invoice's date (ADR-830). Receipts not used, or used up, are as before, and so are those that name an invoice (none is offered for their free money). One whose money was credited and given back no longer asks for an invoice.
+- No migration, contract or text change. Files: server/src/issuing/{receipt-invoice,ledger-plan,document-flow-load,recorded-money}.ts, income/amount-backing.ts, summaries/vat-load.ts, both stores; tests closed-month-vat, store-contract-issuing, store-contract-gl-posting.
+
+## 2027-01-01 - A later change no longer moves the VAT of an earlier month (MUT-2836)
+- Why: the VAT report is worked out from the payments as they stand now, so a cheque returned in November took October's VAT away, and a credit note that kept the money for the client moved VAT between two earlier months, closed or not.
+- Changed (Basel, 2027-01-01, option A): what a receipt counted stays in its month and the change counts on the day it happens. A returned cheque takes its receipt's VAT off on the day of the return, unless a tax invoice stands for the debt. A credit note takes its VAT off on its own date only. Money it freed counts on the next entry from the day it is put there. The month being closed or open makes no difference.
+- **Release note:** when a receipt's cheque is returned, or a credit note frees its money, in a later month, the VAT stays in the receipt's month and comes off in the month of the change. Counted on production on 2027-01-01: no business has such a case. Nothing stored changes.
+- General ledger: an entry that stands again after its month was closed is posted as today's adjustment. Undo of "Same payment" had left the VAT of a credited tax invoice out.
+- No migration, no contract or text change. Files: server/src/summaries/{output-vat,vat-load}.ts, repositories/{allocation-history,prisma,memory,ports}.ts, auth/store-guard.ts, general-ledger/engine.ts. ADR-829.
+
+## 2027-01-01 - Save works after a closed month is reopened from the form (MUT-2832)
+- Why: a refusal because the month is closed was kept as the request's final answer, so pressing Save again after reopening the month on the spot repeated it until something in the form changed.
+- Changed (server, so every form and the phone): PERIOD_CLOSED releases the Idempotency-Key, as a plan limit does. Every keyed route was read: a second run records no money twice. Applying a payment with another bank account, sent again, now also sets the account.
+- No migration, contract or text change. Files: server/src/idempotency.ts, routes/receivables.ts; tests routes-month-close-income, routes-income-payment-account.
+
+## 2027-01-01 - Money for an invoice that is still owed is counted once: the server part (MUT-2828, MUT-2829)
+- Why: a payment recorded beside an owed tax invoice was offered a second tax document (its VAT reported twice), and a receipt linked to it left the invoice owed, which invited a second payment. A receipt on the invoice beside an unapplied payment, or a receipt or tax invoice receipt on its own, counted the money twice.
+- Changed by itself (server): "To issue" offers an unapplied payment its receipt on the owed tax invoice, whatever the client's documents preference: an exact amount first, then the oldest invoice that covers it. A receipt linked to a payment that paid nothing yet pays the invoice it names when that owes it (same currency); otherwise it is only linked, as before. The invoice's next steps no longer ask to record money that waits for its receipt. Money a credit note gave back is due no document. Nothing recorded before changes by itself.
+- New for the question (no screen yet): GET /v1/issuing/recorded-money (what to ask), POST /v1/issued-documents/{id}/recorded-payment ("Same payment" for one that has its receipt), DELETE .../recorded-payment/{paymentId} (Undo). A caller that does not ask issues as before, with no new refusal. Putting or undoing is refused only when it would move VAT into or out of a closed month.
+- Not here: the question on the website and the phone. It waits for Basel's pick.
+- No migration. Contract 1.692.0-mut2829. Files: server/src/issuing/{documents-due,document-flow,ledger-plan,recorded-money}.ts, routes/recorded-money.ts, repositories/{memory,prisma,ports}.ts, auth/store-guard.ts. ADR-828.
+
+## 2027-01-01 - Papers, signature and stamp can be changed from the business page (MUT-2790, ADR-806, contract 1.690.0-mut2790)
+- Why: the Barmajiyat business page showed them view only.
+- Added, on the setup routes: `GET …/setup/papers` (one row per kind), `PUT` and `DELETE …/papers/{kind}`, `GET …/papers/{kind}/file`; `PUT` and `DELETE …/images/{signature|stamp}`. Owners and co-owners. Each change carries the version it read (409 when newer) and answers once per Idempotency-Key. Signature and stamp also need a passkey or an emailed code (`confirm.groups` gains `signatureAndStamp`), and wait for a synced firm's brand import.
+- The paper's file comes with its dates in one multipart call: the bucket takes uploads only from MTB3A's own pages.
+- The checks, scan, 30-day history and storage are MTB3A's own, moved to `business-papers/shelf.ts` and `business-brand/sign-image.ts` and used by both. MTB3A's own routes answer as before.
+- History: `business_paper.saved|removed` and `issuer_{signature|stamp}.saved|removed` with the person and `via`; signature and stamp also `setup.money.changed`.
+- Dark with BUSINESS_SETUP; papers also need BUSINESS_PAPERS. No migration. Files: server/src/{app,business-brand/sign-image,business-papers/shelf,platform/setup/{papers,money,declare,schemas,routes,confirm},routes/{business-papers,issuing}}.ts; test routes-partner-setup-papers.test.ts.
+
+## 2027-01-01 - A damaged picture is refused as a logo, signature or stamp (MUT-2838)
+- Why: the PDF engine reads some PNGs in a callback of its own, so what a damaged file threw there was caught nowhere. The upload was never answered, and it could stop the server or keep a print turn for good. Some metadata in a JPEG could keep it busy for minutes.
+- Changed (server): a PNG is read in full before the engine gets it (`plainPng`), so an upload answers 422 as for any file that isn't an image. So does one the engine would open that is over 16 million pixels or 64 MB, and any other over 80 MB once unpacked. PNG and JPEG go to the engine with only what it needs: no text, no metadata, turned as before (`plainJpeg`).
+- Every picture in every PDF goes the same way (`withReadableImages` in `printPdf`), and one document's pictures share one amount of memory. A stored one that can't be read fails to the caller, where an issued document prints again without that picture only, and a statement without its logo. A document nothing happens to for a minute fails alone and gives its turn back, and never more than two are drawn at once.
+- No migration, no contract change, no new text. Files: server/src/pdf/{png,jpeg,readable-images,print}.ts, issuing/pdf/render.ts; tests issuing/pdf/__tests__/logo-prints.test.ts.
+
+## 2027-01-01 - A business started in another Barmajiyat app gets its MTB3A record under the same id (BAR-131)
+- Why: a business made in Makhzan had no record here, so its owner saw it greyed ("No access in MTB3A") and nothing could be recorded in it.
+- Changed: when its owner opens MTB3A, a business they own in the Team service that has no record here gets one: the organization's id and name, them as owner, team source TEAM. The partner call takes an optional `organizationId` and does the same with the owner's Barmajiyat token, or connects the record when it is there. Never by name or email; never again for a business that started here and was erased, or while an erased one still has documents or files under its id. Malafat can't name an organization; the operator connects it.
+- Behind TEAM_PROFILE_LIST, the visit and the partner call alike. Contract 1.693.0-bar131, additive. No migration, no new text.
+- Files: server/src/identity/{team-businesses,team-profiles,team-client}.ts, routes/{me,partner-provisioning}.ts, repositories/*partner-profiles*.ts. ADR-832.
+
+## 2027-01-01 - Recorded: MTB3A is the money engine behind every app (MUT-2499)
+- ADR-833, with a note on ADR-611 point 4. Mthool's, Sondok's and Malafat's docs link the suite page. Docs only.
 
 ## 2027-01-01 - Invoicing setup: the chosen bank account shows as chosen (MUT-2809)
 - Why: while another account was being chosen both radios said checked, so the browser kept the printed one ticked, and pressing it to go back did nothing.

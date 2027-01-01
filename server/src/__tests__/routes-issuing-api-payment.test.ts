@@ -66,6 +66,25 @@ describe('MUT-668: an API-recorded payment issues a document, link only', () => 
     expect(await h.store.payments.getById(w.profileId, payment.id)).toMatchObject({ origin: 'INTEGRATION' });
   });
 
+  it('MUT-2828: its receipt on an owed tax invoice pays that invoice; the payment stays one and keeps its origin', async () => {
+    const w = await world();
+    const h = w.h;
+    const project = await read(await h.app.request('/v1/projects', json({ customerId: w.customerId, name: 'Case', currency: 'ILS', externalReference: { provider: 'MALAFAT', externalId: `p-${++n}` } }, { ...w.auth, ...idem() })));
+    const line = [{ description: 'Work', kind: 'SERVICE', quantity: '1', unitPrice: '500.00', pricesIncludeVat: true }];
+    const base = { documentDate: h.now().toISOString().slice(0, 10), currency: 'ILS', language: 'en', customerId: w.customerId, lines: line };
+    const issued = await h.app.request('/v1/issued-documents', json({ ...base, docType: 'TAX_INVOICE', projectId: project.id }, { ...w.on, ...idem() }));
+    expect(issued.status, await issued.clone().text()).toBe(201);
+    const invoice = await read(issued);
+    const payment = await recordViaApi(h, w);
+    expect(await dueItems(h, w)).toMatchObject([{ entry: { id: payment.id }, kind: 'RECEIPT', issuable: true, appliesToDocumentId: invoice.id }]);
+
+    const all = await h.app.request('/v1/issued-documents', json({ ...base, docType: 'RECEIPT', fromEntry: { kind: 'received', id: payment.id }, appliesToDocumentId: invoice.id }, { ...w.on, ...idem() }));
+    expect(all.status, await all.clone().text()).toBe(201);
+    expect(await h.store.payments.getById(w.profileId, payment.id)).toMatchObject({ origin: 'INTEGRATION', allocatedMinor: 50_000n });
+    expect(await h.store.receivables.getById(w.profileId, invoice.receivableId)).toMatchObject({ status: 'SETTLED', paidMinor: 50_000n });
+    expect(await dueItems(h, w)).toEqual([]);
+  });
+
   it('once a document exists the owning app can no longer reverse or correct it (409 HAS_DOCUMENT)', async () => {
     const w = await world();
     const h = w.h;

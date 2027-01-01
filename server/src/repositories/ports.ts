@@ -1162,7 +1162,8 @@ export interface ScanRepository {
 }
 
 export interface IdempotencyRepository {
-  claim(input: { organizationId: string; key: string; operation: string; fingerprint: string; at: Date }): Promise<IdempotencyClaim>;
+  /** `staleBefore` (MUT-2829): as in `UserIdempotencyRepository.claim`, only for an operation that finds what an earlier run of the same key wrote. Left out, a claim is held for ever. */
+  claim(input: { organizationId: string; key: string; operation: string; fingerprint: string; at: Date; staleBefore?: Date }): Promise<IdempotencyClaim>;
   /** The stored claim for GET /v1/operations/{key}; null when never claimed or released after a 5xx (M4). */
   get(organizationId: string, key: string): Promise<IdempotencyRecord | null>;
   complete(input: { organizationId: string; key: string; responseStatus: number; responseBody: unknown; at: Date }): Promise<void>;
@@ -1865,6 +1866,27 @@ export type CorrectAgreementResult =
     };
 
 /** A live allocation row with the fields of its POSTED payment a correction orders and tokens by (MUT-444). */
+/** MUT-2836: one allocation as it was written, ended or not, with what ended it. */
+export interface AllocationHistoryRow {
+  paymentId: string;
+  receivableId: string;
+  amountMinor: bigint;
+  createdAt: Date;
+  releasedAt: Date | null;
+  /** A credit note took it off its Owed (`releasedAt` is the note's own instant); an Undo or a terms correction did not. */
+  byCreditNote: boolean;
+  /** The organization's day its cheque was returned; null while its payment stands. */
+  bouncedOn: IsoDate | null;
+}
+
+/** Which payments' history to read: these, those that ever paid these Owed, those returned in a period, and those put to use again in one after a release. */
+export interface AllocationHistoryFilter {
+  paymentIds?: readonly string[];
+  receivableIds?: readonly string[];
+  bounced?: { from: IsoDate; to: IsoDate };
+  reused?: { from: Date; to: Date };
+}
+
 export interface LiveAllocationOn {
   allocation: AllocationRecord;
   payment: Pick<PaymentRecord, 'id' | 'number' | 'receivedOn' | 'createdAt' | 'allocatedMinor' | 'status'>;
@@ -2125,6 +2147,8 @@ export interface ReceivableRepository {
    */
   credit(organizationId: string, receivableId: string, input: CreditInput, at: Date, options?: { auditFor?: (result: { receivable: ReceivableRecord; credit: CreditRecord }) => AuditEventInput[] }): Promise<{ receivable: ReceivableRecord; credit: CreditRecord } | null>;
   listCredits(organizationId: string, receivableId: string): Promise<CreditRecord[]>;
+  /** MUT-2837: every credit on these receivables, in one read, by effective date. */
+  creditsOn(organizationId: string, receivableIds: readonly string[]): Promise<CreditRecord[]>;
   /**
    * MUT-1662: writes off the unpaid rest of a live Owed (outstanding becomes 0, status SETTLED), one conditional write
    * under the row lock. An Owed with nothing outstanding answers `nothing_outstanding`. `auditFor`'s rows commit with it.
@@ -2420,6 +2444,8 @@ export type AllocationState = 'unallocated' | 'partial' | 'allocated';
 
 export interface PaymentFilter {
   customerId?: string;
+  /** MAL-1935: only payments with no client; `customerId` beside it matches nothing. */
+  noClient?: boolean;
   /**
    * A payment with at least one allocation on this project, OR (MUT-65) one whose own `projectId` names it — the
    * latter only while it has no allocations at all (MUT-61 D2): a captured matter is a hint until Malafat allocates.
@@ -2509,6 +2535,11 @@ export interface PaymentRepository {
   /** MUT-444: the live allocation rows of POSTED payments on these receivables, with their payments' fields, in one read. */
   listLiveAllocationsOn(organizationId: string, receivableIds: readonly string[]): Promise<LiveAllocationOn[]>;
   /**
+   * MUT-2836: every allocation ever written of the payments the filter names (any of its parts), oldest first, on whatever
+   * Owed. Payments reversed otherwise than by a returned cheque are left out: none of them has a document.
+   */
+  allocationHistory(organizationId: string, filter: AllocationHistoryFilter): Promise<AllocationHistoryRow[]>;
+  /**
    * Appends allocations to a POSTED payment within its unallocated funds; same guarantees as create. Null when no such
    * payment. MUT-1015: `clientRequestKey` marks the rows a person's apply wrote (`allocationsByRequestKey`).
    */
@@ -2582,8 +2613,9 @@ export interface PaymentRepository {
   /**
    * MUT-712: sets the client of a POSTED payment saved with none (an unsorted Received on a Malafat firm), unallocated.
    * `stale` also covers a payment that already has a client or an allocation, so the route re-reads to tell them apart.
+   * `projectId` (MAL-1935): that client's matter; none keeps what the payment has.
    */
-  linkCustomer(organizationId: string, paymentId: string, expectedVersion: number, customerId: string, at: Date): Promise<UpdateResult<PaymentRecord>>;
+  linkCustomer(organizationId: string, paymentId: string, expectedVersion: number, customerId: string, at: Date, projectId?: string | null): Promise<UpdateResult<PaymentRecord>>;
   /**
    * MUT-2560 (ADR-815 d8): two payments that are the same money become one, in one transaction. The one that goes is
    * reversed (`SAME_PAYMENT_REASON`); the one that stays takes what it lacks: client, matter, bank account, receipt
@@ -10203,6 +10235,8 @@ export interface IssuingRepository {
   reconcileIdentity(organizationId: string, write: IdentityReconcileWrite, at: Date): Promise<'applied' | 'stale'>;
   /** MUT-924 (ADR-552): a document's clearances, oldest first; empty when it needed none. Readers still use `allocationNumber`. */
   clearances(organizationId: string, documentId: string): Promise<IssuedDocumentClearanceRecord[]>;
+  /** MUT-2829: the document this request issued, or null. Its answer may have been lost after it was written. */
+  issuedByKey(organizationId: string, requestKey: string): Promise<IssuedDocumentRecord | null>;
   /** MUT-1953 (ADR-556): the number already granted for this issue request, or null. */
   allocationGrant(organizationId: string, requestKey: string): Promise<AllocationGrantRecord | null>;
   /**
@@ -10452,6 +10486,14 @@ export interface IssuingRepository {
    * (the order a 320 applying it takes). The same key returns the same record; the Owed is never changed.
    */
   cancelPaymentRequest(organizationId: string, documentId: string, cancel: { reason: string | null; requestKey: string; userId: string }, at: Date): Promise<CancelPaymentRequestResult>;
+  /**
+   * MUT-2829 (ADR-828): puts a payment that has its receipt on the owed tax invoice it was for, up to what is owed, in one
+   * transaction that locks the payment, then the invoice's Owed. The client, the currency and `samePaymentOf` are read
+   * again under the locks. No document is issued. The row is marked (`onInvoiceMark`) for `takePaymentOffInvoice`.
+   */
+  putPaymentOnInvoice(organizationId: string, on: PaymentOnInvoice & { expectedVersion: number }, at: Date): Promise<PutPaymentOnInvoiceResult>;
+  /** MUT-2829: undoes `putPaymentOnInvoice`, only while the row it wrote still stands whole. */
+  takePaymentOffInvoice(organizationId: string, on: PaymentOnInvoice, at: Date): Promise<TakePaymentOffInvoiceResult>;
   /** MUT-662: each payment request's derived status, in one read per table (never per row). Other ids are left out. */
   paymentRequestFacts(organizationId: string, documentIds: readonly string[]): Promise<Map<string, PaymentRequestFacts>>;
   /**
@@ -10542,6 +10584,16 @@ export interface LinkedDocumentsQuery {
 }
 
 /** MUT-2027: an issued document's links, never its lines (`LinkedDocument` without the cancellation the loader adds). */
+/** MUT-2829: the tax invoice, the Owed its money lands on (`owedOf`), and the payment. */
+export interface PaymentOnInvoice {
+  documentId: string;
+  receivableId: string;
+  paymentId: string;
+}
+export type PutPaymentOnInvoiceResult = { kind: 'done'; payment: PaymentRecord; receivable: ReceivableRecord; amountMinor: bigint } | { kind: 'not_found' | 'stale' | 'not_usable' | 'not_owed' };
+/** `changed` is false for a repeat of an Undo already done. */
+export type TakePaymentOffInvoiceResult = { kind: 'done'; changed: boolean; payment: PaymentRecord; receivable: ReceivableRecord; amountMinor: bigint } | { kind: 'not_found' };
+
 export interface LinkedDocumentRow {
   id: string;
   docType: IssuedDocType;
@@ -10555,6 +10607,7 @@ export interface LinkedDocumentRow {
   grossMinor: bigint;
   /** MUT-2076: the date the document carries (a tax event's date). */
   documentDate: IsoDate;
+  issuedAt: Date;
 }
 
 export interface IncomeContextRecord {
@@ -12980,6 +13033,25 @@ export interface ProvisionPartnerProfileInput {
 }
 export type ProvisionPartnerProfileResult = { kind: 'created'; organization: Organization; integration: IntegrationRecord } | { kind: 'owner_unavailable' };
 
+/** BAR-131 (ADR-832): the record of a business that started in another app, under the organization's own id. The caller checked with the Team service who owns it. */
+export interface AddTeamBusinessInput {
+  organizationId: string;
+  ownerUserId: string;
+  name: string;
+  slug: string;
+  defaultCurrency: string;
+  timezone: string;
+  freeBusinessCap: number;
+  /** The app the business started in, as the Team service names it (audit only). */
+  home: string;
+  /** The app's tenant to connect with it; null when its owner opened MTB3A. */
+  connection: { provider: IntegrationProvider; externalTenantId: string } | null;
+  requestId: string | null;
+  at: Date;
+}
+/** `exists`: a record has this id, whoever's. `kept_records`: an erased business left something under it (`hasLeftovers`). Neither writes anything. */
+export type AddTeamBusinessResult = { kind: 'created'; organization: Organization; integration: IntegrationRecord | null } | { kind: 'owner_unavailable' | 'exists' | 'kept_records' };
+
 export interface ConnectOwnedProfileInput {
   ownerUserId: string;
   organizationId: string;
@@ -13017,6 +13089,10 @@ export interface PartnerProfileRepository {
    * the audit, all or none, under the person's row lock. UniqueViolation when the tenant was connected meanwhile.
    */
   provision(input: ProvisionPartnerProfileInput): Promise<ProvisionPartnerProfileResult>;
+  /** As `provision`, for a business the Team service has already: its id, and its team recorded as TEAM with nobody put there by MTB3A. */
+  addFromTeam(input: AddTeamBusinessInput): Promise<AddTeamBusinessResult>;
+  /** Whether an erased business left something under this id: documents and details kept by law, or files and papers still to be erased. */
+  hasLeftovers(organizationId: string): Promise<boolean>;
   /** MUT-2723: the businesses the person may connect to an app (`mayConnect`), oldest first. */
   listConnectable(userId: string): Promise<Organization[]>;
   /** Connects one of those to the app's tenant, audited. UniqueViolation when the tenant has another. */

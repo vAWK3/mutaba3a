@@ -16,6 +16,8 @@ export interface SeedMember { id: string; role: TeamRole; status: TeamMemberStat
 export interface TeamOrgRow { orgId: string; name: string | null; role: TeamRole; status: 'INVITED' | 'ACTIVE'; source: TeamSource; isOwner: boolean }
 /** `/v1/orgs/{orgId}/members/{id}` (Membership): REMOVED included. */
 export interface TeamMembership { id: string; role: TeamRole; status: TeamMemberStatus; isOwner: boolean; source: TeamSource; cacheTtlSeconds: number; outageGraceSeconds: number; rejoined?: { at: string } | null }
+/** `/v1/orgs/{orgId}` (Org, 0.7.0): `home` is the app the business started in. */
+export interface TeamOrg { orgId: string; name: string | null; ownerId: string; source: TeamSource; home: string; apps: string[] }
 export interface TeamEvent { seq: number; orgId: string; type: string; actor: string; target: string | null; app: string; at: string; detail?: Record<string, unknown> }
 
 /** BAR-85: the team changes a person can make (the Team service's person routes; `invite` carries an address). */
@@ -65,10 +67,10 @@ export class TeamClient {
     return AbortSignal.timeout(this.config.timeoutMs ?? TEAM_TIMEOUT_MS);
   }
 
-  private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  private async call<T>(method: string, path: string, body?: unknown, idToken?: string): Promise<T> {
     const res = await this.fetchImpl(new URL(path, this.config.baseUrl), {
       method,
-      headers: { 'content-type': 'application/json', 'x-service-key': `${this.config.app}.${this.config.secret}` },
+      headers: { 'content-type': 'application/json', 'x-service-key': `${this.config.app}.${this.config.secret}`, ...(idToken ? { authorization: `Bearer ${idToken}` } : {}) },
       signal: this.signal(),
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
@@ -117,6 +119,21 @@ export class TeamClient {
       if (e instanceof TeamClientError && e.status === 404 && e.code === 'ORG_NOT_FOUND') return null;
       throw e;
     }
+  }
+
+  /** BAR-131: what a business is. null when there is none MTB3A is connected to. */
+  async organization(orgId: string): Promise<TeamOrg | null> {
+    try {
+      return await this.call('GET', `/v1/orgs/${encodeURIComponent(orgId)}`);
+    } catch (e) {
+      if (e instanceof TeamClientError && e.status === 404 && e.code === 'ORG_NOT_FOUND') return null;
+      throw e;
+    }
+  }
+
+  /** BAR-131: connects MTB3A to a business that started elsewhere. Its owner only, with their fresh Barmajiyat token, used for this call and never kept. Safe to repeat. */
+  connectSelf(orgId: string, idToken: string): Promise<{ apps: string[]; changed: boolean }> {
+    return this.call('PUT', `/v1/orgs/${encodeURIComponent(orgId)}/apps/${encodeURIComponent(this.config.app)}`, undefined, idToken);
   }
 
   /** BAR-63: the businesses a person belongs to, by uid (REMOVED excluded). */

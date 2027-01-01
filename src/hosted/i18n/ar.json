@@ -2623,9 +2623,24 @@
       "percent": "نسبة الاقتطاع من المصدر",
       "received": "محصَّل {amount}",
       "invalid": "أدخل نسبة أكبر من 0 وأقل من 100",
+      "amount": "مبلغ",
+      "amountLabel": "المبلغ المقتطع من المصدر",
+      "amountInvalid": "أدخل مبلغًا أكبر من 0 وأقل من المبلغ الكامل",
+      "full": "المبلغ الكامل ({currency})",
+      "short": "المبلغ أقل بـ{amount}",
+      "withheld": "اقتُطع من المصدر",
+      "still": "ما زال للتحصيل",
       "report": {
         "title": "اقتطاع الضريبة من المصدر",
-        "noClient": "بلا زبون"
+        "noClient": "بلا زبون",
+        "payments": {
+          "zero": "لا دفعات",
+          "one": "دفعة واحدة",
+          "two": "دفعتان",
+          "few": "{count} دفعات",
+          "many": "{count} دفعة",
+          "other": "{count} دفعة"
+        }
       }
     },
     "settle": {
@@ -8844,6 +8859,12 @@
     "madeIn": {
       "malafat": "من Malafat",
       "mtb3a": "من متابعة"
+    },
+    "recordedMoney": {
+      "one": "هل هذه الدفعة لهذه الفاتورة؟",
+      "several": "هل هذه الدفعة لإحدى هذه الفواتير؟",
+      "thisInvoice": "هذه الفاتورة",
+      "somethingElse": "لأمر آخر"
     },
     "lookalike": {
       "title": "هل سُجّلت سابقًا؟",

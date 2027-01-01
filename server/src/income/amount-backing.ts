@@ -133,10 +133,14 @@ function moneyOf(d: LinkedDocument): string[] {
   return [...(d.paymentId ? [d.paymentId] : []), ...d.paymentLineIds];
 }
 
-/** The direct documents plus those that refer to them: credit notes on them, receipts paying them, 320s on a request. */
+/**
+ * The direct documents plus those that refer to them: credit notes on them, receipts paying them, 320s on a request. Not
+ * the tax invoice for the rest of a receipt that paid this Owed too (MUT-2835): that one bills an Owed of its own.
+ */
 function withReferring(facts: IncomeBackingFacts, direct: readonly LinkedDocument[]): BackingDocument[] {
+  const billsAnother = (d: LinkedDocument) => d.docType === 'TAX_INVOICE' && d.receivableId !== null;
   const ids = new Set(direct.map((d) => d.id));
-  return toBacking(uniqueById([...direct, ...live(facts).filter((d) => d.originalId !== null && ids.has(d.originalId))]));
+  return toBacking(uniqueById([...direct, ...live(facts).filter((d) => d.originalId !== null && ids.has(d.originalId) && !billsAnother(d))]));
 }
 
 /** The direct documents plus the ones they refer to (the 305 a receipt pays, the request a 320 settles). */

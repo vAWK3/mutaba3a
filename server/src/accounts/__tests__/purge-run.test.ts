@@ -129,6 +129,20 @@ describe('runAccountPurge (MUT-333)', () => {
     expect(storage.objects.size).toBe(0);
   });
 
+  it('leaves the files of a record made again under an id another run has finished (BAR-131)', async () => {
+    const { store, storage, run } = world();
+    const { user } = await closingPerson(store);
+    await run();
+    const { personalOrganization } = await store.users.create({ email: 'again@studio.ps', displayName: 'Rana', passwordHash: '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA', locale: 'en', personal: { name: 'Personal', slug: `personal-${randomUUID()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: DUE });
+    const key = receiptStorageKey(personalOrganization.id, 'r1');
+    storage.put(key, { sizeBytes: 1, contentType: null });
+    // What this run read before the other one finished.
+    store.accountPurge.listStoragePurges = async () => [personalOrganization.id];
+    await run();
+    expect(await store.users.getById(user.id)).toBeNull();
+    expect([...storage.objects.keys()]).toEqual([key]);
+  });
+
   it('stops at the per-run cap and at the time budget, saying the run is incomplete (D11, R13)', async () => {
     const { store, run } = world();
     for (let i = 0; i < 3; i++) await closingPerson(store);

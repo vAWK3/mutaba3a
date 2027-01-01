@@ -492,9 +492,11 @@ import { postingFor } from '../bills/posting.js';
 import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state.js';
 import { COPY_REPLAY_MS, type CopyKind } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, owedPaidBy, paidByOf, standsForAmount, type MoneyDocument } from '../issuing/billing-documents.js';
-import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
+import { allocationHistoryOf, freedByCreditNoteAt } from './allocation-history.js';
+import { freeMinor, onInvoiceMark, receiptOf, samePaymentOf, undoneMark, vatMonthsMoved, withCreditNotes } from '../issuing/recorded-money.js';
+import { creditNoteRefusal, entryAmount, fromEntryMode, linkedPays, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
 import { deliveryNoteRefusal, isLiveNoteInvoice, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
-import { billsRequestShare, hasNoOwnOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, receiptPaymentIds, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
+import { billsRequestShare, hasNoOwnOwed, invoicePostsOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, receiptMoneyOf, receiptPaymentIds, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { planRelease, splitCredit } from '../issuing/credit-split.js';
 import { currentConsent } from '../issuing/consent.js';
@@ -2958,6 +2960,10 @@ export class MemoryLedgerStore implements LedgerStore {
       return this.issueNow(input, at);
     },
     clearances: async (organizationId, documentId) => (this.issuedClearances.get(documentId) ?? []).filter((c) => c.organizationId === organizationId).map((c) => ({ ...c })),
+    issuedByKey: async (organizationId, requestKey) => {
+      const d = [...this.issuedDocMap.values()].find((x) => x.organizationId === organizationId && x.requestKey === requestKey);
+      return d ? cloneIssued(d) : null;
+    },
     allocationGrant: async (organizationId, requestKey) => {
       const g = this.allocationGrants.get(`${organizationId}:${requestKey}`);
       return g ? { ...g } : null;
@@ -3045,7 +3051,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const ids = new Set(first.map((d) => d.id));
       const refers = new Set(first.flatMap((d) => (d.originalId ? [d.originalId] : [])));
       const hop = docs.filter((d) => !ids.has(d.id) && ((d.originalId !== null && ids.has(d.originalId)) || refers.has(d.id)));
-      return [...first, ...hop].map((d) => ({ id: d.id, docType: d.docType, number: d.number, receivableId: d.receivableId, paymentId: d.paymentId, shareReceivableId: d.shareReceivableId, originalId: d.originalId, paymentLineIds: linesOf(d), documentDate: d.documentDate, grossMinor: d.grossMinor }));
+      return [...first, ...hop].map((d) => ({ id: d.id, docType: d.docType, number: d.number, receivableId: d.receivableId, paymentId: d.paymentId, shareReceivableId: d.shareReceivableId, originalId: d.originalId, paymentLineIds: linesOf(d), documentDate: d.documentDate, issuedAt: d.issuedAt, grossMinor: d.grossMinor }));
     },
     invoiceDocumentOn: async (organizationId, receivableId) => {
       const d = [...this.issuedDocMap.values()]
@@ -3316,6 +3322,49 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((d) => !q.after || (q.by === 'number' ? d.number > q.after.number : d.documentDate > q.after.documentDate || (d.documentDate === q.after.documentDate && d.number > q.after.number)))
         .slice(0, q.limit)
         .map(cloneIssued),
+    putPaymentOnInvoice: async (organizationId, on, at) => {
+      // Read first: nothing below waits, so two at once take turns as they do under Postgres's locks.
+      const documents = await withCreditNotes((links) => this.issuing.linkedDocuments(organizationId, links), [on.paymentId]);
+      const payment = this.pays.get(on.paymentId);
+      const r = this.recs.get(on.receivableId);
+      const invoice = this.issuedDocMap.get(on.documentId);
+      if (!payment || !r || !invoice || payment.organizationId !== organizationId || r.organizationId !== organizationId || r.deletedAt || !payment.customerId || payment.customerId !== r.customerId || payment.currency !== r.currency) return { kind: 'not_found' };
+      if (!this.countsFromPut(payment, null)) this.assertOpenMonths(organizationId, vatMonthsMoved(receiptOf(payment.id, documents), invoice));
+      if (payment.version !== on.expectedVersion) return { kind: 'stale' };
+      if (samePaymentOf(payment, documents, on.documentId) !== 'PUT_ON_INVOICE') return { kind: 'not_usable' };
+      const owedMinor = r.status === 'OPEN' ? outstanding(r) : 0n;
+      if (owedMinor <= 0n) return { kind: 'not_owed' };
+      // MUT-2194: a request's invoice a credit note took back whole.
+      const credited = [...this.issuedDocMap.values()].reduce((sum, d) => sum + (d.docType === 'CREDIT_NOTE' && d.originalId === invoice.id ? d.grossMinor : 0n), 0n);
+      if (billsRequestShare(invoice) && credited >= invoice.grossMinor) return { kind: 'not_owed' };
+      const amountMinor = freeMinor(payment) < owedMinor ? freeMinor(payment) : owedMinor;
+      const rows = this.applyAllocations(payment, [{ receivableId: r.id, amountMinor }], at, true);
+      const key = `${organizationId}:${onInvoiceMark(on.documentId)}`;
+      this.allocationKeys.set(key, [...(this.allocationKeys.get(key) ?? []), ...rows.map((a) => a.id)]);
+      return { kind: 'done', payment: { ...payment }, receivable: { ...r }, amountMinor };
+    },
+    takePaymentOffInvoice: async (organizationId, on, at) => {
+      const documents = await this.issuing.linkedDocuments(organizationId, { receivableIds: [], paymentIds: [on.paymentId], documentIds: [] });
+      const key = `${organizationId}:${onInvoiceMark(on.documentId)}`;
+      const marked = this.allocationKeys.get(key) ?? [];
+      const ofPayment = (a: AllocationRecord | undefined) => a?.organizationId === organizationId && a.paymentId === on.paymentId && a.receivableId === on.receivableId;
+      const row = marked.map((id) => this.allocs.get(id)).find((a) => ofPayment(a) && !a!.releasedAt);
+      // Money of it still here in another row (a credit note split the one that was put): nothing was undone.
+      const all = [...this.allocs.values()].filter(ofPayment);
+      const undone = all.some((a) => !a.releasedAt) ? undefined : all.find((a) => a.clientRequestKey === undoneMark(on.documentId));
+      const found = row ?? undone;
+      const payment = found ? this.pays.get(found.paymentId) : undefined;
+      if (!found || payment?.status !== 'POSTED') return { kind: 'not_found' };
+      const r = this.recs.get(found.receivableId)!;
+      if (!row) return { kind: 'done', changed: false, payment: { ...payment }, receivable: { ...r }, amountMinor: found.amountMinor };
+      if (!this.countsFromPut(payment, row.createdAt)) this.assertOpenMonths(organizationId, vatMonthsMoved(receiptOf(payment.id, documents), this.issuedDocMap.get(on.documentId) ?? null));
+      Object.assign(row, { releasedAt: at, clientRequestKey: undoneMark(on.documentId) });
+      this.allocationKeys.set(key, marked.filter((id) => id !== row.id));
+      r.paidMinor -= row.amountMinor;
+      settle(r);
+      Object.assign(payment, { allocatedMinor: payment.allocatedMinor - row.amountMinor, version: payment.version + 1, updatedAt: at });
+      return { kind: 'done', changed: true, payment: { ...payment }, receivable: { ...r }, amountMinor: row.amountMinor };
+    },
     cancelPaymentRequest: async (organizationId, documentId, cancel, at): Promise<CancelPaymentRequestResult> => {
       const replay = [...this.issuedCancellations.values()].find((c) => c.organizationId === organizationId && c.requestKey === cancel.requestKey);
       if (replay) return replay.documentId === documentId ? { kind: 'cancelled', cancellation: { ...replay }, created: false } : { kind: 'not_found' };
@@ -3806,7 +3855,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const event of issueUsageEvents(input.usage, input, id, document.allocationSource, at)) this.usage.recordNow(event, event.kind === 'DOCUMENT_ISSUED' ? cap : null);
   }
 
-  private issueLinked(input: IssueDocumentInput, at: Date, entry: EntryState): IssueResult {
+  private issueLinked(input: IssueDocumentInput, at: Date, entry: EntryState, paysReceivableId: string | null = null): IssueResult {
     const refusal = fromEntryRefusal({ ok: true, customerId: entry.customerId, currency: entry.currency, amountMinor: entryAmount(entry) }, input);
     if (refusal) return refusal;
     const capped = this.documentCapRefusal(input, at);
@@ -3815,6 +3864,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const record = from.kind === 'receivable' ? this.recs.get(from.id)! : this.pays.get(from.id)!;
     record.version += 1;
     if ('updatedAt' in record) record.updatedAt = at;
+    if (paysReceivableId) this.applyAllocations(this.pays.get(from.id)!, [{ receivableId: paysReceivableId, amountMinor: entry.grossMinor }], at, true);
     const number = this.takeIssuedNumber(input);
     const id = randomUUID();
     const document = this.writeIssued(input, at, id, number, { receivableId: from.kind === 'receivable' ? from.id : null, paymentId: from.kind === 'payment' ? from.id : null, creditId: null, shareReceivableId: from.kind === 'payment' ? (from.shareOf ?? null) : null });
@@ -3846,6 +3896,8 @@ export class MemoryLedgerStore implements LedgerStore {
     let originalReceivable: ReceivableRecord | null = null;
     /** MUT-2167 (ADR-642): the receipt's Received a 305 for that receipt links to (it posts nothing). */
     let documentsPaymentId: string | null = null;
+    /** MUT-2835: the receipt's Received whose free rest a 305 is for: they pay the Owed it posts. */
+    let restOf: PaymentRecord[] = [];
     /** MUT-2168 (ADR-642): the request's Owed a 305 for its open amount bills. */
     let billsShareOf: string | null = null;
     const requestFirst = originalId && invoicesEarlierDocument(input) ? docs.find((d) => d.id === originalId && d.docType === 'PAYMENT_REQUEST') : undefined;
@@ -3866,18 +3918,21 @@ export class MemoryLedgerStore implements LedgerStore {
     } else if (originalId && invoicesEarlierDocument(input)) {
       const receipt = docs.find((d) => d.id === originalId) ?? null;
       const paymentIds = receipt ? receiptPaymentIds(receipt) : [];
+      const payments = paymentIds.flatMap((id) => this.pays.get(id) ?? []);
+      const money = receiptMoneyOf(payments);
       const refusal = receiptInvoiceRefusal(
         {
           receipt,
           moneyStands: paymentIds.length > 0 && paymentIds.every((id) => this.pays.get(id)?.status === 'POSTED'),
-          paysOwed: [...this.allocs.values()].some((a) => paymentIds.includes(a.paymentId) && !a.releasedAt),
+          money,
           // MUT-2194: a 305 credit notes cover in full leaves the receipt without a tax document again.
-          documented: docs.some((d) => d.docType === 'TAX_INVOICE' && d.originalId === originalId && isLive({ grossMinor: d.grossMinor, creditedMinor: this.creditedOn(d) })),
+          documented: docs.some((d) => d.docType === 'TAX_INVOICE' && d.receivableId === null && d.originalId === originalId && isLive({ grossMinor: d.grossMinor, creditedMinor: this.creditedOn(d) })),
         },
         input,
       );
       if (refusal) return refusal;
-      documentsPaymentId = receipt!.paymentId ?? paymentIds[0]!;
+      if (invoicePostsOwed(money, [...this.allocs.values()].filter((a) => paymentIds.includes(a.paymentId)))) restOf = payments.filter((p) => freeMinor(p) > 0n);
+      else documentsPaymentId = receipt!.paymentId ?? paymentIds[0]!;
     } else if (creditsUnowed) {
       // MUT-2194 (ADR-642 point 7): it posts nothing to the ledger, as the 305 it credits posted nothing.
       if (creditsUnowed.customerId !== input.customerId) return { kind: 'original_not_found' };
@@ -3900,9 +3955,12 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       // MUT-2194: a request's 305 that a credit note covers in full takes no receipt: the money goes to the 300 again.
       if (input.docType !== 'CREDIT_NOTE' && billsRequestShare(original) && this.creditedOn(original) >= original.grossMinor) return { kind: 'exceeds_outstanding', outstandingMinor: 0n };
-      // MUT-660: a linked receipt names the invoice its payment already paid; nothing is allocated, so no outstanding check.
-      if (linked) return this.issueLinked(input, at, entry!);
       const outstandingMinor = r.status === 'OPEN' ? outstanding(r) : 0n;
+      if (linked) {
+        // MUT-660: a linked document moves no money. MUT-2828: a payment that paid nothing yet pays what it names, when that owes it.
+        const pays = linkedPays(entry) && original.currency === input.currency && input.composed.grossMinor <= outstandingMinor;
+        return this.issueLinked(input, at, entry!, pays ? r.id : null);
+      }
       if (input.docType === 'CREDIT_NOTE') {
         const notes = docs.filter((c) => c.docType === 'CREDIT_NOTE' && c.originalId === original.id);
         const noted = notes.reduce((sum, c) => sum + c.grossMinor, 0n);
@@ -3954,7 +4012,7 @@ export class MemoryLedgerStore implements LedgerStore {
     // MUT-1177: a walk-in 320 posts its money to the profile's hidden walk-in client; the document names none.
     const walkInId = input.walkIn && input.docType === 'TAX_INVOICE_RECEIPT' ? walkInSalesCustomerIdOf(organizationId) : null;
     const ledgerInput = walkInId ? { ...input, customerId: walkInId } : input;
-    const dated = ledgerPlan(ledgerInput, 0);
+    const dated = ledgerPlan(ledgerInput, 0, restOf.length > 0);
     this.assertOpenMonths(organizationId, [
       dated.receivable && !fromReceivable ? dated.receivable.postingDate : null,
       ...(fromPayment || input.fromBundle ? [] : dated.payments.map((p) => p.receivedOn)),
@@ -3963,7 +4021,7 @@ export class MemoryLedgerStore implements LedgerStore {
     ]);
     // Every check passed: from here on nothing refuses, so the number is never wasted.
     const number = this.takeIssuedNumber(input);
-    const plan = ledgerPlan(ledgerInput, number);
+    const plan = ledgerPlan(ledgerInput, number, restOf.length > 0);
     const id = randomUUID();
     if (walkInId && !this.custs.has(walkInId)) this.custs.set(walkInId, walkInSalesCustomer(organizationId, at));
     let receivableId: string | null = null;
@@ -3979,6 +4037,7 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-662: a payment request's Owed is an ordinary one (ADJUSTMENT, no origin id): cancelling the request leaves it.
       receivableId = this.newReceivable({ ...rest, title, organizationId, projectId: input.projectId ?? null, agreementId: null, originId: rest.origin === 'ISSUED_DOCUMENT' ? id : null, postedAt: at, createdByUserId: input.createdByUserId }).id;
     }
+    for (const p of restOf) this.applyAllocations(p, [{ receivableId: receivableId!, amountMinor: freeMinor(p) }], at, true);
     const lineLinks: Array<{ paymentId: string | null; chequeId: string | null }> = [];
     if (plan.payments.length > 0 && fromPayment) {
       // I1-a: the captured Received becomes the document's and pays its Owed (320) or the invoice it names (400).
@@ -4083,6 +4142,14 @@ export class MemoryLedgerStore implements LedgerStore {
     };
     this.refundMap.set(refund.id, refund);
     return refund.id;
+  }
+
+  /** MUT-2836: money put on an invoice (null: now) after a credit note freed it moves no earlier month's VAT (`vatMonthsMovedTx`). */
+  private countsFromPut(payment: PaymentRecord, putAt: Date | null): boolean {
+    const ended = [...this.allocs.values()].filter((a) => a.paymentId === payment.id && a.releasedAt);
+    const notes = [...this.issuedDocMap.values()].filter((d) => d.organizationId === payment.organizationId && d.docType === 'CREDIT_NOTE');
+    const freedAt = freedByCreditNoteAt(allocationHistoryOf(ended.map((a) => ({ ...a, bouncedOn: null })), notes.map((n) => n.issuedAt)));
+    return freedAt !== null && (putAt === null || putAt.getTime() > freedAt);
   }
 
   /** MUT-643 (D8): a payment a refund drew on. */
@@ -6011,7 +6078,7 @@ export class MemoryLedgerStore implements LedgerStore {
   }
 
   readonly idempotency: IdempotencyRepository = {
-    claim: async ({ organizationId, key, operation, fingerprint, at }): Promise<IdempotencyClaim> => {
+    claim: async ({ organizationId, key, operation, fingerprint, at, staleBefore }): Promise<IdempotencyClaim> => {
       const id = `${organizationId}:${key}`;
       const existing = this.idem.get(id);
       const outcome = resolveClaim(existing, operation, fingerprint);
@@ -6020,6 +6087,10 @@ export class MemoryLedgerStore implements LedgerStore {
         return { kind: 'new' };
       }
       if (outcome === 'replay') return { kind: 'replay', record: { ...existing! } };
+      if (outcome === 'in_progress' && staleBefore && existing!.createdAt < staleBefore) {
+        existing!.createdAt = at;
+        return { kind: 'new' };
+      }
       return { kind: outcome };
     },
     complete: async ({ organizationId, key, responseStatus, responseBody, at }) => {
@@ -7190,12 +7261,13 @@ export class MemoryLedgerStore implements LedgerStore {
         .map((r) => ({ ...r })),
     listCredits: async (organizationId, receivableId) =>
       [...this.credits.values()].filter((c) => c.organizationId === organizationId && c.receivableId === receivableId).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1)).map((c) => ({ ...c })),
+    creditsOn: async (organizationId, receivableIds) => [...this.credits.values()].filter((c) => c.organizationId === organizationId && receivableIds.includes(c.receivableId)).sort((a, b) => (a.effectiveDate < b.effectiveDate ? -1 : a.effectiveDate > b.effectiveDate ? 1 : a.id < b.id ? -1 : 1)).map((c) => ({ ...c })),
     creditsIn: async (organizationId, from, to) =>
       [...this.credits.values()]
-        .filter((c) => c.organizationId === organizationId && c.effectiveDate >= from && c.effectiveDate <= to && c.vatMinor > 0n)
+        .filter((c) => c.organizationId === organizationId && c.effectiveDate >= from && c.effectiveDate <= to)
         .flatMap((c) => {
           const r = this.recs.get(c.receivableId);
-          return r && !r.deletedAt ? [{ credit: { ...c }, receivable: { id: r.id, currency: r.currency, title: r.title, customerId: r.customerId, projectId: r.projectId, pricesIncludeVat: r.pricesIncludeVat ?? null } }] : [];
+          return r && !r.deletedAt && (r.vatMinor ?? 0n) > 0n ? [{ credit: { ...c }, receivable: { id: r.id, currency: r.currency, title: r.title, customerId: r.customerId, projectId: r.projectId, pricesIncludeVat: r.pricesIncludeVat ?? null } }] : [];
         })
         .sort((a, b) => (a.credit.effectiveDate < b.credit.effectiveDate ? -1 : a.credit.effectiveDate > b.credit.effectiveDate ? 1 : a.credit.id < b.credit.id ? -1 : 1)),
     statementSources: async (organizationId, customerId, currency) => {
@@ -7319,6 +7391,7 @@ export class MemoryLedgerStore implements LedgerStore {
           (p) =>
             p.organizationId === organizationId &&
             (!filter.customerId || p.customerId === filter.customerId) &&
+            (!filter.noClient || p.customerId === null) &&
             (!filter.status || p.status === filter.status) &&
             (!filter.receivedBefore || p.receivedOn <= filter.receivedBefore) &&
             (!filter.receivedAfter || p.receivedOn >= filter.receivedAfter) &&
@@ -7352,6 +7425,20 @@ export class MemoryLedgerStore implements LedgerStore {
           const p = this.pays.get(a.paymentId)!;
           return { allocation: { ...a }, payment: { id: p.id, number: p.number, receivedOn: p.receivedOn, createdAt: p.createdAt, allocatedMinor: p.allocatedMinor, status: p.status } };
         });
+    },
+    allocationHistory: async (organizationId, { paymentIds = [], receivableIds = [], bounced, reused }) => {
+      const all = [...this.allocs.values()].filter((a) => a.organizationId === organizationId);
+      const returned = new Map([...this.chequeMap.values()].flatMap((q) => (q.organizationId === organizationId && q.paymentId && q.state === 'BOUNCED' ? [[q.paymentId, q.stateOn] as const] : [])));
+      const named = new Set<string>(paymentIds);
+      for (const a of all) if (receivableIds.includes(a.receivableId)) named.add(a.paymentId);
+      if (bounced) for (const [id, on] of returned) if (on >= bounced.from && on <= bounced.to) named.add(id);
+      if (reused) for (const a of all) if (a.createdAt >= reused.from && a.createdAt <= reused.to && all.some((b) => b.paymentId === a.paymentId && b.releasedAt)) named.add(a.paymentId);
+      const rows = all
+        .filter((a) => named.has(a.paymentId) && (this.pays.get(a.paymentId)?.status === 'POSTED' || this.pays.get(a.paymentId)?.reversalReasonCode === CHEQUE_BOUNCED))
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))
+        .map((a) => ({ ...a, bouncedOn: this.pays.get(a.paymentId)?.status === 'POSTED' ? null : (returned.get(a.paymentId) ?? null) }));
+      const notes = [...this.issuedDocMap.values()].filter((d) => d.organizationId === organizationId && d.docType === 'CREDIT_NOTE').map((d) => d.issuedAt);
+      return allocationHistoryOf(rows, notes);
     },
     allocate: async (organizationId, paymentId, requested: AllocationInput[], at, clientRequestKey) => {
       const payment = this.pays.get(paymentId);
@@ -7504,13 +7591,13 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(p, { paymentAccountId, version: p.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...p } };
     },
-    linkCustomer: async (organizationId, paymentId, expectedVersion, customerId, at) => {
+    linkCustomer: async (organizationId, paymentId, expectedVersion, customerId, at, projectId) => {
       const p = this.pays.get(paymentId);
       if (!p || p.organizationId !== organizationId) return { kind: 'not_found' };
       if (p.status !== 'POSTED' || p.customerId !== null || p.allocatedMinor > 0n || p.version !== expectedVersion) return { kind: 'stale', record: { ...p } };
       this.assertOpenMonths(organizationId, [p.receivedOn]);
       // MUT-1956: a client chosen later ends a private sale.
-      Object.assign(p, { customerId, privateSale: false, version: p.version + 1, updatedAt: at });
+      Object.assign(p, { customerId, ...(projectId ? { projectId } : {}), privateSale: false, version: p.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...p } };
     },
     // MUT-2560: synchronous from the first check to the last write, as `correct`.
@@ -10160,6 +10247,8 @@ export class MemoryLedgerStore implements LedgerStore {
     choices: this.activeBusinessChoices,
     malafatCovers: (organizationId, at) => !this.billing.malafatPays || malafatGrantOf(organizationId, [...this.grants.values()], at) !== undefined,
     hasLiveKey: (organizationId) => [...this.keys.values()].some((k) => k.organizationId === organizationId && !k.revokedAt),
+    hasLeftovers: (organizationId) => this.storagePurges.has(organizationId) || this.paperCopies.owesErasure(organizationId) || this.holdsIssuing(organizationId) || this.issuingRetentionLog.some((e) => e.organizationId === organizationId),
+    recordTeam: (organizationId, at) => void this.businessTeamRows.set(organizationId, { organizationId, source: 'TEAM', mirroredMemberIds: [], updatedAt: at }),
     audit: (events, at) => this.pushEvents(events, at),
   });
 

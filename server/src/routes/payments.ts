@@ -358,6 +358,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         organization.id,
         {
           ...(q.customerId ? { customerId: q.customerId } : {}),
+          ...(q.noClient ? { noClient: true } : {}),
           ...(q.projectId ? { projectId: q.projectId } : {}),
           ...(q.receivableId ? { receivableId: q.receivableId } : {}),
           ...(q.status ? { status: q.status } : {}),
@@ -408,7 +409,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         chequeNumber: q.chequeNumber || null,
         onStatement: q.onStatement === 'true',
       };
-      const found = await lookalikesOf(store, auth.organization.id, asked, LOOKALIKES_SHOWN);
+      const found = await lookalikesOf(store, auth.organization.id, asked, LOOKALIKES_SHOWN, { noClient: q.noClient === 'true' });
       return c.json({ items: await Promise.all(found.map((r) => lookalikeView(store, r.payment))) }, 200);
     },
   );
@@ -512,7 +513,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Payments'],
       summary: 'Link a payment saved with no client to a client (optimistic, If-Match)',
       description:
-        'MUT-1956 (ADR-558): on the person\'s own profile, an owner or a Bookkeeper sets the client of a Received recorded with no client (the issue form\'s «Update the income too»; a document for the entry must name the entry\'s client, 409 ENTRY_MISMATCH otherwise); any client of the profile. For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. Malafat reaches it as the person with its delegated token.',
+        'MUT-1956 (ADR-558): on the person\'s own profile, an owner or a Bookkeeper sets the client of a Received recorded with no client (the issue form\'s «Update the income too»; a document for the entry must name the entry\'s client, 409 ENTRY_MISMATCH otherwise); any client of the profile. For a Received saved unsorted on a Malafat firm (MUT-712): a Partner or Bookkeeper sets its client, to one Malafat has linked (422 CUSTOMER_NOT_LINKED). Only a POSTED, unallocated payment with no client: one that already has a client or an allocation is 409 CONFLICT (reason ALREADY_LINKED or ALREADY_ALLOCATED); a payment with an issued receipt is 409 HAS_DOCUMENT. Send the version you read in If-Match; another version is 409 VERSION_MISMATCH. MAL-1935: `projectId` also sets the client\'s matter, in the payment\'s currency (422 PROJECT_CUSTOMER_MISMATCH, CURRENCY_MISMATCH); left out, the payment keeps what it has. Malafat reaches it as the person with its delegated token.',
       security: [{ session: [] }, { deviceSession: [] }, { delegated: [] }],
       middleware: [requireScope('payments:write'), ifMatch()] as const,
       request: { params: PaymentIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(LinkPaymentClientRequestSchema) },
@@ -534,13 +535,18 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       if (payment.customerId) throw new ApiError('CONFLICT', 'This payment already has a client', { reason: 'ALREADY_LINKED' });
       if (payment.allocatedMinor > 0n) throw new ApiError('CONFLICT', 'This payment is applied to an entry', { reason: 'ALREADY_ALLOCATED' });
       await assertNoMoneyDocument(store, organization.id, payment.id);
-      const links = await resolveIncomeLinks(store, organization.id, 'received', { customerId: c.req.valid('json').customerId, projectId: null }, payment.currency, incomeCaptureRulesFor(writerOfRecord, membershipRole));
+      const body = c.req.valid('json');
+      const links = await resolveIncomeLinks(store, organization.id, 'received', { customerId: body.customerId, projectId: body.projectId ?? null }, payment.currency, incomeCaptureRulesFor(writerOfRecord, membershipRole));
+      // MAL-1935: a matter that is named is this client's and in the payment's currency, whoever keeps the firm's money.
+      const project = body.projectId ? await store.projects.getById(organization.id, body.projectId) : null;
+      if (project && project.customerId !== body.customerId) throw validationError('PROJECT_CUSTOMER_MISMATCH', 'The project belongs to another client', { field: 'projectId' });
+      if (project && project.currency !== null && project.currency !== payment.currency) throw validationError('CURRENCY_MISMATCH', `This matter is in ${project.currency}`, { field: 'projectId', projectCurrency: project.currency });
       const expected = c.get('expectedVersion');
       if (payment.version !== expected) throw versionMismatch(payment.version);
-      const result = await store.payments.linkCustomer(organization.id, payment.id, expected, links.customerId!, now);
+      const result = await store.payments.linkCustomer(organization.id, payment.id, expected, links.customerId!, now, links.projectId);
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such payment');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
-      await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'payment.client_linked', entityType: 'payment', entityId: payment.id, metadata: { customerId: links.customerId, version: result.record.version }, requestId: c.get('requestId') });
+      await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'payment.client_linked', entityType: 'payment', entityId: payment.id, metadata: { customerId: links.customerId, ...(links.projectId ? { projectId: links.projectId } : {}), version: result.record.version }, requestId: c.get('requestId') });
       return c.json(await viewOf(organization.id, result.record, todayFor(organization, now)), 200);
     },
   );

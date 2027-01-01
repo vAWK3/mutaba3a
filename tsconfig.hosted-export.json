@@ -33,6 +33,7 @@
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true
   },
-  "include": ["src/hosted/recordsExport"],
+  // The codec's types reach the server's PDF printer, whose library ships no types of its own.
+  "include": ["src/hosted/recordsExport", "server/src/pdf/pdfmake-rtl.d.ts"],
   "exclude": ["src/hosted/recordsExport/__tests__/**"]
 }

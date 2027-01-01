@@ -2036,6 +2036,7 @@ The portal reuses the app's tokens, `Button`, `Badge`, `Card` CSS, `SegmentedTab
 | `components/incomeApiErrors.ts` `mapIncomeError`, `mapSettleError` | Server reasons → inline field errors or a toast (+ re-read hint for settle). |
 | `components/IncomeCaptureDrawer.tsx` | Add income (fast path + More details, SegmentedControl kinds/method, Saved status). |
 | `components/RecordPaymentDrawer.tsx` | Record payment (title with what's left, live line, honest note, skeleton, race handling). |
+| `components/MoneyQuestion.tsx` (MUT-2560, MUT-2829) | A question over a form about money that may be the same: a title that takes the focus, rows with an amount and one button each; the drawer's own button means none of them. Used by `LookalikeQuestion` and `RecordedMoneyQuestion`. |
 | `components/SettleClientDrawer.tsx` `SettleClientDrawer` (MUT-1025) | Record payment for several of a client's Owed entries in one currency: amount first, oldest first, per-row outcome, excess blocked, 409 re-read, per-entry document toast. Mode `record`; MUT-412 adds `apply`. |
 | `SettleClientDrawer` apply mode (MUT-412) | The same drawer with received money as its source (`applyPayment` in the URL, source switch above the amount): fixed amount, no date or method, `allowRemainder`, `POST /v1/payments/{id}/apply`. `LedgerCard` takes `loose` for the "not yet applied · Apply" pill. Hooks `useUnappliedReceived`, `useApplyPayment`. |
 | `components/SettleFields.tsx` `SettleFields`, `SettleFooter` (MUT-1025) | Paid on, Method and the one document control, and the Cancel / Save footer, shared by both Record payment drawers. |
@@ -3222,6 +3223,7 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 - No new component: the step is `IssueDocumentDrawer`'s client field (Skip, folded «Private sale», Add the client to the income row). Rules and analytics values in `src/hosted/data/customerStep.ts` (`customerSkipAllowed`, `customerStepDocType`, `buyerStepOf`). `ClientPicker` gains `onTyped(hasText)` (analytics only, never the text). `api.linkPaymentClient` writes the chosen client to a no-client Received.
 ## WithholdingField, WithholdingCard (MUT-1322)
 - `src/hosted/components/WithholdingField.tsx`: Withholding tax on a payment (None, 5%, 10%, Other %) with the Collected line; rules in `components/withholding.ts`. `pages/views/WithholdingCard.tsx`: Reports' withholding per client (`data/withholdingQueries.ts`).
+- MUT-2763: `components/ShortfallQuestion.tsx` (withheld or still owed, nothing preselected), `components/WithholdingPane.tsx` (set it on a recorded payment, from `RedateDrawer`), `pages/statements/ShortInvoice.tsx` (the same question on a statement row). `SegmentedControl` takes `value: null` for a choice not made yet.
 
 
 - **AgentExpenses** (`src/hosted/pages/review/AgentExpenses.tsx`, MUT-2236, ADR-708): To review's «Expenses from {app}» group: title · count with Confirm all, bare rows (name opens the expense drawer, date · category, amount) with Confirm and Delete (InPlaceConfirm row). Page-specific; reuse only for another before-the-books group with its own actions.

@@ -20,7 +20,8 @@ export interface SegmentedControlOption<T extends string> {
 
 export interface SegmentedControlProps<T extends string> {
   options: SegmentedControlOption<T>[];
-  value: T;
+  /** Null while nothing is chosen yet (MUT-2763): the first option then takes the Tab stop. */
+  value: T | null;
   onChange: (value: T) => void;
   /** A disabled option was tapped or arrowed onto: show its hint where everyone can see it. */
   onDisabledChoice?: (value: T) => void;
@@ -56,6 +57,7 @@ export function SegmentedControl<T extends string>({
   layout = 'segmented',
 }: SegmentedControlProps<T>) {
   const chips = layout === 'chips';
+  const nothingChosen = !options.some((option) => option.value === value);
   const groupRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<HTMLSpanElement>(null);
 
@@ -67,6 +69,7 @@ export function SegmentedControl<T extends string>({
     if (chips) return;
     const el = groupRef.current?.querySelector<HTMLElement>('[data-selected="true"]');
     const thumb = thumbRef.current;
+    if (thumb) thumb.style.visibility = el ? '' : 'hidden';
     if (el && thumb) {
       thumb.style.transform = `translateX(${el.offsetLeft}px)`;
       thumb.style.width = `${el.offsetWidth}px`;
@@ -117,7 +120,7 @@ export function SegmentedControl<T extends string>({
             aria-label={option.name ?? (option.icon ? option.label : undefined)}
             title={option.hint ?? option.tip ?? (option.icon ? option.label : undefined)}
             data-selected={selected || undefined}
-            tabIndex={selected ? 0 : -1}
+            tabIndex={selected || (nothingChosen && index === 0) ? 0 : -1}
             className="segmented-control-option"
             onClick={() => choose(option)}
             onKeyDown={(event) => handleKeyDown(event, index)}

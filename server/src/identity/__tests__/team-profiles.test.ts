@@ -66,6 +66,16 @@ describe('Team profile list (BAR-69)', () => {
     expect(await s.view.decide('user-1', ['a'])).toEqual({ hide: new Set(), noAccess: [] });
   });
 
+  it('asks for a person’s businesses once at a time, and after no answer not again for a moment (BAR-131)', async () => {
+    const s = setup({ orgs: new Error('down') });
+    await Promise.all([s.view.decide('user-1', []), s.view.decide('user-1', [])]);
+    await s.view.decide('user-1', []);
+    expect(s.orgsOf).toHaveBeenCalledTimes(1);
+    s.advance(16);
+    await s.view.decide('user-1', []);
+    expect(s.orgsOf).toHaveBeenCalledTimes(2);
+  });
+
   it('does nothing for a person not linked to Identity, and never asks the Team', async () => {
     const s = setup({ linked: false });
     expect(await s.view.decide('user-1', ['a'])).toBeNull();

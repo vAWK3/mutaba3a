@@ -169,7 +169,7 @@ How to read this file:
 | Expenses | Check an allocation number with the Tax Authority | AllocationCheckDrawer | Allocation check | both |  | |
 | Expenses | Set expense VAT | ExpenseVatRow | VAT sheet | both |  | |
 | Expenses | Set how an expense was paid (account, cheque) | PaidHowRow | Payment accounts in capture | both |  | |
-| Expenses | Set withholding on a payment received | WithholdingField in RecordPaymentDrawer (payments received only; none on expenses) | Record payment sheet withholdingPercent (payments received only; none on expenses) | both | Withholding exists only on payments received on both sides (server routes/receivables.ts; portal WithholdingField used only in RecordPaymentDrawer; phone recent_providers.dart withholdingPercent); neither surface has it on expenses, so there is no expense action to be missing on the phone. Row should be re-worded to "Set withholding on a payment received". |  |
+| Expenses | Set withholding on a payment received | WithholdingField and ShortfallQuestion in RecordPaymentDrawer; WithholdingPane on a recorded payment; ShortInvoice on a bank statement row (MUT-2763; phone follows on the same ticket) | Record payment sheet withholdingPercent (payments received only; none on expenses) | both | Withholding exists only on payments received on both sides (server routes/receivables.ts; portal WithholdingField used only in RecordPaymentDrawer; phone recent_providers.dart withholdingPercent); neither surface has it on expenses, so there is no expense action to be missing on the phone. Row should be re-worded to "Set withholding on a payment received". |  |
 | Expenses | Move an expense to another profile | MoveExpenseDrawer | Move expense sheet | both |  | |
 | Expenses | Approve or reject an expense in the approval queue | P/expenses/approve | none | gap: phone | Approver action; role stays the same on both (ADR-099) Related: MUT-1190 Done (submitter side only); no ticket for approver action | MUT-2345 |
 | Expenses | Resubmit a rejected expense | ExpenseDrawer Resubmit (submitter only) | Row sheet > Resubmit, resubmit_queue.dart | both | role: firm submitter. portal ExpenseDrawer.tsx:464,558 saves as Resubmit when submitter and REJECTED; phone domain/services/resubmit_queue.dart plus row sheet |  |
@@ -298,6 +298,8 @@ How to read this file:
 | Documents and issuing | Choose delivery method and consents | SendDocumentDrawer | Send sheet | both |  | |
 | Documents and issuing | Link papers to an issued document | LinkedDocuments | Link-to sheet | both |  | |
 | Documents and issuing | Record a payment from an issued document | RecordPaymentDrawer | Issued document > Record payment | both |  | |
+| Documents and issuing | Say which invoice a receipt or an invoice-receipt is for, or that its payment is recorded already, before issuing | IssueDocumentDrawer (RecordedMoneyQuestion) | none | gap: phone | The server's questions (ADR-828); issuing without asking works as before | MUT-2829 |
+| Documents and issuing | Take a payment put on an invoice by "Same payment" off it again | The toast; the invoice's page (PaymentsOnInvoice) | none | gap: phone | | MUT-2829 |
 | Documents and issuing | Enter an allocation number by hand when issuing | ManualAllocationPanel in IssueDocumentDrawer | Manual allocation card | both | Portal components/ManualAllocationPanel.tsx (used in IssueDocumentDrawer.tsx); phone screens/invoicing/manual_allocation_card.dart in issue_document_screen.dart. |  |
 | Documents and issuing | Choose the bank transfer account that prints | PayMethodsDrawer | Transfer card | both |  | |
 | Documents and issuing | Record what a client already paid on a credit note | IssueDocumentDrawer paidPart (not CreditNotePanel) | Paid-part card | both | portal IssueDocumentDrawer.tsx handles paidPart/ORIGINAL_PAID (CreditNotePanel.tsx is the supplier-credit review panel, wrong component name); phone invoicing/paid_part_card.dart via issue_document_screen.dart |  |
@@ -343,7 +345,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 |---|---|---|---|---|---|---|
 | Reports and VAT | View period reports for a profile | P/reports | Reports; with `phone_nav` on, Business > Reports (MUT-2518) | both |  | |
 | Reports and VAT | Choose period, currency and scope | ReportControls | Reports period control | both |  | |
-| Reports and VAT | View the withholding summary | WithholdingCard | Reports | both |  | |
+| Reports and VAT | View the withholding summary | WithholdingCard (total, each client's payments); Home's line for the year (MUT-2763; phone follows on the same ticket) | Reports | both |  | |
 | Reports and VAT | View the Glance across profiles | /p/$profileId/reports with All profiles switch (ReportsPage) | reports_screen.dart (cross-profile Glance by default) | both | Phone screens/reports/reports_screen.dart is the Glance across the person's profiles (GET /v1/summaries/verdict via verdict_repository.dart, domain/services/glance.dart, outsideProfiles); portal ReportsPage at /p/$id/reports with the All profiles switch (router.tsx:350, MUT-175) |  |
 | Reports and VAT | Download a period's data | PeriodDownloads | Period download | both |  | |
 | Reports and VAT | Open and run a books check | P/check | Receipts > Check | both |  | |
