@@ -10,6 +10,11 @@
 - Analytics 2.314.0: `barmajiyat_page_opened {section}`. No server change.
 - Files: src/hosted/pages/business/{businessCards.ts,BusinessPage.tsx,business.css}, pages/profile/billPage.ts.
 
+## 2027-01-01 - An expense waiting for approval says so in the Expenses list, not Paid (MUT-2822)
+- Why: an expense nobody had approved yet read Paid. Basel approved the older list's text and badge.
+- Changed (website): the row reads Waiting for approval, with or without a document. Totals unchanged.
+- Files: src/hosted/pages/expenses/expenseDocumentRows.ts, pages/views/ExpenseDocumentRow.tsx; tests.
+
 ## 2027-01-01 - Confirm it's you with Barmajiyat, in place of the MTB3A password (MUT-2586, ADR-836)
 - Why: an account that started from Barmajiyat has no password its person knows, so they could not close it.
 - Changed (server): `POST /v1/sessions/current/confirm` takes the token of the Barmajiyat page's `mode=confirm` and marks this session for 10 minutes. Only the connected Barmajiyat account, signed in there at most 10 minutes ago. Closing the account, adding a passkey and the two-step routes then need no current password; a password still works, the second step is still asked for, and an operator is refused. Migration 20270101160000 adds `sessions.confirmedAt` (nullable). Contract 1.697.0-mut2586.
