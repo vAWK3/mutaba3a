@@ -368,6 +368,21 @@ export function describePostingStoreContract(name: string, makeStore: () => Prom
       expect(await w.posted('receipt_invoice', own.id)).toEqual(['2026-12-10', 'Cr 2200 180', 'Dr 4000 180']);
     });
 
+    it('MUT-2836: Undo with a credited tax invoice of its own in a closed month leaves the VAT as it was', async () => {
+      const w = await world();
+      const other = await w.issue({ documentDate: '2026-11-05' });
+      const receipt = await w.issue({ docType: 'RECEIPT', amount: 1180n, documentDate: '2026-11-10' });
+      const own = await w.issue({ appliesToDocumentId: receipt.id, documentDate: '2026-11-12' });
+      await w.issue({ docType: 'CREDIT_NOTE', originalId: own.id, documentDate: '2026-12-03' });
+      await w.store.organizations.closeMonth(w.organizationId, '2026-11', null, at(), { actorId: w.userId, requestId: null });
+      const before = await w.balances();
+      const on = { documentId: other.id, receivableId: other.receivableId!, paymentId: receipt.paymentId! };
+      const { version } = (await w.store.payments.getById(w.organizationId, on.paymentId))!;
+      expect((await w.store.issuing.putPaymentOnInvoice(w.organizationId, { ...on, expectedVersion: version }, at())).kind).toBe('done');
+      expect((await w.store.issuing.takePaymentOffInvoice(w.organizationId, on, at())).kind).toBe('done');
+      expect(await w.balances()).toEqual(before);
+    });
+
     it('a foreign document’s own rate wins, for its income and the money it records', async () => {
       const w = await world();
       const document = await w.issue({ docType: 'TAX_INVOICE_RECEIPT', currency: 'USD', amount: 10_000n });
