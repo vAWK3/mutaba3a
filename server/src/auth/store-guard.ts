@@ -971,6 +971,7 @@ export const STORE_ACCESS: StoreAccess = {
     clearances: { read: 'issuing' },
     // MUT-1953 (ADR-556): the number granted for an issue request, kept before the issue's transaction.
     allocationGrant: { read: 'issuing' },
+    issuedByKey: { read: 'issuing' },
     saveAllocationGrant: { write: 'issuing' },
     orphanedAllocationGrants: 'operator',
     // MUT-1952 (ADR-560): a held issue and its decision. The owner's own door; the accountant's routes run beneath the guard after their grant check.
@@ -2137,6 +2138,7 @@ export const DEVICE_STORE_METHODS: Readonly<Partial<Record<PartnerScope, Readonl
     'issuing.getTaxConnection',
     'issuing.withTaxConnectionLock',
     'issuing.allocationGrant',
+    'issuing.issuedByKey',
     'issuing.saveAllocationGrant',
     'issuing.saveAllocationHold',
     // Who pays and what the plan allows (the documents cap, MUT-735).

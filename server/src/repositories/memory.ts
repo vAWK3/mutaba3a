@@ -2954,6 +2954,10 @@ export class MemoryLedgerStore implements LedgerStore {
       return this.issueNow(input, at);
     },
     clearances: async (organizationId, documentId) => (this.issuedClearances.get(documentId) ?? []).filter((c) => c.organizationId === organizationId).map((c) => ({ ...c })),
+    issuedByKey: async (organizationId, requestKey) => {
+      const d = [...this.issuedDocMap.values()].find((x) => x.organizationId === organizationId && x.requestKey === requestKey);
+      return d ? cloneIssued(d) : null;
+    },
     allocationGrant: async (organizationId, requestKey) => {
       const g = this.allocationGrants.get(`${organizationId}:${requestKey}`);
       return g ? { ...g } : null;
@@ -6048,7 +6052,7 @@ export class MemoryLedgerStore implements LedgerStore {
   }
 
   readonly idempotency: IdempotencyRepository = {
-    claim: async ({ organizationId, key, operation, fingerprint, at }): Promise<IdempotencyClaim> => {
+    claim: async ({ organizationId, key, operation, fingerprint, at, staleBefore }): Promise<IdempotencyClaim> => {
       const id = `${organizationId}:${key}`;
       const existing = this.idem.get(id);
       const outcome = resolveClaim(existing, operation, fingerprint);
@@ -6057,6 +6061,10 @@ export class MemoryLedgerStore implements LedgerStore {
         return { kind: 'new' };
       }
       if (outcome === 'replay') return { kind: 'replay', record: { ...existing! } };
+      if (outcome === 'in_progress' && staleBefore && existing!.createdAt < staleBefore) {
+        existing!.createdAt = at;
+        return { kind: 'new' };
+      }
       return { kind: outcome };
     },
     complete: async ({ organizationId, key, responseStatus, responseBody, at }) => {

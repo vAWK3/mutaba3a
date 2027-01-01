@@ -275,6 +275,7 @@ const ISSUING_OPERATIONS = [
   'GET /v1/issuing/type-suggestion',
   // MUT-2829: what to ask before a receipt is issued.
   'GET /v1/issuing/recorded-money',
+  'GET /v1/issuing/requests/{idempotencyKey}',
   'GET /v1/issuing/order-ref-suggestion',
   'POST /v1/issued-documents/preview',
   'POST /v1/issued-documents',

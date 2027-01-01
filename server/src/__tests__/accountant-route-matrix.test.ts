@@ -137,6 +137,7 @@ const ALLOWED_GETS = [
   'GET /v1/issuing/type-suggestion',
   // MUT-2829: what to ask before a receipt is issued: a read, never a write.
   'GET /v1/issuing/recorded-money',
+  'GET /v1/issuing/requests/{idempotencyKey}',
   'GET /v1/issuing/order-ref-suggestion',
   'GET /v1/issuing/document-consents',
   // MUT-1274 (AC6): the day closes and the X, which an accountant reads and downloads; closing stays an owner write.

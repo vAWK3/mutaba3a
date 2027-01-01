@@ -34,6 +34,9 @@ export function requireKey(c: Context<AppEnv>, operation: string): string {
   return key;
 }
 
+/** A claim with no answer for this long belongs to a request that died: no request runs this long. */
+export const ABANDONED_AFTER_MS = 15 * 60_000;
+
 export interface ClaimOps {
   claim(args: { key: string; operation: string; fingerprint: string; at: Date }): Promise<IdempotencyClaim | UserIdempotencyClaim>;
   complete(args: { key: string; responseStatus: number; responseBody: unknown; at: Date }): Promise<void>;
@@ -178,19 +181,20 @@ function canonicalJson(value: unknown): string {
 }
 
 /** The claims of one profile's writes. */
-function organizationClaims(store: LedgerStore, organizationId: string): ClaimOps {
+function organizationClaims(store: LedgerStore, organizationId: string, takesOver = false): ClaimOps {
   return {
-    claim: (args) => store.idempotency.claim({ organizationId, ...args }),
+    claim: (args) => store.idempotency.claim({ organizationId, ...args, ...(takesOver ? { staleBefore: new Date(args.at.getTime() - ABANDONED_AFTER_MS) } : {}) }),
     complete: (args) => store.idempotency.complete({ organizationId, ...args }),
     fail: (args) => store.idempotency.fail({ organizationId, ...args }),
   };
 }
 
-export function idempotent(store: LedgerStore, operation: string): MiddlewareHandler<AppEnv> {
+/** `takesOver` (MUT-2829): a request that died without an answer is run again under its key. Only for a route that finds what the first run wrote. */
+export function idempotent(store: LedgerStore, operation: string, { takesOver = false }: { takesOver?: boolean } = {}): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const key = requireKey(c, operation);
     const auth = c.get('auth');
-    return withIdempotency(c, next, operation, claimKeyFor(auth, key), organizationClaims(store, auth.organization.id));
+    return withIdempotency(c, next, operation, claimKeyFor(auth, key), organizationClaims(store, auth.organization.id, takesOver));
   };
 }
 

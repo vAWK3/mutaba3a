@@ -9679,6 +9679,9 @@ export const IssuedDocumentSchema = IssuedDocumentBaseSchema.extend({
   chain: z.array(DocumentChainItemSchema).optional().openapi({ description: `MUT-2152 (ADR-637): every document linked to this one (through what each was issued against, quote conversions and the receipts paying a bill), from the first, then in issue order, at most 50, this one marked \`current\`; cancelled and credited ones included with their state. Only while \`document_flow\` is on (on the list, with \`include=flow\`); absent otherwise. ${DOCUMENT_FLOW_SINCE}` }),
   warnings: z.array(IssueWarningSchema).optional().openapi({ description: 'MUT-1481 (L5): on the issue response only: what the issue warns about (it went through). Absent on reads. Since 1.408.0-mut1481.' }),
 }).openapi('IssuedDocument');
+/** MUT-2829: GET /v1/issuing/requests/{key}. */
+export const IssueRequestOutcomeSchema = z.object({ status: z.enum(['ISSUED', 'RUNNING', 'NONE']), document: IssuedDocumentSchema.nullable() }).openapi('IssueRequestOutcome');
+
 /** MUT-664: the list item is the document itself (name kept for generated clients). */
 /** MUT-2069: a document that paid a listed one (`billing=true`): a receipt or tax invoice/receipt, by title only, never an amount. */
 export const IssuedDocumentPaidBySchema = z

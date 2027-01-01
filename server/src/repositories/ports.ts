@@ -1162,7 +1162,8 @@ export interface ScanRepository {
 }
 
 export interface IdempotencyRepository {
-  claim(input: { organizationId: string; key: string; operation: string; fingerprint: string; at: Date }): Promise<IdempotencyClaim>;
+  /** `staleBefore` (MUT-2829): as in `UserIdempotencyRepository.claim`, only for an operation that finds what an earlier run of the same key wrote. Left out, a claim is held for ever. */
+  claim(input: { organizationId: string; key: string; operation: string; fingerprint: string; at: Date; staleBefore?: Date }): Promise<IdempotencyClaim>;
   /** The stored claim for GET /v1/operations/{key}; null when never claimed or released after a 5xx (M4). */
   get(organizationId: string, key: string): Promise<IdempotencyRecord | null>;
   complete(input: { organizationId: string; key: string; responseStatus: number; responseBody: unknown; at: Date }): Promise<void>;
@@ -10237,6 +10238,8 @@ export interface IssuingRepository {
   reconcileIdentity(organizationId: string, write: IdentityReconcileWrite, at: Date): Promise<'applied' | 'stale'>;
   /** MUT-924 (ADR-552): a document's clearances, oldest first; empty when it needed none. Readers still use `allocationNumber`. */
   clearances(organizationId: string, documentId: string): Promise<IssuedDocumentClearanceRecord[]>;
+  /** MUT-2829: the document this request issued, or null. Its answer may have been lost after it was written. */
+  issuedByKey(organizationId: string, requestKey: string): Promise<IssuedDocumentRecord | null>;
   /** MUT-1953 (ADR-556): the number already granted for this issue request, or null. */
   allocationGrant(organizationId: string, requestKey: string): Promise<AllocationGrantRecord | null>;
   /**

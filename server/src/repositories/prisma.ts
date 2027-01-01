@@ -2755,6 +2755,7 @@ export class PrismaLedgerStore implements LedgerStore {
         });
         return { kind: 'set' as const, counter };
       }),
+    issuedByKey: (organizationId, requestKey) => findIssuedByKey(this.prisma, organizationId, requestKey),
     issue: async (input, at) => {
       const replay = await findIssuedByKey(this.prisma, input.organizationId, input.requestKey);
       if (replay) return { kind: 'issued', document: replay, created: false };
@@ -5016,7 +5017,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly scans: ScanRepository = prismaScans(() => this.prisma);
 
   readonly idempotency: IdempotencyRepository = {
-    claim: async ({ organizationId, key, operation, fingerprint, at }): Promise<IdempotencyClaim> => {
+    claim: async ({ organizationId, key, operation, fingerprint, at, staleBefore }): Promise<IdempotencyClaim> => {
       try {
         await this.prisma.idempotencyKey.create({
           data: { organizationId, key, operation, fingerprint, status: 'PENDING', createdAt: at },
@@ -5043,6 +5044,11 @@ export class PrismaLedgerStore implements LedgerStore {
             completedAt: existing.completedAt,
           },
         };
+      }
+      if (outcome === 'in_progress' && staleBefore && existing.createdAt < staleBefore) {
+        // Two at once: the one that still finds the old time has it.
+        const taken = await this.prisma.idempotencyKey.updateMany({ where: { organizationId, key, status: 'PENDING', createdAt: existing.createdAt }, data: { createdAt: at } });
+        return { kind: taken.count === 1 ? 'new' : 'in_progress' };
       }
       return { kind: outcome }; // 'new' is unreachable: `existing` is non-null here, and resolveClaim only returns 'new' when it isn't
     },

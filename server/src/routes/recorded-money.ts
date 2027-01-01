@@ -168,7 +168,7 @@ export function registerRecordedMoneyRoutes(app: OpenAPIHono<AppEnv>, store: Led
       summary: 'Put a payment that has its receipt on the tax invoice it was for (MUT-2829)',
       description: `"Same payment", when GET /v1/issuing/recorded-money says PUT_ON_INVOICE: the payment's free money pays the invoice, up to what it owes. Nothing is issued or recorded. 409 VERSION_MISMATCH when the payment changed since it was read; 422 PAYMENT_NOT_USABLE (it has no receipt yet, or a tax document stands on it) and INVOICE_NOT_OWED; 409 PERIOD_CLOSED when its receipt is dated in a month before the invoice's, so the VAT would move between their months, and one of those is closed. Owner or bookkeeper. ${SINCE}`,
       security: PERSON_OR_MALAFAT,
-      middleware: [requireScope('issuing:write'), idempotent(store, 'issued_document.put_payment')] as const,
+      middleware: [requireScope('issuing:write'), idempotent(store, 'issued_document.put_payment', { takesOver: true })] as const,
       request: { headers: IdempotencyHeaderSchema, params: IssuedDocumentIdParamSchema, body: { required: true as const, content: { 'application/json': { schema: PutPaymentOnInvoiceSchema } } } },
       responses: { 200: json('The invoice as it reads now', IssuedDocumentSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
@@ -178,6 +178,9 @@ export function registerRecordedMoneyRoutes(app: OpenAPIHono<AppEnv>, store: Led
       const { invoice, owed } = await invoiceOf(organization.id, c.req.valid('param').documentId);
       const notUsable = () => new ApiError('VALIDATION_FAILED', 'This payment can not be put on an invoice', { reason: 'PAYMENT_NOT_USABLE' });
       const notOwed = () => new ApiError('VALIDATION_FAILED', 'This invoice is not owed', { reason: 'INVOICE_NOT_OWED' });
+      // Put there already, and the answer was lost: what it changed would refuse it now.
+      const mine = (await store.payments.allocationsByRequestKey(organization.id, onInvoiceMark(invoice.id))).find((a) => a.paymentId === paymentId && !a.releasedAt);
+      if (mine) return c.json(await asItReads(c, organization, invoice.id), 200);
       if (!(await takesMoney(organization.id, invoice, owed))) throw notOwed();
       if ((await store.issuing.liveExternal(organization.id, 'RECEIVED', [paymentId])).length > 0) throw notUsable();
       const result = await unlocked(store.issuing.putPaymentOnInvoice(organization.id, { documentId: invoice.id, receivableId: owed.id, paymentId, expectedVersion: version }, c.get('now')()));
