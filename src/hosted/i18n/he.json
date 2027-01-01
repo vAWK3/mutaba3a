@@ -11171,7 +11171,8 @@
       "business": {
         "people": "אנשים",
         "business": "העסק",
-        "issuing": "הפקה",
+        "money": "כספים",
+        "sharedPage": "עמוד העסק ב-Barmajiyat",
         "data": "נתונים"
       },
       "allBusinesses": "כל העסקים שלי",

@@ -20,7 +20,7 @@ const GROSS_MARK = '‹gross›';
 const SPLIT = /(‹amount›|‹gross›)/;
 const STATE_KEY = { TO_PAY: 'UNPAID', PARTLY_PAID: 'PARTIAL', PAID: 'SETTLED' } as const;
 
-const MARK_KEY = { NEEDS_RECEIPT: 'hosted.documentFirst.needsReceipt', WITHOUT_RECEIPT: 'hosted.documentFirst.withoutReceipt', REJECTED: 'hosted.approval.rejected' } as const;
+const MARK_KEY = { NEEDS_RECEIPT: 'hosted.documentFirst.needsReceipt', WITHOUT_RECEIPT: 'hosted.documentFirst.withoutReceipt', REJECTED: 'hosted.approval.rejected', WAITING_APPROVAL: 'hosted.approval.waiting' } as const;
 
 export interface ExpenseDocumentRowProps {
   row: DocumentRow;
@@ -35,7 +35,7 @@ export function ExpenseDocumentRow({ row, showVat, showAllocation, onOpen }: Exp
   const tp = useTp();
   const word = t(`hosted.bills.state.${STATE_KEY[row.state]}`);
   const mark = row.mark ? (
-    <Badge variant={row.mark === 'NEEDS_RECEIPT' ? 'warning' : row.mark === 'REJECTED' ? 'overdue' : 'neutral'} size="sm" data-testid="expense-document-mark" data-mark={row.mark}>
+    <Badge variant={row.mark === 'NEEDS_RECEIPT' ? 'warning' : row.mark === 'REJECTED' ? 'overdue' : row.mark === 'WAITING_APPROVAL' ? 'unpaid' : 'neutral'} size="sm" data-testid="expense-document-mark" data-mark={row.mark}>
       {t(MARK_KEY[row.mark])}
     </Badge>
   ) : null;

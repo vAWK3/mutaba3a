@@ -3133,6 +3133,24 @@ export type SetRoleResult =
   /** The firm would be left with no OWNER (ADR-099 D4). */
   | { kind: 'last_owner' };
 
+/** MUT-1893: what `memberships.addFromTeam` writes. The caller has checked that the person is on the business's team. */
+export interface AddFromTeamInput {
+  organizationId: string;
+  userId: string;
+  role: MembershipRole;
+  at: Date;
+  /** The plan's staff seats; null = no limit. Checked under the organization's row lock. */
+  maxStaff: number | null;
+  /** `membership.granted`; its metadata gets `{ role }`. Written in the same transaction. */
+  audit: AuditEventInput;
+}
+
+export type AddFromTeamResult =
+  | { kind: 'added'; membership: MembershipRecord }
+  /** They hold a role here already: nothing is changed (a role is changed with `setRole`). */
+  | { kind: 'already_member' }
+  | FirmInvitationRefusal;
+
 /** MUT-306: what `memberships.removeMember` writes. */
 export interface RemoveMemberInput {
   organizationId: string;
@@ -3186,6 +3204,8 @@ export interface MembershipRepository {
    * changes can never leave a firm without an OWNER. Rules in firm.ts `setRoleRefusal`, shared by both stores.
    */
   setRole(input: SetRoleInput): Promise<SetRoleResult>;
+  /** MUT-1893: a person on the business's team gets their first role here, under the organization's row lock, so two at once can't pass the seats. */
+  addFromTeam(input: AddFromTeamInput): Promise<AddFromTeamResult>;
   /**
    * MUT-306: an owner removes a firm member (or leaves), under the organization's row lock, so two removals or a
    * removal and a role change can never leave a firm without an OWNER. Deletes the membership only: their records stay,

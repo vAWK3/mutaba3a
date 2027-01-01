@@ -28,6 +28,14 @@ export function withRole(list: ProfileMembers, userId: string, role: FirmRole): 
   return { ...list, items: list.items.map((item) => (item.userId === userId ? { ...item, role, clientPayroll: undefined } : item)) };
 }
 
+/** MUT-1893: on the business's Barmajiyat team, with no role in MTB3A. */
+export const isWithoutAccess = (member: ProfileMember): boolean => member.onTeam === true;
+
+/** MUT-1893: the list with somebody on the team given their first role, or (null) back without one. */
+export function withTeamRole(list: ProfileMembers, userId: string, role: FirmRole | null): ProfileMembers {
+  return { ...list, items: list.items.map((item) => (item.userId === userId ? { ...item, role, onTeam: role ? undefined : (true as const) } : item)) };
+}
+
 /** MUT-2574: the list with one staff member's payroll switch changed. */
 export function withPayroll(list: ProfileMembers, userId: string, clientPayroll: boolean): ProfileMembers {
   return { ...list, items: list.items.map((item) => (item.userId === userId ? { ...item, clientPayroll } : item)) };

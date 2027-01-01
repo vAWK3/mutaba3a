@@ -22,20 +22,20 @@ import { initialsOf } from '../../shell/initials';
 import { profilePagePath } from '../../shell/youRoutes';
 import { sectionLabelKey } from '../profile/profileSections';
 import { useProfileRows } from '../profile/useProfileRows';
-import { billPageUrl, trackBillOpened } from '../profile/billPage';
+import { billPageUrl, sharedPageUrl, trackBillOpened, trackSharedPageOpened } from '../profile/billPage';
 import { BUSINESS_GROUPS, businessCards, type BusinessCardId, type BusinessGroup } from './businessCards';
 import { cardStates, FROM_SUMMARY, type CardState } from './cardStates';
 import './business.css';
 
 /** Below this the panels are one column, in their reading order. */
 const ONE_COLUMN_QUERY = '(max-width: 759px)';
-/** Which column each group sits in when there are two: People over Issuing, The business over Data. */
+/** Which column each group sits in when there are two: Business over People, Money over Data. */
 const COLUMNS: ReadonlyArray<readonly BusinessGroup[]> = [
-  ['people', 'issuing'],
-  ['business', 'data'],
+  ['business', 'people'],
+  ['money', 'data'],
 ];
 /** The panels' pictures (Claude Design; `business-people` and `business-place` are MUT-2617's). Data has none, by design. */
-const PICTURES: Partial<Record<BusinessGroup, SceneName>> = { people: 'business-people', business: 'business-place', issuing: 'guide-invoice-hero' };
+const PICTURES: Partial<Record<BusinessGroup, SceneName>> = { people: 'business-people', business: 'business-place', money: 'guide-invoice-hero' };
 const PICTURE_SIZE = { wide: 128, narrow: 96 } as const;
 
 const ICONS: Record<BusinessCardId, ComponentType<IconProps>> = {
@@ -179,6 +179,17 @@ export function BusinessPage({ profile, copiesOpen = false, setCopiesOpen }: { p
           )}
         </div>
       </header>
+      {/* MUT-2507: the business's own page, for a person who can sign in to it */}
+      {me.user.identity && (
+        <a href={sharedPageUrl(profile.id)} onClick={() => trackSharedPageOpened('business')} className="hp-room hp-room-row hp-business-shared press">
+          <span className="hp-room-text">
+            <strong>{t('hosted.nav.business.sharedPage')}</strong>
+          </span>
+          <span className="hp-you-row-tail" aria-hidden="true">
+            ›
+          </span>
+        </a>
+      )}
       <div className={rise ? 'hp-rooms hp-rooms--rise' : 'hp-rooms'}>
         {oneColumn
           ? BUSINESS_GROUPS.map((group, i) => room(group, i))
