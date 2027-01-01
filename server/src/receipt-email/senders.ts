@@ -109,7 +109,7 @@ export function senderVerifyUrl(origin: string, token: string): string {
  * removing them deletes the addresses. Leaving by themselves, or a removal the team made earlier and MTB3A only copies now,
  * keeps them paused (REMOVED), and being invited back never switches those on.
  */
-export function addressesAfterRemoval(input: { userId: string; actorId: string | null; byTeam?: boolean }): 'delete' | 'pause' {
+export function addressesAfterRemoval(input: { userId: string; actorId: string | null; byTeam?: boolean | undefined }): 'delete' | 'pause' {
   return input.byTeam || input.actorId === input.userId ? 'pause' : 'delete';
 }
 
