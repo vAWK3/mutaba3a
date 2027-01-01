@@ -2,7 +2,7 @@ import type { Mtb3aCensus } from '../scripts/census/mtb3a.js';
 import type { TeamClient } from './team-client.js';
 import type { BusinessTeamRepository } from '../repositories/ports.js';
 import { planBackfill } from '../scripts/team-backfill/plan.js';
-import { reconcileAll, type ReconcileKnowledge } from '../scripts/team-backfill/reconcile.js';
+import { reconcileAll, type BrandSnapshot, type DetailsSource, type ReconcileKnowledge } from '../scripts/team-backfill/reconcile.js';
 
 /**
  * BAR-78 (BAR-46, ADR-711 d3): the MIRROR reconciler as a scheduled job. One run reads MTB3A's businesses (the census,
@@ -20,6 +20,8 @@ export interface TeamSnapshot {
   userIds: ReadonlySet<string>;
   /** MUT-2722: the names of the businesses, only with TEAM_NAMES. Never a personal profile's. */
   names?: ReadonlyMap<string, string>;
+  /** MUT-2862: names by language and the current logo, by business; only with TEAM_BRAND. */
+  brands?: ReadonlyMap<string, BrandSnapshot>;
   /** When each membership began, keyed `${organizationId}:${userId}`. */
   memberSince: ReadonlyMap<string, Date>;
 }
@@ -52,6 +54,10 @@ export interface TeamReconcileSummary {
   renamed: number;
   /** Businesses whose name could not be sent. */
   nameStuck: number;
+  /** Businesses whose names by language or logo were sent (dry run: would be). Not part of `drift`. */
+  detailsSent: number;
+  /** Businesses whose names or logo could not be sent. */
+  detailsStuck: number;
 }
 
 export const knowledgeOf = (s: Pick<TeamSnapshot, 'teams' | 'userIds' | 'uids'>): ReconcileKnowledge => ({ teams: s.teams, userIds: s.userIds, linkedUids: new Set(s.uids.values()) });
@@ -69,10 +75,15 @@ export interface TeamReconciler {
 
 export function createTeamReconciler(deps: {
   load: () => Promise<TeamSnapshot>;
-  client: Pick<TeamClient, 'state' | 'seed' | 'mirrorMember' | 'changeOwner' | 'rename'>;
+  client: Pick<TeamClient, 'state' | 'seed' | 'mirrorMember' | 'changeOwner' | 'rename' | 'setNames' | 'setLogo' | 'removeLogo'>;
   teams: Pick<BusinessTeamRepository, 'record'>;
   now: () => Date;
+  /** MUT-2862: reads one stored logo's file, only when it has to be sent. */
+  logo?: DetailsSource['logo'];
+  log?: DetailsSource['log'];
 }): TeamReconciler {
+  /** Refused logo files, for the life of this process. */
+  const refused = new Set<string>();
   return {
     async run(dryRun) {
       const snapshot = await deps.load();
@@ -85,7 +96,8 @@ export function createTeamReconciler(deps: {
       }
       const now = deps.now().getTime();
       const seen: { oldest: number | null; undated: number } = { oldest: null, undated: 0 };
-      const report = await reconcileAll(deps.client, plan.plans, { dryRun, known: knowledgeOf(snapshot), records: { teams: deps.teams, now: deps.now }, onOps: (orgId, ops, actual) => {
+      const details = snapshot.brands && deps.logo ? { brands: snapshot.brands, logo: deps.logo, refused, log: deps.log ?? (() => undefined) } : undefined;
+      const report = await reconcileAll(deps.client, plan.plans, { dryRun, known: knowledgeOf(snapshot), records: { teams: deps.teams, now: deps.now }, ...(details ? { details } : {}), onOps: (orgId, ops, actual) => {
         const known = new Set(actual?.members.map((m) => m.id));
         for (const op of ops) {
           // Only a person MTB3A has and the copy lacks can be dated (their membership began at a known time). A first
@@ -113,6 +125,8 @@ export function createTeamReconciler(deps: {
         ownerLinked: report.ownerStuck.filter((b) => b.linked).length,
         renamed: report.renamed.length,
         nameStuck: report.nameStuck.length,
+        detailsSent: report.detailed.length,
+        detailsStuck: report.detailStuck.length,
       };
     },
   };

@@ -1103,6 +1103,12 @@ const envSchema = z.object({
    */
   TEAM_NAMES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2862: that job also sends each business's name in every language it has one, and its logo, and takes them back when
+   * they are removed. Never a personal profile's. Off (the default) = none leaves. On needs TEAM_RECONCILER_ENABLED and a Team
+   * service of 0.33.0 or later with its logo storage. Its own switch: TEAM_NAMES was already on when this was built.
+   */
+  TEAM_BRAND: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-2571: this server is Barmajiyat's billing engine (`/engine/v1/**`, called by barmajiyat-platform `services/billing` alone).
    * Off (the default) every route and the job answer 404 and nobody's plan is read from it. On needs Stripe, the Identity project, and:
    * BILLING_ENGINE_TOKEN, the billing service's key here; BILLING_SERVICE_URL and BILLING_EVENTS_SECRET, where and how it is told of
@@ -1608,6 +1614,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   }
   if (config.TEAM_RECONCILER_ENABLED && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_RECONCILER_ENABLED', 'the reconciler needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');
   if (config.TEAM_NAMES && !config.TEAM_RECONCILER_ENABLED) refuse('TEAM_NAMES', 'sending names needs TEAM_RECONCILER_ENABLED, whose job sends them');
+  if (config.TEAM_BRAND && !config.TEAM_RECONCILER_ENABLED) refuse('TEAM_BRAND', 'sending names and logos needs TEAM_RECONCILER_ENABLED, whose job sends them');
   if (config.TEAM_PROFILE_LIST && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_PROFILE_LIST', 'the Team profile list needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');
   if (config.TEAM_ACCESS && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET && config.TEAM_RECONCILER_ENABLED)) refuse('TEAM_ACCESS', 'the Team access check needs TEAM_SERVICE_URL, TEAM_SERVICE_SECRET and TEAM_RECONCILER_ENABLED (its job records which businesses are TEAM)');
   if (config.MALAFAT_MONEY_RIGHTS && !config.TEAM_ACCESS) refuse('MALAFAT_MONEY_RIGHTS', 'money rights are given to people on the team and end with it: turn TEAM_ACCESS on first');

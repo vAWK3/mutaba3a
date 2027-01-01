@@ -75243,7 +75243,7 @@ export interface paths {
         put?: never;
         /**
          * Bring the Team service copy of every MIRROR business to MTB3A (every 5 minutes; a dry run unless dryRun=false)
-         * @description BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds, and one a day while ownerChanged is not 0.
+         * @description BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only; a logo the Team service refuses is also logged with its business id. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds, and one a day while ownerChanged is not 0.
          */
         post: {
             parameters: {
@@ -119187,6 +119187,10 @@ export interface components {
             renamed: number;
             /** @description Businesses whose name could not be sent: the team has another owner id, or the Team service failed for them. Since 1.645.0-mut2722. */
             nameStuck: number;
+            /** @description Businesses whose names by language or logo were sent to the team; in a dry run, would be. Not part of drift. 0 while TEAM_BRAND is off. Since 1.702.0-mut2862. */
+            detailsSent: number;
+            /** @description Businesses whose names by language or logo could not be sent: the Team service failed or refused them. Since 1.702.0-mut2862. */
+            detailsStuck: number;
         };
         BillingEngineJob: {
             /** @description Payments a crash had left without an answer, now finished. */

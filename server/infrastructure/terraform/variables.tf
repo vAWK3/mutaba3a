@@ -1612,6 +1612,12 @@ variable "team_reconciler_enabled" {
   default     = false
 }
 
+variable "team_brand" {
+  description = "MUT-2862: sets TEAM_BRAND=true: the 5-minute job also sends each business's names per language and its logo to the Team service, and takes back what was removed. Never a personal profile's. false (default) = none is sent. Needs team_reconciler_enabled, and a live Team service of 0.33.0 or later with its logo storage."
+  type        = bool
+  default     = false
+}
+
 variable "team_names" {
   description = "MUT-2722: sets TEAM_NAMES=true: the 5-minute job and the first registration also send each business's name to the Team service, and again after a rename. Never a personal profile's. false (default) = no name is sent. Needs team_reconciler_enabled, and a live Team service of 0.21.0 or later."
   type        = bool

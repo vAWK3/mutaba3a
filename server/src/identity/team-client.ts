@@ -5,7 +5,7 @@
  * The types below are written by hand and checked against the vendored YAML by `__tests__/team-contract.test.ts`.
  */
 /** The vendored contract this client is written against (`npm run team:check`). */
-export const TEAM_CONTRACT_VERSION = '0.24.0';
+export const TEAM_CONTRACT_VERSION = '0.33.0';
 
 export type TeamRole = 'ADMIN' | 'MEMBER';
 export type TeamMemberStatus = 'INVITED' | 'ACTIVE' | 'REMOVED';
@@ -17,6 +17,10 @@ export interface TeamOrgRow { orgId: string; name: string | null; role: TeamRole
 /** `/v1/orgs/{orgId}/members/{id}` (Membership): REMOVED included. */
 export interface TeamMembership { id: string; role: TeamRole; status: TeamMemberStatus; isOwner: boolean; source: TeamSource; cacheTtlSeconds: number; outageGraceSeconds: number; rejoined?: { at: string } | null }
 /** `/v1/orgs/{orgId}` (Org, 0.7.0): `home` is the app the business started in. */
+/** 0.32.0 (BAR-363): a business's name in each language it has one. */
+export interface BusinessNames { ar?: string; en?: string; he?: string }
+/** What MTB3A itself last sent; `logo.ref` is the SHA-256 of the file it uploaded. */
+export interface SentDetails { names?: BusinessNames; logo?: { ref: string } }
 export interface TeamOrg { orgId: string; name: string | null; ownerId: string; source: TeamSource; home: string; apps: string[] }
 export interface TeamEvent { seq: number; orgId: string; type: string; actor: string; target: string | null; app: string; at: string; detail?: Record<string, unknown> }
 
@@ -70,11 +74,12 @@ export class TeamClient {
   }
 
   private async call<T>(method: string, path: string, body?: unknown, idToken?: string, actingUid?: string): Promise<T> {
+    const file = body instanceof Blob ? body : null;
     const res = await this.fetchImpl(new URL(path, this.config.baseUrl), {
       method,
-      headers: { 'content-type': 'application/json', 'x-service-key': `${this.config.app}.${this.config.secret}`, ...(idToken ? { authorization: `Bearer ${idToken}` } : {}), ...(actingUid ? { 'x-acting-uid': actingUid } : {}) },
+      headers: { 'content-type': file ? file.type : 'application/json', 'x-service-key': `${this.config.app}.${this.config.secret}`, ...(idToken ? { authorization: `Bearer ${idToken}` } : {}), ...(actingUid ? { 'x-acting-uid': actingUid } : {}) },
       signal: this.signal(),
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body === undefined ? {} : { body: file ?? JSON.stringify(body) }),
     });
     const json = (await res.json().catch(() => ({}))) as { error?: { code?: string } } & Record<string, unknown>;
     if (!res.ok) throw new TeamClientError(res.status, json.error?.code ?? 'UNKNOWN');
@@ -92,6 +97,21 @@ export class TeamClient {
    */
   rename(orgId: string, ownerId: string, name: string): Promise<{ created: boolean }> {
     return this.call('PUT', `/v1/orgs/${encodeURIComponent(orgId)}`, { ownerId, name });
+  }
+
+  /** 0.32.0 (BAR-363, MUT-2862): replaces MTB3A's names by language; none clears them. */
+  async setNames(orgId: string, names: BusinessNames): Promise<void> {
+    await this.call('PUT', `/v1/orgs/${encodeURIComponent(orgId)}/details`, { names });
+  }
+
+  /** 0.32.0: the business's logo, a PNG or a JPEG of at most 256 KB. 400 LOGO_TYPE, 413 LOGO_TOO_LARGE. */
+  async setLogo(orgId: string, bytes: Uint8Array, contentType: string): Promise<void> {
+    await this.call('PUT', `/v1/orgs/${encodeURIComponent(orgId)}/logo`, new Blob([bytes], { type: contentType }));
+  }
+
+  /** 0.33.0: takes away the logo MTB3A sent. */
+  async removeLogo(orgId: string): Promise<void> {
+    await this.call('DELETE', `/v1/orgs/${encodeURIComponent(orgId)}/logo`);
   }
 
   mirrorMember(orgId: string, id: string, role: TeamRole, status: TeamMemberStatus): Promise<{ changed: boolean }> {
@@ -114,7 +134,7 @@ export class TeamClient {
    * The whole team, REMOVED rows included. null when the business has no team yet (404 ORG_NOT_FOUND only: a null is seeded).
    * `name` is null when the team has none, and absent from a service before 0.21.0.
    */
-  async state(orgId: string): Promise<{ ownerId: string; source: TeamSource; name?: string | null; members: SeedMember[] } | null> {
+  async state(orgId: string): Promise<{ ownerId: string; source: TeamSource; name?: string | null; members: SeedMember[]; details?: SentDetails } | null> {
     try {
       return await this.call('GET', `/v1/orgs/${encodeURIComponent(orgId)}/state`);
     } catch (e) {

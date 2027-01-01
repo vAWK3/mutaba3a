@@ -9,7 +9,7 @@ import { ErrorEnvelopeSchema } from '../schemas.js';
 /**
  * BAR-78 (BAR-46, ADR-711 d3): Cloud Scheduler runs this every 5 minutes. It brings the Team service's copy of every
  * MIRROR business to MTB3A's memberships (`team:backfill --reconcile --apply`), idempotently. Off (no reconciler) = 404
- * after the job token. Counts and ages only; never a person or a business id. One Sentry message per run when the oldest
+ * after the job token. Counts and ages only; never a person or a business id (MUT-2862: but for the log line of a refused logo, by business id). One Sentry message per run when the oldest
  * dated change the copy was missing is older than 2 minutes, and one a day (per instance, and when the number changes) while
  * a business is not copied because its owner changed.
  */
@@ -33,6 +33,8 @@ export const TeamReconcileSchema = z
     ownerLinked: z.number().int().openapi({ description: 'Of ownerChanged: the same owner, who linked their Barmajiyat account after the last copy.' }),
     renamed: z.number().int().openapi({ description: 'Businesses whose name was sent to the team; in a dry run, would be. Not part of drift. 0 while TEAM_NAMES is off. Since 1.645.0-mut2722.' }),
     nameStuck: z.number().int().openapi({ description: 'Businesses whose name could not be sent: the team has another owner id, or the Team service failed for them. Since 1.645.0-mut2722.' }),
+    detailsSent: z.number().int().openapi({ description: 'Businesses whose names by language or logo were sent to the team; in a dry run, would be. Not part of drift. 0 while TEAM_BRAND is off. Since 1.702.0-mut2862.' }),
+    detailsStuck: z.number().int().openapi({ description: 'Businesses whose names by language or logo could not be sent: the Team service failed or refused them. Since 1.702.0-mut2862.' }),
   })
   .openapi('TeamReconcile');
 
@@ -47,7 +49,7 @@ export function teamReconcileJobRoutes(options: { reconciler: TeamReconciler | n
       path: TEAM_RECONCILE_JOB_PATH,
       tags: ['Sign in with Barmajiyat'],
       summary: 'Bring the Team service copy of every MIRROR business to MTB3A (every 5 minutes; a dry run unless dryRun=false)',
-      description: 'BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds, and one a day while ownerChanged is not 0.',
+      description: 'BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only; a logo the Team service refuses is also logged with its business id. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds, and one a day while ownerChanged is not 0.',
       security: [{ jobToken: [] }],
       request: { query: z.object({ dryRun: z.enum(['true', 'false']).default('true').openapi({ description: 'false writes to the Team service; anything else is a dry run.' }) }) },
       responses: {
