@@ -129,6 +129,14 @@ export function harness(start: string, o: { store?: EngineStore; newOrg?: () => 
       else collector.declining.delete(`cus_${id}`);
       await engine.saveCard(id, CARD);
     },
+    async carry(id, minor) {
+      await store.write(async (tx) => {
+        const before = await tx.load({ accountIds: [id] }), after = structuredClone(before);
+        after.accounts[id]!.carriedMinor = minor;
+        await tx.save(before, after, now);
+      });
+      collector.owed.set(`cus_${id}`, minor);
+    },
     async events() { return (await store.unsentEvents(new Date('2100-01-01'), 1000)).map(({ tries: _, ...e }) => e); },
   };
   return { engine, options, store, collector, adapter, call, app, people, covered, given, paying, errors, setNow: (d: Date) => { now = d; } };

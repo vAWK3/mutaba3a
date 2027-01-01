@@ -6,7 +6,7 @@ import { taxAuthorityPlanFor } from '../../../issuing/tax-authority-plan.js';
 import { booksCheckAccessFor } from '../../../books-check/access.js';
 import { INTEGRATION_PROVIDERS, PARTNER_APPS, partnerMayHold } from '../../partner-apps.js';
 import type { UsagePlan } from '../../../usage/kinds.js';
-import { CATALOG, CATALOG_KEYS, catalogItem, GRANT_KEYS, PLAN_LIMIT_KEYS } from '../catalog.js';
+import { CATALOG, CATALOG_KEYS, catalogItem, GRANT_KEYS, PLAN_LIMIT_KEYS, visibleTo } from '../catalog.js';
 import { digestOf, resolveEntitlements, type EntitlementFacts, type ProfileEntitlementRecord } from '../resolve.js';
 
 /** MUT-1751 (ADR-519): the catalog, and what the pure resolver makes of today's facts and the stored rows. */
@@ -24,8 +24,9 @@ describe('the catalog', () => {
       const item = CATALOG[key]!;
       const namespace = item.app === 'MTB3A' ? 'mtb3a' : PARTNER_APPS[item.app].catalogNamespace;
       expect(key).toMatch(new RegExp(`^${namespace}\\.[a-z0-9_]+$`));
-      // MTB3A's own are derived from its plans; an app's are sold by someone.
-      expect(item.sellers.length > 0).toBe(item.app !== 'MTB3A');
+      // MTB3A's own are derived from its plans; an app's are sold by someone, or only on the Barmajiyat bill (BAR-347): then nobody sees them here.
+      if (item.app === 'MTB3A') expect(item.sellers).toEqual([]);
+      else if (item.sellers.length === 0) for (const app of [null, ...INTEGRATION_PROVIDERS]) expect(visibleTo(app, key)).toBe(false);
       // MUT-1782: an app that sells something may say so, with its key and its service token.
       for (const seller of item.sellers) if (seller !== 'MTB3A') for (const kind of ['apiKey', 'service'] as const) expect(partnerMayHold(seller, kind, 'entitlements:grant')).toBe(true);
     }

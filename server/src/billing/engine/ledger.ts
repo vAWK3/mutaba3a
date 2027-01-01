@@ -2,7 +2,7 @@ import { addDays, addMonths, dayOf, daysBetween, firstOf, firstOfNextMonth, last
 import { SUITE_JURISDICTIONS } from './catalog.js';
 import { rowFor, type JurisdictionTable } from './contract/jurisdictions.js';
 import { setupFeeLine, UNITS, type App, type Catalog, type CatalogLine, type Interval, type Price } from './contract/catalog.schema.js';
-import type { AccountCharges, AccountRole, AccountView, BillingAccount, BillTo, Charge, Claim, ComingFee, ComingLine, CountedLine, Covered, Discount, DiscountTaken, EngineEvent, EntitlementItem, Entitlements, EntitlementSource, Handover, Invoice, LastRequest, Line, LinePreview, LineStart, ManagerInvite, Money, MovedGrant, NewOrg, NewSetupFee, OrgDetails, OrgJurisdiction, OrgToday, Page, PaidOrg, PayerAnswer, PayerChange, PayerLink, PayerPreview, PayerRequest, PayerRequestView, PersonCover, PersonMovePlan, PlanGrant, SetupFee, SoldTo, StatementMonths, Subscription, SubscriptionStatus, WantedLine } from './contract/engine/types.js';
+import type { AccountCharges, AccountRole, AccountView, BillingAccount, BillTo, Charge, Claim, ComingFee, ComingLine, CountedLine, Covered, Discount, DiscountTaken, EngineEvent, EntitlementItem, EntitlementState, Entitlements, EntitlementSource, GivenPlan, Handover, Invoice, LastRequest, Line, LinePreview, LineStart, ManagerInvite, Money, MovedGrant, NewOrg, NewSetupFee, OrgDetails, OrgJurisdiction, OrgToday, Page, PaidOrg, PayerAnswer, PayerChange, PayerLink, PayerPreview, PayerRequest, PayerRequestView, PersonCover, PersonMovePlan, PlanGrant, SetupFee, SoldTo, StatementMonths, Subscription, SubscriptionStatus, WantedLine } from './contract/engine/types.js';
 
 /**
  * MUT-2571: the billing rules (barmajiyat-platform docs/bar-123/plan.md §3 and §10), ported from the platform's reference
@@ -18,9 +18,9 @@ import type { AccountCharges, AccountRole, AccountView, BillingAccount, BillTo, 
 export const ENGINE_ERRORS = {
   VALIDATION_FAILED: 400, FORBIDDEN: 403,
   ACCOUNT_NOT_FOUND: 404, REQUEST_NOT_FOUND: 404, GRANT_NOT_FOUND: 404, FEE_NOT_FOUND: 404, DISCOUNT_NOT_FOUND: 404, PAYER_NOT_FOUND: 404, LINE_UNKNOWN: 404, LINE_NOT_FOUND: 404, INVOICE_NOT_FOUND: 404,
-  NO_PAYER: 409, NO_PAYMENT_METHOD: 409, NO_PRICE: 409, LINE_REQUIRES: 409, LINE_COVERED: 409, INTERVAL_KEPT: 409, PAUSED: 409,
+  PRICE_CHANGED: 409, ALREADY_GIVEN: 409, NO_PAYER: 409, NO_PAYMENT_METHOD: 409, NO_PRICE: 409, LINE_REQUIRES: 409, LINE_COVERED: 409, INTERVAL_KEPT: 409, PAUSED: 409,
   PAYMENT_FAILED: 409, PAYER_ENDING: 409, PAYER_NOT_PREVIOUS_OWNER: 409, NOTHING_TO_KEEP: 409, NOT_A_MANAGER: 409, PERIOD_OPEN: 409, ALREADY_CHARGED: 409,
-  ORG_EXISTS: 409, SOLD_TO_MISSING: 409, JURISDICTION_LOCKED: 409, HAS_PAID_PLAN: 409, ALREADY_MOVED: 409, IDEMPOTENCY_CONFLICT: 409,
+  ORG_NOT_FOUND: 404, ORG_EXISTS: 409, SOLD_TO_MISSING: 409, JURISDICTION_LOCKED: 409, HAS_PAID_PLAN: 409, ALREADY_MOVED: 409, IDEMPOTENCY_CONFLICT: 409,
 } as const;
 export type EngineCode = keyof typeof ENGINE_ERRORS;
 export class EngineError extends Error {
@@ -55,8 +55,10 @@ export interface OwnLine {
   since: Day;
   trialEndsOn?: Day;
   endsAt?: Day;
-  /** Ended because the plan it needs was ended; comes back with it. */
+  /** What gave it its last day, when that wasn't its owner: the plan it needs, a plan that includes it, a given plan, or `next`, the plan that follows it. */
   endedWith?: string;
+  /** Bought by the year, and charged by the month for the days between its trial and a new payer's plan. Kept after all, it goes by the year again. */
+  yearly?: true;
   /** What is charged ahead, both days included. */
   paid?: { from: Day; to: Day };
   /** A pack: how many are on, how many from next month, and what is charged ahead for them (`paid` is not used). */
@@ -76,7 +78,7 @@ const bought = (tranches: readonly Tranche[] | undefined, day: Day): number => s
 /** When and how the person's plan is paid. */
 export type CoverTerms = Omit<PersonCover, 'app' | 'plan' | 'paidThrough'> & { /** Absent: the end of this month. */ paidThrough?: Day };
 /** A plan the organization was given itself, moved from a person's grant. `charged`: its charges of this app when it moved. One more, and the move can't be undone. */
-export interface OwnGrant extends PlanGrant { until: Day; grantRef: string; charged: number }
+export interface OwnGrant extends PlanGrant { grantRef: string; charged: number; /** A plan an operator gave (BAR-350), one for each app: why, who, and the add-ons given with it. */ gift?: { reason: string; by: string; addOns: string[] } }
 /** A plan somebody was given, over these organizations of the state. From today's facts on every load; never stored here. */
 export interface GivenGrant extends PlanGrant {
   /** Whose it is, by their Barmajiyat uid. Absent: they have none, or the grant is the organization's own. Then nothing moves. */
@@ -101,8 +103,8 @@ export interface OrgState {
   granted: { key: string; limits?: Record<string, number> }[];
   /** Kept after its last day: the person's grant doesn't come back over the organization. */
   planGrants: OwnGrant[];
-  /** By app: a line that starts the day its cover is over. `free`: ending it first leaves the organization on a free plan. */
-  planned: Record<string, { line: string; from: Day; free: boolean }>;
+  /** By app: a line that starts when its cover ends (BAR-201). `free`: ending it first leaves the business on a free plan. */
+  planned: Record<string, { line: string; from: Day; free: boolean; /** Absent: a month. */ interval?: Interval; /** Bought beside a given plan, not planned by an operator (BAR-350). */ bought?: true }>;
   /** By app, the operator's one-time setup fee. `month`: the earliest, then the one it was charged in. Kept: there is no second. */
   fees: Record<string, NewSetupFee & { charged: boolean }>;
   /** The first day paid features are off, after a planned line of an organization that isn't free was ended. */
@@ -126,6 +128,10 @@ export interface OrgState {
   /** The last request was denied. One that ran out is still among the requests. */
   denied?: Day;
   paused: boolean;
+  /** The day the operator paused it, for the entitlements' `since`. */
+  pausedOn?: Day;
+  /** By app, the last day of the plan or line that ran out last, kept after the line is gone (BAR-348). */
+  ended?: Record<string, { lastDay: Day; lines: string[] }>;
   hadLines: boolean;
   quantities: Record<string, { quantity: number; digest: string; charged: boolean }>;
   version: number;
@@ -207,6 +213,9 @@ const share = (from: Day, period: { from: Day; to: Day }) => (daysBetween(from, 
 /** What a month with units costs: each at the price of one, or the month's minimum when that is more. `minimumMinor` only then. */
 const countedAmount = (units: number, unitMinor: number, minimum = 0): { amountMinor: number; minimumMinor?: number } => (minimum > units * unitMinor ? { amountMinor: minimum, minimumMinor: minimum } : { amountMinor: units * unitMinor });
 export const alive = (l: OwnLine, day: Day) => l.since <= day && (l.endsAt === undefined || l.endsAt >= day);
+/** Its last day comes from a given plan's, not from somebody ending it (BAR-350). */
+const boughtBy = (l: OwnLine): Interval => (l.yearly ? 'year' : l.interval);
+const byGift = (l: OwnLine): boolean => l.endedWith?.startsWith('gift:') ?? false;
 const trialing = (l: OwnLine, day: Day) => l.trialEndsOn !== undefined && day <= l.trialEndsOn;
 
 /** Off for a bill nobody paid in time. A trial isn't on the bill yet, so it runs to its last day. */
@@ -276,8 +285,20 @@ export class Ledger {
 
   private runDay(id: string, org: OrgState, day: Day): void {
     for (const key of Object.keys(org.billed ?? {})) if (key.slice(key.indexOf('|') + 1) < monthOf(day)) delete org.billed![key];
-    const started = Object.entries(org.planned).filter(([, p]) => p.from <= day).map(([app, p]) => this.startPlanned(org, app, p));
+    for (const app of Object.keys(org.planned)) {
+      this.follow(id, org, app);
+      // On its day it starts, unless the app is covered with no end, or nothing says what it costs: one business never holds up the rest.
+      if (org.planned[app]!.from > day || (this.coverEnd(id, org, app, day) !== 'open' && this.priced(org, org.planned[app]!))) continue;
+      delete org.planned[app];
+      this.endBesideGift(org, app);
+    }
+    const started = Object.entries(org.planned).filter(([, p]) => p.from <= day).flatMap(([app, p]) => this.startPlanned(org, app, p));
     org.counted.push(...org.lines.filter((l) => l.kind === 'per_unit' && l.endsAt !== undefined && l.endsAt < day));
+    for (const l of org.lines.filter((x) => x.endsAt !== undefined && x.endsAt < day && x.since <= x.endsAt)) {
+      const app = appOf(l.line), known = (org.ended ??= {})[app];
+      if (!known || l.endsAt! > known.lastDay) org.ended[app] = { lastDay: l.endsAt!, lines: [l.line] };
+      else if (l.endsAt === known.lastDay && !known.lines.includes(l.line)) known.lines.push(l.line);
+    }
     if (org.pastDue) for (const l of org.lines) if (l.plan !== undefined && l.endsAt !== undefined && l.endsAt < day) (org.unpaidPlans ??= {})[appOf(l.line)] = l.plan;
     org.lines = org.lines.filter((l) => l.endsAt === undefined || l.endsAt >= day);
     for (const l of org.lines) if (l.lower && l.lower.from <= day) {
@@ -294,7 +315,7 @@ export class Ledger {
       if (this.openCharges(id).length) org.pastDue = { since: day, readOnlyFrom: day };
       return;
     }
-    for (const l of started) this.chargeFlat(id, l, day, day);
+    for (const l of started) if (l.kind === 'flat') this.chargeFlat(id, l, day, day);
     for (const l of org.lines) if (l.kind === 'flat' && !l.paid && !this.cat(l.line).pack && l.trialEndsOn === addDays(day, -1)) this.chargeFlat(id, l, day, day);
     if (Number(day.slice(8)) === this.rules.chargeDay) this.chargeDue(id, org, day);
   }
@@ -455,8 +476,8 @@ export class Ledger {
     for (const l of org.lines) {
       if (l.kind !== 'flat' || !alive(l, day) || trialing(l, day) || (l.paid && l.paid.to >= day)) continue;
       const starts = [first, l.since, l.trialEndsOn ? addDays(l.trialEndsOn, 1) : first, from ?? first].sort().at(-1)!;
-      // A pack that is ending isn't renewed.
-      if (this.cat(l.line).pack) { if (l.endsAt === undefined) this.chargePack(orgId, l, starts, day); continue; }
+      // A pack that was taken off isn't renewed. One that will end with a given plan is, until then.
+      if (this.cat(l.line).pack) { if (l.endsAt === undefined || byGift(l)) this.chargePack(orgId, l, starts, day); continue; }
       this.chargeFlat(orgId, l, starts, day);
     }
     // A setup fee waits for a day somebody pays: on its own it never makes an organization unpaid for want of a payer.
@@ -498,6 +519,7 @@ export class Ledger {
     const mine = this.openCharges(orgId).filter((c) => c.accountId === accountId);
     for (const c of mine) { c.status = 'paid'; this.taken.add(chargeKey(c)); }
     for (const id of new Set(mine.map((c) => c.invoiceId))) if (id) this.total(this.s.invoices[id]!);
+
     if (this.openCharges(orgId).length) return false;
     this.paidUp(orgId, day);
     return true;
@@ -595,7 +617,7 @@ export class Ledger {
     const since = open.flatMap((c) => this.s.orgs[c.orgId]?.pastDue?.since ?? []).sort()[0];
     const role = this.roleOn(a, uid)!;
     const invites = Object.values(this.s.invites).filter((i) => i.accountId === a.id && this.waits(i)).map(({ id, email, expiresOn }) => ({ id, email, expiresOn }));
-    return { ...account, role, ...(role === 'owner' ? { invites } : {}), paysFor, ...(open.length && since ? { unpaid: { currency: open[0]!.currency, since, ...sumOf(open), ...carriedOn(a) } } : {}) };
+    return { ...account, role, ...this.sales(), ...(role === 'owner' ? { invites } : {}), paysFor, ...(open.length && since ? { unpaid: { currency: open[0]!.currency, since, ...sumOf(open), ...this.carriedOf(a.id) } } : {}) };
   }
 
   accounts(uid: string): AccountView[] { return this.read(() => Object.values(this.s.accounts).filter((a) => this.roleOn(a, uid)).map((a) => this.view(a, uid))); }
@@ -746,8 +768,9 @@ export class Ledger {
     const org = this.org(orgId);
     const current = this.linkOn(org, today);
     const open = this.openCharges(orgId);
-    if (org.lines.length && account.paymentMethod === null) throw new EngineError('NO_PAYMENT_METHOD');
-    for (const l of org.lines) this.row(l, account.currency);
+    const coming = Object.values(org.planned);
+    if ((org.lines.length || coming.some((p) => p.bought)) && account.paymentMethod === null) throw new EngineError('NO_PAYMENT_METHOD');
+    for (const l of [...org.lines, ...coming.map((p) => this.plannedLine(p))]) this.row(l, account.currency);
     // The operator gave a setup fee in one currency, and nothing converts it.
     for (const [app, f] of Object.entries(org.fees)) if (!f.charged && f.currency !== account.currency) throw new EngineError('NO_PRICE', { line: setupFeeLine(app as App) });
     // A payer is chosen: how the last request ended is no longer news.
@@ -808,7 +831,7 @@ export class Ledger {
         const had = new Set(Object.entries(this.s.charges).filter(([, c]) => c.status === 'paid' && c.accountId === a.id).map(([k]) => k));
         const change = this.changePayer(orgId, uid, b.accountId, b.group);
         const made = Object.entries(this.s.charges).filter(([k, c]) => c.orgId === orgId && c.accountId === a.id && c.status === 'paid' && !had.has(k)).map(([, c]) => c);
-        return { effectiveFrom: change.effectiveFrom, lines: change.lines ?? [], ...(made.length ? { now: { currency: a.currency, ...sumOf(made), ...(sumOf(made).totalMinor > 0 ? carriedOn(a) : {}) } } : {}) };
+        return { effectiveFrom: change.effectiveFrom, lines: change.lines ?? [], ...(made.length ? { now: { currency: a.currency, ...sumOf(made), ...this.carriedOf(a.id) } } : {}) };
       } finally {
         this.s = before;
       }
@@ -839,9 +862,9 @@ export class Ledger {
       const waiting = r.lines.filter((w) => !org.lines.some((l) => l.line === w.line));
       const mine = Object.values(this.s.accounts).filter((a) => a.ownerUid === p.uid);
       return {
-        id: r.id, orgId: r.orgId, askedBy: r.askedBy, expiresAt: r.expiresAt,
+        id: r.id, orgId: r.orgId, askedBy: r.askedBy, expiresAt: r.expiresAt, ...this.sales(),
         lines: [...org.lines, ...waiting].map((l) => { const c = this.cat(l.line); const n = this.lastCount(org, l.line); return { line: l.line, ...(c.plan ? { plan: c.plan } : {}), kind: c.kind, ...(n !== undefined ? { quantity: n } : {}) }; }),
-        first: mine.flatMap((a) => { const m = this.dryRun(p.uid, r, a.id); return m ? [{ accountId: a.id, currency: a.currency, ...m }] : []; }),
+        first: mine.flatMap((a) => { const m = this.dryRun(p.uid, r, a.id); return m ? [{ accountId: a.id, currency: a.currency, ...m, ...this.carriedOf(a.id) }] : []; }),
       };
     }));
   }
@@ -943,16 +966,111 @@ export class Ledger {
     return this.write(() => { this.addLine(orgId, w); return this.subscriptionOf(orgId); });
   }
   private has(org: OrgState, line: string): boolean {
+    const gift = this.giftOn(org, appOf(line), org.day);
+    return (gift !== undefined && `${gift.app}.${gift.plan}` === line) || this.hasOwn(org, line);
+  }
+  /** Without what an operator gave. */
+  private hasOwn(org: OrgState, line: string): boolean {
     return org.lines.some((l) => l.line === line && l.endsAt === undefined) || org.covered.some((c) => `${c.app}.${c.plan}` === line);
   }
   private missing(org: OrgState, c: CatalogLine): boolean { return c.requires !== undefined && !c.requires.some((r) => this.has(org, r)); }
+  /** MUT-2827: what the account owes from small bills, or nothing. */
+  owes(accountId: string | undefined): number { return (accountId !== undefined && this.s.accounts[accountId]?.carriedMinor) || 0; }
+  private carriedOf(accountId: string | undefined): { carriedMinor?: number } { const n = this.owes(accountId); return n > 0 ? { carriedMinor: n } : {}; }
+  /** The account a purchase of `line` is charged to: today's, or for a plan that waits for a given one, its first day's. */
+  payingAccountId(orgId: string, line: string): string | undefined { return this.read(() => { const org = this.org(orgId); return this.linkOn(org, this.paysOn(orgId, org, line))?.accountId; }); }
+  private paysOn(orgId: string, org: OrgState, line: string): Day {
+    const app = appOf(line), today = this.today();
+    const end = this.cat(line).plan && this.giftOn(org, app, today) ? this.coverEnd(orgId, org, app, today) : null;
+    return end && end !== 'open' ? addDays(end.last, 1) : today;
+  }
+  private salesOpen: boolean | undefined;
+  /** What the engine says of sales (BAR-341). `undefined`: nothing, as an older one. It only says it: the calls are the same. */
+  setSales(open: boolean | undefined): void { this.salesOpen = open; }
+  private sales(): { salesOpen?: boolean } { return this.salesOpen !== undefined ? { salesOpen: this.salesOpen } : {}; }
   /** What an organization may not add, whoever pays. */
   private checkLine(orgId: string, org: OrgState, w: WantedLine, day: Day): CatalogLine {
     const c = this.cat(w.line);
     if (w.plan !== undefined && w.plan !== c.plan) throw new EngineError('VALIDATION_FAILED', { fields: ['/body/plan'] });
-    if (c.plan && [...org.covered, ...this.grantsOn(orgId, org, day)].some((x) => x.app === appOf(c.line))) throw new EngineError('LINE_COVERED');
+    // A plan an operator gave to a last day can be bought beside it: it starts the day after (BAR-350).
+    const gift = this.giftOn(org, appOf(c.line), day);
+    if (c.plan && (gift ? typeof this.coverEnd(orgId, org, gift.app, day) !== 'object' : [...org.covered, ...this.grantsOn(orgId, org, day)].some((x) => x.app === appOf(c.line)))) throw new EngineError('LINE_COVERED');
+    if (gift && [...(this.cat(`${gift.app}.${gift.plan}`).includes ?? []), ...gift.gift!.addOns].includes(c.line)) throw new EngineError('LINE_COVERED');
     if (org.lines.some((l) => l.endsAt === undefined && this.cat(l.line).includes?.includes(c.line))) throw new EngineError('LINE_COVERED');
     return c;
+  }
+  private giftOn(org: OrgState, app: string, day: Day): OwnGrant | undefined { return org.planGrants.find((g) => g.gift && g.app === app && (g.until === undefined || g.until >= day)); }
+  /** When nothing covers the app any more, from `day` on: the last day of the grant that lasts longest. `open`: one has no end, or a person's plan pays. */
+  private coverEnd(orgId: string, org: OrgState, app: string, day: Day): { last: Day } | 'open' | null {
+    const ends = this.grantsOn(orgId, org, day).filter((g) => g.app === app).map((g) => g.until);
+    if (ends.includes(undefined) || org.covered.some((c) => c.app === app)) return 'open';
+    const last = (ends as Day[]).sort().at(-1);
+    return last === undefined ? null : { last };
+  }
+  /**
+   * What waits for the cover to end starts the day after the last of it, whichever grant that is, looked at again on the day. While
+   * the app is covered with no end it keeps its day, and is dropped only if that is still so then. Then the add-ons beside a given
+   * plan follow.
+   */
+  private follow(orgId: string, org: OrgState, app: string): void {
+    const end = this.coverEnd(orgId, org, app, org.day);
+    if (end && end !== 'open' && org.planned[app]) org.planned[app].from = addDays(end.last, 1);
+    this.endBesideGift(org, app);
+  }
+  /** Whether the line that waits has a price on its day, for whoever pays then. */
+  private priced(org: OrgState, p: { line: string; from: Day; interval?: Interval }): boolean {
+    const currency = this.s.accounts[this.linkOn(org, p.from)?.accountId ?? '']?.currency ?? this.currencyOf(org);
+    return Boolean(priceAt(this.catalog, p.line, currency, p.interval ?? 'month', p.from));
+  }
+  /** An operator moved what covers the app: the line that waits must have a price on its new day too. */
+  private followPriced(orgId: string, org: OrgState, app: string): void {
+    const was = org.planned[app]?.from;
+    this.follow(orgId, org, app);
+    const p = org.planned[app];
+    if (p && p.from !== was && !this.priced(org, p)) throw new EngineError('NO_PRICE', { line: p.line });
+  }
+  /** BAR-350: a plan bought while one is given starts the day after the given one's last, and is charged then. Another takes its place. */
+  private planAfterGift(orgId: string, org: OrgState, c: CatalogLine, w: WantedLine, day: Day): void {
+    const app = appOf(c.line), end = this.coverEnd(orgId, org, app, day);
+    if (!end || end === 'open') throw new EngineError('LINE_COVERED');
+    const from = addDays(end.last, 1), was = org.planned[app];
+    const interval = c.kind === 'per_unit' ? 'month' : w.interval ?? (was?.line === c.line ? was.interval : undefined) ?? 'month';
+    if (org.paused) throw new EngineError('PAUSED');
+    // Whoever pays on that day.
+    const account = this.payingAccount(org, from);
+    if (account.paymentMethod === null) throw new EngineError('NO_PAYMENT_METHOD');
+    if (this.openCharges(orgId).length) throw new EngineError('PAYMENT_FAILED');
+    this.row({ line: c.line, interval, since: from }, account.currency);
+    // One plan of an app waits at most: it takes the place of one that was to start with a new payer.
+    org.lines = org.lines.filter((l) => !(l.plan && appOf(l.line) === app && l.since > this.today()));
+    this.dropOrphans(org);
+    org.planned[app] = { line: c.line, from, free: true, interval, bought: true };
+  }
+  /** BAR-349: a per-unit line that comes with a plan starts and ends with it and is neither bought nor ended alone. */
+  private comesWithAPlan(line: string): boolean { return this.catalog.apps.some((a) => a.lines.some((l) => l.comesWith?.includes(line))); }
+  /** The plan's own per-unit lines start the first day it is paid for (after a trial), unless they already run. */
+  private attach(org: OrgState, c: CatalogLine, plan: OwnLine, notBefore?: Day): void {
+    const first = plan.trialEndsOn ? addDays(plan.trialEndsOn, 1) : plan.since;
+    // A plan kept after it was ended brings its line back from today (`notBefore`), never for days that have passed.
+    const since = notBefore !== undefined && first < notBefore ? notBefore : first;
+    for (const w of c.comesWith ?? []) if (!org.lines.some((l) => l.line === w && l.endsAt === undefined)) org.lines.push({ line: w, kind: 'per_unit', interval: 'month', since });
+  }
+  /** A per-unit line that hasn't started goes with the plan it was to come with. */
+  private dropOrphans(org: OrgState): void {
+    org.lines = org.lines.filter((l) => !(l.since > this.today() && this.comesWithAPlan(l.line) && !this.cat(l.line).requires!.some((r) => this.hasOwn(org, r))));
+  }
+  /** An add-on paid for alone that a plan just added includes isn't paid for twice: it ends with what is charged, or the day before the plan. */
+  private endIncluded(org: OrgState, c: CatalogLine, plan: OwnLine): void {
+    const today = this.today();
+    org.lines = org.lines.filter((l) => !(c.includes?.includes(l.line) && l.since > today));
+    for (const l of org.lines) if (c.includes?.includes(l.line) && l.endsAt === undefined) {
+      const to = this.periodEnd(l, today), before = addDays(plan.since, -1);
+      Object.assign(l, { endsAt: to > before ? to : before, endedWith: `in:${c.line}` });
+    }
+  }
+  /** `plan`, which was to include it, was called off or another took its place. A plan that ran and ended brings nothing back. */
+  private freeIncluded(org: OrgState, plan: string): void {
+    for (const l of org.lines) if (l.endedWith === `in:${plan}`) { delete l.endsAt; delete l.endedWith; }
   }
   private payingAccount(org: OrgState, day: Day): Account {
     const link = this.linkOn(org, day);
@@ -961,6 +1079,40 @@ export class Ledger {
   }
 
   private addLine(orgId: string, w: WantedLine, startOn?: Day): void {
+    const org = this.org(orgId), app = appOf(w.line), today = this.today();
+    const plans = () => org.lines.filter((l) => l.plan && appOf(l.line) === app && l.endsAt === undefined);
+    const before = plans();
+    this.addLineAlone(orgId, w, startOn);
+    // Plans this one took the place of: an add-on that was ending only because one of them includes it goes on, if the new one doesn't.
+    const gone = before.filter((l) => !org.lines.includes(l));
+    for (const l of gone) this.freeIncluded(org, l.line);
+    if (gone.length) for (const l of plans()) { this.endIncluded(org, this.cat(l.line), l); this.endDependents(org, l.line, today, today); }
+    this.follow(orgId, org, app);
+  }
+  /**
+   * BAR-350: an add-on bought beside a given plan goes on when a plan that follows needs it bought. Without one, or when that plan
+   * includes it, it ends with the last period it is paid for that reaches the given plan's last day. Said as soon as it is known, so the bill never names
+   * a charge that won't come. Worked out again whenever the plan's end or what follows changes.
+   */
+  private endBesideGift(org: OrgState, app: string): void {
+    const gift = org.planGrants.find((g) => g.gift && g.app === app);
+    if (!gift) return;
+    const mark = `gift:${app}`;
+    for (const l of org.lines) if (l.endedWith === mark) { delete l.endsAt; delete l.endedWith; }
+    if (gift.until === undefined) return;
+    const next = org.planned[app]?.line;
+    for (const l of org.lines) {
+      const needs = this.cat(l.line).requires;
+      if (appOf(l.line) !== app || l.plan || !needs || l.endsAt !== undefined || this.comesWithAPlan(l.line)) continue;
+      // A plan that is on and includes it is what it ended for: a smaller one booked after that brings nothing back.
+      const inOne = org.lines.find((p) => p.plan && (alive(p, org.day) || p.endsAt === undefined) && this.cat(p.line).includes?.includes(l.line));
+      if (!inOne && needs.some((r) => (r === next || this.hasOwn(org, r)) && !this.cat(r).includes?.includes(l.line))) continue;
+      let to = this.cat(l.line).pack ? lastOf(monthOf(l.since)) : (l.paid ?? this.coverage(l, l.since).period).to;
+      while (to < gift.until || to < org.day) to = l.interval === 'year' ? lastOf(addMonths(monthOf(to), 12)) : lastOf(addMonths(monthOf(to), 1));
+      Object.assign(l, { endsAt: to, endedWith: inOne ? `in:${inOne.line}` : mark });
+    }
+  }
+  private addLineAlone(orgId: string, w: WantedLine, startOn?: Day): void {
     const org = this.org(orgId);
     const today = this.today();
     const day = startOn ?? today;
@@ -968,17 +1120,33 @@ export class Ledger {
     const app = appOf(c.line);
 
     if (w.quantity !== undefined && !c.many) throw new EngineError('VALIDATION_FAILED', { fields: ['/body/quantity'] });
+    if (this.comesWithAPlan(c.line) && !org.lines.some((l) => l.line === c.line && l.endsAt === undefined)) {
+      if (this.missing(org, c)) throw new EngineError('LINE_REQUIRES', { line: c.requires![0]!, lines: c.requires! });
+      throw new EngineError('LINE_COVERED');
+    }
+    const gift = c.plan ? this.giftOn(org, app, day) : undefined;
+    if (gift) return this.planAfterGift(orgId, org, c, w, day);
+    // One plan of an app: this one takes the place of one that waits for the cover to end.
+    if (c.plan) delete org.planned[app];
     if (c.pack) return this.addPack(orgId, org, c, w, day);
     const mine = org.lines.find((l) => l.line === c.line);
-    if (mine && w.interval !== undefined && w.interval !== mine.interval) throw new EngineError('INTERVAL_KEPT');
+    if (mine && w.interval !== undefined && w.interval !== boughtBy(mine)) throw new EngineError('INTERVAL_KEPT');
     if (mine && mine.endsAt === undefined) return;
+    // An add-on whose plan is ending can't be kept past it.
+    if (mine && this.missing(org, c)) throw new EngineError('LINE_REQUIRES', { line: c.requires![0]!, lines: c.requires! });
     if (mine) {
       delete mine.endsAt;
       delete mine.endedWith;
+      mine.interval = boughtBy(mine);
+      delete mine.yearly;
       if (c.plan) org.lines = org.lines.filter((l) => !(l.plan && l !== mine && appOf(l.line) === app));
       for (const l of org.lines) if (l.endedWith === c.line) { delete l.endsAt; delete l.endedWith; }
+      if (c.plan) { this.endDependents(org, c.line, today, today); this.attach(org, c, mine, today); }
       return;
     }
+
+    // A plan that is on and includes it, also one with a last day: it isn't paid for twice.
+    if (!c.plan && org.lines.some((l) => alive(l, day) && this.cat(l.line).includes?.includes(c.line))) throw new EngineError('LINE_COVERED');
 
     if (org.paused) throw new EngineError('PAUSED');
     const account = this.payingAccount(org, day);
@@ -986,7 +1154,7 @@ export class Ledger {
     if (this.openCharges(orgId).length) throw new EngineError('PAYMENT_FAILED');
     const plans = org.lines.filter((l) => l.plan && appOf(l.line) === app);
     const current = c.plan ? plans.find((l) => alive(l, today)) : undefined;
-    const interval = c.kind === 'per_unit' ? 'month' : (current?.interval ?? w.interval ?? 'month');
+    const interval = c.kind === 'per_unit' ? 'month' : ((current && boughtBy(current)) ?? w.interval ?? 'month');
     if (current && w.interval !== undefined && w.interval !== interval) throw new EngineError('INTERVAL_KEPT');
     const line: OwnLine = { line: c.line, ...(c.plan ? { plan: c.plan } : {}), kind: c.kind, interval, since: day };
     // Whoever already has a plan began on its first day; a plan that was dropped before its first day began nothing.
@@ -1000,21 +1168,40 @@ export class Ledger {
     if (current) {
       // One change waits at most: a second replaces the first.
       org.lines = org.lines.filter((l) => l === current || !plans.includes(l));
-      if (trialing(current, today)) {
+      if (trialing(current, today) && day <= today) {
         if (current.trialEndsOn) line.trialEndsOn = current.trialEndsOn;
         org.lines = org.lines.filter((l) => l !== current);
       } else if (startOn === undefined && price > this.price(org, current, account.currency, day)) {
         this.upgrade(orgId, org, current, line, price, account, today);
         org.lines = org.lines.filter((l) => l !== current);
       } else {
-        current.endsAt = this.periodEnd(current, today);
-        line.since = addDays(current.endsAt, 1);
+        // One that starts with a new payer never starts before them. The plan before it stays until then, unless its owner ended it.
+        const last = this.periodEnd(current, today), before = addDays(day, -1), ended = current.endsAt !== undefined && current.endedWith === undefined;
+        if (startOn !== undefined && trialing(current, day)) {
+          // The rest of the trial is the new plan's, and it is charged the day after, as any trial is.
+          current.endsAt = before;
+          line.trialEndsOn = current.trialEndsOn!;
+        } else {
+          if (!ended) current.endsAt = startOn !== undefined && before > last ? before : last;
+          const next = addDays(current.endsAt!, 1);
+          line.since = startOn !== undefined && startOn > next ? startOn : next;
+          // Days between a trial and the new payer are charged by the month: never a year for a plan that is about to end.
+          if (current.interval === 'year' && trialing(current, today) && current.endsAt! > current.trialEndsOn!) {
+            Object.assign(current, { interval: 'month', yearly: true });
+            this.row(current, this.currencyOf(org));
+          }
+        }
+        if (!ended) current.endedWith = 'next';
       }
       org.lines.push(line);
-      this.endDependents(org, current.line, current.endsAt ?? periodOf(today).to);
+      this.endDependents(org, current.line, current.endsAt ?? addDays(line.since, -1), current.endsAt === undefined ? today : undefined);
+      this.endIncluded(org, c, line);
+      this.attach(org, c, line);
       return;
     }
 
+    // One plan of an app: it takes the place of one that hasn't started.
+    if (c.plan) { org.lines = org.lines.filter((l) => !plans.includes(l) || l.since <= today); this.dropOrphans(org); }
     org.lines.push(line);
     if (c.trialDays && !org.trials.includes(app)) {
       org.trials.push(app);
@@ -1023,6 +1210,8 @@ export class Ledger {
       this.chargeFlat(orgId, line, day, today);
       if (this.openCharges(orgId).length) throw new EngineError('PAYMENT_FAILED');
     }
+    this.endIncluded(org, c, line);
+    this.attach(org, c, line);
   }
   /**
    * A pack goes by its plan's interval. More of it starts now and is charged now, each one in full; fewer, from next month.
@@ -1077,32 +1266,36 @@ export class Ledger {
     if (trialing(l, today)) return l.trialEndsOn!;
     return l.paid && l.paid.to >= today ? l.paid.to : periodOf(today).to;
   }
-  private endDependents(org: OrgState, plan: string, on: Day): void {
-    for (const l of org.lines) if (l.endsAt === undefined && this.missing(org, this.cat(l.line))) Object.assign(l, { endsAt: on, endedWith: plan });
+  /** What needs a plan that is going ends `on` that day with it. An add-on that is charged ahead past it stays for what is paid (`paidOn`: today, when the plan changes now). */
+  private endDependents(org: OrgState, plan: string, on: Day, paidOn?: Day): void {
+    for (const l of org.lines) {
+      // A given plan carries an add-on, never the per-unit line of a bought one.
+      const c = this.cat(l.line);
+      if (l.endsAt !== undefined || !(this.comesWithAPlan(l.line) ? !c.requires!.some((r) => this.hasOwn(org, r)) : this.missing(org, c))) continue;
+      const paidTo = paidOn !== undefined && l.since <= paidOn && !this.comesWithAPlan(l.line) ? this.periodEnd(l, paidOn) : on;
+      Object.assign(l, { endsAt: paidTo > on ? paidTo : on, endedWith: plan });
+    }
+    // A line that would end before it began never was.
+    org.lines = org.lines.filter((l) => l.endsAt === undefined || l.endsAt >= l.since);
   }
 
   // ─── A line that waits for the cover to end (port 0.9.0) ──────────────────
 
-  /** Has `line` start the day after the organization's grant of that app ends. No call of the port plans one yet. */
-  planLine(orgId: string, line: string, free = true): void {
-    this.write(() => {
-      const org = this.org(orgId), app = appOf(line);
-      const until = this.grantsOn(orgId, org, this.today()).find((g) => g.app === app)?.until;
-      if (!until) throw new EngineError('GRANT_NOT_FOUND');
-      const from = addDays(until, 1);
-      if (!this.checkLine(orgId, org, { line }, from).plan) throw new EngineError('VALIDATION_FAILED', { fields: ['/body/line'] });
-      this.price(org, { line, interval: 'month', since: from }, this.currencyOf(org), from);
-      org.planned[app] = { line, from, free };
-      delete org.lapses;
-    });
+  private plannedLine(p: { line: string; from: Day; interval?: Interval }): OwnLine {
+    const c = this.cat(p.line);
+    return { line: c.line, ...(c.plan ? { plan: c.plan } : {}), kind: c.kind, interval: p.interval ?? 'month', since: p.from };
   }
-  private startPlanned(org: OrgState, app: string, p: { line: string; from: Day }): OwnLine {
+  private startPlanned(org: OrgState, app: string, p: { line: string; from: Day; interval?: Interval }): OwnLine[] {
     const c = this.cat(p.line);
     delete org.planned[app];
-    const line: OwnLine = { line: c.line, ...(c.plan ? { plan: c.plan } : {}), kind: c.kind, interval: 'month', since: p.from };
+    if (org.lines.some((l) => l.plan && appOf(l.line) === app && (l.endsAt === undefined || l.endsAt >= p.from))) return [];
+    const line = this.plannedLine(p);
     org.lines.push(line);
+    // From here on what it includes ended for it, no longer for the given plan: nothing bought later brings that back.
+    for (const l of org.lines) if (l.endedWith === `gift:${app}` && c.includes?.includes(l.line)) l.endedWith = `in:${c.line}`;
+    this.attach(org, c, line);
     org.hadLines = true;
-    return line;
+    return [line];
   }
   /** Ends a planned line before its day. The cover stays to its last day, and nothing starts after it. */
   endPlanned(orgId: string, id: string): Subscription {
@@ -1113,6 +1306,7 @@ export class Ledger {
       if (p?.line !== id) throw new EngineError('LINE_NOT_FOUND');
       delete org.planned[app];
       if (!p.free) org.lapses = p.from;
+      this.endBesideGift(org, app);
       return this.subscriptionOf(orgId);
     });
   }
@@ -1125,7 +1319,8 @@ export class Ledger {
       if (!own.some((c) => c.app === g.app) && (!was || (was.until !== undefined && (g.until === undefined || g.until > was.until)))) given.set(g.app, g);
     }
     return [...own, ...[...given.values()].map((g): Covered => {
-      const next = this.comingLine(org, g.app, currency);
+      // While the cover has no end, nothing is about to start.
+      const next = g.until ? this.comingLine(org, g.app, currency) : undefined;
       return { app: g.app, plan: g.plan, coveredBy: 'grant', ...(g.until ? { until: g.until } : {}), ...(next ? { next } : {}) };
     })];
   }
@@ -1134,9 +1329,9 @@ export class Ledger {
     if (!p) return undefined;
     const link = this.linkOn(org, p.from), account = link && this.s.accounts[link.accountId];
     const currency = account?.currency ?? fallback;
-    const amountMinor = this.price(org, { line: p.line, interval: 'month', since: p.from }, currency, p.from);
+    const amountMinor = this.price(org, this.plannedLine(p), currency, p.from);
     return {
-      line: p.line, plan: this.cat(p.line).plan!, amountMinor, currency, from: p.from,
+      line: p.line, plan: this.cat(p.line).plan!, ...(p.interval === 'year' ? { interval: p.interval } : {}), amountMinor, currency, from: p.from,
       ...(account ? { taxMinor: this.taxOf(amountMinor, this.billTo(org, link, monthOf(p.from)), p.from), payer: { accountId: account.id, name: account.name } } : {}),
     };
   }
@@ -1146,11 +1341,25 @@ export class Ledger {
       const org = this.org(orgId);
       const today = this.today();
       this.cat(id);
+      if (this.comesWithAPlan(id)) throw new EngineError('LINE_COVERED');
       const l = org.lines.find((x) => x.line === id);
       if (!l) throw new EngineError('LINE_NOT_FOUND');
-      if (l.since > today) org.lines = org.lines.filter((x) => x !== l);
-      else if (l.endsAt === undefined) {
-        l.endsAt = this.periodEnd(l, today);
+      if (l.since > today) {
+        org.lines = org.lines.filter((x) => x !== l);
+        // The plan before it has its last day already: what was to go on beside this one ends with that.
+        const before = l.plan ? org.lines.find((x) => x.plan && appOf(x.line) === appOf(l.line) && x.endsAt !== undefined) : undefined;
+        this.freeIncluded(org, l.line);
+        if (before) this.endDependents(org, before.line, before.endsAt!);
+        else if (l.plan) {
+          this.endBesideGift(org, appOf(l.line));
+          this.endDependents(org, l.line, today, today);
+        }
+      }
+      else if (l.endsAt === undefined || l.endedWith !== undefined) {
+        // Ended by its owner now: what had given it a last day no longer brings it back, and it is never later than that day.
+        const on = this.periodEnd(l, today);
+        if (l.endsAt === undefined || on < l.endsAt) l.endsAt = on;
+        delete l.endedWith;
         this.endDependents(org, l.line, l.endsAt);
       }
       return this.subscriptionOf(orgId);
@@ -1158,42 +1367,49 @@ export class Ledger {
   }
 
   /** `currency`: read only when nobody pays. The answer is then the price in it, before VAT, with no VAT and no total: nobody's country is known. */
-  preview(orgId: string, w: WantedLine, currency?: string): LinePreview & Carried {
+  preview(orgId: string, w: WantedLine, currency?: string): LinePreview {
+    const p = this.previewRaw(orgId, w, currency);
+    return { ...p, ...this.carriedOf(this.payingAccountId(orgId, w.line)) };
+  }
+  private previewRaw(orgId: string, w: WantedLine, currency?: string): LinePreview {
     return this.read(() => {
       const today = this.today();
       const before = structuredClone(this.s);
       try {
         const org = this.org(orgId);
-        const nobody = this.linkOn(org, today) === undefined;
+        // A plan bought beside a given one is paid for by whoever pays on its first day.
+        const payday = this.paysOn(orgId, org, w.line), nobody = this.linkOn(org, payday) === undefined;
         if (nobody) {
           if (currency === undefined) throw new EngineError('NO_PAYER');
           const id = this.id('ba');
           this.s.accounts[id] = { id, name: '', billTo: { legalName: '', email: '', address: { country: '' } }, currency, ownerUid: '', managers: [], paymentMethod: ANY_CARD, stripeCustomerId: null };
-          org.links.push({ accountId: id, from: today });
+          org.links.push({ accountId: id, from: payday });
         }
-        const account = this.payingAccount(org, today);
+        const account = this.payingAccount(org, payday);
         account.paymentMethod ??= ANY_CARD;
         this.mode = 'step';
         const had = new Set(Object.keys(this.s.charges));
         this.addLine(orgId, w);
         const c = this.cat(w.line);
-        const line = org.lines.find((l) => l.line === w.line)!;
+        const planned = org.planned[appOf(w.line)], coming = planned?.line === w.line && !org.lines.some((l) => l.line === w.line) ? planned : undefined;
+        const line = coming ? this.plannedLine(coming) : org.lines.find((l) => l.line === w.line)!;
         const price = this.price(org, line, account.currency, line.since);
-        const payer = this.linkOn(org, today);
-        const money = (amountMinor: number, day: Day = today) => (nobody ? { amountMinor } : withTotal(amountMinor, this.taxOf(amountMinor, this.billTo(org, payer, monthOf(day)), day)));
+        const payer = this.linkOn(org, payday);
+        const money = (amountMinor: number, day: Day = payday) => (nobody ? { amountMinor } : withTotal(amountMinor, this.taxOf(amountMinor, this.billTo(org, payer, monthOf(day)), day)));
         const made = Object.entries(this.s.charges).find(([k]) => !had.has(k))?.[1], minimum = this.row(line, account.currency).minimumMinor;
-        if (line.kind === 'per_unit') return { ...carriedOn(account), currency: account.currency, chargedOn: this.chargeDayOf(addMonths(monthOf(line.since), 1)), ...money(0), nextFull: { on: this.chargeDayOf(addMonths(monthOf(line.since), 1)), ...money(price, this.chargeDayOf(addMonths(monthOf(line.since), 1))) }, ...(minimum !== undefined ? { minimum: money(minimum, this.chargeDayOf(addMonths(monthOf(line.since), 1))) } : {}) };
+        if (line.kind === 'per_unit') return { currency: account.currency, chargedOn: this.chargeDayOf(addMonths(monthOf(line.since), 1)), ...money(0), nextFull: { on: this.chargeDayOf(addMonths(monthOf(line.since), 1)), ...money(price, this.chargeDayOf(addMonths(monthOf(line.since), 1))) }, ...(minimum !== undefined ? { minimum: money(minimum, this.chargeDayOf(addMonths(monthOf(line.since), 1))) } : {}) };
+        const endsOn = line.endsAt !== undefined && byGift(line) ? { endsOn: line.endsAt } : {};
         if (c.pack) {
           const ahead = (line.tranches ?? []).map((t) => t.to).sort()[0] ?? periodOf(line.since).to;
           const count = line.lower?.quantity ?? line.quantity ?? 1;
-          return { ...carriedOn(account), currency: account.currency, chargedOn: made ? today : line.since, ...money(made?.amountMinor ?? 0), nextFull: { on: this.chargeDayOf(addMonths(monthOf(ahead), 1)), ...money(price * count, this.chargeDayOf(addMonths(monthOf(ahead), 1))) } };
+          return { currency: account.currency, ...endsOn, chargedOn: made ? today : line.since, ...money(made?.amountMinor ?? 0), nextFull: { on: this.chargeDayOf(addMonths(monthOf(ahead), 1)), ...money(price * count, this.chargeDayOf(addMonths(monthOf(ahead), 1))) } };
         }
         const starts = line.trialEndsOn ? addDays(line.trialEndsOn, 1) : line.since;
         const covered = line.paid ?? this.coverage(line, starts).period;
         const later = this.later(org, line, account.currency, starts);
         const first = made?.amountMinor ?? (line.paid ? 0 : Math.round(price * this.coverage(line, starts).share));
-        const chargedOn = made ? today : starts > today && line.trialEndsOn === undefined ? this.chargeDayOf(monthOf(starts)) : starts;
-        return { ...carriedOn(account), currency: account.currency, chargedOn, ...money(first, chargedOn), nextFull: { on: this.chargeDayOf(addMonths(monthOf(covered.to), 1)), ...money(this.price(org, line, account.currency, addDays(covered.to, 1)), this.chargeDayOf(addMonths(monthOf(covered.to), 1))) },
+        const chargedOn = made ? today : coming ? starts : starts > today && line.trialEndsOn === undefined ? this.chargeDayOf(monthOf(starts)) : starts;
+        return { currency: account.currency, ...endsOn, chargedOn, ...money(first, chargedOn), nextFull: { on: this.chargeDayOf(addMonths(monthOf(covered.to), 1)), ...money(this.price(org, line, account.currency, addDays(covered.to, 1)), this.chargeDayOf(addMonths(monthOf(covered.to), 1))) },
           ...(later ? { later: { on: later.on, ...money(later.amountMinor, later.on) } } : {}) };
       } finally {
         this.s = before;
@@ -1218,8 +1434,9 @@ export class Ledger {
         if (known.digest !== b.digest) throw new EngineError('ALREADY_CHARGED');
         return { line: id, month, quantity: known.quantity, charged: known.charged };
       }
-      const l = org.lines.find((x) => x.line === id && x.since <= lastOf(month)) ?? org.counted.find((x) => x.line === id && x.since <= lastOf(month) && x.endsAt! >= firstOf(month));
-      if (!l) throw new EngineError('LINE_NOT_FOUND');
+      const window = this.unitWindow(org, id, month);
+      if (!window || window.line.line !== id) throw new EngineError('LINE_NOT_FOUND');
+      const l = window.line;
       const units = Math.max(0, b.quantity - (c.includedUnits ?? 0));
       const offAllMonth = org.pastDue !== undefined && org.pastDue.readOnlyFrom <= firstOf(month);
       const charged = units > 0 && !offAllMonth && !this.free;
@@ -1229,10 +1446,23 @@ export class Ledger {
         const currency = (link && this.s.accounts[link.accountId]?.currency) ?? this.currencyOf(org);
         const unitMinor = this.price(org, l, currency, firstOf(month));
         const { amountMinor, ...minimum } = countedAmount(units, unitMinor, this.row(l, currency).minimumMinor);
-        this.charge(orgId, { line: l, month, amountMinor, currency, counted: { quantity: units, unitMinor, ...minimum, ...this.daysOn(l, month), ...(b.through !== undefined ? { through: b.through } : {}) } }, today);
+        this.charge(orgId, { line: l, month, amountMinor, currency, counted: { quantity: units, unitMinor, ...minimum, from: window.from, to: window.to, ...(b.through !== undefined ? { through: b.through } : {}) } }, today);
       }
       return { line: id, month, quantity: b.quantity, charged };
     });
+  }
+  /**
+   * BAR-349: a plan that changed in the month has two per-unit lines of one app and unit in it. Whoever was present counts once
+   * in the month, so the count is one: on the line that is on last, over the days of both, with the included units of that plan.
+   */
+  private unitWindow(org: OrgState, id: string, month: Month): { line: OwnLine; from: Day; to: Day } | undefined {
+    const first = firstOf(month), last = lastOf(month), c = this.cat(id);
+    const mine = [...org.lines, ...org.counted].filter((l) => this.cat(l.line).unit === c.unit && appOf(l.line) === appOf(id) && l.since <= last && (l.endsAt ?? last) >= first && l.since <= (l.endsAt ?? last));
+    const same = mine.filter((l) => l.line === id);
+    if (!same.length) return undefined;
+    const days = mine.map((l) => this.daysOn(l, month));
+    const line = [...mine].sort((a, b) => ((a.endsAt ?? '9999') < (b.endsAt ?? '9999') ? -1 : (a.endsAt ?? '9999') > (b.endsAt ?? '9999') ? 1 : a.since < b.since ? -1 : 1)).at(-1)!;
+    return { line, from: days.map((d) => d.from).sort()[0]!, to: days.map((d) => d.to).sort().at(-1)! };
   }
   private daysOn(l: OwnLine, month: Month): { from: Day; to: Day } {
     const first = firstOf(month), last = lastOf(month);
@@ -1244,9 +1474,9 @@ export class Ledger {
     const first = firstOf(month), last = lastOf(month);
     return this.read(() => ({
       items: Object.entries(this.s.orgs).flatMap(([orgId, org]) =>
-        [...org.lines, ...org.counted].filter((l) => this.cat(l.line).unit === unit && l.since <= last && (l.endsAt ?? last) >= first).map((l): CountedLine => ({
-          orgId, line: l.line, ...this.daysOn(l, month), ...(org.claims[month] ? { through: org.claims[month] } : {}),
-        }))),
+        [...new Set([...org.lines, ...org.counted].filter((l) => this.cat(l.line).unit === unit && l.since <= last && (l.endsAt ?? last) >= first).map((l) => l.line))]
+          .flatMap((id) => { const w = this.unitWindow(org, id, month); return w && w.line.line === id ? [w] : []; })
+          .map((w): CountedLine => ({ orgId, line: w.line.line, from: w.from, to: w.to, ...(org.claims[month] ? { through: org.claims[month] } : {}) }))),
     }));
   }
   /** The organizations of the state with a covered app, a line or a grant, by id. */
@@ -1256,7 +1486,7 @@ export class Ledger {
       const s = this.subscriptionOf(orgId);
       const given = this.grantsOn(orgId, org, today);
       // One entry for each key. A key ends when the last thing that turns it on does, if they all do.
-      const keys = [...org.granted.map((g) => ({ key: g.key, until: undefined })), ...given.flatMap((g) => this.cat(`${g.app}.${g.plan}`).grants.map((x) => ({ key: x.key, until: g.until })))];
+      const keys = [...org.granted.map((g) => ({ key: g.key, until: undefined })), ...given.flatMap((g) => { const { own, adds } = this.grantsOf(g); return [...own, ...adds].map((x) => ({ key: x.key, until: g.until })); })];
       const ends = [...new Set(keys.map((k) => k.key))].map((key) => { const days = keys.filter((k) => k.key === key).map((k) => k.until); return [key, days.includes(undefined) ? undefined : days.sort().at(-1)] as const; });
       return {
         orgId, status: s.status, ...(s.payer ? { payerAccountId: s.payer.accountId } : {}), lines: s.lines, ...(s.nextCharge ? { nextCharge: s.nextCharge } : {}),
@@ -1356,7 +1586,7 @@ export class Ledger {
   /** `refs`: the person's grants, ended ones too: what was moved from them stays in the plan. */
   movePlan(uid: string, person: { refs: readonly string[]; paid: boolean } | null): PersonMovePlan {
     return this.read(() => {
-      const moved = Object.entries(this.s.orgs).flatMap(([orgId, o]) => o.planGrants.filter((x) => person?.refs.includes(x.grantRef)).map((x) => ({ orgId, app: x.app, plan: x.plan, until: x.until, grantRef: x.grantRef, moved: true })));
+      const moved = Object.entries(this.s.orgs).flatMap(([orgId, o]) => o.planGrants.filter((x) => person?.refs.includes(x.grantRef)).map((x) => ({ orgId, app: x.app, plan: x.plan, ...(x.until !== undefined ? { until: x.until } : {}), grantRef: x.grantRef, moved: true })));
       const left = Object.entries(this.s.given).filter(([, g]) => g.uid === uid).flatMap(([grantRef, g]) => g.orgs.map((orgId) => ({ orgId, app: g.app, plan: g.plan, ...(g.until !== undefined ? { until: g.until } : {}), grantRef, moved: false })));
       const paid = person?.paid === true || this.personPays(uid) || left.some((l) => this.isPaidFor(this.org(l.orgId), l.app));
       return { uid, check: paid ? 'has_paid_plan' : 'ok', lines: [...moved, ...left] };
@@ -1369,7 +1599,7 @@ export class Ledger {
       const mine = org.planGrants.find((x) => x.grantRef === b.grantRef);
       if (mine) {
         if (mine.until !== b.until) throw new EngineError('ALREADY_MOVED');
-        return { orgId, app: mine.app, plan: mine.plan, until: mine.until, grantRef: b.grantRef };
+        return { orgId, app: mine.app, plan: mine.plan, until: b.until, grantRef: b.grantRef };
       }
       const g = this.givenTo(b.grantRef);
       if (!g.orgs.includes(orgId)) throw new EngineError('GRANT_NOT_FOUND');
@@ -1378,7 +1608,75 @@ export class Ledger {
       g.orgs = g.orgs.filter((o) => o !== orgId);
       org.planGrants.push({ app: g.app, plan: g.plan, until: b.until, grantRef: b.grantRef, charged: this.chargesOf(orgId, g.app) });
       if (!org.trials.includes(g.app)) org.trials.push(g.app);
+      this.followPriced(orgId, org, g.app);
       return { orgId, app: g.app, plan: g.plan, until: b.until, grantRef: b.grantRef };
+    });
+  }
+  /**
+   * BAR-350: an operator gives an organization an app's plan for nothing, to a last day if it has one, with add-ons of the app
+   * when it had any. One for each app. The same again is the same answer; another last day is `changeGift`'s to set, so a list
+   * run twice never undoes a day somebody set since.
+   */
+  givePlan(orgId: string, b: { app: string; plan: string; until?: Day; addOns?: string[]; reason: string; by: string }): GivenPlan {
+    return this.write(() => {
+      const lines = this.catalog.apps.find((a) => a.app === b.app)?.lines ?? [], id = `${b.app}.${b.plan}`;
+      if (!lines.some((l) => l.line === id && l.plan === b.plan)) throw new EngineError('LINE_UNKNOWN');
+      const addOns = this.addOnsOf(id, b.addOns ?? []);
+      if (b.until !== undefined && b.until < this.today()) throw new EngineError('VALIDATION_FAILED', { fields: ['/body/until'] });
+      const org = this.org(orgId), mine = org.planGrants.find((x) => x.gift && x.app === b.app);
+      if (mine) {
+        if (mine.plan === b.plan && mine.until === b.until && mine.gift!.addOns.join() === addOns.join()) return this.given(orgId, mine);
+        const over = mine.until !== undefined && mine.until < this.today();
+        if (!over || mine.plan === b.plan) throw new EngineError('ALREADY_GIVEN');
+      }
+      if (this.isPaidFor(org, b.app) || this.paysForAny(org, [...(this.cat(id).includes ?? []), ...addOns])) throw new EngineError('HAS_PAID_PLAN');
+      const made: OwnGrant = { app: b.app as App, plan: b.plan, ...(b.until ? { until: b.until } : {}), grantRef: `gift:${b.app}`, charged: this.chargesOf(orgId, b.app), gift: { reason: b.reason, by: b.by, addOns } };
+      org.planGrants = [...org.planGrants.filter((x) => x !== mine), made];
+      if (!org.trials.includes(b.app)) org.trials.push(b.app);
+      this.followPriced(orgId, org, b.app);
+      return this.given(orgId, made);
+    });
+  }
+  /** Add-ons of a plan, each once. Off sale is fine: who has one keeps it. A pack or a per-unit line isn't one. */
+  private addOnsOf(plan: string, ids: readonly string[]): string[] {
+    const lines = this.catalog.apps.find((a) => a.app === appOf(plan))!.lines;
+    if (!ids.every((x) => lines.some((l) => l.line === x && l.kind === 'flat' && !l.plan && !l.pack && l.requires?.includes(plan)))) throw new EngineError('LINE_UNKNOWN');
+    return [...new Set(ids)].sort();
+  }
+  private paysForAny(org: OrgState, ids: readonly string[]): boolean { return org.lines.some((l) => ids.includes(l.line)); }
+  private given(orgId: string, g: OwnGrant): GivenPlan {
+    return { orgId, app: g.app, plan: g.plan, ...(g.until ? { until: g.until } : {}), ...(g.gift!.addOns.length ? { addOns: g.gift!.addOns } : {}), reason: g.gift!.reason, by: g.gift!.by };
+  }
+  /**
+   * BAR-350: the given plan's last day, today or later, set or moved, and the add-ons given with it; what is left out stays. One
+   * that has run out is on again. A plan bought to follow it follows the new day.
+   */
+  changeGift(orgId: string, app: string, b: { until?: Day; addOns?: string[]; reason: string; by: string }): GivenPlan {
+    return this.write(() => {
+      const org = this.org(orgId), mine = org.planGrants.find((x) => x.gift && x.app === app);
+      if (!mine) throw new EngineError('GRANT_NOT_FOUND');
+      const until = b.until ?? mine.until, addOns = b.addOns ? this.addOnsOf(`${app}.${mine.plan}`, b.addOns) : mine.gift!.addOns;
+      if (until !== undefined && until < this.today()) throw new EngineError('VALIDATION_FAILED', { fields: ['/body/until'] });
+      if (this.isPaidFor(org, app) || this.paysForAny(org, addOns)) throw new EngineError('HAS_PAID_PLAN');
+      if (until !== undefined) mine.until = until;
+      mine.gift = { reason: b.reason, by: b.by, addOns };
+      this.followPriced(orgId, org, app);
+      return this.given(orgId, mine);
+    });
+  }
+  /** Everything a given plan turns on: its own, what it includes, and the add-ons given with it. `add` is a gift's alone: it is the plan as bought. */
+  private grantsOf(g: PlanGrant & { gift?: OwnGrant['gift'] }): { own: CatalogLine['grants']; adds: CatalogLine['grants'] } {
+    const c = this.cat(`${g.app}.${g.plan}`);
+    const all = [c.line, ...(c.includes ?? []), ...(g.gift?.addOns ?? [])].flatMap((id) => this.cat(id).grants);
+    return g.gift ? { own: all.filter((x) => !x.add), adds: all.filter((x) => x.add) } : { own: all, adds: [] };
+  }
+  /** BAR-350: the organization has used the app's trial. Buying gives no second one. Said twice: the same answer. */
+  markTrialUsed(orgId: string, app: string): { orgId: string; app: App } {
+    return this.write(() => {
+      if (!this.catalog.apps.some((a) => a.app === app && a.lines.some((l) => l.trialDays))) throw new EngineError('LINE_UNKNOWN');
+      const org = this.org(orgId);
+      if (!org.trials.includes(app)) org.trials.push(app);
+      return { orgId, app: app as App };
     });
   }
   undoMove(orgId: string, b: { grantRef: string }): void {
@@ -1389,8 +1687,10 @@ export class Ledger {
       if (!mine) return;
       if (this.chargesOf(orgId, g.app) > mine.charged) throw new EngineError('ALREADY_CHARGED');
       org.planGrants = org.planGrants.filter((x) => x !== mine);
-      delete org.planned[g.app];
+      // What the operator planned for after the move goes with it. What the business bought waits for the person's grant to end.
+      if (!org.planned[g.app]?.bought) delete org.planned[g.app];
       g.orgs.push(orgId);
+      this.followPriced(orgId, org, g.app);
     });
   }
 
@@ -1429,7 +1729,7 @@ export class Ledger {
     const nextCharge = this.nextCharge(org, today), setupFees = this.comingFees(org, today);
     const status = this.statusOf(org, lines, open.length > 0, grace);
     return {
-      orgId, status, ...(grace && status === 'trialing' ? { reason: 'handover' as const } : {}),
+      orgId, status, ...this.sales(), ...(grace && status === 'trialing' ? { reason: 'handover' as const } : {}),
       ...(link ? { payer: { ...named(link), ...(link.to ? { endsOn: link.to } : {}), ...(link.group !== undefined ? { group: link.group } : {}) } } : {}),
       ...(next ? { nextPayer: { ...named(next), from: next.from, lines: this.startsLater(org, next.from) } } : {}),
       ...(org.handover && !next ? { graceEndsOn: org.handover.graceEndsOn } : {}),
@@ -1451,11 +1751,11 @@ export class Ledger {
     if (org.paused || org.pastDue) return undefined;
     const due = org.lines.flatMap((l): { on: Day; amount: number; from?: Day; line?: OwnLine; fee?: ComingFee; counted: boolean; month: Month }[] => {
       if (this.cat(l.line).pack) {
-        if (l.endsAt !== undefined) return [];
+        if (l.endsAt !== undefined && !byGift(l)) return [];
         const quantity = l.lower?.quantity ?? l.quantity ?? 1, paid = keep(l.tranches ?? [], quantity);
         // Each part charged ahead comes due on its own; what isn't charged ahead at all, at the start.
         const parts = [...paid.map((t) => ({ n: t.n, from: addDays(t.to, 1) })), { n: quantity - sum(paid.map((t) => t.n)), from: [l.since, periodOf(today).from].sort().at(-1)! }];
-        return parts.filter((x) => x.n > 0).map((x) => ({ on: [this.chargeDayOf(monthOf(x.from)), today].sort().at(-1)!, amount: x.n, from: x.from, line: l, counted: false, month: monthOf(x.from) }));
+        return parts.filter((x) => x.n > 0 && (l.endsAt === undefined || x.from <= l.endsAt)).map((x) => ({ on: [this.chargeDayOf(monthOf(x.from)), today].sort().at(-1)!, amount: x.n, from: x.from, line: l, counted: false, month: monthOf(x.from) }));
       }
       if (l.kind === 'per_unit') {
         const last = addMonths(monthOf(today), -1);
@@ -1543,8 +1843,30 @@ export class Ledger {
       if (!Object.hasOwn(this.s.orgs, orgId)) return { orgId, version: 0, items: [] };
       const org = this.org(orgId);
       const next = this.nextChange(orgId, org);
-      return { orgId, version: org.version, items: this.items(orgId, org), ...(next ? { nextChangeAt: startOfDay(next).toISOString() } : {}) };
+      const states = this.states(orgId, org);
+      return { orgId, version: org.version, items: this.items(orgId, org), ...(states.length ? { states } : {}), ...(next ? { nextChangeAt: startOfDay(next).toISOString() } : {}) };
     });
+  }
+  /**
+   * BAR-348: why an app's keys are off. All the paid apps on one bill enter `unpaid` on the same day and leave it with one
+   * payment. Free allowances, covers and grants never do. An app that was never bought has no entry.
+   */
+  private states(orgId: string, org: OrgState): EntitlementState[] {
+    const today = this.today();
+    const free = (app: string) => org.covered.some((c) => c.app === app) || this.grantsOn(orgId, org, today).some((g) => g.app === app);
+    const own = [...org.lines, ...org.counted];
+    const apps = [...new Set(own.map((l) => appOf(l.line)))].sort();
+    const out: EntitlementState[] = [];
+    for (const app of apps) {
+      const mine = own.filter((l) => appOf(l.line) === app);
+      const live = mine.filter((l) => alive(l, today));
+      if (live.length && org.paused) out.push({ app, state: 'paused', since: org.pausedOn ?? today, lines: live.map((l) => l.line).sort() });
+      // While a grant keeps the app on, an unpaid add-on beside it doesn't say the app is off.
+      else if (live.length && this.isOff(org, today) && !this.grantsOn(orgId, org, today).some((g) => g.app === app)) out.push({ app, state: 'unpaid', since: org.pastDue!.readOnlyFrom, lines: live.map((l) => l.line).sort() });
+    }
+    for (const [app, e] of Object.entries(org.ended ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)))
+      if (!own.some((l) => appOf(l.line) === app && alive(l, today)) && !free(app) && !out.some((x) => x.app === app)) out.push({ app: app as App, state: 'ended', since: addDays(e.lastDay, 1), lastDay: e.lastDay, lines: [...e.lines].sort() });
+    return out.sort((a, b) => (a.app < b.app ? -1 : 1));
   }
   private items(orgId: string, org: OrgState): EntitlementItem[] {
     const today = this.today();
@@ -1559,15 +1881,28 @@ export class Ledger {
     };
     for (const c of org.covered) give(this.cat(`${c.app}.${c.plan}`).grants, { type: 'person-plan', plan: c.plan });
     const packs: OwnLine[] = [];
-    if (!org.paused)
+    const adds: { g: { key: string; limits?: Record<string, number> | undefined }; source: EntitlementSource }[] = [];
+    if (!org.paused && !this.isOff(org, today))
       for (const l of org.lines) {
         if (!alive(l, today) || offBill(org, l, today)) continue;
         if (this.cat(l.line).pack) { packs.push(l); continue; }
         const c = this.cat(l.line);
-        for (const from of [c, ...(c.includes ?? []).map((i) => this.cat(i))]) give(from.grants, { type: 'line', line: l.line });
+        for (const from of [c, ...(c.includes ?? []).map((i) => this.cat(i))]) give(from.grants.filter((g) => !g.add), { type: 'line', line: l.line });
+        adds.push(...[c, ...(c.includes ?? []).map((i) => this.cat(i))].flatMap((from) => from.grants.filter((g) => g.add).map((g) => ({ g, source: { type: 'line' as const, line: l.line } }))));
       }
     give(org.granted, { type: 'grant' });
-    for (const g of this.grantsOn(orgId, org, today)) give(this.cat(`${g.app}.${g.plan}`).grants, { type: 'grant' });
+    for (const g of this.grantsOn(orgId, org, today)) {
+      const source: EntitlementSource = { type: 'grant', plan: g.plan }, of = this.grantsOf(g);
+      give(of.own, source);
+      adds.push(...of.adds.map((x) => ({ g: x, source })));
+    }
+    // Lines, and plans an operator gave, of other apps that add to a limit (BAR-347): Makhzan's monthly requests. The number of the plan of the app itself comes first.
+    for (const { g, source } of adds) {
+      const item = on.get(g.key) ?? { key: g.key, on: true, limits: {}, sources: [] };
+      for (const [k, v] of Object.entries(g.limits ?? {})) item.limits[k] = (item.limits[k] ?? 0) + v;
+      item.sources.push(source);
+      on.set(g.key, item);
+    }
     // After every source of the plan's own limits: a pack adds to them.
     for (const l of packs) {
       for (const g of this.cat(l.line).grants) {
@@ -1589,11 +1924,30 @@ export class Ledger {
   notice(): void {
     for (const [orgId, org] of Object.entries(this.s.orgs)) {
       if (!this.known.has(orgId)) continue;
-      const seen = JSON.stringify(this.items(orgId, org));
+      const items = this.items(orgId, org), states = this.states(orgId, org), seen = JSON.stringify([items, states]);
       if (seen === org.seen) continue;
+      // Kept before the unpaid states were in it (port 0.18.0): the same answer is no change.
+      const same = !states.length && org.seen === JSON.stringify(items);
       org.seen = seen;
+      if (same) continue;
       org.version++;
       this.s.events.push({ id: this.id('ev'), type: 'entitlements.changed', orgId, version: org.version, at: this.now().toISOString() });
     }
+  }
+
+  /** A line to start the day after the organization's grant of that app ends. `free`: see `OrgState.planned`. */
+  planLine(orgId: string, line: string, free = true): void {
+    this.write(() => {
+      const org = this.org(orgId), app = appOf(line);
+      const end = this.coverEnd(orgId, org, app, this.today());
+      if (!end || end === 'open') throw new EngineError('GRANT_NOT_FOUND');
+      if (org.planned[app]?.bought || this.isPaidFor(org, app)) throw new EngineError('HAS_PAID_PLAN');
+      const from = addDays(end.last, 1);
+      if (!this.checkLine(orgId, org, { line }, from).plan) throw new EngineError('VALIDATION_FAILED', { fields: ['/body/line'] });
+      this.price(org, { line, interval: 'month', since: from }, this.currencyOf(org), from);
+      org.planned[app] = { line, from, free };
+      delete org.lapses;
+      this.endBesideGift(org, app);
+    });
   }
 }

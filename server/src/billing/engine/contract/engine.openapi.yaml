@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Barmajiyat billing engine port
-  version: 0.15.0
+  version: 0.18.0
   description: |
     What a billing engine serves and the billing door (`services/billing`) calls (BAR-143, docs/bar-123/plan.md §4.2). MTB3A's
     server serves it; `src/engine/reference.ts` is a stand-in for tests. An engine must pass `src/engine/conformance.ts`.
@@ -16,6 +16,19 @@ info:
       the last day included.
     - The engine says every date and amount a page shows before a person decides (0.5.0): the door and the pages work out
       none.
+    - A plan with `comesWith` in the catalog (Malafat's, BAR-349) brings those per-unit lines with it: buying the plan, changing it
+      and ending it start, move and end them the same day, and they are neither bought nor ended alone (`LINE_REQUIRES` without the
+      plan, `LINE_COVERED` when ended alone, or added again while the plan is ending). A change that is called off takes its lines
+      with it: a plan kept has its own again, and one dropped before its day leaves none (0.18.0). They start the day the plan is first paid for, after a trial. `GET /lines?unit=` answers
+      one line for each organization, app and unit in a month: when the plan changed inside it, the one that is on last, with
+      `from` and `to` spanning both, so whoever was present counts once. A count sent for an earlier one is `LINE_NOT_FOUND`.
+      The plan on the month's last day decides the included units.
+    - An organization has one plan of an app at a time, and one that waits at most: a later purchase takes the place of the one that
+      waits. A plan that comes with a new payer starts no earlier than they do; the plan before it, on trial or not, stays until then.
+    - An add-on bought alone that a plan `includes` isn't paid for twice (0.18.0): when that plan is bought, the add-on ends with what
+      is charged for it, or the day before the plan starts if that is later. It goes on again only when that plan is called off
+      before its first day, or another plan of the app that doesn't include it takes its place. When that plan runs and ends, the
+      add-on isn't brought back. One its owner ended stays ended. An add-on whose plan is ending can't be kept alone: `LINE_REQUIRES`.
     - An organization is charged once a month, on the 4th: this month's flat lines and last month's counts, on one invoice.
       `(orgId, line, month)` is charged at most once, whoever pays; a pack line is the one exception.
     - A pack (`pack` in the catalog, 0.12.0) is a flat line beside a plan it `requires`, billed by the plan's interval. It is
@@ -855,6 +868,86 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /engine/v1/pilot-invoices/{month}:
+    parameters:
+      - { name: month, in: path, required: true, schema: { $ref: '#/components/schemas/Month' } }
+    get:
+      summary: Every business, with what a pilot invoice needs to know of it and the month's one once issued (0.16.0)
+      description: Businesses with no pilot and those already paying are listed too; the operator's script leaves them out. No email leaves the engine
+      security:
+        - operatorKey: []
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotBusinessPage'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/pilot-invoices/{month}:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - { name: month, in: path, required: true, schema: { $ref: '#/components/schemas/Month' } }
+    put:
+      summary: Issues and mails the business's one pilot invoice of the month (0.16.0)
+      description: |
+        A payment request from Barmajiyat Ltd to the business, mailed to its owner: each line at its list price and 100% off, no
+        VAT, total 0, with `note`, all in `language`. Not a tax invoice, and never a charge. One a month for a business: asked
+        again, with any key or body, the first is answered and nothing is issued or sent. `link` is printed as a link and a QR code.
+      security:
+        - operatorKey: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPilotInvoice'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotInvoice'
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: ORG_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /engine/v1/orgs/{orgId}/discount:
     parameters:
       - $ref: '#/components/parameters/OrgId'
@@ -1309,7 +1402,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: IDEMPOTENCY_CONFLICT, LINE_REQUIRES, LINE_COVERED, INTERVAL_KEPT, NO_PAYMENT_METHOD, NO_PRICE, PAYMENT_FAILED, PAYER_ENDING, PAUSED
+          description: IDEMPOTENCY_CONFLICT, LINE_REQUIRES, LINE_COVERED, INTERVAL_KEPT, NO_PAYMENT_METHOD, NO_PRICE, PAYMENT_FAILED, PAYER_ENDING, PAUSED, PRICE_CHANGED
           content:
             application/json:
               schema:
@@ -1437,6 +1530,130 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/gift:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    post:
+      summary: Gives an organization an app's plan for nothing (0.17.0, BAR-350)
+      description: |
+        The plan turns on the same keys and limits as a bought one, with what it includes (0.18.0), shows as `grant` with its `plan`
+        in the entitlements sources and in `planGrants`, and is never charged, nor are its extra users. `until` is the last day;
+        left out it has no end. The app's trial counts as used. `addOns` are lines of the app given with it, for as long (0.18.0);
+        one that is off sale can be given.
+        Buying a plan of the app while one is given to a last day (0.18.0): it starts the day after the last grant of that app, at
+        the interval asked, and is charged then (a per-unit plan is counted from then). One plan of an app waits at most, this or
+        one that starts with a new payer. While the app is covered with no end it isn't
+        in the bill and keeps its day; if that is still so on the day, it is dropped for good and nothing is charged. A new payer needs a card
+        and a price for it in the account's currency, as for a line. Until that day it is `next` in `covered` and `DELETE .../subscription/next/{line}` calls it off; buying
+        another takes its place. Given with no end, buying is `409 LINE_COVERED`.
+        An add-on or a pack can be bought beside the given plan as beside a bought one (0.18.0), not one it includes or was given
+        with (`409 LINE_COVERED`). It is charged each month until it ends. It goes on with a plan bought to follow
+        that it can be bought beside. Without one, or when that plan includes it, it has `endsAt` as soon
+        as the given plan has a last day: the end of the month, or of its own year, that day is in. Once a
+        bought plan has started, it ends with that plan as any add-on does.
+        One for each app. The same again: the same answer, with the first `reason` and `by`. Anything else for that app, also after
+        it ran out: `409 ALREADY_GIVEN`; its last day is set with `PUT .../gift/{app}`. Another plan can be given once it ran out.
+        An app the organization has a plan of its own for, or that it pays for one of these add-ons of: `409 HAS_PAID_PLAN`. A plan or add-on nobody knows: `404 LINE_UNKNOWN`.
+      security:
+        - operatorKey: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [app, plan, reason, by], properties: { app: { type: string }, plan: { type: string }, until: { $ref: '#/components/schemas/Day' }, addOns: { type: array, maxItems: 20, items: { type: string } }, reason: { type: string, maxLength: 200 }, by: { type: string, maxLength: 80, description: Who gave it } } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, required: [orgId, app, plan, reason, by], properties: { orgId: { type: string }, app: { type: string }, plan: { type: string }, until: { $ref: '#/components/schemas/Day' }, addOns: { type: array, items: { type: string }, description: Absent when none }, reason: { type: string }, by: { type: string } } }
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: LINE_UNKNOWN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: ALREADY_GIVEN, HAS_PAID_PLAN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/gift/{app}:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+      - { name: app, in: path, required: true, schema: { type: string } }
+    put:
+      summary: Sets or moves the last day of the plan an organization was given, or its add-ons (0.18.0, BAR-350)
+      description: |
+        What is left out stays; one of the two is needed. `until` is today or later; `addOns` is the whole new list. A plan that was bought to follow it starts the day after the new one, and must have a price then (`409 NO_PRICE`, nothing moved). One that ran out is on again, unless
+        the organization has bought a plan since, or pays for one of the add-ons (`409 HAS_PAID_PLAN`). `reason` and `by` replace those kept. Nothing given: `404 GRANT_NOT_FOUND`.
+      security:
+        - operatorKey: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [reason, by], properties: { until: { $ref: '#/components/schemas/Day' }, addOns: { type: array, maxItems: 20, items: { type: string } }, reason: { type: string, maxLength: 200 }, by: { type: string, maxLength: 80 } } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, required: [orgId, app, plan, reason, by], properties: { orgId: { type: string }, app: { type: string }, plan: { type: string }, until: { $ref: '#/components/schemas/Day' }, addOns: { type: array, items: { type: string }, description: Absent when none }, reason: { type: string }, by: { type: string } } }
+        '400':
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: GRANT_NOT_FOUND, LINE_UNKNOWN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: HAS_PAID_PLAN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /engine/v1/orgs/{orgId}/trials:
+    parameters:
+      - $ref: '#/components/parameters/OrgId'
+    post:
+      summary: Records that an organization has used an app's trial (0.17.0, BAR-350)
+      description: "It gets no second trial when it buys (`trialsUsed`). An organization that never had one still gets it. Said twice: the same answer. An app with no trial: `404 LINE_UNKNOWN`"
+      security:
+        - operatorKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [app], properties: { app: { type: string } } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, required: [orgId, app], properties: { orgId: { type: string }, app: { type: string } } }
+        '404':
+          description: LINE_UNKNOWN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /engine/v1/orgs/{orgId}/cover/move:
     parameters:
       - $ref: '#/components/parameters/OrgId'
@@ -1449,6 +1666,7 @@ paths:
         The person's grant ends with the last organization it covers. The trial isn't given again (`trialsUsed`).
         Moved already to the same day: the same answer. To another day: `409 ALREADY_MOVED`, undo it first.
         `409 HAS_PAID_PLAN`: the person has a plan of their own or a charge on record, or the organization's app is paid for.
+        `409 NO_PRICE`: a plan bought to follow has no price the day after `until`.
       security:
         - operatorKey: []
       parameters:
@@ -1497,6 +1715,8 @@ paths:
       summary: Puts the organization back under the person's grant
       description: |
         Until the organization's first charge for the app after the move, then `409 ALREADY_CHARGED`. Not moved: nothing to do.
+        A line an operator planned to follow goes with the move. A plan the organization bought keeps its day, and starts only if
+        the app is no longer covered by then (0.18.0).
       security:
         - operatorKey: []
       parameters:
@@ -1642,7 +1862,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: IDEMPOTENCY_CONFLICT, LINE_REQUIRES, LINE_COVERED, INTERVAL_KEPT, NO_PAYER, NO_PAYMENT_METHOD, NO_PRICE, PAYMENT_FAILED, PAUSED
+          description: IDEMPOTENCY_CONFLICT, LINE_REQUIRES, LINE_COVERED, INTERVAL_KEPT, NO_PAYER, NO_PAYMENT_METHOD, NO_PRICE, PAYMENT_FAILED, PAUSED, PRICE_CHANGED
           content:
             application/json:
               schema:
@@ -1983,6 +2203,46 @@ components:
         version: { type: integer, minimum: 0, description: Grows with every change of `country` or `confirmed`. Not the entitlements' version }
         country: { type: [string, 'null'], pattern: '^[A-Z]{2}$', description: ISO 3166-1 alpha-2, whether or not it has a row or a layer }
         confirmed: { type: boolean, description: True exactly when `country` is not null }
+    PilotInvoice:
+      type: object
+      required: [number, issuedOn, delivery]
+      properties: { number: { type: string }, issuedOn: { $ref: '#/components/schemas/Day' }, delivery: { type: string, enum: [pending, sent, delivered, bounced, no_address] } }
+    PilotBusiness:
+      type: object
+      required: [orgId, name, apps, language, currency, address, test, invoice]
+      properties:
+        orgId: { type: string }
+        name: { type: string }
+        apps: { type: array, items: { type: string }, description: Connected to it }
+        language: { type: string, enum: [ar, he, en] }
+        currency: { $ref: '#/components/schemas/Currency' }
+        address: { type: string, enum: [ok, missing, bounced], description: "The owner's. `bounced`: the last mail to it came back" }
+        test: { type: boolean, description: "Barmajiyat's own, or made for a test" }
+        invoice: { oneOf: [{ $ref: '#/components/schemas/PilotInvoice' }, { type: 'null' }] }
+    PilotBusinessPage: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/PilotBusiness' } }, nextCursor: { type: string } } }
+    NewPilotInvoice:
+      type: object
+      additionalProperties: false
+      required: [currency, language, note, lines]
+      properties:
+        currency: { $ref: '#/components/schemas/Currency' }
+        language: { type: string, enum: [ar, he, en] }
+        note: { type: string }
+        lines:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [app, line, listMinor]
+            properties:
+              app: { type: string }
+              line: { type: string }
+              listMinor: { $ref: '#/components/schemas/Minor', description: "A month's price before VAT; of one `unit` when there is one" }
+              unit: { type: string }
+              freeThrough: { $ref: '#/components/schemas/Day' }
+              offer: { type: object, additionalProperties: false, required: [until, text], description: "On the app's last pilot invoice", properties: { until: { $ref: '#/components/schemas/Day' }, text: { type: string } } }
+        link: { type: string, format: uri, description: "The business's bill page. Exactly when a line has an offer" }
     NewAccount:
       type: object
       required: [name, currency, billTo]
@@ -2003,6 +2263,7 @@ components:
         name: { type: string }
         billTo: { $ref: '#/components/schemas/BillTo' }
         currency: { $ref: '#/components/schemas/Currency' }
+        salesOpen: { type: boolean, description: "As on `Subscription`, the same setting (0.18.0, BAR-341). Left out: closed" }
         ownerUid: { type: string }
         managers: { type: array, items: { type: string } }
         invites: { type: array, description: Invites that wait. In the owner's view only; one past its day isn't listed, items: { $ref: '#/components/schemas/ManagerInvite' } }
@@ -2025,7 +2286,8 @@ components:
               canStopOn: { $ref: '#/components/schemas/Day', description: "The last day it would pay for if it stopped today. Absent once it has a `to`" }
               canKeep: { type: boolean, description: "Once it has a `to`: that end is the owner's stop, which `payer/keep` takes back. False after a claim or a change of payer (0.11.0)" }
         unpaid: { $ref: '#/components/schemas/Unpaid', description: What it owes across the organizations it pays for }
-    Unpaid: { type: object, required: [currency, since, amountMinor, taxMinor, totalMinor], properties: { currency: { $ref: '#/components/schemas/Currency' }, since: { $ref: '#/components/schemas/Day' }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
+    Carried: { type: integer, minimum: 1, description: "0.17.0, MUT-2827. What the account owes from earlier bills too small for the card to be charged (about 0.50 USD), in the currency of the amounts beside it. NOT in `amountMinor`, `taxMinor` or `totalMinor`: the card is charged `totalMinor` + `carriedMinor`. It already has its own VAT: never tax it again, and it is not new income. Left out when nothing is carried. It belongs to the account: several organizations on one account each show the same number, only the first bill takes it, so pages show it once and never add them up" }
+    Unpaid: { type: object, required: [currency, since, amountMinor, taxMinor, totalMinor], properties: { carriedMinor: { $ref: '#/components/schemas/Carried' }, currency: { $ref: '#/components/schemas/Currency' }, since: { $ref: '#/components/schemas/Day' }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
     LineStart: { type: object, required: [line, from], properties: { line: { type: string }, from: { $ref: '#/components/schemas/Day' } } }
     LastRequest: { type: object, description: "How the last request to pay ended. Gone once a payer is chosen, a new request is sent, or the asker withdraws", required: [status, 'on'], properties: { status: { type: string, enum: [denied, expired] }, 'on': { $ref: '#/components/schemas/Day' } } }
     Holds: { type: object, required: [accounts], properties: { accounts: { type: array, items: { type: object, required: [id, paysFor], properties: { id: { type: string }, paysFor: { type: integer, minimum: 1 } } } } } }
@@ -2036,13 +2298,13 @@ components:
     LineChoice:
       type: object
       description: "`plan`, when given, must be the line's own. `interval` is for a new line (default month); a change keeps it. `quantity` is only for a pack that can be bought more than once (another line: `400`): absent, the number it has, or one"
-      properties: { plan: { type: string }, interval: { $ref: '#/components/schemas/Interval' }, quantity: { type: integer, minimum: 1, maximum: 1000 } }
+      properties: { plan: { type: string }, interval: { $ref: '#/components/schemas/Interval' }, quantity: { type: integer, minimum: 1, maximum: 1000 }, carriedMinor: { type: integer, minimum: 0, description: "0.17.0, MUT-2827. What the buyer was shown as `carriedMinor`. If the account owes more by now the engine charges nothing and answers `409 PRICE_CHANGED`. Left out: not checked" } }
     PayerChoice:
       oneOf:
         - type: object
           description: An account the person is on
           required: [accountId]
-          properties: { accountId: { type: string }, group: { type: string, description: "The paying firm's organization: its clients share one document" } }
+          properties: { accountId: { type: string }, group: { type: string, description: "The paying firm's organization: its clients share one document" }, carriedMinor: { type: integer, minimum: 0, description: "What was shown as `carriedMinor` (MUT-2827): more owed by now is `409 PRICE_CHANGED`, nothing charged" } }
         - type: object
           description: Someone else, by email. The lines wait for their answer
           required: [email]
@@ -2063,8 +2325,8 @@ components:
       properties:
         effectiveFrom: { $ref: '#/components/schemas/Day' }
         lines: { type: array, description: Lines that change on another day, items: { $ref: '#/components/schemas/LineStart' } }
-        now: { type: object, description: Charged to the account at once, required: [currency, amountMinor, taxMinor, totalMinor], properties: { currency: { $ref: '#/components/schemas/Currency' }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
-    Approval: { type: object, required: [accountId], properties: { accountId: { type: string } } }
+        now: { type: object, description: Charged to the account at once, required: [currency, amountMinor, taxMinor, totalMinor], properties: { carriedMinor: { $ref: '#/components/schemas/Carried' }, currency: { $ref: '#/components/schemas/Currency' }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
+    Approval: { type: object, required: [accountId], properties: { accountId: { type: string }, carriedMinor: { type: integer, minimum: 0, description: "What was shown as `carriedMinor` (MUT-2827): more owed by now is `409 PRICE_CHANGED`, nothing charged" } } }
     PayerRequestView:
       type: object
       required: [id, orgId, askedBy, expiresAt, lines, first]
@@ -2073,13 +2335,14 @@ components:
         orgId: { type: string }
         askedBy: { type: string, description: The uid of who asked. The door turns it into a name }
         expiresAt: { type: string, format: date-time }
+        salesOpen: { type: boolean, description: "As on `Subscription`, the same setting (0.18.0, BAR-341). Left out: closed" }
         lines:
           type: array
           items: { type: object, required: [line, kind], properties: { line: { type: string }, plan: { type: string }, kind: { type: string, enum: [flat, per_unit] }, quantity: { type: integer } } }
         first:
           type: array
           description: What approving would charge at once, for each account the person owns that could pay
-          items: { type: object, required: [accountId, currency, amountMinor, taxMinor, totalMinor], properties: { accountId: { type: string }, currency: { $ref: '#/components/schemas/Currency' }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
+          items: { type: object, required: [accountId, currency, amountMinor, taxMinor, totalMinor], properties: { carriedMinor: { $ref: '#/components/schemas/Carried' }, accountId: { type: string }, currency: { $ref: '#/components/schemas/Currency' }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
     PayerNow: { type: object, required: [accountId, name], properties: { accountId: { type: string }, name: { type: string }, from: { $ref: '#/components/schemas/Day' }, endsOn: { $ref: '#/components/schemas/Day' }, group: { type: string } } }
     PayerNext: { type: object, required: [accountId, name, from, lines], properties: { accountId: { type: string }, name: { type: string }, from: { $ref: '#/components/schemas/Day' }, lines: { type: array, description: Lines that change on another day, items: { $ref: '#/components/schemas/LineStart' } } } }
     PayerPending: { type: object, required: [id, expiresAt, lines], properties: { id: { type: string }, expiresAt: { type: string, format: date-time }, lines: { type: array, items: { $ref: '#/components/schemas/WantedLine' } } } }
@@ -2122,6 +2385,7 @@ components:
       properties:
         orgId: { type: string }
         status: { type: string, enum: [none, trialing, active, past_due, paused, ended] }
+        salesOpen: { type: boolean, description: "Whether the engine takes purchases at all, the same for every organization (0.18.0, BAR-341). It only says so and refuses nothing by itself. Left out: closed" }
         reason: { const: handover }
         payer: { $ref: '#/components/schemas/PayerNow' }
         nextPayer: { $ref: '#/components/schemas/PayerNext' }
@@ -2134,7 +2398,7 @@ components:
         nextCharge:
           type: object
           required: [on, currency, countedLines, amountMinor, taxMinor, totalMinor]
-          properties: { discount: { $ref: '#/components/schemas/DiscountTaken', description: "What the organization's discount takes off it, already out of the amounts (0.14.0)" }, on: { $ref: '#/components/schemas/Day' }, currency: { $ref: '#/components/schemas/Currency' }, countedLines: { type: boolean, description: Per-unit lines come on top }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } }
+          properties: { carriedMinor: { $ref: '#/components/schemas/Carried' }, discount: { $ref: '#/components/schemas/DiscountTaken', description: "What the organization's discount takes off it, already out of the amounts (0.14.0)" }, on: { $ref: '#/components/schemas/Day' }, currency: { $ref: '#/components/schemas/Currency' }, countedLines: { type: boolean, description: Per-unit lines come on top }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } }
         setupFees: { type: array, description: "One-time setup fees still to be charged, inside `nextCharge` when it is the same day (0.10.0). Left out while the day isn't known: nobody pays then, paused, or unpaid", items: { $ref: '#/components/schemas/ComingFee' } }
         request: { $ref: '#/components/schemas/PayerPending' }
         lastRequest: { $ref: '#/components/schemas/LastRequest' }
@@ -2154,7 +2418,8 @@ components:
           properties:
             line: { type: string }
             plan: { type: string }
-            amountMinor: { $ref: '#/components/schemas/Minor', description: "Of a month, before VAT" }
+            interval: { const: year, description: "Only when it is bought by the year (0.18.0)" }
+            amountMinor: { $ref: '#/components/schemas/Minor', description: "Of a month, or of a year with `interval`, before VAT" }
             taxMinor: { $ref: '#/components/schemas/Minor', description: Absent while nobody pays on `from` }
             currency: { $ref: '#/components/schemas/Currency' }
             from: { $ref: '#/components/schemas/Day' }
@@ -2204,7 +2469,7 @@ components:
         renews: { type: boolean, description: False when it ends on paidThrough }
     PlanGrant:
       type: object
-      description: "An app's plan that is on without anyone paying. While it is, a plan of the app can't be added (`LINE_COVERED`)"
+      description: "An app's plan that is on without anyone paying. While it is, a plan of the app can't be added (`LINE_COVERED`), except beside one an operator gave to a last day, to start after it (0.18.0)"
       required: [app, plan]
       properties:
         app: { type: string, enum: [mtb3a, malafat, mthool, makhzan] }
@@ -2248,7 +2513,7 @@ components:
         status: { type: string, enum: [none, trialing, active, past_due, paused, ended] }
         payerAccountId: { type: string }
         lines: { type: array, items: { $ref: '#/components/schemas/Line' } }
-        nextCharge: { type: object, required: [on, currency, countedLines, amountMinor, taxMinor, totalMinor], properties: { on: { $ref: '#/components/schemas/Day' }, currency: { $ref: '#/components/schemas/Currency' }, countedLines: { type: boolean }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
+        nextCharge: { type: object, required: [on, currency, countedLines, amountMinor, taxMinor, totalMinor], properties: { carriedMinor: { $ref: '#/components/schemas/Carried' }, on: { $ref: '#/components/schemas/Day' }, currency: { $ref: '#/components/schemas/Currency' }, countedLines: { type: boolean }, amountMinor: { $ref: '#/components/schemas/Minor' }, taxMinor: { $ref: '#/components/schemas/Minor' }, totalMinor: { $ref: '#/components/schemas/Minor' } } }
         covers: { type: array, items: { $ref: '#/components/schemas/PersonCover' } }
         grants: { type: array, items: { type: string }, description: "Keys that are on without anyone paying, each once" }
         grantsUntil: { type: object, additionalProperties: { $ref: '#/components/schemas/Day' }, description: "The last day of each key in `grants` that ends (0.8.0). A key that isn't here has no end" }
@@ -2261,6 +2526,8 @@ components:
       required: [currency, chargedOn, amountMinor, nextFull]
       properties:
         currency: { $ref: '#/components/schemas/Currency' }
+        carriedMinor: { $ref: '#/components/schemas/Carried', description: "Added to the first charge above zero: the one now, or `nextFull` when nothing is charged now" }
+        endsOn: { $ref: '#/components/schemas/Day', description: "The last day of an add-on beside a given plan that no plan follows: `nextFull` is charged only when it is on or before it (0.18.0)" }
         chargedOn: { $ref: '#/components/schemas/Day', description: "Today, or the day after the trial" }
         amountMinor: { $ref: '#/components/schemas/Minor' }
         taxMinor: { $ref: '#/components/schemas/Minor' }
@@ -2302,6 +2569,22 @@ components:
               'on': { type: boolean, description: Nothing is on unless this is true }
               limits: { type: object, additionalProperties: { type: integer } }
               sources: { type: array, items: { type: object, required: [type], properties: { type: { type: string, enum: [person-plan, line, grant] }, plan: { type: string }, line: { type: string } } } }
+        states:
+          type: array
+          description: |
+            0.17.0 (BAR-348). Why an app's keys are off, apart from "never bought", which has no entry. Absent while no app is in a state.
+            `unpaid`: the bill is past its 14 days of retries, so every paid app on it is read-only together, from `since`, and all leave it on one payment.
+            Covers, grants, free allowances, trials and a 100% discount never enter it. `paused`: the operator paused the organization.
+            `ended`: the app's last plan or line ran out on `lastDay`; `since` is the day after. `lines`: the plan and add-ons it applies to.
+          items:
+            type: object
+            required: [app, state, since, lines]
+            properties:
+              app: { type: string, enum: [mtb3a, malafat, mthool, makhzan] }
+              state: { type: string, enum: [unpaid, ended, paused] }
+              since: { $ref: '#/components/schemas/Day' }
+              lastDay: { $ref: '#/components/schemas/Day', description: Only `ended` }
+              lines: { type: array, items: { type: string } }
         nextChangeAt: { type: string, format: date-time }
     Discount:
       type: object
@@ -2371,6 +2654,7 @@ components:
         status: { type: string, enum: [paid, open, void] }
         issuer: { type: string, enum: [stripe, mtb3a], deprecated: true, description: "Use `issuedBy` and `provider` (0.15.0)" }
         billTo: { $ref: '#/components/schemas/SoldTo', description: Who it is made out to (0.15.0) }
+        carriedMinor: { $ref: '#/components/schemas/Carried', description: "What the card was charged with this document besides `totalMinor` (MUT-2827). Only on a document the card was charged for" }
         provider: { type: string, description: "What collects it, by its name in the jurisdiction table (0.15.0)" }
         providerRef: { type: string, description: "The provider's own id for the payment, once there is one (0.15.0)" }
         seller: { type: string, description: The company that sells (0.15.0) }

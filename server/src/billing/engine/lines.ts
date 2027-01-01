@@ -31,8 +31,8 @@ export function packsOf(org: OrgState, today: string): Partial<Record<PackedLimi
 const withPacks = (packs: Partial<Record<PackedLimit, number>>) => (Object.keys(packs).length ? { packs } : {});
 
 /**
- * MUT-2571: MTB3A's own gates read an organization's `mtb3a.*` line here, as one more source of a plan, and the grants that
- * were moved to it, ended ones too: the person's grant doesn't come back over the organization.
+ * MUT-2571: MTB3A's own gates read an organization's `mtb3a.*` line here, as one more source of a plan, the plan an
+ * operator gave it (BAR-350), and the grants that were moved to it, ended ones too: the person's grant doesn't come back over the organization.
  */
 export function organizationLines(store: Pick<EngineStore, 'orgs'>, now: () => Date) {
   return async (organizationIds: readonly string[]): Promise<OrganizationLineFact[]> =>
@@ -45,7 +45,7 @@ export function organizationLines(store: Pick<EngineStore, 'orgs'>, now: () => D
       return [
         ...(on ? [{ organizationId, tier: tierOf(on.plan), until: on.lastDay ? after(on.lastDay) : null, ...withPacks(packsOf(org, today)) }] : []),
         ...(unpaid ? [{ organizationId, tier: tierOf(unpaid), until: null, unpaid: true as const, ...withPacks(packsOf(org, today)) }] : []),
-        ...org.planGrants.filter((g) => g.app === 'mtb3a').map((g) => ({ organizationId, tier: tierOf(g.plan), until: after(g.until), movedFrom: g.grantRef })),
+        ...org.planGrants.filter((g) => g.app === 'mtb3a').map((g) => ({ organizationId, tier: tierOf(g.plan), until: g.until ? after(g.until) : null, movedFrom: g.grantRef })),
       ];
     });
 }

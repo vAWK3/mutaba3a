@@ -165,7 +165,7 @@ describe('what an operator gives', () => {
 });
 
 describe('an answer the 0.7.0 engine gave', () => {
-  it('is the same answer now for a business under a grant: no new version, no event', async () => {
+  it('is the same answer now for a business under a grant, with its plan\'s name (BAR-350): told once', async () => {
     const h = harness('2027-03-10');
     const orgId = await h.adapter.seedOrg('');
     const grants = SUITE_CATALOG.apps.flatMap((a) => a.lines).find((l) => l.line === 'mtb3a.business')!.grants;
@@ -175,8 +175,9 @@ describe('an answer the 0.7.0 engine gave', () => {
     expect(was).toMatchObject({ version: 1 });
     h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], given: [{ grantRef: 'g', app: 'mtb3a' as const, plan: 'business' }] }]));
     await h.engine.job();
-    expect(await h.engine.entitlements(orgId)).toEqual(was);
-    expect((h.store as MemoryEngineStore).events).toHaveLength(1);
+    await h.engine.job();
+    expect(await h.engine.entitlements(orgId)).toEqual({ ...was, version: 2, items: was.items.map((i) => ({ ...i, sources: i.sources.map((s) => ({ ...s, plan: 'business' })) })) });
+    expect((h.store as MemoryEngineStore).events).toHaveLength(2);
   });
 });
 

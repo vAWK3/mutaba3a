@@ -53,8 +53,8 @@ export class NotHeld extends Error {
 }
 
 /** More is owed from small bills than the buyer was shown: nothing was charged, and the price is shown again. */
-export class PriceChanged extends Error {
-  constructor() { super('the price has changed since it was shown'); }
+export class PriceChanged extends EngineError {
+  constructor() { super('PRICE_CHANGED'); }
 }
 
 const PAGE = 24;
@@ -80,7 +80,7 @@ export interface Write {
   /** MUT-2827: what the buyer was shown from earlier small bills. Left out: the caller can't say, and isn't refused. */
   shownCarriedMinor?: number;
 }
-const STEP_OPS = ['createAccount', 'editAccount', 'setManager', 'inviteManager', 'withdrawManagerInvite', 'takeUpManagerInvites', 'giveAccount', 'setPayer', 'askPayer', 'approve', 'deny', 'withdraw', 'stopPaying', 'keepPaying', 'handover', 'putLine', 'endLine', 'endPlanned', 'moveCover', 'undoMove', 'putSetupFee', 'dropSetupFee', 'putDiscount', 'dropDiscount', 'createOrg', 'setSoldTo', 'documentIssued'] as const;
+const STEP_OPS = ['createAccount', 'editAccount', 'setManager', 'inviteManager', 'withdrawManagerInvite', 'takeUpManagerInvites', 'giveAccount', 'setPayer', 'askPayer', 'approve', 'deny', 'withdraw', 'stopPaying', 'keepPaying', 'handover', 'putLine', 'endLine', 'endPlanned', 'moveCover', 'undoMove', 'givePlan', 'changeGift', 'markTrialUsed', 'putSetupFee', 'dropSetupFee', 'putDiscount', 'dropDiscount', 'createOrg', 'setSoldTo', 'documentIssued'] as const;
 /** Steps that sell, or bring a payer or a price. Closed, they are refused as a price that doesn't exist: the live door knows it. */
 const SELLING: ReadonlySet<string> = new Set<(typeof STEP_OPS)[number]>(['createAccount', 'setPayer', 'askPayer', 'keepPaying', 'approve', 'putLine', 'putSetupFee', 'createOrg']);
 /** An organization's own details: they can change who its clients' bills are made out to. */
@@ -215,6 +215,8 @@ export class BillingEngine {
       const ledger = this.ledger(state, facts, now);
       ledger.free = this.closed;
       const command: StoredCommand = { op: w.op, args: w.args, person: w.person, key: w.key, hash, status: w.status ?? 200, vat: { ...(this.o.rules?.vat ?? RULES.vat) } };
+      // Before anything is done, also for what charges nothing today: the buyer is shown the price again.
+      if (w.shownCarriedMinor !== undefined && ledger.owes(w.accountId ?? (w.op === 'putLine' ? ledger.payingAccountId(w.orgId!, (w.args[1] as { line: string }).line) : undefined)) > w.shownCarriedMinor) throw new PriceChanged();
       const answer = this.run(ledger, command);
       const bill = this.billOf(ledger);
       if (bill) {
@@ -223,7 +225,6 @@ export class BillingEngine {
         // Stripe also prints the customer's details as they are at that moment, and two bills of one account can be for different organizations.
         const others = await tx.waiting({ orgIds: [], accountIds: [bill.accountId] });
         if (others.length) return { finish: others };
-        if (w.shownCarriedMinor !== undefined && bill.carriedMinor > w.shownCarriedMinor) throw new PriceChanged();
         const payment: Payment = { id: `pay_${randomUUID().replaceAll('-', '')}`, kind: 'step', orgIds, documentId: null, command, ...bill, status: 'pending', stripeInvoiceId: null, createdAt: now, finishedAt: null };
         await tx.putPayment(payment);
         return { finish: [payment] };
