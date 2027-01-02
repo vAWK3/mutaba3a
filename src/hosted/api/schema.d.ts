@@ -11491,7 +11491,7 @@ export interface paths {
         put?: never;
         /**
          * Ask a client about one record (MUT-1563)
-         * @description An expense, an issued document, an invoice issued elsewhere or a Received the accountant can read; otherwise 404. At least one reason or a line. One open question per record: 201 when it was opened now, 200 when this was added to the open one (nothing counted). A new one counts 1 of the month's messages with the sends (409 PLAN_LIMIT) and is exempt from the starter cadence; 60 an hour (429 INQUIRY_RATE). Since 1.562.0-mut1563.
+         * @description An expense, an issued document, an invoice issued elsewhere or a Received the accountant can read; otherwise 404. At least one reason or a line. One open question per record: 201 when it was opened now, 200 when this was added to the open one (nothing counted). A new one counts 1 of the month's messages with the sends (409 PLAN_LIMIT) and is exempt from the starter cadence; 60 an hour (429 INQUIRY_RATE). A client with an unpaid bill is asked too (since 1.709.0-mut2869); a locked one is 402 SUBSCRIPTION_LAPSED. Since 1.562.0-mut1563.
          */
         post: {
             parameters: {
@@ -26700,7 +26700,72 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set a supplier's country
+         * @description MUT-2890: the person says where the supplier is; null takes it back. A supplier outside IL is left out of the input lines of the detailed VAT file. A submitter is refused (403).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    vendorId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateVendorRequest"];
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VendorDetail"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/v1/suppliers": {
@@ -107882,6 +107947,8 @@ export interface components {
             registrationNo: string | null;
             phone: string | null;
             email: string | null;
+            /** @description MUT-2890: ISO 3166-1 alpha-2; null when not said. */
+            country: string | null;
             /**
              * Format: uuid
              * @description The category its last expense was saved with: the next expense's prefill.
@@ -107889,12 +107956,17 @@ export interface components {
             lastCategoryId: string | null;
             version: number;
         };
+        UpdateVendorRequest: {
+            country: string | null;
+        };
         CreateVendorRequest: {
             name: string;
             registrationNo?: string;
             phone?: string;
             /** Format: email */
             email?: string;
+            /** @description MUT-2890: ISO 3166-1 alpha-2. A supplier outside IL is never an Israeli input line of the detailed VAT file. */
+            country?: string;
         };
         SupplierPage: {
             items: components["schemas"]["Supplier"][];

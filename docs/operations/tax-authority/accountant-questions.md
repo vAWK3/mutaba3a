@@ -102,6 +102,7 @@ This is the one question list for the accountant. Answers go to the register (`f
 9. לגבי לקוחות בישראל: (א) האם נאראבנד משמשת כמוכרת או כסוכנת, ואיזה מודל מתאים; (ב) כיצד מטופל מע"מ ברישיון בין החברות בתמחור עלות + 5%; (ג) מי מנפיק את מסמך המס ללקוח; (ד) כיצד לנסח את הרישיון כך שלא יהיה תת-רישיון של שירותי שע"ם, לאור סעיף 5(2) במכתב ההתחייבות.
 10. חשבונית שדווחה בקובץ PCN874 וקיבלה מספר הקצאה רק לאחר ההגשה: האם די בקובץ מתוקן לאותה תקופה, או שנדרשות שורות ביטול ודיווח מחדש? וכשמספר המע"מ של הלקוח לא הודפס על החשבונית, האם נכון לדווח את השורה עם מספרו?
 11. חשבונית ייצוא במע"מ בשיעור אפס בקובץ PCN874: היום היא מדווחת כשורת S או L. האם יש לדווח אותה כשורת Y (ייצוא), ובשירות לתושב חוץ: האם בשדה הצד שכנגד רושמים 999999999 או אפסים (נספח ג' לחוזר אומר את שניהם בהערה D), ואיזה תאריך רושמים כשאין רשימון? בייצוא טובין התוכנה אינה רושמת מספר ותאריך רשימון ייצוא: האם חובה לרשום אותם? ואם תקופה כבר הוגשה עם שורות S או L, האם יש לתקן אותה?
+12. הוצאה מספק שאינו בישראל: היום, כשנרשמה לספק מדינה אחרת, ההוצאה אינה נכנסת לקובץ PCN874 בכלל. האם נכון, או שיש לדווח חלק מההוצאות האלה (ספק מהרשות הפלסטינית בשורת P, יבוא בשורת R, חשבונית עצמית בשורת C), ואם כן באילו תנאים ואיזה מידע חובה לרשום? לספק בלי מדינה רשומה אנחנו ממשיכים לדווח שורת T לפי מספר שעובר את ספרת הביקורת: האם זה מקובל? ואם תקופה כבר הוגשה עם שורת T לספק זר, האם יש לתקן אותה?
 
 בברכה,
 באסל סאדר
@@ -115,5 +116,6 @@ This is the one question list for the accountant. Answers go to the register (`f
 - Question 8 has no ticket of its own. MUT-700 is the nearest; open a Jira task if Basel wants it tracked separately.
 - Question 8's premise (the UK company is an Israeli tax resident) is Basel's understanding, not checked by a source in the repo. The question asks the accountant to confirm it.
 - The Hebrew is a draft by the author of this file, not a reviewed text. Basel reviews and approves wording and names before anything is sent.
-- Question 10 comes from MUT-2799. Question 11 comes from MUT-2872.
+- Question 10 comes from MUT-2799. Question 11 comes from MUT-2872, question 12 from MUT-2890.
+- Decided by Basel on 2027-01-02, so not a question in this list: on our own subscriptions, unused days are credited with the VAT paid on them, as Stripe does it (MUT-2750, `docs/operations/billing-tax.md`). It is his decision, not the accountant's answer; confirm it at the next meeting.
 - Nothing in this list has been sent to the accountant or to the Tax Authority.

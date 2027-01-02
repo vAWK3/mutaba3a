@@ -111,7 +111,7 @@ async function targetVendorOf(deps: ReceiptDeps, expense: ExpenseRecord, target:
   if (!expense.vendor) return { id: null, created: false };
   const source = expense.vendorId ? await deps.store.vendors.getById(expense.organizationId, expense.vendorId) : null;
   const vendor = await deps.store.vendors.resolve(
-    { organizationId: target.id, name: expense.vendor, registrationNo: source?.registrationNo ?? null, phone: source?.phone ?? null, email: source?.email ?? null },
+    { organizationId: target.id, name: expense.vendor, registrationNo: source?.registrationNo ?? null, phone: source?.phone ?? null, email: source?.email ?? null, country: source?.country ?? null },
     at,
   );
   return { id: vendor?.id ?? null, created: vendor !== null && vendor.createdAt.getTime() === at.getTime() };
