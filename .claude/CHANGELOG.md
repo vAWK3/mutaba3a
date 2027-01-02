@@ -36,7 +36,7 @@
 
 ## 2027-01-02 - An unpaid business downloads and prints the documents it has issued (MUT-2875)
 - Why: Download and Print in the portal, and Share on the phone, are a POST that records the copy, so the billing gate refused them on a read-only business, which reads and exports everything.
-- Changed (server): the gate lets that route and the check before a download in. On a read-only business the file is the copy the view gives: nothing is recorded, and an original that never went out stays owed until the business is open again. Sending, issuing, cancelling and allocation numbers stay refused. An open business: unchanged. No migration, no switch, no new text. API 1.704.0-mut2875.
+- Changed (server): the gate lets that route and the check before a download in, and both answer as on an open business, as the zip already did (Basel, 2027-01-02): an original that never went out goes out as the original, later ones are copies, and each is recorded. Issuing, sending (channel EMAIL too), cancelling and allocation numbers stay refused. An open business: unchanged. No migration, no switch, no new text. API 1.705.0-mut2875.
 - Files: server/src/billing/gate.ts, auth/{billing-gate,middleware}.ts, routes/{issuing,after-issue}.ts; test billing-gate-issued-copies (new).
 
 ## 2027-01-02 - Twelve access tests say what the routes decide (MUT-2876)

@@ -344,8 +344,8 @@ export type AppEnv = {
     /** MUT-361: on a person-level route, each of the person's profiles' entitlements (a cross-profile read leaves LOCKED ones out). */
     personEntitlements: ReadonlyMap<string, Entitlement>;
     /**
-     * MUT-2875: on a read-only business, the refusal of a write, for a route the gate lets in because it also reads
-     * (READ_POSTS). Such a route writes nothing while this is set, and throws it for whatever can only write.
+     * MUT-2875: on a read-only business, the refusal of a write, for a route the gate lets in because it also takes
+     * records out (READ_POSTS). Such a route throws it for whatever isn't that.
      */
     lapseRefusal: ApiError | undefined;
     /** MUT-447: report an error a route handled itself (a partial answer), as the shell reports an unhandled one (ADR-091). */
