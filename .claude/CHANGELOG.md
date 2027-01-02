@@ -1,3 +1,8 @@
+## 2027-01-02 - An accountant asks about an unpaid client's records (MUT-2869)
+- Why: Basel, 2027-01-02: "Yes, allow questions". A new question about a record and messages in one already open; anything that edits the record stays refused.
+- Changed: asking, adding a reason, replying, sending a file (uploaded or copied from MTB3A) and closing the question are open while the client is read-only. They write only the conversation: the "question open" mark on a record is read from the conversation, and no file is filed. The office's bill decides, and it is the office through which the person works that client: somebody in two offices was judged by the wrong one. A locked client stays refused, as before. No migration, no switch, no new text, no website change (the ask and reply controls were always shown).
+- Files: server/src/{billing/gate,auth/billing-gate,accountants/alert-routing,routes/inquiries,routes/threads}.ts; test billing-gate-person-routes.
+
 ## 2027-01-02 - Two unpaid bills: each has its own days (MUT-2888, BAR-369, billing port 0.21.0)
 - Why: a second unpaid bill took the first one's day, so paying the first still turned the business off on that day. Basel: the newer one has its own days from its own refusal.
 - Changed: an organization keeps the days of each open bill (`bills`), and `pastDue` is worked out from them: the first refusal, and the first read-only day. Any bill past its day turns the paid apps off; paying one never moves another's. Retries, and "refused again is off at once" (BAR-348), are for each bill. What was unpaid before keeps the days the business had.

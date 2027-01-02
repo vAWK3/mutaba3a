@@ -1,6 +1,6 @@
 import { createRoute, type z, type OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
-import { gateBusinessWrite } from '../auth/billing-gate.js';
+import { gateAnswer } from '../auth/billing-gate.js';
 import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { identityIdempotent } from '../idempotency.js';
@@ -63,7 +63,7 @@ export function registerInquiryRoutes(app: OpenAPIHono<AppEnv>, tools: InquiryRo
       tags: ['Accountant threads'],
       summary: 'Ask a client about one record (MUT-1563)',
       description:
-        `An expense, an issued document, an invoice issued elsewhere or a Received the accountant can read; otherwise 404. At least one reason or a line. One open question per record: 201 when it was opened now, 200 when this was added to the open one (nothing counted). A new one counts 1 of the month's messages with the sends (409 PLAN_LIMIT) and is exempt from the starter cadence; 60 an hour (429 INQUIRY_RATE). ${SINCE}`,
+        `An expense, an issued document, an invoice issued elsewhere or a Received the accountant can read; otherwise 404. At least one reason or a line. One open question per record: 201 when it was opened now, 200 when this was added to the open one (nothing counted). A new one counts 1 of the month's messages with the sends (409 PLAN_LIMIT) and is exempt from the starter cadence; 60 an hour (429 INQUIRY_RATE). A client with an unpaid bill is asked too (since 1.708.0-mut2869); a locked one is 402 SUBSCRIPTION_LAPSED. ${SINCE}`,
       security: PERSON,
       middleware: [identityIdempotent(store, 'clients.inquiries.ask')] as const,
       request: { params: ClientThreadParamSchema, body: { required: true, content: { 'application/json': { schema: AskInquiryRequestSchema } } } },
@@ -75,7 +75,7 @@ export function registerInquiryRoutes(app: OpenAPIHono<AppEnv>, tools: InquiryRo
       const now = c.get('now')();
       const { subjectType, subjectId, reasons, text } = c.req.valid('json');
       const { profileId } = c.req.valid('param');
-      if ((await inquirySideOf(deps.resolver, profileId, now)).has(accountantUserId)) await gateBusinessWrite(c, baseStore, profileId);
+      if ((await inquirySideOf(deps.resolver, profileId, now)).has(accountantUserId)) await gateAnswer(c, baseStore, profileId);
       const asked = await askAboutRecord(deps, {
         accountantUserId,
         organizationId: profileId,
@@ -132,7 +132,7 @@ export function registerInquiryRoutes(app: OpenAPIHono<AppEnv>, tools: InquiryRo
       const now = c.get('now')();
       const { thread, access } = await conversationAccess(deps, id, userId, now);
       if (access.side !== 'accountant' || thread.kind !== 'document_inquiry' || thread.organizationId !== profileId) throw notFound();
-      await gateBusinessWrite(c, baseStore, profileId);
+      await gateAnswer(c, baseStore, profileId);
       const closed = await closeInquiry(deps, thread, { userId, now, requestId: c.get('requestId') });
       return c.json(await tools.detailOf(closed, access, userId), 200);
     },

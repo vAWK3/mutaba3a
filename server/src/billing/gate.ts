@@ -357,8 +357,8 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateRule>> = {
       'POST accounts', 'PATCH accounts/:accountId', 'DELETE accounts/:accountId', 'POST accounts/:accountId/archive', 'POST books', 'POST entries', 'POST entries/:entryId/reversal', 'PUT mappings/:kind/:key', 'POST years/:year/close', 'POST years/:year/reopen',
     ].map((route) => route.replace(' ', ' /v1/clients/:profileId/ledger/')),
   ]),
-  // Their door admits people the other client doors don't (whoever the client's alerts reach), so the route asks too.
-  ...each(['client', 'route'], ['POST /v1/clients/:profileId/inquiries', 'POST /v1/clients/:profileId/inquiries/:id/close']),
+  // The accountant asks about a record: the office's bill decides, and the route refuses a locked client only (gateAnswer).
+  ...each(['office', 'route'], ['POST /v1/clients/:profileId/inquiries', 'POST /v1/clients/:profileId/inquiries/:id/close']),
   // The office asks, through its own Makhzan plan: what the client owes does not count (Basel, 2027-01-02).
   ...each('office', [
     'POST /v1/clients/:profileId/document-requests', 'POST /v1/clients/:profileId/signature-requests',
