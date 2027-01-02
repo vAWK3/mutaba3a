@@ -57,7 +57,10 @@ async function main(): Promise<void> {
       console.log(JSON.stringify(await reconcile(client, false)));
       return;
     }
-    console.log(JSON.stringify(await seedAll(client, selected, { known: snapshot.teams, teams: prismaBusinessTeams(() => db), now: () => new Date() })));
+    const report = await seedAll(client, selected, { known: snapshot.teams, teams: prismaBusinessTeams(() => db), now: () => new Date() });
+    console.log(JSON.stringify(report));
+    // Refused though nothing said it would be: for a person to look at, so the run doesn't read as clean.
+    if (report.skipped.some((s) => s.reason === 'REFUSED')) process.exitCode = 1;
   } finally {
     await db.$disconnect();
   }

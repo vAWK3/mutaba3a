@@ -189,10 +189,20 @@ describe('seedAll', () => {
     expect(report.skipped).toEqual([{ orgId: 'a', reason: 'NOT_MIRROR' }, { orgId: 'b', reason: 'TEAM_MISSING' }]);
   });
   it('goes on after a business the Team service refuses as not MTB3A’s; any other refusal stops the run', async () => {
-    const { seeded, report } = await run({}, [], { a: [409, 'NOT_MIRRORED'], b: [404, 'ORG_NOT_FOUND'] });
-    expect(seeded).toEqual(['c']);
-    expect(report.skipped.map((s) => s.reason)).toEqual(['REFUSED', 'REFUSED']);
+    // The Team service answers "none" for a business MTB3A isn't connected to, then refuses the seed.
+    for (const refusal of [[404, 'ORG_NOT_FOUND'], [409, 'NOT_MIRRORED'], [409, 'EMPLOYEES_HELD_BY_TEAM']] as Array<[number, string]>) {
+      const { seeded, recorded, report } = await run({}, [], { a: refusal });
+      expect(seeded, refusal[1]).toEqual(['b', 'c']);
+      expect(recorded.map((r) => r.organizationId), refusal[1]).toEqual(['b', 'c']);
+      expect(report.skipped, refusal[1]).toEqual([{ orgId: 'a', reason: 'REFUSED' }]);
+    }
     await expect(run({}, [], { a: [409, 'OWNER_MISMATCH'] })).rejects.toMatchObject({ code: 'OWNER_MISMATCH' });
+  });
+  it('records before it seeds a business that is there, so a run that stops knows its own rows', async () => {
+    const order: string[] = [];
+    const client = { organization: async () => org('a', 'mtb3a', 'MIRROR'), seed: async () => { order.push('seed'); return { created: false, changed: true }; } };
+    await seedAll(client, [plan('a')], { known: new Map(), teams: { record: async () => { order.push('record'); } }, now: () => NOW });
+    expect(order).toEqual(['record', 'seed']);
   });
   it('keeps what was mirrored before in the record', async () => {
     const { recorded } = await run({}, [['a', { source: 'MIRROR', mirroredMemberIds: ['old'] }]]);
