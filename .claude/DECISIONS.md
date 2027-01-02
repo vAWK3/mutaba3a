@@ -11585,6 +11585,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 **Amendment 2027-01-02 (MUT-2877; BAR-358, approved by Basel 2027-01-01):** *What changes:* the "this is a promotional email" footer line named above is gone. *What replaces it:* the shared design's footer for an offer, line by line in barmajiyat-platform `docs/bar-357/legal-wording.md`: the signature, "Stop these emails", and the advertiser's name, address and contact. No subject label, as before. *Open there:* a lawyer's read of s.30A. *Date:* built in MUT-2849 (d87c0cb9c).
   - **Reversed for the come-back offer only (Basel, 2027-01-02, MUT-2877):** its footer says "This is a promotional email from MTB3A" again, in the wording it had before d87c0cb9c (ar and he too), in HTML and text, just above the advertiser's line. Kept until the lawyer's answer on s.30A. Still no subject or title label. Added by MTB3A's `renderLayout` (`promotionalLine`): the shared footer has no such line. The other offer mails are unchanged.
+  - **Extended to every offer mail (Basel, 2027-01-02, MUT-2877):** product news, the weekly guide and the earlier-welcome offer carry the same line in the same place. The weekly guide's plain footer did not have it before d87c0cb9c.
 
 ## ADR-603: Income always opens on Documents, then split or filtered (overrides ADR-457 d7 and ADR-486 d2), 2026-12-15
 
