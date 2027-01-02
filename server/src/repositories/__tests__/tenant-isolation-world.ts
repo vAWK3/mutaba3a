@@ -252,6 +252,19 @@ export async function seedWorld(store: LedgerStore) {
   const [foundFinding] = await store.booksCheck.findingsOfRun(A, run.id);
   await store.booksCheck.dismiss(A, 'receipt:other', 'e'.repeat(64), user.id, at(4));
 
+  // MUT-2880: two more of A's people: one with a money right and a connected account, one made an owner through Malafat.
+  const rightsAudit = { organizationId: A, actorType: 'USER' as const, actorId: user.id, action: 'member.money_right_changed', entityType: 'user', entityId: user.id, requestId: null };
+  const joins = async (name: string) => {
+    const { user: joined } = await tenant(store, name);
+    const uid = `uid-${unique()}`;
+    await store.barmajiyatIdentities.link({ uid, userId: joined.id, proof: 'PASSWORD', at: at(1), audit: [] });
+    return { userId: joined.id, uid };
+  };
+  const staff = await joins(`${MARK} staff`);
+  must(await store.memberships.setMoneyRight({ organizationId: A, userId: staff.userId, right: 'RECORD', at: at(2), mayRaise: true, maxStaff: null, audit: rightsAudit }), 'set');
+  const partner = await joins(`${MARK} partner`);
+  must(await store.memberships.makeOwner({ organizationId: A, userId: partner.userId, uid: partner.uid, byUserId: user.id, at: at(2), maxOwners: 5, audit: rightsAudit }), 'set');
+
   // What B owns: enough to pair one of its own records with one of A's.
   const B = b.org.id;
   const bCustomer = await store.customers.create({ organizationId: B, name: 'B customer', email: null, phone: null, notes: null }, at(0));
@@ -274,7 +287,7 @@ export async function seedWorld(store: LedgerStore) {
 
   return {
     papers,
-    A, B, userA: user.id, userB: b.user.id, orgA: a.org, make, makeB: b.make,
+    A, B, userA: user.id, userB: b.user.id, orgA: a.org, make, makeB: b.make, staff, partner,
     customer, emptyCustomer, project, emptyProject, proposed, archivedProject, category, vendor, unusedVendor, account, agreement, installments, owed, invoiceable, partPaid, credited, writtenOff,
     allocated, unallocated: allocatedLater.payment, captured, anonymous, byCheque, bareCheque, chequeIn, bounced, chequeOut, chequeExpense, chequeIntake, replaced, joined, firstMatter,
     expense, bareExpense, waivedExpense, filedReceipt, looseReceipt, pendingReceipt, pendingOnExpense, batchId, bill, unpaidBill, billReceipt, billPayment, supplierCredit: (await store.supplierCredits.getById(A, supplierCredit.view.credit.id))!, creditNote, looseCreditNote, external, glSpare,

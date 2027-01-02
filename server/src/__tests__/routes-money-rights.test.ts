@@ -16,9 +16,11 @@ async function world(options: { off?: boolean; mirror?: boolean } = {}) {
   const uids = new Map<string, string>();
   const standings = new Map<string, TeamStanding>();
   const rejoined = new Set<string>();
+  /** Whose team somebody is on; somebody not named here is on whichever is asked about. */
+  const teamOf = new Map<string, string>();
   const roster: TeamRoster = {
     people: async () => null,
-    standing: async (_org, userId) => standings.get(userId) ?? 'not_on_team',
+    standing: async (org, userId) => ((teamOf.get(userId) ?? org) === org ? (standings.get(userId) ?? 'not_on_team') : 'not_on_team'),
     rejoinedAfter: async (_org, userId) => rejoined.has(userId),
     userIdOf: async (uid) => uids.get(uid) ?? null,
     standingOfUid: async (_org, uid) => standings.get(uid) ?? 'not_on_team',
@@ -36,7 +38,7 @@ async function world(options: { off?: boolean; mirror?: boolean } = {}) {
   const give = (right: GivenMoneyRight, uid = 'uid-person', headers: Record<string, string> = partner) => w.h.app.request(`/v1/members/money-rights/${uid}`, json({ right }, headers, 'PUT'));
   const lower = (right: GivenMoneyRight, uid = 'uid-person', key = w.key) => w.h.app.request(`/v1/integration/members/${uid}/money-right`, json({ right }, key, 'PUT'));
   const held = async (headers = w.as) => (await read(await w.h.app.request('/v1/me', { headers }))).profiles[0].moneyRight as string | undefined;
-  return { w, partner, give, lower, held, standings, uids, rejoined };
+  return { w, partner, give, lower, held, standings, uids, rejoined, teamOf };
 }
 
 const errorOf = async (res: Response) => ({ status: res.status, ...(await read(res)).error }) as Body;
@@ -223,6 +225,56 @@ describe('owning the business through Malafat (MUT-2863)', () => {
     await connect(w, w.person.userId, 'uid-person');
     expect((await give('OWNER')).status).toBe(404);
     expect((await rowOf(w, w.person.userId))?.role).not.toBe('OWNER');
+  });
+});
+
+describe('another firm (MUT-2880)', () => {
+  /** A second Malafat firm with rights on, its key and its Partner. The first firm's people are not on its team. */
+  async function twoFirms() {
+    const all = await world();
+    const { w, teamOf, uids, standings } = all;
+    const other = await malafatFirm(w.h);
+    await w.h.store.businessTeams.record({ organizationId: other.organizationId, source: 'TEAM', mirroredMemberIds: [], at: w.h.now() });
+    for (const p of [w.person, w.partner]) teamOf.set(p.userId, w.firm.organizationId);
+    const theirPartner = await lawyer(w.h, other, 'PARTNER');
+    uids.set('uid-their-partner', theirPartner.userId);
+    standings.set(theirPartner.userId, 'active');
+    teamOf.set(theirPartner.userId, other.organizationId);
+    await w.h.store.barmajiyatIdentities.link({ uid: 'uid-person', userId: w.person.userId, proof: 'PASSWORD', at: w.h.now(), audit: [] });
+    const theirs = (await connectDelegated(w.h, theirPartner, other)).headers();
+    const theirKey = { authorization: `Bearer ${other.orgKey}` };
+    const ownTeam = () => w.h.store.memberships.listByOrganization(w.firm.organizationId);
+    const theirTeam = () => w.h.store.memberships.listByOrganization(other.organizationId);
+    // The token works on its own team, so a 404 below is about the person and not about the connection.
+    const theirStaff = await lawyer(w.h, other, 'INTERN');
+    uids.set('uid-their-staff', theirStaff.userId);
+    standings.set(theirStaff.userId, 'active');
+    teamOf.set(theirStaff.userId, other.organizationId);
+    expect((await all.give('SEE', 'uid-their-staff', theirs)).status).toBe(200);
+    return { ...all, other, theirs, theirKey, ownTeam, theirTeam };
+  }
+
+  it('its key reads and changes nothing here', async () => {
+    const { w, give, lower, theirKey, ownTeam, theirTeam } = await twoFirms();
+    expect((await give('MANAGE')).status).toBe(200);
+    const before = [await ownTeam(), await theirTeam()];
+    for (const uid of ['uid-person', 'uid-partner', 'uid-guessed']) expect((await lower('NONE', uid, theirKey)).status, uid).toBe(404);
+    // Naming this firm's profile beside its own key changes nothing either.
+    expect((await lower('NONE', 'uid-person', { ...theirKey, 'x-mutaba3a-profile': w.firm.organizationId } as typeof theirKey)).status).toBe(404);
+    expect([await ownTeam(), await theirTeam()]).toEqual(before);
+  });
+
+  it('its Partner gives and takes nothing here, and gains nobody from here', async () => {
+    const { w, give, theirs, ownTeam, theirTeam } = await twoFirms();
+    expect((await give('MANAGE')).status).toBe(200);
+    const before = [await ownTeam(), await theirTeam()];
+    for (const uid of ['uid-person', 'uid-partner']) {
+      for (const right of ['NONE', 'MANAGE', 'OWNER'] as const) expect((await give(right, uid, theirs)).status, `${right} for ${uid}`).toBe(404);
+    }
+    expect((await give('MANAGE', 'uid-guessed', theirs)).status).toBe(404);
+    const atOurs = await give('NONE', 'uid-person', { ...theirs, 'x-mutaba3a-profile': w.firm.organizationId });
+    expect(atOurs.status).toBe(404);
+    expect([await ownTeam(), await theirTeam()]).toEqual(before);
   });
 });
 
