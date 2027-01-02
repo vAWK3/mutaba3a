@@ -270,8 +270,11 @@ export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | '
       }
       if (actual && desired.name && actual.name !== undefined && actual.name !== desired.name) {
         try {
-          if (actual.ownerId !== desired.ownerId) throw new TeamClientError(409, 'OWNER_MISMATCH');
-          if (!dryRun) await client.rename(orgId, desired.ownerId, desired.name);
+          // A mirrored team's owner is moved first (above): while it differs, nothing is forced.
+          if (actual.source === 'MIRROR' && actual.ownerId !== desired.ownerId) throw new TeamClientError(409, 'OWNER_MISMATCH');
+          // MUT-2891: a TEAM business may have another owner there. MTB3A stays the name's keeper, so it is sent to that
+          // owner's team, as the names by language and the logo are.
+          if (!dryRun) await client.rename(orgId, actual.ownerId, desired.name);
           report.renamed.push(orgId);
         } catch (e) {
           report.nameStuck.push({ orgId, because: e instanceof TeamClientError ? e.code : 'NO_ANSWER' });
