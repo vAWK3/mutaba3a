@@ -164,7 +164,7 @@ describe('a refused value keeps the details in Team until it is corrected', () =
     const s = setup({ ...FULL, phone: 'x'.repeat(41) });
     const p = await s.owner();
     await s.visit(p.id);
-    s.held.details = { ...s.held.details!, email: 'broken', version: 'v2' };
+    s.held.details = { ...s.held.details!, phone: '04-7654321', email: 'broken', version: 'v2' };
     await s.visit(p.id);
     await s.visit(p.id);
     expect((await s.store.issuing.getHeldContacts(s.id)).email).toBe('hi@olive.example');
@@ -181,6 +181,34 @@ describe('a refused value keeps the details in Team until it is corrected', () =
     expect(await s.store.issuing.getHeldContacts(s.id)).toMatchObject({ email: 'typed@olive.example', website: null });
     expect(s.held.details).toBeNull();
     expect(await s.pending()).toBe(false);
+  });
+});
+
+describe('a newer value that can’t be written stays in Team', () => {
+  it('a legal name printed by now', async () => {
+    const s = setup(FULL);
+    const p = await s.owner();
+    s.client.takeBusinessDetails.mockRejectedValueOnce(new Error('down'));
+    await s.visit(p.id);
+    await s.store.issuing.putIssuer(s.id, ISSUER, null, s.now());
+    s.held.details = { ...FULL, version: 'v2', legalName: 'Renamed Ltd' };
+    await s.visit(p.id);
+    expect(await s.identity()).toMatchObject({ legalName: 'Olive Press Ltd' });
+    expect(s.held.details).not.toBeNull();
+    await s.edit({ legalName: 'Renamed Ltd' });
+    await s.visit(p.id);
+    expect(s.held.details).toBeNull();
+  });
+
+  it('a corrected postal code is not written beside another address', async () => {
+    const s = setup({ ...FULL, address: { ...FULL.address!, postalCode: 'x'.repeat(41) } });
+    const p = await s.owner();
+    await s.visit(p.id);
+    const o = (await s.store.organizations.getById(s.id))!;
+    await s.store.issuing.reconcileIdentity(s.id, { identity: null, address: { addressLine1: 'Other 2', city: o.city, postalCode: null, addressCountry: o.addressCountry ?? null }, copy: {} }, s.now());
+    s.held.details = { ...FULL, version: 'v2' };
+    await s.visit(p.id);
+    expect(await s.store.organizations.getById(s.id)).toMatchObject({ addressLine1: 'Other 2', postalCode: null });
   });
 });
 

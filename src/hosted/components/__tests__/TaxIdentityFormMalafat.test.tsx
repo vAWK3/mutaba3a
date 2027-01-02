@@ -44,7 +44,11 @@ describe('Business details on a Malafat firm (MUT-2913)', () => {
     renderPortal(`/p/${FIRM}/profiles/${FIRM}/business`);
     const page = await findProfilePage();
     expect(await within(page).findByLabelText('Legal name')).toHaveAttribute('readonly');
+    expect(within(page).getByLabelText('Business type')).toBeDisabled();
+    expect(within(page).getByLabelText(/^ID number/)).toHaveAttribute('readonly');
+    expect(within(page).queryByRole('button', { name: 'Add a VAT file number' })).not.toBeInTheDocument();
     expect(within(page).getByLabelText('Trade name')).not.toHaveAttribute('readonly');
+    expect(within(page).getByLabelText('Withholding file number')).not.toHaveAttribute('readonly');
     expect(within(page).getByText(/Managed in Malafat/)).toBeInTheDocument();
   });
 });

@@ -120,6 +120,14 @@ export interface FixLinkContext {
   profileId: string;
 }
 
+/** The items that are the firm's printed details: for someone who can't change them, they are fixed in Malafat. */
+const PRINTED_ITEMS: ReadonlySet<MissingItem['item']> = new Set(['firmName', 'taxIdentity', 'vatId', 'dealerType']);
+
+/** MUT-2913: no link to fields Business details shows read-only to this person. */
+export function lockedItems(items: readonly MissingItem[]): MissingItem[] {
+  return items.map((i) => (PRINTED_ITEMS.has(i.item) && i.fixIn === 'MTB3A' ? { ...i, fixIn: 'MALAFAT' as const } : i));
+}
+
 /**
  * Each item with its link: an MTB3A item to its portal page for every role that opens it (MUT-1883); a Malafat item to
  * its Malafat field for a Partner, `returnTo` added so Malafat can send the person back (MUT-1740).
