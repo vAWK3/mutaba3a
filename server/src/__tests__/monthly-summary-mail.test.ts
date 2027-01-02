@@ -12,6 +12,7 @@ import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { keyDigestOf } from '../email/key-digest.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { provisionUser } from './helpers/provision.js';
+import { readable } from '../test/mail-text.js';
 
 /**
  * MUT-535 (plan D1–D13): the monthly summary run. People are made through the API (so their records are real), their
@@ -123,9 +124,9 @@ describe('MUT-535: the monthly summary run', () => {
     expect(summary).toMatchObject({ month: '2026-11', sent: 1, incomplete: false });
     const [mail] = h.mailsTo(p.email);
     expect(mail!.subject).toBe('Your November in MTB3A');
-    expect(mail!.text).toContain('Received in November: ₪12,400 · $900');
-    expect(mail!.text).toContain('Still owed: ₪3,200');
-    expect(mail!.text).toContain('Late: ₪3,200 (1 entry)');
+    expect(readable(mail!.text)).toContain('Received in November: ₪12,400 · $900');
+    expect(readable(mail!.text)).toContain('Still owed: ₪3,200');
+    expect(readable(mail!.text)).toContain('Late: ₪3,200 (1 entry)');
     // MUT-657: the profile's home, opened on In & out (this month's money), not Owed
     expect(mail!.text).toContain(`${PORTAL}/p/${p.personal}?view=in-out`);
     const token = /mail-off#([A-Za-z0-9_.-]+)/.exec(mail!.text)?.[1] ?? '';
@@ -152,9 +153,8 @@ describe('MUT-535: the monthly summary run', () => {
     const p = await h.person({ paidInvoices: 2 });
     await p.income({ kind: 'received', amount: '400.00', occurredOn: '2026-11-05' });
     await h.run();
-    const text = h.mailsTo(p.email)[0]!.text;
-    expect(text).toContain('Switch to yearly and save ₪58 a year:');
-    expect(text).toContain(`${PORTAL}/?billing=true&step=switch`);
+    const text = readable(h.mailsTo(p.email)[0]!.text);
+    expect(text).toContain(`Switch to yearly and save ₪58 a year\n${PORTAL}/?billing=true&step=switch`);
   });
 
   it('goes without the yearly line, not without the mail, when Stripe is missing', async () => {

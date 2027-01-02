@@ -11583,6 +11583,8 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 **Amendment 2026-12-22 (MUT-2050, Basel 2026-12-15: "remove it from all mails"):** *What changes:* ADR-446 d2 (product news is an advertisement whose subject starts «פרסומת: ») and ADR-279's come-back offer subject label. *What replaces it:* no mail subject carries «פרסומת» (a test renders every template in ar/en/he); the named sender block, the "this is a promotional email" footer line and the one-click Unsubscribe stay on both mails. *Why:* Basel, after a lawyer check (the §30A risk was flagged and accepted, see Status). *Date:* 2026-12-22. The privacy policy (landing ar/en) drops the sentences that said the subject is labelled.
 
+**Amendment 2027-01-02 (MUT-2877; BAR-358, approved by Basel 2027-01-01):** *What changes:* the "this is a promotional email" footer line named above is gone. *What replaces it:* the shared design's footer for an offer, line by line in barmajiyat-platform `docs/bar-357/legal-wording.md`: the signature, "Stop these emails", and the advertiser's name, address and contact. No subject label, as before. *Open there:* a lawyer's read of s.30A. *Date:* built in MUT-2849 (d87c0cb9c).
+
 ## ADR-603: Income always opens on Documents, then split or filtered (overrides ADR-457 d7 and ADR-486 d2), 2026-12-15
 
 **Status:** Stands under ADR-757 (2026-12-24): Income still opens on Documents; d3's To review entry goes with ADR-758 (MUT-2542) while `portal_nav` is on. Accepted (Basel, 2026-12-15, ADR review D6). Portal built (MUT-2073, 2026-12-18, no QA); phone not built.

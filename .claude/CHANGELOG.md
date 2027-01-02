@@ -1,3 +1,8 @@
+## 2027-01-02 - The billing mails' tests read the shared design (MUT-2877)
+- Why: twenty tests still read the old layout (MUT-2849, d87c0cb9c). Each mail was read: plan, price, charge day, card, links and the way out are all there, in the HTML and in the text.
+- Changed (tests only): each value now sits between marks that keep its direction, which the tests take off (`server/src/test/mail-text.ts`); links escape `&` as `&#38;`; the sign-in code is looked for alone in its element and on its line. The come-back offer is checked for the approved footer of an offer (BAR-358): who advertises, the address, the contact and the stop link.
+- Files: server/src/test/mail-text.ts (new); tests card-trial-mail, comeback-mail, renewal-mail, routes-comeback-mail, monthly-summary-mail, pilot-end-templates, routes-sign-in-code; .claude/DECISIONS.md (ADR-602).
+
 ## 2027-01-02 - A month's bill whose held payment the operator closed is asked for again the next day (MUT-2878)
 - Why: since the 14 days of retries need one whole paid month (BAR-348, 9bad64ce2), such a bill of a business in its first weeks was never asked for again by itself, though the command and the runbook say the card is asked from the next day. The card had never answered no.
 - Changed (server): closing a held monthly bill sets its next try to tomorrow, whatever else is tried by itself. Before a whole paid month that is one try; refused, the apps are read-only from the day after. One charge either way. A bill is not asked of its old payer while a new payer's payment for the same month waits or is held, and closing is never taken for a second refusal (both found by the second reader). No migration, no switch, no new text.

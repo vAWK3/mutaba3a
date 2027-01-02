@@ -92,7 +92,7 @@ describe('POST /jobs/v1/billing/comeback-mail (Cloud Scheduler)', () => {
     expect(mail!.template).toBe('comeback-offer');
     // The fake catalog's monthly price is ₪39: the prices are the catalog's less the coupon's ₪20, never a number in code.
     expect(mail!.text).toContain('Come back for ₪19 for your first month, then ₪39 a month.');
-    expect(mail!.html).toContain('http://localhost/?billing=true&amp;step=subscribe');
+    expect(mail!.html).toContain('http://localhost/?billing=true&#38;step=subscribe');
     expect(await read(await h.post(JOB, { 'x-job-token': JOB_TOKEN }))).toMatchObject({ sent: 0, skipped: { alreadyMailed: 1 } });
   });
 
