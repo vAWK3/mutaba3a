@@ -354,12 +354,12 @@ export class BillingEngine {
       await tx.note({ ...note, orgIds: p.orgIds, action: 'billing.payment_retried', paymentId: id }, this.now());
     });
   }
-  /** MUT-2748: the operator saw in Stripe that nothing is kept for this held payment. It ends as a refused card does. */
+  /** MUT-2748: the operator saw in Stripe that nothing is kept for this held payment. It ends as a refused card does, and a month's bill is asked for again from tomorrow. */
   async closeHeld(id: string, note: Pick<OperatorNote, 'reason' | 'facts'>, owed?: Owed): Promise<void> {
     const seen = await this.o.store.payment(id);
     if (!seen) throw new NotHeld();
     await this.change(seen.orgIds, this.now(), (l) => {
-      if (seen.documentId !== null && l.state.invoices[seen.documentId]?.paymentId === id) l.collected(seen.documentId, false);
+      if (seen.documentId !== null && l.state.invoices[seen.documentId]?.paymentId === id) l.closed(seen.documentId);
     }, seen.documentId !== null ? { documentIds: [seen.documentId] } : {}, async (tx) => {
       const p = await this.heldOne(tx, id);
       if (owed && (await tx.waiting({ orgIds: [], accountIds: [p.accountId] })).length) throw new EngineBusy();

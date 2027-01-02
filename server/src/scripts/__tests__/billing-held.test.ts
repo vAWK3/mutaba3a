@@ -299,25 +299,81 @@ describe('MUT-2748: close', () => {
     expect(await o.carried()).toBe(0);
   });
 
-  it('a month’s bill: it is open again and unpaid, and says the card is asked again', async () => {
-    const s = stripe(), o = await office(s), orgId = await o.org();
+  /** April's bill, held on the 5th. Bought on 10 March, no whole month was paid for before it; on the 1st, one was. */
+  async function monthHeld(start?: string) {
+    const s = stripe(), o = await office(s, start), orgId = await o.org();
     expect(await o.buy(orgId)).toBeLessThan(300);
-    const good = s.collector.collect;
+    const good = s.collector.collect, asked: string[] = [];
     s.collector.collect = async () => { const { BillHeld } = await import('../../billing/engine/collector.js'); throw new BillHeld('no'); };
     await o.advance('2027-04-05');
     const [p] = o.held();
     expect(p).toMatchObject({ kind: 'document' });
+    const answers = (paid: boolean) => { s.collector.collect = async (bill) => { asked.push(bill.id); return paid ? good(bill) : { paid: false }; }; };
+    const doc = async () => (await o.store.read()).invoices[p!.documentId!]!;
+    const readOnlyFrom = async () => (await o.store.read()).orgs[orgId]!.pastDue?.readOnlyFrom;
+    return { ...o, orgId, p: p!, asked, answers, doc, readOnlyFrom };
+  }
+
+  it('a month’s bill: it is open again and unpaid, and says the card is asked again', async () => {
+    const o = await monthHeld();
     o.lack(true);
-    expect(await o.run({ close: p!.id, ...WHY })).toBe(1);
+    expect(await o.run({ close: o.p.id, ...WHY })).toBe(1);
     o.lack(false);
-    expect(await o.run({ close: p!.id, ...WHY })).toBe(0);
+    expect(await o.run({ close: o.p.id, ...WHY })).toBe(0);
     expect(o.text()).toContain('ASKS THE CARD FOR IT AGAIN');
-    const doc = (await o.store.read()).invoices[p!.documentId!]!;
-    expect(doc.status).toBe('open');
-    expect(doc.paymentId).toBeUndefined();
-    s.collector.collect = good;
+    expect((await o.doc()).status).toBe('open');
+    expect((await o.doc()).paymentId).toBeUndefined();
+    o.answers(true);
+    await o.h.engine.job();
+    expect(o.asked).toHaveLength(0);
+    await o.advance('2027-04-06');
+    await o.h.engine.job();
+    await o.advance('2027-04-20');
+    expect((await o.doc()).status).toBe('paid');
+    expect(o.asked).toHaveLength(1);
+    expect(await o.readOnlyFrom()).toBeUndefined();
+    expect(await o.on(o.orgId)).toBe(true);
+    expect(o.store.charges.filter((c) => c.month === '2027-04')).toHaveLength(1);
+  });
+
+  it('MUT-2878: refused before one whole month was paid for, it is asked once, and off from the day after until the business pays', async () => {
+    const o = await monthHeld();
+    expect(await o.run({ close: o.p.id, ...WHY })).toBe(0);
+    o.answers(false);
+    await o.advance('2027-04-06');
+    await o.h.engine.job();
+    expect([await o.readOnlyFrom(), await o.on(o.orgId)]).toEqual(['2027-04-07', true]);
+    await o.advance('2027-04-20');
+    await o.h.engine.job();
+    expect(o.asked).toHaveLength(1);
+    expect(await o.on(o.orgId)).toBe(false);
+    o.answers(true);
+    await o.h.engine.saveCard(o.accountId, CARD);
+    await o.h.engine.job();
+    expect([(await o.doc()).status, o.asked.length, await o.on(o.orgId)]).toEqual(['paid', 2, true]);
+  });
+
+  it('MUT-2878: paid by the business on the day it is closed, it isn’t asked for again the next day', async () => {
+    const o = await monthHeld();
+    expect(await o.run({ close: o.p.id, ...WHY })).toBe(0);
+    o.answers(true);
+    await o.h.engine.saveCard(o.accountId, CARD);
     await o.advance('2027-04-07');
-    expect((await o.store.read()).invoices[p!.documentId!]!.status).toBe('paid');
+    await o.h.engine.job();
+    expect([(await o.doc()).status, o.asked.length]).toEqual(['paid', 1]);
+  });
+
+  it('MUT-2878: after one whole month was paid for, it is asked every day and there are 14 days', async () => {
+    const o = await monthHeld('2027-03-01');
+    expect(await o.run({ close: o.p.id, ...WHY })).toBe(0);
+    expect(await o.readOnlyFrom()).toBe('2027-04-19');
+    o.answers(false);
+    // The jobs of the 5th, 6th and 7th: not that day, then each day.
+    await o.advance('2027-04-08');
+    expect(o.asked).toHaveLength(2);
+    o.answers(true);
+    await o.advance('2027-04-10');
+    expect([(await o.doc()).status, o.asked.length]).toEqual(['paid', 3]);
   });
 });
 

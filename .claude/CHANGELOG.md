@@ -1,3 +1,8 @@
+## 2027-01-02 - A month's bill whose held payment the operator closed is asked for again the next day (MUT-2878)
+- Why: since the 14 days of retries need one whole paid month (BAR-348, 9bad64ce2), such a bill of a business in its first weeks was never asked for again by itself, though the command and the runbook say the card is asked from the next day. The card had never answered no.
+- Changed (server): closing a held monthly bill sets its next try to tomorrow, whatever else is tried by itself. Before a whole paid month that is one try; refused, the apps are read-only from the day after. One charge either way. No migration, no switch, no new text.
+- Files: server/src/billing/engine/{ledger,service}.ts; test billing-held; docs/operations/billing-tax.md.
+
 ## 2027-01-02 - An unpaid business downloads and prints the documents it has issued (MUT-2875)
 - Why: Download and Print in the portal, and Share on the phone, are a POST that records the copy, so the billing gate refused them on a read-only business, which reads and exports everything.
 - Changed (server): the gate lets that route and the check before a download in. On a read-only business the file is the copy the view gives: nothing is recorded, and an original that never went out stays owed until the business is open again. Sending, issuing, cancelling and allocation numbers stay refused. An open business: unchanged. No migration, no switch, no new text. API 1.704.0-mut2875.
