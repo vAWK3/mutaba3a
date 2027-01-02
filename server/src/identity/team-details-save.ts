@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { applyBrandPatch } from '../business-brand/update.js';
 import { defaultBusinessBrand } from '../business-brand/defaults.js';
 import { UpdateBusinessBrandRequestSchema, type UpdateBusinessBrandRequest } from '../business-brand/schemas.js';
@@ -34,12 +35,36 @@ export interface SaveContext {
   /** True once the visit's time is up: no read or write starts after it. */
   over: () => boolean;
   progress: TeamDetailsCarry;
-  /** This Team version was saved before but for refused values: what it filled then is left alone. */
-  sameVersion: boolean;
   /** Writes `progress` down. */
   note: () => Promise<void>;
   /** The picture with this SHA-256; null when Team holds another one by now. */
   readImage: (kind: SignImageKind, sha256: string) => Promise<Uint8Array | null>;
+}
+
+/** A digest of what MTB3A has under each of these names now ('' = nothing), to see later whether somebody filled it in. */
+export async function hereNow(c: Pick<SaveContext, 'store' | 'organizationId'>, names: readonly string[]): Promise<Record<string, string>> {
+  const { store, organizationId } = c;
+  const [organization, identity, issuer, contacts, letterhead, setup, brand] = await Promise.all([
+    store.organizations.getById(organizationId), store.taxIdentities.get(organizationId), store.issuing.getIssuer(organizationId),
+    store.issuing.getHeldContacts(organizationId), store.issuing.getHeldLetterhead(organizationId), store.issuing.getSetup(organizationId), store.businessBrand.get(organizationId),
+  ]);
+  const held = (issuer ?? contacts) as unknown as Record<string, string | null>;
+  const print = (issuer ?? letterhead) as unknown as Record<string, string | null>;
+  const legalValues = (identity ?? {}) as unknown as Record<string, string | null>;
+  const valueOf = (name: string): string | null | undefined => {
+    if (name === 'address') return organization?.addressLine1 || organization?.city ? JSON.stringify([organization.addressLine1, organization.city]) : null;
+    if (name === 'postalCode') return organization?.postalCode;
+    if ((LEGAL_FIELDS as readonly string[]).includes(name)) return legalValues[name];
+    if ((CONTACT_FIELDS as readonly string[]).includes(name)) return held[name];
+    if (name === 'brandColor') return brand?.brandColor;
+    if ((SOCIAL as readonly string[]).includes(name)) return brand?.socialLinks[name as (typeof SOCIAL)[number]];
+    if (name === 'documentStyle' || name === 'signerName') return print[name];
+    return setup?.[SIGN_IMAGE_SLOT[name as SignImageKind]];
+  };
+  return Object.fromEntries(names.map((name) => {
+    const value = valueOf(name);
+    return [name, value ? createHash('sha256').update(value).digest('hex').slice(0, 16) : ''];
+  }));
 }
 
 /** `again`: Team changed while it was read. */
@@ -57,7 +82,6 @@ const changedMeanwhile = () => new Error('the business was changed while its det
  */
 function valueFor(c: SaveContext, field: string, current: string | null, incoming: string | null, emptied = false): string | null | undefined {
   const ours = c.progress.fields.includes(field);
-  if (ours && c.sameVersion) return undefined;
   if (ours && c.progress.identityVersion !== null) return incoming === current ? undefined : incoming;
   if (ours || emptied || current) return undefined;
   return incoming ?? undefined;
@@ -86,8 +110,11 @@ const address: Step = async ({ address: sent }, c) => {
   const organization = (await c.store.organizations.getById(c.organizationId))!;
   const typed = (value: string | null) => Boolean(value?.trim());
   const refused: string[] = [];
-  const oursOrNone = c.progress.fields.includes('address') || !(organization.addressLine1 || organization.city);
-  if (oursOrNone && typed(sent.postalCode) && !organization.postalCode && !postalCode.safeParse(sent.postalCode).success) refused.push('postalCode');
+  const ours = c.progress.fields.includes('address');
+  // Somebody typed or changed the address here: theirs stands, and nothing of Team's is waited for.
+  const oursOrNone = (ours && c.progress.identityVersion !== null) || !(organization.addressLine1 || organization.city);
+  const postalRefused = typed(sent.postalCode) && !postalCode.safeParse(sent.postalCode).success;
+  if (oursOrNone && postalRefused) refused.push('postalCode');
   if (!line1.safeParse(sent.line1).success || !city.safeParse(sent.city).success) {
     if (oursOrNone && (typed(sent.line1) || typed(sent.city))) refused.push('address');
     return { fields: [], refused };
@@ -95,7 +122,8 @@ const address: Step = async ({ address: sent }, c) => {
   const next = {
     addressLine1: sent.line1,
     city: sent.city,
-    postalCode: postalCode.safeParse(sent.postalCode).success ? sent.postalCode : null,
+    // A refused new one doesn't wipe the one saved before it.
+    postalCode: postalRefused ? (ours ? organization.postalCode : null) : sent.postalCode,
     // Not chosen stays not known: never a default.
     addressCountry: sent.country && country.safeParse(sent.country).success && isCountryCode(sent.country) ? sent.country : null,
   };

@@ -1,7 +1,7 @@
 import type { BusinessTeamRecord, BusinessTeamRepository, TeamDetailsCarry } from './ports.js';
 
 export type CarryRow = TeamDetailsCarry & { claimedUntil: Date | null };
-export const newCarry = (): CarryRow => ({ savedAs: null, fields: [], identityVersion: null, claimedUntil: null });
+export const newCarry = (): CarryRow => ({ savedAs: null, fields: [], identityVersion: null, refused: null, claimedUntil: null });
 
 /** BAR-46: the team records in memory. `rows` and `carries` are the store's own maps, so a deleted business's rows go with it. */
 export function memoryBusinessTeams(rows: Map<string, BusinessTeamRecord>, carries: Map<string, CarryRow>): BusinessTeamRepository {
@@ -25,11 +25,11 @@ export function memoryBusinessTeams(rows: Map<string, BusinessTeamRecord>, carri
       const row = carries.get(organizationId);
       if (!row || (row.claimedUntil && row.claimedUntil > at)) return null;
       row.claimedUntil = until;
-      return { savedAs: row.savedAs, fields: [...row.fields], identityVersion: row.identityVersion };
+      return { savedAs: row.savedAs, fields: [...row.fields], identityVersion: row.identityVersion, refused: row.refused && { ...row.refused } };
     },
-    noteDetails: async ({ organizationId, savedAs, fields, identityVersion }) => {
+    noteDetails: async ({ organizationId, savedAs, fields, identityVersion, refused }) => {
       const row = carries.get(organizationId);
-      if (row) Object.assign(row, { savedAs, fields: [...fields], identityVersion });
+      if (row) Object.assign(row, { savedAs, fields: [...fields], identityVersion, refused: refused && { ...refused } });
     },
     releaseDetails: async (organizationId) => {
       const row = carries.get(organizationId);

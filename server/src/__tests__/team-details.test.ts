@@ -144,7 +144,7 @@ describe('a refused value keeps the details in Team until it is corrected', () =
     const p = await s.owner();
     await s.visit(p.id);
     await s.visit(p.id);
-    expect(s.warned).toEqual([[{ organizationId: s.id, fields: ['email'] }, expect.any(String)]]);
+    expect(s.warned.filter((w) => (w as unknown[])[1] === 'team details refused; the Team service keeps them')).toEqual([[{ organizationId: s.id, fields: ['email'] }, expect.any(String)]]);
     expect(JSON.stringify(s.warned)).not.toContain('not-an-address');
     expect(s.held.details).not.toBeNull();
   });
@@ -158,6 +158,18 @@ describe('a refused value keeps the details in Team until it is corrected', () =
     expect((await s.store.issuing.getHeldContacts(s.id)).email).toBe('hi@olive.example');
     expect(s.held.details).toBeNull();
     expect(await s.pending()).toBe(false);
+  });
+
+  it('a newer value MTB3A refuses keeps the saved one and is not deleted from Team, however many visits', async () => {
+    const s = setup({ ...FULL, website: 'no' });
+    const p = await s.owner();
+    await s.visit(p.id);
+    s.held.details = { ...s.held.details!, email: 'broken', version: 'v2' };
+    await s.visit(p.id);
+    await s.visit(p.id);
+    expect((await s.store.issuing.getHeldContacts(s.id)).email).toBe('hi@olive.example');
+    expect(s.client.takeBusinessDetails).not.toHaveBeenCalled();
+    expect(await s.pending()).toBe(true);
   });
 
   it('filled in MTB3A: the next visit says taken, and leaves what was emptied here alone', async () => {
@@ -307,6 +319,7 @@ describe('the country of the address (BAR-382)', () => {
     await s.visit(p.id);
     expect(s.client.takeBusinessDetails).not.toHaveBeenCalled();
     expect(s.held.details).not.toBeNull();
+  });
 
   it('not chosen stays unknown, and one MTB3A can’t use is not made a rule', async () => {
     for (const country of [null, 'ZZ']) {
@@ -388,7 +401,7 @@ describe('colour, links, letterhead, signature and stamp (BAR-389, BAR-390)', ()
     expect(s.client.takeBusinessDetails).not.toHaveBeenCalled();
     expect(s.held.details).not.toBeNull();
     expect(await s.identity()).toMatchObject({ legalName: 'Olive Press Ltd' });
-    expect(s.client.businessDetailsImage.mock.calls.filter((c) => c[1] === 'signature')).toHaveLength(2);
+    expect(s.client.businessDetailsImage.mock.calls.filter((c) => c[1] === 'signature')).toHaveLength(1);
   });
 });
 

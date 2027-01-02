@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { LedgerStore, TeamDetailsCarry } from '../repositories/ports.js';
 import { TeamClientError, type TeamBusinessDetails, type TeamClient, type TeamTaken } from './team-client.js';
 import type { Logger } from '../logger.js';
-import { saveTeamDetails } from './team-details-save.js';
+import { hereNow, saveTeamDetails } from './team-details-save.js';
 
 /**
  * MUT-2898 (ADR-846): a business that kept its details in the Team service (BAR-379) starts its MTB3A record with them.
@@ -22,8 +22,6 @@ export type CarryTeamDetails = (input: { organizationId: string; ownerUserId: st
 const CLAIM_MS = 30_000;
 /** The owner may change the details while they are being taken; then they are read again. */
 const ROUNDS = 3;
-/** Saved, but for values MTB3A refuses: Team keeps everything until each is corrected there or filled in here. */
-const REFUSED = '|refused';
 
 /** What was saved: the version, and which of the newer groups this Team service sent with it. */
 const keyOf = (d: TeamBusinessDetails): string => `${d.version}${d.brand ? '|brand' : ''}${d.images ? '|images' : ''}`;
@@ -62,11 +60,16 @@ export function createCarryTeamDetails(options: {
         return 'done';
       }
       const key = keyOf(details);
-      // A refused version is tried again on every visit: the value may have been filled in here since.
-      const refusedBefore = progress.savedAs === key + REFUSED;
+      // Saved but for refused values: Team keeps everything until each is corrected there (a new version) or filled in here.
+      if (progress.savedAs === key && progress.refused) {
+        const here = await hereNow({ store, organizationId }, Object.keys(progress.refused));
+        if (Object.entries(progress.refused).some(([name, was]) => here[name] === was)) return 'waiting';
+        progress.refused = null;
+        await note();
+      }
       if (progress.savedAs !== key) {
         const saved = await saveTeamDetails(details, {
-          store, organizationId, ownerUserId, requestId, now, live, prints, over, progress, note, sameVersion: refusedBefore,
+          store, organizationId, ownerUserId, requestId, now, live, prints, over, progress, note,
           readImage: async (kind, sha256) => {
             const bytes = await client.businessDetailsImage(organizationId, kind);
             return bytes && createHash('sha256').update(bytes).digest('hex') === sha256 ? bytes : null;
@@ -74,10 +77,11 @@ export function createCarryTeamDetails(options: {
         });
         if (saved === 'over') return 'later';
         if (saved === 'again') continue;
-        progress.savedAs = saved.refused.length > 0 ? key + REFUSED : key;
+        progress.refused = saved.refused.length > 0 ? await hereNow({ store, organizationId }, saved.refused) : null;
+        progress.savedAs = key;
         await note();
         if (saved.refused.length > 0) {
-          if (!refusedBefore) logger.warn({ organizationId, fields: saved.refused }, 'team details refused; the Team service keeps them');
+          logger.warn({ organizationId, fields: saved.refused }, 'team details refused; the Team service keeps them');
           return 'waiting';
         }
       }

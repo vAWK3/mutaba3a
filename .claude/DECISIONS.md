@@ -14443,7 +14443,7 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 9. `brand` and `images` are named in `taken` only when the read sent them: a Team service from before them refuses a field it doesn't know.
 10. The time limits are those of ADR-832: 3 seconds, no read or write starts after them, and a failure stops neither the visit nor the sign-up.
 
-**Consequences.** A text MTB3A refuses (a phone over 40 characters, say) is empty here and gone from Team. What is left after a failed sign-up waits for the owner's own visit. A new group of details in Team is one more step in `team-details-save.ts`.
+**Consequences.** A text MTB3A refuses (a phone over 40 characters, say) is empty here and stays in Team, which keeps all the details until it is corrected there or filled in here. A registration number that doesn't fit the business type chosen here can only be cleared or corrected in Team. What is left after a failed sign-up waits for the owner's own visit. A new group of details in Team is one more step in `team-details-save.ts`.
 
 ## ADR-843: Malafat's Partner role makes an owner in MTB3A, and ends only the ownership it made (MUT-2863; amends ADR-841), 2027-01-02
 
