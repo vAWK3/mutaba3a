@@ -1,3 +1,9 @@
+## 2027-01-02 - No record for a business that never connected MTB3A (MUT-2901)
+- Why: since BAR-378 a business exists without MTB3A. Team hides it from MTB3A's key today; MTB3A now checks too, before it makes a record.
+- Changed: a Team business gets its record only when `mtb3a` is in its `apps`; one not connected is asked about again after a minute.
+- Release: before `TEAM_PROFILE_LIST` goes on after the BAR-378 deploy (before-release.md).
+- Files: server/src/identity/team-businesses.ts; test team-businesses.
+
 ## 2027-01-02 - A client's conversation is only its own office's (MUT-2894)
 - Why: with accountants in two offices, the owner or account manager of one could write in the client's conversation with the other, open its files, and was told of its messages.
 - Changed: access, notices, and a notice still waiting to be sent go by the office that holds the conversation's own accountant's access (`routedInThread`). Anyone else: 404. Questions about a record stay shared by all the client's accountants.
