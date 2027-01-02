@@ -161,7 +161,7 @@ describe('a refused value keeps the details in Team until it is corrected', () =
   });
 
   it('a newer value MTB3A refuses keeps the saved one and is not deleted from Team, however many visits', async () => {
-    const s = setup({ ...FULL, website: 'no' });
+    const s = setup({ ...FULL, phone: 'x'.repeat(41) });
     const p = await s.owner();
     await s.visit(p.id);
     s.held.details = { ...s.held.details!, email: 'broken', version: 'v2' };

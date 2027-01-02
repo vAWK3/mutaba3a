@@ -35,6 +35,8 @@ export interface SaveContext {
   /** True once the visit's time is up: no read or write starts after it. */
   over: () => boolean;
   progress: TeamDetailsCarry;
+  /** Refused before and still as it was here: taken as untouched, so a correction in Team is written or refused again. */
+  outstanding: ReadonlySet<string>;
   /** Writes `progress` down. */
   note: () => Promise<void>;
   /** The picture with this SHA-256; null when Team holds another one by now. */
@@ -58,7 +60,9 @@ export async function hereNow(c: Pick<SaveContext, 'store' | 'organizationId'>, 
     if ((CONTACT_FIELDS as readonly string[]).includes(name)) return held[name];
     if (name === 'brandColor') return brand?.brandColor;
     if ((SOCIAL as readonly string[]).includes(name)) return brand?.socialLinks[name as (typeof SOCIAL)[number]];
-    if (name === 'documentStyle' || name === 'signerName') return print[name];
+    // The default a new invoicing record starts with is nobody's choice.
+    if (name === 'documentStyle') return print.documentStyle === DEFAULT_DOCUMENT_STYLE && !setup?.defaultsSavedAt ? null : print.documentStyle;
+    if (name === 'signerName') return print.signerName;
     return setup?.[SIGN_IMAGE_SLOT[name as SignImageKind]];
   };
   return Object.fromEntries(names.map((name) => {
@@ -82,7 +86,7 @@ const changedMeanwhile = () => new Error('the business was changed while its det
  */
 function valueFor(c: SaveContext, field: string, current: string | null, incoming: string | null, emptied = false): string | null | undefined {
   const ours = c.progress.fields.includes(field);
-  if (ours && c.progress.identityVersion !== null) return incoming === current ? undefined : incoming;
+  if (c.outstanding.has(field) || (ours && c.progress.identityVersion !== null)) return incoming === current ? undefined : incoming;
   if (ours || emptied || current) return undefined;
   return incoming ?? undefined;
 }
@@ -114,9 +118,9 @@ const address: Step = async ({ address: sent }, c) => {
   // Somebody typed or changed the address here: theirs stands, and nothing of Team's is waited for.
   const oursOrNone = (ours && c.progress.identityVersion !== null) || !(organization.addressLine1 || organization.city);
   const postalRefused = typed(sent.postalCode) && !postalCode.safeParse(sent.postalCode).success;
-  if (oursOrNone && postalRefused) refused.push('postalCode');
+  if ((oursOrNone || c.outstanding.has('postalCode')) && postalRefused) refused.push('postalCode');
   if (!line1.safeParse(sent.line1).success || !city.safeParse(sent.city).success) {
-    if (oursOrNone && (typed(sent.line1) || typed(sent.city))) refused.push('address');
+    if ((oursOrNone || c.outstanding.has('address')) && (typed(sent.line1) || typed(sent.city))) refused.push('address');
     return { fields: [], refused };
   }
   const next = {
@@ -129,7 +133,13 @@ const address: Step = async ({ address: sent }, c) => {
   };
   const keys = ['addressLine1', 'city', 'postalCode', 'addressCountry'] as const;
   const flat = (columns: { [K in (typeof keys)[number]]?: string | null }) => (keys.some((k) => columns[k]) ? JSON.stringify(keys.map((k) => columns[k] ?? null)) : null);
-  if (valueFor(c, 'address', flat(organization), flat(next)) === undefined) return { fields: [], refused };
+  if (valueFor(c, 'address', flat(organization), flat(next)) === undefined) {
+    // The postal code refused before, corrected in Team: written beside the address that is here.
+    if (!c.outstanding.has('postalCode') || postalRefused || !typed(sent.postalCode)) return { fields: [], refused };
+    const { addressLine1, city: town, addressCountry } = organization;
+    await c.store.issuing.reconcileIdentity(c.organizationId, { identity: null, address: { addressLine1, city: town, postalCode: sent.postalCode, addressCountry }, copy: {} }, c.now());
+    return { fields: ['address'], refused };
+  }
   // `copy: {}`: what documents print is left alone.
   await c.store.issuing.reconcileIdentity(c.organizationId, { identity: null, address: next, copy: {} }, c.now());
   return { fields: ['address'], refused };
@@ -209,7 +219,12 @@ const contacts: Step = async (details, c) => {
   const refused: string[] = [];
   for (const field of CONTACT_FIELDS) {
     const value = valueFor(c, field, held[field], details[field]);
-    if (value === undefined || (issuer && (held[field] || value === null))) continue;
+    if (value === undefined || (issuer && value === null)) continue;
+    // With invoicing set up only blanks are filled: a newer one over what is printed stays in Team.
+    if (issuer && held[field]) {
+      refused.push(field);
+      continue;
+    }
     if (IssuerDetailsRequestSchema.shape[field].safeParse(value).success) patch[field] = value;
     else if (value !== null) refused.push(field);
   }
@@ -259,6 +274,10 @@ const letterhead: Step = async ({ brand: sent }, c) => {
   const ownStyle = issuer !== null && (issuer.documentStyle !== DEFAULT_DOCUMENT_STYLE || Boolean(setup?.defaultsSavedAt));
   if (sent.letterhead.style && !documentStyle && !ownStyle) refused.push('documentStyle');
   if (sent.letterhead.signerName && !signerName && !issuer?.signerName) refused.push('signerName');
+  // Team's earlier value is printed by now and Team holds a newer one: not put on documents, and not lost.
+  const newer = (field: 'documentStyle' | 'signerName', value: string | null) => Boolean(issuer && value && c.progress.fields.includes(field) && c.progress.identityVersion !== null && issuer[field] !== value);
+  if (newer('documentStyle', documentStyle)) refused.push('documentStyle');
+  if (newer('signerName', signerName)) refused.push('signerName');
   if (issuer) {
     const taken = (field: string) => c.progress.fields.includes(field);
     const saved = await saveOnIssuer(c, issuer, {

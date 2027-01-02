@@ -68,8 +68,10 @@ export function createCarryTeamDetails(options: {
         await note();
       }
       if (progress.savedAs !== key) {
+        const here = progress.refused ? await hereNow({ store, organizationId }, Object.keys(progress.refused)) : {};
+        const outstanding = new Set(Object.entries(progress.refused ?? {}).filter(([name, was]) => here[name] === was).map(([name]) => name));
         const saved = await saveTeamDetails(details, {
-          store, organizationId, ownerUserId, requestId, now, live, prints, over, progress, note,
+          store, organizationId, ownerUserId, requestId, now, live, prints, over, progress, note, outstanding,
           readImage: async (kind, sha256) => {
             const bytes = await client.businessDetailsImage(organizationId, kind);
             return bytes && createHash('sha256').update(bytes).digest('hex') === sha256 ? bytes : null;
