@@ -481,7 +481,7 @@ import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMone
 import { allocationStateOf } from '../payments/allocation-state.js';
 import { isBusinessProfile, issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail, currenciesWrite } from '../personal-profile.js';
 import { OWNERS_CEILING, grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
-import { givenRightOf, makeOwnerRefusal, mayEndOwnership, moneyRightRefusal, roleFromSeat, seatRoleAtSignIn, storedMoneyRight, type SeatSource } from '../auth/money-rights.js';
+import { givenRightOf, makeOwnerRefusal, mayEndOwnership, moneyRightRefusal, ownsThroughMalafat, roleFromSeat, seatRoleAtSignIn, storedMoneyRight, type SeatSource } from '../auth/money-rights.js';
 import { firmAuditRow, invitationAudit, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal } from '../firm.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import { memberSyncRoleChangeAudit, membershipRoleOf, SYSTEM_ACTOR } from '../malafat-members.js';
@@ -2129,7 +2129,10 @@ export class MemoryLedgerStore implements LedgerStore {
     const organization = this.orgs.get(invite.organizationId);
     if (!organization) return { kind: 'not_co_ownable' };
     const members = [...this.members.values()].filter((m) => m.organizationId === invite.organizationId);
-    const role = this.members.get(membershipKey(userId, invite.organizationId))?.role ?? null;
+    const member = this.members.get(membershipKey(userId, invite.organizationId)) ?? null;
+    const role = member?.role ?? null;
+    // MUT-2863: an owner through Malafat may accept: from then on they own it in their own right.
+    if (ownsThroughMalafat(member) && profileOwnerOf(organization) !== userId) return null;
     if (role === 'OWNER' || profileOwnerOf(organization) === userId) return { kind: 'already_owner' };
     return grantOwnerRefusal(organization, role, ownerIdsOf(organization, members).length, OWNERS_CEILING);
   }
@@ -2137,7 +2140,9 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-1098: the writes of an accept (refusals already checked): membership, invite, the accountant grant it ends, audits. */
   private acceptOwnerInvite(invite: OwnerInviteRecord, userId: string, at: Date, requestId: string | null): { membership: MembershipRecord; endedAccountantGrantId: string | null } {
     this.startAccess(userId, invite.organizationId, at);
-    const membership: MembershipRecord = { userId, organizationId: invite.organizationId, role: 'OWNER', createdAt: at };
+    // A row here is an owner's through Malafat (ownerSeatRefusal refuses every other): accepting only takes the mark off.
+    const membership: MembershipRecord = this.members.get(membershipKey(userId, invite.organizationId)) ?? { userId, organizationId: invite.organizationId, role: 'OWNER', createdAt: at };
+    delete membership.ownerThroughMalafatAt;
     this.members.set(membershipKey(userId, invite.organizationId), membership);
     Object.assign(invite, { status: 'ACCEPTED', acceptedUserId: userId, endedAt: at });
     const grant = [...this.accountantGrantMap.values()].find((g) => g.status === 'ACTIVE' && g.accountantUserId === userId && g.organizationId === invite.organizationId) ?? null;
@@ -5491,6 +5496,12 @@ export class MemoryLedgerStore implements LedgerStore {
     this.members.set(key, membership);
     if (existing && existing.role !== stored.role) this.clientRecords.endStaffPayroll(organizationId, userId);
     this.events.push({ id: randomUUID(), createdAt: at, ...input.audit, metadata: { ...(input.audit.metadata ?? {}), from, to: right } });
+    // As `removeOwner`: a handover waiting for somebody who is no longer an owner ends.
+    const handover = from === 'OWNER' ? this.ownerInvitesOn(organizationId).find((i) => i.kind === 'HANDOVER' && i.status === 'PENDING' && i.targetUserId === userId) : undefined;
+    if (handover) {
+      Object.assign(handover, { status: 'CANCELLED', endedAt: at });
+      this.pushEvents([{ ...ownerInviteAudit(handover, 'owner_invite.cancelled', null, input.audit.requestId ?? null, { reason: 'receiver_removed' }), actorType: input.audit.actorType, actorId: input.audit.actorId }], at);
+    }
     return { kind: 'set', membership: { ...membership }, from };
   }
 

@@ -4586,7 +4586,11 @@ export class PrismaLedgerStore implements LedgerStore {
         const data = { ...stored, moneyRightByUserId: input.audit.actorType === 'USER' ? input.audit.actorId : null, moneyRightAt: at, ownerThroughMalafatAt: null };
         const row = existing ? await tx.membership.update({ where: key, data }) : await tx.membership.create({ data: { userId, organizationId, createdAt: at, ...data } });
         if (existing && existing.role !== stored.role) await endStaffPayroll(tx, organizationId, [userId]);
-        await tx.auditEvent.createMany({ data: auditRows([{ ...input.audit, metadata: { ...(input.audit.metadata ?? {}), from, to: right } }], at) });
+        // As `removeOwner`: a handover waiting for somebody who is no longer an owner ends.
+        const handover = from === 'OWNER' ? await tx.ownerInvite.findFirst({ where: { organizationId, kind: 'HANDOVER', status: 'PENDING', targetUserId: userId } }) : null;
+        if (handover) await tx.ownerInvite.update({ where: { id: handover.id }, data: { status: 'CANCELLED', endedAt: at } });
+        const cancelled = handover ? [{ ...ownerInviteAudit(toOwnerInvite(handover), 'owner_invite.cancelled', null, input.audit.requestId ?? null, { reason: 'receiver_removed' }), actorType: input.audit.actorType, actorId: input.audit.actorId }] : [];
+        await tx.auditEvent.createMany({ data: auditRows([{ ...input.audit, metadata: { ...(input.audit.metadata ?? {}), from, to: right } }, ...cancelled], at) });
         return { kind: 'set', membership: toMembership(row), from };
       }),
     );
@@ -10360,16 +10364,24 @@ function toOwnerInvite(row: Prisma.OwnerInviteGetPayload<object>): OwnerInviteRe
 async function ownerSeatRefusalTx(tx: Tx, invite: OwnerInviteRecord, userId: string | null): Promise<Exclude<OwnerInviteAcceptRefusal, { kind: 'email_mismatch' }> | null> {
   const organization = await tx.organization.findUnique({ where: { id: invite.organizationId } });
   if (!organization) return { kind: 'not_co_ownable' };
-  const members = await tx.membership.findMany({ where: { organizationId: invite.organizationId }, select: { userId: true, role: true } });
-  const role = userId ? (members.find((m) => m.userId === userId)?.role ?? null) : null;
+  const members = await tx.membership.findMany({ where: { organizationId: invite.organizationId }, select: { userId: true, role: true, ownerThroughMalafatAt: true } });
+  const member = members.find((m) => m.userId === userId) ?? null;
+  const role = userId ? (member?.role ?? null) : null;
+  // MUT-2863: an owner through Malafat may accept: from then on they own it in their own right.
+  if (userId && ownsThroughMalafat(member) && profileOwnerOf(organization) !== userId) return null;
   if (userId && (role === 'OWNER' || profileOwnerOf(organization) === userId)) return { kind: 'already_owner' };
   return grantOwnerRefusal(organization, role, ownerIdsOf(organization, members).length, OWNERS_CEILING);
 }
 
 /** MUT-1098: the writes of an accept (refusals already checked, row lock held): membership, invite, the accountant grant it ends, audits. */
 async function acceptOwnerInviteTx(tx: Tx, invite: OwnerInviteRecord, userId: string, at: Date, requestId: string | null) {
-  await startAccess(tx, { organizationId: invite.organizationId, userId, at });
-  const membership = await tx.membership.create({ data: { userId, organizationId: invite.organizationId, role: 'OWNER', createdAt: at } });
+  const key = { userId_organizationId: { userId, organizationId: invite.organizationId } };
+  // A row here is an owner's through Malafat (ownerSeatRefusalTx refuses every other): accepting only takes the mark off.
+  const isOwner = (await tx.membership.count({ where: { userId, organizationId: invite.organizationId } })) > 0;
+  if (!isOwner) await startAccess(tx, { organizationId: invite.organizationId, userId, at });
+  const membership = isOwner
+    ? await tx.membership.update({ where: key, data: { ownerThroughMalafatAt: null } })
+    : await tx.membership.create({ data: { userId, organizationId: invite.organizationId, role: 'OWNER', createdAt: at } });
   const accepted = toOwnerInvite(await tx.ownerInvite.update({ where: { id: invite.id }, data: { status: 'ACCEPTED', acceptedUserId: userId, endedAt: at } }));
   // AC5: an accountant who becomes an owner stops reading the profile as its accountant.
   const grant = await tx.accountantGrant.findFirst({ where: { organizationId: invite.organizationId, accountantUserId: userId, status: 'ACTIVE' }, select: { id: true } });

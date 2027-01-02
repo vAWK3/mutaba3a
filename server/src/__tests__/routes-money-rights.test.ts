@@ -36,7 +36,7 @@ async function world(options: { off?: boolean; mirror?: boolean } = {}) {
   const give = (right: GivenMoneyRight, uid = 'uid-person', headers: Record<string, string> = partner) => w.h.app.request(`/v1/members/money-rights/${uid}`, json({ right }, headers, 'PUT'));
   const lower = (right: GivenMoneyRight, uid = 'uid-person', key = w.key) => w.h.app.request(`/v1/integration/members/${uid}/money-right`, json({ right }, key, 'PUT'));
   const held = async (headers = w.as) => (await read(await w.h.app.request('/v1/me', { headers }))).profiles[0].moneyRight as string | undefined;
-  return { w, partner, give, lower, held, standings, uids };
+  return { w, partner, give, lower, held, standings, uids, rejoined };
 }
 
 const errorOf = async (res: Response) => ({ status: res.status, ...(await read(res)).error }) as Body;
@@ -63,10 +63,11 @@ describe('giving and taking a right', () => {
     const second = await lawyer(w.h, w.firm, 'PARTNER');
     uids.set('uid-second', second.userId);
     expect(await errorOf(await give('NONE', 'uid-second'))).toMatchObject({ status: 409, details: { reason: 'OWNER' } });
-    expect((await give('MANAGE')).status).toBe(200);
-    // Somebody who manages the money gives nobody a right, themselves included.
+    // `lawyer` sends the firm's whole list again, which decides every role: so before the right is given.
     const third = await lawyer(w.h, w.firm, 'INTERN');
     uids.set('uid-third', third.userId);
+    expect((await give('MANAGE')).status).toBe(200);
+    // Somebody who manages the money gives nobody a right, themselves included.
     expect(await errorOf(await give('SEE', 'uid-third', w.as))).toMatchObject({ status: 403, code: 'ROLE_NOT_PERMITTED' });
     expect(await held()).toBe('MANAGE');
   });
@@ -162,12 +163,26 @@ describe('owning the business through Malafat (MUT-2863)', () => {
     await connect(w, w.person.userId, 'uid-person');
     expect((await lower('OWNER')).status).toBe(422);
     expect((await give('OWNER', 'uid-person', w.key)).status).toBe(403);
-    expect((await give('MANAGE')).status).toBe(200);
     const third = await lawyer(w.h, w.firm, 'INTERN');
     uids.set('uid-third', third.userId);
+    expect((await give('MANAGE')).status).toBe(200);
+    expect(await held()).toBe('MANAGE');
     expect(await errorOf(await give('OWNER', 'uid-third', w.as))).toMatchObject({ status: 403, code: 'ROLE_NOT_PERMITTED' });
     expect(await errorOf(await give('OWNER', 'uid-person', w.as))).toMatchObject({ status: 403 });
-    expect(await held()).not.toBe('OWNER');
+    expect(await held()).toBe('MANAGE');
+  });
+
+  it('is not given by a Partner who just left the team', async () => {
+    const { w, give, held, standings, rejoined } = await world();
+    await connect(w, w.person.userId, 'uid-person');
+    standings.set(w.partner.userId, 'not_on_team');
+    expect((await give('OWNER')).status).toBe(403);
+    standings.set(w.partner.userId, 'unavailable');
+    expect((await give('OWNER')).status).toBe(503);
+    standings.set(w.partner.userId, 'active');
+    rejoined.add(w.partner.userId);
+    expect((await give('OWNER')).status).toBe(403);
+    expect(await held()).toBe('NONE');
   });
 
   it('ends with the firm’s key, and leaves what the new role gives', async () => {
@@ -192,7 +207,10 @@ describe('owning the business through Malafat (MUT-2863)', () => {
   });
 
   it('never leaves the business without an owner who is on the team', async () => {
-    const { w, lower, held, standings } = await withNewPartner();
+    const { w, lower, held, standings, rejoined } = await withNewPartner();
+    rejoined.add(w.partner.userId);
+    expect(await errorOf(await lower('NONE'))).toMatchObject({ status: 409, details: { reason: 'OWNER' } });
+    rejoined.clear();
     standings.set(w.partner.userId, 'not_on_team');
     expect(await errorOf(await lower('NONE'))).toMatchObject({ status: 409, details: { reason: 'OWNER' } });
     standings.set(w.partner.userId, 'unavailable');

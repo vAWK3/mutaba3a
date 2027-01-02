@@ -68,7 +68,7 @@ export function moneyStandingOf(membership: RightRow, options: { on: boolean; ma
 export const givenRightOf = (membership: RightRow | null): GivenMoneyRight | null => (membership ? (heldMoneyRight(membership) ?? 'OWNER') : null);
 
 type OwnedOrganization = Pick<Organization, 'id' | 'ownerUserId' | 'personalOwnerUserId' | 'firmOwnerUserId'>;
-type OwnerRow = Pick<MembershipRecord, 'userId' | 'role' | 'ownerThroughMalafatAt'>;
+type OwnerRow = Pick<MembershipRecord, 'userId' | 'role'> & { ownerThroughMalafatAt?: Date | null };
 
 /** MUT-2863: an ownership `makeOwner` made, which ends with the Partner role. */
 export const ownsThroughMalafat = (membership: OwnerRow | null | undefined): boolean => membership?.role === 'OWNER' && membership.ownerThroughMalafatAt != null;
@@ -106,14 +106,14 @@ export type MoneyRightRefusal = { kind: 'not_found' } | { kind: 'owner' } | { ki
  * no role here. `endsOwnership`: `mayEndOwnership` said this owner may become less.
  */
 export function moneyRightRefusal(
-  organization: Pick<Organization, 'ownerUserId' | 'personalOwnerUserId'>,
+  organization: Pick<Organization, 'id' | 'ownerUserId' | 'personalOwnerUserId'>,
   userId: string,
   current: RightRow | null,
   next: MoneyRightHeld,
   mayRaise: boolean,
   endsOwnership = false,
 ): MoneyRightRefusal | null {
-  if (organization.personalOwnerUserId) return { kind: 'not_found' };
+  if (organization.personalOwnerUserId || isReviewers(organization.id)) return { kind: 'not_found' };
   if (endsOwnership) return null;
   if (current?.role === 'OWNER' || profileOwnerOf(organization) === userId) return { kind: 'owner' };
   if (!mayRaise && raisesMoneyRight(current ? heldMoneyRight(current) : null, next)) return current ? { kind: 'raise_refused' } : { kind: 'not_found' };

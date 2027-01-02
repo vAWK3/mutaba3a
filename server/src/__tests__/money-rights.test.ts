@@ -3,7 +3,7 @@ import { REVIEWERS_PROFILE_ID } from '../reviewers.js';
 import { givenRightOf, heldMoneyRight, makeOwnerRefusal, mayEndOwnership, moneyRightRefusal, MONEY_RIGHTS, moneyStandingOf, raisesMoneyRight, roleFromSeat, seatRoleAtSignIn, storedMoneyRight } from '../auth/money-rights.js';
 
 /** MUT-2856 (ADR-841): one person's money right, as it is kept, read and compared. */
-const firm = { ownerUserId: null, personalOwnerUserId: null };
+const firm = { id: 'firm', ownerUserId: null, personalOwnerUserId: null };
 const on = { on: true, malafatConnected: true };
 
 describe('a money right', () => {
@@ -41,6 +41,7 @@ describe('a money right', () => {
     expect(moneyRightRefusal(firm, 'u', { role: 'OWNER' }, 'NONE', true)).toEqual({ kind: 'owner' });
     expect(moneyRightRefusal({ ...firm, ownerUserId: 'u' }, 'u', null, 'MANAGE', true)).toEqual({ kind: 'owner' });
     expect(moneyRightRefusal(firm, 'u', storedMoneyRight('SEE'), 'RECORD', false)).toEqual({ kind: 'raise_refused' });
+    expect(moneyRightRefusal({ ...firm, id: REVIEWERS_PROFILE_ID }, 'u', storedMoneyRight('SEE'), 'NONE', true)).toEqual({ kind: 'not_found' });
     expect(moneyRightRefusal(firm, 'u', null, 'NONE', false)).toEqual({ kind: 'not_found' });
     expect(moneyRightRefusal(firm, 'u', storedMoneyRight('MANAGE'), 'SEE', false)).toBeNull();
   });

@@ -7,10 +7,10 @@ import { ownerCapForPlan } from '../billing/owner-cap.js';
 import { nextPlanFor, planLimitError, type PlanLimitKind } from '../billing/plan-limit.js';
 import { OWNERS_CEILING } from '../co-owners.js';
 import { ApiError } from '../errors.js';
-import type { TeamRoster } from '../identity/team-roster.js';
+import type { TeamRoster, TeamStanding } from '../identity/team-roster.js';
 import { invitedAgain, withAuditMetadata } from '../invited-again.js';
 import { ownsProfile } from '../personal-profile.js';
-import type { AuditEventInput, LedgerStore, MakeOwnerResult, SetMoneyRightResult } from '../repositories/ports.js';
+import type { AuditEventInput, LedgerStore, MakeOwnerResult, MembershipRecord, SetMoneyRightResult } from '../repositories/ports.js';
 import { isReviewers } from '../reviewers.js';
 import type { UsagePlan } from '../usage/kinds.js';
 import { staffSeatsFor } from './firm-members.js';
@@ -31,8 +31,9 @@ import { ErrorEnvelopeSchema } from '../schemas.js';
  */
 export const MONEY_RIGHT_ENDPOINTS: ReadonlySet<string> = new Set(['PUT /v1/members/money-rights/:uid', 'PUT /v1/integration/members/:uid/money-right']);
 
-/** Whether rights are given on this business: connected to Malafat, and its team kept by the Team service. Any other firm keeps its roles. */
+/** Whether rights are given on this business: connected to Malafat, and its team kept by the Team service. Any other firm keeps its roles, and so does the store reviewers'. */
 export async function takesMoneyRights(store: Pick<LedgerStore, 'integrations' | 'businessTeams'>, organizationId: string): Promise<boolean> {
+  if (isReviewers(organizationId)) return false;
   const integration = await store.integrations.findByOrganizationAndProvider(organizationId, 'MALAFAT');
   if (integration?.status !== 'CONNECTED') return false;
   return (await store.businessTeams.get(organizationId))?.source === 'TEAM';
@@ -92,15 +93,22 @@ function ownerRefused(kind: Exclude<MakeOwnerResult['kind'], 'owner_limit'>, by:
   }
 }
 
+/** Whether this role opens the business now: one from before somebody was removed from the team and added again opens nothing. */
+async function standingNow(roster: TeamRoster, { organizationId, userId, createdAt }: MembershipRecord): Promise<TeamStanding> {
+  const standing = await roster.standing(organizationId, userId);
+  if (standing !== 'active') return standing;
+  return roster.rejoinedAfter(organizationId, userId, createdAt).then((ended): TeamStanding => (ended ? 'not_on_team' : 'active'), () => 'unavailable');
+}
+
 /**
- * MUT-2863: the other owners who are on the team now, asked only when an ownership made through Malafat is ending, so
- * the business keeps one who can open it. Throws when the team doesn't answer and nobody is known to be left.
+ * MUT-2863: the other owners who can open the business now, asked only when an ownership made through Malafat is ending,
+ * so it keeps one. Throws when the team doesn't answer and nobody is known to be left.
  */
 async function otherOwnersOnTeam(store: LedgerStore, roster: TeamRoster, organizationId: string, userId: string): Promise<string[]> {
   const members = await store.memberships.listByOrganization(organizationId);
   if (!ownsThroughMalafat(members.find((m) => m.userId === userId))) return [];
   const others = members.filter((m) => m.role === 'OWNER' && m.userId !== userId);
-  const standings = await Promise.all(others.map(async (m) => ({ userId: m.userId, standing: await roster.standing(organizationId, m.userId) })));
+  const standings = await Promise.all(others.map(async (m) => ({ userId: m.userId, standing: await standingNow(roster, m) })));
   const active = standings.filter((s) => s.standing === 'active').map((s) => s.userId);
   if (active.length === 0 && standings.some((s) => s.standing === 'unavailable')) throw noTeamAnswer();
   return active;
@@ -144,7 +152,6 @@ export function moneyRightRoutes(options: { store: LedgerStore; roster: TeamRost
       const { right } = c.req.valid('json');
       const now = c.get('now')();
       if (!roster || !(await takesMoneyRights(store, organization.id))) throw notHere();
-      if (right === 'OWNER' && isReviewers(organization.id)) throw notHere();
       const userId = await roster.userIdOf(uid);
       if (userId === user.id) throw new ApiError('ROLE_NOT_PERMITTED', 'Nobody gives themselves a right', { reason: 'SELF' });
       const assertOnTeam = (standing: Awaited<ReturnType<TeamRoster['standing']>>) => {
@@ -180,6 +187,13 @@ export function moneyRightRoutes(options: { store: LedgerStore; roster: TeamRost
         if (!person || person.status !== 'ACTIVE') throw notOnTeam();
         // Owning the business needs their own Barmajiyat account, connected: a team row kept under an MTB3A id is not one.
         if (right === 'OWNER' && (await store.barmajiyatIdentities.findByUser(userId))?.uid !== uid) throw noAccount();
+        if (right === 'OWNER') {
+          // Whoever makes an owner is on the team at this moment too, not only when the gate last asked.
+          const giver = (await store.memberships.listByOrganization(organization.id)).find((m) => m.userId === user.id);
+          const standing = giver ? await standingNow(roster, giver) : 'not_on_team';
+          if (standing === 'unavailable') throw noTeamAnswer();
+          if (standing !== 'active') throw notGivenByThem(auth.membershipRole);
+        }
         seats = await staffSeatsFor(store, organization, now);
         // MUT-2781: ends a role left from before they were removed from the team, and says in the log that they were here.
         if (!member) audit = withAuditMetadata(audit, await invitedAgain(store, { organizationId: organization.id, email: person.email, choice: undefined, actorId: user.id, requestId: c.get('requestId'), at: now }));
