@@ -7,6 +7,7 @@ import { readTeamSnapshot } from '../../identity/team-snapshot-db.js';
 import { prismaBusinessTeams } from '../../repositories/prisma-business-teams.js';
 import { planBackfill } from './plan.js';
 import { reconcileAll } from './reconcile.js';
+import { seedAll } from './seed.js';
 
 /**
  * BAR-46: seeds the Team service from MTB3A. DRY RUN unless `--apply`. Reads inside a READ ONLY transaction (the census
@@ -20,6 +21,7 @@ import { reconcileAll } from './reconcile.js';
  *
  * TEAM_NAMES=true sends the businesses' names too (MUT-2722), and TEAM_BRAND=true, with --reconcile, their names per language and logos (MUT-2862), as the job does with those settings. No name is ever printed.
  *
+ * A business that started in another app, or whose team runs itself (TEAM), is left alone and named under `skipped` (BAR-131).
  * Starts every seeded business in MIRROR (ADR-711 d3): MTB3A stays authoritative and the access path is unchanged.
  */
 async function main(): Promise<void> {
@@ -55,17 +57,10 @@ async function main(): Promise<void> {
       console.log(JSON.stringify(await reconcile(client, false)));
       return;
     }
-    let created = 0, changed = 0;
-    const teams = prismaBusinessTeams(() => db);
-    for (const p of selected) {
-      // What MTB3A puts in the team is recorded first (its own rows are what a later reconcile may mark REMOVED).
-      const before = snapshot.teams.get(p.orgId);
-      if (before?.source !== 'TEAM') await teams.record({ organizationId: p.orgId, source: 'MIRROR', mirroredMemberIds: [...new Set([...(before?.mirroredMemberIds ?? []), ...p.members.map((m) => m.id)])].sort(), at: new Date() });
-      const r = await client.seed(p.orgId, p.ownerId, p.members, ...(p.name ? [p.name] : []));
-      if (r.created) created += 1;
-      else if (r.changed) changed += 1;
-    }
-    console.log(JSON.stringify({ seeded: selected.length, created, changed, unchanged: selected.length - created - changed }));
+    const report = await seedAll(client, selected, { known: snapshot.teams, teams: prismaBusinessTeams(() => db), now: () => new Date() });
+    console.log(JSON.stringify(report));
+    // Refused though nothing said it would be: for a person to look at, so the run doesn't read as clean.
+    if (report.skipped.some((s) => s.reason === 'REFUSED')) process.exitCode = 1;
   } finally {
     await db.$disconnect();
   }

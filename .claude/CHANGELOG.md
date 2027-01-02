@@ -4,6 +4,17 @@
 - Release: migration `20270102150000_mut2898_team_details` (one empty table, two nullable columns). Before or together with BAR-379's deploy (before-release.md).
 - Files: server/src/identity/{team-details,team-details-save,team-client,team-businesses}.ts, issuing/held-letterhead.ts, routes/partner-provisioning.ts, both stores; tests team-details, team-client-details, the storage contracts.
 
+## 2027-01-02 - team:backfill leaves another app's business alone (BAR-131)
+- Why: `team:backfill -- --apply` sent every business to the Team service. One that started in another app is refused there (409), and the run stopped before the businesses after it.
+- Changed: each business is asked about first. A home app that isn't MTB3A, or a team that runs itself (TEAM), is skipped and named, with nothing recorded as mirrored. A refusal as not MTB3A's no longer stops the run.
+- Not run against any database. Basel's word before anyone runs it with `--apply`.
+- Files: server/src/scripts/team-backfill/{seed,cli}.ts; test team-backfill.
+
+## 2027-01-02 - The setup page is told a Malafat firm's name is Malafat's (BAR-364)
+- Why: a firm's main name is changed in Malafat, so the business page shows it read-only.
+- Changed: `GET …/setup/business` carries `nameManagedInMalafat: true` for a Malafat firm.
+- Files: server/src/platform/setup/{business,schemas}.ts, openapi; test routes-partner-setup.
+
 ## 2027-01-02 - MUT-2890: the portal warns when a re-downloaded VAT file leaves out earlier expenses
 
 A second line under the file, from `vatDetailed.droppedAbroad`; Basel approved the words (ar/en/he).
