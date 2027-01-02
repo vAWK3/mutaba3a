@@ -619,7 +619,10 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-838 | the Barmajiyat address is remembered at sign-in, and business apps are managed on the business's page (MUT-1784), 2027-01-01 |  | 2027-01-01 |
 | ADR-839 | a business made to be bought waits for its own plan, whatever its owner is on (MUT-2855), 2027-01-01 |  | 2027-01-01 |
 | ADR-840 | every owner changes a Malafat firm's registered details on the shared setup page (MUT-2857; amends ADR-798), 2027-01-02 |  | 2027-01-02 |
-| ADR-842 | the team job also sends a business's names by language and its logo (MUT-2862; amends ADR-711 d9), 2027-01-02 |  | 2027-01-02 |
+| ADR-841 | an owner gives each person of a Malafat firm one money right, kept in MTB3A (MUT-2856; builds on ADR-711, ADR-837 and ADR-543), 2027-01-02 |  | 2027-01-02 |
+| ADR-842 | the team job also sends a business's names by language and its logo (MUT-2862, BAR-363; amends ADR-711 d9), 2027-01-02 |  | 2027-01-02 |
+| ADR-843 | Malafat's Partner role makes an owner in MTB3A, and ends only the ownership it made (MUT-2863; amends ADR-841), 2027-01-02 |  | 2027-01-02 |
+| ADR-844 | a change of plan sends Stripe no tax rate, and an address that moves re-taxes the schedule (MUT-2750; amends ADR-290, ADR-291, ADR-809), 2027-01-02 | Built, not released. Not run against Stripe since: see Consequences. | 2027-01-02 |
 <!-- index:end -->
 
 ---
@@ -14618,3 +14621,23 @@ The business's name is no longer the only detail MTB3A writes to a TEAM business
 3. **A refused logo** is logged by business id and not sent again by that server instance until the logo changes. Kept in memory, not in the database: Team has MTB3A's own limits (PNG or JPEG, 256 KB) but decodes the whole file, so a refusal is rare, not impossible.
 4. **A removed logo, or the last name cleared, is sent too** (Team 0.33.0): a business with nothing left is still compared.
 5. **Members first, across all businesses.** The run makes two passes: every business's member changes, then names and logos for all. A hanging details or logo route (10 s a call, 120 s for the job) delays no member; it can still leave later businesses' names and logos unsent in that run. The one name of MUT-2722 (`TEAM_NAMES`) still goes just before its own business's members. (The first build ordered them only within each business.)
+
+## ADR-844: a change of plan sends Stripe no tax rate, and an address that moves re-taxes the schedule (MUT-2750; amends ADR-290, ADR-291, ADR-809), 2027-01-02
+
+**Status:** Built, not released. Not run against Stripe since: see Consequences.
+
+**Context.** Stripe refused every upgrade and yearly switch of a subscription that carries our VAT rate: a change sent with `payment_behavior: pending_if_incomplete` may not name `tax_rates` ([supported attributes](https://docs.stripe.com/billing/subscriptions/pending-updates), read 2027-01-02; the sandbox, 2026-12-30). And an address change re-taxed the subscription but not its schedule, so a scheduled downgrade brought the old rate back. Only the personal plans' own Stripe subscriptions are concerned. The billing engine charges invoices of its own and updates no subscription.
+
+**Decision.**
+1. `switchToYearly` and `changePlan` send no `tax_rates`. Stripe keeps the item's rate when its price changes, so the charge has the VAT of the rate it was sold with, on its own line, as previewed. The preview still names the rate.
+2. `pending_if_incomplete` stays: nothing of the change is applied before its invoice is paid, and a refused card or one waiting for 3-D Secure leaves price, rate and discount as they were.
+3. With a schedule on the subscription, `retax` changes the schedule and not the subscription: every part left gets the new rates, or none, with no proration; nothing is sent when all of it is right already. A part that can't be sent back whole stops it before anything changes, as a failure the operator sees. The phases are rewritten by `stripe/schedule-phases.ts`, shared with `billing:tax-remove`.
+
+**Not chosen.**
+- `default_tax_rates`: not supported with `pending_if_incomplete` either, and [an item's own rates win](https://docs.stripe.com/api/subscriptions/update).
+- `allow_incomplete` or `default_incomplete`: the bigger plan is on before the money is taken.
+- `error_if_incomplete`: no 3-D Secure.
+- Taking the rate off, changing the plan and putting it back: the charge has no VAT.
+- Stripe's automatic tax: needs a registration, and its rate isn't ours to fix.
+
+**Consequences.** With no rate, every request is the same to the byte. Amounts don't change for anyone. A rate that changes (17% to 18%, say) still reaches an old subscription only by a separate update. Checks 5 and 9 of `docs/operations/billing-tax.md` are to be run again in the sandbox before a country goes on. What Stripe credits for unused days after `billing:tax-remove` (check 10) is unchanged and is Basel's and the accountant's to settle.
