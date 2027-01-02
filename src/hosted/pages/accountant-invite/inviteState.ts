@@ -109,10 +109,18 @@ export function inviteEnds(iso: string, language: Language): string {
 
 /** Kept for this tab so it survives the sign-in round trip (`/sign-in?next=/accountant-invite`); never localStorage. */
 const TAB_KEY = 'mtb3a-accountant-invite';
+/** MUT-2892: the one kept was opened for the person's Barmajiyat account, so only that account takes it up. Holds the invitation's id, when the link named one. */
+const BARMAJIYAT_KEY = `${TAB_KEY}-barmajiyat`;
 
-export function rememberInviteForTab(token: string): void {
+/** MUT-2892: where the setup page and its mail send an invited accountant, with the invitation's id. */
+export const WAITING_INVITE_PATH = '/waiting-invite';
+
+/** `barmajiyat`: opened for their Barmajiyat account, from the invitation with this id (when the link named one). */
+export function rememberInviteForTab(token: string, barmajiyat?: { inviteId: string | undefined }): void {
   try {
     sessionStorage.setItem(TAB_KEY, token);
+    if (barmajiyat) sessionStorage.setItem(BARMAJIYAT_KEY, barmajiyat.inviteId ?? '');
+    else sessionStorage.removeItem(BARMAJIYAT_KEY);
   } catch {
     // The page keeps it in state regardless
   }
@@ -126,10 +134,24 @@ export function inviteForTab(): string | null {
   }
 }
 
+export function inviteIsBarmajiyats(): boolean {
+  return barmajiyatInviteId() !== null;
+}
+
+/** null: the one kept isn't from Barmajiyat. Empty: it is, and nothing said which. */
+export function barmajiyatInviteId(): string | null {
+  try {
+    return sessionStorage.getItem(BARMAJIYAT_KEY);
+  } catch {
+    return null;
+  }
+}
+
 /** Accepted (or made the account): the token has done its job. */
 export function forgetInviteForTab(): void {
   try {
     sessionStorage.removeItem(TAB_KEY);
+    sessionStorage.removeItem(BARMAJIYAT_KEY);
   } catch {
     // Nothing stored
   }

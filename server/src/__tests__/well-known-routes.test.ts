@@ -55,6 +55,8 @@ describe('wellKnownRoutes (MUT-111)', () => {
       // MUT-2052: a campaign mail's tagged link opens in the app; its token has dots.
       expect(paths.filter((pattern) => claims(pattern, '/go/YQ.1.L2NhcHR1cmU.c2ln'))).toEqual(['/go/*']);
       expect(paths.filter((pattern) => claims(pattern, '/accountant-invite'))).toEqual(['/accountant-invite*']);
+      // MUT-2892: no token in that link, so the phone app would drop it: it stays in the browser.
+      expect(paths.filter((pattern) => claims(pattern, '/waiting-invite'))).toEqual([]);
       // MUT-1098: the co-owner invite link opens in the app, and claims nothing else.
       expect(paths.filter((pattern) => claims(pattern, '/owner-invite'))).toEqual(['/owner-invite*']);
       // MUT-580: a partner's /join/<code> link opens Create an account in the app; a bare /join does not.

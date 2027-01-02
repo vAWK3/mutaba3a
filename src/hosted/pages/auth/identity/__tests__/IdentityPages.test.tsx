@@ -314,3 +314,122 @@ describe('MUT-1753: the link refusals', () => {
     expect(await screen.findByText('This address is already linked')).toBeInTheDocument();
   });
 });
+
+describe('MUT-2892: an accountant invited from the business’s setup page', () => {
+  const WAITING = 'POST /v1/accountant-invites/waiting';
+  const INVITE = 'i'.repeat(43);
+  const check = { profileName: 'Studio', ownerName: 'Rana Haddad', maskedEmail: 'm***@mail.ps', expired: false, expiresAt: '2027-01-16T10:00:00.000Z', termsVersion: '2026-10-19' };
+  const waiting = (token: string | null, profileId: string | null = null) => ({ [WAITING]: () => ok({ token, profileId }), 'POST /v1/accountant-invites/check': () => ok(check) });
+  const doors = { signup: true, recovery: false, malafatSignIn: false, barmajiyatSignIn: true, barmajiyatSignupOnly: true, signInCode: false, starterPlan: false, openSignup: true, deviceSignupCaptcha: false, support: false };
+  const signedIn = { [SIGN_IN]: () => ok({ state: 'signed_in', me: me() }), 'GET /v1/me': () => ok(me()) };
+
+  it('a new person lands on making the account from the invitation: no "have an account?" and nobody starts one of their own', async () => {
+    const api = stubApi(routes({ ...waiting(INVITE), 'GET /v1/self-service': () => ok(doors), [SIGN_IN]: () => needsLink({}) }));
+    const { router } = renderPortal(arrive());
+    expect(await screen.findByRole('button', { name: 'Create account and accept' })).toBeInTheDocument();
+    expect(locationOf(router)).toBe('/accountant-invite');
+    expect(screen.queryByLabelText('Password')).toBeNull();
+    expect(callsTo(api, WAITING).map((c) => c.body)).toEqual([{ idToken: TOKEN }]);
+    expect(callsTo(api, SIGNUP)).toHaveLength(0);
+  });
+
+  it('a person with an account lands on Accept, not on their own books', async () => {
+    stubApi(routes({ ...waiting(INVITE), ...signedIn }));
+    const { router } = renderPortal(arrive());
+    expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument();
+    expect(locationOf(router)).toBe('/accountant-invite');
+  });
+
+  it('asks from the Barmajiyat door too, for somebody whose session was open', async () => {
+    stubApi(routes({ ...waiting(INVITE), 'POST /v1/me/barmajiyat-link': () => ok(me()), 'GET /v1/me': () => ok(me()) }));
+    renderPortal(arrive(undefined, { door: true }));
+    expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['none waits', waiting(null)],
+    ['the server cannot say', { [WAITING]: () => fail(503, 'SERVICE_UNAVAILABLE') }],
+  ])('signs in as always when %s', async (_name, extra) => {
+    stubApi(routes({ ...extra, ...signedIn }));
+    const { router } = renderPortal(arrive());
+    await waitFor(() => expect(locationOf(router)).toMatch(/^\/p\//));
+  });
+
+  // The setup page's link and its mail come back with this.
+  const came = () => arrive(undefined, { next: '/waiting-invite?invite=inv-7' });
+
+  it('makes the account on the Barmajiyat proof even while the server still takes passwords', async () => {
+    stubApi(routes({ ...waiting(INVITE), 'GET /v1/self-service': () => ok({ ...doors, barmajiyatSignupOnly: false }), [SIGN_IN]: () => needsLink({}) }));
+    renderPortal(came());
+    expect(await screen.findByRole('button', { name: 'Create account and accept' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Password')).toBeNull();
+  });
+
+  it.each([
+    ['a new person', { [SIGN_IN]: () => needsLink({}) }],
+    ['a person with an account', signedIn],
+  ])('%s who came for an invitation that is over is told so, and starts nothing', async (_name, who) => {
+    const api = stubApi(routes({ ...waiting(null), 'GET /v1/self-service': () => ok(doors), ...who }));
+    const { router } = renderPortal(came());
+    expect(await screen.findByText('This invite is no longer available')).toBeInTheDocument();
+    expect(locationOf(router)).toBe('/accountant-invite');
+    expect(callsTo(api, SIGNUP)).toHaveLength(0);
+  });
+
+  it('a person who came for an invitation nobody could read may try again, and starts nothing', async () => {
+    const api = stubApi(routes({ [WAITING]: () => fail(503, 'SERVICE_UNAVAILABLE'), 'GET /v1/self-service': () => ok(doors), [SIGN_IN]: () => needsLink({}) }));
+    renderPortal(came());
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Barmajiyat/ })).toBeInTheDocument();
+    expect(callsTo(api, SIGNUP)).toHaveLength(0);
+  });
+
+  it('asks for the invitation they came for, over one this tab kept', async () => {
+    sessionStorage.setItem('mtb3a-accountant-invite', 'o'.repeat(43));
+    const api = stubApi(routes({ ...waiting(INVITE), ...signedIn }));
+    renderPortal(came());
+    expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument();
+    expect(callsTo(api, WAITING).map((c) => c.body)).toEqual([{ idToken: TOKEN, inviteId: 'inv-7' }]);
+    expect(sessionStorage.getItem('mtb3a-accountant-invite')).toBe(INVITE);
+    sessionStorage.clear();
+  });
+
+  it('keeps which one it was for the next trip to Barmajiyat', async () => {
+    sessionStorage.setItem('mtb3a-accountant-invite', 'o'.repeat(43));
+    sessionStorage.setItem('mtb3a-accountant-invite-barmajiyat', 'inv-7');
+    const api = stubApi(routes({ ...waiting(INVITE), ...signedIn }));
+    renderPortal(arrive(undefined, { next: '/accountant-invite' }));
+    expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument();
+    expect(callsTo(api, WAITING).map((c) => c.body)).toEqual([{ idToken: TOKEN, inviteId: 'inv-7' }]);
+    sessionStorage.clear();
+  });
+
+  it('on the way to an MTB3A invitation with its own link, nothing is asked', async () => {
+    sessionStorage.setItem('mtb3a-accountant-invite', 'o'.repeat(43));
+    const api = stubApi(routes({ ...waiting(INVITE), ...signedIn }));
+    renderPortal(arrive(undefined, { next: '/accountant-invite' }));
+    expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument();
+    expect(callsTo(api, WAITING)).toHaveLength(0);
+    sessionStorage.clear();
+  });
+
+  it('one accepted before opens the client’s books', async () => {
+    stubApi(routes({ ...waiting(null, 'org-client'), ...signedIn }));
+    const { router } = renderPortal(came());
+    await waitFor(() => expect(locationOf(router)).toBe('/client-books/org-client'));
+  });
+
+  it('asks twice before a new person is offered books of their own', async () => {
+    let calls = 0;
+    stubApi(routes({ ...waiting(INVITE), [WAITING]: () => (++calls === 1 ? fail(503, 'SERVICE_UNAVAILABLE') : ok({ token: INVITE, profileId: null })), 'GET /v1/self-service': () => ok(doors), [SIGN_IN]: () => needsLink({}) }));
+    renderPortal(arrive());
+    expect(await screen.findByRole('button', { name: 'Create account and accept' })).toBeInTheDocument();
+  });
+
+  it('never takes somebody from where they were headed', async () => {
+    const api = stubApi(routes({ ...waiting(INVITE), ...signedIn }));
+    const { router } = renderPortal(arrive(undefined, { next: '/you' }));
+    await waitFor(() => expect(locationOf(router)).not.toMatch(/^\/identity/));
+    expect(callsTo(api, WAITING)).toHaveLength(0);
+  });
+});
