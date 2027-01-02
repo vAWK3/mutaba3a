@@ -640,7 +640,7 @@ const app = createApp({
   // BAR-69: /v1/me's profile list follows the Team service (off = MTB3A's own list).
   teamProfiles: config.TEAM_PROFILE_LIST && teamClient && teamChecker && teamOrgsOf ? createTeamProfilesView({ identities: store.barmajiyatIdentities, client: teamClient, checker: teamChecker, logger, orgsOf: teamOrgsOf }) : null,
   // BAR-131: a business its owner started in another app gets its record when they open MTB3A.
-  addOwnedTeamBusinesses: config.TEAM_PROFILE_LIST && teamVisitClient && teamOrgsOf ? createAddOwnedTeamBusinesses({ store, client: teamVisitClient, orgsOf: teamOrgsOf, now: () => new Date(), logger, carry: createCarryTeamDetails({ store, client: teamVisitClient, now: () => new Date(), live: invoicingJurisdictions, prints: logoPrints }) }) : null,
+  addOwnedTeamBusinesses: config.TEAM_PROFILE_LIST && teamVisitClient && teamOrgsOf ? createAddOwnedTeamBusinesses({ store, client: teamVisitClient, orgsOf: teamOrgsOf, now: () => new Date(), logger, carry: createCarryTeamDetails({ store, client: teamVisitClient, now: () => new Date(), live: invoicingJurisdictions, prints: logoPrints, logger }) }) : null,
   teamOrganizations: config.TEAM_PROFILE_LIST ? teamClient : null,
   // MUT-1893: a person the team removed is refused on their next request (off = MTB3A's own memberships decide alone).
   teamAccess: config.TEAM_ACCESS && teamChecker ? createTeamAccessGate({ teams: store.businessTeams, identities: store.barmajiyatIdentities, checker: teamChecker }) : null,
