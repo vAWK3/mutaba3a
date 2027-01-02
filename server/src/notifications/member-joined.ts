@@ -9,7 +9,7 @@ import { businessName } from '../business-brand/names.js';
  * person, and a push with its bell row that names only the business. An accountant's invite has its own (`accountant_accepted`).
  */
 export interface JoinedNoticeDeps {
-  store: Pick<LedgerStore, 'organizations' | 'users' | 'memberships'>;
+  store: Pick<LedgerStore, 'organizations' | 'users' | 'memberships' | 'businessBrand'>;
   mailer: Mailer;
   eventPush: EventPush;
   logger: Pick<Logger, 'info' | 'error'>;

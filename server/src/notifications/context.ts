@@ -6,7 +6,7 @@ import type { LedgerStore } from '../repositories/ports.js';
 import { NOTIFICATION_WINDOW_DAYS } from './types.js';
 import { businessName } from '../business-brand/names.js';
 
-export type NotificationStore = Pick<LedgerStore, 'support' | 'memberships' | 'organizations' | 'users' | 'accountantRequests' | 'accountantGrants' | 'notifications' | 'budgets' | 'expenses' | 'expenseReceipts' | 'bills' | 'supplierCredits' | 'payments' | 'customers'>;
+export type NotificationStore = Pick<LedgerStore, 'support' | 'memberships' | 'organizations' | 'users' | 'accountantRequests' | 'accountantGrants' | 'notifications' | 'budgets' | 'expenses' | 'expenseReceipts' | 'bills' | 'supplierCredits' | 'payments' | 'customers' | 'businessBrand'>;
 
 export interface NotificationContext {
   store: NotificationStore;
