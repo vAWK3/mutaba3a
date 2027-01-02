@@ -28,6 +28,15 @@ vi.mock('../reviewers.js', async (original) => {
   return { ...real, isReviewers: (id: string | null | undefined) => real.isReviewers(id) || (stand.id !== null && id === stand.id) };
 });
 
+/** Locked: a trial that ended long ago with nobody paying. The plans these tests run on never get there by themselves. */
+const locked = vi.hoisted(() => new Set<string>());
+vi.mock('../billing/coverage.js', async (original) => {
+  const real = await original<typeof import('../billing/coverage.js')>();
+  const entitlementsFor: typeof real.entitlementsFor = async (...args) =>
+    new Map([...(await real.entitlementsFor(...args))].map(([id, e]) => [id, locked.has(id) ? { ...e, state: 'LOCKED' as const, source: 'TRIAL' as const, until: null } : e]));
+  return { ...real, entitlementsFor };
+});
+
 const SAFE = new Set(['GET', 'HEAD']);
 const PDF = new TextEncoder().encode('%PDF-1.4 hello');
 const MONTH = '2026-11';
@@ -389,10 +398,10 @@ describe('the routes that ask for themselves', () => {
   });
 });
 
-async function two(makhzan = new FakeMakhzan()) {
-  const w = await world({ makhzan: { client: makhzan.client, webhookSecret: HOOK_SECRET } });
+async function two(makhzan = new FakeMakhzan(), over: Partial<AppDependencies> = {}) {
+  const w = await world({ ...over, makhzan: { client: makhzan.client, webhookSecret: HOOK_SECRET } });
   await w.store.integrations.connect({ organizationId: w.office, provider: 'DOCS', externalTenantId: w.office, displayName: 'Makhzan', connectedByApiKeyId: null, at: w.h.now() });
-  await w.store.entitlements.grant({ row: { id: randomUUID(), organizationId: w.office, key: 'docs.requests', limits: null, source: 'OPERATOR', sourceProvider: null, sourceRef: null, startsAt: w.h.now(), endsAt: null, revokedAt: null, grantedBy: 'operator', createdAt: w.h.now() }, audit: [] });
+  for (const key of ['docs.requests', 'docs.signatures']) await w.store.entitlements.grant({ row: { id: randomUUID(), organizationId: w.office, key, limits: null, source: 'OPERATOR', sourceProvider: null, sourceRef: null, startsAt: w.h.now(), endsAt: null, revokedAt: null, grantedBy: 'operator', createdAt: w.h.now() }, audit: [] });
   const other = await person(w.h, { displayName: 'Omar' });
   const paid = await businessOf(w.h, other, 'Paid client');
   w.paying.add(paid);
@@ -438,13 +447,19 @@ describe('an office asks an unpaid client, and it answers', () => {
   it('asks, reminds, hands the link over and sends back; files nothing in the client’s papers', async () => {
     const makhzan = new FakeMakhzan();
     const { w } = await two(makhzan);
-    w.unpaid.add(w.studio);
-    const base = `/v1/clients/${w.studio}/document-requests`;
-    const asked = await w.ok(w.accountant, 'POST', base, NEW_REQUEST);
-    const one = `${base}/${asked.id}`;
-    expect((await w.send(w.accountant, 'POST', `${one}/link`, {})).status).toBe(200);
-    const others = [`${one}/remind`, `${one}/documents/${asked.documents[0].id}/send-back`, `${one}/cancel`, `/v1/clients/${w.studio}/signature-requests`];
-    for (const path of others) expect([path, (await w.send(w.accountant, 'POST', path, {})).status === 402]).toEqual([path, false]);
+    const a = await answers(w, () => w.unpaid.add(w.studio));
+    const one = `/v1/clients/${w.studio}/document-requests/${a.asked.id}`;
+    const asked = a.asked;
+    await w.ok(w.accountant, 'POST', `${one}/link`, {});
+    await w.ok(w.accountant, 'POST', `${one}/remind`, {});
+    expect((await a.files()).status).toBe(200);
+    await w.ok(w.accountant, 'POST', `${one}/documents/${asked.documents[0].id}/send-back`, { submission: 1, reason: 'Blurred' });
+    await w.ok(w.accountant, 'POST', `${one}/cancel`, {});
+    const signing = new FormData();
+    signing.append('file', new Blob([PDF.slice().buffer as ArrayBuffer], { type: 'application/pdf' }), 'letter.pdf');
+    signing.append('details', JSON.stringify({ name: 'Engagement letter', place: { page: 1, x: 72, y: 90.5, width: 180, height: 48 }, recipient: NEW_REQUEST.recipient, language: 'ar', dueOn: '2026-11-20' }));
+    const signed = await w.h.app.request(`/v1/clients/${w.studio}/signature-requests`, { method: 'POST', body: signing, headers: { ...w.accountant.auth, ...idem() } });
+    expect([signed.status, signed.status === 201 ? '' : await signed.text()]).toEqual([201, '']);
     for (const path of [`${one}/add-to-papers`, `${one}/documents/${asked.documents[0].id}/add-to-papers`]) expect([path, (await w.send(w.accountant, 'POST', path, {})).status]).toEqual([path, 402]);
   });
 
@@ -455,7 +470,8 @@ describe('an office asks an unpaid client, and it answers', () => {
     expect([res.status, (await read(res)).error.code]).toEqual([402, 'SUBSCRIPTION_LAPSED']);
   });
 
-  const answers = async (w: World) => {
+  const answers = async (w: World, before: () => unknown = () => undefined) => {
+    before();
     const asked = await w.ok(w.accountant, 'POST', `/v1/clients/${w.studio}/document-requests`, NEW_REQUEST);
     const at = `/v1/document-requests/${asked.id}`;
     const headers = { 'x-mutaba3a-profile': w.studio };
@@ -466,6 +482,34 @@ describe('an office asks an unpaid client, and it answers', () => {
     };
     return { asked, files, post: (path: string, body: unknown) => w.send(w.owner, 'POST', `${at}/${path}`, body, headers) };
   };
+
+  it('a locked client is asked too, one at a time and in a batch, and opens nothing in MTB3A itself', async () => {
+    const { w, paid } = await two();
+    try {
+      const a = await answers(w, () => locked.add(w.studio));
+      const id = await w.ok(w.accountant, 'POST', '/v1/clients/document-request-batches', batchOf([w.studio, paid])).then((b) => b.id);
+      await run(w);
+      expect(await w.ok(w.accountant, 'GET', `/v1/clients/document-request-batches/${id}`)).toMatchObject({ clients: [{ state: 'ASKED' }, { state: 'ASKED' }] });
+      await w.ok(w.accountant, 'POST', `/v1/clients/${w.studio}/document-requests/${a.asked.id}/link`, {});
+      expect((await a.files()).status).toBe(402);
+      expect((await a.post('decline', { reason: 'OTHER' })).status).toBe(402);
+      expect((await w.send(w.owner, 'POST', '/v1/threads', { profileId: w.studio, grantId: w.grantId })).status).toBe(402);
+    } finally {
+      locked.clear();
+    }
+  });
+
+  it('with offices switched off, the office that holds the client is the one judged, also after it was handed over', async () => {
+    const { w } = await two(new FakeMakhzan(), { accountantOffice: false });
+    const ask = () => w.send(w.accountant, 'POST', `/v1/clients/${w.studio}/document-requests`, NEW_REQUEST);
+    expect((await ask()).status).toBe(201);
+    const next = await person(w.h, { displayName: 'Next owner' });
+    const handed = await w.store.memberships.handOver({ organizationId: w.office, fromUserId: null, toUserId: next.userId, maxOwnedProfiles: 10, businessCap: null, reason: 'operator', at: w.h.now(), actor: { actorType: 'SYSTEM', actorId: null, requestId: null } });
+    expect(handed.kind).toBe('handed_over');
+    expect(await w.store.accountantGrants.officeOf(w.accountant.userId)).toBeNull();
+    w.unpaid.add(w.office);
+    expect((await ask()).status).toBe(402);
+  });
 
   it('the unpaid client sends what was asked, confirms and declines, and writes nothing else', async () => {
     const { w } = await two();

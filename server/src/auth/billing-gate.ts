@@ -120,7 +120,8 @@ async function gateOffice(r: GatedRequest): Promise<void> {
   const { accountantGrants } = r.store;
   const officeOn = r.c.get('accountantOffice') === true;
   const id = pathProfileId(r);
-  const grant = id && officeOn ? await officeClientGrant(r.store, r.userId, id) : null;
+  // The grant `clientDoor` asks by, so the office judged is the one that asks.
+  const grant = !id ? null : officeOn ? await officeClientGrant(r.store, r.userId, id) : await accountantGrants.findActive(r.userId, id);
   if (grant) return grant.officeOrganizationId ? gateBusiness(r, grant.officeOrganizationId) : gatePerson(r);
   const seat = officeOn ? ((await accountantGrants.officeMembershipOf(r.userId))?.officeId ?? null) : null;
   const office = seat ?? (await accountantGrants.officeOf(r.userId));
