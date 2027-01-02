@@ -3,6 +3,12 @@
 - Changed: a refused add-on beside a plan paid by the year stops alone, from its bill's own read-only day. Anything else refused turns off every app but one whose plan is paid by the year with nothing of its own refused but such add-ons. The same when nobody pays any more. Paid, only what was off comes back and is charged for this month. A pack ended while it is stopped ends that day and doesn't come back. A yearly plan refused and then paid is on again, and a pack still unpaid stops alone. What was unpaid before this turns everything off, as it did.
 - Files: server/src/billing/engine/ledger.ts and lines.ts, the vendored contract, paid-while-behind and per-business-billing tests.
 
+## 2027-01-02 - No record for a business that never connected MTB3A (MUT-2901)
+- Why: since BAR-378 a business exists without MTB3A. Team hides it from MTB3A's key today; MTB3A now checks too, before it makes a record.
+- Changed: a Team business gets its record only when `mtb3a` is in its `apps`; one not connected is asked about again after a minute.
+- Release: before `TEAM_PROFILE_LIST` goes on after the BAR-378 deploy (before-release.md).
+- Files: server/src/identity/team-businesses.ts; test team-businesses.
+
 ## 2027-01-02 - An accountant invited from the business's setup page reaches the client's books (MUT-2892, ADR-845)
 - Why: the setup page keeps the invitation in the Team service, which MTB3A never read: the person ended in their own books with no client.
 - Changed: after a Barmajiyat sign-in the portal asks `POST /v1/accountant-invites/waiting` and opens the invitation's own page before anything else: make the account or accept, then the client's books. Nobody new is asked whether they have an account on this path. `/waiting-invite?invite=<id>` is where the setup page and its mail send people (the phone app would take `/accountant-invite` and drop it). Only that Barmajiyat account can accept. Invitations already sent work while open, and for people already stuck at their next sign-in.
