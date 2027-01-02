@@ -299,4 +299,11 @@ test('On a phone, someone with an account accepts the setup page’s invitation 
     await expect(page).toHaveURL(new RegExp(`/client-books/${w.client}`));
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Studio');
   });
+  await step('Leave, and come back through Client books', async () => {
+    await page.goto(new URL('/', page.url()).toString());
+    await page.getByRole('link', { name: 'Client books' }).click();
+    await expect(page).toHaveURL(/\/client-books$/);
+    await expect(page.getByRole('link', { name: /Studio/ }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add client' })).toHaveCount(0);
+  });
 });

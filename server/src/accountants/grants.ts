@@ -276,6 +276,8 @@ export type PartnerLinkReferees = (ownerUserIds: readonly string[]) => Promise<R
 export interface ClientBooks<R> {
   rows: R[];
   activeCount: number;
+  /** MUT-2892: the active rows whose access this person accepted themselves (not a colleague in their office). */
+  acceptedIds: string[];
 }
 
 /** MUT-1779: posts what these clients' office fees have due (client-fees/fees.ts `billClientsDue`); absent with CLIENT_FEES off. */
@@ -305,7 +307,9 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
   // MUT-565 review: a client shown as ended (owner closing, or the profile gone) takes no place, as in the store's count.
   const active = grants.filter((g) => g.status === 'ACTIVE' && profiles.has(g.organizationId) && profiles.get(g.organizationId)!.closingSince === null);
   const rows = clientRows(grants, profiles, cap === null ? null : readableClientIds(active, cap));
-  if (!activityAt) return { rows, activeCount: active.length };
+  const acceptedByThem = new Set(active.filter((g) => g.accountantUserId === userId && g.acceptedAt !== null).map((g) => g.organizationId));
+  const acceptedIds = rows.filter((r) => r.status === 'active' && acceptedByThem.has(r.profileId)).map((r) => r.profileId);
+  if (!activityAt) return { rows, activeCount: active.length, acceptedIds };
   const read = rows.filter((r) => r.status === 'active' && !r.needsPlan);
   const windows = read.map((r) => monthWindowOf(profiles.get(r.profileId)!.organization, activityAt));
   const activity = windows.length > 0 ? await store.entries.clientActivity(windows) : new Map<string, ClientActivity>();
@@ -370,7 +374,7 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
       ...(identityOn && readable ? clientRecordFieldsOf(recordOf.get(row.profileId), identityOf.get(row.profileId), ranges, acceptedAt.get(row.profileId) ?? null) : {}),
     };
   });
-  return { rows: withStats, activeCount: active.length };
+  return { rows: withStats, activeCount: active.length, acceptedIds };
 }
 
 /** MUT-1726: the office's balance with a customer, per currency (charges less credits and payments; negative = in credit). */

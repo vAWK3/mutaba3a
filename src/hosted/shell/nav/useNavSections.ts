@@ -12,7 +12,7 @@ import { useDeskWaitingList, useWaitingList } from '../../data/waitingQueries';
 import { useYouRecords } from '../../data/youRecords';
 import { billingGateOf } from '../../data/trialPrompt';
 import { isAccountantRole } from '../../pages/client-books/clientBooksRules';
-import { officeOf, onlySubmitsToOffice } from '../../pages/client-books/managerRules';
+import { officeOf, onlySubmitsToOffice, seesClientBooks } from '../../pages/client-books/managerRules';
 import { useUnreadConversations } from '../../pages/client-books/messages/useUnreadConversations';
 import { useIsReviewer } from '../../reviews/useReviews';
 import { usePortalNav } from '../../session/features';
@@ -44,12 +44,12 @@ export interface NavModel {
 /** The narrow bar: the design's picks per kind of person. Entries the person doesn't have are skipped. */
 const BAR = { business: ['home', 'income', 'expenses'], you: ['home', 'goals', 'expenses'], personal: ['home', 'expenses', 'income'], submitter: ['expenses'], desk: ['clients', 'messages'] } as const;
 
-/** The accountant's desk belongs to the role, or to a member of an accounting office. */
+/** Whether the person has Client books (`seesClientBooks`). */
 export function useDeskOpen(): boolean {
   const me = useMe();
   const nav = usePortalNav();
   if (nav && onlySubmitsToOffice(me)) return false;
-  return isAccountantRole(me) || officeOf(me) !== null;
+  return seesClientBooks(me);
 }
 
 function useDeskSections(on: boolean): NavSection[] {

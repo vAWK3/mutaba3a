@@ -359,6 +359,28 @@ describe('the Accountant plan on the desk (MUT-565, gated on its fields)', () =>
     expect(screen.queryByRole('button', { name: /Subscribe/ })).toBeNull();
   });
 
+  it('an accountant a business invited (MUT-2892): Client books on their own pages and the list, no plan offer and no Add client', async () => {
+    const locked = client({ profileId: '12121212-1212-4121-8121-121212121212', name: 'Sweets', ownerName: 'Omar Nassar', needsPlan: true } as never);
+    const invited = me([profile({ owned: true })]);
+    const routes = () =>
+      stubApi({
+        'GET /v1/me': () => ok({ ...invited, user: { ...invited.user, features: ['client_books'] }, clients: [client(), locked].map(meRow), clientBooks: withPlan() }),
+        ...emptyProfileRoutes(),
+        'GET /v1/clients': () => ok({ items: [{ ...client(), needsPlan: false }, locked] }),
+      });
+    routes();
+    const own = renderPortal(`/p/${ORG_A}`);
+    expect(await screen.findByRole('link', { name: 'Client books' })).toHaveAttribute('href', '/client-books');
+    own.unmount();
+    routes();
+    renderPortal('/client-books');
+    const row = (await screen.findAllByRole('row')).find((r) => r.textContent?.includes('Sweets'))!;
+    expect(within(row).getByText('Needs the Accountant plan')).toBeInTheDocument();
+    expect(screen.queryByText(/free client books/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Subscribe/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add client' })).toBeNull();
+  });
+
   it('without MUT-565’s fields nothing of the plan shows', async () => {
     portal('/client-books');
     await screen.findByRole('table', { name: 'Client books' });

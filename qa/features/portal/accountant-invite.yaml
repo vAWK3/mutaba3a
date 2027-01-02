@@ -120,5 +120,7 @@ features:
     steps:
       - Open the invitation's link at 375 px and sign in with Barmajiyat
       - Accept
+      - Leave, then open Client books
     expect:
       - The client's book opens
+      - Client books shows on their own pages and lists that client, with no Add client

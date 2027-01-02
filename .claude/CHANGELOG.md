@@ -17,8 +17,9 @@
 ## 2027-01-02 - An accountant invited from the setup page gets in on a phone (MUT-2892)
 - Why: the invitation from the Barmajiyat setup page has no MTB3A link; the phone app has to ask for it after a Barmajiyat sign-in, as the portal does.
 - Changed: `/v1/accountant-invites/waiting` answers the phone app too (no cookie, no cross-site call). The portal's own flow is unchanged and has phone-width QA flows.
+- Changed: Client books also shows to an accountant who accepted a business's invitation, while one they accepted is active (Basel, 2027-01-02; ADR-363 amended). `/v1/me` `user.features` names `client_books`; Add client and the plan offer stay with the role.
 - Release: after the server with migration `20270102140000_mut2892_team_accountant_invite`; the phone build comes after this server.
-- Files: server/src/routes/accountants.ts; test routes-accountant-team-invites; qa portal accountant-invite, sharing.
+- Files: server/src/routes/{accountants,me}.ts, accountants/grants.ts; src/hosted/pages/client-books/managerRules.ts; tests routes-accountant-team-invites, routes-client-books-shown, managerRules, ClientBooks; qa portal accountant-invite, sharing.
 
 ## 2027-01-02 - team:backfill leaves another app's business alone (BAR-131)
 - Why: `team:backfill -- --apply` sent every business to the Team service. One that started in another app is refused there (409), and the run stopped before the businesses after it.

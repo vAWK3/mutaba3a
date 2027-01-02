@@ -12,8 +12,7 @@ import { setReporterUser } from '../observability/errorReporting';
 import type { HostedProfile } from '../api/client';
 import { ClientBooksIcon, HomeIcon } from '../../components/icons/generated';
 import { billingGateOf } from '../data/trialPrompt';
-import { isAccountantRole } from '../pages/client-books/clientBooksRules';
-import { officeOf } from '../pages/client-books/managerRules';
+import { seesClientBooks } from '../pages/client-books/managerRules';
 import { useMe } from '../session/me';
 import { useMoneyInOn } from '../data/moneyIn';
 import { AccountDrawers } from './AccountDrawers';
@@ -132,8 +131,7 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
   const special = sections && profile !== null && specialItems(profile).length > 0;
   // MUT-562 (13246): the Client books corner while any client is listed (active, or ended and not yet removed)
   const onDesk = pathname === CLIENT_BOOKS_PATH || pathname.startsWith(`${CLIENT_BOOKS_PATH}/`);
-  // The corner is the accountant role's, with or without a client yet (the phone's tab does the same); a grant alone does not open the desk.
-  const clientBooks = isAccountantRole(me) || officeOf(me) !== null;
+  const clientBooks = seesClientBooks(me);
   const askUsage = useShellStart();
 
   return (
