@@ -8,6 +8,7 @@ import { isEnded } from '../client-books/clientBooksRules';
 import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader } from '../views/shared';
 import { BooksCheck } from './BooksCheck';
+import { useShownName } from '../../data/businessName';
 
 /**
  * `/p/:id/check` (MUT-1062): Spent › Books check, a tab after Receipts. The switch off or a firm's submitter send the
@@ -34,6 +35,7 @@ export function BooksCheckPage() {
  * the client's own report and the book is read-only here: no fix, no Fix all, no See plans (the client pays).
  */
 export function ClientBooksCheckPage({ profileId }: { profileId: string }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const books = useClientBooks();
   const access = useBooksCheckAccess();
@@ -51,7 +53,7 @@ export function ClientBooksCheckPage({ profileId }: { profileId: string }) {
           </Link>
           <span aria-hidden="true"> › </span>
           <Link to={`/client-books/${profileId}`} className="hp-back">
-            <bdi dir="auto">{client.name}</bdi>
+            <bdi dir="auto">{bizName(client)}</bdi>
           </Link>
         </nav>
       </header>

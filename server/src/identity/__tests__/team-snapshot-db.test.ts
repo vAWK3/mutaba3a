@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
+import { PrismaClient, type Prisma } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
-import { readTeamSnapshot } from '../team-snapshot-db.js';
+import { prismaTeamSnapshotLoader, readTeamSnapshot } from '../team-snapshot-db.js';
 
 /** BAR-78: the reconciler's read goes through the census's SELECT gate and reads only what the plan needs. */
 describe('readTeamSnapshot', () => {
@@ -64,5 +66,46 @@ describe('readTeamSnapshot', () => {
     // Read and found empty: a business with nothing left is still compared.
     expect(snap.brands).toEqual(new Map());
     expect(snap.names).toBeUndefined();
+  });
+});
+
+const url = process.env.MUTABA3A_TEST_DATABASE_URL;
+
+/** MUT-2862: the same read against real rows, so the query's own WHERE is what leaves a Personal profile out. */
+describe.skipIf(!url)('readTeamSnapshot on Postgres', () => {
+  it('MUT-2862: the brand read returns companies and owned firms, and no Personal profile’s name or logo', async () => {
+    const db = new PrismaClient({ datasources: { db: { url: url! } } });
+    const tag = randomUUID();
+    const ids: string[] = [];
+    let userIds: string[] = [];
+    try {
+      const user = async (n: number) => (await db.user.create({ data: { email: `snap-${n}-${tag}@example.test`, displayName: 'Snap', locale: 'en', passwordHash: 'x', passwordChangedAt: new Date(), createdAt: new Date(), updatedAt: new Date() } })).id;
+      userIds = [await user(1), await user(2), await user(3)];
+      const [owner, second, third] = userIds as [string, string, string];
+      const org = async (name: string, data: Partial<Prisma.OrganizationUncheckedCreateInput>) => {
+        const { id } = await db.organization.create({ data: { name, slug: `${name}-${tag}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', createdAt: new Date(), ...data } });
+        ids.push(id);
+        await db.businessBrandLocale.create({ data: { organizationId: id, locale: 'en', firmName: `${name} brand` } });
+        const logo = await db.issuerLogo.create({ data: { organizationId: id, contentType: 'image/png', bytes: Buffer.from([1]), sha256: name.padEnd(64, '0') } });
+        await db.issuingSetup.create({ data: { organizationId: id, logoId: logo.id } });
+        return id;
+      };
+      const company = await org('company', { ownerUserId: owner, profileType: 'BUSINESS' });
+      const firm = await org('firm', {});
+      const personal = await org('personal', { personalOwnerUserId: second, ownerUserId: second, profileType: 'PERSONAL' });
+      const oldPersonal = await org('old-personal', { personalOwnerUserId: third });
+
+      const { brands } = await prismaTeamSnapshotLoader(url!, { brand: true })();
+      expect(brands!.get(company)).toMatchObject({ names: { en: 'company brand' }, logo: { sha256: 'company'.padEnd(64, '0') } });
+      expect(brands!.get(firm)).toMatchObject({ names: { en: 'firm brand' }, logo: { sha256: 'firm'.padEnd(64, '0') } });
+      expect([brands!.has(personal), brands!.has(oldPersonal)]).toEqual([false, false]);
+    } finally {
+      await db.issuingSetup.deleteMany({ where: { organizationId: { in: ids } } });
+      await db.issuerLogo.deleteMany({ where: { organizationId: { in: ids } } });
+      await db.businessBrandLocale.deleteMany({ where: { organizationId: { in: ids } } });
+      await db.organization.deleteMany({ where: { id: { in: ids } } });
+      await db.user.deleteMany({ where: { id: { in: userIds } } });
+      await db.$disconnect();
+    }
   });
 });

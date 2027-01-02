@@ -1,7 +1,10 @@
-import type { BusinessTeamRecord, BusinessTeamRepository } from './ports.js';
+import type { BusinessTeamRecord, BusinessTeamRepository, TeamDetailsCarry } from './ports.js';
 
-/** BAR-46: the team records in memory. `rows` is the store's own map, so a deleted business's row goes with it. */
-export function memoryBusinessTeams(rows: Map<string, BusinessTeamRecord>): BusinessTeamRepository {
+export type CarryRow = TeamDetailsCarry & { claimedUntil: Date | null };
+export const newCarry = (): CarryRow => ({ savedAs: null, fields: [], identityVersion: null, claimedUntil: null });
+
+/** BAR-46: the team records in memory. `rows` and `carries` are the store's own maps, so a deleted business's rows go with it. */
+export function memoryBusinessTeams(rows: Map<string, BusinessTeamRecord>, carries: Map<string, CarryRow>): BusinessTeamRepository {
   return {
     get: async (organizationId) => {
       const row = rows.get(organizationId);
@@ -17,5 +20,21 @@ export function memoryBusinessTeams(rows: Map<string, BusinessTeamRecord>): Busi
       rows.set(organizationId, { ...row, mirroredMemberIds: [...new Set([...row.mirroredMemberIds, ...memberIds])].sort(), updatedAt: at });
       return true;
     },
+    pendingDetails: async (organizationIds) => organizationIds.filter((id) => carries.has(id)).sort(),
+    claimDetails: async ({ organizationId, at, until }) => {
+      const row = carries.get(organizationId);
+      if (!row || (row.claimedUntil && row.claimedUntil > at)) return null;
+      row.claimedUntil = until;
+      return { savedAs: row.savedAs, fields: [...row.fields], identityVersion: row.identityVersion };
+    },
+    noteDetails: async ({ organizationId, savedAs, fields, identityVersion }) => {
+      const row = carries.get(organizationId);
+      if (row) Object.assign(row, { savedAs, fields: [...fields], identityVersion });
+    },
+    releaseDetails: async (organizationId) => {
+      const row = carries.get(organizationId);
+      if (row) row.claimedUntil = null;
+    },
+    endDetails: async (organizationId) => void carries.delete(organizationId),
   };
 }

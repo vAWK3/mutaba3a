@@ -88,6 +88,20 @@ export function describeBusinessBrandStoreContract(name: string, makeStore: () =
       expect(await store.issuing.getHeldContacts(organizationId)).toEqual(none);
     });
 
+    it('holds the letterhead until the details exist; the create takes what it does not send itself and clears it (MUT-2898)', async () => {
+      const store = await makeStore();
+      const [a, b] = [await profile(store), await profile(store)];
+      const empty = { documentStyle: null, signerName: null };
+      expect(await store.issuing.getHeldLetterhead(a)).toEqual(empty);
+      for (const id of [a, b]) expect(await store.issuing.holdLetterhead(id, { documentStyle: 'MODERN', signerName: 'Rana' })).toBe('held');
+      expect(await store.issuing.getHeldLetterhead(a)).toEqual({ documentStyle: 'MODERN', signerName: 'Rana' });
+      expect(await store.issuing.putIssuer(a, DETAILS, null, at(1))).toMatchObject({ kind: 'created', record: { documentStyle: 'MODERN', signerName: 'Rana' } });
+      expect(await store.issuing.putIssuer(b, { ...DETAILS, documentStyle: 'MINIMAL', signerName: 'Sent' }, null, at(1))).toMatchObject({ kind: 'created', record: { documentStyle: 'MINIMAL', signerName: 'Sent' } });
+      for (const id of [a, b]) expect(await store.issuing.getHeldLetterhead(id)).toEqual(empty);
+      expect(await store.issuing.holdLetterhead(a, { documentStyle: 'MINIMAL', signerName: null })).toBe('issuer_exists');
+      expect(await store.issuing.putIssuer(a, DETAILS, 1, at(2))).toMatchObject({ kind: 'updated', record: { documentStyle: 'PROFESSIONAL', signerName: null } });
+    });
+
     it('brandPacks.remove answers false when there is none', async () => {
       const store = await makeStore();
       expect(await store.brandPacks.remove(await profile(store))).toBe(false);

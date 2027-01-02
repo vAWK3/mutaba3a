@@ -130,6 +130,8 @@ export interface PartnerPersonOptions {
   registerTeam: RegisterBusinessTeam | null;
   /** BAR-131: reads and connects a business that started in another app; null = no Team service here. */
   organizations: Pick<TeamClient, 'organization' | 'connectSelf'> | null;
+  /** MUT-2898: brings a new business's details from the Team service; null = no Team service here. Never throws. */
+  carryDetails: ((input: { organizationId: string; ownerUserId: string; requestId: string | null }) => Promise<void>) | null;
 }
 
 const ownerRequired = () => new ApiError('VALIDATION_FAILED', 'A new business needs the person who owns it: send their Barmajiyat token', { reason: 'OWNER_REQUIRED' });
@@ -140,7 +142,7 @@ const accountUnavailable = () => new ApiError('CONFLICT', 'This person’s MTB3A
 
 export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?: SealedIdVault | null; person: PartnerPersonOptions }): OpenAPIHono<AppEnv> {
   const vault = options.vault ?? null;
-  const { verifier, account, registerTeam, organizations } = options.person;
+  const { verifier, account, registerTeam, organizations, carryDetails } = options.person;
   const app = new OpenAPIHono<AppEnv>();
 
   /** The person behind `Authorization: Bearer`, checked; null when the app sent none. */
@@ -338,6 +340,8 @@ export function partnerProvisioningRoutes(store: LedgerStore, options: { vault?:
         if (details.billing) await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: owner.id, action: 'billing_details.confirmed', entityType: 'billing_details', entityId: organization.id, metadata: { country: details.billing.country, via: provider }, requestId });
         await store.audit.append({ organizationId: organization.id, actorType: 'SYSTEM', actorId: null, action: 'tax_identity.updated', entityType: 'tax_identity', entityId: organization.id, metadata: { fields, as: 'owner', via: provider }, requestId });
       }
+      // What the app sent is there already, so it stays.
+      if (body.organizationId !== undefined) await carryDetails?.({ organizationId: organization.id, ownerUserId: owner.id, requestId });
       return c.json({ profileId: organization.id, created: true, integration: serializeIntegration(integration), ...(await ownerOf(integration, claims)), ...(await countryOf(organization.id)), ...(details ? { businessIdentityApplied: true } : {}) }, 201);
     },
   );

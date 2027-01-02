@@ -61,6 +61,7 @@ import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { PageHeader } from './shared';
 import { useWriteOffOn } from '../../data/writeOffQueries';
 import { visibleProfiles } from '../../data/visibleProfiles';
+import { shownName } from '../../data/businessName';
 
 /**
  * Reports (MUT-175): what came in, where it went, who paid, and what the
@@ -294,17 +295,17 @@ function ReportSkeleton({ header, label }: { header: ReactNode; label: string })
 
 /** Each loaded profile as a block, with its category and client names (null: a name not known yet). */
 function useBlockOf(names: NameDirectories) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   return useMemo(
     () =>
       (profile: HostedProfile, activity: ActivitySummary): ProfileBlock => ({
         profileId: profile.id,
-        profileName: profile.name,
+        profileName: shownName(profile, language),
         activity,
         categoryName: (id) => (id ? (names.byProfile.get(profile.id)?.categories.get(id) ?? null) : t('hosted.groups.detail.uncategorized')),
         clientName: (id) => (id ? (names.byProfile.get(profile.id)?.clients.get(id) ?? '—') : t(`${K}.lists.noClient`)),
       }),
-    [names, t],
+    [names, t, language],
   );
 }
 
@@ -337,7 +338,7 @@ function teaserFor({ stage, all, profile, own, everyoneStage, lately, today, lan
   const month = (m: string) => formatMonth(m, language, today);
   if (!all && everyoneStage > stage && own?.dataSince) {
     const unlock = unlockMonth(own.dataSince, stage);
-    return { text: t(`${K}.teaser.scope`, { profile: profile.name, month: month(monthOf(own.dataSince)), unlock: unlock ? month(unlock) : '' }), onSeeAll };
+    return { text: t(`${K}.teaser.scope`, { profile: shownName(profile, language), month: month(monthOf(own.dataSince)), unlock: unlock ? month(unlock) : '' }), onSeeAll };
   }
   const unlock = unlockMonth(lately.since, stage);
   if (!unlock) return null;
@@ -415,7 +416,7 @@ function CombinedLines({ view, profile, unit }: { view: readonly ProfileLoad<Act
     <div className="hp-report-combined">
       {failed.length > 0 ? (
         <p className="hp-banner hp-banner-info">
-          {t(`${K}.combined.partial`, { loaded: included.length, total: view.length, profile: list.format(failed.map((f) => f.profile.name)) })}{' '}
+          {t(`${K}.combined.partial`, { loaded: included.length, total: view.length, profile: list.format(failed.map((f) => shownName(f.profile, language))) })}{' '}
           <button type="button" className="hp-link-button press" onClick={() => failed.forEach((f) => f.retry())}>
             {t(`${K}.combined.retry`)}
           </button>
@@ -432,19 +433,19 @@ function CombinedLines({ view, profile, unit }: { view: readonly ProfileLoad<Act
       {listOpen && failed.length === 0 && (
         <ul className="hp-report-profiles" aria-label={t(`${K}.combined.listTitle`)}>
           {included.map((v) => (
-            <li key={v.profile.id}>{v.profile.name}</li>
+            <li key={v.profile.id}>{shownName(v.profile, language)}</li>
           ))}
         </ul>
       )}
       {share !== null && (
         <p className="hp-report-note">
-          {t(`${K}.combined.share`, { profile: profile.name, amount: isolateAmount(formatWhole(share, unit.currency, language)) })}
+          {t(`${K}.combined.share`, { profile: shownName(profile, language), amount: isolateAmount(formatWhole(share, unit.currency, language)) })}
           {unit.singleCurrency && ` · ${t(`${K}.insights.singleCurrency`, { currency: unit.currency })}`}
         </p>
       )}
       {forbidden.map((f) => (
         <p key={f.profile.id} className="hp-report-note hp-muted">
-          {t(`${K}.combined.forbidden`, { profile: f.profile.name })}
+          {t(`${K}.combined.forbidden`, { profile: shownName(f.profile, language) })}
         </p>
       ))}
     </div>

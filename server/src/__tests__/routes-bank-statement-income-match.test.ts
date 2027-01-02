@@ -32,7 +32,7 @@ function cardText(rows: Array<[date: string, text: string, amount: number]>, tai
   return [`Visa card${tail ? ` ending ${tail}` : ''} Amounts in ILS`, 'Statement date 30/11/2026', 'Date Merchant Charge amount', ...rows.map(([date, text, amount]) => `${date} ${text} ${amount.toFixed(2)}`)].join('\n');
 }
 
-async function start() {
+async function start(extra: Parameters<typeof issuingHarness>[0] = {}) {
   const dispatcher = new InlineDispatcher();
   const ocr = new TextOcr();
   const h = issuingHarness({
@@ -41,6 +41,7 @@ async function start() {
     receiptReading: { ocr, dispatcher: { enqueue: async () => undefined } },
     bankStatements: { dispatcher },
     logger: pino({ level: 'silent' }),
+    ...extra,
   });
   const owner = await person(h);
   const profileId = await businessOf(h, owner, 'Olive Studio');
@@ -148,6 +149,21 @@ describe('linking money in to a recorded payment', () => {
     const audit = (await h.store.audit.listByOrganization(profileId, 20)).find((e) => e.action === 'bank_statement.confirmed')!;
     expect(audit.metadata).toMatchObject({ linked: 1, linkedPaymentIds: [before!.id] });
     expect(JSON.stringify(audit.metadata)).not.toMatch(/Cedar|1200|Transfer/);
+  });
+
+  it('MUT-2763: a row of what reached the bank matches the payment recorded with tax withheld', async () => {
+    const { h, profileId, on, upload } = await start({ withholdingTax: true });
+    const customerId = await client(h, on, 'Cedar Co');
+    const owed = await received(h, on, { kind: 'owed', amount: '3894.00', customerId });
+    const settled = await h.app.request(`/v1/receivables/${owed.id}/settle`, json({ amount: '3894.00', method: 'BANK', paidAt: '2026-11-04', withholding: { amount: '194.70' } }, { ...on, ...idem() }));
+    expect(settled.status, await settled.clone().text()).toBe(201);
+    const [payment] = await posted(h, profileId);
+    expect(payment).toMatchObject({ amountMinor: 389_400n, withheldMinor: 19_470n });
+    const id = await upload(bankText([['04/11/2026', 'Transfer in', 3699.3]]));
+    const row = rowOf(await doc(h, on, id), 'Transfer in');
+    expect(row.suggestion).toEqual({ choice: 'LINK', reason: 'match', link: { kind: 'payment', id: payment!.id } });
+    expect((await read(await confirm(h, on, id))).counts).toMatchObject({ addedIncome: 0, linked: 1 });
+    expect(await posted(h, profileId)).toHaveLength(1);
   });
 
   it('several fit: nothing is linked and nothing is added until the person chooses', async () => {

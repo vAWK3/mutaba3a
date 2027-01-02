@@ -159,7 +159,8 @@ features:
     tier: secondary
     paths:
       - src/components/ui/DateInput.tsx
-      - src/components/ui/DateInput.css
+      - src/components/ui/DateField.tsx
+      - src/components/ui/DateField.css
       - src/components/ui/Input.tsx
       - src/lib/dates.ts
       - src/hosted/format/dates.ts

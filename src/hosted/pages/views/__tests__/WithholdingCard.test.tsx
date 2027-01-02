@@ -29,8 +29,13 @@ function show(rows: unknown[], totals?: unknown[]) {
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
+  // Hebrew is built behind this flag (ADR-354); without it the portal shows Arabic.
+  vi.stubEnv('VITE_HEBREW_UI', 'true');
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe('WithholdingCard (MUT-1322)', () => {
   it('one row per client with what was withheld, for the page’s range', async () => {

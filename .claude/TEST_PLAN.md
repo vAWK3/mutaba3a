@@ -18,6 +18,9 @@
 - `WithholdingPane.test.tsx`, `RecordPaymentDrawer.withholding.test.tsx`, `ShortInvoice.test.tsx`, `statementReview.test.ts` (`shortEntryFor`), `WithholdingCard.test.tsx`, `HomeFigures.test.tsx` (covered until Show, and in no cache).
 - `server/src/__tests__/routes-withholding.test.ts`: totals equal the client rows and their payments, per currency.
 - Flows `portal.withholding.{report,short-question,home-line}`; `set-on-payment` and `statement-short` by hand for now.
+## MUT-2898 (2027-01-02): a business's details come over from the Team service
+- `server/src/__tests__/team-details.test.ts`: both ways in; failures before, during and after the save; changed in Team meanwhile; what MTB3A holds stays; country; colour, links, letterhead, signature, stamp; no value in a log or audit row. `identity/__tests__/team-client-details.test.ts`: the calls. Marks and the held letterhead: `store-contract-partner-profiles.ts`, `store-contract-business-brand.ts` (memory and Postgres). Not run against a real Team service.
+
 ## BAR-131 (2027-01-01): a business started in another app gets its record here
 - `server/src/__tests__/team-businesses.test.ts`: the owner's visit makes it once; a member's, an invited person's or an unlinked one's does not; erased here or someone else's stays as it is; the partner call with `organizationId` and its refusals make nothing.
 - Store contract (`store-contract-partner-profiles.ts`, both stores), the Team contract calls, and `/v1/me` listing the business on the first visit.

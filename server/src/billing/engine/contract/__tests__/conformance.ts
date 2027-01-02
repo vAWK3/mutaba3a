@@ -613,6 +613,30 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         await ok(add(org, STARTER, { interval: 'year' }));
         expect((await bill(org)).lines.find((l: any) => l.line === USERS.starter)).toMatchObject({ interval: 'month', kind: 'per_unit' });
       });
+      // The ticket's own figures, before VAT: Professional 720 with 5 users in it, and 120 for each one above.
+      it('charges Professional with 13 users 1,680 for the month, and with 5 users 720', async () => {
+        await ok(pay(org, owner.uid, await account(owner.uid)));
+        await ok(add(org, PROFESSIONAL));
+        const paid = async (month: string) => (await charges(org, month)).map((c) => [c.line, c.amountMinor]).sort();
+        await e.advanceTo('2027-04-04');
+        await ok(countUsers(USERS.professional, '2027-03', 13));
+        expect(await paid('2027-03')).toEqual([[USERS.professional, 96000], [PROFESSIONAL, 72000]].sort());
+        await e.advanceTo('2027-05-04');
+        expect((await countUsers(USERS.professional, '2027-04', 5)).body.charged).toBe(false);
+        expect(await paid('2027-04')).toEqual([[PROFESSIONAL, 72000]]);
+      });
+      it('charges a yearly Starter its 12 extra users, 1,680, in each month it counts', async () => {
+        await ok(pay(org, owner.uid, await account(owner.uid)));
+        await ok(add(org, STARTER, { interval: 'year' }));
+        const paid = async (month: string) => (await charges(org, month)).map((c) => [c.line, c.quantity, c.amountMinor]);
+        await e.advanceTo('2027-03-04');
+        await ok(countUsers(USERS.starter, '2027-02', 13));
+        await e.advanceTo('2027-04-04');
+        await ok(countUsers(USERS.starter, '2027-03', 13));
+        // The plan's year is charged once, when the trial ends in January: these months are the users alone.
+        expect(await paid('2027-02')).toEqual([[USERS.starter, 12, 168000]]);
+        expect(await paid('2027-03')).toEqual([[USERS.starter, 12, 168000]]);
+      });
       // Port 0.18.0: a change called off takes its line with it.
       const perUser = async () => (await bill(org)).lines.filter((l: any) => l.kind === 'per_unit').map((l: any) => [l.line, l.endsAt !== undefined]);
       it('a smaller plan called off leaves no line of its own: the plan kept counts its users at its own price', async () => {
@@ -2174,7 +2198,7 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
       });
     });
 
-    describe('what is paid by the year stays on when something else is refused (0.22.0, BAR-371)', () => {
+    describe('what is paid by the year stays on when something else is refused (0.23.0, BAR-371)', () => {
       const PACK = 'mtb3a.pack_receipts', KEY = 'mtb3a.books_check', LIMIT = 'mtb3a.scans_per_month';
       const answer = (orgId: string) => ok(e.call('GET', `${at(orgId)}/entitlements`));
       const most = async (orgId: string): Promise<number> => (await answer(orgId)).items.find((i: any) => i.key === LIMIT).limits.max;
@@ -2396,6 +2420,8 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         await ok(pay(org, owner.uid, a)); await ok(add(org, plan, { interval: 'year' }));
         await e.advanceTo('2027-01-15');
         await ok(add(org, extra, { interval: 'month' }));
+        // An add-on's trial ends with its plan's, on 23 January: that charge is paid.
+        await e.advanceTo('2027-02-01');
         await e.setCard(a, 'declines');
         await e.advanceTo('2027-02-10');
         expect((await line(org, extra)).offFrom).toBe('2027-02-06');

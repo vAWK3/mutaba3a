@@ -13,6 +13,7 @@ import { useCustomerDirectory } from '../../data/queries';
 import { api } from '../../api/client';
 import { formatMonth } from './feesFormat';
 import { CADENCES, chargeBody, chargeFormValid, feeBody, feeFormOf, feeFormValid, feeRefusal, matchCustomers, monthOptions, type BillingRow, type ChargeForm, type FeeForm, type FeeRefusal } from './feesRules';
+import { useShownName } from '../../data/businessName';
 
 /**
  * MUT-1730 (ux F3, wireframe A): one client's Fees drawer on `?view=fees&fee=<profileId>`. Three sections: the
@@ -30,6 +31,7 @@ interface Props {
 }
 
 export function FeeDrawer({ row, officeProfileId, officeCurrency, today, onClose, onSaved }: Props) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const showToast = useToast();
   const formId = useId();
@@ -80,7 +82,7 @@ export function FeeDrawer({ row, officeProfileId, officeCurrency, today, onClose
   const saving = setFee.isPending;
   return (
     <Drawer
-      title={t('hosted.fees.drawer.title', { client: row.name })}
+      title={t('hosted.fees.drawer.title', { client: bizName(row) })}
       onClose={onClose}
       closeLabel={t('common.close')}
       footer={

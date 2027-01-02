@@ -21,6 +21,7 @@ import { usePortalNav } from '../../session/features';
 import { useDeskReturn } from './deskPlace';
 import { useOnline } from '../../data/useOnline';
 import { PageHeader } from '../views/shared';
+import { useShownName, type NamedBusiness } from '../../data/businessName';
 
 /**
  * MUT-1412 (epic MUT-1400, ADR-474 F4): Full details, `/client-books/$profileId/details`: every registration field, the
@@ -32,6 +33,7 @@ import { PageHeader } from '../views/shared';
 const FORM_ID = 'client-details-form';
 
 export function ClientDetailsPage({ profileId }: { profileId: string }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const nav = usePortalNav();
   const back = useDeskReturn();
@@ -40,7 +42,7 @@ export function ClientDetailsPage({ profileId }: { profileId: string }) {
   const client = books.data?.items.find((c) => c.profileId === profileId) ?? null;
   return (
     <div className="hp-client-details">
-      <PageHeader title={client?.name ?? t('hosted.desk.identity.fullDetails')} back={{ to: '/client-books', search: back as Record<string, string>, label: t(nav ? 'hosted.clientBooks.backKept' : 'hosted.clientBooks.title') }} />
+      <PageHeader title={client ? bizName(client) : t('hosted.desk.identity.fullDetails')} back={{ to: '/client-books', search: back as Record<string, string>, label: t(nav ? 'hosted.clientBooks.backKept' : 'hosted.clientBooks.title') }} />
       <QueryView queries={[identity]} data={identity.data} loading={<Skeleton rows={5} />}>
         {(data) => <Loaded profileId={profileId} identity={data} client={client} clients={books.data?.items ?? []} />}
       </QueryView>
@@ -180,6 +182,7 @@ function ReadView({ identity, changed, reveal, online }: { identity: ClientTaxId
 
 /** The accountant's own number for the client and their private notes (PUT …/record, If-Match the record's version). */
 function NumberAndNotes({ client, clients }: { client: AccountantClientWithStats; clients: readonly AccountantClientWithStats[] }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const ids = useId();
   const online = useOnline();
@@ -203,7 +206,7 @@ function NumberAndNotes({ client, clients }: { client: AccountantClientWithStats
           setNumber(saved.clientNumber != null ? String(saved.clientNumber) : '');
           if (value !== null) trackClientNumberSet(source);
         },
-        onError: (error) => setProblem(numberProblem(error, clients, t)),
+        onError: (error) => setProblem(numberProblem(error, clients, t, bizName)),
       },
     );
   };
@@ -263,10 +266,11 @@ function NumberAndNotes({ client, clients }: { client: AccountantClientWithStats
 // eslint-disable-next-line no-restricted-syntax
 const parseClientNumber = (digits: string): number => Number.parseInt(digits, 10);
 
-function numberProblem(error: unknown, clients: readonly AccountantClientWithStats[], t: (key: string, vars?: Record<string, string>) => string): string {
+function numberProblem(error: unknown, clients: readonly AccountantClientWithStats[], t: (key: string, vars?: Record<string, string>) => string, bizName: (client: NamedBusiness) => string): string {
   if (error instanceof ApiError && error.status === 409 && apiErrorReason(error) === 'CLIENT_NUMBER_TAKEN') {
     const heldBy = (error.details as { heldBy?: unknown } | null)?.heldBy;
-    const other = typeof heldBy === 'string' ? clients.find((c) => c.profileId === heldBy)?.name : undefined;
+    const holder = typeof heldBy === 'string' ? clients.find((c) => c.profileId === heldBy) : undefined;
+    const other = holder ? bizName(holder) : undefined;
     return t('hosted.desk.identity.numberTaken', { client: other ?? '' });
   }
   if (error instanceof ApiError && error.status === 409) return t('hosted.taxIdentity.changedElsewhere');

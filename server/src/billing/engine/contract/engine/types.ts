@@ -110,7 +110,7 @@ export interface Line {
   endsAt?: Day;
   /** The last day it would be on if it were ended today. Absent when it hasn't started, or is ending already, unless by a given plan's day and today would be sooner. */
   canEndOn?: Day;
-  /** While something is unpaid: the first day the line is off if that isn't paid (0.22.0, BAR-371). Absent: what is unpaid doesn't turn it off. */
+  /** While something is unpaid: the first day the line is off if that isn't paid (0.23.0, BAR-371). Absent: what is unpaid doesn't turn it off. */
   offFrom?: Day;
   /** A per-unit line: the last closed month's count. A pack that can be bought more than once: how many are on. */
   quantity?: number;

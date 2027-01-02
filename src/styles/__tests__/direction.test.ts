@@ -234,7 +234,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/views/DocumentsDuePage.tsx': { auto: 1, ltr: 1 }, // MUT-660: the client's name heading a group (D); the client's tax number input (B)
   // MUT-1650: document-first rows: the client's and supplier's names and what was bought, in any script (D)
   'src/hosted/pages/views/IncomeDocumentRow.tsx': { auto: 2 },
-  'src/hosted/pages/views/ExpenseDocumentRow.tsx': { auto: 2 },
+  'src/hosted/pages/views/ExpenseDocumentRow.tsx': { auto: 4 },
   // MUT-864 / MUT-2004: a held item's client name (D)
   'src/hosted/components/HeldItemsPanel.tsx': { auto: 1 },
   // MUT-574: the allocation number to check is a code (B)
@@ -359,7 +359,10 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // G: the portal's last-resort crash screen, above the language provider: Arabic, then English (MUT-149 design D8)
   'src/hosted/observability/LastResortBoundary.tsx': { ltr: 1, rtl: 1 },
   'src/hosted/components/CustomerForm.tsx': { ltr: 3, auto: 3 }, // release guard: classified as a typed name or number (D)
-  'src/hosted/components/LookalikeQuestion.tsx': { ltr: 1 }, // MUT-2786: the amount of the entry it may be the same as
+  'src/hosted/components/MoneyQuestion.tsx': { ltr: 1 }, // MUT-2786, MUT-1963: the amount of the entry a money question names
+  'src/hosted/components/PaymentsOnInvoice.tsx': { ltr: 1 }, // MUT-2763: a payment's amount
+  'src/hosted/components/WithholdingPane.tsx': { ltr: 1 }, // MUT-2763: the typed percent or amount (digits)
+  'src/hosted/components/EmailRows.tsx': { ltr: 3, auto: 1 }, // MUT-1784: the addresses run left to right; the business's name follows the text
   'src/hosted/components/documentFirst/BucketDrawer.tsx': { auto: 1 }, // release guard: classified as a typed name or number (D)
   'src/hosted/pages/client-books/ClientDocumentPreview.tsx': { auto: 1 }, // release guard: classified as a typed name or number (D)
   'src/hosted/pages/client-books/ClientDocumentsGallery.tsx': { ltr: 1, auto: 1 }, // release guard: classified as a typed name or number (D)

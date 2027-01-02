@@ -1,3 +1,4 @@
+import pino from 'pino';
 import { describe, expect, it } from 'vitest';
 import { markAllClean } from '../attachments/__tests__/scan-support.js';
 import { person, read } from './helpers/accountants.js';
@@ -73,6 +74,22 @@ describe('read: a proposal, never a write', () => {
     expect(JSON.stringify(rows)).not.toMatch(/7250|725000|Lina|Khoury/);
     // Nothing was stored: the payslip is not linked, no expense exists.
     expect((await h.store.payroll.getPayslip(profileId, id))?.expenseId).toBeNull();
+  });
+
+  it('MUT-1575: reading a payslip writes no PDF text and no amount to any log line', async () => {
+    const lines: string[] = [];
+    const h = payrollHarness({ logger: pino({ level: 'trace' }, { write: (line: string) => void lines.push(line) }) });
+    const { owner, profileId } = await payrollSetup(h);
+    const employee = await addEmployee(h, owner.auth, ownerBase(profileId), { startOn: '2026-09-01' });
+    const good = await file(h, owner.auth, profileId, employee.id, '2026-11', pdfWithLines(['Payslip 11/2026', 'Employee: Lina Khoury', 'Gross salary 9,183.47', 'Net pay 7,253.19']));
+    const noNet = await file(h, owner.auth, profileId, employee.id, '2026-10', pdfWithLines(['Payslip 10/2026', 'Gross salary 9,183.47']));
+    await markAllClean(h.store);
+    lines.length = 0;
+    const readOf = async (id: string) => read(await call(h, 'POST', `${payslipsOf(profileId, employee.id, 'owner')}/${id}/read`, owner.auth));
+    expect(await readOf(good)).toMatchObject({ status: 'READ', netMinor: '725319' });
+    expect(await readOf(noNet)).toMatchObject({ status: 'NONE' });
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join('\n')).not.toMatch(/7,?253\.19|725319|9,?183\.47|918347|Khoury|Gross salary|Net pay|Payslip 1[01]/);
   });
 
   it('a file that is not a readable PDF, or has no net pay line, reads NONE and the payslip stays filed (AC 5)', async () => {

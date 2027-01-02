@@ -10,6 +10,7 @@ import { moneyDay } from './clientBooksRules';
 import type { MatchField } from './clientSearch';
 import { Lit } from './DeskCells';
 import { isOverdue, optionId } from './deskDocumentSearchRules';
+import { useShownClientName } from '../../data/clientBooksQueries';
 
 export type DocumentResult = Schemas['ClientDocumentMatch'];
 export interface ClientResult {
@@ -38,6 +39,7 @@ interface Props {
  * the Documents heading, so the clients stay usable in all of them.
  */
 export function DeskSearchResults({ id, label, inline, clients, documents, active, onPick }: Props) {
+  const shownClient = useShownClientName();
   const { t, language } = useLanguage();
   const [today] = useState(todayLocalISO);
   // The dropdown hangs from the box's start edge and is pushed back inside the window when that would cut it.
@@ -108,7 +110,7 @@ export function DeskSearchResults({ id, label, inline, clients, documents, activ
                     <bdi dir="auto">{document.customerName}</bdi>
                   </Lit>
                   {' · '}
-                  <bdi dir="auto">{document.clientName}</bdi>
+                  <bdi dir="auto">{shownClient(document.profileId, document.clientName)}</bdi>
                 </span>
               </span>
               <span className="hp-desk-result-end">

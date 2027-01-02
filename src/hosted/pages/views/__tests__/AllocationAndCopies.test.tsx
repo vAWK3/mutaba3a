@@ -86,6 +86,26 @@ describe('a missing allocation number (MUT-2799)', () => {
     await waitFor(() => expect(posted(stub, `/v1/issued-documents/${id(1)}/pdf`)).toBeDefined());
   });
 
+  it('MUT-2799: Send from a document with no allocation number shows the notice and sends nothing until Send anyway', async () => {
+    const sendable = { ...meWith, user: { ...meWith.user, features: [...meWith.user.features, 'document_send'] } };
+    const { stub, user } = setup(page, {
+      'GET /v1/me': () => ok(sendable),
+      [`GET /v1/issued-documents/${id(1)}`]: () => ok(doc(1, { delivery: { state: 'NOT_SENT', at: null, channel: null, to: null, emailState: null } })),
+      'POST /v1/issued-documents/download-check': () => ok(check({ ...noCopies, allocation: lacking(1) })),
+    });
+    const main = await screen.findByTestId('issued-main-action');
+    await waitFor(() => expect(main).toHaveTextContent('Send'));
+    await user.click(main);
+    expect(await screen.findByText('No allocation number · 1 of 1')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Send by email' })).toBeNull();
+    const sent = () => stub.calls.filter((c) => c.method === 'POST' && c.url.pathname.startsWith(`/v1/issued-documents/${id(1)}/`));
+    expect(sent()).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Send anyway' }));
+    expect(await screen.findByRole('dialog', { name: 'Send by email' })).toBeInTheDocument();
+    expect(screen.queryByText('No allocation number · 1 of 1')).toBeNull();
+    expect(sent()).toEqual([]);
+  });
+
   it('records a number from the document: nine digits, then Saved', async () => {
     const { stub, user } = setup(page, {
       [`GET /v1/issued-documents/${id(1)}`]: () => ok(doc(1, { allocationNumberMissing: true })),

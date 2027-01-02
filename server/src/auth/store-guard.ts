@@ -407,7 +407,7 @@ export const STORE_ACCESS: StoreAccess = {
   // BAR-46: written by the reconciler job, read by the access gate (never through a request's own store).
   // MUT-2706: `get` is also read by /v1/me, for a signed-in person's own businesses.
   // MUT-2856: and under the firm's key, whether its owners give money rights: which service keeps the team, nothing else.
-  businessTeams: { get: 'read', listTeamSourced: 'operator', record: 'operator', addMirrored: 'operator' },
+  businessTeams: { get: 'read', listTeamSourced: 'operator', record: 'operator', addMirrored: 'operator', pendingDetails: 'operator', claimDetails: 'operator', noteDetails: 'operator', releaseDetails: 'operator', endDetails: 'operator' },
   // MUT-2505: the setup routes check the person themselves, beneath the guard.
   businessSetup: { takeWriteLease: 'operator', releaseWriteLease: 'operator', listPeopleEditors: 'operator', peopleEditorApps: 'operator', addPeopleEditor: 'operator', removePeopleEditor: 'operator' },
   // MUT-2418: the owner's door (routes/billing-details.ts).
@@ -438,7 +438,7 @@ export const STORE_ACCESS: StoreAccess = {
   brandPacks: { get: 'read', remove: 'operator' },
   // MUT-1883 (ADR-542): the business profile's brand; written as the profile's issuing setup is (a session; the route
   // keeps it to the owners). `changed` tells partner apps of a brand change kept in the issuer details or images.
-  businessBrand: { get: { read: 'issuing' }, save: { write: 'issuing' }, changed: { write: 'issuing' } },
+  businessBrand: { names: 'read', get: { read: 'issuing' }, save: { write: 'issuing' }, changed: { write: 'issuing' } },
   // MUT-1970 (ADR-557): the partner outbox. Written only inside the identity writers' own transactions; read by the
   // partner door and the drift job, both on the store beneath the guard (no person).
   // MUT-1899: an entity event is bookkeeping of a write the route already allowed.
@@ -908,6 +908,9 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-2791: the contacts held until the details exist, read and written as those are.
     getHeldContacts: { read: 'issuing' },
     holdContacts: { write: 'issuing' },
+    // MUT-2898: the letterhead held beside them.
+    getHeldLetterhead: { read: 'issuing' },
+    holdLetterhead: { write: 'issuing' },
     // MUT-2639: a country code, a time zone and a currency, asked wherever a rule is (a submitter's expense too).
     rulesFactsOf: 'read',
     putIssuer: { write: 'issuing' },

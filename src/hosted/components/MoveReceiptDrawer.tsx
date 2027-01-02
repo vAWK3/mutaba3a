@@ -7,6 +7,7 @@ import { formatDay } from '../format/dates';
 import { InfoIcon } from '../../components/icons/generated';
 import { useMoveRefusalText } from './pausedRefusal';
 import { MoveToProfileDrawer } from './MoveToProfileDrawer';
+import { useShownName } from '../data/businessName';
 
 /**
  * MUT-503: move a To-review receipt to another of the person's profiles (DR2, DR3, DR6, DR9). The other profiles
@@ -38,6 +39,7 @@ export function MoveReceiptDrawerHost({ profile, receiptId, onClose, onMoved }: 
 }
 
 export function MoveReceiptDrawer({ profile, receipt, onClose, onMoved }: MoveReceiptDrawerProps) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const move = useMoveReceipt(profile.id);
   const refusalText = useMoveRefusalText('hosted.receipts.move.errors');
@@ -52,7 +54,7 @@ export function MoveReceiptDrawer({ profile, receipt, onClose, onMoved }: MoveRe
       attempt.succeeded();
       onMoved(target);
     } catch (error) {
-      setBanner(refusalText(moveErrorOf(error), target.name));
+      setBanner(refusalText(moveErrorOf(error), bizName(target)));
     }
   };
 
@@ -60,7 +62,7 @@ export function MoveReceiptDrawer({ profile, receipt, onClose, onMoved }: MoveRe
     <MoveToProfileDrawer
       profile={profile}
       title={t('hosted.receipts.move.title')}
-      lead={t('hosted.receipts.move.lead', { day: formatDay(receipt.receivedOn, language), profile: profile.name })}
+      lead={t('hosted.receipts.move.lead', { day: formatDay(receipt.receivedOn, language), profile: bizName(profile) })}
       notes={
         receipt.reading && (
           <p className="hp-banner hp-banner-info" role="note">

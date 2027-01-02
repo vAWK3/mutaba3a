@@ -1,7 +1,34 @@
-## 2027-01-02 - What is paid by the year stays on when something else is refused (MUT-2889, BAR-371, billing port 0.22.0)
+## 2027-01-02 - What is paid by the year stays on when something else is refused (MUT-2889, BAR-371, platform contract 0.23.0 without the rules country, which is MUT-2902)
 - Why: Basel's five answers on BAR-371. A refused monthly pack, or another app's monthly bill, made a business read-only though its year was paid.
 - Changed: a refused add-on beside a plan paid by the year stops alone, from its bill's own read-only day. Anything else refused turns off every app but one whose plan is paid by the year with nothing of its own refused but such add-ons. The same when nobody pays any more. Paid, only what was off comes back and is charged for this month. A pack ended while it is stopped ends that day and doesn't come back. A yearly plan refused and then paid is on again, and a pack still unpaid stops alone. What was unpaid before this turns everything off, as it did.
 - Files: server/src/billing/engine/ledger.ts and lines.ts, the vendored contract, paid-while-behind and per-business-billing tests.
+
+## 2027-01-02 - A business that kept its details in Team starts here with them (MUT-2898, ADR-846)
+- Why: since BAR-378 a business exists without MTB3A, and BAR-379 keeps its details in the Team service. Without this, connecting MTB3A would start with an empty record and ask for everything again.
+- Changed: a record made from Team (the owner's first visit, or an app's sign-up with `organizationId`) is filled with the legal details, address and its country, contacts, colour, links, letterhead, signature and stamp, only where MTB3A has none. Then Team is told "taken", once. A stop on the way is finished by the next visit. No API change, no new text.
+- Release: migration `20270102150000_mut2898_team_details` (one empty table, two nullable columns). Before or together with BAR-379's deploy (before-release.md).
+- Files: server/src/identity/{team-details,team-details-save,team-client,team-businesses}.ts, issuing/held-letterhead.ts, routes/partner-provisioning.ts, both stores; tests team-details, team-client-details, the storage contracts.
+
+## 2027-01-02 - team:backfill leaves another app's business alone (BAR-131)
+- Why: `team:backfill -- --apply` sent every business to the Team service. One that started in another app is refused there (409), and the run stopped before the businesses after it.
+- Changed: each business is asked about first. A home app that isn't MTB3A, or a team that runs itself (TEAM), is skipped and named, with nothing recorded as mirrored. A refusal as not MTB3A's no longer stops the run.
+- Not run against any database. Basel's word before anyone runs it with `--apply`.
+- Files: server/src/scripts/team-backfill/{seed,cli}.ts; test team-backfill.
+
+## 2027-01-02 - MTB3A no longer accepts a team invitation (MUT-2914)
+- Why: BAR-403 closes Team's route that accepts on an app server's word. Nothing in the portal or the phone called MTB3A's `POST /v1/team/invites/{id}/accept`.
+- Changed: the route, its service code and Team client call are removed (404). A person accepts on the Barmajiyat business page with their own sign-in. The `team_invite_accepted` event stays in the catalog and is no longer sent.
+- Release: none. Release before Team closes the route.
+- Tests written, not run (Basel, 2 January): routes-team-confirm, billing-gate-person-routes, route-security, no-self-registration.
+
+## 2027-01-02 - The setup page is told a Malafat firm's name is Malafat's (BAR-364)
+- Why: a firm's main name is changed in Malafat, so the business page shows it read-only.
+- Changed: `GET …/setup/business` carries `nameManagedInMalafat: true` for a Malafat firm.
+- Files: server/src/platform/setup/{business,schemas}.ts, openapi; test routes-partner-setup.
+
+## 2027-01-02 - MUT-2890: the portal warns when a re-downloaded VAT file leaves out earlier expenses
+
+A second line under the file, from `vatDetailed.droppedAbroad`; Basel approved the words (ar/en/he).
 
 ## 2027-01-02 - No record for a business that never connected MTB3A (MUT-2901)
 - Why: since BAR-378 a business exists without MTB3A. Team hides it from MTB3A's key today; MTB3A now checks too, before it makes a record.

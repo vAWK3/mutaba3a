@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Barmajiyat billing engine port
-  version: 0.22.0
+  version: 0.21.0
   description: |
     What a billing engine serves and the billing door (`services/billing`) calls (BAR-143, docs/bar-123/plan.md §4.2). MTB3A's
     server serves it; `src/engine/reference.ts` is a stand-in for tests. An engine must pass `src/engine/conformance.ts`.
@@ -69,7 +69,7 @@ info:
       they are on again until the next one's day. While they stay off, `readOnlyFrom` and `since` in the entitlements stay the day
       they went off. One bill for several organizations gives each its own days. A bill made void has none. What
       is charged when a new owner's days to choose a payer are over, and nobody pays, is past its day at once.
-    - What is paid by the year stays on (0.22.0, BAR-371). A refused add-on (a line that `requires` a plan: a pack, a Malafat add-on,
+    - What is paid by the year stays on (0.23.0, BAR-371). A refused add-on (a line that `requires` a plan: a pack, a Malafat add-on,
       extra users) beside a plan that is paid by the year stops alone, from its bill's own read-only day. Anything else refused turns
       off, from that day, every app of the organization except one whose plan is paid by the year and has nothing of its own refused but
       such add-ons. Before its charge day, a plan paid to the end of last month counts as paid. It is the same when nobody pays any
