@@ -2405,7 +2405,7 @@ export class PrismaLedgerStore implements LedgerStore {
       try {
         return await translate(() =>
           this.prisma.$transaction(async (tx): Promise<ReissueProvisionedLinkResult> => {
-            const [person] = await tx.$queryRaw<Array<{ email: string; passwordHash: string | null; provisionedByUserId: string | null }>>`SELECT "email", "passwordHash", "provisionedByUserId" FROM "users" WHERE "id" = ${input.customerUserId}::uuid FOR UPDATE`;
+            const [person] = await tx.$queryRaw<Array<{ email: string; passwordHash: string | null; provisionedByUserId: string | null; status: string; deleteAfter: Date | null; passwordChangedAt: Date }>>`SELECT "email", "passwordHash", "provisionedByUserId", "status"::text AS "status", "deleteAfter", "passwordChangedAt" FROM "users" WHERE "id" = ${input.customerUserId}::uuid FOR UPDATE`;
             if (!person || person.provisionedByUserId !== input.accountantUserId) return { kind: 'not_found' };
             const grantRow = await tx.accountantGrant.findFirst({ where: { accountantUserId: input.accountantUserId, status: 'ACTIVE', organization: { ownerUserId: input.customerUserId } }, orderBy: { createdAt: 'asc' } });
             const organization = grantRow ? await tx.organization.findUnique({ where: { id: grantRow.organizationId } }) : null;
@@ -2417,8 +2417,8 @@ export class PrismaLedgerStore implements LedgerStore {
               if (await tx.user.findUnique({ where: { email }, select: { id: true } })) return { kind: 'email_taken' };
               await tx.user.update({ where: { id: input.customerUserId }, data: { email, emailVerifiedAt: null, updatedAt: input.at } });
             }
-            const kept = input.claimCodeDigestFor ? null : await tx.accountSetupToken.findFirst({ where: { userId: input.customerUserId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: { claimCodeDigest: true, claimCodeAttempts: true } });
-            const code = input.claimCodeDigestFor ? { claimCodeDigest: input.claimCodeDigestFor(email), claimCodeAttempts: 0 } : { claimCodeDigest: kept?.claimCodeDigest ?? null, claimCodeAttempts: kept?.claimCodeAttempts ?? 0 };
+            const code = input.claimCodeDigestFor ? { claimCodeDigest: input.claimCodeDigestFor(email), claimCodeAttempts: 0 } : await reminderCodeTx(tx, input.customerUserId, person, input.at);
+            if (!code) return { kind: 'held' };
             await tx.accountSetupToken.updateMany({ where: { userId: input.customerUserId, usedAt: null, cancelledAt: null }, data: { cancelledAt: input.at } });
             await tx.accountSetupToken.create({
               data: { userId: input.customerUserId, tokenDigest: input.setupLink.tokenDigest, purpose: 'SETUP', expiresAt: input.setupLink.expiresAt, createdAt: input.at, mailed: true, ...code, mailStatus: 'PENDING' },
@@ -11777,6 +11777,23 @@ async function lockSignupAddress(tx: Prisma.TransactionClient, email: string): P
  * life. An operator `--lock` clears the password but not that row, so a locked account still counts as claimed.
  */
 const NEVER_CLAIMED = { passwordHash: null, setupLinks: { none: { usedAt: { not: null } } } } satisfies Prisma.UserWhereInput;
+
+/**
+ * MUT-2865: the accountant's code a reminder's fresh link must carry, with its wrong tries; null = send no reminder. None
+ * goes to an account that is disabled or closing, none replaces an operator's open link, and a code from before an
+ * operator `--lock` (it stamps passwordChangedAt, as creation does) or locked by wrong tries is not sent again. Under the
+ * person's row lock.
+ */
+async function reminderCodeTx(tx: Prisma.TransactionClient, userId: string, person: { status: string; deleteAfter: Date | null; passwordChangedAt: Date }, at: Date): Promise<{ claimCodeDigest: string; claimCodeAttempts: number } | null> {
+  if (person.status !== 'ACTIVE' || person.deleteAfter !== null) return null;
+  if ((await tx.accountSetupToken.count({ where: { userId, mailed: false, usedAt: null, cancelledAt: null, expiresAt: { gt: at } } })) > 0) return null;
+  const last = await tx.accountSetupToken.findFirst({
+    where: { userId, claimCodeDigest: { not: null }, createdAt: { gte: person.passwordChangedAt } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    select: { claimCodeDigest: true, claimCodeAttempts: true },
+  });
+  return last?.claimCodeDigest && last.claimCodeAttempts < CLAIM_CODE_MAX_ATTEMPTS ? { claimCodeDigest: last.claimCodeDigest, claimCodeAttempts: last.claimCodeAttempts } : null;
+}
 
 /** Call it under the person's row lock: a redeem takes that lock first, so a claim can't land after this read. */
 async function everClaimed(tx: Prisma.TransactionClient, userId: string, passwordHash: string | null): Promise<boolean> {

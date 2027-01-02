@@ -18,7 +18,9 @@ import { DISABLED_PUSH, type PushService } from '../push/service.js';
  *     age >= 60 days, nothing covering it   ──► expireUnclaimed (closure with its grace over) ──► the hourly purge deletes
  *                                                it with its Stripe customers (accounts/purge-run.ts), never a bare delete
  *     age >= 60 days, a covering subscription ──► kept; counted `flagged` (Operator › provisioned accounts shows it)
- *     a reminder day reached and not yet sent ──► a fresh 14-day link to the customer, the SAME claim code (B17)
+ *     a reminder day reached and not yet sent ──► a fresh 14-day link to the customer, the SAME claim code (B17); none
+ *                                                while the store holds it (MUT-2865: an operator's link is open, the account or
+ *                                                its code is locked, or it is disabled or closing), and the next run looks again
  *   then ONE digest per accountant (at most one a UTC day): how many wait, how many unpaid go within a week
  */
 export const UNCLAIMED_POLICY = {
@@ -162,6 +164,7 @@ async function remind(options: UnclaimedSweepOptions, row: UnclaimedSweepRow, ac
       { organizationId, actorType: 'SYSTEM', actorId: null, action: 'accountant.customer_reminded', entityType: 'user', entityId: row.userId, metadata: { day }, requestId: null },
     ],
   });
+  if (result.kind === 'held') options.logger.info({ userId: row.userId, day, event: 'customer_reminder_held' }, 'customer reminder held; the next run looks again');
   if (result.kind !== 'issued') return false;
   const accountant = await store.users.getById(accountantUserId);
   let sent = false;

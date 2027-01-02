@@ -89,6 +89,30 @@ describe('POST /jobs/v1/accountants/unclaimed-sweep (MUT-767)', () => {
     expect(await read(await sweep(h))).toMatchObject({ looked: 0, reminded: 0 });
   });
 
+  it('MUT-2865: sends nothing while an operator’s link is open, then a reminder that still asks for the code', async () => {
+    const h = accountantHarness({ accountantProvisioning: true });
+    const t0 = h.now().getTime();
+    const accountant = await approved(h);
+    const c = await customer(h, accountant);
+    at(h, 2, t0);
+    const operatorLink = 'd'.repeat(64);
+    await h.store.accountSetup.issue({ userId: c.userId, tokenDigest: operatorLink, purpose: 'SETUP', at: h.now(), expiresAt: new Date(t0 + 5 * DAY), lock: false, audit: [] });
+
+    at(h, 3, t0);
+    expect(await read(await sweep(h))).toMatchObject({ looked: 1, reminded: 0, failed: 0 });
+    expect(mailsTo(h, c.email, 'customer-setup')).toHaveLength(1);
+    expect((await h.store.accountSetup.findByDigest(operatorLink))?.cancelledAt).toBeNull();
+
+    // The day's reminder isn't counted as sent, so the next run after the operator's link sends it.
+    at(h, 6, t0);
+    expect(await read(await sweep(h))).toMatchObject({ reminded: 1 });
+    const token = tokenOf(mailsTo(h, c.email, 'customer-setup')[1]!.text);
+    const redeem = (claimCode?: string) => h.app.request('/v1/account-setup', json({ token, password: 'a-long-enough-password', acceptedTermsVersion: CURRENT_TERMS.version, ...(claimCode ? { claimCode } : {}) }, SAME_ORIGIN));
+    expect((await redeem()).status).toBe(422);
+    expect((await h.store.users.getById(c.userId))?.passwordHash).toBeNull();
+    expect((await redeem(c.code)).status).toBe(200);
+  });
+
   it('sends no digest to an accountant who turned accountant notices off, and still reminds the customer (MUT-2051)', async () => {
     const h = accountantHarness({ accountantProvisioning: true });
     const t0 = h.now().getTime();

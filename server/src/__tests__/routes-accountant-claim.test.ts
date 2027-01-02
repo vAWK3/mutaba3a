@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { generateSetupToken } from '../auth/account-setup.js';
+import { sessionDigest } from '../auth/sessions.js';
 import { CURRENT_TERMS } from '../legal.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { DAY, SAME_ORIGIN, accountantHarness, idem, json, person, read, type AccountantHarness, type Person } from './helpers/accountants.js';
 import { OK_ONLY } from './helpers/operator-harness.js';
+import { PEPPER } from './helpers/payroll.js';
 
 /**
  * MUT-765 (accountant channel, epic MUT-762; eng T4, CEO ACCT-6 and ACCT-10, R6): the claim step and the accountant's
@@ -239,6 +242,39 @@ describe('the accountant’s setup actions (MUT-765)', () => {
     expect((await h.store.users.getById(c.userId))?.email).toBe(c.email);
     const page = await read(await h.app.request(CUSTOMERS, { headers: accountant.auth }));
     expect(page.items[0]).toMatchObject({ userId: c.userId, state: 'claimed', link: null });
+  });
+
+  it('MUT-2865: a link mailed without a code before the fix opens nothing; the operator’s own link still does', async () => {
+    const h = harness();
+    const accountant = await approved(h);
+    const c = await customer(h, accountant);
+    const issue = async (mailed: boolean) => {
+      const token = generateSetupToken();
+      await h.store.accountSetup.issue({ userId: c.userId, tokenDigest: sessionDigest(PEPPER, token), purpose: 'SETUP', at: h.now(), expiresAt: new Date(h.now().getTime() + DAY), lock: false, mailed, audit: [] });
+      return token;
+    };
+    const mailed = await issue(true);
+    expect(await read(await check(h, mailed))).toEqual({ state: 'superseded', purpose: 'SETUP', provisioned: true });
+    const refused = await redeem(h, mailed, {});
+    expect(refused.status).toBe(410);
+    expect((await read(refused)).error.details.state).toBe('superseded');
+    expect((await h.store.users.getById(c.userId))?.passwordHash).toBeNull();
+
+    const handed = await issue(false);
+    expect((await read(await check(h, handed))).state).toBe('valid');
+    expect((await redeem(h, handed, {})).status).toBe(200);
+  });
+
+  it('MUT-2865: a claimed customer’s old recovery link, after an operator lock, doesn’t send them to the accountant', async () => {
+    const h = harness();
+    const c = await customer(h, await approved(h));
+    expect((await redeem(h, c.token, { claimCode: c.code })).status).toBe(200);
+    const token = generateSetupToken();
+    const link = { userId: c.userId, purpose: 'RESET' as const, at: h.now(), expiresAt: new Date(h.now().getTime() + DAY), audit: [] };
+    await h.store.accountSetup.issue({ ...link, tokenDigest: sessionDigest(PEPPER, token), lock: false, mailed: true });
+    expect((await read(await check(h, token))).state).toBe('valid');
+    await h.store.accountSetup.issue({ ...link, tokenDigest: 'd'.repeat(64), lock: true });
+    expect(await read(await check(h, token))).toEqual({ state: 'superseded', purpose: 'RESET' });
   });
 
   it('refuses an address another account holds, and a throwaway one', async () => {

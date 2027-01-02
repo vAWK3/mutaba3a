@@ -527,7 +527,8 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
           at: now,
           auditFor: ({ grant }) => [grantAudit(grant, newEmail === undefined ? 'accountant.customer_link_reissued' : 'accountant.customer_email_changed', user.id, requestId)],
         });
-        if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Customer not found');
+        // `held` is a reminder's answer only (MUT-2865); this call always brings a new code.
+        if (result.kind === 'not_found' || result.kind === 'held') throw new ApiError('NOT_FOUND', 'Customer not found');
         if (result.kind === 'claimed') throw new ApiError('CUSTOMER_CLAIMED', 'The customer has claimed the account');
         if (result.kind === 'email_taken') throw new ApiError('CONFLICT', 'Another account has that address', { reason: 'EMAIL_TAKEN' });
         const mailSent = await mailSetupLink(c, { customerId: customerUserId, to: result.email, locale: result.locale, businessName: result.organization.name, tokenDigest, token });

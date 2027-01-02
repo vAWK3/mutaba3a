@@ -5,7 +5,7 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { setupLinkOrigin, setupLinkState, type SetupLinkState } from '../auth/account-setup.js';
 import { grantAudit } from '../accountants/grants.js';
-import { claimContextOf, claimOfLink, isClaimCodeLocked, verifyClaimCode } from '../accountants/claim.js';
+import { claimContextOf, claimOfLink, isClaimCodeLocked, lacksItsClaimCode, verifyClaimCode } from '../accountants/claim.js';
 import { defaultDisplayName, signupAccountOutcome, signupLinkState } from '../auth/self-service.js';
 import { alreadyLinked, neverClaimed, newCredential, OWN_PASSWORDS, type NewAccountRules } from '../identity/new-account.js';
 import { signupClosed } from './self-service.js';
@@ -106,18 +106,22 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
   }
 
   type Found =
-    | { kind: 'person'; link: PersonSetupLinkRecord | null; person: UserRecord | null }
+    | { kind: 'person'; link: PersonSetupLinkRecord | null; person: UserRecord | null; /** MUT-2865 */ codeMissing: boolean }
     | { kind: 'signup'; link: SignupLinkRecord; holder: UserRecord | null };
 
   async function lookUp(token: string): Promise<Found> {
     const link = await store.accountSetup.findByDigest(sessionDigest(settings.pepper, token));
     // MUT-366: a SIGNUP link names an address; whoever holds it (nobody, until the link is used) decides its state.
     if (link?.purpose === 'SIGNUP') return { kind: 'signup', link, holder: await store.users.findByEmail(link.email) };
-    return { kind: 'person', link, person: link ? await store.users.getById(link.userId) : null };
+    const person = link ? await store.users.getById(link.userId) : null;
+    return { kind: 'person', link, person, codeMissing: link !== null && person !== null && (await lacksItsClaimCode(store, link, person)) };
   }
 
   function stateOf(found: Found, now: Date): SetupLinkState {
-    return found.kind === 'signup' ? signupLinkState(found.link, found.holder, now) : setupLinkState(found.link, found.person, now);
+    if (found.kind === 'signup') return signupLinkState(found.link, found.holder, now);
+    const state = setupLinkState(found.link, found.person, now);
+    // MUT-2865: as if the accountant had replaced it; the page sends the customer to him.
+    return state === 'valid' && found.codeMissing ? 'superseded' : state;
   }
 
   app.openapi(
@@ -169,7 +173,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
       // MUT-368 (D2): a dead link names what it was for, to its holder only; an unknown token names nothing.
       const purpose = state === 'valid' || state === 'invalid' ? null : found.link?.purpose ?? null;
       // MUT-769 (ADR-320): a dead accountant's link says so, so the page sends the customer back to him, not to recovery.
-      const provisioned = purpose !== null && found.kind === 'person' && found.link ? (await claimOfLink(store, found.link)) !== null : false;
+      const provisioned = purpose !== null && found.kind === 'person' && found.link ? (found.codeMissing && found.link.purpose === 'SETUP') || (await claimOfLink(store, found.link)) !== null : false;
       return c.json({ state: refusalOf(state), ...(purpose ? { purpose } : {}), ...(provisioned ? { provisioned: true as const } : {}) }, 200);
     },
   );
