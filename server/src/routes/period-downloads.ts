@@ -208,7 +208,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
       tags: ['Issuing'],
       summary: 'Start a zip of chosen issued documents, or of every document matching the list\'s filter',
       description:
-        'MUT-1636. `{ ids }` (1 to 200, no repeats) or `{ filter }` (the list\'s: state, notSent, q, from, to): a 120-second ticket for POST /v1/period-downloads/stream, which streams `<Documents> <date>.zip` with each document as "<type> <number>.pdf" in `locale`: the signed original as kept, else a freshly signed copy. It writes nothing: no copy is counted and no original is created. Over 200 is 422 TOO_MANY {count, max: 200}; an id the profile does not have is 404. Owners, members and accountants with a read grant; never a link. Since 1.367.0-mut1636.',
+        'MUT-1636. `{ ids }` (1 to 200, no repeats) or `{ filter }` (the list\'s: state, notSent, q, from, to): a 120-second ticket for POST /v1/period-downloads/stream, which streams `<Documents> <date>.zip` with each document as "<type> <number>.pdf" in `locale`: the signed original as kept, else a freshly signed copy. The ticket writes nothing; the stream records each copy, and gives an original that never went out once, to somebody who may issue (MUT-2800), also on a read-only business. Over 200 is 422 TOO_MANY {count, max: 200}; an id the profile does not have is 404. Owners, members and accountants with a read grant; never a link. Since 1.367.0-mut1636.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:read')] as const,
       request: { body: jsonBody(IssuedZipTicketRequestSchema) },

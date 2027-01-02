@@ -5613,7 +5613,7 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 
 **Addendum (MUT-2869, 2027-01-02):** the person's best standing decides only reads and what has no business yet. A person-level write is gated by the business it changes: the one in the path (`pathProfile` for members, `client` for its accountants too), the accountant's `office` (`desk` for what they keep of their own), or, when the record or body names it, by the route itself (`gateBusinessWrite`). The table is checked against the server's own route set, and an unclassified write fails closed.
 
-**Addendum (MUT-2875, 2027-01-02):** a route that reads and writes at once is let in by `READ_POSTS` and asks `c.get('lapseRefusal')`, which the door sets on a business that isn't open: while it is set the route writes nothing, and throws it for what can only write. The one such route is `POST /v1/issued-documents/{id}/pdf`: read-only, a download, print or share is the view copy, with no copy recorded and no original made or used up; SEND stays 402.
+**Addendum (MUT-2875, 2027-01-02):** a route that takes records out and also does something else is let in by `READ_POSTS` and asks `c.get('lapseRefusal')`, which the door sets on a business that isn't open, and throws it for the rest. The one such route is `POST /v1/issued-documents/{id}/pdf`. Basel, 2027-01-02: read-only, a single download, print or share does what the zip does: the original while it is owed, then copies, each recorded. EMAIL and SEND stay 402.
 
 ## ADR-183: Vendors Are Saved Per Profile From Every Typed Vendor; Saving Matches Exactly, the Typeahead Fuzzily (MUT-254)
 
