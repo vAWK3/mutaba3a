@@ -352,11 +352,13 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateRule>> = {
   ...payrollGate('/v1/clients/:profileId', 'client'),
   ...each('client', [
     'POST /v1/clients/:profileId/payroll/match-ids', 'POST /v1/clients/:profileId/allocation-holds/:heldKey/decision', 'PUT /v1/clients/:profileId/tax-identity', 'PUT /v1/clients/:profileId/vat-period',
-    'POST /v1/clients/:profileId/vat-periods/:periodKey/review', 'POST /v1/clients/:profileId/inquiries', 'POST /v1/clients/:profileId/inquiries/:id/close',
+    'POST /v1/clients/:profileId/vat-periods/:periodKey/review',
     ...[
       'POST accounts', 'PATCH accounts/:accountId', 'DELETE accounts/:accountId', 'POST accounts/:accountId/archive', 'POST books', 'POST entries', 'POST entries/:entryId/reversal', 'PUT mappings/:kind/:key', 'POST years/:year/close', 'POST years/:year/reopen',
     ].map((route) => route.replace(' ', ' /v1/clients/:profileId/ledger/')),
   ]),
+  // Their door admits people the other client doors don't (whoever the client's alerts reach), so the route asks too.
+  ...each(['client', 'route'], ['POST /v1/clients/:profileId/inquiries', 'POST /v1/clients/:profileId/inquiries/:id/close']),
   // Asked in the office's name, kept with the client.
   ...each(['office', 'client'], [
     'POST /v1/clients/:profileId/document-requests', 'POST /v1/clients/:profileId/signature-requests',

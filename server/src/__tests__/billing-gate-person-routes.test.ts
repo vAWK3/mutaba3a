@@ -3,7 +3,7 @@ import pino from 'pino';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { SESSION_ORGANIZATION_INDEPENDENT_ROUTES, type AppDependencies } from '../app.js';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
-import { gatePersonLevel } from '../auth/billing-gate.js';
+import { agentPersonWriteGate, gatePersonLevel } from '../auth/billing-gate.js';
 import { buildRouteAccessIndex } from '../auth/middleware.js';
 import { LOCKED_OPEN_ENDPOINTS, PERSON_LEVEL_GATE, READ_POSTS, type GateClass } from '../billing/gate.js';
 import { createTeamConfirm } from '../identity/team-confirm.js';
@@ -229,6 +229,7 @@ describe('nobody is refused who shouldn’t be', () => {
     stand.id = w.studio;
     try {
       expect((await capture()).status).not.toBe(402);
+      await expect(agentPersonWriteGate(w.store, w.owner.userId, w.h.now(), true)).resolves.toBeUndefined();
     } finally {
       stand.id = null;
     }
@@ -276,7 +277,15 @@ const you = (w: World) => ({ 'x-mutaba3a-profile': w.owner.personalId });
 const startConfirm = async (w: World, change: TeamChange) => new URL((await w.ok(w.owner, 'POST', '/v1/team/confirm/start', { orgId: w.studio, change })).url).searchParams.get('state')!;
 const TOKEN = 'uid-owner:a-long-enough-identity-token';
 
+const expenseIn = async (w: World) => (await w.ok(w.owner, 'POST', '/v1/expenses', { amount: '12.00', currency: 'ILS', occurredOn: '2026-11-01', title: 'Paper' }, { 'x-mutaba3a-profile': w.studio })).id as string;
+const question = (subjectId: string) => ({ subjectType: 'expense', subjectId, reasons: ['missing_receipt'] });
+
 const PROBES: Record<string, Probe> = {
+  'POST /v1/clients/:profileId/inquiries': async (w) => { const id = await expenseIn(w); return () => w.send(w.accountant, 'POST', `/v1/clients/${w.studio}/inquiries`, question(id)); },
+  'POST /v1/clients/:profileId/inquiries/:id/close': async (w) => {
+    const { thread: asked } = await w.ok(w.accountant, 'POST', `/v1/clients/${w.studio}/inquiries`, question(await expenseIn(w)));
+    return () => w.send(w.accountant, 'POST', `/v1/clients/${w.studio}/inquiries/${asked.id}/close`);
+  },
   'POST /v1/threads': async (w) => () => w.send(w.owner, 'POST', '/v1/threads', { profileId: w.studio, grantId: w.grantId }),
   'POST /v1/threads/:id/messages': async (w) => { const id = await thread(w); return () => w.send(w.owner, 'POST', `/v1/threads/${id}/messages`, { body: 'Can you check March?' }); },
   'POST /v1/threads/:id/files': async (w) => { const id = await thread(w); return () => w.send(w.owner, 'POST', `/v1/threads/${id}/files`, { filename: 'receipt.pdf', mimeType: 'application/pdf', sizeBytes: PDF.length }); },
@@ -427,8 +436,7 @@ describe('one ask sent to many clients', () => {
 describe('what an open or office route could write on the side', () => {
   it('a question about an unpaid client’s document is not carried on through the conversation routes', async () => {
     const w = await world();
-    const expense = await w.ok(w.owner, 'POST', '/v1/expenses', { amount: '12.00', currency: 'ILS', occurredOn: '2026-11-01', title: 'Paper' }, { 'x-mutaba3a-profile': w.studio });
-    const { thread: asked } = await w.ok(w.accountant, 'POST', `/v1/clients/${w.studio}/inquiries`, { subjectType: 'expense', subjectId: expense.id, reasons: ['missing_receipt'] });
+    const { thread: asked } = await w.ok(w.accountant, 'POST', `/v1/clients/${w.studio}/inquiries`, question(await expenseIn(w)));
     const base = `/v1/clients/${w.studio}/threads/${asked.id}`;
     const writes = () => Promise.all([
       w.send(w.accountant, 'POST', `${base}/messages`, { body: 'And the March one?' }),
@@ -439,6 +447,29 @@ describe('what an open or office route could write on the side', () => {
     expect(await writes()).not.toContain(402);
     w.unpaid.add(w.studio);
     expect(await writes()).toEqual([402, 402, 402, 402]);
+  });
+
+  it.each(['co-owner', 'manager'])('the office’s %s, whom only the alerts reach, asks and closes nothing in an unpaid client', async (role) => {
+    const w = await world();
+    const [first, second] = [await expenseIn(w), await expenseIn(w)];
+    const staff = await person(w.h, { displayName: 'Partner' });
+    if (role === 'co-owner') await w.store.memberships.grantOwner(staff.userId, w.office, w.h.now(), 5, { organizationId: w.office, actorType: 'SYSTEM', actorId: null, action: 'membership.granted', entityType: 'membership', entityId: staff.userId, requestId: null });
+    else {
+      await w.store.memberships.grant(staff.userId, w.office, w.h.now());
+      await w.ok(w.accountant, 'PUT', `/v1/clients/${w.studio}/manager`, { managerUserId: staff.userId });
+    }
+    // An accountant in their own right: they hold another client's grant.
+    const client = await person(w.h);
+    const book = await businessOf(w.h, client, 'Another client');
+    w.paying.add(book);
+    await shared(w.h, client, book, staff);
+    const ask = (id: string) => w.send(staff, 'POST', `/v1/clients/${w.studio}/inquiries`, question(id));
+    const asked = await ask(first);
+    expect(asked.status).toBe(201);
+    const { thread: open } = await read(asked);
+    w.unpaid.add(w.studio);
+    expect((await ask(second)).status).toBe(402);
+    expect((await w.send(staff, 'POST', `/v1/clients/${w.studio}/inquiries/${open.id}/close`)).status).toBe(402);
   });
 
   it('a client who joins an office that owes is taken on, and nothing is written in the office’s books', async () => {

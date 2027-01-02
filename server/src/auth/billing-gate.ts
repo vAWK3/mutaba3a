@@ -68,11 +68,16 @@ const GATES: Record<GateClass, (r: GatedRequest) => Promise<void>> = {
 };
 
 async function gatePerson({ c, userId, method, store, now }: GatedRequest): Promise<void> {
-  const found = await standingOfPerson(store, userId, now);
-  const entitlements = new Map([...found.entitlements].map(([id, e]) => [id, neverRefused(id, e)]));
-  const standing = [...entitlements.keys()].some((id) => isReviewers(id)) ? 'open' : found.standing;
+  const { standing, entitlements } = await personStandingOf(store, userId, now);
   c.set('personEntitlements', entitlements);
   if (standingRefuses(standing, method)) throw lapsedError(null, representativeOf(standing, entitlements));
+}
+
+/** The person's best standing; whoever is in the store reviewers' business is open, for a session and an agent alike. */
+async function personStandingOf(store: GateStore, userId: string, now: Date): Promise<{ standing: Standing; entitlements: Map<string, Entitlement> }> {
+  const found = await standingOfPerson(store, userId, now);
+  const entitlements = new Map([...found.entitlements].map(([id, e]) => [id, neverRefused(id, e)]));
+  return { standing: [...entitlements.keys()].some((id) => isReviewers(id)) ? 'open' : found.standing, entitlements };
 }
 
 /** MUT-2868: the store reviewers' business is never refused, whatever it once owed. */
@@ -188,7 +193,7 @@ export async function agentReadRefusal(store: GateStore, organization: SessionAu
  */
 export async function agentPersonReadRefusal(store: GateStore, userId: string, now: Date, enforced: boolean): Promise<ApiError | null> {
   if (!enforced) return null;
-  const { standing, entitlements } = await standingOfPerson(store, userId, now);
+  const { standing, entitlements } = await personStandingOf(store, userId, now);
   return standingRefuses(standing, 'GET') ? lapsedError(null, representativeOf(standing, entitlements)) : null;
 }
 
@@ -198,7 +203,7 @@ export async function agentPersonReadRefusal(store: GateStore, userId: string, n
  */
 export async function agentPersonWriteGate(store: GateStore, userId: string, now: Date, enforced: boolean): Promise<void> {
   if (!enforced) return;
-  const { standing, entitlements } = await standingOfPerson(store, userId, now);
+  const { standing, entitlements } = await personStandingOf(store, userId, now);
   if (standingRefuses(standing, 'POST')) throw lapsedError(null, representativeOf(standing, entitlements));
 }
 
