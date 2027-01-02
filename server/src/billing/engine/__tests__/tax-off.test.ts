@@ -452,6 +452,23 @@ describe('MUT-2740: bought with 18% before the release', () => {
     expect(after.asked('/add_lines')).toHaveLength(1);
     expect(after.asked('/add_lines')[0]!.form.has('lines[0][tax_amounts][0][amount]')).toBe(false);
   });
+  // ADR-809 d5, which MUT-2740's criterion 7 does not cover: an engine subscription follows the setting, both ways.
+  it('sold with no tax, then the country is switched on: next month’s bill has 18%', async () => {
+    const x = await shop(NO_BILLING_TAXES);
+    await first('makhzan.basic')(x);
+    const after = stripe({ taxes: billingTaxes(['IL']) });
+    const written = Object.values((await (x.h.store as MemoryEngineStore).read()).charges).map((c) => ({ ...c }));
+    x.h.options.rules.vat = engineVat(billingTaxes(['IL']));
+    (x.h.options as { collector: Collector }).collector = after.collector;
+    await x.days('2027-04-05');
+    // What was written before the switch is untouched.
+    const now = (await (x.h.store as MemoryEngineStore).read()).charges;
+    for (const c of written) expect(Object.values(now).filter((n) => n.month === c.month)).toEqual([expect.objectContaining({ amountMinor: c.amountMinor, taxMinor: 0, totalMinor: c.totalMinor })]);
+    const [line] = after.asked('/add_lines');
+    expect(Number(line!.form.get('lines[0][tax_amounts][0][amount]'))).toBe(Math.round(Number(line!.form.get('lines[0][amount]')) * 0.18));
+    const charges = Object.values((await (x.h.store as MemoryEngineStore).read()).charges).sort((a, b) => a.month.localeCompare(b.month));
+    expect(charges.map((c) => c.taxMinor > 0)).toEqual([false, true]);
+  });
   it('what was paid stays as written', async () => {
     const { x } = await released();
     await x.days('2027-04-05');

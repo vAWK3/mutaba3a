@@ -1,3 +1,8 @@
+## 2027-01-02 - What is paid by the year stays on when something else is refused (MUT-2889, BAR-371, platform contract 0.23.0 without the rules country, which is MUT-2902)
+- Why: Basel's five answers on BAR-371. A refused monthly pack, or another app's monthly bill, made a business read-only though its year was paid.
+- Changed: a refused add-on beside a plan paid by the year stops alone, from its bill's own read-only day. Anything else refused turns off every app but one whose plan is paid by the year with nothing of its own refused but such add-ons. The same when nobody pays any more. Paid, only what was off comes back and is charged for this month. A pack ended while it is stopped ends that day and doesn't come back. A yearly plan refused and then paid is on again, and a pack still unpaid stops alone. What was unpaid before this turns everything off, as it did.
+- Files: server/src/billing/engine/ledger.ts and lines.ts, the vendored contract, paid-while-behind and per-business-billing tests.
+
 ## 2027-01-02 - A business that kept its details in Team starts here with them (MUT-2898, ADR-846)
 - Why: since BAR-378 a business exists without MTB3A, and BAR-379 keeps its details in the Team service. Without this, connecting MTB3A would start with an empty record and ask for everything again.
 - Changed: a record made from Team (the owner's first visit, or an app's sign-up with `organizationId`) is filled with the legal details, address and its country, contacts, colour, links, letterhead, signature and stamp, only where MTB3A has none. Then Team is told "taken", once. A stop on the way is finished by the next visit. No API change, no new text.
@@ -8,6 +13,12 @@
 - Why: the server refuses those fields (MUT-2647) but the portal still offered them, and Save failed with a general error.
 - Changed: the owner's tax identity answer names them (`setInMalafat`); the form shows them read-only with "Managed in Malafat", and the business-type card is not shown. The payment list in the income drawer has no stray bullets. API 1.718.0.
 - Tests written, not run (Basel, 2 January): routes-malafat-firm-tax-identity, TaxIdentityFormMalafat.
+
+## 2027-01-02 - A detail MTB3A refuses is not deleted from Team (MUT-2898, ADR-846)
+- Why: MTB3A told Team the details were taken even when it had left one out, and Team then deleted it.
+- Changed: while any value is refused, Team is not told; every visit tries again, so a correction in Team or a value filled in here ends it. A warning names the fields and the business, never a value.
+- Release: ships with MUT-2898. No migration.
+- Tests written, not run (Basel, 2 January): team-details.
 
 ## 2027-01-02 - team:backfill leaves another app's business alone (BAR-131)
 - Why: `team:backfill -- --apply` sent every business to the Team service. One that started in another app is refused there (409), and the run stopped before the businesses after it.

@@ -1,7 +1,11 @@
 import { PDFDocument } from 'pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { appendRevision } from '../../../issuing/pdf/sign/incremental.js';
+import { devRevocationHttp } from '../../../issuing/pdf/sign/index.js';
 import { devSigningAuthority, type DevAuthority } from '../../../issuing/pdf/sign/keys.js';
+import { addArchiveTimestamp } from '../../../issuing/pdf/sign/pades.js';
+import { revocationSource } from '../../../issuing/pdf/sign/revocation.js';
+import { revisionsOf } from '../../../issuing/pdf/sign/revisions.js';
 import { localTimestamper } from '../../../issuing/pdf/sign/timestamp.js';
 import { checkSignedPdf } from '../../../issuing/pdf/sign/verify.js';
 import { declarationText } from '../declaration.js';
@@ -45,6 +49,20 @@ describe('the employer’s signed upload (U)', () => {
     expect(verifyEmployerSigned(toSign, new Uint8Array(changed), anchors, new Date())).toMatchObject({ ok: false, reason: 'F101_MODIFIED' });
     expect(verifyEmployerSigned(toSign, await sign(toSign), [dev.timestampAuthority.chain[0]!], new Date())).toMatchObject({ ok: false, reason: 'F101_UNTRUSTED_CERT' });
     expect(verifyEmployerSigned(toSign, await sign(toSign, false), anchors, new Date('2100-01-01T00:00:00Z'))).toMatchObject({ ok: false, reason: 'F101_CERT_EXPIRED' });
+  });
+
+  it('MUT-2486: refuses an upload whose later cross-reference points at a header naming another object', async () => {
+    // A later revision the signature doesn't cover (an archive time-stamp), which on its own is accepted.
+    const later = await addArchiveTimestamp(await sign(toSign), localTimestamper(async () => dev.timestampAuthority), revocationSource({ http: devRevocationHttp(), pause: async () => undefined }));
+    expect(verifyEmployerSigned(toSign, later, anchors, new Date())).toMatchObject({ ok: true });
+    const text = Buffer.from(later).toString('latin1');
+    const root = revisionsOf(later).at(-1)!.root!;
+    const from = checkSignedPdf(later).signatures.at(-1)!.coveredTo;
+    const at = text.indexOf(`\n${root} 0 obj`, from - 1) + 1;
+    expect(at).toBeGreaterThanOrEqual(from);
+    const changed = new Uint8Array(later);
+    changed.set(Buffer.from(String((root + 2) % 10), 'latin1'), at);
+    expect(verifyEmployerSigned(toSign, changed, anchors, new Date())).toMatchObject({ ok: false, reason: 'F101_MODIFIED' });
   });
 
   it('reads the anchors from a PEM bundle', () => {

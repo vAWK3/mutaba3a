@@ -976,6 +976,17 @@ describe('Makhzan down or slow (MUT-2398)', () => {
   });
 });
 
+describe('the client’s To review (MUT-1850)', () => {
+  it('MUT-1850: after a client’s upload is taken, the profile’s To review stays empty', async () => {
+    const w = await world({ receiptsLibrary: true, reviewInbox: true });
+    const { view } = await received(w);
+    expect(view.documents[0].file.state).toBe('READY');
+    const res = await w.h.app.request('/v1/receipts?filingStatus=TO_REVIEW', { headers: w.c.owner.on(w.c.profileId) });
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect((await read(res)).items).toEqual([]);
+  });
+});
+
 describe('what is counted (MUT-1850)', () => {
   const counted = (events: ReturnType<typeof memoryServerEvents>) => events.events.filter((e) => e.name.startsWith('doc_request_'));
 

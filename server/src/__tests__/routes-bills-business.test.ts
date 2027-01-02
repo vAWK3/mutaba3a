@@ -355,6 +355,27 @@ describe('MUT-2029: expense and bill backing on a business profile', () => {
     expect(JSON.stringify(mine)).not.toContain('"suggest"');
   });
 
+  it('MUT-2029: GET /v1/entries gives each business expense the same backing and deductible VAT as its single read', async () => {
+    const { app, store, as, on, business, personal, directExpense, attach } = await setup();
+    const add = async (title: string) => (await read(await app.request('/v1/expenses', json({ occurredOn: '2026-11-18', amount: '117.00', currency: 'ILS', title, vat: { treatment: 'STANDARD_RATED', rateBasisPoints: 1700 } }, { ...as, ...idem() })))).id as string;
+    const withInvoice = await add('Hosting');
+    expect((await attach(withInvoice)).status).toBe(200);
+    await kindOn(store, withInvoice, 'TAX_INVOICE_RECEIPT');
+    const ids = [withInvoice, await add('Snacks'), await directExpense('Coffee')];
+    const feed = (await read(await app.request(`/v1/entries?profileId=${business}`, { headers: as }))).items.filter((e: Loose) => e.kind === 'expense').map((e: Loose) => e.expense);
+    expect(feed.map((e: Loose) => e.id).sort()).toEqual([...ids].sort());
+    for (const listed of feed) {
+      const single = await read(await app.request(`/v1/expenses/${listed.id}`, { headers: as }));
+      expect(listed.backing).toBeDefined();
+      expect([listed.backing, listed.vat], listed.title).toEqual([single.backing, single.vat]);
+    }
+    expect(feed.find((e: Loose) => e.id === withInvoice).backing).toMatchObject({ vatDeductible: true, documents: [{ kind: 'TAX_INVOICE_RECEIPT' }] });
+    await app.request('/v1/expenses', json({ occurredOn: '2026-11-18', amount: '42.00', currency: 'ILS', title: 'Bread' }, { ...on(personal), ...idem() }));
+    const mine = await read(await app.request(`/v1/entries?profileId=${personal}`, { headers: on(personal) }));
+    expect(mine.items).toHaveLength(1);
+    expect(mine.items[0].expense.backing).toBeUndefined();
+  });
+
   it('a personal profile carries no backing on its expenses', async () => {
     const { app, on, personal } = await setup();
     const r = await app.request('/v1/expenses', json({ occurredOn: '2026-11-18', amount: '42.00', currency: 'ILS', title: 'Bread' }, { ...on(personal), ...idem() }));

@@ -94,3 +94,25 @@ describe('view model: the document this one stands on', () => {
     expect([lineOf('TAX_INVOICE', '7'), lineOf('TAX_INVOICE', 'PR-0007')]).toEqual(['For receipt', 'For transaction invoice']);
   });
 });
+
+describe('view model: a delivery note (MUT-2143)', () => {
+  const note = (language: string) => ({ ...doc(language, full), docType: 'DELIVERY_NOTE', exitTime: '14:35' }) as IssuedDocumentRecord;
+
+  it.each([
+    ['he', 'אינה חשבונית מס', 'יציאה'],
+    ['ar', 'ليست فاتورة ضريبية', 'ساعة الخروج'],
+    ['en', 'Not a tax invoice', 'Exit time'],
+  ])('MUT-2143: %s: says it is not a tax invoice, carries the exit time, both signature lines and the copy mark', (language, notice, exitTime) => {
+    const original = buildViewModel(note(language), INKS.BLACK, options());
+    const copy = buildViewModel(note(language), INKS.BLACK, options({ mark: 'COPY' }));
+    for (const model of [original, copy]) {
+      expect(model.notice).toBe(notice);
+      expect(model.meta.find((m) => m.value === '14:35')?.label).toContain(exitTime);
+      expect(model.signature.handLine?.label).toBe(model.labels.issuerSignature);
+      expect(model.signature.receiverLine?.label).toBe(model.labels.receivedBy);
+      expect([model.labels.issuerSignature, model.labels.receivedBy].every((label) => label.length > 0)).toBe(true);
+    }
+    expect([original.mark, copy.mark]).toEqual([original.labels.original, original.labels.copy]);
+    expect(copy.mark).not.toBe(original.mark);
+  });
+});

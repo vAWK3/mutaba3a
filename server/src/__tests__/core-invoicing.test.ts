@@ -85,6 +85,22 @@ describe('issuing under the core rules (MUT-2419)', () => {
     expect(smsDocumentText({ language: 'en', businessName: 'Olive', docType: 'TAX_INVOICE', number: 1, rulesVersion: 'core-1.0.0', link: 'x' })).toContain('Invoice 1');
   });
 
+  it('MUT-2419: two documents of one type take consecutive numbers, and an issued one can be neither changed nor deleted', async () => {
+    const { post, body, h, on, id } = await world();
+    const first = await read(await post('/v1/issued-documents', body()));
+    const second = await read(await post('/v1/issued-documents', body()));
+    expect(second.number).toBe(first.number + 1);
+    const read1 = async () => read(await h.app.request(`/v1/issued-documents/${first.id}`, { headers: on }));
+    const before = await read1();
+    const stored = { ...(await h.store.issuing.getById(id, first.id))! };
+    for (const method of ['PATCH', 'PUT', 'DELETE']) {
+      const res = await h.app.request(`/v1/issued-documents/${first.id}`, json({ ...body(), documentDate: '2026-11-07', lines: [LINES[0]] }, { ...on, ...idem(), 'if-match': '1' }, method));
+      expect([404, 405], method).toContain(res.status);
+    }
+    expect(await read1()).toEqual(before);
+    expect(await h.store.issuing.getById(id, first.id)).toEqual(stored);
+  });
+
   it('turns a mixed-rate quote into an invoice with the same rates, whole or by share', async () => {
     const { post, body, h, on } = await world();
     const quote = await read(await post('/v1/issued-documents', body({ docType: 'QUOTE' })));

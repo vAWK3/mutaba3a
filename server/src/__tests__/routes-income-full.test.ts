@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { documentFigures, sumByCurrency } from '../income/income-row-totals.js';
-import { ADMIN, businessOf, idem, issuingHarness, json, person, read, type Loose } from './helpers/accountants.js';
+import { ADMIN, businessOf, idem, issuingHarness, json, person, read, shared, type Loose } from './helpers/accountants.js';
+import type { MemoryLedgerStore } from '../repositories/memory.js';
+import { reroleMember } from './helpers/roles.js';
 
 /**
  * MUT-2539 (ADR-763): `GET /v1/income/amounts?list=full`, the whole Income list, and the invoice made from a delivery note.
@@ -40,7 +42,7 @@ async function setup() {
     return read(res);
   };
   const totals = async (query = '') => (await get(`&totals=true&limit=1${query}`)).totals as Loose[];
-  return { h, on, post, rami, lina, income, issue, note, attach, get, totals };
+  return { h, owner, profileId, on, post, rami, lina, income, issue, note, attach, get, totals };
 }
 type World = Awaited<ReturnType<typeof setup>>;
 
@@ -135,6 +137,32 @@ describe('GET /v1/income/amounts?list=full (MUT-2539)', () => {
     await creditNote(w, invoice, '3800.00');
     expect(ids(await w.get('&state=to-issue'))).toEqual([note.id]);
     expect((await mark(invoice.id, true)).status).toBe(404);
+  });
+
+  it('MUT-2568: marking and unmarking a note are written to the audit trail', async () => {
+    const w = await setup();
+    const note = await w.note();
+    const mark = (value: boolean) => w.h.app.request(`/v1/issued-documents/${note.id}/not-for-invoice`, json({ value }, w.on, 'PUT'));
+    for (const value of [true, true, false]) expect((await mark(value)).status).toBe(200);
+    const rows = (await w.h.store.audit.listByOrganization(w.profileId, 200)).filter((r) => r.action.endsWith('marked_not_for_invoice') && r.entityId === note.id);
+    // Setting the value it already has writes nothing.
+    expect(rows.map((r) => [r.action, r.actorType, r.actorId, r.entityType]).sort()).toEqual([
+      ['issued_document.marked_not_for_invoice', 'USER', w.owner.userId, 'issued_document'],
+      ['issued_document.unmarked_not_for_invoice', 'USER', w.owner.userId, 'issued_document'],
+    ]);
+  });
+
+  it('MUT-2568: a member who may not issue is refused the mark, and the note stays as it was', async () => {
+    const w = await setup();
+    const note = await w.note();
+    const accountant = await shared(w.h, w.owner, w.profileId);
+    const member = await person(w.h);
+    await w.h.store.memberships.grant(member.userId, w.profileId, w.h.now());
+    await reroleMember(w.h.store as MemoryLedgerStore, member.userId, w.profileId, 'SUBMITTER');
+    for (const headers of [accountant.on(w.profileId), member.on(w.profileId)]) {
+      expect((await w.h.app.request(`/v1/issued-documents/${note.id}/not-for-invoice`, json({ value: true }, headers, 'PUT'))).status).toBe(403);
+    }
+    expect(ids(await w.get('&state=to-issue'))).toEqual([note.id]);
   });
 
   it('a written-off invoice and entry leave To collect, late and the totals, sit under Written off, and Undo brings them back', async () => {

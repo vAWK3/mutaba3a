@@ -2247,7 +2247,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-367: the signup review queue (operator; the store guard refuses every principal, as for accountSetup).
   app.route('/', adminSignupReviewRoutes({ store, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup, welcomeMail }));
   // MUT-2898: what a business kept in the Team service before it had a record here.
-  const carryTeamDetails = deps.teamOrganizations ? createCarryTeamDetails({ store: deps.store, client: deps.teamOrganizations, now, live: deps.invoicingJurisdictions ?? DEFAULT_LIVE_JURISDICTIONS, prints: logoPrints }) : null;
+  const carryTeamDetails = deps.teamOrganizations ? createCarryTeamDetails({ store: deps.store, client: deps.teamOrganizations, now, live: deps.invoicingJurisdictions ?? DEFAULT_LIVE_JURISDICTIONS, prints: logoPrints, logger: deps.logger }) : null;
   // MUT-459 (ADR-212): the portal's operator console. The unguarded base store, as /admin's: the store guard refuses
   // `operator` methods to every principal, and these routes reach them only through operatorGate.
   app.route('/', partnerProvisioningRoutes(deps.store, {
