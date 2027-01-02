@@ -42,7 +42,7 @@ nearest shekel (Appendix A, transaction rows 6 and 8). In a `+/-` field a zero a
 | T6 | VAT in the invoice / VAT allowed | N9 | whole shekels, always positive |
 | T7 | Sign | A1 | `-` for a credit (from the customer's or the supplier's side), else `+` |
 | T8 | Total before VAT | N10 | whole shekels, always positive |
-| T9 | Allocation number | N9 | the "space for future data" Sha'am allocates; the last 9 digits of the invoice's allocation number, zeros when none |
+| T9 | Allocation number | N9 | the "space for future data" Sha'am allocates; the last 9 digits of the invoice's allocation number, given at issue or added afterwards (MUT-2799), zeros when none |
 
 Entry types used: `S` sale to an identified customer, `L` sale to an unidentified (private) customer, `T` input from an
 Israeli supplier. Not produced yet (MTB3A has no data for them): `M`, `Y`, `I` sales; `K`, `R`, `P`, `H`, `C` inputs.
@@ -59,6 +59,8 @@ Israeli supplier. Not produced yet (MTB3A has no data for them): `M`, `Y`, `I` s
 - Sales: issued tax invoices (305), invoice-receipts (320) and credit notes (330, sign `-`) dated in the period. Receipts
   (400) and payment requests (300) never appear. Customer tax id of nine digits → `S`, else `L` with zeros, one line per
   document (Appendix C allows the number of the invoice in the reference field instead of an aggregate).
+- A number added after issuing (MUT-2799): where the document prints no customer tax id, that line takes the customer card's (`S`).
+- A period already submitted and downloaded again after a number was added differs on that line. MTB3A makes no reversing lines for a correction (the circular's last page); see the accountant questions.
 - Inputs: approved expenses dated in the period, in ILS, with VAT above zero, as `T`. The counter party is the vendor's
   registration number. An expense without one is left out and counted (not deductible without it). The supplier's
   invoice number isn't recorded in MTB3A, so T5 is zeros (Appendix C note F allows zeros when unknown).
