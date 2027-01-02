@@ -67,9 +67,6 @@ describe('GET /v1/me/get-started (MUT-675)', () => {
   it('steps appear only when their feature is on for the account', async () => {
     const h = harness();
     const noSharing = await person(h, { sharing: false });
-    // MUT-2892: every owner may invite; only the off row takes the step away.
-    expect(await idsOf(h, noSharing)).toEqual(['scan', 'accountant']);
-    await h.store.features.turnOff({ userId: noSharing.userId, feature: 'accountant_access_off', by: 'operator', reason: 'Test', at: h.now(), audit: [] });
     expect(await idsOf(h, noSharing)).toEqual(['scan']);
     await h.store.features.grant({ userId: noSharing.userId, feature: 'agent_access', grantedBy: 'test', at: h.now(), audit: [] });
     expect(await idsOf(h, noSharing)).toEqual(['scan', 'claude']);

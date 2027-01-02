@@ -28,7 +28,7 @@ export interface GetStartedFacts {
   accountantWithGrant: boolean;
   /** The per-person `agent_access` feature. */
   agentAccess: boolean;
-  /** Whether they may invite an accountant (MUT-2892: every owner not turned off). */
+  /** The per-person `accountant_access` feature. */
   accountantAccess: boolean;
   /** The person owns or co-owns at least one profile (the personal one counts; a Malafat firm they are a partner of too). */
   ownsProfile: boolean;

@@ -14643,7 +14643,7 @@ The business's name is no longer the only detail MTB3A writes to a TEAM business
 5. Only a business whose team the Team service holds (source TEAM), never a personal profile.
 6. Someone who came for an invitation is told when there is none, or when nobody could say (503), and is never started on books of their own instead.
    The link is `/waiting-invite?invite=<id>`, never `/accountant-invite`: the phone app opens that path and drops it without a token. The id only picks among the account's own invitations. One accepted before opens the client's books.
-7. Every owner may invite an accountant, with no grant (Basel, 2027-01-02: "Yes, every owner"): `accountant_invites` on /v1/me. The `accountant_access` grant keeps PIN share links and the Sharing page's "Download a period" per person, as before; its off row stops both. Amends ADR-249's addendum (MUT-577).
+7. Every owner may invite an accountant, with no grant (Basel, 2027-01-02: "Yes, every owner"): `accountant_invites` on /v1/me. The `accountant_access` grant keeps PIN share links and the Sharing page's "Download a period" per person, as before; its off row stops both. Amends ADR-249's addendum (MUT-577). The get-started step and the business summary's card still go by the grant: the phone app, and a portal older than the server, open Sharing by it, so the step would lead nowhere.
 8. MTB3A doesn't accept in the Team service, and doesn't read offices that accepted there: until it hears of their removal (MUT-2682) that access could not be ended from the setup page.
 
 ## ADR-844: a change of plan sends Stripe no tax rate, and an address that moves re-taxes the schedule (MUT-2750; amends ADR-290, ADR-291, ADR-809), 2027-01-02
