@@ -69,6 +69,8 @@ info:
       they are on again until the next one's day. While they stay off, `readOnlyFrom` and `since` in the entitlements stay the day
       they went off. One bill for several organizations gives each its own days. A bill made void has none. What
       is charged when a new owner's days to choose a payer are over, and nobody pays, is past its day at once.
+    - A month a counted line was off all through is free (0.25.0, BAR-372), also when the bill is paid before its count comes. One it
+      was on in for some days is charged by its count as usual.
     - What is paid by the year stays on (0.23.0, BAR-371). A refused add-on (a line that `requires` a plan: a pack, a Malafat add-on,
       extra users) beside a plan that is paid by the year stops alone, from its bill's own read-only day. Anything else refused turns
       off, from that day, every app of the organization except one whose plan is paid by the year and has nothing of its own refused but
