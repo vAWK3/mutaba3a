@@ -82,6 +82,19 @@ export function describeLedgerStorePartnerProfilesContract(name: string, makeSto
         expect(await store.memberships.find(userId, i.organizationId)).toMatchObject({ role: 'OWNER' });
         expect(await store.businessTeams.get(i.organizationId)).toMatchObject({ source: 'TEAM', mirroredMemberIds: [] });
         expect((await store.users.getById(userId))?.businessAt).toEqual(later);
+        // MUT-2898: its details in the Team service are still to be taken, by one visit at a time.
+        const carry = { organizationId: i.organizationId, at: new Date(later.getTime() + 1_000), until: new Date(later.getTime() + 31_000) };
+        expect(await store.businessTeams.pendingDetails([i.organizationId, randomUUID()])).toEqual([i.organizationId]);
+        const claims = await Promise.all([1, 2].map(() => store.businessTeams.claimDetails(carry)));
+        expect(claims.filter(Boolean)).toEqual([{ savedAs: null, fields: [], identityVersion: null }]);
+        const noted = { savedAs: 'v1', fields: ['legalName', 'phone'], identityVersion: 3 };
+        await store.businessTeams.noteDetails({ organizationId: i.organizationId, ...noted, at: carry.at });
+        expect(await store.businessTeams.claimDetails({ ...carry, at: carry.until, until: new Date(carry.until.getTime() + 30_000) })).toEqual(noted);
+        await store.businessTeams.releaseDetails(i.organizationId);
+        expect(await store.businessTeams.claimDetails(carry)).toEqual(noted);
+        await store.businessTeams.endDetails(i.organizationId);
+        expect(await store.businessTeams.pendingDetails([i.organizationId])).toEqual([]);
+        expect(await store.businessTeams.claimDetails({ ...carry, at: new Date(later.getTime() + 999_000) })).toBeNull();
         const events = await store.audit.listByOrganization(i.organizationId, 50);
         expect(events.find((e) => e.action === 'organization.added_from_team')?.metadata).toEqual({ home: 'makhzan', askedBy: 'MTB3A' });
         expect(events.map((e) => e.action)).toEqual(expect.arrayContaining(['organization.created', 'membership.granted']));

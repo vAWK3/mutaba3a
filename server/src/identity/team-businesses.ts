@@ -5,7 +5,8 @@ import type { Logger } from '../logger.js';
 import type { AddTeamBusinessInput, AddTeamBusinessResult, LedgerStore } from '../repositories/ports.js';
 import { slugify } from '../routes/admin.js';
 import { teamName } from '../scripts/team-backfill/plan.js';
-import type { TeamClient, TeamOrg, TeamOrgRow } from './team-client.js';
+import { TeamClientError, type TeamClient, type TeamOrg, type TeamOrgRow } from './team-client.js';
+import { carryFailure, type CarryTeamDetails } from './team-details.js';
 
 /**
  * BAR-131 (ADR-832): a business that started in another app (Makhzan first) gets its MTB3A record under the
@@ -54,16 +55,28 @@ const REFUSED_BRIEFLY_MS = 60_000;
 const NO_ANSWER_MS = 15_000;
 const REFUSED_MAX = 5_000;
 
-/** The first visit: every business the person owns in the Team service that MTB3A has no record of. Never throws. */
+/** MUT-2898: carries a new business's details within `budgetMs`. Never throws: the owner's next visit finishes it. */
+export async function carryWithin(carry: CarryTeamDetails, input: Omit<Parameters<CarryTeamDetails>[0], 'over'>, logger: Pick<Logger, 'warn'>, budgetMs = ADD_BUSINESSES_BUDGET_MS): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  let over = false;
+  const carrying = carry({ ...input, over: () => over }).catch((error: unknown) => logger.warn({ organizationId: input.organizationId, error: carryFailure(error) }, NOT_CARRIED));
+  await Promise.race([carrying, new Promise<void>((resolve) => { timer = setTimeout(() => { over = true; resolve(); }, budgetMs); })]);
+  clearTimeout(timer);
+}
+const NOT_CARRIED = 'a business’s details in the Team service were not taken; a later visit tries again';
+
+/** The first visit: every business the person owns in the Team service that MTB3A has no record of, then the details (MUT-2898) of those not taken yet. Never throws. */
 export function createAddOwnedTeamBusinesses(options: {
   store: LedgerStore;
   client: Pick<TeamClient, 'organization'>;
   orgsOf: (uid: string) => Promise<TeamOrgRow[]>;
   now: () => Date;
   logger: Logger;
+  /** null = the details are left where they are. */
+  carry: CarryTeamDetails | null;
   budgetMs?: number;
 }): AddOwnedTeamBusinesses {
-  const { store, client, orgsOf, now, logger, budgetMs = ADD_BUSINESSES_BUDGET_MS } = options;
+  const { store, client, orgsOf, now, logger, carry, budgetMs = ADD_BUSINESSES_BUDGET_MS } = options;
   const refusedUntil = new Map<string, number>();
   // By person too: what is refused to a former owner is not refused to the new one.
   const refusal = (userId: string, orgId: string) => `${userId} ${orgId}`;
@@ -72,13 +85,36 @@ export function createAddOwnedTeamBusinesses(options: {
     refusedUntil.set(refusal(userId, orgId), now().getTime() + ms);
   };
 
+  async function carryDetails(userId: string, requestId: string | null, orgIds: readonly string[], over: () => boolean): Promise<void> {
+    if (!carry || over()) return;
+    const pending = await store.businessTeams.pendingDetails(orgIds);
+    if (pending.length === 0) return;
+    const refuse = refuseOf(userId);
+    for (const { id } of (await store.organizations.getByIds(pending)).filter((o) => o.ownerUserId === userId)) {
+      try {
+        if (over()) return;
+        if ((await carry({ organizationId: id, ownerUserId: userId, requestId, over })) !== 'waiting') continue;
+        refuse(id);
+        logger.warn({ organizationId: id }, 'a business’s details stay in the Team service: they kept changing, or its signature or stamp can’t be used');
+      } catch (error) {
+        refuse(id, error instanceof TeamClientError && error.status === 404 ? REFUSED_MS : NO_ANSWER_MS);
+        logger.warn({ organizationId: id, error: carryFailure(error) }, NOT_CARRIED);
+      }
+    }
+  }
+
   async function add(userId: string, requestId: string | null, over: () => boolean): Promise<void> {
     const link = await store.barmajiyatIdentities.findByUser(userId);
     if (!link) return;
     const at = now();
-    const refuse = refuseOf(userId);
     const owned = (await orgsOf(link.uid)).filter((o) => o.isOwner && o.status === 'ACTIVE' && o.source === 'TEAM' && ORG_ID.test(o.orgId) && !((refusedUntil.get(refusal(userId, o.orgId)) ?? 0) > at.getTime()));
     if (owned.length === 0) return;
+    await addMissing(userId, link.uid, owned, requestId, at, over);
+    await carryDetails(userId, requestId, owned.map((o) => o.orgId), over);
+  }
+
+  async function addMissing(userId: string, uid: string, owned: readonly TeamOrgRow[], requestId: string | null, at: Date, over: () => boolean): Promise<void> {
+    const refuse = refuseOf(userId);
     const here = new Set((await store.organizations.getByIds(owned.map((o) => o.orgId))).map((o) => o.id));
     const missing = owned.filter((o) => !here.has(o.orgId));
     if (missing.length === 0) return;
@@ -94,7 +130,7 @@ export function createAddOwnedTeamBusinesses(options: {
         const name = nameOf(org);
         // MUT-2901: its owner may connect MTB3A any minute.
         if (!connected(org)) { refuse(orgId, REFUSED_BRIEFLY_MS); continue; }
-        if (!mayAdd(org, link.uid) || !name) { refuse(orgId); continue; }
+        if (!mayAdd(org, uid) || !name) { refuse(orgId); continue; }
         if (over()) return;
         const made = await addTeamBusiness(store, org, { ownerUserId: userId, name, defaultCurrency: own.defaultCurrency, timezone: own.timezone, freeBusinessCap, connection: null, requestId, at });
         if (made.kind === 'kept_records') {

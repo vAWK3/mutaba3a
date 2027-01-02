@@ -1,3 +1,4 @@
+import { firstLetterhead, NO_LETTERHEAD, type HeldLetterhead } from '../issuing/held-letterhead.js';
 import { firstContacts, NO_CONTACTS, patchContacts, type Contacts } from '../issuing/held-contacts.js';
 import { bellFieldsOf } from '../receipts/bell-target.js';
 import { firmOwnerAudit, isUncreatedFirm, settledFirmOwner } from '../firm-owner.js';
@@ -30,7 +31,7 @@ import type { OwnWithdrawalRecord, OwnWithdrawalRepository, RegularItemRecord, R
 import type { BudgetLineChangeRecord, BudgetLineRecord, BudgetRecord, BudgetRepository } from './ports.js';
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
-import { memoryBusinessTeams } from './memory-business-teams.js';
+import { memoryBusinessTeams, newCarry, type CarryRow } from './memory-business-teams.js';
 import type { BillingDetailsRecord } from '../billing-details/records.js';
 import { confirmedAtCreation } from '../billing-details/records.js';
 import { lockMemoryBillingCountry, memoryBillingDetails, otherConfirmedCountry } from './memory-billing-details.js';
@@ -827,6 +828,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly issuerMap = new Map<string, IssuerDetailsRecord>();
   /** MUT-2791: contacts held until a profile has issuer details (Postgres: `organizations.held*`). */
   private readonly heldContactsMap = new Map<string, Contacts>();
+  private readonly heldLetterheadMap = new Map<string, HeldLetterhead>();
   /** MUT-2143 (ADR-639): the person's document-type switches, per profile (the issuer details row's JSON in Postgres). */
   private readonly documentTypeSwitchMap = new Map<string, DocumentTypeSwitches>();
   private readonly issuedCounterMap = new Map<string, IssuedDocumentCounterRecord>();
@@ -2874,8 +2876,9 @@ export class MemoryLedgerStore implements LedgerStore {
       const existing = this.issuerMap.get(organizationId);
       if (expectedVersion === null) {
         if (existing) return { kind: 'stale', record: { ...existing } };
-        const record: IssuerDetailsRecord = { organizationId, ...input, ...firstContacts(input, this.heldContactsMap.get(organizationId) ?? NO_CONTACTS), version: 1, createdAt: at, updatedAt: at };
+        const record: IssuerDetailsRecord = { organizationId, ...input, ...firstContacts(input, this.heldContactsMap.get(organizationId) ?? NO_CONTACTS), ...firstLetterhead(input, this.heldLetterheadMap.get(organizationId) ?? NO_LETTERHEAD), version: 1, createdAt: at, updatedAt: at };
         this.heldContactsMap.delete(organizationId);
+        this.heldLetterheadMap.delete(organizationId);
         const countryBefore = this.rulesCountryOf(organizationId);
         this.issuerMap.set(organizationId, record);
         this.syncTaxIdentity(organizationId, record, countryBefore, at);
@@ -2898,6 +2901,12 @@ export class MemoryLedgerStore implements LedgerStore {
         this.partnerEventRows.changed(organizationId, at);
       }
       return { kind: 'held', contacts: { ...contacts }, changed };
+    },
+    getHeldLetterhead: async (organizationId) => ({ ...(this.heldLetterheadMap.get(organizationId) ?? NO_LETTERHEAD) }),
+    holdLetterhead: async (organizationId, letterhead) => {
+      if (this.issuerMap.has(organizationId)) return 'issuer_exists';
+      this.heldLetterheadMap.set(organizationId, { ...letterhead });
+      return 'held';
     },
     getSetup: async (organizationId) => {
       const r = this.issuingSetupMap.get(organizationId);
@@ -5921,7 +5930,8 @@ export class MemoryLedgerStore implements LedgerStore {
   };
 
   private readonly businessTeamRows = new Map<string, BusinessTeamRecord>();
-  readonly businessTeams = memoryBusinessTeams(this.businessTeamRows);
+  private readonly teamDetailsCarries = new Map<string, CarryRow>();
+  readonly businessTeams = memoryBusinessTeams(this.businessTeamRows, this.teamDetailsCarries);
   private readonly businessSetupRows = emptyBusinessSetupRows();
   readonly businessSetup = memoryBusinessSetup(this.businessSetupRows);
   private readonly billingDetailsRows = new Map<string, BillingDetailsRecord>();
@@ -10489,7 +10499,10 @@ export class MemoryLedgerStore implements LedgerStore {
     malafatCovers: (organizationId, at) => !this.billing.malafatPays || malafatGrantOf(organizationId, [...this.grants.values()], at) !== undefined,
     hasLiveKey: (organizationId) => [...this.keys.values()].some((k) => k.organizationId === organizationId && !k.revokedAt),
     hasLeftovers: (organizationId) => this.storagePurges.has(organizationId) || this.paperCopies.owesErasure(organizationId) || this.holdsIssuing(organizationId) || this.issuingRetentionLog.some((e) => e.organizationId === organizationId),
-    recordTeam: (organizationId, at) => void this.businessTeamRows.set(organizationId, { organizationId, source: 'TEAM', mirroredMemberIds: [], updatedAt: at }),
+    recordTeam: (organizationId, at) => {
+      this.businessTeamRows.set(organizationId, { organizationId, source: 'TEAM', mirroredMemberIds: [], updatedAt: at });
+      this.teamDetailsCarries.set(organizationId, newCarry());
+    },
     startAccess: (userId, organizationId, at) => this.startAccess(userId, organizationId, at),
     audit: (events, at) => this.pushEvents(events, at),
   });
@@ -11577,6 +11590,8 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, mark] of this.noteMarks) if (deleted.has(mark.organizationId)) this.noteMarks.delete(key);
     this.quoteDrafts.dropOrganizations(deleted);
     for (const id of deleted) this.businessTeamRows.delete(id);
+    for (const id of deleted) this.teamDetailsCarries.delete(id);
+    for (const id of deleted) this.heldLetterheadMap.delete(id);
     for (const id of deleted) this.businessSetupRows.leases.delete(id);
     for (const id of deleted) this.billingDetailsRows.delete(id);
     for (const [key, editor] of this.businessSetupRows.editors) if (deleted.has(editor.organizationId)) this.businessSetupRows.editors.delete(key);

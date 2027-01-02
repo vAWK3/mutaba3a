@@ -388,9 +388,11 @@ write('bankStatementReads.remove', ({ s, org, w }) => s.bankStatementReads.remov
 // Issued documents
 // A has invoicing details, so it holds nothing (MUT-2791): B, which has none until the putIssuer probe below, is where the write works.
 writeOwn('issuing.holdContacts', ({ s, org }) => s.issuing.holdContacts(org, { phone: '050-0000000' }, at(20)));
+writeOwn('issuing.holdLetterhead', ({ s, org }) => s.issuing.holdLetterhead(org, { documentStyle: 'MINIMAL', signerName: 'Changed' }));
 write('issuing.putIssuer', ({ s, org, w }) => s.issuing.putIssuer(org, { ...issuerDetails, legalName: 'Changed' }, org === w.B ? null : 1, at(20)));
 read('issuing.getIssuer', ({ s, org }) => s.issuing.getIssuer(org));
 read('issuing.getHeldContacts', ({ s, org }) => s.issuing.getHeldContacts(org));
+read('issuing.getHeldLetterhead', ({ s, org }) => s.issuing.getHeldLetterhead(org));
 read('issuing.rulesFactsOf', ({ s, org }) => s.issuing.rulesFactsOf([org]));
 read('issuing.getSetup', ({ s, org }) => s.issuing.getSetup(org));
 read('issuing.counters', ({ s, org }) => s.issuing.counters(org));

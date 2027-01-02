@@ -107,6 +107,8 @@ import { Redis } from '@upstash/redis';
 import { createLayeredMembershipStore, createLocalMembershipStore, createTeamMembershipChecker, createUpstashMembershipStore } from './identity/team-membership.js';
 import { prismaTeamSnapshotLoader } from './identity/team-snapshot-db.js';
 import { createAddOwnedTeamBusinesses } from './identity/team-businesses.js';
+import { createCarryTeamDetails } from './identity/team-details.js';
+import { logoPrints } from './issuing/pdf/render.js';
 import { createTeamRegister, TEAM_REGISTER_BUDGET_MS } from './identity/team-register.js';
 import { barmajiyatDoorOf } from './auth/barmajiyat-door.js';
 import { createTeamOwnerMove } from './identity/team-owner-move.js';
@@ -138,6 +140,8 @@ const store = PrismaLedgerStore.connect(config.DATABASE_URL, { billingDetailsDue
 // so the limits hold across Cloud Run instances; it is installed before the first limiter is built.
 /** BAR-46: this server's client of the Team service; null while no Team switch has given it an address and a key. */
 const teamClient = config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET ? new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }) : null;
+/** The countries this server issues in. */
+const invoicingJurisdictions = [...config.INVOICING_JURISDICTIONS, ...(config.CORE_INVOICING ? [CORE_LIVE] : [])];
 // BAR-69, BAR-131: one cached list of a person's businesses for both that read it.
 const teamVisitClient = config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET ? new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET, timeoutMs: 2_000 }) : null;
 const teamOrgsOf = teamVisitClient ? createTeamOrgsReader({ client: teamVisitClient, logger }) : null;
@@ -636,7 +640,7 @@ const app = createApp({
   // BAR-69: /v1/me's profile list follows the Team service (off = MTB3A's own list).
   teamProfiles: config.TEAM_PROFILE_LIST && teamClient && teamChecker && teamOrgsOf ? createTeamProfilesView({ identities: store.barmajiyatIdentities, client: teamClient, checker: teamChecker, logger, orgsOf: teamOrgsOf }) : null,
   // BAR-131: a business its owner started in another app gets its record when they open MTB3A.
-  addOwnedTeamBusinesses: config.TEAM_PROFILE_LIST && teamVisitClient && teamOrgsOf ? createAddOwnedTeamBusinesses({ store, client: teamVisitClient, orgsOf: teamOrgsOf, now: () => new Date(), logger }) : null,
+  addOwnedTeamBusinesses: config.TEAM_PROFILE_LIST && teamVisitClient && teamOrgsOf ? createAddOwnedTeamBusinesses({ store, client: teamVisitClient, orgsOf: teamOrgsOf, now: () => new Date(), logger, carry: createCarryTeamDetails({ store, client: teamVisitClient, now: () => new Date(), live: invoicingJurisdictions, prints: logoPrints }) }) : null,
   teamOrganizations: config.TEAM_PROFILE_LIST ? teamClient : null,
   // MUT-1893: a person the team removed is refused on their next request (off = MTB3A's own memberships decide alone).
   teamAccess: config.TEAM_ACCESS && teamChecker ? createTeamAccessGate({ teams: store.businessTeams, identities: store.barmajiyatIdentities, checker: teamChecker }) : null,
@@ -699,7 +703,7 @@ const app = createApp({
   malafatFirmIssuing: config.MALAFAT_FIRM_ISSUING,
   malafatMoneyRights: config.MALAFAT_MONEY_RIGHTS,
   // MUT-2419 (ADR-785): off until the portal's screens (MUT-2420) are out.
-  invoicingJurisdictions: [...config.INVOICING_JURISDICTIONS, ...(config.CORE_INVOICING ? [CORE_LIVE] : [])],
+  invoicingJurisdictions,
   // MUT-702 Part B: the plans on sale; a limit refusal offers the upgrade only while they are.
   paymentsOpen: config.PAYMENTS_OPEN,
   planSales: config.PLAN_CHECKOUT,

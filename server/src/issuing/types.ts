@@ -41,6 +41,8 @@ export type DealerType = (typeof DEALER_TYPES)[number];
 
 /** MUT-640: the document styles (layouts in pdf/styles). Kept here so the API schema doesn't load the PDF code. */
 export const DOCUMENT_STYLES = ['PROFESSIONAL', 'MODERN', 'MINIMAL'] as const;
+/** The style of new invoicing details while nobody has picked one. */
+export const DEFAULT_DOCUMENT_STYLE = 'PROFESSIONAL' satisfies (typeof DOCUMENT_STYLES)[number];
 export type DocumentStyle = (typeof DOCUMENT_STYLES)[number];
 
 /** MUT-640: the print colours before MUT-1611; kept for older phone builds, which still send `ink`. */
