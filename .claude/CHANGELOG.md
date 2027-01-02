@@ -9,6 +9,18 @@
 - Release: migration `20270102150000_mut2898_team_details` (one empty table, two nullable columns). Before or together with BAR-379's deploy (before-release.md).
 - Files: server/src/identity/{team-details,team-details-save,team-client,team-businesses}.ts, issuing/held-letterhead.ts, routes/partner-provisioning.ts, both stores; tests team-details, team-client-details, the storage contracts.
 
+## 2027-01-02 - A co-owner can mute the accountant whose messages they get (MUT-2916)
+- Why: an accountant's messages go to every owner, but the list to mute from read only the businesses a person created.
+- Changed: `/v1/me/accountant-message-mutes` reads the businesses they co-own too. Per person; a team member still gets 404. No new text, no API change.
+- Files: server/src/routes/accountant-messages.ts; tests routes-accountant-messages, the co-owners storage contract.
+
+## 2027-01-02 - An accountant invited from the setup page gets in on a phone (MUT-2892)
+- Why: the invitation from the Barmajiyat setup page has no MTB3A link; the phone app has to ask for it after a Barmajiyat sign-in, as the portal does.
+- Changed: `/v1/accountant-invites/waiting` answers the phone app too (no cookie, no cross-site call). The portal's own flow is unchanged and has phone-width QA flows.
+- Changed: Client books also shows to an accountant who accepted a business's invitation, while one they accepted is active (Basel, 2027-01-02; ADR-363 amended). `/v1/me` `user.features` names `client_books`; Add client and the plan offer stay with the role.
+- Release: after the server with migration `20270102140000_mut2892_team_accountant_invite`; the phone build comes after this server.
+- Files: server/src/routes/{accountants,me}.ts, accountants/grants.ts; src/hosted/pages/client-books/managerRules.ts; tests routes-accountant-team-invites, routes-client-books-shown, managerRules, ClientBooks; qa portal accountant-invite, sharing.
+
 ## 2027-01-02 - MUT-2913: a Malafat firm's printed fields are read-only for a partner who didn't create it
 - Why: the server refuses those fields (MUT-2647) but the portal still offered them, and Save failed with a general error.
 - Changed: the owner's tax identity answer names them (`setInMalafat`); the form shows them read-only with "Managed in Malafat", and the business-type card is not shown. The payment list in the income drawer has no stray bullets. API 1.718.0.

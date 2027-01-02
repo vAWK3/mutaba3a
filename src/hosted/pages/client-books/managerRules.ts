@@ -20,6 +20,17 @@ export function officeOf(me: unknown): DeskOffice | null {
   return office ?? null;
 }
 
+/** MUT-2892: `user.features` name for somebody who accepted a business's accountant invitation that is still active. */
+const CLIENT_BOOKS_FEATURE = 'client_books';
+
+/**
+ * Who sees Client books: the accountant role, a member of an accounting office, or an accountant a business invited
+ * (ADR-363, Basel 2027-01-02). The plan offer and Add client stay with the role. The server decides all three.
+ */
+export function seesClientBooks(me: unknown): boolean {
+  return isAccountantRole(me) || officeOf(me) !== null || ((me as { user?: { features?: string[] } } | undefined)?.user?.features?.includes(CLIENT_BOOKS_FEATURE) ?? false);
+}
+
 /**
  * MUT-2553: office staff who only submit expenses have nothing on the desk (the server scopes a SUBMITTER to no client).
  * The accountant role, or a client book of their own, still opens it. Acted on with the sidebar on only.

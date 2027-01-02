@@ -17,7 +17,7 @@ import { mailWanted } from '../email/unsubscribe.js';
 import { ApiError } from '../errors.js';
 import { identityIdempotent, IDEMPOTENCY_HEADER } from '../idempotency.js';
 import type { Logger } from '../logger.js';
-import { ownedProfilesOf } from '../personal-profile.js';
+import { ownedOrCoOwnedProfilesOf } from '../personal-profile.js';
 import type { PushService } from '../push/service.js';
 import type { RateLimiter } from '../rate-limit.js';
 import type { AccountantMessageBodies, AccountantMessageSendRecord, LedgerStore } from '../repositories/ports.js';
@@ -574,9 +574,9 @@ export function accountantMessageSendRoutes(options: AccountantMessageRouteOptio
     },
   );
 
-  /** The accountants who read a profile the person owns, and any they muted: the rows of Settings › Accountant. */
+  /** The accountants who read a profile the person owns or co-owns (who their messages go to, MUT-2916), and any they muted: the rows of Settings › Accountant. */
   async function mutesOf(userId: string) {
-    const owned = await ownedProfilesOf(baseStore, userId);
+    const owned = await ownedOrCoOwnedProfilesOf(baseStore, userId);
     const grants = (await Promise.all(owned.map((o) => baseStore.accountantGrants.listByOrganization(o.id)))).flat();
     const active = grants.filter((g) => g.status === 'ACTIVE' && g.accountantUserId !== null).map((g) => g.accountantUserId!);
     const mutes = await store.accountantMessages.listMutes(userId);

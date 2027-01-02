@@ -5,6 +5,12 @@ import { stubTurnstile } from '../../support/turnstile';
 import { OFFICE_A, QA_TERMS_VERSION, office } from '../../support/portal';
 import { ClientBooksApi, INVITE_TOKEN, STUDIO } from '../../support/clientBooksApi';
 import { FakeApi, expense } from '../../support/portalApi';
+import { identityWorld } from '../../support/identityWorld';
+import { businessOf, signedIn, type AccountantHarness } from '../../../server/src/__tests__/helpers/accountants';
+import { PASSWORD as SERVER_PASSWORD, provisionPerson } from '../../../server/src/__tests__/helpers/identity-app';
+import en from '../../../src/hosted/i18n/en.json' with { type: 'json' };
+import ar from '../../../src/hosted/i18n/ar.json' with { type: 'json' };
+import he from '../../../src/hosted/i18n/he.json' with { type: 'json' };
 
 /**
  * MUT-562 (layout B): the page an accountant invite's email opens, over MUT-559's routes in an in-memory API. Signed
@@ -228,5 +234,76 @@ test('At a period end the invite offer shows on Home: Not now hides it; I don\'t
     expect(await ar.evaluate(() => document.documentElement.dir)).toBe('rtl');
     await expect(offer.locator('[data-scene-art="tip-invite-accountant-rtl"]')).toHaveCount(1);
     await ar.close();
+  });
+});
+
+/**
+ * MUT-2892: an accountant invited from the business's setup page on Barmajiyat, on a phone's browser. Over the server's own
+ * app; only the Barmajiyat page and the Team service are stood in for.
+ */
+const WORDS = { en: en.hosted, ar: ar.hosted, he: he.hosted };
+const INVITED = { email: 'sami@khoury-cpa.com', email_verified: true };
+async function invitedWorld() {
+  const invites: Array<{ id: string; orgId: string; access: { mtb3a: 'READ' }; invitedBy: string; expiresAt: string }> = [];
+  const w = await identityWorld({ emailFirst: true, app: { accountantAccess: true, teamAccountantInvites: { accountantInvitesOf: async () => invites } } });
+  const h = w.h as unknown as AccountantHarness;
+  // Made over the portal's own origin, which this app answers to: "Rana Saleh".
+  const made = await provisionPerson(w.h);
+  const owner = await signedIn(h, made.email, SERVER_PASSWORD, made.id, '');
+  const client = await businessOf(h, owner, 'Studio');
+  await w.h.store.businessTeams.record({ organizationId: client, source: 'TEAM', mirroredMemberIds: [], at: new Date() });
+  const id = '5b1f0c1e-0000-4000-8000-000000000001';
+  invites.push({ id, orgId: client, access: { mtb3a: 'READ' }, invitedBy: 'qa-owner', expiresAt: new Date(Date.now() + 14 * 86_400_000).toISOString() });
+  return { ...w, client, link: `/waiting-invite?invite=${id}` };
+}
+
+for (const language of ['ar', 'he', 'en'] as const) {
+  test(`On a phone, the setup page's invitation ends in the client's books: ${language}`, { tag: '@portal.accountant-invite.from-setup-page-phone' }, async ({ page, step }) => {
+    const w = await invitedWorld();
+    const words = WORDS[language].accountantInvite;
+    await page.setViewportSize(PHONE);
+    await stubTurnstile(page);
+    await step('Open the link of the invitation: Barmajiyat, then the new account for it', async () => {
+      await w.open(page, `qa-new-${language}`, INVITED, w.link, language);
+      await expect(page).toHaveURL(/\/accountant-invite$/);
+      await expect(page.locator('html')).toHaveAttribute('dir', language === 'en' ? 'ltr' : 'rtl');
+      await expect(page.getByText(/Studio/).first()).toBeVisible();
+      await expectNoHorizontalOverflow(page, `The invitation, ${language}, 375`);
+    });
+    await step('Create the account: a name and the terms, no password', async () => {
+      await page.getByLabel(words.signup.name).fill('Sami Khoury');
+      await expect(page.locator('input[type="password"]')).toHaveCount(0);
+      await page.getByRole('checkbox').first().check();
+      await expectNoHorizontalOverflow(page, `The new account, ${language}, 375`);
+      await page.getByRole('button', { name: words.signup.submit }).click();
+    });
+    await step("The client's book opens, and nothing of their own was asked", async () => {
+      await expect(page).toHaveURL(new RegExp(`/client-books/${w.client}`));
+      await expect(page.getByRole('heading', { level: 1 })).toContainText('Studio');
+      await expectNoHorizontalOverflow(page, `The client's book, ${language}, 375`);
+    });
+  });
+}
+
+test('On a phone, someone with an account accepts the setup page’s invitation once signed in with Barmajiyat', { tag: '@portal.accountant-invite.from-setup-page-existing' }, async ({ page, step }) => {
+  const w = await invitedWorld();
+  await w.h.store.barmajiyatIdentities.link({ uid: 'qa-sami', userId: w.person.id, proof: 'EMAIL', at: new Date(), audit: [] });
+  await page.setViewportSize(PHONE);
+  await step('Open the link of the invitation', async () => {
+    await w.open(page, 'qa-sami', INVITED, w.link);
+    await expect(page.getByRole('heading', { name: "Accept Rana Saleh's invite?" })).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'Accept, 375');
+  });
+  await step('Accept', async () => {
+    await page.getByRole('button', { name: 'Accept' }).click();
+    await expect(page).toHaveURL(new RegExp(`/client-books/${w.client}`));
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Studio');
+  });
+  await step('Leave, and come back through Client books', async () => {
+    await page.goto(new URL('/', page.url()).toString());
+    await page.getByRole('link', { name: 'Client books' }).click();
+    await expect(page).toHaveURL(/\/client-books$/);
+    await expect(page.getByRole('link', { name: /Studio/ }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add client' })).toHaveCount(0);
   });
 });

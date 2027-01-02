@@ -594,6 +594,10 @@ export async function buildMe(
   if (budgetOn && !features.includes('budget')) features.push('budget');
   // MUT-2892: inviting an accountant, for every owner; `accountant_access` still names the person's own share links.
   if (accountantAccess && mayInviteAccountant(held) && !features.includes('accountant_invites')) features.push('accountant_invites');
+  // MUT-2892 (ADR-363, Basel 2027-01-02): Client books also shows to an accountant who accepted a business's invitation, while
+  // one they accepted is still active. Never through a business they work in themselves.
+  const worksIn = new Set(loaded.map(({ organization }) => organization.id));
+  if (clients?.invitedIds.some((id) => !worksIn.has(id)) && !features.includes('client_books')) features.push('client_books');
   if (portalNavOn && !features.includes('portal_nav')) features.push('portal_nav');
   // MUT-2510 (epic MUT-2509, ADR-759): the phone's new navigation, for everyone at once.
   if (phoneNavOn && !features.includes('phone_nav')) features.push('phone_nav');
@@ -898,7 +902,7 @@ function delegatedMe(me: Awaited<ReturnType<typeof buildMe>>, via: DelegatedVia)
   // MUT-1784: the address they sign in to Barmajiyat with is theirs to read, not a connected app's.
   const person = identity ? { ...rest, identity: { passkeys: identity.passkeys, passkeyDoor: identity.passkeyDoor } } : rest;
   // MUT-509: the inbox's routes are a person's session only (PERSON), never a delegated token's.
-  const user = { ...person, features: person.features.filter((f) => f !== 'invoice_inbox' && f !== 'invoice_copies' && f !== 'accountant_threads' && f !== 'savings_goals' && f !== 'own_withdrawals' && f !== 'phone_nav' && f !== 'approval_notices' && f !== 'document_requests') };
+  const user = { ...person, features: person.features.filter((f) => f !== 'invoice_inbox' && f !== 'invoice_copies' && f !== 'accountant_threads' && f !== 'savings_goals' && f !== 'own_withdrawals' && f !== 'phone_nav' && f !== 'approval_notices' && f !== 'document_requests' && f !== 'client_books') };
   return { user, profiles: me.profiles.filter((p) => p.id === via.organizationId), limits: me.limits, currencies: me.currencies, terms: me.terms, billingStanding: null };
 }
 
