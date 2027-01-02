@@ -643,11 +643,12 @@ export class FakePlanGateway implements PlanGateway {
     for (const [id, plan] of this.plans) if (plan.scheduleId === scheduleId) this.plans.set(id, { ...plan, managedBySchedule: false, scheduleId: null });
   }
 
-  async retax(input: RetaxInput): Promise<void> {
+  async retax(input: RetaxInput): Promise<'changed' | 'unchanged'> {
     this.calls.push(`retax:${input.subscriptionId}:${input.country}`);
     this.failing();
     this.retaxes.push(input);
     const plan = this.plans.get(input.subscriptionId);
     if (plan) this.plans.set(input.subscriptionId, { ...plan, taxRateIds: [...input.taxRates], automaticTax: false });
+    return 'changed';
   }
 }

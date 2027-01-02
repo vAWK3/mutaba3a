@@ -1735,6 +1735,12 @@ export const PROMO_SENDER: Record<UserLocale, string> = {
   ar: 'أرسلتها Barmajiyat Ltd، 65 London Wall، لندن، المملكة المتحدة. للتواصل: info@mtb3a.com.',
   he: 'נשלח על ידי Barmajiyat Ltd, 65 London Wall, לונדון, בריטניה. ליצירת קשר: info@mtb3a.com.',
 };
+/** MUT-2877 (Basel, 2027-01-02): every offer's footer calls itself promotional, until the lawyer's answer on s.30A. */
+const PROMOTIONAL_LINE: Record<UserLocale, string> = {
+  en: 'This is a promotional email from MTB3A',
+  ar: 'هذه رسالة إعلانية من متابعة',
+  he: 'זוהי הודעה שיווקית מ-MTB3A',
+};
 /**
  * MUT-534 (plan §6, copy approved by Basel 2026-11-02; ADR-243 overrides ADR-159 §5 for this mail): 30 and 90 days
  * after a paid plan ended. The records are still there; the first month back costs the list price less the come-back
@@ -1765,7 +1771,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       // ADR-279: a promotional mail always offers its way out
       optOut: { text: "Don't want offers from MTB3A?", label: 'Unsubscribe.', href: offLink, after: 'Emails about your account still reach you.' },
       sender: PROMO_SENDER.en,
-      promotionalLine: 'This is a promotional email from MTB3A',
+      promotionalLine: PROMOTIONAL_LINE.en,
     };
   },
   ar: ({ stage, firstMonth, listMonth, firstYear, listYear, currency, subscribeLink, offLink, plan }) => {
@@ -1791,7 +1797,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       outro: [['هذا العرض مرة واحدة فقط.']],
       optOut: { text: 'لا تريد عروضًا من متابعة؟', label: 'ألغِ الاشتراك.', href: offLink, after: 'وتبقى الرسائل المتعلقة بحسابك تصلك.' },
       sender: PROMO_SENDER.ar,
-      promotionalLine: 'هذه رسالة إعلانية من متابعة',
+      promotionalLine: PROMOTIONAL_LINE.ar,
     };
   },
   he: ({ stage, firstMonth, listMonth, firstYear, listYear, currency, subscribeLink, offLink, plan }) => {
@@ -1816,7 +1822,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       outro: [['ההצעה חד-פעמית בלבד.']],
       optOut: { text: 'להפסיק לקבל הצעות מ-MTB3A?', label: 'ביטול הרישום.', href: offLink, after: 'הודעות על החשבון ממשיכות להישלח.' },
       sender: PROMO_SENDER.he,
-      promotionalLine: 'זוהי הודעה שיווקית מ-MTB3A',
+      promotionalLine: PROMOTIONAL_LINE.he,
     };
   },
 };
@@ -2632,6 +2638,7 @@ function productNewsBody(vars: TemplateVars['product-news'], locale: UserLocale)
     intro: vars.paragraphs.length > 0 ? vars.paragraphs : [[vars.subject]],
     optOut: { text: words.optOut.text, label: words.optOut.label, href: vars.offLink, after: words.optOut.after },
     sender: PROMO_SENDER[locale],
+    promotionalLine: PROMOTIONAL_LINE[locale],
   };
 }
 /** The picture's words: the guide's title is what it shows. */
@@ -2654,6 +2661,7 @@ function weeklyGuideBody({ guideId, link, offLink }: TemplateVars['weekly-guide'
     action: { label: mail.button, href: link },
     optOut: { text: '', label: GUIDE_STOP[locale], href: offLink, after: '' },
     sender: PROMO_SENDER[locale],
+    promotionalLine: PROMOTIONAL_LINE[locale],
     plainFooter: true,
   };
 }
@@ -2810,6 +2818,7 @@ function earlierWelcomeBody(locale: UserLocale, vars: TemplateVars['earlier-welc
     signoff: { text: w.signoff, signed: w.signed },
     optOut: { text: w.optOut.text, label: w.optOut.label, href: vars.offLink, after: w.optOut.after },
     sender: PROMO_SENDER[locale],
+    promotionalLine: PROMOTIONAL_LINE[locale],
   };
 }
 
