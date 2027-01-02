@@ -136,7 +136,22 @@ async function teamAllows(options: SetupDoorOptions, held: MembershipRecord, kno
   return verdict === 'allowed';
 }
 
-async function rightsOf(options: SetupDoorOptions, organization: Organization, claims: IdentityClaims, userId: string | null): Promise<SetupRights> {
+/**
+ * MUT-2891: an ACTIVE Admin in the Team service's own answer for this person and this business, where it keeps the team.
+ * A mirrored team only copies MTB3A's owners, so its Admin who is no owner here is a copy not yet brought up to date.
+ */
+const namesAdmin = (team: MembershipCheck | undefined) => team?.verdict === 'ACTIVE' && !team.stale && team.role === 'ADMIN' && team.source === 'TEAM';
+
+/** Asked again before such an Admin's write: a removal or demotion counts at once, and no answer is a refusal. */
+export async function assertStillNamesAdmin(options: SetupDoorOptions, caller: SetupCaller): Promise<void> {
+  const team = await options.team?.fresh(caller.organization.id, caller.person.claims.uid);
+  if (team?.verdict === 'UNAVAILABLE') throw unchecked();
+  if (!namesAdmin(team)) throw notAllowed('business', 'edit');
+}
+
+export const notAllowed = (section: Section, need: string) => new ApiError('ROLE_NOT_PERMITTED', 'Your part in this business does not allow this', { section, need });
+
+async function rightsOf(options: SetupDoorOptions, provider: SetupProvider, organization: Organization, claims: IdentityClaims, userId: string | null): Promise<SetupRights> {
   const held = userId ? await options.store.memberships.find(userId, organization.id) : null;
   const team = await options.team?.check(organization.id, claims.uid);
   const membership = held && (await teamAllows(options, held, team ?? null)) ? held : null;
@@ -147,6 +162,8 @@ async function rightsOf(options: SetupDoorOptions, organization: Organization, c
     mainOwner: owner && mainOwnerOf(organization) === userId,
     role: membership?.role ?? null,
     teamAdmin: team?.verdict === 'ACTIVE' && team.role === 'ADMIN',
+    // The setup page's alone: no connected app gets it.
+    teamNamesAdmin: provider === SETUP_PAGE_PROVIDER && namesAdmin(team),
     peopleEditor,
   });
   if (own) return own;
@@ -162,7 +179,7 @@ export async function setupCaller(c: Context<AppEnv>, options: SetupDoorOptions,
   if (!claims) throw noToken();
   const organization = await businessFor(options, provider, profileId);
   const userId = await accountOf(options, claims, organization.id);
-  const own = await rightsOf(options, organization, claims, userId);
+  const own = await rightsOf(options, provider, organization, claims, userId);
   return { provider, organization, person: { claims, userId }, own, rights: narrowed(own, holding(provider)) };
 }
 
@@ -193,7 +210,7 @@ export function assertMay(caller: SetupCaller, section: Section, need: string): 
   const read = (rights: SetupRights) => (rights[section] as Record<string, unknown>)[need];
   if (read(caller.rights)) return;
   if (read(caller.own)) throw new ApiError('INSUFFICIENT_SCOPE', 'This app may not do this', { required: `${section}.${need}` });
-  throw new ApiError('ROLE_NOT_PERMITTED', 'Your part in this business does not allow this', { section, need });
+  throw notAllowed(section, need);
 }
 
 /** A sensitive change (or read) takes a passkey or an emailed code at most 10 minutes old. */

@@ -60,6 +60,8 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1363: the person's other profiles, for the To review row's "Also in" chip (names only; siblings.ts keeps to what the caller owns).
     listOwnedBy: 'read',
     updateOwned: 'sessionOnly',
+    // MAL-2041: a Malafat firm's own key sends the firm's main name (/v1/integration/firm-name).
+    renameMalafatFirm: { write: 'integration' },
     typeChangeImpact: 'sessionOnly',
     // MUT-300: the owner's own request (ownership is the route's ownedBy check); enabling, declining and the listing are the operator's.
     setTeam: 'operator',

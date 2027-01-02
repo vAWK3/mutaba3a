@@ -5,6 +5,7 @@ import { IdNumberVault } from '../payroll/id-number.js';
 import type { MembershipCheck } from '../identity/team-membership.js';
 import type { IntegrationProvider } from '../repositories/ports.js';
 import { accountantHarness, businessOf, json, person } from './helpers/accountants.js';
+import { reroleMember } from './helpers/roles.js';
 import { identityApp, read, SAME_ORIGIN, type Loose } from './helpers/identity-app.js';
 
 /** MUT-2505 (ADR-806): the business setup routes, per person and per app. */
@@ -23,7 +24,10 @@ function setup(options: { on?: boolean; app?: Record<string, unknown> } = {}) {
     },
   };
   const teamRows = new Map<string, MembershipCheck>();
-  const team = { check: async (orgId: string, uid: string): Promise<MembershipCheck> => teamRows.get(`${orgId}:${uid}`) ?? { verdict: 'UNKNOWN', stale: false, source: null, role: null } };
+  /** What the Team service says when asked now, where the cached answer above is older. */
+  const teamNow = new Map<string, MembershipCheck>();
+  const check = async (orgId: string, uid: string): Promise<MembershipCheck> => teamRows.get(`${orgId}:${uid}`) ?? { verdict: 'UNKNOWN', stale: false, source: null, role: null };
+  const team = { check, fresh: async (orgId: string, uid: string): Promise<MembershipCheck> => teamNow.get(`${orgId}:${uid}`) ?? check(orgId, uid) };
   const h = identityApp({
     app: {
       partnerServiceTokens: { MTHOOL, MALAFAT },
@@ -66,7 +70,7 @@ function setup(options: { on?: boolean; app?: Record<string, unknown> } = {}) {
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
   }
-  return { ...h, teamRows, account, person, business, connect, call };
+  return { ...h, teamRows, teamNow, account, person, business, connect, call };
 }
 
 const code = async (res: Response) => {
@@ -480,7 +484,8 @@ describe('the logo (MUT-2731)', () => {
   it('refuses anyone who is not an owner, and an owner of another business', async () => {
     const { h, id, owner, get, put, logoId } = await owned();
     const { versions } = await get();
-    h.teamRows.set(`${id}:admin`, { verdict: 'ACTIVE', stale: false, source: 'TEAM', role: 'ADMIN' });
+    // A mirrored team's Admin: the Team Admin of a business the Team service keeps may (MUT-2891, below).
+    h.teamRows.set(`${id}:admin`, { verdict: 'ACTIVE', stale: false, source: 'MIRROR', role: 'ADMIN' });
     expect(await code(await put(versions.logo, { uid: 'admin' }))).toEqual([403, 'ROLE_NOT_PERMITTED', null]);
     const stranger = await h.person();
     const theirs = await h.business(stranger.userId);
@@ -690,5 +695,93 @@ describe('a change made on MTB3A’s own screens (MUT-2506)', () => {
       const types = (await h.store.partnerEvents.feed('MALAFAT', { afterSeq: 0, limit: 50, at: h.now() })).map((e) => e.type);
       expect(types.includes('money_setup.changed')).toBe(on);
     }
+  });
+});
+
+describe('a Team Admin who is no owner in MTB3A (MUT-2891)', () => {
+  const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
+  const row = (role: 'ADMIN' | 'MEMBER', over: Partial<MembershipCheck> = {}): MembershipCheck => ({ verdict: 'ACTIVE', stale: false, source: 'TEAM', role, ...over });
+
+  async function world(app: Record<string, unknown> = {}) {
+    const h = setup({ app });
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const admin = await h.account();
+    h.teamRows.set(`${id}:${admin.uid}`, row('ADMIN'));
+    const get = async (uid = admin.uid) => read(await h.call('SETUP', id, '/business', { uid }));
+    const name = async (body: unknown, uid = admin.uid, provider: 'SETUP' | 'MTHOOL' = 'SETUP') =>
+      h.call(provider, id, '/business/name', { uid, verb: 'PATCH', body, headers: { ...key(), 'if-match': (await get(owner.uid)).versions.name } });
+    const logo = async (uid = admin.uid) => h.app.request(`/partner/v1/SETUP/profiles/${id}/setup/images/logo`, {
+      method: 'PUT', body: PNG,
+      headers: { 'x-service-token': PAGE, authorization: `Bearer ${uid}|other|1`, 'content-type': 'image/png', ...key(), 'if-match': (await get(owner.uid)).versions.logo },
+    });
+    return { h, owner, id, admin, get, name, logo };
+  }
+
+  it('changes the names per language and the logo', async () => {
+    const { get, name, logo } = await world();
+    expect((await get()).rights).toMatchObject({ edit: false, editNames: true });
+    expect((await name({ names: { he: 'סטודיו', en: 'Studio' } })).status).toBe(200);
+    expect((await logo()).status).toBe(200);
+    expect(await get()).toMatchObject({ name: 'Atelier', names: { he: 'סטודיו', en: 'Studio' }, logo: { contentType: 'image/png' } });
+  });
+
+  it('and nothing else: not the main name, colour, links, legal, address or contact', async () => {
+    const { h, id, admin, get, name } = await world();
+    for (const body of [{ name: 'Other' }, { colour: '#000000' }, { social: { x: 'https://x.com/a' } }, { names: { he: 'א' }, name: 'Other' }]) {
+      expect(await code(await name(body))).toEqual([403, 'ROLE_NOT_PERMITTED', null]);
+    }
+    for (const path of ['/business/legal', '/business/address', '/business/contact']) {
+      const res = await h.call('SETUP', id, path, { uid: admin.uid, method: 'passkey', verb: 'PATCH', body: path === '/business/address' ? { line1: 'A', city: 'B' } : path === '/business/legal' ? { legalName: 'X' } : { phone: '04-1234567' }, headers: { ...key(), 'if-match': 'any' } });
+      expect(res.status, path).toBe(403);
+    }
+    expect(await get()).toMatchObject({ name: 'Atelier', names: { he: null }, colour: null });
+  });
+
+  it('is refused at once when removed or demoted, and when the Team service says nothing', async () => {
+    const { h, id, admin, name, logo } = await world();
+    const now = (answer: MembershipCheck) => h.teamNow.set(`${id}:${admin.uid}`, answer);
+    for (const answer of [row('MEMBER'), row('ADMIN', { verdict: 'REMOVED' }), row('ADMIN', { verdict: 'UNKNOWN', role: null })]) {
+      now(answer);
+      expect((await name({ names: { he: 'א' } })).status).toBe(403);
+      expect((await logo()).status).toBe(403);
+    }
+    now({ verdict: 'UNAVAILABLE', stale: false, source: null });
+    expect((await name({ names: { he: 'א' } })).status).toBe(503);
+    expect((await logo()).status).toBe(503);
+  });
+
+  it('is nobody on another business, through an app, on a mirrored team, or on an answer from the outage grace', async () => {
+    const { h, id, admin, name } = await world();
+    const other = await h.person();
+    const theirs = await h.business(other.userId);
+    expect((await h.call('SETUP', theirs, '/business/name', { uid: admin.uid, verb: 'PATCH', body: { names: { he: 'א' } }, headers: { ...key(), 'if-match': 'any' } })).status).toBe(404);
+    await h.connect(id, 'MTHOOL');
+    expect((await name({ names: { he: 'א' } }, admin.uid, 'MTHOOL')).status).toBeGreaterThanOrEqual(403);
+    for (const over of [{ source: 'MIRROR' as const }, { stale: true }]) {
+      h.teamRows.set(`${id}:${admin.uid}`, row('ADMIN', over));
+      expect((await name({ names: { he: 'א' } })).status).toBe(403);
+    }
+  });
+
+  it('a Member, a Submitter and a stranger change nothing', async () => {
+    const { h, id, name, logo } = await world();
+    const member = await h.account();
+    h.teamRows.set(`${id}:${member.uid}`, row('MEMBER'));
+    const stranger = await h.person();
+    const submitter = await h.person();
+    await h.store.memberships.grant(submitter.userId, id, h.now());
+    await reroleMember(h.store, submitter.userId, id, 'SUBMITTER');
+    for (const uid of [member.uid, stranger.uid, submitter.uid]) {
+      expect((await name({ names: { he: 'א' } }, uid)).status).toBeGreaterThanOrEqual(403);
+      expect((await logo(uid)).status).toBeGreaterThanOrEqual(403);
+    }
+  });
+
+  it('keeps a Malafat firm’s main name locked, and still changes its names per language', async () => {
+    const { h, id, name } = await world({ malafatFirmIssuing: true });
+    (h.store as unknown as { orgs: Map<string, { memberSyncAt: Date | null }> }).orgs.get(id)!.memberSyncAt = h.now();
+    expect((await name({ name: 'Other' })).status).toBe(403);
+    expect((await name({ names: { he: 'א' } })).status).toBe(200);
   });
 });

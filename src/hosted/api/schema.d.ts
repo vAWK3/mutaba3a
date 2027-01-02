@@ -13418,6 +13418,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/integration/firm-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Send the firm’s new main name from Malafat (MAL-2041)
+         * @description A Malafat firm’s main name is Malafat’s: nobody in MTB3A can change it. Send it when the firm is renamed, and once for a firm whose names differ. Trimmed, 1 to 200 characters. Naturally idempotent (the name as it is answers `changed: false` and writes nothing), so a failed send is simply sent again. Audited; MTB3A passes it on to the Team service. Since 1.712.0-mal2041.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FirmNameRequest"];
+                };
+            };
+            responses: {
+                /** @description The firm’s main name, and whether this call changed it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FirmNameResponse"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope; CAPABILITY_NOT_ALLOWED (the operation is not part of the key’s app); PRINCIPAL_NOT_ACCEPTED reason KEY_OF_ANOTHER_APP */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT with details.reason NOT_CONNECTED: bind the tenant first; NOT_A_MALAFAT_FIRM: Malafat has never synced this business’s members, so its owners name it */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/integration/matter-link": {
         parameters: {
             query?: never;
@@ -102747,6 +102835,13 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        FirmNameResponse: {
+            name: string;
+            changed: boolean;
+        };
+        FirmNameRequest: {
+            name: string;
+        };
         MatterLinkResponse: {
             template: string | null;
         };
@@ -112248,8 +112343,10 @@ export interface components {
                 sales: number;
                 /** @description Input lines (approved expenses with VAT and the supplier's VAT number). */
                 inputs: number;
-                /** @description Expenses with VAT left out: no supplier VAT number, or not in shekels. */
+                /** @description Expenses with VAT left out: no supplier VAT number, not in shekels, or a supplier outside Israel. */
                 excluded: number;
+                /** @description Since 1.713.0-mut2890: of the expenses left out, how many a file downloaded earlier for this period held (or may have), their supplier since marked outside Israel. */
+                droppedAbroad?: number;
             };
             /**
              * @description Since 1.549.0-mut1640 (MUT-1640, DOCUMENTS_ZIP_JOB): `type=documents` only, the zip may not finish streaming in one request. Prepare it with POST /v1/period-downloads/documents-job instead.
@@ -117613,6 +117710,8 @@ export interface components {
             business: {
                 read: boolean;
                 edit: boolean;
+                /** @description Change the names per language and the logo. With `edit` false (a Team Admin who is no owner in MTB3A, on the setup page) those alone: PATCH …/business/name takes `names` only. Since 1.711.0-mut2891. */
+                editNames: boolean;
                 /** @description Company, VAT file and withholding file numbers. */
                 taxNumbers: boolean;
                 papers: boolean;
@@ -117720,6 +117819,8 @@ export interface components {
             rights: {
                 read: boolean;
                 edit: boolean;
+                /** @description Change the names per language and the logo. With `edit` false (a Team Admin who is no owner in MTB3A, on the setup page) those alone: PATCH …/business/name takes `names` only. Since 1.711.0-mut2891. */
+                editNames: boolean;
                 /** @description Company, VAT file and withholding file numbers. */
                 taxNumbers: boolean;
                 papers: boolean;

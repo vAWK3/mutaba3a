@@ -6,6 +6,7 @@ import { hasPack, packFor, type ExpenseForPcn874, type Pcn874File, type VatDetai
 import type { IssuerDetailsRecord, LedgerStore, Organization } from '../repositories/ports.js';
 import { effectiveKind, vatPackFor } from './pack.js';
 import type { VatPeriod, VatPeriodKind } from './types.js';
+import type { AbroadExpense } from './redownload.js';
 
 /**
  * MUT-1323: the detailed VAT report (Israel: PCN874) as the core sees it: which VAT period a download names, whether the
@@ -83,12 +84,12 @@ const EXPENSES_PAGE = 500;
  * those with a document behind them: input VAT needs the supplier's invoice, and it is the set an accountant sees
  * (accountantExpenseView), so the owner's file and the accountant's are the same file.
  */
-async function expensesIn(store: LedgerStore, organizationId: string, period: VatPeriod): Promise<ExpenseForPcn874[]> {
-  const out: ExpenseForPcn874[] = [];
+async function expensesIn(store: LedgerStore, organizationId: string, period: VatPeriod): Promise<Array<ExpenseForPcn874 & { createdAt: Date }>> {
+  const out: Array<ExpenseForPcn874 & { createdAt: Date }> = [];
   let cursor = null as Parameters<LedgerStore['expenses']['list']>[2]['cursor'];
   do {
     const page = await store.expenses.list(organizationId, { from: period.startDate, to: period.endDate, withReceipt: true, ...COUNTED }, { limit: EXPENSES_PAGE, cursor });
-    for (const e of page.items) out.push({ id: e.id, occurredOn: e.occurredOn, currency: e.currency, amountMinor: e.amountMinor, netMinor: e.netMinor, vatMinor: e.vatMinor, vendorId: e.vendorId, allocationNumber: e.allocationNumber, approval: e.approval, deletedAt: e.deletedAt });
+    for (const e of page.items) out.push({ id: e.id, occurredOn: e.occurredOn, currency: e.currency, amountMinor: e.amountMinor, netMinor: e.netMinor, vatMinor: e.vatMinor, vendorId: e.vendorId, allocationNumber: e.allocationNumber, approval: e.approval, deletedAt: e.deletedAt, createdAt: e.createdAt });
     cursor = page.nextCursor;
   } while (cursor);
   return out;
@@ -121,7 +122,7 @@ async function withLateNumbers(store: LedgerStore, organizationId: string, count
 }
 
 /** The file for an offered period: the issuer's pack builds it from the period's documents, expenses and suppliers. */
-export async function buildVatDetailed(store: LedgerStore, profile: VatDetailedProfile, period: VatPeriod, now: Date): Promise<Pcn874File> {
+export async function buildVatDetailed(store: LedgerStore, profile: VatDetailedProfile, period: VatPeriod, now: Date): Promise<Pcn874File & { abroad: AbroadExpense[] }> {
   const issuer = profile.issuer;
   const report = issuer ? packFor(issuer.country).vatDetailedReport : undefined;
   if (!issuer?.vatId || !report) throw new Error('vat-detailed: built for a profile it is not offered to');
@@ -130,7 +131,7 @@ export async function buildVatDetailed(store: LedgerStore, profile: VatDetailedP
   const [issued, expenses] = await Promise.all([store.issuing.inRange(organizationId, period.startDate, period.endDate).then((docs) => docs.filter((d) => isStatutoryDocType(d.docType) && !isNoMoneyDocType(d.docType))), expensesIn(store, organizationId, period)]);
   const vendorIds = [...new Set(expenses.flatMap((e) => (e.vendorId ? [e.vendorId] : [])))];
   const vendors = vendorIds.length > 0 ? await store.vendors.listByIds(organizationId, vendorIds) : [];
-  return report.build({
+  const file = report.build({
     dealer: issuer.vatId,
     period,
     generatedOn: todayIn(profile.organization.timezone, now),
@@ -139,4 +140,6 @@ export async function buildVatDetailed(store: LedgerStore, profile: VatDetailedP
     vendorRegistrations: new Map(vendors.map((v) => [v.id, v.registrationNo])),
     vendorCountries: new Map(vendors.map((v) => [v.id, v.country])),
   });
+  const createdAt = new Map(expenses.map((e) => [e.id, e.createdAt]));
+  return { ...file, abroad: file.abroadExpenses.map(({ id, numbered }) => ({ id, numbered, createdAt: createdAt.get(id)! })) };
 }

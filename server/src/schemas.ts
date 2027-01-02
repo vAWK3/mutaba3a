@@ -207,6 +207,10 @@ export const MatterLinkRequestSchema = z
   .openapi('MatterLinkRequest');
 export const MatterLinkResponseSchema = z.object({ template: z.string().nullable() }).openapi('MatterLinkResponse');
 
+/** MAL-2041: a Malafat firm's main name, as the owner's rename takes it (`SetupChangeName.name`). */
+export const FirmNameRequestSchema = z.object({ name: z.string().trim().min(1).max(200) }).strict().openapi('FirmNameRequest');
+export const FirmNameResponseSchema = z.object({ name: z.string(), changed: z.boolean() }).openapi('FirmNameResponse');
+
 export const DisconnectIntegrationResponseSchema = z
   .object({
     integration: IntegrationSchema,
@@ -8541,7 +8545,8 @@ export const PeriodDownloadTicketSchema = z
         period: z.string().openapi({ description: 'The VAT period key, e.g. `2026-B5` (September and October 2026).', example: '2026-B5' }),
         sales: z.number().int().openapi({ description: 'Sales lines (tax invoices, invoice-receipts and credit notes dated in the period).' }),
         inputs: z.number().int().openapi({ description: 'Input lines (approved expenses with VAT and the supplier\'s VAT number).' }),
-        excluded: z.number().int().openapi({ description: 'Expenses with VAT left out: no supplier VAT number, or not in shekels.' }),
+        excluded: z.number().int().openapi({ description: 'Expenses with VAT left out: no supplier VAT number, not in shekels, or a supplier outside Israel.' }),
+        droppedAbroad: z.number().int().optional().openapi({ description: 'Since 1.713.0-mut2890: of the expenses left out, how many a file downloaded earlier for this period held (or may have), their supplier since marked outside Israel.' }),
       })
       .optional()
       .openapi({ description: 'Since 1.417.0 (MUT-1323): `type=vat-detailed` only, what the file holds.' }),
