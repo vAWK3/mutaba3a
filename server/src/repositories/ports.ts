@@ -5731,12 +5731,12 @@ export interface ProvisionRepository {
   countCreatedSince(accountantUserId: string, since: Date): Promise<number>;
   /** MUT-764: this accountant's existing-address attempts at or after `since` (`accountant.customer_lookup_existing` audit rows by actor), for the daily lookup limit. */
   countLookupsSince(accountantUserId: string, since: Date): Promise<number>;
-  /** MUT-764: provisioned accounts that still have no password (the operator's list), newest first. */
+  /** MUT-764: provisioned accounts nobody has ever claimed (the operator's list), newest first. */
   listUnclaimed(input: { limit: number }): Promise<UnclaimedProvisionedAccount[]>;
   /**
    * MUT-765 (ACCT-6, ACCT-10, R6): one transaction under the customer's row lock. Refuses `not_found` unless the
    * customer was provisioned by this accountant (and he still holds the ACTIVE grant on their business profile), and
-   * `claimed` once they have a password. With `email`: refuses `email_taken` when another account holds it (the signup
+   * `claimed` once they ever claimed it (MUT-2864: an operator `--lock` does not undo that). With `email`: refuses `email_taken` when another account holds it (the signup
    * lock), else moves the account to it. Then cancels every open link, writes the fresh SETUP link with the new claim
    * code's digest (attempts 0, mail PENDING) and `auditFor(...)`.
    */
@@ -5817,7 +5817,7 @@ export interface ProvisionedCustomerRow {
   displayName: string;
   locale: UserLocale;
   provisionedAt: Date;
-  /** True once the customer has set a password. */
+  /** True once the customer has claimed the account; an operator `--lock` does not undo it (MUT-2864). */
   claimed: boolean;
   /** MUT-2375: the marketing choice on record (none = false); null once claimed or once the person answered themselves. */
   marketingEmail: boolean | null;
@@ -5827,7 +5827,7 @@ export interface ProvisionedCustomerRow {
   link: (ProvisionedSetupLink & { usedAt: Date | null; cancelledAt: Date | null; createdAt: Date }) | null;
 }
 
-/** One provisioned account not yet claimed (no password). `accountantUserId` is null once the accountant's account is deleted. */
+/** One provisioned account never claimed. `accountantUserId` is null once the accountant's account is deleted. */
 export interface UnclaimedProvisionedAccount {
   userId: string;
   email: string;

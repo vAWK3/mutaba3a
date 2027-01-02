@@ -655,7 +655,7 @@ model User {
   paidTrialOfferedAt              DateTime?
   paidTrialUsedAt                 DateTime?
   /// MUT-763 (accountant channel): the accountant who created this person's account (SET NULL when theirs is deleted),
-  /// and when. "Unclaimed" is derived (passwordHash IS NULL AND provisionedAt IS NOT NULL: provisionedAt survives the accountant leaving), never stored.
+  /// and when. "Unclaimed" is derived (passwordHash IS NULL, no redeemed account_setup_tokens row (an operator --lock clears the password: MUT-2864), and provisionedAt IS NOT NULL: it survives the accountant leaving), never stored.
   provisionedByUserId             String?    @db.Uuid
   provisionedBy                   User?      @relation("UsersProvisioned", fields: [provisionedByUserId], references: [id], onDelete: SetNull)
   provisionedAt                   DateTime?

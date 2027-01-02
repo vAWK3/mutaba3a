@@ -288,6 +288,33 @@ export function describeLedgerStoreAccountantProvisionContract(name: string, mak
         expect(await store.provision.reissue(reissueInput(a.userId, c.user.id))).toEqual({ kind: 'claimed' });
       });
 
+      it('MUT-2864: an operator lock never makes a claimed customer unclaimed again', async () => {
+        const store = await makeStore();
+        const a = await accountant(store);
+        const input = provisionInput(a.userId);
+        const claimed = created(await store.provision.create(input));
+        const never = created(await store.provision.create(provisionInput(a.userId)));
+        const redeemed = await store.accountSetup.redeem({ tokenDigest: input.setupLink.tokenDigest, passwordHash: '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA', at: at(40), audit: [], terms: { version: '2026-10-19', locale: 'en', textSha256: 'a'.repeat(64), surface: 'portal', clientRelease: null }, termsAudit: [] });
+        expect(redeemed?.id).toBe(claimed.user.id);
+        for (const person of [claimed, never]) {
+          await store.accountSetup.issue({ userId: person.user.id, tokenDigest: `l-${unique()}${unique()}`, purpose: 'RESET', at: at(41), expiresAt: at(5000), lock: true, audit: [] });
+          expect((await store.users.getById(person.user.id))?.passwordHash).toBeNull();
+        }
+
+        expect(await store.provision.reissue(reissueInput(a.userId, claimed.user.id))).toEqual({ kind: 'claimed' });
+        expect(await store.provision.reissue(reissueInput(a.userId, claimed.user.id, { email: 'moved-2864@example.ps' }))).toEqual({ kind: 'claimed' });
+        expect((await store.users.getById(claimed.user.id))?.email).toBe(claimed.user.email);
+        expect(await store.provision.unclaimedCustomerOf(a.userId, claimed.user.id)).toBeNull();
+        expect(await store.provision.expireUnclaimed({ userId: claimed.user.id, provisionedBefore: at(5000), at: at(5000), audit: [] })).toBe(false);
+        const rows = await store.provision.customersOf(a.userId, { limit: 10 });
+        expect(rows.find((r) => r.userId === claimed.user.id)).toMatchObject({ claimed: true, marketingEmail: null });
+
+        // A lock on an account nobody ever claimed changes nothing: it can still be set up.
+        expect(rows.find((r) => r.userId === never.user.id)?.claimed).toBe(false);
+        expect((await store.provision.unclaimedCustomerOf(a.userId, never.user.id))?.id).toBe(never.user.id);
+        expect((await store.provision.reissue(reissueInput(a.userId, never.user.id))).kind).toBe('issued');
+      });
+
       it('counts wrong claim codes up to five, then counts nothing; a link with no code counts nothing', async () => {
         const store = await makeStore();
         const a = await accountant(store);
