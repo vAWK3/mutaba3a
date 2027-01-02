@@ -6,7 +6,7 @@ import type { PaymentMethod, PersonMovePlan } from './contract/engine/types.js';
 import type { JurisdictionTable } from './contract/jurisdictions.js';
 import { BillHeld, type Collected, type Collector } from './collector.js';
 import type { Owed } from './held.js';
-import { emptyOrg, EngineError, Ledger, RULES, sameParty, type EnginePerson, type EngineRules, type GivenGrant, type OrgState, type OwnDocument, type State } from './ledger.js';
+import { appOf, emptyOrg, EngineError, Ledger, RULES, sameParty, type EnginePerson, type EngineRules, type GivenGrant, type OrgState, type OwnDocument, type State } from './ledger.js';
 import { groupOf, type Answer, type EngineStore, type EngineTx, type OperatorNote, type Payment, type PaymentLine, type Scope, type StoredCommand } from './store.js';
 import { isReviewers, REVIEWERS_PROFILE_ID } from '../../reviewers.js';
 
@@ -458,7 +458,12 @@ export class BillingEngine {
       if (!doc || doc.paymentId !== undefined || (doc.status !== 'due' && doc.status !== 'open')) return null;
       const rows = Object.values(state.charges).filter((c) => c.invoiceId === id);
       // MUT-2878: a new payer's card is already asked for some of it, or was and the operator has to look. Nobody pays for it twice.
-      const elsewhere = (await tx.waiting({ orgIds: [...new Set(rows.map((c) => c.orgId))], accountIds: [] })).filter((p) => p.lines.some((l) => rows.some((c) => c.orgId === l.orgId && c.line === l.line && c.month === l.month)));
+      // A month of an app's plan is one thing, whichever plan it names: a held upgrade is written on the bigger one.
+      const listed = (line: string) => this.o.catalog.apps.flatMap((a) => a.lines).find((l) => l.line === line);
+      const bought = (line: string): string => (listed(line)?.plan ? appOf(line) : line);
+      // And an add-on the held plan includes is paid for in it.
+      const paysFor = (held: string, line: string): boolean => bought(held) === bought(line) || (listed(held)?.includes?.includes(line) ?? false);
+      const elsewhere = (await tx.waiting({ orgIds: [...new Set(rows.map((c) => c.orgId))], accountIds: [] })).filter((p) => p.lines.some((l) => rows.some((c) => c.orgId === l.orgId && paysFor(l.line, c.line) && c.month === l.month)));
       if (elsewhere.some((p) => p.status === 'held')) throw new DocumentStuck();
       if (elsewhere.length) return { others: elsewhere };
       // Either answer of the card must be one that can be written down: tried on a copy before any money is taken.
