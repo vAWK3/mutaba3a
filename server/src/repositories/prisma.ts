@@ -723,6 +723,18 @@ export class PrismaLedgerStore implements LedgerStore {
       ),
     countOwnedBy: (userId) => this.prisma.organization.count({ where: ownedBy(userId) }),
     listOwnedBy: (userId) => this.prisma.organization.findMany({ where: ownedBy(userId), orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+    renameMalafatFirm: (id, name, at, audit) =>
+      translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          await lockOrganization(tx, id);
+          const current = await tx.organization.findFirst({ where: { id, memberSyncAt: { not: null } } });
+          if (!current) return { kind: 'not_found' as const };
+          if (current.name === name) return { kind: 'unchanged' as const };
+          await tx.organization.update({ where: { id }, data: { name, version: { increment: 1 } } });
+          await tx.auditEvent.createMany({ data: auditRows(audit, at) });
+          return { kind: 'renamed' as const };
+        }),
+      ),
     updateOwned: (id, ownerUserId, expectedVersion, patch, preset, at, audit, issuerCopy) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
