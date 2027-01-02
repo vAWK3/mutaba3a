@@ -1,3 +1,8 @@
+## 2027-01-02 - A plan bought ahead on a business made to be bought starts when the gift on it ends (MUT-2858)
+- Why: while its gift kept it open, its owner's pilot still counted as cover, so the plan was booked for after the pilot (refused with an endless pilot) and the business was read-only in between.
+- Changed (server): a marked business past its owner's count that would wait once an operator's dated gift to it (BAR-350) ends is told to the billing engine without its owner's grants. No migration, no switch, no new text.
+- Files: server/src/billing/{entitlement,coverage,engine/facts}.ts; test per-business-billing.
+
 ## 2027-01-02 - A mailed setup link for an accountant's customer always asks for the code (MUT-2865)
 - Why: the daily reminder copied the code of the newest setup link. An operator's link has none, so the reminder after one cancelled it and mailed a link that whoever reads the mailbox could claim the business with.
 - Changed (server): a reminder carries the accountant's last code and its wrong tries, or isn't sent: an operator's link is still open, no new code since an operator lock or five wrong tries, the account disabled or closing. A day held back isn't counted as sent, so a later run sends it. A mailed link with no code for such an account that has no password, sent before this, now opens nothing and sends the customer to their accountant. The operator's own links are unchanged. No migration, no switch, no new text.

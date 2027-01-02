@@ -276,6 +276,34 @@ describe('past a pilot’s or a plan’s count (MUT-2855)', () => {
     expect(await verdict()).toMatchObject({ state: 'ACTIVE', source: 'MALAFAT' });
   });
 
+  it.each([
+    ['ends after the gift', new Date('2027-04-01T00:00:00Z')],
+    ['has no end', null],
+  ])('MUT-2858: open by a gift of its own past a pilot that %s, its plan is bought ahead and starts when the gift ends', async (_, expiresAt) => {
+    const h = setup();
+    const p = await owner(h);
+    await h.store.billing.createGrant({ id: crypto.randomUUID(), userId: p.userId, organizationId: null, tier: 'SOLO', reason: 'pilot', expiresAt, grantedBy: 'admin', at: NOW, audit: [] });
+    h.engine.options.facts.of = personFacts({ store: h.store, catalog: SUITE_CATALOG, idsAfter: async () => [] }).of;
+    const first = await created(h, p, 'Studio');
+    const id = await extra(h, p);
+    const given = await h.engine.call('POST', `/engine/v1/orgs/${id}/gift`, { operator: true, body: { app: 'mtb3a', plan: 'solo', until: '2027-01-31', reason: 'gift', by: 'op' } });
+    expect(given.status, JSON.stringify(given.body)).toBeLessThan(300);
+    const facts = async (of: string) => (await h.engine.options.facts.of([of], NOW)).get(of)!;
+    expect((await facts(id)).given).toEqual([]);
+    // One within the count keeps its owner's cover.
+    expect((await facts(first)).given).toHaveLength(1);
+    expect((await entitlements(h, [id]))[0]).toMatchObject({ state: 'ACTIVE', source: 'OPERATOR' });
+
+    await buy(h, p, id);
+    expect(h.engine.collector.bills).toHaveLength(0);
+    await h.engine.adapter.advanceTo('2027-02-01');
+    await h.engine.engine.job();
+    expect(h.engine.collector.bills).toHaveLength(1);
+    h.setNow(new Date('2027-02-01T09:00:00Z'));
+    const organization = (await h.store.organizations.getById(id))!;
+    expect((await entitlementsFor(h.store, [{ organization, malafatConnected: false }], new Date('2027-02-01T09:00:00Z'))).get(id)).toMatchObject({ state: 'ACTIVE', source: 'ORGANIZATION', tier: 'SOLO' });
+  });
+
   /** A line of its own takes a business out of its owner's count; given here, since the bill page sells none beside a pilot. */
   const withLine = (h: Setup, id: string, until: Date | null = null) => {
     const before = h.store.organizationLines!;
