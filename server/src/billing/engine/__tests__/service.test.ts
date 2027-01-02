@@ -72,7 +72,27 @@ describe('when the money and the answer come apart', () => {
     expect(held!.lines.map((l) => [l.line, l.month])).toContainEqual(['makhzan.plus', '2027-04']);
     h.setNow(new Date('2027-04-04T12:00:00Z')); await h.engine.job();
     expect(h.collector.charged).toHaveLength(asked);
+    expect((h.store as MemoryEngineStore).amend((state) => state.charges[`${orgId}|makhzan.basic|2027-04`]?.status)).toBe('due');
     // The operator found nothing was kept: the month is asked for, once.
+    await h.engine.closeHeld(held!.id, { reason: 'test', facts: {} });
+    h.setNow(new Date('2027-04-05T12:00:00Z')); await h.engine.job();
+    h.setNow(new Date('2027-04-06T12:00:00Z')); await h.engine.job();
+    expect(h.collector.charged).toHaveLength(asked + 1);
+  });
+  it('an add-on that a held bigger plan includes isn’t asked on its own for that month (MUT-2878)', async () => {
+    const { h, orgId } = await paying();
+    h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a', 'malafat'] }]));
+    const uid = Object.values((await h.store.read()).accounts)[0]!.ownerUid;
+    const take = (line: string, body: object = {}) => h.call('PUT', `/engine/v1/orgs/${orgId}/lines/${line}`, { uid, body });
+    expect((await take('malafat.starter', { interval: 'year' })).status).toBeLessThan(300);
+    expect((await take('malafat.custom_domain')).status).toBeLessThan(300);
+    h.setNow(new Date('2027-04-02T05:00:00Z')); await h.engine.job();
+    h.collector.failBefore = new BillHeld('total');
+    expect((await take('malafat.professional', { interval: 'year' })).status).toBe(503);
+    h.collector.failBefore = null;
+    const asked = h.collector.charged.length, [held] = await h.store.heldPayments();
+    h.setNow(new Date('2027-04-04T12:00:00Z')); await h.engine.job();
+    expect(h.collector.charged).toHaveLength(asked);
     await h.engine.closeHeld(held!.id, { reason: 'test', facts: {} });
     h.setNow(new Date('2027-04-05T12:00:00Z')); await h.engine.job();
     expect(h.collector.charged).toHaveLength(asked + 1);

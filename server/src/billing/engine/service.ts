@@ -459,8 +459,11 @@ export class BillingEngine {
       const rows = Object.values(state.charges).filter((c) => c.invoiceId === id);
       // MUT-2878: a new payer's card is already asked for some of it, or was and the operator has to look. Nobody pays for it twice.
       // A month of an app's plan is one thing, whichever plan it names: a held upgrade is written on the bigger one.
-      const bought = (line: string): string => (this.o.catalog.apps.some((a) => a.lines.some((l) => l.line === line && l.plan)) ? appOf(line) : line);
-      const elsewhere = (await tx.waiting({ orgIds: [...new Set(rows.map((c) => c.orgId))], accountIds: [] })).filter((p) => p.lines.some((l) => rows.some((c) => c.orgId === l.orgId && bought(c.line) === bought(l.line) && c.month === l.month)));
+      const listed = (line: string) => this.o.catalog.apps.flatMap((a) => a.lines).find((l) => l.line === line);
+      const bought = (line: string): string => (listed(line)?.plan ? appOf(line) : line);
+      // And an add-on the held plan includes is paid for in it.
+      const paysFor = (held: string, line: string): boolean => bought(held) === bought(line) || (listed(held)?.includes?.includes(line) ?? false);
+      const elsewhere = (await tx.waiting({ orgIds: [...new Set(rows.map((c) => c.orgId))], accountIds: [] })).filter((p) => p.lines.some((l) => rows.some((c) => c.orgId === l.orgId && paysFor(l.line, c.line) && c.month === l.month)));
       if (elsewhere.some((p) => p.status === 'held')) throw new DocumentStuck();
       if (elsewhere.length) return { others: elsewhere };
       // Either answer of the card must be one that can be written down: tried on a copy before any money is taken.
