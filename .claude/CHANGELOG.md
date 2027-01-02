@@ -1,3 +1,9 @@
+## 2027-01-02 - The two "set a password" mails ask for a Barmajiyat account while new accounts are made there (MUT-2598, MUT-2600)
+- Why: with SIGNUP_BARMAJIYAT_ONLY on, the link takes no password, so the recovery mail for a never-claimed account and the accountant's setup mail and reminder told the person to do something they couldn't. Words approved by Basel; switch off, both read as before.
+- Changed (server): `finish-setup` and `customer-setup` take `barmajiyat`; a claim made with Barmajiyat no longer mails "your password is set".
+- Changed (portal): `/setup` says why a Barmajiyat account was refused (another address, expired, unverified, already connected); one already connected to another MTB3A account reaches that answer instead of being asked to continue again.
+- Files: server/src/{email/ports,email/templates/copy,routes/account-setup,routes/accountant-customers,routes/accountant-sweep,routes/self-service,accountants/unclaimed-sweep,app}.ts, src/hosted/pages/auth/{SetupPage,identity/IdentityReturnPage}.tsx.
+
 ## 2027-01-02 - A Malafat firm's new Partner owns its business here, and stops with the role, off (MUT-2863, ADR-843)
 - Why: nothing made a new Partner an owner in MTB3A, and a former one could stay one.
 - Changed (server), behind MALAFAT_MONEY_RIGHTS (off): `PUT /v1/members/money-rights/{uid}` takes OWNER from a Partner who owns the business; the firm's key ends only an ownership made that way, never the main owner's or the last. Migration `20270102120000_mut2863_owner_through_malafat` (one nullable column).

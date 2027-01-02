@@ -118,6 +118,8 @@ export interface AccountantCustomerRouteOptions {
   trials?: AccountantTrialConfig | null;
   /** MUT-2375: where `marketing_email_consent_changed` goes. Absent = nowhere. */
   serverEvents?: ServerEvents;
+  /** SIGNUP_BARMAJIYAT_ONLY (MUT-2600): the setup mail asks for a Barmajiyat account, not a password. Absent = off. */
+  barmajiyatOnly?: boolean;
 }
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
@@ -159,7 +161,7 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
         to: input.to,
         template: 'customer-setup',
         locale: input.locale,
-        vars: { accountantName: user.displayName, businessName: input.businessName, link, validDays: SETUP_LINK_VALID_DAYS },
+        vars: { accountantName: user.displayName, businessName: input.businessName, link, validDays: SETUP_LINK_VALID_DAYS, ...(options.barmajiyatOnly ? { barmajiyat: true } : {}) },
         idempotencyKey: `provision-setup:${input.customerId}:${input.tokenDigest.slice(0, 16)}`,
       });
       if (outcome.status !== 'sent') logger.info({ template: 'customer-setup', outcome: outcome.status }, 'provisioned setup link not sent');

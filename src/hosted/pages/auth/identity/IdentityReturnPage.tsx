@@ -114,7 +114,8 @@ export function IdentityReturnPage() {
     queryClient.setQueryData(ME_KEY, me);
     adoptAccountLocale(me.user.locale);
     // MUT-2771: this account is linked, so only a Barmajiyat count known to be none may be offered one (passkeyPrompt.ts).
-    if (me.user.identity?.passkeys === 0 && passkeySupport() && passkeyOffer.due()) return setStep({ kind: 'offer', next });
+    // Not on the way back to a setup link: adding a passkey leaves the page, and the proof kept in memory with it.
+    if (next !== SETUP_PATH && me.user.identity?.passkeys === 0 && passkeySupport() && passkeyOffer.due()) return setStep({ kind: 'offer', next });
     void navigate({ ...(next ? { to: safeNext(next) } : firstRunPath(me)), replace: true } as never);
   }
 
@@ -140,6 +141,9 @@ export function IdentityReturnPage() {
 
   /** Any call that can finish with a session: a second step, then the person; otherwise the step's own refusal. */
   async function settle(call: Promise<IdentityState>, token: string, onRefused: (error: unknown) => void) {
+    // MUT-2600: a Barmajiyat account that is another MTB3A account's signs in here, past its second step too, and can't
+    // claim this one. The setup page still gets the proof, so its save says so instead of asking to continue again.
+    if (!door && next === SETUP_PATH && (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.barmajiyatSignupOnly) holdNewAccountProof(token);
     try {
       await answered(await call, token);
     } catch (error) {

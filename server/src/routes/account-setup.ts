@@ -369,7 +369,8 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     const first = person.passwordHash === null;
     const signInLink = signInLinkOf(settings, c.req.url);
     const welcomed = first && options.welcomeMail ? await options.welcomeMail.send({ id: person.id, email: redeemed.email, locale: person.locale }, 'signup', signInLink) : 'off';
-    if (welcomed === 'off') {
+    // MUT-2600: a claim with Barmajiyat set no password, so it is not told one was set.
+    if (welcomed === 'off' && !credential.identityLink) {
       await sendPasswordNotice(mailer, logger, { id: person.id, email: redeemed.email, locale: person.locale }, { first, signInLink, requestId: c.get('requestId') });
     }
     return { email: redeemed.email, status: redeemedStatus(redeemed.status) };

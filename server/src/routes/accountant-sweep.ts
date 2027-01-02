@@ -14,7 +14,7 @@ import { ErrorEnvelopeSchema, UnclaimedSweepSummarySchema } from '../schemas.js'
  * Scheduler with the job token, on the unguarded store. Counts only, never an address. 404 while
  * ACCOUNTANT_PROVISIONING is off (`enabled`), after the job token.
  */
-export function accountantSweepRoutes(options: { store: LedgerStore; mailer: Mailer; logger: Logger; settings: SessionSettings; enabled: boolean; push?: PushService }): OpenAPIHono<AppEnv> {
+export function accountantSweepRoutes(options: { store: LedgerStore; mailer: Mailer; logger: Logger; settings: SessionSettings; enabled: boolean; push?: PushService; barmajiyatOnly?: boolean }): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   app.openapi(
     createRoute({
@@ -35,7 +35,7 @@ export function accountantSweepRoutes(options: { store: LedgerStore; mailer: Mai
     async (c) => {
       if (!options.enabled) throw new ApiError('NOT_FOUND', 'Not found');
       const now = c.get('now')();
-      const summary = await runUnclaimedSweep({ store: options.store, mailer: options.mailer, logger: options.logger, pepper: options.settings.pepper, ...(options.push ? { push: options.push } : {}), origin: setupLinkOrigin(options.settings.portalOrigin, c.req.url), now });
+      const summary = await runUnclaimedSweep({ store: options.store, mailer: options.mailer, logger: options.logger, pepper: options.settings.pepper, ...(options.push ? { push: options.push } : {}), origin: setupLinkOrigin(options.settings.portalOrigin, c.req.url), now, barmajiyatOnly: options.barmajiyatOnly ?? false });
       options.logger.info({ job: 'accountant-unclaimed-sweep', ...summary }, 'unclaimed accounts swept');
       return c.json(summary, 200);
     },
