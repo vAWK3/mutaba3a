@@ -132,3 +132,36 @@ describe('two unpaid bills, each with its own days (BAR-369)', () => {
     expect(state.orgs[orgId]!.pastDue).toEqual({ since: '2027-05-20', readOnlyFrom: '2027-05-18' });
   });
 });
+
+describe('a refused pack beside a plan paid by the year (BAR-371)', () => {
+  /** The plan is paid for the year, the pack was refused on 4 February and stopped on the 6th. The last day passed is 10 February. */
+  async function stopped() {
+    const h = harness('2027-01-10');
+    const { uid } = await h.adapter.seedPerson(), orgId = await h.adapter.seedOrg(uid);
+    const { id: accountId } = (await h.call('POST', '/engine/v1/accounts', { uid, body: ACCOUNT })).body as { id: string };
+    await h.engine.saveCard(accountId, CARD);
+    await h.call('PUT', `/engine/v1/orgs/${orgId}/payer`, { uid, body: { accountId } });
+    for (const [line, interval] of [['mtb3a.solo', 'year'], ['mtb3a.pack_receipts', 'month']]) expect((await h.call('PUT', `/engine/v1/orgs/${orgId}/lines/${line}`, { uid, body: { interval } })).status).toBeLessThan(300);
+    await h.adapter.setCard(accountId, 'declines');
+    await h.adapter.advanceTo('2027-02-10');
+    await h.engine.job();
+    const state = await h.store.read({ orgIds: [orgId] }), org = state.orgs[orgId]!;
+    const [id, bill] = Object.entries(org.bills!)[0]!;
+    expect([org.pastDue, bill.packs, bill.readOnlyFrom]).toEqual([undefined, ['mtb3a.pack_receipts'], '2027-02-06']);
+    const packs = (day: string) => at(structuredClone(state), day).entitlements(orgId).items.some((i) => i.sources.some((x) => 'line' in x && x.line === 'mtb3a.pack_receipts'));
+    return { state, orgId, id, packs, months: () => Object.values(state.charges).filter((c) => c.line === 'mtb3a.pack_receipts').map((c) => c.month).sort() };
+  }
+  it('paid while the business can\'t pass its days: on from that day, and the months before it aren\'t charged', async () => {
+    const { state, orgId, id, packs, months } = await stopped();
+    expect(packs('2027-04-20')).toBe(false);
+    at(state, '2027-04-20').collected(id, true);
+    expect(packs('2027-04-20')).toBe(true);
+    at(state, '2027-04-21').catchUp([orgId]);
+    expect([months(), state.orgs[orgId]!.packsOn, state.orgs[orgId]!.bills]).toEqual([['2027-01', '2027-02', '2027-04'], undefined, undefined]);
+  });
+  it('the payment is closed by the operator: the pack is still unpaid, and nothing is read-only', async () => {
+    const { state, orgId, id, packs } = await stopped();
+    at(state, '2027-02-12').closed(id);
+    expect([packs('2027-02-12'), state.orgs[orgId]!.pastDue, at(structuredClone(state), '2027-02-12').entitlements(orgId).states]).toEqual([false, undefined, undefined]);
+  });
+});

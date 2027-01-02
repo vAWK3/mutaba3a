@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Barmajiyat billing engine port
-  version: 0.21.0
+  version: 0.22.0
   description: |
     What a billing engine serves and the billing door (`services/billing`) calls (BAR-143, docs/bar-123/plan.md §4.2). MTB3A's
     server serves it; `src/engine/reference.ts` is a stand-in for tests. An engine must pass `src/engine/conformance.ts`.
@@ -69,6 +69,12 @@ info:
       they are on again until the next one's day. While they stay off, `readOnlyFrom` and `since` in the entitlements stay the day
       they went off. One bill for several organizations gives each its own days. A bill made void has none. What
       is charged when a new owner's days to choose a payer are over, and nobody pays, is past its day at once.
+    - A refused bill with nothing on it but packs, each beside a plan by the year that is paid, stops the packs and nothing else
+      (0.22.0, BAR-371). From that bill's own read-only day their limits aren't added to the plan's, and they aren't charged for new
+      months. Everything else stays on and is charged as usual: `status` is `past_due`, `unpaid` says what is owed, there is no
+      `readOnlyFrom`, and no app enters `states`. Paid, they are on again, and this month's is charged then if it wasn't. A bill with
+      the plan itself on it, an add-on that isn't a pack, or a line of another app, turns everything off as above. What a bill turns off is set when it
+      is refused: it stays so when the plan ends or renews.
     - A pack (`pack` in the catalog, 0.12.0) is a flat line beside a plan it `requires`, billed by the plan's interval, or by the month
       when asked (0.19.0). It is charged in full the day it is bought, for that month, or to the end of the plan's year with that month whole. `many` packs take a
       `quantity`: each one added is charged in full at once, in a further charge of the same line and month if there is one.
@@ -2430,7 +2436,7 @@ components:
         payer: { $ref: '#/components/schemas/PayerNow' }
         nextPayer: { $ref: '#/components/schemas/PayerNext' }
         graceEndsOn: { $ref: '#/components/schemas/Day' }
-        readOnlyFrom: { $ref: '#/components/schemas/Day', description: The first day paid features are off if nothing is paid }
+        readOnlyFrom: { $ref: '#/components/schemas/Day', description: "The first day paid features are off if nothing is paid. Not there when all that is unpaid is packs beside a paid yearly plan: only they stop (0.22.0)" }
         unpaid: { $ref: '#/components/schemas/Unpaid' }
         lines: { type: array, items: { $ref: '#/components/schemas/Line' } }
         covered: { type: array, items: { $ref: '#/components/schemas/CoveredLine' } }

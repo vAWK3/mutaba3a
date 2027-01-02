@@ -3,7 +3,7 @@ import { TIER_OF, type PlanName } from '../plans.js';
 import { isReviewers } from '../../reviewers.js';
 import { addDays, dayOf, startOfDay } from './contract/calendar.js';
 import { SUITE_CATALOG } from './catalog.js';
-import { alive, planByLine, unpaidPlan, type OrgState } from './ledger.js';
+import { alive, packOff, planByLine, unpaidPlan, type OrgState } from './ledger.js';
 import type { EngineStore } from './store.js';
 
 /** The catalog's grant for a pack, and the plan limit it adds to. A seat is one more partner or staff member. */
@@ -20,7 +20,7 @@ export function packsOf(org: OrgState, today: string): Partial<Record<PackedLimi
   const added: Partial<Record<PackedLimit, number>> = {};
   for (const l of org.lines) {
     const c = SUITE_CATALOG.apps.flatMap((a) => a.lines).find((x) => x.line === l.line);
-    if (!c?.pack || !l.line.startsWith('mtb3a.') || !alive(l, today)) continue;
+    if (!c?.pack || !l.line.startsWith('mtb3a.') || !alive(l, today) || packOff(org, l.line, today)) continue;
     for (const g of c.grants) {
       const field = LIMIT_OF[g.key];
       if (field) added[field] = (added[field] ?? 0) + (g.limits?.max ?? 0) * (l.lower && l.lower.from <= today ? l.lower.quantity : l.quantity ?? 1);
@@ -31,7 +31,7 @@ export function packsOf(org: OrgState, today: string): Partial<Record<PackedLimi
 
 const withPacks = (packs: Partial<Record<PackedLimit, number>>) => (Object.keys(packs).length ? { packs } : {});
 
-const withoutUnpaid = ({ pastDue: _pastDue, unpaidPlans: _plans, ...org }: OrgState): OrgState => org;
+const withoutUnpaid = ({ pastDue: _pastDue, bills: _bills, unpaidPlans: _plans, ...org }: OrgState): OrgState => org;
 
 /**
  * MUT-2571: MTB3A's own gates read an organization's `mtb3a.*` line here, as one more source of a plan, the plan an
