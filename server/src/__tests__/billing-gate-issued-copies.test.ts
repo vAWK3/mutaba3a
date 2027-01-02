@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { inspectPdf, pageText } from '../issuing/pdf/__tests__/pdf-inspection.js';
 import { ADMIN, businessOf, idem, json, person, read, shared, type Person } from './helpers/accountants.js';
+import { memberAs } from './helpers/payroll.js';
 import { downloadHarness, type DownloadHarness } from './helpers/period-downloads.js';
 
 /**
@@ -34,11 +35,13 @@ const lapse = (h: DownloadHarness, w: World) => h.store.billing.setTrialStart(w.
 const reopen = (h: DownloadHarness, w: World) => h.store.billing.setTrialStart(w.owner.userId, h.now());
 const produce = (h: DownloadHarness, on: Record<string, string>, id: string, body: Record<string, unknown>, key = idem()) => h.app.request(`/v1/issued-documents/${id}/pdf`, json(body, { ...on, ...key }));
 const bytesOf = async (res: Response) => Buffer.from(await res.arrayBuffer());
-/** Everything a produced copy can leave behind. */
+/** What a produced or sent copy can leave behind. */
 const traces = async (h: DownloadHarness, w: World, id: string) => ({
   document: await h.store.issuing.getById(w.profileId, id),
   events: (await read(await h.app.request(`/v1/issued-documents/${id}/events`, { headers: w.on }))).items,
   keeper: await h.store.issuing.originalCopyIndex(w.profileId, id),
+  audit: (await h.store.audit.listByOrganization(w.profileId, 500)).length,
+  mails: h.transport.list().length,
   originals: [...(await h.store.issuing.originalsOf(w.profileId, [id])).entries()],
 });
 const lapsed = async (res: Response) => {
@@ -119,8 +122,32 @@ describe('MUT-2875: a read-only business takes its issued documents with it', ()
     const { h, w } = await setup();
     const other = await world(h, 'Other Ltd.');
     const id = await issue(h, other);
+    // The other business looked at it first, so its view copy is cached.
+    expect((await h.app.request(`/v1/issued-documents/${id}/pdf`, { headers: other.on })).status).toBe(200);
     await lapse(h, w);
     expect((await produce(h, w.on, id, { channel: 'DOWNLOAD' })).status).toBe(404);
     expect((await produce(h, w.owner.on(other.profileId), id, { channel: 'DOWNLOAD' })).status).toBe(404);
+  });
+
+  it('a bill that was not paid: a Bookkeeper downloads a copy, sends nothing, and nothing is recorded', async () => {
+    const { h, w } = await setup();
+    const id = await issue(h, w);
+    const on = (await memberAs(h as unknown as Parameters<typeof memberAs>[0], w.profileId, 'BOOKKEEPER')).on(w.profileId);
+    await lapse(h, w);
+    h.store.organizationLines = async (of) => (of.includes(w.profileId) ? [{ organizationId: w.profileId, tier: 'SOLO', until: null, unpaid: true }] : []);
+    const before = await traces(h, w, id);
+    const res = await produce(h, on, id, { channel: 'DOWNLOAD' });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('x-document-mark')).toBe('COPY');
+    await lapsed(await produce(h, on, id, { channel: 'SEND', recipient: { email: 'client@example.test' } }));
+    expect(await traces(h, w, id)).toEqual(before);
+  });
+
+  it('a locked business is refused the download as before', async () => {
+    const { h, w } = await setup();
+    const id = await issue(h, w);
+    await h.store.billing.setTrialStart(w.owner.userId, new Date(h.now().getTime() - 47 * DAY));
+    await lapsed(await produce(h, w.on, id, { channel: 'DOWNLOAD' }));
+    await lapsed(await h.app.request('/v1/issued-documents/download-check', json({ ids: [id] }, w.on)));
   });
 });

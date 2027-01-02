@@ -115,7 +115,7 @@ export function registerAfterIssueRoutes(app: OpenAPIHono<AppEnv>, deps: AfterIs
       const { user, access, membershipRole } = sessionAuth(c);
       const copies = await (async () => {
         // MUT-2875: a read-only business's downloads are copies too.
-        if (access === 'accountant' || c.get('writeRefusal') || !canIssueOn(organization, user.id, membershipRole)) return null;
+        if (access === 'accountant' || c.get('lapseRefusal') || !canIssueOn(organization, user.id, membershipRole)) return null;
         const originals = await store.issuing.originalsOf(organization.id, ids);
         const given = documents.filter((d) => originals.get(d.id)?.undelivered === false);
         const certified = given.some((d) => rules?.certifiedCopy.mayProduce(d.docType) === true);
