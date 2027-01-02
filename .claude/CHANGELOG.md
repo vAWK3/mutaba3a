@@ -1,3 +1,8 @@
+## 2027-01-02 - The daily billing run never charges or locks the store reviewers' business (MUT-2868); the gate test knows the confirm route (MUT-2867)
+- Why: MUT-2860 refused new sales to Demo Bakery, but the daily run would still have charged a line from before it, and made it read-only when unpaid.
+- Changed (server): in the billing engine every charge of that business is zero and paid, an old unpaid one costs nothing and no card is asked, and an old unpaid bill no longer locks it. Other businesses, also on the same bill, are charged as before. No migration, no switch. The check for an old line is in docs/operations/before-release.md, before payments open.
+- Files: server/src/billing/engine/{ledger,service,lines}.ts; tests reviewers-business, billing-gate-routes.
+
 ## 2027-01-02 - The Expenses list of the new navigation gets its marks, columns and empty ways back (MUT-2595)
 - Why: Basel, 1 January: all eight things the old Expenses list had come back.
 - Changed (portal): Category and Client columns (given up first on a narrow list), receipt thumbnail, the office's mark, From Malafat, From bill, Closed, "Expense saved · Show" with the saved row tinted, and on an empty list the ways to log with the guide. No new text, no migration.

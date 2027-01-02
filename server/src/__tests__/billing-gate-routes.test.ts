@@ -1,3 +1,4 @@
+import { BARMAJIYAT_CONFIRM_ENDPOINT } from '../auth/barmajiyat-confirm.js';
 import { BARMAJIYAT_LINK_ENDPOINT } from '../auth/barmajiyat-door.js';
 import { SAVINGS_GOAL_ENDPOINTS } from '../savings-goals/access.js';
 import { BUSINESS_APPS_ORGANIZATION_INDEPENDENT_ROUTES, CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/connected-apps.js';
@@ -393,6 +394,7 @@ describe('person-level routes follow the person’s best standing (MUT-361 D4)',
       ...BUSINESS_APPS_ORGANIZATION_INDEPENDENT_ROUTES,
       ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES,
       BARMAJIYAT_LINK_ENDPOINT,
+      BARMAJIYAT_CONFIRM_ENDPOINT,
     ];
     expect(all.filter((endpoint) => !(endpoint in PERSON_LEVEL_GATE))).toEqual([]);
     expect(Object.keys(PERSON_LEVEL_GATE).filter((endpoint) => !all.includes(endpoint))).toEqual([]);
