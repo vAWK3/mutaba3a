@@ -11,6 +11,7 @@
 - Why: the other apps list a business from the Team service, which only had one name and no logo.
 - Changed (server), behind TEAM_BRAND (off): the team job also sends the names by language and the current logo, only what differs from what it last sent; the logo's file only when its hash does. Contract 1.702.0-mut2862 (`detailsSent`, `detailsStuck` in the job's counts). Team contract 0.33.0. No migration.
 - Files: server/src/identity/{team-client,team-reconciler,team-snapshot-db}.ts, scripts/team-backfill/{reconcile,cli}.ts, routes/team-reconcile.ts, index.ts; tests.
+- Fixed before release: every business's member changes are sent before anyone's names and logo (two passes), so a hanging Team route delays no member.
 
 ## 2027-01-02 - See, Record and Manage on a Malafat firm's money, off (MUT-2856, ADR-841)
 - Why: in Malafat an owner wants to let somebody see the firm's money, or manage its agreements, without making them a Partner.

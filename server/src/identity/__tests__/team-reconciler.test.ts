@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto';
 import { TeamClient, TeamClientError, type SeedMember, type TeamSource } from '../team-client.js';
 import { planBackfill } from '../../scripts/team-backfill/plan.js';
 import { reconcileAll } from '../../scripts/team-backfill/reconcile.js';
+import { readTeamSnapshot } from '../team-snapshot-db.js';
+import { QUERIES } from '../../scripts/census/mtb3a.js';
 
 /** BAR-78: the MIRROR reconciler as a job. A fake Team service holds the copies; nothing here touches a network. */
 const NOW = new Date('2026-12-21T10:00:00Z');
@@ -181,11 +183,42 @@ describe('names by language and logo (MUT-2862)', () => {
     expect(sent(team)).toHaveLength(4);
   });
 
-  it('members go first, so a slow or failing logo delays nobody’s removal', async () => {
-    const team = fakeTeam({ ...two(), b1: { ownerId: 'uid-1', source: 'MIRROR', members: [owner, u2, { id: 'ghost', role: 'MEMBER', status: 'ACTIVE' }] } });
+  it('every business’s members go before anyone’s names or logo, so a hanging route delays nobody’s removal', async () => {
+    const ghost: SeedMember = { id: 'ghost', role: 'MEMBER', status: 'ACTIVE' };
+    const team = fakeTeam({ b1: { ownerId: 'uid-1', source: 'MIRROR', members: [owner, u2, ghost] }, b2: { ownerId: 'uid-1', source: 'MIRROR', members: [owner, ghost] } });
     await job(team, brands({ names: { en: 'Z' }, logo: { id: 'l1', sha256: sha } })).run(false);
-    const calls = team.calls.filter((c) => c.includes('b1') && !c.startsWith('state'));
-    expect(calls).toEqual(['mirror b1 ghost', 'names b1 {"en":"Z"}', 'logo b1 image/png']);
+    expect(team.calls.filter((c) => !c.startsWith('state'))).toEqual(['mirror b1 ghost', 'mirror b2 ghost', 'names b1 {"en":"Z"}', 'logo b1 image/png']);
+  });
+
+  it('an owner changed again during the run: nothing is sent about that business', async () => {
+    const team = fakeTeam({ b1: { ownerId: 'u1', source: 'MIRROR', members: [{ id: 'u1', role: 'ADMIN', status: 'ACTIVE' }] } });
+    team.client.changeOwner = async (orgId: string, ownerId: string) => {
+      team.copies.set(orgId, { ...team.copies.get(orgId)!, ownerId: 'someone-else' });
+      return { ownerId, changed: true };
+    };
+    expect(await job(team, brands({ names: { en: 'Z' } })).run(false)).toMatchObject({ skipped: 1, detailsSent: 0 });
+    expect(sent(team)).toEqual([]);
+  });
+
+  it('a last name cleared in MTB3A is read as nothing and cleared in the team (loader to reconciler)', async () => {
+    const reader = (firmName: string | null) => ({
+      rows: async (sql: string): Promise<Array<Record<string, unknown>>> => {
+        if (sql.includes('"business_brand_locales"')) return firmName === null ? [] : [{ organizationId: 'b1', locale: 'en', firmName }];
+        if (sql === QUERIES.orgs) return [{ id: 'b1', profileType: 'BUSINESS', ownerUserId: 'u1', firmOwnerUserId: null, personalOwnerUserId: null, memberSynced: false, firmEnabled: false }];
+        if (sql.includes('FROM "memberships"')) return [{ userId: 'u1', organizationId: 'b1', role: 'OWNER', createdAt: at(300) }];
+        if (sql.includes('FROM "barmajiyat_identities"')) return [{ userId: 'u1', uid: 'uid-1' }];
+        if (sql.includes('FROM "users"')) return [{ id: 'u1' }];
+        return [];
+      },
+    });
+    const team = fakeTeam();
+    const run = async (firmName: string | null) => {
+      const load = () => readTeamSnapshot(reader(firmName), { brand: true });
+      return createTeamReconciler({ load, client: team.client, teams: { record: async () => undefined }, now: () => NOW, logo: async () => null }).run(false);
+    };
+    expect(await run('Zaytoun')).toMatchObject({ seeded: 1, detailsSent: 1 });
+    expect(await run(null)).toMatchObject({ detailsSent: 1, detailsStuck: 0 });
+    expect(sent(team)).toEqual(['names b1 {"en":"Zaytoun"}', 'names b1 {}']);
   });
 
   it('a dry run counts and sends nothing; with TEAM_BRAND off nothing is compared', async () => {
