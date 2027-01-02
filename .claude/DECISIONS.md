@@ -622,7 +622,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-841 | an owner gives each person of a Malafat firm one money right, kept in MTB3A (MUT-2856; builds on ADR-711, ADR-837 and ADR-543), 2027-01-02 |  | 2027-01-02 |
 | ADR-842 | the team job also sends a business's names by language and its logo (MUT-2862, BAR-363; amends ADR-711 d9), 2027-01-02 |  | 2027-01-02 |
 | ADR-843 | Malafat's Partner role makes an owner in MTB3A, and ends only the ownership it made (MUT-2863; amends ADR-841), 2027-01-02 |  | 2027-01-02 |
-| ADR-844 | a change of plan sends Stripe no tax rate, and an address that moves re-taxes the schedule (MUT-2750; amends ADR-290, ADR-291, ADR-809), 2027-01-02 | Built, not released. Not run against Stripe since: see Consequences. | 2027-01-02 |
+| ADR-844 | a change of plan sends Stripe no tax rate, and an address that moves re-taxes the schedule (MUT-2750; amends ADR-290, ADR-291, ADR-809), 2027-01-02 | Built, not released. Seen in Stripe's test mode on 2027-01-02: see Consequences. | 2027-01-02 |
 | ADR-845 | an accountant invitation sent from the setup page opens as an MTB3A invite when the person signs in with Barmajiyat (MUT-2892; builds on ADR-245, ADR-711), 2027-01-02 | Built, not released | 2027-01-02 |
 <!-- index:end -->
 
@@ -5612,7 +5612,7 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 - A co-owner's own subscription still doesn't cover a shared profile (TD-193): the portal tells them to ask its creator.
 - API 1.60.0-mut361.
 
-**Addendum (MUT-2869, 2027-01-02):** the person's best standing decides only reads and what has no business yet. A person-level write is gated by the business it changes: the one in the path (`pathProfile` for members, `client` for its accountants too), the accountant's `office` (`desk` for what they keep of their own), or, when the record or body names it, by the route itself (`gateBusinessWrite`). The table is checked against the server's own route set, and an unclassified write fails closed. Basel, same day: a read-only business still writes to its accountant (`gateAnswer`) and answers what an office asked of it (`ANSWERS_WHILE_READ_ONLY`); an office's request for documents or a signature follows the office's bill, never the client's. Filing what came in the client's papers is the client's write.
+**Addendum (MUT-2869, 2027-01-02):** the person's best standing decides only reads and what has no business yet. A person-level write is gated by the business it changes: the one in the path (`pathProfile` for members, `client` for its accountants too), the accountant's `office` (`desk` for what they keep of their own), or, when the record or body names it, by the route itself (`gateBusinessWrite`). The table is checked against the server's own route set, and an unclassified write fails closed. Basel, same day: a read-only business still writes to its accountant (`gateAnswer`) and answers what an office asked of it (`ANSWERS_WHILE_READ_ONLY`); an office's request for documents or a signature follows the office's bill, never the client's. The accountant's questions about a record follow the office's bill too, and are refused only on a locked client. Filing what came in the client's papers is the client's write.
 
 **Addendum (MUT-2875, 2027-01-02):** a route that takes records out and also does something else is let in by `READ_POSTS` and asks `c.get('lapseRefusal')`, which the door sets on a business that isn't open, and throws it for the rest. The one such route is `POST /v1/issued-documents/{id}/pdf`. Basel, 2027-01-02: read-only, a single download, print or share does what the zip does: the original while it is owed, then copies, each recorded. EMAIL and SEND stay 402.
 
@@ -14644,7 +14644,7 @@ The business's name is no longer the only detail MTB3A writes to a TEAM business
 
 ## ADR-844: a change of plan sends Stripe no tax rate, and an address that moves re-taxes the schedule (MUT-2750; amends ADR-290, ADR-291, ADR-809), 2027-01-02
 
-**Status:** Built, not released. Not run against Stripe since: see Consequences.
+**Status:** Built, not released. Seen in Stripe's test mode on 2027-01-02: see Consequences.
 
 **Context.** Stripe refused every upgrade and yearly switch of a subscription that carries our VAT rate: a change sent with `payment_behavior: pending_if_incomplete` may not name `tax_rates` ([supported attributes](https://docs.stripe.com/billing/subscriptions/pending-updates), read 2027-01-02; the sandbox, 2026-12-30). And an address change re-taxed the subscription but not its schedule, so a scheduled downgrade brought the old rate back. Only the personal plans' own Stripe subscriptions are concerned. The billing engine charges invoices of its own and updates no subscription.
 
@@ -14660,4 +14660,4 @@ The business's name is no longer the only detail MTB3A writes to a TEAM business
 - Taking the rate off, changing the plan and putting it back: the charge has no VAT.
 - Stripe's automatic tax: needs a registration, and its rate isn't ours to fix.
 
-**Consequences.** With no rate, every request is the same to the byte. Amounts don't change for anyone. A rate that changes (17% to 18%, say) still reaches an old subscription only by a separate update. Checks 5 and 9 of `docs/operations/billing-tax.md` are to be run again in the sandbox before a country goes on. What Stripe credits for unused days after `billing:tax-remove` (check 10) is unchanged and is Basel's and the accountant's to settle.
+**Consequences.** With no rate, every request is the same to the byte. Amounts don't change for anyone. A rate that changes (17% to 18%, say) still reaches an old subscription only by a separate update. Checks 5, 9 and 10 of `docs/operations/billing-tax.md` were run again in the sandbox on 2027-01-02 and pass. What Stripe credits for unused days after `billing:tax-remove` (check 10) is unchanged: the days with the VAT paid on them. Basel decided on 2027-01-02 to leave it as Stripe does it; that is his decision, not the accountant's answer.

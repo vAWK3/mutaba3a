@@ -66,6 +66,7 @@ Israeli supplier. Not produced yet (MTB3A has no data for them): `M`, `Y`, `I` s
 - Inputs: approved expenses dated in the period, in ILS, with VAT above zero, as `T`. The counter party is the vendor's
   registration number. An expense without one is left out and counted (not deductible without it). The supplier's
   invoice number isn't recorded in MTB3A, so T5 is zeros (Appendix C note F allows zeros when unknown).
+- A supplier whose country is set and isn't IL is never a `T` line: the expense is left out and counted with those without a number (MUT-2890). A supplier with no country is written as before.
 - Rounding: each line's VAT and net are rounded from the stored agorot to whole shekels (half up); the header sums the
   rounded lines, so the header always equals the lines.
 

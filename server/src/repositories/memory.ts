@@ -3122,7 +3122,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const ids = new Set(first.map((d) => d.id));
       const refers = new Set(first.flatMap((d) => (d.originalId ? [d.originalId] : [])));
       const hop = docs.filter((d) => !ids.has(d.id) && ((d.originalId !== null && ids.has(d.originalId)) || refers.has(d.id)));
-      return [...first, ...hop].map((d) => ({ id: d.id, docType: d.docType, number: d.number, receivableId: d.receivableId, paymentId: d.paymentId, shareReceivableId: d.shareReceivableId, originalId: d.originalId, paymentLineIds: linesOf(d), documentDate: d.documentDate, issuedAt: d.issuedAt, grossMinor: d.grossMinor }));
+      return [...first, ...hop].map((d) => ({ id: d.id, docType: d.docType, number: d.number, receivableId: d.receivableId, paymentId: d.paymentId, shareReceivableId: d.shareReceivableId, originalId: d.originalId, paymentLineIds: linesOf(d), documentDate: d.documentDate, issuedAt: d.issuedAt, grossMinor: d.grossMinor, currency: d.currency, subtotalMinor: d.subtotalMinor, discountMinor: d.discountMinor, netMinor: d.netMinor, vatMinor: d.vatMinor, baseCurrency: d.baseCurrency ?? null, netBaseMinor: d.netBaseMinor ?? null, vatBaseMinor: d.vatBaseMinor ?? null, grossBaseMinor: d.grossBaseMinor ?? null, creditId: d.creditId }));
     },
     documentedReceivables: async (organizationId, receivableIds) => this.documentedReceivables(organizationId, receivableIds),
     invoiceDocumentOn: async (organizationId, receivableId) => {
@@ -9347,6 +9347,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const fill = (v: VendorRecord) => {
         if (v.phone === null && input.phone?.trim()) Object.assign(v, { phone: input.phone.trim(), updatedAt: at });
         if (v.email === null && input.email?.trim()) Object.assign(v, { email: input.email.trim(), updatedAt: at });
+        if (v.country === null && input.country) Object.assign(v, { country: input.country, updatedAt: at });
       };
       const nameOwner = [...this.vendorNames.values()].find((n) => n.organizationId === org && n.nameKey === nameKey);
       const byReg = regKey ? [...this.vendorMap.values()].find((v) => v.organizationId === org && registrationKey(v.registrationNo) === regKey) : undefined;
@@ -9368,6 +9369,7 @@ export class MemoryLedgerStore implements LedgerStore {
         registrationNo: regKey ? input.registrationNo!.trim() : null,
         phone: input.phone?.trim() || null,
         email: input.email?.trim() || null,
+        country: input.country ?? null,
         lastCategoryId: null,
         lastCurrency: null,
         lastVatTreatment: null,
@@ -9379,6 +9381,12 @@ export class MemoryLedgerStore implements LedgerStore {
       };
       this.vendorMap.set(v.id, v);
       this.addVendorName(v, v.canonicalName, nameKey, at);
+      return { ...v };
+    },
+    setCountry: async (organizationId, id, country, at) => {
+      const v = this.vendorMap.get(id);
+      if (!v || v.organizationId !== organizationId) return null;
+      Object.assign(v, { country, updatedAt: at });
       return { ...v };
     },
     touch: async (organizationId, vendorId, change, at) => {

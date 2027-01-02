@@ -30,7 +30,7 @@ export function useSupplierDirectory(profileId: string) {
 export function useCreateSupplier(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: { name: string; registrationNo?: string; phone?: string; email?: string }) => api.createVendor(profileId, body),
+    mutationFn: (body: { name: string; registrationNo?: string; phone?: string; email?: string; country?: string }) => api.createVendor(profileId, body),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'suppliers') }),
   });
 }

@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.708.0-mut2892
+  version: 1.710.0-mut2892
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -3768,7 +3768,7 @@ components:
           type: string
           minLength: 1
           maxLength: 100
-          description: "The invitation the person came for, from its link: only that one is answered. Left out: the first that waits"
+          description: "The invitation the person came for, from its link: only that one is answered. Left out, or not one of theirs: the first that waits"
       required:
         - idToken
     AccountantInviteSignup:
@@ -21811,6 +21811,10 @@ components:
         email:
           type: string
           nullable: true
+        country:
+          type: string
+          nullable: true
+          description: "MUT-2890: ISO 3166-1 alpha-2; null when not said."
         lastCategoryId:
           type: string
           nullable: true
@@ -21824,8 +21828,19 @@ components:
         - registrationNo
         - phone
         - email
+        - country
         - lastCategoryId
         - version
+    UpdateVendorRequest:
+      type: object
+      properties:
+        country:
+          type: string
+          nullable: true
+          pattern: ^[A-Z]{2}$
+      required:
+        - country
+      additionalProperties: false
     CreateVendorRequest:
       type: object
       properties:
@@ -21845,6 +21860,10 @@ components:
           type: string
           maxLength: 200
           format: email
+        country:
+          type: string
+          pattern: ^[A-Z]{2}$
+          description: "MUT-2890: ISO 3166-1 alpha-2. A supplier outside IL is never an Israeli input line of the detailed VAT file."
       required:
         - name
       additionalProperties: false
@@ -64938,7 +64957,7 @@ paths:
       tags:
         - Sessions
       summary: The accountant invite waiting for the person who just signed in with Barmajiyat
-      description: "MUT-2892. An accountant invited from the business’s setup page on Barmajiyat (the Team service) has no MTB3A link. With the Barmajiyat token they just signed in with, this opens each of those invitations as an MTB3A invite for 30 minutes and answers the first one’s token: show it with /check, then /accept (signed in) or /signup. Only invitations to the token’s verified address, at the level they give, and only that Barmajiyat account can accept. One already accepted, declined or removed is not opened again unless it is sent again. Gives no access by itself. `token` is null when none waits. Additive since 1.708.0-mut2892."
+      description: "MUT-2892. An accountant invited from the business’s setup page on Barmajiyat (the Team service) has no MTB3A link. With the Barmajiyat token they just signed in with, this opens each of those invitations as an MTB3A invite for 30 minutes and answers the first one’s token: show it with /check, then /accept (signed in) or /signup. Only invitations to the token’s verified address, at the level they give, and only that Barmajiyat account can accept. One already accepted, declined or removed is not opened again unless it is sent again. Gives no access by itself. `token` is null when none waits. Additive since 1.710.0-mut2892."
       security: []
       requestBody:
         required: true
@@ -69337,7 +69356,7 @@ paths:
       tags:
         - Accountant threads
       summary: Ask a client about one record (MUT-1563)
-      description: "An expense, an issued document, an invoice issued elsewhere or a Received the accountant can read; otherwise 404. At least one reason or a line. One open question per record: 201 when it was opened now, 200 when this was added to the open one (nothing counted). A new one counts 1 of the month's messages with the sends (409 PLAN_LIMIT) and is exempt from the starter cadence; 60 an hour (429 INQUIRY_RATE). Since 1.562.0-mut1563."
+      description: "An expense, an issued document, an invoice issued elsewhere or a Received the accountant can read; otherwise 404. At least one reason or a line. One open question per record: 201 when it was opened now, 200 when this was added to the open one (nothing counted). A new one counts 1 of the month's messages with the sends (409 PLAN_LIMIT) and is exempt from the starter cadence; 60 an hour (429 INQUIRY_RATE). A client with an unpaid bill is asked too (since 1.709.0-mut2869); a locked one is 402 SUBSCRIPTION_LAPSED. Since 1.562.0-mut1563."
       security:
         - session: []
         - deviceSession: []
@@ -80598,6 +80617,58 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Expenses
+      summary: Set a supplier's country
+      description: "MUT-2890: the person says where the supplier is; null takes it back. A supplier outside IL is left out of the input lines of the detailed VAT file. A submitter is refused (403)."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: vendorId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateVendorRequest"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorDetail"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
           content:
             application/json:
               schema:

@@ -1,3 +1,4 @@
+import { outputVatRowsOf } from '../summaries/output-vat.js';
 import { describe, expect, it } from 'vitest';
 import type { AppDependencies } from '../app.js';
 import { periodDownloadStoreGuard } from '../auth/store-guard.js';
@@ -155,6 +156,62 @@ describe('MUT-1323: the detailed VAT report download', () => {
     expect(lines).toHaveLength(3);
   });
 
+  it('MUT-2890: a supplier said to be abroad is never an input line; one with no country is written as before', async () => {
+    const h = harness();
+    const d = await dealer(h);
+    await expense(h, d, { vendor: 'Print shop', vendorDetails: { registrationNo: SUPPLIER } });
+    const lines = async () => (await (await fileOf(h, d.owner, d.profileId)).res.text()).split('\r\n').filter((l) => l.startsWith('T'));
+    const before = await lines();
+    expect(before).toHaveLength(1);
+    const vendors = await read(await h.app.request('/v1/vendors', { headers: d.on }));
+    const id = (vendors.items as Array<{ id: string }>)[0]!.id;
+    const set = (country: string | null) => h.app.request(`/v1/vendors/${id}`, { method: 'PATCH', headers: { ...d.on, 'Content-Type': 'application/json' }, body: JSON.stringify({ country }) });
+    for (const [country, expected] of [['IL', before], ['CY', []], ['PS', []], [null, before]] as const) {
+      expect((await set(country)).status).toBe(200);
+      expect(await lines()).toEqual(expected);
+    }
+    expect((await set('cyprus')).status).toBe(422);
+    expect((await set('XX')).status).toBe(422);
+  });
+
+  it('MUT-2871: the VAT summary of a mixed month agrees with the PCN874, line by line and to the agora on the frozen figures', async () => {
+    const h = harness();
+    const d = await dealer(h);
+    expect((await h.app.request(`/admin/v1/users/${d.owner.userId}/features/issuing_foreign_currency`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
+    const rate = (currency: string, publishedOn: string, value: string) => h.store.representativeRates.putMany([{ currency, publishedOn, rate: value, source: 'BOI' as const, fetchedAt: new Date() }]);
+    await rate('USD', '2026-10-05', '3.7123');
+    await rate('EUR', '2026-10-06', '4.0197');
+    await rate('USD', '2026-10-09', '3.9371');
+    const lines = (unitPrice: string) => [{ description: 'A', kind: 'SERVICE', quantity: '1', unitPrice }];
+    await issue(h, d, { lines: lines('999.99') });
+    const usd = await issue(h, d, { currency: 'USD', lines: lines('333.33') });
+    await issue(h, d, { docType: 'TAX_INVOICE_RECEIPT', currency: 'EUR', documentDate: '2026-10-06', lines: lines('777.77'), payment: { method: 'BANK', receivedOn: '2026-10-06' } });
+    await issue(h, d, { docType: 'CREDIT_NOTE', currency: 'USD', documentDate: '2026-10-08', originalId: usd.id, lines: lines('100.01') });
+    // Billed with a transaction invoice, paid in two parts at two rates: each part counts at its own document's.
+    const request = await issue(h, d, { docType: 'PAYMENT_REQUEST', currency: 'USD', lines: lines('500.00') });
+    for (const [documentDate, unitPrice] of [['2026-10-06', '111.11'], ['2026-10-09', '388.89']] as const) {
+      await issue(h, d, { docType: 'TAX_INVOICE_RECEIPT', currency: 'USD', documentDate, appliesToDocumentId: request.id, lines: lines(unitPrice), payment: { method: 'BANK', receivedOn: documentDate } });
+    }
+    await expense(h, d, { vendor: 'Print shop', vendorDetails: { registrationNo: SUPPLIER } });
+
+    const range = 'from=2026-10-01&to=2026-10-31';
+    const summary = await read(await h.app.request(`/v1/summaries/vat?${range}`, { headers: d.on }));
+    expect((summary.currencies as Array<{ currency: string }>).map((b) => b.currency)).toEqual(['ILS']);
+    const rows = async (side: string) => (await read(await h.app.request(`/v1/summaries/vat/rows?${range}&side=${side}&currency=ILS&limit=50`, { headers: d.on }))).items as Array<{ vat: string }>;
+    const agorot = (v: string) => BigInt(v.replace('.', ''));
+    /** As the file rounds a line: to whole shekels, half up. */
+    const shekels = (v: bigint) => (v < 0n ? -((-v + 50n) / 100n) : (v + 50n) / 100n);
+    const sorted = (values: bigint[]) => values.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const file = (await (await fileOf(h, d.owner, d.profileId)).res.text()).split('\r\n').filter(Boolean);
+    const vatOf = (types: string) => file.filter((l) => types.includes(l[0]!)).map((l) => (l.slice(-20, -19) === '-' ? -1n : 1n) * BigInt(l.slice(-29, -20)));
+    expect(sorted((await rows('output')).map((r) => shekels(agorot(r.vat))).filter((v) => v !== 0n))).toEqual(sorted(vatOf('SL')));
+    expect(sorted((await rows('input')).map((r) => shekels(agorot(r.vat))))).toEqual(sorted(vatOf('T')));
+    // The summary's total is the sum of what each document legally carries, in agorot.
+    const documents = await h.store.issuing.inRange(d.profileId, '2026-10-01', '2026-10-31');
+    const frozen = documents.filter((x) => x.docType !== 'PAYMENT_REQUEST').reduce((sum, x) => sum + (x.docType === 'CREDIT_NOTE' ? -1n : 1n) * (x.vatBaseMinor ?? x.vatMinor), 0n);
+    expect(agorot((summary.currencies as Array<{ outputVat: string }>)[0]!.outputVat)).toBe(frozen);
+  });
+
   it('an accountant gets the same file; audited as period.vat_detailed_downloaded with the counts; the stream only reads (AC7)', async () => {
     const h = harness();
     const d = await dealer(h);
@@ -253,5 +310,53 @@ describe('MUT-1323: the detailed VAT report download', () => {
     await setIssuesElsewhere(h, d.owner, d.profileId, true);
     expect((await read(await h.app.request(`/v1/profiles/${d.profileId}/period-status`, { headers: d.owner.auth }))).vatDetailed).toBeNull();
     expect((await read(await h.app.request('/v1/clients/vat-periods', { headers: acc.auth }))).items[0].vatDetailed).toBeNull();
+  });
+});
+
+describe('MUT-2871: output VAT of a foreign-currency Owed in the shekels frozen on each document', () => {
+  /** A document of `net` dollars + 18%, its shekels frozen at `rate` (in ten-thousandths), half up. */
+  const doc = (net: bigint, rate: bigint) => {
+    const vatMinor = (net * 18n + 50n) / 100n;
+    const inShekels = (v: bigint) => (v * rate + 5000n) / 10000n;
+    return { grossMinor: net + vatMinor, vatMinor, baseGrossMinor: inShekels(net) + inShekels(vatMinor), baseVatMinor: inShekels(vatMinor) };
+  };
+  const owed = { id: 'o', currency: 'USD', netMinor: 100_000n, vatMinor: 18_000n, grossMinor: 118_000n, title: null, customerId: 'c', projectId: null, postingDate: '2026-10-01' };
+  const invoice = (s: ReturnType<typeof doc>, documentDate: string, more: object = {}) => ({ docType: 'TAX_INVOICE', documentDate, paymentIds: [], billsOwed: true, shekels: s, ...more });
+  const receipt = (s: ReturnType<typeof doc>, documentDate: string, paymentId: string) => ({ docType: 'TAX_INVOICE_RECEIPT', documentDate, paymentIds: [paymentId], billsOwed: false, shekels: s });
+  const money = (paymentId: string, minor: bigint) => ({ paymentId, minor, from: null, bouncedOn: null });
+  const figures = (facts: Parameters<typeof outputVatRowsOf>[1], r = owed) => outputVatRowsOf(r, facts)!.map((row) => [row.currency, row.grossMinor, row.vatMinor]);
+  const row = (s: ReturnType<typeof doc>, sign = 1n) => ['ILS', sign * s.baseGrossMinor, sign * s.baseVatMinor];
+
+  it('a part paid at one rate and the rest invoiced at another: each row is its own document, also when the invoice is credited', () => {
+    const part = doc(40_000n, 37_000n);
+    const rest = doc(60_000n, 39_000n);
+    const paid = [money('p1', 47_200n)];
+    const first = receipt(part, '2026-10-05', 'p1');
+    expect(figures({ documents: [first, invoice(rest, '2026-11-05')], money: paid })).toEqual([row(part), row(rest)]);
+    const credited = { date: '2026-12-01', invoiceId: 'i', noteId: 'n' };
+    expect(figures({ documents: [first, invoice(rest, '2026-11-05', { credited })], money: paid })).toEqual([row(part), row(rest), row(rest, -1n)]);
+  });
+
+  it('a tax invoice credited whole and issued again counts at its own rate', () => {
+    const first = doc(100_000n, 37_000n);
+    const second = doc(100_000n, 39_000n);
+    const documents = [invoice(first, '2026-10-05', { credited: { date: '2026-10-20', invoiceId: 'a', noteId: 'n' } }), invoice(second, '2026-11-05')];
+    expect(figures({ documents, money: [] })).toEqual([row(first), row(first, -1n), row(second)]);
+  });
+
+  it('two part payments in two months are each their own frozen figures, to the agora', () => {
+    const one = doc(11_111n, 37_123n);
+    const two = doc(38_889n, 39_371n);
+    const half = { ...owed, netMinor: 50_000n, vatMinor: 9_000n, grossMinor: 59_000n };
+    const documents = [receipt(one, '2026-10-05', 'p1'), receipt(two, '2026-11-05', 'p2')];
+    expect(figures({ documents, money: [money('p1', one.grossMinor), money('p2', two.grossMinor)] }, half)).toEqual([row(one), row(two)]);
+  });
+
+  it('three partial credit notes that add up to the invoice each take off their own figures', () => {
+    const whole = doc(33_333n, 37_123n);
+    const third = doc(11_111n, 37_123n);
+    const small = { ...owed, netMinor: 33_333n, vatMinor: 6_000n, grossMinor: whole.grossMinor };
+    const credits = ['a', 'b', 'c'].map((id) => ({ id, on: '2026-10-20', minor: third.grossMinor, vatMinor: third.vatMinor, shekels: third }));
+    expect(figures({ documents: [invoice(whole, '2026-10-05')], money: [], credits }, small)).toEqual([row(whole), row(third, -1n), row(third, -1n), row(third, -1n)]);
   });
 });

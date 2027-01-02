@@ -2358,6 +2358,8 @@ model Vendor {
   registrationKey        String?
   phone                  String?
   email                  String?
+  /// MUT-2890: ISO 3166-1 alpha-2; null = not said. Only a country other than IL keeps the number off the PCN874.
+  country                String?          @db.VarChar(2)
   /// The category of the last expense saved with this vendor (never the automatic Other): the typeahead's prefill.
   lastCategoryId         String?          @db.Uuid
   lastCategory           ExpenseCategory? @relation(fields: [lastCategoryId], references: [id], onDelete: SetNull)

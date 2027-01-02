@@ -6906,9 +6906,15 @@ export const SupplierOverviewPageSchema = z
 
 /** MUT-2551: POST /v1/vendors, a supplier added by hand. */
 export const CreateVendorRequestSchema = z
-  .object({ name: z.string().trim().min(1).max(200), registrationNo: z.string().trim().min(1).max(40).optional(), phone: z.string().trim().min(1).max(40).optional(), email: z.string().trim().email().max(200).optional() })
+  .object({ name: z.string().trim().min(1).max(200), registrationNo: z.string().trim().min(1).max(40).optional(), phone: z.string().trim().min(1).max(40).optional(), email: z.string().trim().email().max(200).optional(), country: z.string().regex(/^[A-Z]{2}$/).optional().openapi({ description: 'MUT-2890: ISO 3166-1 alpha-2. A supplier outside IL is never an Israeli input line of the detailed VAT file.' }) })
   .strict()
   .openapi('CreateVendorRequest');
+
+/** MUT-2890: PATCH /v1/vendors/{vendorId}. */
+export const UpdateVendorRequestSchema = z
+  .object({ country: z.string().regex(/^[A-Z]{2}$/).nullable() })
+  .strict()
+  .openapi('UpdateVendorRequest');
 
 /** MUT-2251: GET /v1/vendors/{vendorId}, the vendor's own page (its details; its expenses come from GET /v1/expenses?vendorId=). */
 export const VendorIdParamSchema = z.object({ vendorId: uuid });
@@ -6919,6 +6925,7 @@ export const VendorDetailSchema = z
     registrationNo: z.string().nullable().openapi({ description: 'Its tax or company number as typed; null when none was given (the page marks it "No tax ID").' }),
     phone: z.string().nullable(),
     email: z.string().nullable(),
+    country: z.string().nullable().openapi({ description: 'MUT-2890: ISO 3166-1 alpha-2; null when not said.' }),
     lastCategoryId: uuid.nullable().openapi({ description: 'The category its last expense was saved with: the next expense\'s prefill.' }),
     version: z.number().int(),
   })

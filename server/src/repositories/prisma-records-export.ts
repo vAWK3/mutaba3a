@@ -156,7 +156,7 @@ const GROUP_PROJECT = cols<GroupProjectRecord>()({ groupId: true, projectId: tru
 const GROUP_MARK = cols<ExpenseGroupOverrideRecord>()({ groupId: true, expenseId: true, organizationId: true, mode: true, createdAt: true, updatedAt: true });
 // MUT-254: vendors and every name of theirs (registrationKey is an index column, derived from registrationNo).
 const VENDOR = cols<VendorRecord>()({
-  id: true, organizationId: true, canonicalName: true, registrationNo: true, phone: true, email: true, lastCategoryId: true, lastCurrency: true, lastVatTreatment: true, lastVatRateBasisPoints: true, lastUsedAt: true, version: true,
+  id: true, organizationId: true, canonicalName: true, registrationNo: true, phone: true, email: true, country: true, lastCategoryId: true, lastCurrency: true, lastVatTreatment: true, lastVatRateBasisPoints: true, lastUsedAt: true, version: true,
   createdAt: true, updatedAt: true,
 });
 /** MUT-643: a refund with its sources (the one nested read: a refund is never without them). */

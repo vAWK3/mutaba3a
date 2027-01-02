@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Barmajiyat billing engine port
-  version: 0.20.0
+  version: 0.21.0
   description: |
     What a billing engine serves and the billing door (`services/billing`) calls (BAR-143, docs/bar-123/plan.md §4.2). MTB3A's
     server serves it; `src/engine/reference.ts` is a stand-in for tests. An engine must pass `src/engine/conformance.ts`.
@@ -62,6 +62,13 @@ info:
       organization has had, and paid for, one whole calendar month (0.19.0, BAR-348) there are no 14 days: `readOnlyFrom` is the
       day after the next day, and a card that is refused again before then makes it that day. A trial, the days of a first month and a month that
       cost nothing are not a whole month paid for. It counts once for an organization, whichever app, line or payer it was.
+    - Each unpaid bill has its own days (0.21.0, BAR-369): the day it was first refused, and its own read-only day, counted from that
+      day by the rule above and set then. Each is tried and paid on its own. The paid apps are off while ANY unpaid bill is past its
+      own day, so `readOnlyFrom` is the first of those days. Paying one bill never moves another's day, earlier or later: refused
+      on 1 March and 4 March, the first paid on 10 March, `readOnlyFrom` goes from 15 March to 18 March. Off for one that is then paid,
+      they are on again until the next one's day. While they stay off, `readOnlyFrom` and `since` in the entitlements stay the day
+      they went off. One bill for several organizations gives each its own days. A bill made void has none. What
+      is charged when a new owner's days to choose a payer are over, and nobody pays, is past its day at once.
     - A pack (`pack` in the catalog, 0.12.0) is a flat line beside a plan it `requires`, billed by the plan's interval, or by the month
       when asked (0.19.0). It is charged in full the day it is bought, for that month, or to the end of the plan's year with that month whole. `many` packs take a
       `quantity`: each one added is charged in full at once, in a further charge of the same line and month if there is one.
@@ -2606,7 +2613,7 @@ components:
           type: array
           description: |
             0.17.0 (BAR-348). Why an app's keys are off, apart from "never bought", which has no entry. Absent while no app is in a state.
-            `unpaid`: the bill is past its days of retries, so every paid app on it is read-only together, from `since`, and all leave it on one payment.
+            `unpaid`: a bill is past its own read-only day, so every paid app is read-only together, from `since`, and all leave it together, when no unpaid bill is past its day (0.21.0).
             Covers, grants, free allowances, trials and a 100% discount never enter it. `paused`: the operator paused the organization.
             `ended`: the app's last plan or line ran out on `lastDay`; `since` is the day after. `lines`: the plan and add-ons it applies to.
           items:
