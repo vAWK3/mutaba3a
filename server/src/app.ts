@@ -2339,7 +2339,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   const jobRunner = new JobRunner({ store: deps.store, handlers: {
     ...(deps.generalLedger ? { gl_replay: replayHandler({ store: deps.store, logger: deps.logger, fx: deps.fxHistory ?? null }) } : {}),
     ...(documentsZipJob && deps.attachments ? { documents_zip: documentsZipHandler({ store: deps.store, storage: deps.attachments, issuedPdf: portalRouteDeps.issuedPdf ?? null, scanning: scanOn, logger: deps.logger }) } : {}),
-    ...(documentRequests ? { [BATCH_JOB]: batchHandler({ store: deps.store, requests: documentRequests, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false }) } : {}),
+    ...(documentRequests ? { [BATCH_JOB]: batchHandler({ store: deps.store, requests: documentRequests, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, billingGate: deps.billingGate ?? false }) } : {}),
   }, now, logger: deps.logger, report: (error) => reporter.captureException(error) });
   app.route('/', backgroundRoutes({ store: deps.store, runner: jobRunner, logger: deps.logger, fx: deps.fxHistory ?? null }));
   // MUT-1232 (ADR-444): the nightly moment goals (/jobs/*, the job token), on the unguarded store.

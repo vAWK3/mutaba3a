@@ -50,9 +50,9 @@ export function teamConfirmRoutes(options: { confirm: TeamConfirm; store: Ledger
   const { confirm, store } = options;
   const app = new OpenAPIHono<AppEnv>();
 
-  /** The team's id is its business's. Taking somebody off, or refusing them, is never held back, as with accountants. */
+  /** The team's id is its business's. Taking somebody off, or refusing them, is never held back, as with accountants; `approve` only ever confirms that an admin is removed or made a member. */
   const check = (c: Context<AppEnv>): ChangeCheck => async (orgId, { kind }) => {
-    if (kind !== 'remove' && kind !== 'deny' && kind !== 'cancel_invite') await gateBusinessWrite(c, store, orgId);
+    if (kind !== 'remove' && kind !== 'approve' && kind !== 'deny' && kind !== 'cancel_invite') await gateBusinessWrite(c, store, orgId);
   };
 
   /** A person's own session only: a delegated token (Malafat acting as the person) has none and never changes a team. */

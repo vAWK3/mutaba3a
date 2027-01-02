@@ -1,7 +1,10 @@
 import type { Context } from 'hono';
+import { officeClientGrant } from '../accountants/office.js';
 import { entitlementsFor, standingOfPerson } from '../billing/coverage.js';
 import type { Entitlement } from '../billing/entitlement.js';
 import { PERSON_LEVEL_GATE, lapsedError, profileGateRefuses, readsOnly, standingOf, standingRefuses, type GateClass, type Standing } from '../billing/gate.js';
+import { deskOfPerson } from '../client-records/service.js';
+import { payrollGrantOf } from '../payroll/access.js';
 import { withDetailsDeadline } from '../billing-details/deadline.js';
 import type { ApiError } from '../errors.js';
 import type { LedgerStore } from '../repositories/ports.js';
@@ -13,7 +16,7 @@ import type { AppEnv, SessionAuth, SessionIdentity } from './middleware.js';
  * route work: the facts are read here, the rules are gate.ts's. Only called while the gate is on (BILLING_GATE).
  */
 
-export type GateStore = Pick<LedgerStore, 'memberships' | 'organizations' | 'integrations' | 'billing' | 'planLimits' | 'billingDetails' | 'accountantGrants'>;
+export type GateStore = Pick<LedgerStore, 'memberships' | 'organizations' | 'integrations' | 'billing' | 'planLimits' | 'billingDetails' | 'accountantGrants' | 'clientRecords' | 'features'>;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -61,13 +64,20 @@ const GATES: Record<GateClass, (r: GatedRequest) => Promise<void>> = {
   },
   client: gateClient,
   office: gateOffice,
+  desk: gateDesk,
 };
 
 async function gatePerson({ c, userId, method, store, now }: GatedRequest): Promise<void> {
-  const { standing, entitlements } = await standingOfPerson(store, userId, now);
+  const found = await standingOfPerson(store, userId, now);
+  const entitlements = new Map([...found.entitlements].map(([id, e]) => [id, neverRefused(id, e)]));
+  const standing = [...entitlements.keys()].some((id) => isReviewers(id)) ? 'open' : found.standing;
   c.set('personEntitlements', entitlements);
   if (standingRefuses(standing, method)) throw lapsedError(null, representativeOf(standing, entitlements));
 }
+
+/** MUT-2868: the store reviewers' business is never refused, whatever it once owed. */
+const neverRefused = (organizationId: string, entitlement: Entitlement): Entitlement =>
+  isReviewers(organizationId) && standingOf(entitlement.state) !== 'open' ? { ...entitlement, state: 'ACTIVE' } : entitlement;
 
 /** Null when the path names no profile, or not by an id: the route's own validation answers. */
 function pathProfileId({ c, endpoint }: GatedRequest): string | null {
@@ -85,24 +95,36 @@ async function gateBusiness({ method, store, now }: GatedRequest, organizationId
   if (standingRefuses(asAccountant && standing === 'locked' ? 'read-only' : standing, method)) throw lapsedError(organization.id, entitlement);
 }
 
-/** The client's business in the path, reached by a membership, the person's own grant or their office's: whichever the route itself goes by. */
+/** The client's business in the path, for its members and for whoever a client door admits (client-records, payroll). */
 async function gateClient(r: GatedRequest): Promise<void> {
   const id = pathProfileId(r);
   if (!id) return;
-  const { memberships, accountantGrants } = r.store;
-  if (await memberships.find(r.userId, id)) return gateBusiness(r, id);
-  if ((await accountantGrants.findActive(r.userId, id)) ?? (await accountantGrants.findActiveViaOffice(r.userId, id))) await gateBusiness(r, id, true);
+  if (await r.store.memberships.find(r.userId, id)) return gateBusiness(r, id);
+  if (await opensClient(r, id)) await gateBusiness(r, id, true);
 }
 
-/** The office that holds the client in the path, else the one the person works in; an accountant without one writes nothing of a business. */
+async function opensClient({ c, userId, store }: GatedRequest, organizationId: string): Promise<boolean> {
+  if (await store.accountantGrants.findActive(userId, organizationId)) return true;
+  if (c.get('accountantOffice') !== true) return false;
+  return (await officeClientGrant(store, userId, organizationId)) !== null || (await payrollGrantOf(store, userId, organizationId, true)) !== null;
+}
+
+/** The office that holds the client in the path, else the one the person works in. A desk with no office is the person's own. */
 async function gateOffice(r: GatedRequest): Promise<void> {
   const { accountantGrants } = r.store;
+  const officeOn = r.c.get('accountantOffice') === true;
   const id = pathProfileId(r);
-  const office =
-    (id ? (await accountantGrants.findActiveViaOffice(r.userId, id))?.grant.officeOrganizationId : null) ??
-    (await accountantGrants.officeMembershipOf(r.userId))?.officeId ??
-    (await accountantGrants.officeOf(r.userId));
+  const grant = id && officeOn ? await officeClientGrant(r.store, r.userId, id) : null;
+  if (grant) return grant.officeOrganizationId ? gateBusiness(r, grant.officeOrganizationId) : gatePerson(r);
+  const seat = officeOn ? ((await accountantGrants.officeMembershipOf(r.userId))?.officeId ?? null) : null;
+  const office = seat ?? (await accountantGrants.officeOf(r.userId));
   return office ? gateBusiness(r, office) : gatePerson(r);
+}
+
+/** What the accountant keeps of their own: in the office they own before one they only work in (deskOfPerson). */
+async function gateDesk(r: GatedRequest): Promise<void> {
+  const { officeId } = await deskOfPerson(r.store, r.userId, r.c.get('accountantOffice') === true);
+  return officeId ? gateBusiness(r, officeId) : gatePerson(r);
 }
 
 async function gateUnclassifiedWrite(r: GatedRequest): Promise<void> {
@@ -124,14 +146,18 @@ export async function gateBusinessWrite(c: Context<AppEnv>, store: GateStore, or
 }
 
 /** Which of these businesses take no writes now, in one read; none while the gate is off. */
-export async function readOnlyAmong(c: Context<AppEnv>, store: GateStore, organizationIds: readonly string[]): Promise<ReadonlySet<string>> {
-  if (c.get('billingGate') !== true || organizationIds.length === 0) return new Set();
-  const now = c.get('now')();
+export async function readOnlyAmong(store: Pick<GateStore, 'organizations' | 'integrations' | 'billing' | 'planLimits' | 'billingDetails'>, organizationIds: readonly string[], when: { now: Date; enforced: boolean }): Promise<ReadonlySet<string>> {
+  if (!when.enforced || organizationIds.length === 0) return new Set();
+  const { now } = when;
   const organizations = await store.organizations.getByIds([...organizationIds]);
-  const profiles = await Promise.all(organizations.map(async (organization) => ({ organization, malafatConnected: (await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT'))?.status === 'CONNECTED' })));
+  const connected = new Set((await store.integrations.listByOrganizationsAndProvider(organizationIds, 'MALAFAT')).filter((i) => i.status === 'CONNECTED').map((i) => i.organizationId));
+  const profiles = organizations.map((organization) => ({ organization, malafatConnected: connected.has(organization.id) }));
   const entitlements = await withDetailsDeadline(store, await entitlementsFor(store, profiles, now), now);
   return new Set([...entitlements].filter(([id, e]) => !isReviewers(id) && standingOf(e.state) !== 'open').map(([id]) => id));
 }
+
+/** `readOnlyAmong`'s `when` for a request. */
+export const gateNow = (c: Context<AppEnv>): { now: Date; enforced: boolean } => ({ now: c.get('now')(), enforced: c.get('billingGate') === true });
 
 /**
  * MUT-434 (guardrail; called by MUT-436's write tools): an agent's write to one profile follows that profile's lapse
@@ -184,8 +210,7 @@ async function entitlementOf(store: GateStore, organization: SessionAuth['organi
   const malafat = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
   const entitlements = await entitlementsFor(store, [{ organization, malafatConnected: malafat?.status === 'CONNECTED' }], now);
   const entitlement = (await withDetailsDeadline(store, entitlements, now)).get(organization.id)!;
-  // MUT-2868: the store reviewers' business is never refused, whatever it once owed.
-  return isReviewers(organization.id) && standingOf(entitlement.state) !== 'open' ? { ...entitlement, state: 'ACTIVE' } : entitlement;
+  return neverRefused(organization.id, entitlement);
 }
 
 /** MUT-2687: whether the profile opens nothing for its own people now; always false while the gate is not enforced. */

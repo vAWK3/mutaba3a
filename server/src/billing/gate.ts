@@ -15,6 +15,7 @@ import { wireSource, type Entitlement, type EntitlementState } from './entitleme
  *   organization-independent, 'pathProfile' the state of the profile named in the path (members only)
  *   organization-independent, 'client'      the client's business named in the path: its members, and its accountants
  *   organization-independent, 'office'      the accountant's office, on whose books it is written; with none, 'person'
+ *   organization-independent, 'desk'        the same for what an accountant keeps of their own: their own office first
  *   organization-independent, 'route'       the business is in the record or the body, so the route asks for it
  *                                           (auth/billing-gate.ts gateBusinessWrite), after its own access check
  *   a write missing here (MUT-2869)         every business it could touch must be open; a read missing here: 'person'
@@ -24,7 +25,7 @@ import { wireSource, type Entitlement, type EntitlementState } from './entitleme
 
 /** What a person may do on a profile, or across all of theirs. */
 export type Standing = 'open' | 'read-only' | 'locked';
-export type GateClass = 'open' | 'person' | 'pathProfile' | 'client' | 'office' | 'route';
+export type GateClass = 'open' | 'person' | 'pathProfile' | 'client' | 'office' | 'desk' | 'route';
 /** Several: each must allow it. */
 export type GateRule = GateClass | readonly GateClass[];
 
@@ -364,11 +365,17 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateRule>> = {
   // The office's own books, desk and messages: whether the client has paid is not its concern.
   ...each('office', [
     'PUT /v1/accountant-office/members/:userId/scope', 'PUT /v1/clients/:profileId/manager', 'POST /v1/clients/manager-reassign', 'PUT /v1/clients/:profileId/customer-link', 'PUT /v1/clients/:profileId/fee', 'POST /v1/clients/:profileId/charges',
-    'PUT /v1/clients/:profileId/record', 'PUT /v1/clients/numbering', 'PUT /v1/clients/message-settings', 'POST /v1/clients/message-templates', 'PATCH /v1/clients/message-templates/:id', 'POST /v1/clients/message-templates/:id/archive',
-    'POST /v1/clients/message-templates/starters/:key/copy', 'POST /v1/clients/messages', 'POST /v1/clients/messages/:id/cancel', 'POST /v1/clients/messages/:id/messages/:messageId/retry', 'POST /v1/clients/messages/test',
+    'PUT /v1/clients/:profileId/record',
     'POST /v1/clients/document-request-lists', 'PATCH /v1/clients/document-request-lists/:listId', 'DELETE /v1/clients/document-request-lists/:listId',
     'POST /v1/clients/:profileId/threads', 'POST /v1/clients/:profileId/threads/:id/messages', 'POST /v1/clients/:profileId/threads/:id/files', 'POST /v1/clients/:profileId/threads/:id/files/:fileId/complete', 'POST /v1/clients/:profileId/threads/:id/files/from-source',
   ]),
+  // Kept and sent by the accountant themself, in whichever office.
+  ...each('desk', [
+    'PUT /v1/clients/numbering', 'PUT /v1/clients/message-settings', 'POST /v1/clients/message-templates', 'PATCH /v1/clients/message-templates/:id', 'POST /v1/clients/message-templates/:id/archive',
+    'POST /v1/clients/message-templates/starters/:key/copy', 'POST /v1/clients/messages', 'POST /v1/clients/messages/:id/messages/:messageId/retry', 'POST /v1/clients/messages/test',
+  ]),
+  // Calling a message off sends nothing.
+  ...each('open', ['POST /v1/clients/messages/:id/cancel']),
   // The business is in the record or the body.
   'PUT /v1/accountant-office': ['person', 'route'],
   ...each(['office', 'route'], ['POST /v1/clients/document-request-batches', 'POST /v1/clients/document-request-batches/:batchId/retry']),
@@ -413,7 +420,7 @@ export const READ_POSTS: ReadonlySet<string> = new Set([
   // MUT-2813: downloads that are a POST. A read-only business can take its records with it.
   'POST /v1/customers/:customerId/statement/pdf', 'POST /v1/issued-documents/zip-ticket',
   'POST /v1/list-exports',
-  // MUT-2869: looking before sending, and matching in memory: nothing is stored.
+  // MUT-2869: looking before sending, and matching in memory: nothing is stored. Opening a payslip keeps only who opened it.
   'POST /v1/clients/document-request-batches/check', 'POST /v1/clients/messages/preview', 'POST /v1/clients/messages/recipients', 'POST /v1/clients/:profileId/payroll/match-ids',
   'POST /v1/clients/:profileId/payroll/employees/:employeeId/payslips/:payslipId/read', 'POST /v1/profiles/:profileId/payroll/employees/:employeeId/payslips/:payslipId/read',
 ]);

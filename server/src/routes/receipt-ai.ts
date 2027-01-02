@@ -67,7 +67,7 @@ export function receiptAiRoutes(options: ReceiptAiRouteOptions): OpenAPIHono<App
       const { user } = c.get('identity');
       const now = c.get('now')();
       const body = c.req.valid('json');
-      await setReceiptAi({ sessionStore, store, requester: options.requester }, { userId: user.id, on: body.on, readFirst: body.readFirst, at: body.at, approach: body.approach, requestId: c.get('requestId'), now });
+      await setReceiptAi({ sessionStore, store, requester: options.requester }, { userId: user.id, on: body.on, readFirst: body.readFirst, at: body.at, approach: body.approach, requestId: c.get('requestId'), now, billingGate: c.get('billingGate') === true });
       return c.json(await receiptAiViewFor(store, user.id, now, true), 200);
     },
   );
