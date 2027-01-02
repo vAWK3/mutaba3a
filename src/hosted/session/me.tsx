@@ -88,3 +88,8 @@ export function usePersonWritable(): boolean {
 export function useWritableFor(profile: Pick<HostedProfile, 'billing'>): boolean {
   return billingGateOf(useMe(), profile) === 'open';
 }
+
+/** MUT-2869: whether the business may answer what an accountant's office asked of it: read-only too, locked never. */
+export function useAnswersFor(profile: Pick<HostedProfile, 'billing'>): boolean {
+  return billingGateOf(useMe(), profile) !== 'locked';
+}

@@ -120,7 +120,8 @@ async function gateOffice(r: GatedRequest): Promise<void> {
   const { accountantGrants } = r.store;
   const officeOn = r.c.get('accountantOffice') === true;
   const id = pathProfileId(r);
-  const grant = id && officeOn ? await officeClientGrant(r.store, r.userId, id) : null;
+  // The grant `clientDoor` asks by, so the office judged is the one that asks.
+  const grant = !id ? null : officeOn ? await officeClientGrant(r.store, r.userId, id) : await accountantGrants.findActive(r.userId, id);
   if (grant) return grant.officeOrganizationId ? gateBusiness(r, grant.officeOrganizationId) : gatePerson(r);
   const seat = officeOn ? ((await accountantGrants.officeMembershipOf(r.userId))?.officeId ?? null) : null;
   const office = seat ?? (await accountantGrants.officeOf(r.userId));
@@ -149,6 +150,16 @@ export async function gateBusinessWrite(c: Context<AppEnv>, store: GateStore, or
   if (c.get('billingGate') !== true) return;
   const organization = await store.organizations.getById(organizationId);
   if (organization) await agentWriteGate(store, organization, c.get('now')(), true);
+}
+
+/**
+ * MUT-2869 (Basel, 2027-01-02): the business writes to its accountant. Open while it is read-only; refused only when it is
+ * locked, as reading the conversation is. Called as `gateBusinessWrite` is.
+ */
+export async function gateAnswer(c: Context<AppEnv>, store: GateStore, organizationId: string): Promise<void> {
+  const organization = await store.organizations.getById(organizationId);
+  const refusal = organization && (await agentReadRefusal(store, organization, c.get('now')(), c.get('billingGate') === true));
+  if (refusal) throw refusal;
 }
 
 /** Which of these businesses take no writes now, in one read; none while the gate is off. */

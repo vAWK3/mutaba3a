@@ -15,12 +15,12 @@ const doc = (over: Record<string, unknown> = {}) => ({ id: D1, kind: 'UPLOAD', d
 const asked = (over: Record<string, unknown> = {}) => ({ id: R, officeName: 'Hanna Accounting', status: 'PENDING', dueOn: '2099-01-15', overdue: false, createdAt: '2026-12-01T10:00:00.000Z', toSign: false, signer: null, signerIsYou: false, documents: [doc(), doc({ id: D2, documentType: 'bank_confirmation' })], fresh: true, ...over });
 const FILES = `/v1/document-requests/${R}/documents/${D1}/files`;
 
-function portal(options: { request?: ReturnType<typeof asked>; routes?: Record<string, Handler>; readOnly?: boolean; path?: string } = {}) {
+function portal(options: { request?: ReturnType<typeof asked>; routes?: Record<string, Handler>; state?: 'READ_ONLY' | 'LOCKED'; path?: string } = {}) {
   const request = options.request ?? asked();
-  const shop = profile({ id: ORG_A, name: 'Olive Café', writerOfRecord: null, owned: true, ...(options.readOnly ? { billing: { state: 'READ_ONLY' } as never } : {}) });
+  const shop = profile({ id: ORG_A, name: 'Olive Café', writerOfRecord: null, owned: true, ...(options.state ? { billing: { state: options.state } as never } : {}) });
   const session = me([shop]);
   session.user.features = ['document_requests'];
-  if (options.readOnly) session.billingStanding = {} as never;
+  if (options.state) session.billingStanding = {} as never;
   const api = stubApi({
     'GET /v1/me': () => ok(session),
     ...emptyProfileRoutes(),
@@ -128,8 +128,16 @@ describe('answering a document request (MUT-2690)', () => {
     expect(panel.queryByRole('button', { name: 'Send code' })).toBeNull();
   });
 
-  it('a read-only business reads, and can send and decline nothing', async () => {
-    portal({ readOnly: true });
+  it('a read-only business sends and declines like any other (MUT-2869)', async () => {
+    portal({ state: 'READ_ONLY' });
+    const panel = await dialog();
+    expect((await panel.findAllByTestId('asked-file')).length).toBeGreaterThan(0);
+    expect(panel.getByRole('button', { name: 'Decline' })).toBeInTheDocument();
+    expect(panel.queryByText('Your access is read-only')).toBeNull();
+  });
+
+  it('a locked business can send and decline nothing', async () => {
+    portal({ state: 'LOCKED' });
     const panel = await dialog();
     expect(await panel.findByText('Your access is read-only')).toBeInTheDocument();
     expect(panel.getByText('Use the link from your accountant')).toBeInTheDocument();

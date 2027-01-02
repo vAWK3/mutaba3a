@@ -26,8 +26,9 @@ const question = (over: Record<string, unknown> = {}, inquiry: Record<string, un
 const expense = (over: Record<string, unknown> = {}) => ({ id: EXPENSE, occurredOn: '2026-12-12', amount: '340.00', currency: 'ILS', title: null, vendor: 'Delek', categoryId: null, customerId: null, projectId: null, notes: null, createdByUserId: 'u1', receipts: [], version: 1, createdAt: '2026-12-12T09:00:00.000Z', updatedAt: '2026-12-12T09:00:00.000Z', approval: 'APPROVED', ...over });
 const bodyOf = (api: { calls: StubRequest[] }, method: string, path: string) => api.calls.filter((c) => c.method === method && c.url.pathname === path).map((c) => c.body);
 
-function owner(path: string, thread: Record<string, unknown> | null, routes: Record<string, Handler> = {}, features = ['accountant_threads', 'document_inquiries']) {
-  const account = me([profile({ owned: true })]);
+function owner(path: string, thread: Record<string, unknown> | null, routes: Record<string, Handler> = {}, features = ['accountant_threads', 'document_inquiries'], billing?: 'READ_ONLY') {
+  const account = me([profile({ owned: true, ...(billing ? { billing: { state: billing } as never } : {}) })]);
+  if (billing) account.billingStanding = {} as never;
   const api = stubApi({
     'GET /v1/me': () => ok({ ...account, user: { ...account.user, features } }),
     ...emptyProfileRoutes(),
@@ -175,6 +176,14 @@ describe('the owner, on the expense', () => {
     await user.click(screen.getByRole('switch', { name: 'Add as receipt' }));
     await user.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(bodyOf(api, 'POST', `/v1/threads/${THREAD}/messages`).at(-1)).toEqual({ body: '', fileId: 'f1', fileAsReceipt: false }));
+  });
+
+  it('a business with an unpaid bill sends the photo and is not offered to add it as the receipt (MUT-2869)', async () => {
+    const { user, api } = owner(open, question(), upload, undefined, 'READ_ONLY');
+    await user.upload(await screen.findByTestId('inquiry-file'), png);
+    expect(screen.queryByRole('switch', { name: 'Add as receipt' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(bodyOf(api, 'POST', `/v1/threads/${THREAD}/messages`)).toEqual([{ body: '', fileId: 'f1' }]));
   });
 
   it('another reason offers neither the switch nor the quick answer', async () => {

@@ -12796,7 +12796,7 @@ async function documentedReceivablesOf(db: Tx | PrismaClient, organizationId: st
 
 /** `issuing.linkedDocuments`, also read under the locks of `putPaymentOnInvoice`. */
 async function linkedDocumentsOf(db: Tx | PrismaClient, organizationId: string, links: LinkedDocumentsQuery): Promise<LinkedDocumentRow[]> {
-  const select = { id: true, docType: true, number: true, receivableId: true, paymentId: true, shareReceivableId: true, originalId: true, documentDate: true, issuedAt: true, grossMinor: true } as const;
+  const select = { id: true, docType: true, number: true, receivableId: true, paymentId: true, shareReceivableId: true, originalId: true, documentDate: true, issuedAt: true, grossMinor: true, currency: true, subtotalMinor: true, discountMinor: true, netMinor: true, vatMinor: true, baseCurrency: true, netBaseMinor: true, vatBaseMinor: true, grossBaseMinor: true, creditId: true } as const;
   const viaLines = links.paymentIds.length ? (await db.issuedDocumentPaymentLine.findMany({ where: { organizationId, paymentId: { in: [...links.paymentIds] } }, select: { documentId: true } })).map((l) => l.documentId) : [];
   const or = [
     ...(links.receivableIds.length ? [{ receivableId: { in: [...links.receivableIds] } }] : []),
