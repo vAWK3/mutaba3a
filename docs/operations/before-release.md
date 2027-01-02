@@ -196,6 +196,20 @@ Back, also when Barmajiyat is down for long: set `barmajiyat_required = false` (
 - [ ] MUT-2827: the platform's billing service passes `carriedMinor` on, and its bill, price and next-charge pages show it.
 - [ ] The price rows' dates are moved to the day after (the MUT-2740 items), the Stripe catalog run is done and shows nothing to do, and the billing service 0.15.0 is live. It is live before `payments_open` goes on, and the price rows' dates are checked again that same day.
 - [ ] `suite_payments` has no `pending` and no `held` row. A payment left `pending` when payments closed is finished by the first run after opening.
+- [ ] MUT-2868: Demo Bakery (the store reviewers' business) has no billing line from before the guard. Read-only, on Basel's word; it prints no name and no address:
+
+  ```bash
+  psql "$URL" -X <<'SQL'
+  BEGIN READ ONLY;
+  SELECT o."day", o."accountIds", o."state"->'lines' AS lines, o."state"->'planned' AS planned, o."state"->'pastDue' AS past_due
+    FROM "suite_orgs" o WHERE o."orgId" = 'b5d26111-7312-4e96-991b-24dae2886e6c';
+  SELECT "status", count(*), sum("totalMinor") FROM "suite_charges" WHERE "orgId" = 'b5d26111-7312-4e96-991b-24dae2886e6c' GROUP BY 1;
+  SELECT "status", "kind", count(*) FROM "suite_payments" WHERE 'b5d26111-7312-4e96-991b-24dae2886e6c' = ANY ("orgIds") GROUP BY 1, 2;
+  ROLLBACK;
+  SQL
+  ```
+
+  Expected: no row, or a row with `lines` `[]`, `planned` `{}` and no `past_due`; no charge and no payment. With the guard live a line there is free and never locks it, so a row is something to clean up. A payment that is `pending` or `held` is not covered by the guard: settle it before `payments_open` goes on.
 - [ ] Who has a trial, pilot or grant that ends soon: `psql "$URL" -X -f server/scripts/period-ends.sql` (read-only, counts only). Also run it once in mid-January 2027 if payments are still closed.
 - [ ] Basel decides from when the month counts, for lines charged by count. A month closed while payments are closed stays uncharged for good (the billing service sends it daily at 04:30, from the 4th through the 10th). Opening in the middle of a month counts that month from its 1st, or from the line's first day; opening before the 04:30 run on the 4th also charges the whole month before. Counting from the day of opening needs a code change.
 - [ ] Show Basel the bills that were due while payments were closed: the collection job takes them on its next run.

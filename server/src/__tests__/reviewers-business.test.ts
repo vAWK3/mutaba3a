@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app.js';
 import { parseBillingCountries } from '../billing/checkout.js';
 import { CARD, harness as engineHarness } from '../billing/engine/__tests__/harness.js';
+import { organizationLines } from '../billing/engine/lines.js';
 import { IL_ON } from '../billing/jurisdictions/__tests__/fake-layer.js';
 import { FakeCheckoutGateway, FakeStripeGateway } from '../billing/stripe/__tests__/fake.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
@@ -95,6 +96,97 @@ describe('the billing engine', () => {
     expect(payer).toMatchObject({ status: 409, body: { error: { code: 'NO_PRICE' } } });
     expect(line).toMatchObject({ status: 409, body: { error: { code: 'NO_PRICE' } } });
     expect(h.collector.bills).toEqual([]);
+  });
+
+  /** What an ordinary business had by `day`, now under the reviewers' id: a line, its payer and whatever it owes from before the guard. */
+  async function withOldLine(day: string, card: 'pays' | 'declines') {
+    const ordinary = '00000000-0000-4000-9000-000000000001';
+    const { h: was } = await buy(ordinary);
+    const before = await was.store.read({ orgIds: [ordinary], documents: 'all' });
+    const [accountId] = Object.keys(before.accounts);
+    if (card === 'declines') await was.adapter.setCard(accountId!, 'declines');
+    await was.adapter.advanceTo(day);
+    if (day !== '2027-03-10') await was.engine.job();
+    const state = await was.store.read({ orgIds: [ordinary], documents: 'all' });
+    const h = engineHarness(day);
+    h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a', 'mthool'] }]));
+    await h.store.write(async (tx) => {
+      const none = await tx.load({ orgIds: [REVIEWERS_PROFILE_ID] });
+      await tx.save(none, JSON.parse(JSON.stringify(state).replaceAll(ordinary, REVIEWERS_PROFILE_ID)), new Date(`${day}T12:00:00Z`));
+    });
+    if (card === 'declines') h.collector.declining.add(`cus_${accountId}`);
+    const standing = async (on: string) => (await organizationLines(h.store, () => new Date(`${on}T12:00:00Z`))([REVIEWERS_PROFILE_ID])).map((l) => ({ tier: l.tier, unpaid: l.unpaid ?? false }));
+    return { h, state, standing };
+  }
+  const on = [{ tier: 'SOLO', unpaid: false }];
+
+  it('the daily run never charges a line the reviewers’ business already had, and never makes it read-only', async () => {
+    const { h, standing } = await withOldLine('2027-03-10', 'declines');
+    await h.adapter.advanceTo('2027-06-10');
+    await h.engine.job();
+    expect(h.collector.bills).toEqual([]);
+    expect(await standing('2027-06-10')).toEqual(on);
+    const { orgs, charges } = await h.store.read({ orgIds: [REVIEWERS_PROFILE_ID], documents: 'all' });
+    expect(orgs[REVIEWERS_PROFILE_ID]!.pastDue).toBeUndefined();
+    const since = Object.values(charges).filter((c) => c.month > '2027-03');
+    expect(since.length).toBeGreaterThan(0);
+    expect(since.every((c) => c.totalMinor === 0 && c.status === 'paid')).toBe(true);
+  });
+
+  it('a bill it owed before the guard is never asked of a card, and no longer locks it', async () => {
+    const { h, state, standing } = await withOldLine('2027-04-20', 'declines');
+    expect(state.orgs['00000000-0000-4000-9000-000000000001']!.pastDue).toBeDefined();
+    expect(Object.values(state.charges).some((c) => c.status === 'open')).toBe(true);
+    // Before any run of the new server, and after it.
+    expect(await standing('2027-04-20')).toEqual(on);
+    const [accountId] = Object.keys(state.accounts);
+    await h.engine.saveCard(accountId!, CARD);
+    await h.adapter.advanceTo('2027-05-20');
+    await h.engine.job();
+    expect(h.collector.bills).toEqual([]);
+    expect(await standing('2027-05-20')).toEqual(on);
+    const { charges, orgs } = await h.store.read({ orgIds: [REVIEWERS_PROFILE_ID], documents: 'all' });
+    expect(Object.values(charges).filter((c) => c.status !== 'paid')).toEqual([]);
+    expect(orgs[REVIEWERS_PROFILE_ID]!.pastDue).toBeUndefined();
+  });
+
+  it.each(['pays', 'declines'] as const)('on a firm’s bill with another client, only the other client is billed when the card %s', async (card) => {
+    const [one, other, firm] = ['1', '2', '3'].map((n) => `00000000-0000-4000-9000-00000000000${n}`) as [string, string, string];
+    const was = engineHarness('2027-03-10');
+    const { uid } = await was.adapter.seedPerson();
+    const billTo = { legalName: 'Olive Office', email: 'pay@olive.example.test', address: { country: 'IL' } };
+    const accountId = ((await was.call('POST', '/engine/v1/accounts', { uid, body: { name: 'Olive', currency: 'ILS', billTo } })).body as { id: string }).id;
+    await was.engine.saveCard(accountId, CARD);
+    for (const id of [one, other]) {
+      expect((await was.call('PUT', `/engine/v1/orgs/${id}/payer`, { uid, body: { accountId, group: firm } })).status).toBe(200);
+      expect((await was.call('PUT', `/engine/v1/orgs/${id}/lines/mtb3a.solo`, { uid, body: {} })).status).toBe(200);
+    }
+    await was.adapter.advanceTo('2027-04-04');
+    const state = await was.store.read({ orgIds: [one, other, firm], documents: 'all' });
+    const due = Object.values(state.invoices).filter((i) => i.status === 'due');
+    expect(due.map((i) => i.lines.map((l) => l.orgId).sort())).toEqual([[one, other]]);
+    const full = due[0]!.totalMinor;
+
+    const h = engineHarness('2027-04-04');
+    await h.store.write(async (tx) => {
+      const none = await tx.load({ orgIds: [REVIEWERS_PROFILE_ID] });
+      await tx.save(none, JSON.parse(JSON.stringify(state).replaceAll(one, REVIEWERS_PROFILE_ID)), new Date('2027-04-04T12:00:00Z'));
+    });
+    if (card === 'declines') h.collector.declining.add(`cus_${accountId}`);
+    await h.engine.job();
+    expect(h.collector.bills.map((b) => b.totalMinor)).toEqual([full / 2]);
+    const { orgs, invoices, charges } = await h.store.read({ orgIds: [REVIEWERS_PROFILE_ID, other], documents: 'all' });
+    expect(invoices[due[0]!.id]).toMatchObject({ totalMinor: full / 2, status: card === 'pays' ? 'paid' : 'open' });
+    expect(Object.values(charges).filter((c) => c.month === '2027-04').map((c) => [c.orgId === other, c.totalMinor, c.status]).sort()).toEqual([[false, 0, 'paid'], [true, full / 2, card === 'pays' ? 'paid' : 'open']]);
+    expect([orgs[REVIEWERS_PROFILE_ID]!.pastDue !== undefined, orgs[other]!.pastDue !== undefined]).toEqual([false, card === 'declines']);
+  });
+
+  it('the same line on an ordinary business is charged by the daily run', async () => {
+    const { h } = await buy('00000000-0000-4000-9000-000000000001');
+    const bought = h.collector.bills.length;
+    await h.adapter.advanceTo('2027-04-05');
+    await h.engine.job();
+    expect(h.collector.bills.length).toBe(bought + 1);
   });
 
   it('sells an ordinary business as before', async () => {
