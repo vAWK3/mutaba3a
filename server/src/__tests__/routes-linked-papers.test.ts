@@ -173,6 +173,30 @@ describe('MUT-2177: a paper linked to a bill', () => {
   });
 });
 
+describe('MUT-2177: a bill’s payments and credits', () => {
+  it('MUT-2177: linked[] shows a payment’s receipt and an applied supplier credit, and drops the credit once reversed', async () => {
+    const h = await setup();
+    const b = await h.addBill();
+    const paid = await h.app.request('/v1/bill-payments', json({ currency: 'ILS', amount: '1000.00', paidOn: '2026-12-01', method: 'BANK', allocations: [{ billId: b.id, amount: '1000.00' }] }, { ...h.as, ...idem() }));
+    expect(paid.status).toBe(201);
+    const payment = await read(paid);
+    const receipt = await h.upload('RECEIPT');
+    expect((await h.app.request(`/v1/receipts/${receipt}/file`, json({ expenseId: payment.allocations[0].postedExpenseId }, { ...h.as, ...idem() }))).status).toBe(200);
+    const note = await h.upload('CREDIT_NOTE');
+    const made = await h.app.request('/v1/supplier-credits', json({ receiptId: note, vendor: 'Ramallah Print House', currency: 'ILS', amount: '100.00', issueDate: '2026-12-02', reference: 'CN-7', apply: { billId: b.id, amount: '100.00' } }, { ...h.as, ...idem() }));
+    expect(made.status, await made.clone().text()).toBe(201);
+    const credit = await read(made);
+    const rows = async () => (await h.bill(b.id)).linked.map((i: Loose) => [i.source, i.receiptId, i.billPaymentId, i.creditId, i.amount]);
+    expect(await rows()).toEqual([
+      ['PAYMENT_RECEIPT', receipt, payment.id, null, null],
+      ['CREDIT', note, null, credit.id, '100.00'],
+    ]);
+    const reversed = await h.app.request(`/v1/supplier-credits/${credit.id}/applications/${credit.applications[0].id}/reverse`, { method: 'POST', headers: { ...h.as, ...idem() } });
+    expect(reversed.status, await reversed.clone().text()).toBe(200);
+    expect(await rows()).toEqual([['PAYMENT_RECEIPT', receipt, payment.id, null, null]]);
+  });
+});
+
 describe('MUT-2177: Matches', () => {
   it('ranks To-review files for a bill: number, then supplier and amount, then recent; credit notes and strangers left out', async () => {
     const h = await setup();
