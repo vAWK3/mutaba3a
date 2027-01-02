@@ -97,6 +97,30 @@ describe('TeamClient names (MUT-2722)', () => {
   });
 });
 
+describe('TeamClient names by language and logo (MUT-2862)', () => {
+  const calls = async () => {
+    const sent: Array<{ method: string; path: string; type: string; body: unknown }> = [];
+    const fetch = (async (url: URL, init: RequestInit) => {
+      const body = init.body instanceof Blob ? [...new Uint8Array(await init.body.arrayBuffer())] : init.body === undefined ? undefined : JSON.parse(String(init.body));
+      sent.push({ method: init.method!, path: url.pathname, type: (init.headers as Record<string, string>)['content-type']!, body });
+      return new Response('{}', { status: 200 });
+    }) as unknown as typeof globalThis.fetch;
+    return { sent, client: new TeamClient({ baseUrl: 'https://team.example', app: 'mtb3a', secret: 's', fetch }) };
+  };
+
+  it('each goes to the business’s own org: the names as JSON, the logo as the file, the removal with no body', async () => {
+    const { sent, client } = await calls();
+    await client.setNames('org/1', { ar: 'زيتون', en: 'Zaytoun' });
+    await client.setLogo('org/1', new Uint8Array([1, 2, 3]), 'image/png');
+    await client.removeLogo('org/1');
+    expect(sent).toEqual([
+      { method: 'PUT', path: '/v1/orgs/org%2F1/details', type: 'application/json', body: { names: { ar: 'زيتون', en: 'Zaytoun' } } },
+      { method: 'PUT', path: '/v1/orgs/org%2F1/logo', type: 'image/png', body: [1, 2, 3] },
+      { method: 'DELETE', path: '/v1/orgs/org%2F1/logo', type: 'application/json', body: undefined },
+    ]);
+  });
+});
+
 describe('TeamClient by-uid reads (BAR-66)', () => {
   const fake = (status: number, body: unknown) => {
     const urls: string[] = [];
