@@ -91,7 +91,7 @@ export function registerAfterIssueRoutes(app: OpenAPIHono<AppEnv>, deps: AfterIs
       tags: ['Issuing'],
       summary: 'What to show before downloading, sending or sharing these documents',
       description:
-        'MUT-2799, MUT-2800. Reads only. `copies`: how many go out as the original and how many already had it, and the choices to offer (none: ask nothing); null for someone who may not issue, whose downloads are copies. `allocation`: those of them without an allocation number. Over 1000 by filter is 422 TOO_MANY. Since 1.674.0-mut2799.',
+        'MUT-2799, MUT-2800. Reads only. `copies`: how many go out as the original and how many already had it, and the choices to offer (none: ask nothing); null for someone who may not issue and on a read-only business, whose downloads are copies. `allocation`: those of them without an allocation number. Over 1000 by filter is 422 TOO_MANY. Since 1.674.0-mut2799.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:read')] as const,
       request: { body: jsonBody(DownloadCheckRequestSchema) },
@@ -114,7 +114,8 @@ export function registerAfterIssueRoutes(app: OpenAPIHono<AppEnv>, deps: AfterIs
       const ids = documents.map((d) => d.id);
       const { user, access, membershipRole } = sessionAuth(c);
       const copies = await (async () => {
-        if (access === 'accountant' || !canIssueOn(organization, user.id, membershipRole)) return null;
+        // MUT-2875: a read-only business's downloads are copies too.
+        if (access === 'accountant' || c.get('writeRefusal') || !canIssueOn(organization, user.id, membershipRole)) return null;
         const originals = await store.issuing.originalsOf(organization.id, ids);
         const given = documents.filter((d) => originals.get(d.id)?.undelivered === false);
         const certified = given.some((d) => rules?.certifiedCopy.mayProduce(d.docType) === true);

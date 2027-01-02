@@ -422,6 +422,9 @@ export const READ_POSTS: ReadonlySet<string> = new Set([
   // MUT-2813: downloads that are a POST. A read-only business can take its records with it.
   'POST /v1/customers/:customerId/statement/pdf', 'POST /v1/issued-documents/zip-ticket',
   'POST /v1/list-exports',
+  // MUT-2875: what a download would be, and the download or print itself. The second writes on an open business, so it
+  // asks `writeRefusal`: read-only, it gives the view copy, records nothing, and refuses to send.
+  'POST /v1/issued-documents/download-check', 'POST /v1/issued-documents/:documentId/pdf',
   // MUT-2869: looking before sending, and matching in memory: nothing is stored. Opening a payslip keeps only who opened it.
   'POST /v1/clients/document-request-batches/check', 'POST /v1/clients/messages/preview', 'POST /v1/clients/messages/recipients', 'POST /v1/clients/:profileId/payroll/match-ids',
   'POST /v1/clients/:profileId/payroll/employees/:employeeId/payslips/:payslipId/read', 'POST /v1/profiles/:profileId/payroll/employees/:employeeId/payslips/:payslipId/read',

@@ -32136,7 +32136,7 @@ export interface paths {
         put?: never;
         /**
          * What to show before downloading, sending or sharing these documents
-         * @description MUT-2799, MUT-2800. Reads only. `copies`: how many go out as the original and how many already had it, and the choices to offer (none: ask nothing); null for someone who may not issue, whose downloads are copies. `allocation`: those of them without an allocation number. Over 1000 by filter is 422 TOO_MANY. Since 1.674.0-mut2799.
+         * @description MUT-2799, MUT-2800. Reads only. `copies`: how many go out as the original and how many already had it, and the choices to offer (none: ask nothing); null for someone who may not issue and on a read-only business, whose downloads are copies. `allocation`: those of them without an allocation number. Over 1000 by filter is 422 TOO_MANY. Since 1.674.0-mut2799.
          */
         post: {
             parameters: {
@@ -33040,7 +33040,7 @@ export interface paths {
         put?: never;
         /**
          * Produce a copy of a document as a PDF (download, email, share, send)
-         * @description Records the copy and prints its mark: the first copy ever produced is the original ("מקור"), every later one a copy ("העתק"). A retry with the same Idempotency-Key gets the same copy. MUT-641: digitally signed; the signed original is kept and every later request for it gets the same bytes. Until the original has been signed and kept (a signing outage), every produced copy is the original. MUT-1184: channel SEND needs a `recipient` and a GIVEN digital-document consent for it (or an inline `consent`), else 409 DIGITAL_CONSENT_REQUIRED and no copy is recorded.
+         * @description Records the copy and prints its mark: the first copy ever produced is the original ("מקור"), every later one a copy ("העתק"). A retry with the same Idempotency-Key gets the same copy. MUT-641: digitally signed; the signed original is kept and every later request for it gets the same bytes. Until the original has been signed and kept (a signing outage), every produced copy is the original. MUT-1184: channel SEND needs a `recipient` and a GIVEN digital-document consent for it (or an inline `consent`), else 409 DIGITAL_CONSENT_REQUIRED and no copy is recorded. MUT-2875: on a read-only business every download, print and share is a copy and records nothing; SEND is 402 SUBSCRIPTION_LAPSED (since 1.704.0-mut2875).
          */
         post: {
             parameters: {
