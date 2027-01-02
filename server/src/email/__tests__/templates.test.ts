@@ -250,7 +250,10 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
 const LINKS_OF = (vars: object): string[] =>
   Object.values(vars).flatMap((v): string[] => (typeof v === 'string' ? (/^https?:\/\//.test(v) ? [v] : []) : v && typeof v === 'object' ? LINKS_OF(v as object) : []));
 /** MUT-1852: the receipts button of the earlier-welcome opens a new mail to the receipts address. */
-const MAILTO_LINKS = (vars: object): string[] => ('receipts' in vars && vars.receipts ? [`mailto:${(vars.receipts as { address: string }).address}`] : []);
+const MAILTO_LINKS = (vars: object): string[] => [
+  ...('receipts' in vars && vars.receipts ? [`mailto:${(vars.receipts as { address: string }).address}`] : []),
+  ...('supportAddress' in vars ? [`mailto:${String(vars.supportAddress)}`] : []),
+];
 const CURRENCY = /\b(USD|ILS|NIS|EUR|GBP|JOD|AED|SAR|QAR|KWD|BHD|OMR|EGP)\b|[₪$€£]|شيكل|دولار|دينار|درهم|ريال/;
 const ARABIC = /[؀-ۿ]/;
 
@@ -337,6 +340,11 @@ describe('templates', () => {
     expect(mail.html).toContain('&#60;script&#62;');
     const declined = renderMail('account-declined', 'ar', { supportAddress: 'a<b>@example.test' });
     expect(declined.html).not.toContain('a<b>');
+  });
+
+  it.each(['ar', 'en', 'he'] as const)('MUT-2883: %s account-declined opens a new mail to support from the address in the sentence', (locale) => {
+    const { html } = renderMail('account-declined', locale, SAMPLE['account-declined']);
+    expect(linksOf(html)).toContainEqual({ href: 'mailto:help@example.test', label: 'help@example.test' });
   });
 
   it('refuse a link that is not http(s)', () => {

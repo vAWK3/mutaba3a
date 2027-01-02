@@ -1,6 +1,6 @@
 import type { UserLocale } from '../../repositories/ports.js';
 import type { RenderedMail } from '../ports.js';
-import { cleaned, escaped, renderMail, value, type Block } from '../../vendor/mail/index.js';
+import { cleaned, escaped, html as words, renderMail, value, type Block } from '../../vendor/mail/index.js';
 import type { MailDesign } from './design.js';
 import { STORE_BADGES, type StepChip, type StoreId } from './look.js';
 
@@ -101,12 +101,30 @@ const originOf = (value: string): string => new URL(checkedHref(value)).origin;
 /** A name or a message a person typed can't start a line of its own, where it would read as ours. */
 const flat = (s: string): string => s.replace(/\s+/g, ' ');
 
+const valueOf = (p: Exclude<Inline, string>) => ({ value: flat('ltr' in p ? p.ltr : p.mailto), ltr: true });
+
 const textBlocks = (type: 'text' | 'note', paragraphs: Inline[][]): Block[] =>
   paragraphs.flatMap((parts): Block[] => [
-    { type, text: parts.map((p) => (typeof p === 'string' ? { literal: flat(p) } : { value: flat('ltr' in p ? p.ltr : p.mailto), ltr: true })) },
+    { type, text: parts.map((p) => (typeof p === 'string' ? { literal: flat(p) } : valueOf(p))) },
     // A linked value inside a sentence: its link follows the paragraph.
     ...parts.flatMap((p): Block[] => (typeof p === 'object' && 'ltr' in p && p.href ? [{ type: 'link', label: [{ value: p.ltr, ltr: true }], link: checkedHref(p.href) }] : [])),
   ]);
+
+/** The shared design has no link inside a sentence, so a mail address is wrapped where it was drawn (HTML only). */
+function linked(drawn: string, paragraphs: Inline[][]): string {
+  let out = drawn, from = 0;
+  for (const p of paragraphs.flat()) {
+    if (typeof p === 'string') continue;
+    const href = 'mailto' in p ? `mailto:${p.mailto}` : undefined;
+    const span = words([valueOf(p)]);
+    const at = out.indexOf(span, from);
+    if (at < 0) continue;
+    const put = href ? `<a class="ink" href="${escaped(href)}" style="color:inherit">${span}</a>` : span;
+    out = out.slice(0, at) + put + out.slice(at + span.length);
+    from = at + put.length;
+  }
+  return out;
+}
 
 type Row = { label: string; value: string };
 const rowsBlock = (rows: Row[]): Block => ({ type: 'rows', rows: rows.map((r) => ({ label: flat(r.label), value: [value(flat(r.value))] })) });
@@ -160,7 +178,8 @@ export function renderLayout(locale: UserLocale, body: MailBody, design: MailDes
     stop: body.optOut ? checkedHref(body.optOut.href) : undefined,
     contact: ADVERTISER_CONTACT,
   });
+  const page = linked(html, [...body.intro, ...(body.outro ?? [])]);
   // ADR-602 (MUT-2050, MUT-2881): no advertisement label, which the shared design adds to an offer's subject and page title.
-  if (design.type !== 'offer') return { subject, html, text };
-  return { subject: body.subject, html: html.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escaped(body.subject)}</title>`), text };
+  if (design.type !== 'offer') return { subject, html: page, text };
+  return { subject: body.subject, html: page.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escaped(body.subject)}</title>`), text };
 }
