@@ -1,3 +1,8 @@
+## 2027-01-02 - The detailed VAT report writes foreign-currency invoices in shekels (MUT-2870)
+- Why: it wrote their dollar, euro or dinar figures as shekels.
+- Changed (server): sales lines read `legalAmountsOf`, the figures frozen at issue; header totals follow. A document with no shekel figures stops the file. Shekel documents: same bytes. No migration, no switch, no new text.
+- Files: server/src/jurisdictions/il/pcn874/export.ts and its test; test routes-period-downloads-vat-detailed; docs/operations/tax-authority/pcn874/spec.md.
+
 ## 2027-01-02 - The daily billing run never charges or locks the store reviewers' business (MUT-2868); the gate test knows the confirm route (MUT-2867)
 - Why: MUT-2860 refused new sales to Demo Bakery, but the daily run would still have charged a line from before it, and made it read-only when unpaid.
 - Changed (server): in the billing engine every charge of that business is zero and paid, an old unpaid one costs nothing and no card is asked, and an old unpaid bill no longer locks it. Other businesses, also on the same bill, are charged as before. No migration, no switch. The check for an old line is in docs/operations/before-release.md, before payments open.

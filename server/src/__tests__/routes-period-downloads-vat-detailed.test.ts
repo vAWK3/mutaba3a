@@ -122,6 +122,27 @@ describe('MUT-1323: the detailed VAT report download', () => {
     expect(await line(await shared(h, d.owner, d.profileId))).toEqual(['S', CUSTOMER_TAX_ID, '123456789']);
   });
 
+  it('MUT-2870: a USD invoice and its credit note are in the shekels frozen at issue, whatever the rate is later; a USD expense stays out', async () => {
+    const h = harness();
+    const d = await dealer(h);
+    expect((await h.app.request(`/admin/v1/users/${d.owner.userId}/features/issuing_foreign_currency`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
+    const rate = (publishedOn: string, value: string) => h.store.representativeRates.putMany([{ currency: 'USD', publishedOn, rate: value, source: 'BOI' as const, fetchedAt: new Date() }]);
+    await rate('2026-10-05', '3.7');
+    const invoice = await issue(h, d, { currency: 'USD', lines: [{ description: 'A', kind: 'SERVICE', quantity: '1', unitPrice: '1000.00' }] });
+    await issue(h, d, { docType: 'CREDIT_NOTE', currency: 'USD', documentDate: '2026-10-08', originalId: invoice.id, lines: [{ description: 'A', kind: 'SERVICE', quantity: '1', unitPrice: '100.00' }] });
+    await expense(h, d, { currency: 'USD', vendor: 'Abroad', vendorDetails: { registrationNo: SUPPLIER } });
+    const first = await (await fileOf(h, d.owner, d.profileId)).res.text();
+    await rate('2026-10-06', '4.5');
+    const later = await fileOf(h, d.owner, d.profileId);
+    expect(later.res.headers.get('x-excluded-expenses')).toBe('1');
+    expect(await later.res.text()).toBe(first);
+    const [header, ...lines] = first.split('\r\n').filter(Boolean);
+    // ₪3,700 + ₪666, less ₪370 + ₪67 (66.60 rounded).
+    expect(lines.slice(0, 2).map((l) => [l.slice(-29, -20), l.slice(-20, -19), l.slice(-19, -9)])).toEqual([['000000666', '+', '0000003700'], ['000000067', '-', '0000000370']]);
+    expect(header).toContain('+00000003330+000000599');
+    expect(lines).toHaveLength(3);
+  });
+
   it('an accountant gets the same file; audited as period.vat_detailed_downloaded with the counts; the stream only reads (AC7)', async () => {
     const h = harness();
     const d = await dealer(h);
