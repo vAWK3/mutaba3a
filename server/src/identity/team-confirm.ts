@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { ApiError } from '../errors.js';
-import { TeamClientError, type TeamChange, type TeamClient, type TeamRole } from './team-client.js';
+import { type TeamChange, type TeamClient } from './team-client.js';
 import { FRESH_SIGN_IN_MS, IdentityUnavailable, strengthOf, type IdentityClaims, type IdentityVerifier } from './token.js';
 
 /**
@@ -17,9 +17,6 @@ import { FRESH_SIGN_IN_MS, IdentityUnavailable, strengthOf, type IdentityClaims,
  *
  * The grant lives in this process's memory only: never the database, never a log line, never a response. A restart or
  * another instance simply asks for a new confirm (the fail-safe direction); the Team service enforces the same window.
- *
- *   acceptInvite → a person's own invitation (BAR-46 G4). It changes only their own row, so it needs no confirm window:
- *                  their linked uid and their address, which this server verified, go with the service key.
  */
 export const CONFIRM_WINDOW_MS = FRESH_SIGN_IN_MS;
 const PENDING_TTL_MS = 10 * 60_000;
@@ -57,13 +54,9 @@ export const stateDigest = (state: string): string => createHash('sha256').updat
 
 export interface TeamConfirmDeps {
   verifier: IdentityVerifier;
-  team: Pick<TeamClient, 'memberOf' | 'personChange' | 'acceptInvite'>;
+  team: Pick<TeamClient, 'memberOf' | 'personChange'>;
   /** The Identity uid linked to this MTB3A person, or null when the person has not claimed an Identity account. */
   uidOf(userId: string): Promise<string | null>;
-  /** The person's own address when this server has verified it, else null. */
-  verifiedEmailOf(userId: string): Promise<string | null>;
-  /** Drops a cached membership answer, so an accepted invitation counts at once. */
-  forgetMembership?: (orgId: string, uid: string) => Promise<void>;
   /** `https://id.brmajiyat.com`. */
   pageOrigin: string;
   /** The portal's `/identity/return` (an exact entry in the page's allowlist). */
@@ -81,25 +74,6 @@ export type ChangeCheck = (orgId: string, change: TeamChange) => Promise<void>;
 export type ConfirmResult = { state: 'applied'; status: number; result: Record<string, unknown>; grantExpiresAt: string; method: 'passkey' | 'second_factor' | 'password' };
 
 const UNAUTH = (reason: string, extra: Record<string, unknown> = {}) => new ApiError('UNAUTHENTICATED', 'Confirm this change with your Barmajiyat account', { reason, ...extra });
-
-const INVITE_REFUSALS: Readonly<Record<string, 'NOT_FOUND' | 'ROLE_NOT_PERMITTED' | 'CONFLICT'>> = {
-  INVITE_NOT_FOUND: 'NOT_FOUND',
-  EMAIL_NOT_VERIFIED: 'ROLE_NOT_PERMITTED',
-  INVITE_EMAIL_MISMATCH: 'ROLE_NOT_PERMITTED',
-  INVITE_EXPIRED: 'CONFLICT',
-  INVITE_NOT_PENDING: 'CONFLICT',
-  NOT_AUTHORITATIVE: 'CONFLICT',
-};
-
-/** The Team service's own refusals keep their code as the reason; anything else (a wrong key, a proxy, no answer) is an outage. */
-function inviteRefusal(e: unknown): ApiError {
-  if (e instanceof TeamClientError) {
-    if (e.status === 429) return new ApiError('RATE_LIMITED', 'Too many attempts; try again shortly', { reason: e.code });
-    const code = Object.hasOwn(INVITE_REFUSALS, e.code) ? INVITE_REFUSALS[e.code] : undefined;
-    if (code) return new ApiError(code, 'This invitation cannot be accepted', { reason: e.code });
-  }
-  return new ApiError('SERVICE_UNAVAILABLE', 'The team service is not answering; try again shortly');
-}
 
 export function createTeamConfirm(deps: TeamConfirmDeps) {
   const store = deps.store ?? memoryConfirmStore();
@@ -201,23 +175,7 @@ export function createTeamConfirm(deps: TeamConfirmDeps) {
     }
   }
 
-  /** Only ever for the signed-in person: the uid and the address are read here, never taken from the request. */
-  async function acceptInvite(i: { userId: string; inviteId: string }): Promise<{ orgId: string; role: TeamRole; status: 'ACTIVE' }> {
-    const uid = await deps.uidOf(i.userId);
-    if (!uid) throw new ApiError('ROLE_NOT_PERMITTED', 'Connect your Barmajiyat account first', { reason: 'NOT_LINKED' });
-    const email = await deps.verifiedEmailOf(i.userId);
-    if (!email) throw new ApiError('ROLE_NOT_PERMITTED', 'Confirm your email address first', { reason: 'EMAIL_NOT_VERIFIED' });
-    let accepted;
-    try {
-      accepted = await deps.team.acceptInvite(uid, i.inviteId, email);
-    } catch (e) {
-      throw inviteRefusal(e);
-    }
-    await deps.forgetMembership?.(accepted.orgId, uid);
-    return { orgId: accepted.orgId, role: accepted.role, status: accepted.status };
-  }
-
-  return { start, complete, write, acceptInvite, endSession: (sessionId: string) => store.dropGrant(sessionId) };
+  return { start, complete, write, endSession: (sessionId: string) => store.dropGrant(sessionId) };
 }
 
 export type TeamConfirm = ReturnType<typeof createTeamConfirm>;

@@ -4,6 +4,12 @@
 - Not run against any database. Basel's word before anyone runs it with `--apply`.
 - Files: server/src/scripts/team-backfill/{seed,cli}.ts; test team-backfill.
 
+## 2027-01-02 - MTB3A no longer accepts a team invitation (MUT-2914)
+- Why: BAR-403 closes Team's route that accepts on an app server's word. Nothing in the portal or the phone called MTB3A's `POST /v1/team/invites/{id}/accept`.
+- Changed: the route, its service code and Team client call are removed (404). A person accepts on the Barmajiyat business page with their own sign-in. The `team_invite_accepted` event stays in the catalog and is no longer sent.
+- Release: none. Release before Team closes the route.
+- Tests written, not run (Basel, 2 January): routes-team-confirm, billing-gate-person-routes, route-security, no-self-registration.
+
 ## 2027-01-02 - The setup page is told a Malafat firm's name is Malafat's (BAR-364)
 - Why: a firm's main name is changed in Malafat, so the business page shows it read-only.
 - Changed: `GET …/setup/business` carries `nameManagedInMalafat: true` for a Malafat firm.
