@@ -90,9 +90,27 @@ async function applyBusinessCounts(
       const own = resolveOnItsOwn(factsProfile(organization, known ?? malafatConnected), read, now, options);
       // As POST /v1/profiles counts (owner-cap.ts uncountedBusinessesOf): only Malafat's and those with a line of their own, paid or not, are out.
       if (own.source === 'MALAFAT' || hasOwnLine(organization.id, read)) return [];
-      return [{ organizationId: organization.id, billedSeparatelyAt: organization.billedSeparatelyAt ?? null, open: own.state === 'ACTIVE' }];
+      return [{ organizationId: organization.id, billedSeparatelyAt: organization.billedSeparatelyAt ?? null, open: own.state === 'ACTIVE', organization, malafatConnected: known ?? malafatConnected, read }];
     });
-    for (const { organizationId, billedSeparatelyAt, open } of counted) {
+    // MUT-2858: when an operator's gift to it (BAR-350) has a last day, beside which its plan can be bought ahead.
+    const giftEnds = (id: string, read: BillingFactsRecord) => read.lines?.find((l) => l.organizationId === id && l.movedFrom?.startsWith('gift:') && l.until !== null && l.until > now)?.until ?? null;
+    for (const { organizationId, billedSeparatelyAt, open, organization, malafatConnected, read } of counted) {
+      const ends = billedSeparatelyAt && open ? giftEnds(organizationId, read) : null;
+      if (ends) {
+        // Would it wait once that gift is over? Its line stays, ended, so a grant moved to it doesn't come back. Only the mark is added.
+        const ungifted = { ...read, lines: read.lines!.map((l) => (l.organizationId === organizationId && l.movedFrom?.startsWith('gift:') ? { ...l, until: now } : l)) };
+        const profile = factsProfile(organization, malafatConnected);
+        const after = resolveEntitlement(profile, ungifted, now, options);
+        if (resolveOnItsOwn(profile, ungifted, now, options).state === 'ACTIVE' || !onPersonsPlan(after)) continue;
+        const cap = enforcedBusinessCapOf({ tier: after.tier, state: 'ACTIVE' }, enforced, table);
+        // By then a gift that ends no later is over too.
+        const then = counted.map((b) => {
+          const its = b.billedSeparatelyAt && b.open ? giftEnds(b.organizationId, b.read) : null;
+          return its && its <= ends ? { ...b, open: false } : b;
+        });
+        if (cap !== null && waitingForOwnPlan(then, cap).includes(organizationId)) all.set(organizationId, { ...all.get(organizationId)!, waitsAfterGift: true });
+        continue;
+      }
       const entitlement = all.get(organizationId)!;
       if (!billedSeparatelyAt || open || !onPersonsPlan(entitlement)) continue;
       // A late payment keeps the plan's count, so it opens nothing.

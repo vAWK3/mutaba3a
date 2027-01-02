@@ -38,7 +38,8 @@ export function personFacts(o: { store: FactsStore; catalog: Catalog; idsAfter: 
     const { source, state, tier } = entitlement;
     const on = (state === 'ACTIVE' || state === 'GRACE') && tier !== null && tier !== 'STARTER' ? PLAN[tier] : null;
     const sub = source === 'STRIPE' && on !== null ? facts.subscriptions.find((s) => s.tier === tier && s.currentPeriodEnd.getTime() === entitlement.until?.getTime() && (s.userId === owner || s.organizationId === organization.id)) : undefined;
-    const onItsOwn = waitsForItsBill(entitlement) || (!!organization.billedSeparatelyAt && facts.linesLeftOut?.has(organization.id) === true);
+    // MUT-2858: also while its own gift is on, when it will wait once that ends: its plan is sold to start the day after the gift.
+    const onItsOwn = waitsForItsBill(entitlement) || entitlement.waitsAfterGift === true || (!!organization.billedSeparatelyAt && facts.linesLeftOut?.has(organization.id) === true);
     const live = rows.filter((r) => r.revokedAt === null && r.startsAt <= now && (r.endsAt === null || r.endsAt > now));
     return {
       covered: source === 'STRIPE' && on !== null ? [{

@@ -85,6 +85,8 @@ export interface Entitlement {
   unpaid?: boolean;
   /** MUT-2855: with `unpaid`: nothing was bought for it yet, or what was has ended. `tier` is its owner's. Absent is false. */
   waits?: boolean;
+  /** MUT-2858: open by a dated gift of its own (BAR-350) past its owner's count: once the gift ends it waits (`waits`). Absent is false. */
+  waitsAfterGift?: boolean;
 }
 
 /**
