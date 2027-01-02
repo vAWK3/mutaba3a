@@ -1,3 +1,4 @@
+import { legalAmountsOf } from '../../../issuing/legal-amounts.js';
 import type { DealerType } from '../../../issuing/types.js';
 import type { ExpenseRecord, IssuedDocumentRecord } from '../../../repositories/ports.js';
 import type { VatPeriod } from '../../../vat-periods/types.js';
@@ -9,7 +10,9 @@ import { closingRecord, headerRecord, toShekels, transactionRecord, type Pcn874L
  * its approved expenses (inputs). Pure: no store, no clock. Rules per line are in docs/operations/tax-authority/pcn874/spec.md.
  */
 
-export type IssuedForPcn874 = Pick<IssuedDocumentRecord, 'docType' | 'number' | 'documentDate' | 'currency' | 'netMinor' | 'vatMinor' | 'customer' | 'allocationNumber'>;
+export type IssuedForPcn874 = Pick<IssuedDocumentRecord, 'docType' | 'number' | 'documentDate' | 'customer' | 'allocationNumber'> &
+  // What `legalAmountsOf` reads: the document's own figures and, on a foreign-currency one, its frozen shekel figures.
+  Pick<IssuedDocumentRecord, 'currency' | 'subtotalMinor' | 'discountMinor' | 'netMinor' | 'vatMinor' | 'grossMinor' | 'baseCurrency' | 'netBaseMinor' | 'vatBaseMinor' | 'grossBaseMinor'>;
 export type ExpenseForPcn874 = Pick<ExpenseRecord, 'id' | 'occurredOn' | 'currency' | 'amountMinor' | 'netMinor' | 'vatMinor' | 'vendorId' | 'allocationNumber' | 'deletedAt'> & { approval?: ExpenseRecord['approval'] | undefined };
 
 export interface Pcn874Input {
@@ -50,6 +53,19 @@ function customerTaxId(customer: IssuedDocumentRecord['customer']): string | nul
   return typeof raw === 'string' ? normalizeTaxId(raw) : null;
 }
 
+/**
+ * MUT-2870: the shekels the document legally carries (`legalAmountsOf`: a foreign-currency one's, frozen at issue), so the
+ * same period gives the same figures on every download. A document with none (foreign currency, no base figures: nothing
+ * MTB3A issues today) stops the whole file rather than going in at its foreign figures.
+ */
+function shekelsOf(document: IssuedForPcn874): { netMinor: bigint; vatMinor: bigint } {
+  const legal = legalAmountsOf(document);
+  if (legal.currency !== 'ILS') {
+    throw new RangeError(`pcn874: ${document.docType.toLowerCase().replaceAll('_', ' ')} ${document.number} of ${document.documentDate} is in ${legal.currency} with no shekel figures on record; no file is made for this period`);
+  }
+  return legal;
+}
+
 /** Stored minor units only, never recomputed from gross (plan risk "rounding"). */
 function saleLines(input: Pcn874Input): Pcn874Line[] {
   return input.issued
@@ -58,13 +74,14 @@ function saleLines(input: Pcn874Input): Pcn874Line[] {
     .map((d) => {
       const sign = SALE_SIGN[d.docType]!;
       const taxId = customerTaxId(d.customer);
+      const { netMinor, vatMinor } = shekelsOf(d);
       return {
         type: taxId ? 'S' : 'L',
         counterparty: taxId,
         date: d.documentDate,
         reference: d.number,
-        vat: sign * toShekels(d.vatMinor < 0n ? -d.vatMinor : d.vatMinor),
-        net: sign * toShekels(d.netMinor < 0n ? -d.netMinor : d.netMinor),
+        vat: sign * toShekels(vatMinor < 0n ? -vatMinor : vatMinor),
+        net: sign * toShekels(netMinor < 0n ? -netMinor : netMinor),
         allocation: d.allocationNumber,
       };
     });

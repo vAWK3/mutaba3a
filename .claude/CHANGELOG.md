@@ -1,3 +1,8 @@
+## 2027-01-02 - The detailed VAT report writes foreign-currency invoices in shekels (MUT-2870)
+- Why: it wrote their dollar, euro or dinar figures as shekels.
+- Changed (server): sales lines read `legalAmountsOf`, the figures frozen at issue; header totals follow. A document with no shekel figures stops the file. Shekel documents: same bytes. No migration, no switch, no new text.
+- Files: server/src/jurisdictions/il/pcn874/export.ts and its test; test routes-period-downloads-vat-detailed; docs/operations/tax-authority/pcn874/spec.md.
+
 ## 2027-01-02 - An allocation number added after issuing is in the detailed VAT report (MUT-2799)
 - Why: Basel, 1 January: it goes into the PCN874 file. The uniform files stay without it.
 - Changed (server): the PCN874 sales line takes the number from the document, else from its record; with a late number and no printed tax id it takes the customer card's and reads as an identified sale. A file of the same period downloaded after a number was added differs from an earlier one. No migration, no switch, no new text.
