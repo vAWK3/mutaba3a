@@ -4,6 +4,7 @@ import { createTeamAccessGate } from '../identity/team-access.js';
 import type { SeedMember, TeamMembership } from '../identity/team-client.js';
 import { createLocalMembershipStore, createTeamMembershipChecker, FRESH_SECONDS } from '../identity/team-membership.js';
 import { createTeamRoster } from '../identity/team-roster.js';
+import { MemoryLedgerStore } from '../repositories/memory.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ADMIN, accountantHarness, businessOf, json, person, read, type Loose, type Person } from './helpers/accountants.js';
 
@@ -34,6 +35,8 @@ async function setup(options: { plan?: boolean; off?: boolean } = {}) {
   const identities = { findByUid: (uid: string) => store!.barmajiyatIdentities.findByUid(uid), findByUser: (id: string) => store!.barmajiyatIdentities.findByUser(id) };
   const checker = createTeamMembershipChecker({ client, store: createLocalMembershipStore(() => clock().getTime()), pepper: 'p'.repeat(32), now: () => clock().getTime() });
   const deps: Partial<AppDependencies> = {
+    // The free Starter is a plan only where it is switched on; without it a business with no plan has no seat limit.
+    ...(options.plan === false ? { store: new MemoryLedgerStore({ starterPlan: true }) } : {}),
     teamAccess: createTeamAccessGate({ teams, identities, checker, now: () => clock().getTime() }),
     ...(options.off ? {} : { teamRoster: createTeamRoster({ client, teams, identities, users: { getById: (id) => store!.users.getById(id) }, checker, logger: { warn: () => undefined } }) }),
   };

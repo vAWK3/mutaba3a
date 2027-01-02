@@ -70,6 +70,8 @@ function harness(extra: Partial<Parameters<typeof createApp>[0]> = {}) {
   const app = createApp({
     // MUT-1751: the entitlements read mounted, so it is walked too.
     entitlementsApi: true,
+    // MUT-2856: money rights on, so the firm key's route refuses a session itself instead of answering 404 first.
+    malafatMoneyRights: true,
     // MUT-1443: cheques mounted, so their routes are walked too.
     cheques: true,
     // Supplier credits mounted, so their routes are walked too.
