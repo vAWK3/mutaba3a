@@ -82,7 +82,7 @@ describe('buildJournal (cash basis, double entry)', () => {
     const original = doc('TAX_INVOICE_RECEIPT', 5);
     const credit = doc('CREDIT_NOTE', 2, { originalId: original.id, refundId: 'r1', lines: [line('זיכוי', 50)] });
     const originals = new Map([[original.id, { docType: 'TAX_INVOICE_RECEIPT', number: 5 }]]);
-    const { entries } = buildJournal(input({ documents: [credit], originals, refunds: new Map([['r1', { amountMinor: shekels(40), method: 'CASH' as const }]]) }));
+    const { entries } = buildJournal(input({ documents: [credit], originals, refunds: new Map([['r1', { amountMinor: shekels(40), currency: 'ILS', method: 'CASH' as const }]]) }));
     expect(shape(entries[0]!)).toEqual(['D INC1800 5000', 'D VATOUT 900', `C ${CUSTOMER_KEY} 5900`, `D ${CUSTOMER_KEY} 4000`, 'C CASH 4000']);
     expect(entries[0]!.ref).toEqual({ number: '2', type: 330 });
     expect(entries[0]!.base).toEqual({ number: '5', type: 320 });

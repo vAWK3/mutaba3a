@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readerFor } from '../general-ledger/reader.js';
 import { ADMIN, accountantHarness, businessOf, idem, json, person, read, type AccountantHarness } from './helpers/accountants.js';
 
 /**
@@ -155,5 +156,26 @@ describe('issuing in a foreign currency (MUT-667)', () => {
     expect(refused.status).toBe(409);
     expect(await reasonOf(refused)).toBe('ALLOCATION_NUMBER_REQUIRED');
     expect((await issue(h, w.on, under)).status).toBe(201);
+  });
+
+  it('MUT-2873: money refunded on a dollar credit note is in the journal in shekels, at the note\'s own rate', async () => {
+    const h = accountantHarness();
+    const w = await profile(h);
+    await rates(h, [['USD', '2026-11-04', '3.7'], ['USD', '2026-11-06', '3.9']]);
+    const paid = await read(await issue(h, w.on, invoice(w.business, { docType: 'TAX_INVOICE_RECEIPT', payment: { method: 'BANK', receivedOn: '2026-11-05' } })));
+    const credit = async (unitPrice: string) => {
+      const res = await issue(h, w.on, { docType: 'CREDIT_NOTE', documentDate: '2026-11-05', currency: 'USD', language: 'en', customerId: w.business, originalId: paid.id, lines: [{ description: 'Refund', kind: 'SERVICE', quantity: '1', unitPrice }], paidPart: { mode: 'REFUND', refundedOn: '2026-11-06', method: 'BANK' } });
+      expect(res.status, await res.clone().text()).toBe(201);
+    };
+    // $118 of the $1,180 paid, then the rest.
+    await credit('100.00');
+    await credit('900.00');
+    const { entries } = await readerFor(h.store).entries(w.profileId, '2026-11-01', '2026-11-30', null);
+    const notes = entries.filter((e) => e.ref.type === 330);
+    // Each note's entry ends with the money going back: the customer's debit and the bank's credit, in agorot.
+    expect(notes.map((e) => e.lines.slice(-2).map((l) => [l.side, l.minor]))).toEqual([
+      [['D', 43_660n], ['C', 43_660n]],
+      [['D', 392_940n], ['C', 392_940n]],
+    ]);
   });
 });
