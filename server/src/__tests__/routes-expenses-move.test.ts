@@ -214,6 +214,15 @@ describe('POST /v1/expenses/{id}/move (MUT-589)', () => {
     expect((await s.h.store.vendors.getById(s.o, moved.vendorId!))!.canonicalName).toBe('Office Depot');
   });
 
+  it('MUT-2890: the supplier\'s country goes with the expense to the supplier found or made on the target', async () => {
+    const s = await setup();
+    const vendor = await s.h.store.vendors.resolve({ organizationId: s.a, name: 'Cyprus Cloud', registrationNo: '516144813', phone: null, email: null, country: 'CY' }, NOW);
+    const e = await expense(s, s.a, { vendor: 'Cyprus Cloud', vendorId: vendor!.id });
+    expect((await move(s, s.a, e.id, s.o, e.version)).status).toBe(200);
+    const moved = (await s.h.store.expenses.getById(s.o, e.id))!;
+    expect(await s.h.store.vendors.getById(s.o, moved.vendorId!)).toMatchObject({ canonicalName: 'Cyprus Cloud', country: 'CY' });
+  });
+
   it('rewrites a receipt approval\'s category to the mapped one and keeps the rest as history', async () => {
     const s = await setup();
     const hobby = await category(s.h, s.a, 'Hobby');
