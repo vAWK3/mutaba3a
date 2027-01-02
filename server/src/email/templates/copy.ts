@@ -1765,6 +1765,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       // ADR-279: a promotional mail always offers its way out
       optOut: { text: "Don't want offers from MTB3A?", label: 'Unsubscribe.', href: offLink, after: 'Emails about your account still reach you.' },
       sender: PROMO_SENDER.en,
+      promotionalLine: 'This is a promotional email from MTB3A',
     };
   },
   ar: ({ stage, firstMonth, listMonth, firstYear, listYear, currency, subscribeLink, offLink, plan }) => {
@@ -1790,6 +1791,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       outro: [['هذا العرض مرة واحدة فقط.']],
       optOut: { text: 'لا تريد عروضًا من متابعة؟', label: 'ألغِ الاشتراك.', href: offLink, after: 'وتبقى الرسائل المتعلقة بحسابك تصلك.' },
       sender: PROMO_SENDER.ar,
+      promotionalLine: 'هذه رسالة إعلانية من متابعة',
     };
   },
   he: ({ stage, firstMonth, listMonth, firstYear, listYear, currency, subscribeLink, offLink, plan }) => {
@@ -1814,6 +1816,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       outro: [['ההצעה חד-פעמית בלבד.']],
       optOut: { text: 'להפסיק לקבל הצעות מ-MTB3A?', label: 'ביטול הרישום.', href: offLink, after: 'הודעות על החשבון ממשיכות להישלח.' },
       sender: PROMO_SENDER.he,
+      promotionalLine: 'זוהי הודעה שיווקית מ-MTB3A',
     };
   },
 };
