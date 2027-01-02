@@ -78,8 +78,12 @@ export interface OwnLine {
 /** `n` of a pack, charged ahead to `to`. */
 interface Tranche { n: number; to: Day }
 interface Paid { from: Day; to: Day; monthly?: true }
-/** `first`: no whole month was paid for yet. Nothing is tried again by itself then, and a card that is refused again turns everything off at once. */
-interface Unpaid { since: Day; readOnlyFrom: Day; first?: true }
+interface Unpaid { since: Day; readOnlyFrom: Day }
+/**
+ * One unpaid bill's own days (BAR-369). `first`: no whole month was paid for yet. It isn't tried again by itself then, and a card that
+ * is refused again turns everything off at once. `again`: another card was saved, and its answer isn't known yet.
+ */
+interface BillDays extends Unpaid { first?: true; again?: true }
 /** The first `n` of what is charged ahead, keeping what is paid furthest. */
 const keep = (tranches: readonly Tranche[], n: number): Tranche[] => [...tranches].sort((a, b) => (a.to < b.to ? 1 : -1)).flatMap((t) => {
   const some = Math.min(t.n, n);
@@ -127,10 +131,12 @@ export interface OrgState {
   /** The day of each month it was claimed in. Kept: the month is counted after the handover is over. */
   claims: Record<Month, Day>;
   /**
-   * `paidOn`: paid that day while off, before its days could pass. It is on again from that day, once they do. `next`: what was
-   * left unpaid since, which counts from then. `again`: another card was saved, and its answer isn't known yet.
+   * From `bills`: the first refusal of what is open, and the day everything is off from. `paidOn`: what it was off for was paid that day,
+   * before its days could pass. It is on again from that day, once they do. `next`: what is still unpaid, which counts from then.
    */
-  pastDue?: Unpaid & { paidOn?: Day; next?: Unpaid; again?: true };
+  pastDue?: Unpaid & { paidOn?: Day; next?: Unpaid };
+  /** By open bill (its document, or '' for what nobody pays), its own days: set when it is first refused, never moved by another bill. */
+  bills?: Record<string, BillDays>;
   /** By charge that isn't paid yet, the day after the first whole calendar month it pays for (BAR-348). */
   whole?: Record<string, Day>;
   /** The day after the first whole calendar month that was paid for. */
@@ -251,7 +257,7 @@ const byGift = (l: OwnLine): boolean => l.endedWith?.startsWith('gift:') ?? fals
 const trialing = (l: OwnLine, day: Day) => l.trialEndsOn !== undefined && day <= l.trialEndsOn;
 
 /** What the organization still has to pay for on `day`. Once it paid, that is only what was left unpaid since, though its days wait (BAR-354). */
-const owed = (org: OrgState, day: Day): (Unpaid & { again?: true }) | undefined => (org.pastDue?.paidOn !== undefined && day >= org.pastDue.paidOn ? org.pastDue.next : org.pastDue);
+const owed = (org: OrgState, day: Day): Unpaid | undefined => (org.pastDue?.paidOn !== undefined && day >= org.pastDue.paidOn ? org.pastDue.next : org.pastDue);
 const offSince = (org: OrgState, day: Day): Day | undefined => { const o = owed(org, day); return o && day >= o.readOnlyFrom ? o.readOnlyFrom : undefined; };
 /** Off for a bill nobody paid in time. A trial isn't on the bill yet, so it runs to its last day. */
 const offBill = (org: OrgState, l: OwnLine, day: Day): boolean => offSince(org, day) !== undefined && !trialing(l, day);
@@ -359,13 +365,14 @@ export class Ledger {
       l.tranches = keep(l.tranches ?? [], l.quantity);
       delete l.lower;
     }
-    for (const c of this.openCharges(id)) if (c.invoiceId !== null && org.pastDue && !org.pastDue.first && day <= org.pastDue.readOnlyFrom) this.s.invoices[c.invoiceId]!.tryOn = day;
+    this.ownDays(id);
+    for (const c of this.openCharges(id)) {
+      const bill = c.invoiceId === null ? undefined : org.bills?.[c.invoiceId];
+      if (bill && !bill.first && day <= bill.readOnlyFrom) this.s.invoices[c.invoiceId!]!.tryOn = day;
+    }
     if (org.pastDue?.paidOn === day) {
-      const { next } = org.pastDue, open = this.openCharges(id).length > 0;
       delete org.pastDue.paidOn;
-      if (open && !next) return;
       this.paidUp(id, day);
-      if (open) org.pastDue = next!;
       return;
     }
     if (org.paused || this.isOff(org, day)) return;
@@ -373,7 +380,9 @@ export class Ledger {
     if (h && day > h.graceEndsOn && !this.payerFor(org, monthOf(day))) {
       delete org.handover;
       this.chargeDue(id, org, day);
-      if (this.openCharges(id).length) org.pastDue = { since: day, readOnlyFrom: day };
+      // What nobody pays is off today. A bill an account was refused for before keeps its own day.
+      const nobodys = org.bills?.[''];
+      if (nobodys && nobodys.readOnlyFrom > day) { nobodys.readOnlyFrom = day; this.daysToPay(id, day); }
       return;
     }
     // Between a claim and the day its new owner must have chosen a payer, nothing is charged to nobody: that day, or the payer's first, it is.
@@ -495,6 +504,7 @@ export class Ledger {
       if (doc) this.total(doc);
     }
     delete org.pastDue;
+    delete org.bills;
     delete org.unpaidPlans;
   }
   private costsNothing(c: OwnCharge): void {
@@ -531,16 +541,36 @@ export class Ledger {
     const whole = c.covers && afterWholeMonth(c.covers);
     if (whole) (org.whole ??= {})[key] = whole;
     if (status === 'paid') this.paidCharge(made);
-    if (status === 'open') this.unpaid(org, day);
+    if (status === 'open') this.unpaid(orgId, made.invoiceId, day);
     return made;
   }
 
-  /** What not paying a charge of `day` sets: the days to pay. BAR-348: 14 once one whole month was paid for, and before that to the end of the next day. */
-  private unpaid(org: OrgState, day: Day): void {
-    const days: Unpaid = org.paidMonth !== undefined && org.paidMonth <= day ? { since: day, readOnlyFrom: addDays(day, this.rules.retryDays) } : { since: day, readOnlyFrom: addDays(day, this.rules.firstRetryDays), first: true };
-    if (!org.pastDue) org.pastDue = days;
+  /** A bill is refused on `day`: its days to pay, unless it has them. BAR-348: 14 once one whole month was paid for, and before that to the end of the next day. */
+  private unpaid(orgId: string, bill: string | null, day: Day): void {
+    const org = this.org(orgId);
+    (org.bills ??= {})[bill ?? ''] ??= org.paidMonth !== undefined && org.paidMonth <= day ? { since: day, readOnlyFrom: addDays(day, this.rules.retryDays) } : { since: day, readOnlyFrom: addDays(day, this.rules.firstRetryDays), first: true };
+    this.daysToPay(orgId, day);
+  }
+  /** What was unpaid before each bill had its own days (BAR-369) has those the organization had. */
+  private ownDays(orgId: string): void {
+    const org = this.org(orgId);
+    if (!org.pastDue) return;
+    const { paidOn: _, next, ...all } = org.pastDue;
+    for (const c of this.openCharges(orgId)) (org.bills ??= {})[c.invoiceId ?? ''] ??= { ...(next ?? all) };
+  }
+  /** BAR-369: the first read-only day of the bills still open counts. While it stays off, it has been since the day it went off. */
+  private daysToPay(orgId: string, day: Day): void {
+    this.ownDays(orgId);
+    const org = this.org(orgId), open = new Set(this.openCharges(orgId).map((c) => c.invoiceId ?? ''));
+    for (const bill of Object.keys(org.bills ?? {})) if (!open.has(bill)) delete org.bills![bill];
+    const bills = Object.values(org.bills ?? {}), since = bills.map((b) => b.since).sort()[0], first = bills.map((b) => b.readOnlyFrom).sort()[0];
+    if (!bills.length) delete org.bills;
+    const now = org.pastDue, waits = now?.paidOn !== undefined, was = waits ? now!.next?.readOnlyFrom : now?.readOnlyFrom;
+    const left: Unpaid | undefined = since === undefined || first === undefined ? undefined : { since, readOnlyFrom: was !== undefined && was <= day && first <= day ? was : first };
     // Paid, and waiting for its days to pass: these are the days to pay from then on.
-    else if (org.pastDue.paidOn !== undefined) org.pastDue.next ??= days;
+    if (waits) { if (left) now!.next = left; else delete now!.next; }
+    else if (left) org.pastDue = left;
+    else delete org.pastDue;
   }
   /** A charge was paid. Written on the organization: its older charges aren't in every call's state. A month that cost nothing doesn't count. */
   private paidCharge(c: OwnCharge): void {
@@ -663,9 +693,9 @@ export class Ledger {
   private paidUp(orgId: string, day: Day): void {
     const org = this.org(orgId);
     const wasOff = this.isOff(org, day);
-    delete org.pastDue;
-    delete org.unpaidPlans;
-    if (wasOff) this.chargeDue(orgId, org, day, day);
+    this.daysToPay(orgId, day);
+    if (!org.pastDue) delete org.unpaidPlans;
+    if (wasOff && !this.isOff(org, day)) this.chargeDue(orgId, org, day, day);
   }
   /** The card was tried for a document. Refused: its charges are open, and the days to pay start with the first refusal. */
   collected(documentId: string, paid: boolean): void {
@@ -673,6 +703,7 @@ export class Ledger {
       const doc = this.s.invoices[documentId]!;
       const today = this.today();
       const rows = Object.values(this.s.charges).filter((c) => c.invoiceId === documentId);
+      for (const orgId of new Set(rows.map((c) => c.orgId))) this.ownDays(orgId);
       // Nothing is owed for what a discount took all of, whatever the card says to the rest of the document.
       for (const c of rows) {
         c.status = paid || c.totalMinor === 0 ? 'paid' : 'open';
@@ -684,16 +715,14 @@ export class Ledger {
       this.total(doc);
       for (const orgId of new Set(rows.map((c) => c.orgId))) {
         if (rows.some((c) => c.orgId === orgId && c.status === 'open')) {
-          const org = this.org(orgId), again = owed(org, today)?.again;
-          this.unpaid(org, today);
-          const now = owed(org, today)!;
+          this.unpaid(orgId, documentId, today);
+          const bill = this.org(orgId).bills![documentId]!;
           // BAR-348: tried again before a whole month was ever paid for, and refused again: off at once.
-          if (again && now.readOnlyFrom > today) now.readOnlyFrom = today;
-          delete now.again;
+          if (bill.again && bill.readOnlyFrom > today) bill.readOnlyFrom = today;
+          delete bill.again;
+          this.daysToPay(orgId, today);
         }
-        else if (this.org(orgId).pastDue && !this.openCharges(orgId).length) {
-          this.paidNow(orgId, today);
-        }
+        else if (this.org(orgId).pastDue) this.paidNow(orgId, today);
       }
     });
   }
@@ -703,19 +732,20 @@ export class Ledger {
    */
   closed(documentId: string): void {
     // Nor was it the answer to another card that was saved meanwhile: only a refusal of that one turns everything off at once.
-    for (const c of Object.values(this.s.charges)) if (c.invoiceId === documentId) delete owed(this.org(c.orgId), this.today())?.again;
+    for (const c of Object.values(this.s.charges)) if (c.invoiceId === documentId) delete this.org(c.orgId).bills?.[documentId]?.again;
     this.collected(documentId, false);
     const doc = this.s.invoices[documentId]!;
     if (doc.status === 'open') doc.tryOn = addDays(this.today(), 1);
   }
   /**
-   * Everything open is paid. Off, it is charged for today at once: not before the days until today have passed, and where today can't
+   * A bill is paid. Another past its own day keeps everything off. Else, off until now, it is charged for today at once: not before the days until today have passed, and where today can't
    * be charged (one of its lines has no price, say) the payment holds and today waits with them (BAR-354).
    */
   private paidNow(orgId: string, today: Day): void {
     const org = this.org(orgId);
+    const left = this.openCharges(orgId).map((c) => org.bills?.[c.invoiceId ?? '']?.readOnlyFrom ?? today);
     if (org.pastDue!.paidOn === undefined) {
-      if (!this.isOff(org, today)) { this.paidUp(orgId, today); return; }
+      if (!this.isOff(org, today) || left.some((d) => d <= today)) { this.daysToPay(orgId, today); if (!org.pastDue) delete org.unpaidPlans; return; }
       if (org.day >= today) {
         const before = structuredClone(this.s);
         try { this.paidUp(orgId, today); return; }
@@ -724,7 +754,7 @@ export class Ledger {
     }
     const waits = this.org(orgId);
     waits.pastDue!.paidOn ??= today;
-    delete waits.pastDue!.next;
+    this.daysToPay(orgId, today);
     if (waits.day >= today) waits.day = addDays(today, -1);
   }
   /** Another card: every open document of the account is tried again today. */
@@ -733,8 +763,10 @@ export class Ledger {
       this.s.accounts[accountId]!.paymentMethod = method;
       for (const i of Object.values(this.s.invoices)) if (i.accountId === accountId && i.status === 'open') i.tryOn = this.today();
       for (const c of Object.values(this.s.charges)) {
-        const unpaid = c.accountId === accountId && c.status === 'open' && this.s.orgs[c.orgId] ? owed(this.s.orgs[c.orgId]!, this.today()) : undefined;
-        if (unpaid?.first) unpaid.again = true;
+        if (c.accountId !== accountId || c.status !== 'open' || !this.s.orgs[c.orgId]) continue;
+        this.ownDays(c.orgId);
+        const bill = this.s.orgs[c.orgId]!.bills?.[c.invoiceId ?? ''];
+        if (bill?.first) bill.again = true;
       }
     });
   }

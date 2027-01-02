@@ -1,3 +1,8 @@
+## 2027-01-02 - Two unpaid bills: each has its own days (MUT-2888, BAR-369, billing port 0.21.0)
+- Why: a second unpaid bill took the first one's day, so paying the first still turned the business off on that day. Basel: the newer one has its own days from its own refusal.
+- Changed: an organization keeps the days of each open bill (`bills`), and `pastDue` is worked out from them: the first refusal, and the first read-only day. Any bill past its day turns the paid apps off; paying one never moves another's. Retries, and "refused again is off at once" (BAR-348), are for each bill. What was unpaid before keeps the days the business had.
+- Files: server/src/billing/engine/ledger.ts, the vendored contract, its harness and paid-while-behind tests.
+
 ## 2027-01-02 - A held plan upgrade stops the same month's charge under the smaller plan (MUT-2878)
 - Why: second read of 45a710bf0. The two-payer guard matched the line's name, so a held upgrade (written on the bigger plan) did not stop the daily run asking the card for the same month on the smaller one: paid twice.
 - Changed: for a plan, the guard matches the app and the month, and an add-on the held plan includes. Three tests: those two, and that on a shared document only who pays waits behind another payer’s held payment.

@@ -18,6 +18,10 @@ export const noon = (day: string) => new Date(startOfDay(day).getTime() + 12 * 3
 /** Stripe's stand-in. It remembers every payment by id, as Stripe does by idempotency key: asked twice, it takes the money once. */
 export class FakeCollector implements Collector {
   readonly declining = new Set<string>();
+  /** By customer, the only bills their card pays. */
+  readonly only = new Map<string, readonly string[]>();
+  /** The bill a payment is for. */
+  documentOf: (paymentId: string) => Promise<string | undefined> = async () => undefined;
   readonly results = new Map<string, Collected>();
   readonly bills: Bill[] = [];
   /** Thrown instead of an answer: before the card is asked, or after it was. */
@@ -35,7 +39,8 @@ export class FakeCollector implements Collector {
     if (this.failBefore) throw this.failBefore;
     let r = this.results.get(bill.id);
     if (!r) {
-      r = this.declining.has(bill.customer) ? { paid: false } : this.take(bill);
+      const only = this.only.get(bill.customer);
+      r = this.declining.has(bill.customer) || (only && !only.includes((await this.documentOf(bill.id)) ?? '')) ? { paid: false } : this.take(bill);
       this.results.set(bill.id, r);
       this.bills.push(bill);
     }
@@ -68,6 +73,7 @@ export function harness(start: string, o: { store?: EngineStore; newOrg?: () => 
   const given = new Map<string, { uid: string; app: App; plan: string; until?: string; orgIds: string[] }>();
   const store = o.store ?? new MemoryEngineStore();
   const collector = new FakeCollector();
+  collector.documentOf = async (id) => (await store.payment(id))?.documentId ?? undefined;
   const errors: unknown[] = [];
   const logger = { info: () => undefined, warn: () => undefined, error: (...a: unknown[]) => { errors.push(a); } } as never;
   const facts: FactsReader = {
@@ -129,6 +135,8 @@ export function harness(start: string, o: { store?: EngineStore; newOrg?: () => 
       await job();
       if (card === 'declines') collector.declining.add(`cus_${id}`);
       else collector.declining.delete(`cus_${id}`);
+      if (typeof card === 'object') collector.only.set(`cus_${id}`, card.pays);
+      else collector.only.delete(`cus_${id}`);
       await engine.saveCard(id, CARD);
     },
     // Not built here yet (BAR-326); service.test.ts holds that the routes answer 404.
