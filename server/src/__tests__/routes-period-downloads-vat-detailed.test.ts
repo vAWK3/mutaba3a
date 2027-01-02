@@ -104,6 +104,24 @@ describe('MUT-1323: the detailed VAT report download', () => {
     expect(res.headers.get('content-length')).toBe(String(text.length));
   });
 
+  it('MUT-2799: a number added after issuing is on its sales line, and in the accountant’s file too', async () => {
+    const h = harness();
+    const d = await dealer(h);
+    // A business client with no number on record: MTB3A could ask for none, so the invoice issues without one.
+    const client = await read(await h.app.request('/v1/customers', json({ name: 'No Number Ltd.', kind: 'BUSINESS' }, { ...d.on, ...idem() })));
+    const invoice = await issue(h, d, { customerId: client.id, lines: [{ description: 'פיתוח', kind: 'SERVICE', quantity: '1', unitPrice: '30000.00' }] });
+    // The sales line's entry type, the buyer's number and the allocation number.
+    const line = async (p: Person) => {
+      const sale = (await (await fileOf(h, p, d.profileId)).res.text()).split('\r\n')[1]!;
+      return [sale[0], sale.slice(1, 10), sale.slice(-9)];
+    };
+    expect(await line(d.owner)).toEqual(['L', '000000000', '000000000']);
+    const added = await h.app.request(`/v1/issued-documents/${invoice.id as string}/allocation-number`, json({ allocationNumber: '123456789', customerTaxId: CUSTOMER_TAX_ID }, { ...d.on, ...idem() }));
+    expect(added.status, JSON.stringify(await added.clone().json())).toBe(200);
+    expect(await line(d.owner)).toEqual(['S', CUSTOMER_TAX_ID, '123456789']);
+    expect(await line(await shared(h, d.owner, d.profileId))).toEqual(['S', CUSTOMER_TAX_ID, '123456789']);
+  });
+
   it('an accountant gets the same file; audited as period.vat_detailed_downloaded with the counts; the stream only reads (AC7)', async () => {
     const h = harness();
     const d = await dealer(h);

@@ -1,3 +1,8 @@
+## 2027-01-02 - An allocation number added after issuing is in the detailed VAT report (MUT-2799)
+- Why: Basel, 1 January: it goes into the PCN874 file. The uniform files stay without it.
+- Changed (server): the PCN874 sales line takes the number from the document, else from its record; with a late number and no printed tax id it takes the customer card's and reads as an identified sale. A file of the same period downloaded after a number was added differs from an earlier one. No migration, no switch, no new text.
+- Files: server/src/vat-periods/detailed-report.ts; docs/operations/tax-authority/pcn874/spec.md; test routes-period-downloads-vat-detailed.
+
 ## 2027-01-02 - The Expenses list of the new navigation gets its marks, columns and empty ways back (MUT-2595)
 - Why: Basel, 1 January: all eight things the old Expenses list had come back.
 - Changed (portal): Category and Client columns (given up first on a narrow list), receipt thumbnail, the office's mark, From Malafat, From bill, Closed, "Expense saved · Show" with the saved row tinted, and on an empty list the ways to log with the guide. No new text, no migration.

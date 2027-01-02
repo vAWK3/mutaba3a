@@ -93,6 +93,31 @@ async function expensesIn(store: LedgerStore, organizationId: string, period: Va
   return out;
 }
 
+type Issued = Awaited<ReturnType<LedgerStore['issuing']['inRange']>>[number];
+
+/**
+ * MUT-2799: a number added after issuing is on the document's record only, and the file reports it like one given at
+ * issue. The authority gave it for a named buyer, so where the document prints no tax id the line takes the customer
+ * card's, as the rule that asked for the number did (issuing/after-issue.ts).
+ */
+async function withLateNumbers(store: LedgerStore, organizationId: string, country: string, documents: Issued[]): Promise<Issued[]> {
+  const kind = packFor(country).clearance?.kind;
+  const without = documents.filter((d) => !d.allocationNumber).map((d) => d.id);
+  if (!kind || without.length === 0) return documents;
+  const late = await store.issuing.clearanceReferences(organizationId, without, kind);
+  const out: Issued[] = [];
+  for (const d of documents) {
+    const allocationNumber = d.allocationNumber ? undefined : late.get(d.id);
+    if (!allocationNumber) {
+      out.push(d);
+      continue;
+    }
+    const card = !d.customer.taxId && d.customerId ? await store.customers.getById(organizationId, d.customerId) : null;
+    out.push({ ...d, allocationNumber, customer: card?.taxId ? { ...d.customer, taxId: card.taxId } : d.customer });
+  }
+  return out;
+}
+
 /** The file for an offered period: the issuer's pack builds it from the period's documents, expenses and suppliers. */
 export async function buildVatDetailed(store: LedgerStore, profile: VatDetailedProfile, period: VatPeriod, now: Date): Promise<Pcn874File> {
   const issuer = profile.issuer;
@@ -107,7 +132,7 @@ export async function buildVatDetailed(store: LedgerStore, profile: VatDetailedP
     dealer: issuer.vatId,
     period,
     generatedOn: todayIn(profile.organization.timezone, now),
-    issued,
+    issued: await withLateNumbers(store, organizationId, issuer.country, issued),
     expenses,
     vendorRegistrations: new Map(vendors.map((v) => [v.id, v.registrationNo])),
   });
