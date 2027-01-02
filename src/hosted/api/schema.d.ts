@@ -13428,7 +13428,7 @@ export interface paths {
         get?: never;
         /**
          * Send the firm’s new main name from Malafat (MAL-2041)
-         * @description A Malafat firm’s main name is Malafat’s: nobody in MTB3A can change it. Send it when the firm is renamed, and once for a firm whose names differ. Trimmed, 1 to 200 characters. Naturally idempotent (the name as it is answers `changed: false` and writes nothing), so a failed send is simply sent again. Audited; MTB3A passes it on to the Team service. Since 1.711.0-mal2041.
+         * @description A Malafat firm’s main name is Malafat’s: nobody in MTB3A can change it. Send it when the firm is renamed, and once for a firm whose names differ. Trimmed, 1 to 200 characters. Naturally idempotent (the name as it is answers `changed: false` and writes nothing), so a failed send is simply sent again. Audited; MTB3A passes it on to the Team service. Since 1.712.0-mal2041.
          */
         put: {
             parameters: {
@@ -117708,7 +117708,7 @@ export interface components {
             business: {
                 read: boolean;
                 edit: boolean;
-                /** @description Change the names per language and the logo. With `edit` false (a Team Admin who is no owner in MTB3A, on the setup page) those alone: PATCH …/business/name takes `names` only. Since 1.710.0-mut2891. */
+                /** @description Change the names per language and the logo. With `edit` false (a Team Admin who is no owner in MTB3A, on the setup page) those alone: PATCH …/business/name takes `names` only. Since 1.711.0-mut2891. */
                 editNames: boolean;
                 /** @description Company, VAT file and withholding file numbers. */
                 taxNumbers: boolean;
@@ -117817,7 +117817,7 @@ export interface components {
             rights: {
                 read: boolean;
                 edit: boolean;
-                /** @description Change the names per language and the logo. With `edit` false (a Team Admin who is no owner in MTB3A, on the setup page) those alone: PATCH …/business/name takes `names` only. Since 1.710.0-mut2891. */
+                /** @description Change the names per language and the logo. With `edit` false (a Team Admin who is no owner in MTB3A, on the setup page) those alone: PATCH …/business/name takes `names` only. Since 1.711.0-mut2891. */
                 editNames: boolean;
                 /** @description Company, VAT file and withholding file numbers. */
                 taxNumbers: boolean;

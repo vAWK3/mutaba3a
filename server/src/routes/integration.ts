@@ -285,7 +285,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
       summary: 'Send the firm’s new main name from Malafat (MAL-2041)',
       description:
         'A Malafat firm’s main name is Malafat’s: nobody in MTB3A can change it. Send it when the firm is renamed, and once for a firm whose names differ. Trimmed, 1 to 200 characters. Naturally idempotent (the name as it is answers `changed: false` and writes nothing), so a failed send is simply sent again. ' +
-        'Audited; MTB3A passes it on to the Team service. Since 1.711.0-mal2041.',
+        'Audited; MTB3A passes it on to the Team service. Since 1.712.0-mal2041.',
       security: [{ apiKey: [] }],
       middleware: [requireScope('integration:write'), requireCapability('member_sync')] as const,
       request: { body: { required: true, content: { 'application/json': { schema: FirmNameRequestSchema } } } },
