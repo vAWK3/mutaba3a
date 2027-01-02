@@ -6,6 +6,7 @@ import { createMailer, MAIL_CAP_REACHED, MAIL_LOG_UNAVAILABLE, MAIL_PROVIDER_FAI
 import { MailTransportError, TEMPLATE_IDS, UNOWNED_DOMAINS, type MailTransport, type OutgoingMail } from '../ports.js';
 import { MemoryMailTransport } from '../transports/memory.js';
 import { NOOP_TRANSPORT } from '../transports/noop.js';
+import { hrefsOf } from '../../test/mail-html.js';
 
 /**
  * MUT-359 A1 and A4 through the memory transport: every template in both languages goes out and reads back; a
@@ -167,7 +168,9 @@ describe('mailer (memory transport)', () => {
     expect(outbox).toHaveLength(TEMPLATE_IDS.length * 2);
     for (const mail of outbox) {
       expect(mail.to).toBe(mail.to.toLowerCase());
-      expect(mail.from).toBe(mail.locale === 'ar' ? '=?UTF-8?B?2YXYqtin2KjYudip?= <no-reply@mail.example.test>' : '"MTB3A" <no-reply@mail.example.test>');
+      // A document a business issued comes from the business (MUT-2849); everything else from MTB3A.
+      const from = mail.template === 'issued-document' ? `=?UTF-8?B?${Buffer.from(vars['issued-document'].businessName).toString('base64')}?=` : mail.locale === 'ar' ? '=?UTF-8?B?2YXYqtin2KjYudip?=' : '"MTB3A"';
+      expect(mail.from).toBe(`${from} <no-reply@mail.example.test>`);
       expect(mail.replyTo).toBe('help@example.test');
       expect(mail.idempotencyKey).toMatch(/^[0-9a-f]{64}$/);
       expect(mail.html).toContain(mail.locale === 'ar' ? 'dir="rtl"' : 'dir="ltr"');
@@ -175,17 +178,18 @@ describe('mailer (memory transport)', () => {
     expect(h.transport.list({ to: 'rana+password-changed@studio.example' })).toHaveLength(2);
   });
 
-  it('MUT-468: draws each mail with its recipient, the art origin and the website origin', async () => {
-    const h = harness({ artOrigin: 'https://app.example.test', websiteOrigin: 'https://site.example.test' });
+  it('MUT-468: draws each mail with the website origin’s Privacy link, on an invitation alone', async () => {
+    const invite = (to: string) => ({ to, template: 'owner-invite' as const, locale: 'en' as const, vars: vars['owner-invite'], idempotencyKey: `invite-${++seq}` });
+    const h = harness({ websiteOrigin: 'https://site.example.test' });
+    await h.mailer.send(invite('Rana@Studio.Example'));
     await h.mailer.send(signup('Rana@Studio.Example'));
-    const [mail] = h.transport.list();
-    expect(mail!.html).toContain('<bdi dir="ltr">rana@studio.example</bdi>');
-    expect(mail!.html).toContain('src="https://app.example.test/mail/v2/mail-header-hello-spot-email-2x.png"');
-    expect(mail!.html).toContain('href="https://site.example.test/privacy?lang=en"');
-    // Without the origins (development, tests) the mail has no pictures and no Privacy link.
+    const [first, second] = h.transport.list();
+    expect(hrefsOf(first!.html)).toContain('https://site.example.test/privacy?lang=en');
+    expect(second!.html).not.toContain('/privacy');
+    // Without the origin (development, tests) the mail has no Privacy link.
     const bare = harness();
-    await bare.mailer.send(signup('rana@studio.example'));
-    expect(bare.transport.list()[0]!.html).not.toMatch(/<img|\/privacy/);
+    await bare.mailer.send(invite('rana@studio.example'));
+    expect(bare.transport.list()[0]!.html).not.toContain('/privacy');
   });
 
   it('never sends the same key twice', async () => {

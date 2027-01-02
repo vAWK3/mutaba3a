@@ -1,20 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { UserLocale } from '../../repositories/ports.js';
 import type { TemplateVars } from '../ports.js';
-import { MAIL_ART_PATH } from '../templates/look.js';
 import { renderMail } from '../templates/index.js';
+import { WORDS, buttonsOf, hrefsOf, linksOf, picturesOf, preheaderOf, seen } from '../../test/mail-html.js';
 
 /** MUT-469: the welcome, in both variants and every language, from the approved deck. */
 const PORTAL = 'https://portal.example.test';
-const ART = 'https://art.example.test';
-const FRAME = { to: 'rana@studio.example', artOrigin: ART, websiteOrigin: 'https://site.example.test' };
+const FRAME = { to: 'rana@studio.example', websiteOrigin: 'https://site.example.test' };
 const STEPS = { client: `${PORTAL}/start/client?from=welcome`, income: `${PORTAL}/start/income?from=welcome`, owed: `${PORTAL}/start/owed?from=welcome` };
 const IOS = 'https://apps.apple.com/app/id1';
 const ANDROID = 'https://play.google.com/store/apps/details?id=x';
 const vars = (over: Partial<TemplateVars['welcome']> = {}): TemplateVars['welcome'] => ({ variant: 'signup', steps: STEPS, stores: { ios: IOS, android: ANDROID }, ...over });
 const render = (locale: UserLocale, v = vars()) => renderMail('welcome', locale, v, FRAME);
-const imgs = (html: string) => [...html.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
-const attr = (tag: string, name: string) => new RegExp(`${name}="([^"]*)"`).exec(tag)?.[1];
 
 describe('welcome mail (MUT-469)', () => {
   it.each([
@@ -24,9 +21,9 @@ describe('welcome mail (MUT-469)', () => {
   ] as const)('%s signup: the deck’s subject, preview line, button and sign-off', (locale, subject, preheader, step1, signoff) => {
     const mail = render(locale);
     expect(mail.subject).toBe(subject);
-    expect(mail.html).toContain(preheader);
-    expect(mail.html).toContain(step1);
-    expect(mail.html).toContain(signoff);
+    expect(preheaderOf(mail.html)).toBe(preheader);
+    expect(buttonsOf(mail.html)[0]?.label).toContain(step1);
+    expect(seen(mail.html)).toContain(signoff);
     expect(mail.text).toContain(signoff);
   });
 
@@ -38,75 +35,51 @@ describe('welcome mail (MUT-469)', () => {
     const mail = render(locale, vars({ variant: 'approved', signInLink: `${PORTAL}/` }));
     expect(mail.subject).toBe(subject);
     expect(mail.text).toContain(body);
-    expect(mail.html).toContain(`>${signIn}</a>`);
+    expect(buttonsOf(mail.html).map((b) => b.label)).toEqual([signIn]);
   });
 
   it('has one button: step 1 in the signup variant, Sign in in the approved one; the other steps are links', () => {
-    const buttons = (html: string) => [...html.matchAll(/<a [^>]*padding:14px 28px[^>]*href|<a href="([^"]*)" style="display:inline-block;padding:14px 28px/g)];
     const signup = render('en').html;
-    expect(buttons(signup)).toHaveLength(1);
-    expect(signup).toMatch(new RegExp(`<a href="${STEPS.client.replace(/[?.]/g, '\\$&')}" style="display:inline-block;padding:14px 28px`));
+    expect(buttonsOf(signup)).toEqual([{ label: '1. Add a client', href: STEPS.client }]);
+    expect(hrefsOf(signup)).toEqual(expect.arrayContaining([STEPS.income, STEPS.owed]));
     const approved = render('en', vars({ variant: 'approved', signInLink: `${PORTAL}/` })).html;
-    expect(buttons(approved)).toHaveLength(1);
-    expect(approved).toMatch(new RegExp(`<a href="${PORTAL}/" style="display:inline-block;padding:14px 28px`));
-    expect(approved).not.toMatch(new RegExp(`<a href="${STEPS.client.replace(/[?.]/g, '\\$&')}" style="display:inline-block`));
+    expect(buttonsOf(approved)).toEqual([{ label: 'Sign in', href: `${PORTAL}/` }]);
   });
 
-  it('numbers the steps as text, so the order survives images off, and prints each link to copy', () => {
-    const html = render('en').html;
-    expect(html).toMatch(/<span[^>]*>1<\/span>/);
-    expect(html).toMatch(/<span[^>]*>2<\/span>/);
-    expect(html).toMatch(/<span[^>]*>3<\/span>/);
-    for (const link of Object.values(STEPS)) expect(html).toContain(`<bdi dir="ltr">${link}</bdi>`);
+  it('numbers the steps as text, so the order survives images off, and gives each link to copy in the text part', () => {
+    const mail = render('en');
+    Object.values(STEPS).forEach((href, i) => {
+      expect(linksOf(mail.html).find((a) => a.href === href)?.label).toMatch(new RegExp(`^${i + 1}\\. \\S`));
+      expect(mail.text.split('\n')).toContain(href);
+    });
   });
 
-  it('shows the official badge of each store with a link and alt text; a store without a link is left out', () => {
-    const both = imgs(render('en').html).map((tag) => attr(tag, 'alt'));
-    expect(both).toContain('Download on the App Store');
-    expect(both).toContain('Get it on Google Play');
-    const androidOnly = render('en', vars({ stores: { ios: null, android: ANDROID } })).html;
-    expect(imgs(androidOnly).map((tag) => attr(tag, 'alt'))).not.toContain('Download on the App Store');
-    expect(androidOnly).toContain(`href="${ANDROID}"`);
-    expect(androidOnly).not.toContain(IOS);
-  });
-
-  it('uses the English badges and their alt text in every language', () => {
+  // The store badges are gone with the shared design (MUT-2849): each store is a link under the store's own name.
+  it('links each store by its name, in English in every language; a store without a link is left out', () => {
     for (const locale of ['ar', 'en', 'he'] as const) {
-      const html = render(locale).html;
-      expect(html).toContain('/badge-app-store-en-2x.png');
-      expect(html).toContain('/badge-google-play-en-2x.png');
-      expect(html).not.toMatch(/badge-(app-store|google-play)-(ar|he)-/);
-      const alts = imgs(html).map((tag) => attr(tag, 'alt'));
-      expect(alts).toContain('Download on the App Store');
-      expect(alts).toContain('Get it on Google Play');
+      const links = linksOf(render(locale).html);
+      expect(links).toContainEqual({ label: 'Download on the App Store', href: IOS });
+      expect(links).toContainEqual({ label: 'Get it on Google Play', href: ANDROID });
     }
+    const androidOnly = render('en', vars({ stores: { ios: null, android: ANDROID } }));
+    expect(androidOnly.html + androidOnly.text).not.toContain('App Store');
+    expect(androidOnly.html + androidOnly.text).not.toContain(IOS);
+    expect(hrefsOf(androidOnly.html)).toContain(ANDROID);
   });
 
   it('leaves the whole apps row out when no store has a link', () => {
     const none = render('ar', vars({ stores: { ios: null, android: null } }));
-    expect(none.html).not.toContain('data-apps');
-    expect(none.text).not.toContain('Google Play');
-    expect(none.html).not.toContain('badge-');
+    expect(none.html + none.text).not.toMatch(/Google Play|App Store/);
+    expect(hrefsOf(none.html)).toEqual(Object.values(STEPS));
   });
 
-  it('draws the mirrored header and the rising-line chip in Arabic and Hebrew, the plain ones in English', () => {
-    for (const locale of ['ar', 'he'] as const) {
-      const html = render(locale).html;
-      expect(html).toContain(`${ART}${MAIL_ART_PATH}mail-header-hello-onboarding-rtl-2x.png`);
-      expect(html).toContain(`${ART}${MAIL_ART_PATH}chip-insights-hello-rtl-2x.png`);
-      expect(html).toContain('dir="rtl"');
-    }
-    const en = render('en').html;
-    expect(en).toContain(`${ART}${MAIL_ART_PATH}mail-header-hello-onboarding-2x.png`);
-    expect(en).toContain(`${ART}${MAIL_ART_PATH}chip-insights-hello-2x.png`);
-  });
-
-  it('with images off, every picture still has its words (alt text), including the badges', () => {
+  it('reads right to left in Arabic and Hebrew, and with pictures off still says who it is from', () => {
     for (const locale of ['ar', 'en', 'he'] as const) {
-      for (const tag of imgs(render(locale).html)) expect(attr(tag, 'alt')?.trim()).toBeTruthy();
+      const html = render(locale).html;
+      expect(html).toContain(`dir="${locale === 'en' ? 'ltr' : 'rtl'}"`);
+      expect(seen(html)).toContain(WORDS[locale].signature(locale === 'ar' ? 'متابعة' : 'MTB3A'));
+      for (const tag of picturesOf(html)) expect(tag).toContain('alt="');
     }
-    expect(imgs(render('ar').html).map((t) => attr(t, 'alt'))).toContain('أيقونة زبون');
-    expect(imgs(render('ar').html).map((t) => attr(t, 'alt'))).toContain('باب مفتوح ومسار منقّط يؤدي إليه');
   });
 
   it('names the plan and the trial\'s last day only when the account started on a card trial (MUT-2075)', () => {

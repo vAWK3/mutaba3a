@@ -6,6 +6,7 @@ import { renderMail } from '../../email/templates/index.js';
 import type { UserLocale } from '../../repositories/ports.js';
 import { guideMailOf, guideTextOf, WEEKLY_GUIDE_ORDER } from '../catalog.js';
 import ART_HASHES from './guide-art.sha256.json' with { type: 'json' };
+import { SENDER_LINE, WORDS, buttonsOf, linksOf, seen } from '../../test/mail-html.js';
 
 /** MUT-2055 (epic MUT-2048): every guide of the order renders in the picked layout (M1, the guide card), in each language it is written in. */
 const ART_DIR = new URL('../../../../src/hosted/public/mail/v2/', import.meta.url);
@@ -21,29 +22,26 @@ describe('weekly guide mail', () => {
     for (const { guideId } of WEEKLY_GUIDE_ORDER) for (const locale of LOCALES) expect(guideMailOf(guideId, locale) !== null, `${guideId} ${locale}`).toBe(guideTextOf(guideId, locale) !== null);
   });
 
-  it.each(cases)('renders $guideId in $locale: subject up to 60 characters, one button, the picture, the way out, no advertisement label', ({ guideId, locale }) => {
+  it.each(cases)('renders $guideId in $locale: subject up to 60 characters, one button, the way out, the sender, no advertisement label', ({ guideId, locale }) => {
     const mail = render(guideId, locale);
     const words = guideMailOf(guideId, locale)!;
     expect(mail.subject).toBe(words.subject);
     expect([...mail.subject].length).toBeLessThanOrEqual(60);
     expect(mail.subject).not.toMatch(/[!]|\p{Extended_Pictographic}/u);
-    expect(mail.html.match(/<a [^>]*font-weight:700;color:#FFFFFF/g)).toHaveLength(1);
-    expect(mail.html).toContain(`>${words.button}</a>`);
-    expect(mail.html).toContain(`${FRAME.artOrigin}/mail/v2/${words.hero}${locale === 'en' ? '' : '-rtl'}-2x.png`);
-    expect(mail.html).toContain(OFF);
-    expect(mail.html).toContain('www.example.test/privacy?lang=' + locale);
-    expect(mail.text).toContain(OFF);
-    expect(mail.html).toContain('data-sender');
-    expect(mail.html + mail.text).not.toMatch(/promotional|פרסומת|إعلان|ترويج|advertis|שיווקית/i);
-    expect(mail.html).toContain('color-scheme" content="light only"');
+    expect(buttonsOf(mail.html)).toEqual([{ label: words.button, href: `https://app.example.test/?guide=${guideId}` }]);
+    expect(linksOf(mail.html)).toContainEqual({ label: WORDS[locale].stop, href: OFF });
+    expect(mail.text).toContain(`${WORDS[locale].stop}\n${OFF}`);
+    for (const part of [seen(mail.html), mail.text]) {
+      expect(part).toContain(SENDER_LINE);
+      expect(part).not.toMatch(/promotional|פרסומת|إعلان|ترويج|advertis|שיווקית/i);
+    }
   });
 
-  it('closes with the recipient line, the sender and the way out', () => {
+  it('closes with the signature, the way out and the sender, and no recipient or Privacy line (BAR-358)', () => {
     const mail = render('receipts-by-email', 'en');
-    expect(mail.html).toContain('Sent to <bdi dir="ltr">sara@example.test</bdi>');
-    expect(mail.html).toContain('Stop the weekly guide');
-    expect(mail.html).toContain('Barmajiyat Ltd, 65 London Wall');
-    expect(mail.html).toContain('info@mtb3a.com');
+    expect(mail.text.trim().split('\n\n').at(-1)).toBe(`${WORDS.en.signature('MTB3A')}\n${WORDS.en.stop}\n${OFF}\n${SENDER_LINE}`);
+    expect(mail.html).not.toContain('sara@example.test');
+    expect(mail.html).not.toContain('/privacy');
     expect(mail.html).not.toContain('Narabnd');
   });
 

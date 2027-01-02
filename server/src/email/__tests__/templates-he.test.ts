@@ -3,7 +3,9 @@ import { TEMPLATE_IDS, type MailTemplateId, type TemplateVars } from '../ports.j
 import { renderMail } from '../templates/index.js';
 import { COPY, mailDay } from '../templates/copy.js';
 import { BRAND_NAME } from '../templates/layout.js';
-import { artFor, LOOK, MAIL_ART_PATH, type CustomerTemplateId } from '../templates/look.js';
+import { artFor, LOOK, type CustomerTemplateId } from '../templates/look.js';
+import { SENDER_LINE, WORDS } from '../../test/mail-html.js';
+import { readable } from '../../test/mail-text.js';
 
 /**
  * MUT-685 (MUT-682 D5, D6, D12, D15): every mail exists in Hebrew, right to left, in a font stack that can show
@@ -140,13 +142,15 @@ describe.each(TEMPLATE_IDS)('Hebrew template %s', (id) => {
 
   it('is right to left with a Hebrew font stack', () => {
     expect(mail.html).toContain('<html lang="he" dir="rtl">');
-    expect(mail.html).toContain("'IBM Plex Sans Hebrew', Arial, 'Arial Hebrew', sans-serif");
+    // The system's own fonts, which all show Hebrew; 'Arial Hebrew' by name would bring old-style digits.
+    expect(mail.html).toContain("font-family:-apple-system,'Segoe UI',Tahoma,Arial,sans-serif");
+    expect(mail.html).not.toContain('Arial Hebrew');
     expect(mail.html).toContain(`text-align:right`);
   });
 
   it('names the product in Latin letters and never addresses a person as a pronoun', () => {
     expect(BRAND_NAME.he).toBe('MTB3A');
-    expect(mail.text.split('\n').slice(0, 1)[0]).toBe('MTB3A');
+    expect(mail.text).toContain(WORDS.he.signature('MTB3A'));
     expect(mail.text).not.toMatch(PRONOUN);
   });
 
@@ -166,10 +170,6 @@ describe('Hebrew art', () => {
     expect(header.alt).toMatch(HEBREW);
     expect(chip.alt).toMatch(HEBREW);
     expect(header.file).toBe(artFor(LOOK[id], 'ar').header.file);
-  });
-
-  it('uses the -rtl drawing of the milestone header', () => {
-    expect(renderMail('account-ready', 'he', SAMPLE['account-ready'], FRAME).html).toContain(`${MAIL_ART_PATH}mail-header-hello-milestone-firm-rtl-2x.png`);
   });
 });
 
@@ -209,14 +209,14 @@ describe('Hebrew monthly summary and finish-signup (MUT-685 AC6)', () => {
     const vars = SAMPLE['monthly-summary'] as TemplateVars['monthly-summary'];
     const mail = renderMail('monthly-summary', 'he', vars, FRAME);
     const none = renderMail('monthly-summary', 'he', { ...vars, profiles: [{ ...vars.profiles[0]!, overdue: [], overdueCount: 0 }] }, FRAME);
-    expect(mail.text).toContain('באיחור: \u2068₪1,100\u2069 (3 רשומות)');
-    expect(none.text).toContain('באיחור: אין חוב באיחור');
+    expect(readable(mail.text)).toContain('באיחור: ₪1,100 (3 רשומות)');
+    expect(readable(none.text)).toContain('באיחור: אין חוב באיחור');
   });
 
   it('names the sender in a Hebrew promotional mail and leaves the advertisement label out of its subject (MUT-2050)', () => {
     const mail = renderMail('comeback-offer', 'he', SAMPLE['comeback-offer'], FRAME);
     expect(mail.subject).not.toContain('פרסומת');
-    expect(mail.text).toContain('Barmajiyat Ltd, 65 London Wall');
+    expect(mail.text).toContain(SENDER_LINE);
     expect(mail.text).not.toContain('Narabnd');
   });
 });

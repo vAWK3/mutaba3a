@@ -4,6 +4,7 @@ import type { PushService } from '../push/service.js';
 import { SUPPORT_CATEGORIES } from '../support/priority.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { get, harness, json, minutes, NEWS_JOB_TOKEN, operator, passwordSignIn, person, post, read, SAME_ORIGIN, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
+import { readable } from '../test/mail-text.js';
 
 /**
  * MUT-1374 (epic MUT-1238, ADR-476): the support desk's mail, P1 alerts and reply-clock sweep, end to end on the memory
@@ -271,8 +272,8 @@ describe('the morning digest (rides the sweep)', () => {
     for (const op of [a, b]) {
       const [mail] = digests(h, op.email);
       expect(mail).toBeDefined();
-      expect(mail!.text).toMatch(/(Waiting|بانتظار الرد): 2/);
-      expect(mail!.text).toContain('P1: 1');
+      expect(readable(mail!.text)).toMatch(/(Waiting|بانتظار الرد): 2/);
+      expect(readable(mail!.text)).toContain('P1: 1');
       expect(mail!.text).toMatch(/\/operator\/support/);
       expect(mail!.text).not.toContain('6643');
     }

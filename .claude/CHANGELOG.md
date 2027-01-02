@@ -1,3 +1,8 @@
+## 2027-01-02 - The mail tests read the shared design (MUT-2879)
+- Why: 1,012 tests in 14 files still read the old layout (MUT-2849, d87c0cb9c). Every mail was compared before and after: amounts, dates, names and links are all there; the footers match the approved wording (BAR-358). Found: the account-declined support address is no longer a link (MUT-2883), and product news repeats each address and shows the measuring link in its text version (MUT-2884).
+- Changed (tests only): what a mail says and what can be pressed, through one helper (`server/src/test/mail-html.ts`), so the next design change is one edit.
+- Files: server/src/test/mail-html.ts (new); the 14 mail test files.
+
 ## 2027-01-02 - Ownership and money rights are tried from another business (MUT-2880)
 - Why: `memberships.setMoneyRight`, `makeOwner` and `lowerMoneyRight` (MUT-2856, MUT-2863) had no tenant isolation probe, and the coverage test failed. No leak was found.
 - Changed (tests only): probes for the three and for `removeOwner`; two more people in the isolation world; another firm's key and Partner on the routes; another business's owner in `ownersOnTeam`.

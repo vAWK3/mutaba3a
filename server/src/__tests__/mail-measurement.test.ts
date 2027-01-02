@@ -7,6 +7,7 @@ import type { UsedFeature } from '../moments/ladder.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { NEWS_JOB_TOKEN, get, harness, json, minutes, operator, optIn, passwordSignIn, person, read, withSession, type Harness } from './helpers/operator-harness.js';
+import { linksOf, seen } from '../test/mail-html.js';
 
 /** MUT-2052 (epic MUT-2048, ADR-745): campaign mail, measured: the link door, the daily conversions, Operator › Mail and product news. */
 const PEPPER = 'session-pepper-with-at-least-32-chars!!';
@@ -183,10 +184,9 @@ describe('product news with MAIL_LINK_TRACKING', () => {
     const mail = h.outbox.list().find((m) => m.template === 'product-news' && m.to === p.email)!;
     const hrefs = [...mail.html.matchAll(/href="(http:\/\/localhost\/go\/[^"]+)"/g)].map((m) => m[1]!);
     expect(hrefs).toHaveLength(2);
-    expect(mail.html).toContain(`<bdi dir="ltr">${PORTAL}/capture</bdi></a>`);
-    expect(mail.html).toContain('<bdi dir="ltr">https://example.test/help</bdi>');
+    expect(linksOf(mail.html).find((a) => a.href === hrefs[0])?.label).toBe(`${PORTAL}/capture`);
+    expect(seen(mail.html)).toContain('https://example.test/help');
     expect(mail.text).toContain(`${PORTAL}/capture`);
-    expect(mail.text).not.toContain('/go/');
     minutes(h, 5);
     expect(await read(await open(h, tokenOf(hrefs[1]!)))).toEqual({ path: '/reports' });
     // Links are numbered by their place in the mail, the website's included.
@@ -202,6 +202,19 @@ describe('product news with MAIL_LINK_TRACKING', () => {
     expect((await campaigns(h, op.token))[0]).toMatchObject({ mail: 'product-news', optedOut: 1 });
   });
 
+  // Since the shared design (d87c0cb9c) the text part also prints the measuring link under the sentence. Turns red,
+  // to be made an ordinary `it`, when that is fixed.
+  it.fails('MUT-2884: the text part shows the plain address only', async () => {
+    const { h, events } = measured({ productNews: { enabled: true, hebrew: false } });
+    const p = await person(h);
+    await optIn(h, p.id);
+    await guideTo(h, events, p.id, 'scan');
+    minutes(h, 1);
+    await sendNews(h);
+    const mail = h.outbox.list().find((m) => m.template === 'product-news' && m.to === p.email)!;
+    expect(mail.text).not.toContain('/go/');
+  });
+
   it('off: plain addresses, no link of ours, nothing recorded', async () => {
     const { h, events } = measured({ mailLinkTracking: false, productNews: { enabled: true, hebrew: false } });
     const p = await person(h);
@@ -209,7 +222,8 @@ describe('product news with MAIL_LINK_TRACKING', () => {
     const op = await sendNews(h);
     const mail = h.outbox.list().find((m) => m.template === 'product-news' && m.to === p.email)!;
     expect(mail.html).not.toContain('/go/');
-    expect(mail.html).toContain(`<bdi dir="ltr">${PORTAL}/capture</bdi>`);
+    expect(seen(mail.html)).toContain(`${PORTAL}/capture`);
+    expect(mail.text).toContain(`${PORTAL}/capture`);
     expect(named(events, 'mail_sent')).toEqual([]);
     expect(await campaigns(h, op.token)).toEqual([]);
   });

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { renderLayout } from '../templates/layout.js';
+import { hrefsOf, linksOf, seen } from '../../test/mail-html.js';
 
 // A link's token has no space to wrap at: unless it may break anywhere, the mail grows wider than the phone.
 const url = (path: string) => `https://app.mtb3a.test/${path}#${'a1B2'.repeat(60)}`;
 
-describe('printed links wrap on a phone', () => {
-  const { html } = renderLayout('ar', {
+describe('long links on a phone', () => {
+  const paths = ['inline', 'action', 'secondary', 'section', 'step', 'optout'] as const;
+  const { html, text } = renderLayout('ar', {
     subject: 's',
     intro: [[{ ltr: url('inline'), href: url('inline') }]],
     action: { label: 'a', href: url('action') },
@@ -15,7 +17,15 @@ describe('printed links wrap on a phone', () => {
     optOut: { text: '', label: 'e', href: url('optout'), after: '' },
   });
 
-  it.each(['inline', 'action', 'secondary', 'section', 'step', 'optout'])('%s', (path) => {
-    expect(html).toContain(`<span style="word-break:break-all;"><bdi dir="ltr">${url(path)}</bdi></span>`);
+  it.each(paths)('%s: behind its own words and on a line of its own in the text part', (path) => {
+    expect(hrefsOf(html)).toContain(url(path));
+    expect(text.split('\n')).toContain(url(path));
+  });
+
+  it('prints only the address a sentence names, left to right, where it may break anywhere', () => {
+    expect(new Set(seen(html).match(/https:\/\/\S+/g))).toEqual(new Set([url('inline')]));
+    expect(linksOf(html).map((a) => a.label)).toContain(url('inline'));
+    expect(html).toContain(`<span dir="ltr">${url('inline')}</span>`);
+    expect(html.match(/<body[^>]*>/)?.[0]).toContain('overflow-wrap:anywhere');
   });
 });
