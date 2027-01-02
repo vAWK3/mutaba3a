@@ -49,6 +49,8 @@ export function personFacts(o: { store: FactsStore; catalog: Catalog; idsAfter: 
         interval: intervalOfLookupKey(sub?.priceLookupKey ?? null) ?? 'month', currency: sub?.priceLookupKey?.endsWith('_usd') ? 'USD' : 'ILS',
         ...(entitlement.until ? { paidThrough: dayOf(new Date(entitlement.until.getTime() - 1)) } : {}),
         renews: sub !== undefined && !sub.cancelAtPeriodEnd && sub.pausedFrom === null && state === 'ACTIVE',
+        // BAR-417: only a plan that was ended has a last day. One whose payment failed, or that will pause, goes on until it is gone.
+        ...(sub?.cancelAtPeriodEnd && entitlement.until ? { endsOn: dayOf(new Date(entitlement.until.getTime() - 1)) } : {}),
       }] : [],
       granted: [
         ...(on !== null && (source === 'PILOT_GRACE' || source === 'TRIAL') ? grantsOf(on).map((g) => ({ key: g.key, ...(g.limits ? { limits: g.limits } : {}) })) : []),

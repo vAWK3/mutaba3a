@@ -121,6 +121,10 @@ export function harness(start: string, o: { store?: EngineStore; newOrg?: () => 
     async seedPerson() { const uid = `person-${Math.random().toString(36).slice(2)}-${++n}`; const p = { uid, email: `${uid}@example.test` }; people.set(uid, p); return p; },
     async seedOrg() { return newOrg(); },
     async cover(orgId, app, plan, uid) { if (uid !== undefined) paying.add(uid); covered.set(orgId, [{ app, plan, planRef: 'plan-1', interval: 'month', currency: 'ILS', renews: true }]); },
+    async changeCover(orgId, app, to) {
+      const keep = (covered.get(orgId) ?? []).filter((c) => to !== null || c.app !== app);
+      covered.set(orgId, keep.map(({ endsOn: _, ...c }) => (c.app !== app || to === null ? c : { ...c, renews: to.endsOn === undefined && !to.failing, ...(to.endsOn ? { endsOn: to.endsOn, paidThrough: to.endsOn } : {}) })));
+    },
     async grantPerson(uid, app, plan, orgIds) { const ref = `pg-${++n}`; given.set(ref, { uid, app: app as App, plan, orgIds }); return ref; },
     async planLine(orgId, line) {
       await store.write(async (tx) => {

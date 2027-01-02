@@ -14,6 +14,8 @@ export interface EngineAdapter {
   seedOrg(ownerUid: string): Promise<string>;
   /** The organization's `app` is covered by a person's own plan: `uid`'s when given. */
   cover(orgId: string, app: string, plan: string, uid?: string): Promise<void>;
+  /** That person's plan was ended for `endsOn`, goes on (`{}`), its payment failed and it is still on, or it is gone (`null`). */
+  changeCover(orgId: string, app: string, to: { endsOn?: string; failing?: boolean } | null): Promise<void>;
   /** The person has `plan` of `app` as a gift, with no end, and it covers these organizations. Answers its `grantRef`. */
   grantPerson(uid: string, app: string, plan: string, orgIds: string[]): Promise<string>;
   /** Has `line` start the day after the organization's grant of that app ends, as a move plans it (0.9.0). */
@@ -2293,6 +2295,103 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
       await refused(add(org, 'mtb3a.pack_documents'), 409, 'LINE_REQUIRES');
     });
 
+    describe('a pack beside a person\'s own plan goes by that plan\'s last day (0.26.0, BAR-417)', () => {
+      const PACK = 'mtb3a.pack_documents';
+      const pack = async () => (await bill(org)).lines.find((l: any) => l.line === PACK);
+      const packMonths = async () => (await charges(org, '2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06')).filter((c) => c.line === PACK && c.status === 'paid').map((c) => c.month);
+      const plan = (to: { endsOn?: string; failing?: boolean } | null) => e.changeCover(org, 'mtb3a', to);
+      /** The person's Solo and a pack by the month, charged for January and February. */
+      const beside = async () => {
+        await e.cover(org, 'mtb3a', 'solo');
+        await ok(pay(org, owner.uid, await account(owner.uid))); await ok(add(org, PACK, { interval: 'month' }));
+        await e.advanceTo('2027-02-10');
+        expect(await pack()).not.toHaveProperty('endsAt');
+      };
+      it('1. ended on a known day: the pack is charged until then and ends that day, and can be taken off sooner', async () => {
+        await beside();
+        await plan({ endsOn: '2027-04-15' }); await e.advanceTo('2027-02-11');
+        expect(await pack()).toMatchObject({ endsAt: '2027-04-15', canEndOn: '2027-02-28' });
+        await e.advanceTo('2027-04-15');
+        expect(await pack()).toMatchObject({ endsAt: '2027-04-15' });
+        await plan(null); await e.advanceTo('2027-06-10');
+        expect(await packMonths()).toEqual(['2027-01', '2027-02', '2027-03', '2027-04']);
+        const april = (await charges(org, '2027-04')).find((c) => c.line === PACK)!;
+        expect(april.amountMinor).toBeLessThan(await priceOf(org, PACK));
+        expect((await bill(org)).lines).toEqual([]);
+      });
+      it('1. and taken off by its owner before that: it isn\'t charged again', async () => {
+        await beside();
+        await plan({ endsOn: '2027-04-15' }); await e.advanceTo('2027-02-11');
+        await ok(end(org, PACK)); await e.advanceTo('2027-04-10');
+        expect(await packMonths()).toEqual(['2027-01', '2027-02']);
+      });
+      it('2. gone with no day known before: the pack ends with what is charged, and nothing more is', async () => {
+        await beside();
+        await plan(null); await e.advanceTo('2027-02-11');
+        expect(await pack()).toMatchObject({ endsAt: '2027-02-28' });
+        await e.advanceTo('2027-06-10');
+        expect(await packMonths()).toEqual(['2027-01', '2027-02']);
+        expect((await bill(org)).lines).toEqual([]);
+      });
+      it('2. gone on the first of a month, before the pack is charged for it: it is off that day', async () => {
+        await beside();
+        await e.advanceTo('2027-02-28'); await plan(null); await e.advanceTo('2027-03-01');
+        expect(await pack()).toBeUndefined();
+        await e.advanceTo('2027-04-10');
+        expect(await packMonths()).toEqual(['2027-01', '2027-02']);
+      });
+      it('3. its payment fails: nothing changes while it is on; given up, the pack ends with what is charged', async () => {
+        await beside();
+        await plan({ failing: true }); await e.advanceTo('2027-03-10');
+        expect(await pack()).not.toHaveProperty('endsAt');
+        await plan(null); await e.advanceTo('2027-03-11');
+        expect(await pack()).toMatchObject({ endsAt: '2027-03-31' });
+        await e.advanceTo('2027-06-10');
+        expect(await packMonths()).toEqual(['2027-01', '2027-02', '2027-03']);
+      });
+      it.each([['after it was ended', { endsOn: '2027-02-20' }], ['after it was gone', null]] as const)('4. renewed %s, while the pack is on: the pack goes on, and no month is charged twice', async (_, to) => {
+        await beside();
+        await plan(to); await e.advanceTo('2027-02-12');
+        expect(await pack()).toHaveProperty('endsAt');
+        if (to === null) await e.cover(org, 'mtb3a', 'solo'); else await plan({});
+        await e.advanceTo('2027-02-13');
+        expect(await pack()).not.toHaveProperty('endsAt');
+        await e.advanceTo('2027-04-10');
+        onlyOnce(await charges(org, '2027-01', '2027-02', '2027-03', '2027-04'));
+        expect(await packMonths()).toEqual(['2027-01', '2027-02', '2027-03', '2027-04']);
+      });
+      it('4b. renewed after the pack\'s last day: the pack stays ended, and can be bought again', async () => {
+        await beside();
+        await plan(null); await e.advanceTo('2027-03-10');
+        await e.cover(org, 'mtb3a', 'solo'); await e.advanceTo('2027-04-10');
+        expect(await pack()).toBeUndefined();
+        expect(await packMonths()).toEqual(['2027-01', '2027-02']);
+        await ok(add(org, PACK, { interval: 'month' }));
+        expect(await packMonths()).toEqual(['2027-01', '2027-02', '2027-04']);
+      });
+      it('5. followed by the business\'s own plan, on the pack\'s last day too: the pack goes on with it, charged once a month', async () => {
+        await beside();
+        await plan(null); await e.advanceTo('2027-02-28');
+        await ok(add(org, SOLO));
+        expect(await pack()).not.toHaveProperty('endsAt');
+        await e.advanceTo('2027-04-10');
+        onlyOnce((await charges(org, '2027-01', '2027-02', '2027-03', '2027-04')).filter((c) => c.line === PACK));
+        expect(await packMonths()).toEqual(['2027-01', '2027-02', '2027-03', '2027-04']);
+      });
+      it('a bigger plan of the person\'s takes its place: the pack isn\'t for that one, and ends with what is charged', async () => {
+        await beside();
+        await plan(null); await e.cover(org, 'mtb3a', 'business'); await e.advanceTo('2027-02-11');
+        expect(await pack()).toMatchObject({ endsAt: '2027-02-28' });
+        await e.advanceTo('2027-04-10');
+        expect(await packMonths()).toEqual(['2027-01', '2027-02']);
+      });
+      it('an operator\'s grant of the same plan to that person carries it on', async () => {
+        await beside();
+        await plan(null); await e.grantPerson(owner.uid, 'mtb3a', 'solo', [org]); await e.advanceTo('2027-04-10');
+        expect(await pack()).not.toHaveProperty('endsAt');
+        expect(await packMonths()).toEqual(['2027-01', '2027-02', '2027-03', '2027-04']);
+      });
+    });
     describe('a pack by the month beside a yearly plan that is ending (0.24.0, BAR-375)', () => {
       const PACK = 'mtb3a.pack_documents';
       const pack = async () => (await bill(org)).lines.find((l: any) => l.line === PACK);

@@ -38,7 +38,17 @@ describe('what a person’s own plan already gives', () => {
   it('one that ends at the period’s end doesn’t renew', async () => {
     const s = await setup();
     s.facts.subscriptions = [sub(s.userId, { cancelAtPeriodEnd: true })];
-    expect((await s.of()).covered[0]!.renews).toBe(false);
+    const [c] = (await s.of()).covered;
+    expect(c!.renews).toBe(false);
+    // BAR-417: a pack beside it ends that day.
+    expect(c!.endsOn).toBe(c!.paidThrough);
+  });
+  it.each([['whose payment failed', { status: 'past_due' }], ['that will pause', { pausedFrom: inDays(5) }], ['that renews', {}]])('one %s has no last day (BAR-417)', async (_, o) => {
+    const s = await setup();
+    s.facts.subscriptions = [sub(s.userId, o)];
+    const [c] = (await s.of()).covered;
+    expect(c).toBeDefined();
+    expect(c).not.toHaveProperty('endsOn');
   });
   it('an operator’s grant is a plan given to its owner, to its last day', async () => {
     const s = await setup();
