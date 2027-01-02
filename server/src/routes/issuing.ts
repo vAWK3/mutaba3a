@@ -2887,7 +2887,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         signer();
         const body = c.req.valid('json');
         // MUT-2875 (Basel, 2027-01-02): a read-only business downloads, prints and shares as the zip does: the original
-        // while it is owed, then copies, each recorded. A copy that goes to a client by mail or a send is a write.
+        // while it is owed, then copies, each recorded. A copy recorded as mailed or sent isn't a download: refused.
         const refusal = c.get('lapseRefusal');
         if (refusal && (body.channel === 'SEND' || body.channel === 'EMAIL')) throw refusal;
         const key = c.req.valid('header')['idempotency-key'];
