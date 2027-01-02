@@ -146,6 +146,8 @@ export interface OrgState {
   lapses?: Day;
   /** By app, the last day a person's own plan or grant was seen over it. Gone once what was beside it has its last day (BAR-417). */
   personOn?: Record<string, Day>;
+  /** The plans its owner pays for that something else hides today, a grant or Malafat: only how long what is beside one goes on is read from them. From today's facts; never stored. */
+  behind?: { app: string; plan: string; endsOn?: Day }[];
   handover?: { claimedOn: Day; graceEndsOn: Day };
   /** The day of each month it was claimed in. Kept: the month is counted after the handover is over. */
   claims: Record<Month, Day>;
@@ -395,7 +397,9 @@ export class Ledger {
     // A person's plan that is gone was on until yesterday: what was beside it isn't charged today.
     for (const app of new Set([...Object.keys(org.personOn ?? {}), ...org.covered.map((c) => c.app), ...org.lines.map((l) => appOf(l.line))])) {
       this.endBesidePerson(id, org, app, addDays(day, -1));
-      if (org.personOn?.[app] !== undefined && org.personOn[app] < day) delete org.personOn[app];
+      // Kept while an add-on waits for its first day: that is looked at then.
+      const waits = org.lines.some((l) => appOf(l.line) === app && !l.plan && l.since > day && this.cat(l.line).requires && !this.comesWithAPlan(l.line));
+      if (org.personOn?.[app] !== undefined && org.personOn[app] < day && !waits) delete org.personOn[app];
     }
     org.counted.push(...org.lines.filter((l) => l.kind === 'per_unit' && l.endsAt !== undefined && l.endsAt < day));
     for (const l of org.lines.filter((x) => x.endsAt !== undefined && x.endsAt < day && x.since <= x.endsAt)) {
@@ -1578,17 +1582,18 @@ export class Ledger {
   /**
    * BAR-417: an add-on or a pack bought beside a person's own plan ends with it, unless a plan that follows needs it. A plan that is
    * gone with no day known before leaves it on for what is charged. Worked out again every day, and when something is bought.
+   * One that waits for its first day is looked at that day, and never starts when nothing carries it.
    * `seen`: the last day it was on for sure when nothing carries it any more.
    */
   private endBesidePerson(orgId: string, org: OrgState, app: string, seen: Day): void {
     const day = org.day, mark = `person:${app}`, grants = this.grantsOn(orgId, org, day).filter((g) => g.app === app && !('gift' in g && g.gift));
-    if (grants.length || org.covered.some((c) => c.app === app && (c.endsOn === undefined || c.endsOn >= day))) (org.personOn ??= {})[app] = day;
+    if (grants.length || [...org.covered, ...(org.behind ?? [])].some((c) => c.app === app && (c.endsOn === undefined || c.endsOn >= day))) (org.personOn ??= {})[app] = day;
     const was = org.personOn?.[app];
     for (const l of org.lines) {
       const needs = this.cat(l.line).requires;
       // What ended yesterday has ended: nothing gives it another period.
       if (l.endedWith === mark && l.endsAt! >= day) { delete l.endsAt; delete l.endedWith; }
-      else if (was === undefined || l.since > was) continue;
+      else if (was === undefined) continue;
       if (appOf(l.line) !== app || l.plan || !needs || l.endsAt !== undefined || l.since > day || this.comesWithAPlan(l.line) || this.giftOn(org, app, day)) continue;
       const last = this.carriedTo(org, app, needs, grants, day);
       if (last === 'open') continue;
@@ -1600,7 +1605,7 @@ export class Ledger {
   private carriedTo(org: OrgState, app: string, needs: readonly string[], grants: readonly PlanGrant[], day: Day): Day | 'open' | null {
     const p = org.planned[app];
     const spans: { needed: boolean; from?: Day; to?: Day }[] = [
-      ...org.covered.filter((c) => c.app === app).map((c) => ({ needed: needs.includes(`${c.app}.${c.plan}`), ...(c.endsOn ? { to: c.endsOn } : {}) })),
+      ...[...org.covered, ...(org.behind ?? [])].filter((c) => c.app === app).map((c) => ({ needed: needs.includes(`${c.app}.${c.plan}`), ...(c.endsOn ? { to: c.endsOn } : {}) })),
       ...grants.map((g) => ({ needed: needs.includes(`${g.app}.${g.plan}`), ...(g.until ? { to: g.until } : {}) })),
       ...org.lines.filter((x) => x.plan && appOf(x.line) === app).map((x) => ({ needed: needs.includes(x.line), from: x.since, ...(x.endsAt ? { to: x.endsAt } : {}) })),
       ...(p ? [{ needed: needs.includes(p.line), from: p.from }] : []),

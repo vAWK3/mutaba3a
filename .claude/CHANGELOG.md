@@ -2,6 +2,7 @@
 - Why: the pack went on, and was charged every month, after its owner's plan was gone.
 - `ledger.ts`: `endBesidePerson` gives it that plan's last day once the plan was ended (`endsOn` in `facts.ts`), or what is already charged when the plan is gone with no day known before. Worked out again every day and when something is bought, so a plan renewed in time, or one of the business's own, carries it on. `personOn` keeps the last day the person's plan was seen.
 - A payment that failed changes nothing while MTB3A keeps the plan on.
+- `facts.ts` also tells a plan the owner pays for that a grant or Malafat hides (`behind`), so a dated grant doesn't end the pack. A pack waiting for a later payer never starts when no plan carries it that day.
 - Files: ledger.ts, facts.ts, the vendored contract; tests facts, harness, the shared contract. Tests written, not run (Basel, 2 January).
 
 ## 2027-01-02 - A month that was read-only all through isn't charged by count, also when the bill is paid before the count comes (MUT-2906, BAR-372)

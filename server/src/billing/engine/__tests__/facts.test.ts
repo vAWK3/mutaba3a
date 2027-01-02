@@ -50,6 +50,23 @@ describe('what a person’s own plan already gives', () => {
     expect(c).toBeDefined();
     expect(c).not.toHaveProperty('endsOn');
   });
+  it('a plan its owner pays for is told also while a grant or Malafat hides it, with its last day when it was ended (BAR-417)', async () => {
+    const s = await setup();
+    s.facts.grants = [grant(s.userId, { expiresAt: inDays(60) })];
+    expect(await s.of()).not.toHaveProperty('behind');
+    s.facts.subscriptions = [sub(s.userId, { tier: 'SOLO', currentPeriodEnd: inDays(10) })];
+    expect(await s.of()).toMatchObject({ covered: [], given: [{ grantRef: 'g1' }], behind: [{ app: 'mtb3a', plan: 'solo' }] });
+    expect((await s.of()).behind![0]).not.toHaveProperty('endsOn');
+    s.facts.subscriptions = [sub(s.userId, { tier: 'SOLO', currentPeriodEnd: inDays(10), cancelAtPeriodEnd: true })];
+    expect((await s.of()).behind).toEqual([{ app: 'mtb3a', plan: 'solo', endsOn: '2027-01-20' }]);
+    s.facts.subscriptions = [sub(s.userId, { status: 'canceled', currentPeriodEnd: inDays(-1) })];
+    expect(await s.of()).not.toHaveProperty('behind');
+    // Nothing hides it: it is what covers MTB3A.
+    s.facts.grants = []; s.facts.subscriptions = [sub(s.userId)];
+    expect(await s.of()).not.toHaveProperty('behind');
+    s.store.integrations.listByOrganizationsAndProvider = async () => [{ organizationId: s.orgId, status: 'CONNECTED' }] as never;
+    expect((await s.of()).behind).toEqual([{ app: 'mtb3a', plan: 'business' }]);
+  });
   it('an operator’s grant is a plan given to its owner, to its last day', async () => {
     const s = await setup();
     s.facts.grants = [grant(s.userId, { expiresAt: new Date('2027-03-14T22:00:00Z') }), grant('somebody-else', { id: 'g2' }), grant(s.userId, { id: 'g3', revokedAt: NOW }), grant(s.userId, { id: 'g4', expiresAt: NOW })];

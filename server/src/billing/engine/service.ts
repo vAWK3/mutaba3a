@@ -11,7 +11,7 @@ import { groupOf, type Answer, type EngineStore, type EngineTx, type OperatorNot
 import { isReviewers, REVIEWERS_PROFILE_ID } from '../../reviewers.js';
 
 /** What a person's own plan and MTB3A's grants already give an organization, read from today's facts. */
-export type PersonFacts = Pick<OrgState, 'covered' | 'granted'> & {
+export type PersonFacts = Pick<OrgState, 'covered' | 'granted' | 'behind'> & {
   /** The plans MTB3A's operator gave: the owner's, over all they own, or the organization's. As given: whether one was moved, the engine knows. */
   given?: readonly (Omit<GivenGrant, 'orgs'> & { grantRef: string })[];
   /** Apps the person had a trial of on their own. */ trialled?: readonly string[] };
@@ -129,11 +129,12 @@ export class BillingEngine {
 
   private ledger(state: State, facts: ReadonlyMap<string, PersonFacts>, now: Date, rules: Partial<EngineRules> = this.o.rules ?? {}): Ledger {
     for (const [id, f] of facts) {
-      const has = f.covered.length > 0 || f.granted.length > 0 || !!f.given?.length || !!f.trialled?.length;
+      const has = f.covered.length > 0 || f.granted.length > 0 || !!f.given?.length || !!f.trialled?.length || !!f.behind?.length;
       if (!state.orgs[id] && has) state.orgs[id] = emptyOrg(dayOf(now));
       const org = state.orgs[id];
       if (!org) continue;
       Object.assign(org, structuredClone({ covered: f.covered, granted: f.granted }));
+      if (f.behind?.length) org.behind = structuredClone(f.behind); else delete org.behind;
       // The person had the trial on their own: the organization gets no second one.
       for (const app of [...f.covered.map((c) => c.app), ...(f.trialled ?? [])]) if (!org.trials.includes(app)) org.trials.push(app);
       for (const { grantRef, ...g } of f.given ?? []) {
