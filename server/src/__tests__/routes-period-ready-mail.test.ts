@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { accountantHarness, acceptInvite, businessOf, idem, inviteAccountant, inviteTokenFor, json, person, read, receiptOnExpense, shared, type AccountantHarness, type Person } from './helpers/accountants.js';
+import { readable } from '../test/mail-text.js';
 
 /**
  * MUT-613 (epic MUT-601, ADR-384): the owner's "Send to my accountant" is the existing Done. Every accountant with an ACTIVE grant
@@ -39,9 +40,9 @@ describe('the period-ready mail (MUT-613)', () => {
     expect(mail!.subject).toContain('Sader Studio sent');
     expect(mail!.subject).toContain('September');
     expect(mail!.text).toContain(`http://localhost/client-books/${profileId}?from=2026-09&to=2026-10`);
-    expect(mail!.text).toMatch(/Expenses: 2/);
-    expect(mail!.text).toMatch(/With receipt: 1/);
-    expect(mail!.text).not.toMatch(/[₪$€]\s?\d|\d[\d,.]*\s?(₪|ILS|USD)/);
+    expect(readable(mail!.text)).toMatch(/Expenses: 2/);
+    expect(readable(mail!.text)).toMatch(/With receipt: 1/);
+    expect(readable(mail!.text)).not.toMatch(/[₪$€]\s?\d|\d[\d,.]*\s?(₪|ILS|USD)/);
     expect(mail!.headers?.['List-Unsubscribe']).toContain('mail=accountant-notices');
     expect(h.transport.list({ to: owner.email }).filter((m) => m.template === 'period-ready')).toEqual([]);
   });

@@ -4,6 +4,7 @@ import { EARLIER_FEATURE } from '../../email/templates/copy.js';
 import type { SendResult } from '../../email/ports.js';
 import { renderMail } from '../../email/templates/index.js';
 import { runEarlierAccountsMail, keyOf, signedIn, SETUP_LINK_DAYS, type EarlierDeps, type EarlierPerson } from '../earlier-accounts-mail.js';
+import { SENDER_LINE, WORDS, buttonsOf, hrefsOf, linksOf, seen } from '../../test/mail-html.js';
 
 /** MUT-1852: the audience split, the exclusions, idempotency, the cap stop and the dry run, over fakes. */
 const BEFORE = new Date('2026-12-20T00:00:00Z');
@@ -151,10 +152,12 @@ describe('earlier mail templates (MUT-1852)', () => {
     expect(setup.html).toContain('https://app.example.test/setup#t');
     expect(setup.text).toContain('7');
     const welcome = renderMail('earlier-welcome', locale, { featureLink: 'https://site.example.test/help/scan-a-receipt', receipts: null, stores, offLink: 'https://app.example.test/mail-off?mail=product-news#t' }, FRAME);
-    expect(welcome.html).toContain(EARLIER_FEATURE.title[locale]);
+    expect(seen(welcome.html)).toContain(EARLIER_FEATURE.title[locale]);
     expect(welcome.html).toContain('https://site.example.test/help/scan-a-receipt');
-    expect(welcome.html).toContain('data-opt-out');
-    expect(welcome.html).toContain('info@mtb3a.com');
+    expect(linksOf(welcome.html)).toContainEqual({ label: WORDS[locale].stop, href: 'https://app.example.test/mail-off?mail=product-news#t' });
+    expect(seen(welcome.html)).toContain(SENDER_LINE);
+    expect(buttonsOf(welcome.html).map((b) => b.href)).toEqual(['https://site.example.test/help/scan-a-receipt']);
+    expect(buttonsOf(setup.html).map((b) => b.href)).toEqual(['https://app.example.test/setup#t']);
     expect(welcome.html).not.toMatch(/₪|\$\d/);
     // Without the receipts block the guide is the one button.
     expect(welcome.html).not.toContain('mailto:');
@@ -162,14 +165,13 @@ describe('earlier mail templates (MUT-1852)', () => {
 
   it.each([['ar', 'إرسال إيصال الآن', 'أو أرسل إيصالًا بالبريد إلى', 'دليل: الإيصالات بالبريد'], ['en', 'Send a receipt now', 'Or email a receipt to', 'Guide: Receipts by email'], ['he', 'שלחו קבלה עכשיו', 'או שלחו קבלה בדוא״ל אל', 'מדריך: קבלות בדוא״ל']] as const)('%s: the receipts block is a mailto button, the address as text and both guides', (locale, button, line, guide) => {
     const mail = renderMail('earlier-welcome', locale, { featureLink: 'https://site.example.test/help/scan-a-receipt', receipts: { address: 'receipts@mtb3a.cloud', guideLink: 'https://site.example.test/help/receipts-by-email' }, stores, offLink: 'https://app.example.test/mail-off?mail=product-news#t' }, FRAME);
-    expect(mail.html).toMatch(new RegExp(`<a href="mailto:receipts@mtb3a.cloud" style="display:inline-block;padding:14px 28px[^>]*>${button}</a>`));
-    expect(mail.html).toContain(line);
-    expect(mail.html).toContain('<bdi dir="ltr">receipts@mtb3a.cloud</bdi>');
-    expect(mail.html).toContain('https://site.example.test/help/receipts-by-email');
-    expect(mail.html).toContain('https://site.example.test/help/scan-a-receipt');
-    expect(mail.html).toContain(guide);
+    expect(buttonsOf(mail.html)).toEqual([{ label: button, href: 'mailto:receipts@mtb3a.cloud' }]);
+    expect(seen(mail.html)).toContain(line);
+    expect(mail.html).toContain('<span dir="ltr">receipts@mtb3a.cloud</span>');
+    expect(hrefsOf(mail.html)).toContain('https://site.example.test/help/receipts-by-email');
+    expect(hrefsOf(mail.html)).toContain('https://site.example.test/help/scan-a-receipt');
+    expect(seen(mail.html)).toContain(guide);
     expect(mail.text).toContain('receipts@mtb3a.cloud');
-    expect(mail.html.match(/padding:14px 28px/g)).toHaveLength(1);
   });
 
   it('the feature is the guide the repo ships, in its own words', () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SupportAlertMailVars } from '../ports.js';
 import { renderMail } from '../templates/index.js';
 import { mailDay } from '../templates/copy.js';
+import { readable } from '../../test/mail-text.js';
 
 /**
  * MUT-1374 (ADR-476): the support desk's four mails in ar, en and he: the reply-by in 24-hour time with the locale's own
@@ -15,8 +16,8 @@ const ALERT: SupportAlertMailVars = { category: 'security', priority: 'P1', repl
 describe('support-received', () => {
   it.each(LOCALES)('names the reply-by day and the 24-hour time in %s', (locale) => {
     const mail = renderMail('support-received', locale, { replyBy: REPLY_BY });
-    expect(mail.text).toContain(mailDay(REPLY_BY.day, locale));
-    expect(mail.text).toContain('14:30');
+    expect(readable(mail.text)).toContain(mailDay(REPLY_BY.day, locale));
+    expect(readable(mail.text)).toContain('14:30');
     expect(mail.text).not.toMatch(/\b(am|pm)\b/i);
   });
 
@@ -47,8 +48,8 @@ describe('support-reply', () => {
 
   it.each(LOCALES)('carries the reply as plain lines and the thread link in %s', (locale) => {
     const mail = renderMail('support-reply', locale, { staffName: null, lines, link: 'https://portal.example.test/support/abc' });
-    for (const line of lines) expect(mail.text).toContain(line);
-    expect(mail.text).toContain('https://portal.example.test/support/abc');
+    for (const line of lines) expect(readable(mail.text)).toContain(line);
+    expect(readable(mail.text)).toContain('https://portal.example.test/support/abc');
   });
 
   it('says the team when there is no name, the name when there is one, and keeps the subject free of the text', () => {
@@ -74,10 +75,10 @@ describe('support-reply', () => {
 describe('support-alert-p1 and support-nudge', () => {
   it.each(LOCALES)('carry the category, priority, time and console link in %s, and the incident procedure for security', (locale) => {
     for (const mail of [renderMail('support-alert-p1', locale, ALERT), renderMail('support-nudge', locale, { ...ALERT, stage: 'due_soon' }), renderMail('support-nudge', locale, { ...ALERT, stage: 'late' })]) {
-      expect(mail.text).toContain('P1');
-      expect(mail.text).toContain('14:30');
-      expect(mail.text).toContain(ALERT.link);
-      expect(mail.text).toContain('docs/operations/incident-procedure.md');
+      expect(readable(mail.text)).toContain('P1');
+      expect(readable(mail.text)).toContain('14:30');
+      expect(readable(mail.text)).toContain(ALERT.link);
+      expect(readable(mail.text)).toContain('docs/operations/incident-procedure.md');
     }
   });
 
@@ -109,18 +110,18 @@ describe('support-weekly', () => {
 
   it.each(LOCALES)('names the week and puts each number beside the week before in %s', (locale) => {
     const mail = renderMail('support-weekly', locale, WEEK);
-    expect(mail.text).toContain(mailDay(WEEK.from, locale));
-    expect(mail.text).toContain(mailDay(WEEK.to, locale));
+    expect(readable(mail.text)).toContain(mailDay(WEEK.from, locale));
+    expect(readable(mail.text)).toContain(mailDay(WEEK.to, locale));
     expect(mail.text).toMatch(/12 · \S+ 0/);
-    expect(mail.text).toContain('92% · ');
-    expect(mail.text).toContain('0.4 · ');
-    expect(mail.text).toContain('₪2.5 · ');
-    expect(mail.text).toContain('2 · 4 · 6 · ');
-    expect(mail.text).toContain('– ');
+    expect(readable(mail.text)).toContain('92% · ');
+    expect(readable(mail.text)).toContain('0.4 · ');
+    expect(readable(mail.text)).toContain('₪2.5 · ');
+    expect(readable(mail.text)).toContain('2 · 4 · 6 · ');
+    expect(readable(mail.text)).toContain('– ');
   });
 
   it('writes minutes and a dash for what is not measured, in English', () => {
-    const text = renderMail('support-weekly', 'en', WEEK).text;
+    const text = readable(renderMail('support-weekly', 'en', WEEK).text);
     expect(text).toContain('P1 median first reply: 95 min · was –');
     expect(text).toContain('Within promise: 92% · was –');
   });

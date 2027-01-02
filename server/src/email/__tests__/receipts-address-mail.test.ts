@@ -57,18 +57,15 @@ describe('sendReceiptsAddressMail', () => {
 });
 
 describe('the confirmation mail', () => {
-  const frame = { artOrigin: 'https://portal.example.test', to: 'basel@studio.example' };
+  const frame = { to: 'basel@studio.example' };
   for (const template of ['upgrade-confirmed'] as const) {
     for (const locale of ['ar', 'en', 'he'] as const) {
-      it(`${template} in ${locale}: the address as left-to-right text, the D3 band with its dark file`, () => {
+      it(`${template} in ${locale}: the address as left-to-right text, following dark mode`, () => {
         const mail = renderMail(template, locale, { address: 'receipts@mtb3a.cloud' }, frame);
         expect(mail.text).toContain('receipts@mtb3a.cloud');
-        expect(mail.html).toContain('<bdi dir="ltr">receipts@mtb3a.cloud</bdi>');
-        const rtl = locale === 'en' ? '' : '-rtl';
-        expect(mail.html).toContain(`/mail/v2/mail-band-receipts${rtl}-2x.png`);
-        expect(mail.html).toContain(`srcset="https://portal.example.test/mail/v2/mail-band-receipts-dark${rtl}-2x.png"`);
-        expect(mail.html).toContain('prefers-color-scheme: dark');
-        expect(mail.html).toMatch(/<img src="[^"]*mail-band-receipts[^"]*" alt="[^"]+"/);
+        expect(mail.html).toContain('<span dir="ltr">receipts@mtb3a.cloud</span>');
+        expect(mail.html).toContain(`<html lang="${locale}" dir="${locale === 'en' ? 'ltr' : 'rtl'}">`);
+        expect(mail.html).toContain('prefers-color-scheme:dark');
       });
     }
   }

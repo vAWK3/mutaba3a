@@ -4,6 +4,8 @@ import { KEPT_OFF_FEATURE_NAMES } from '../email/templates/support-copy.js';
 import { FEATURE_REGISTRY, FEATURES, featureStates, offKey, type FeatureEntry } from '../features.js';
 import { offForEveryoneDue } from '../operator/kept-off.js';
 import { harness, NEWS_JOB_TOKEN, operator, person, type Harness } from './helpers/operator-harness.js';
+import { readable } from '../test/mail-text.js';
+import { seen } from '../test/mail-html.js';
 
 /**
  * MUT-2621 (Basel, 2026-12-26: "reminder in Monday's mail"): a feature kept off for everyone for seven days is a section of
@@ -49,16 +51,16 @@ describe('Monday’s mail', () => {
     const { h, mails } = await reader('en');
     // 2026-12-28 is three days after the three holds of 2026-12-25; 2027-01-04 is ten.
     expect((await run(h, '2026-12-28T06:00:00Z')).status).toBe(200);
-    expect(mails()[0]!.text).not.toContain('Off for everyone');
+    expect(readable(mails()[0]!.text)).not.toContain('Off for everyone');
     expect(mails()[0]!.html).not.toContain('data-section');
     await run(h, '2027-01-04T06:00:00Z');
     await run(h, '2027-01-11T06:00:00Z');
     for (const [i, days] of [[1, 10], [2, 17]] as const) {
       const { text } = mails()[i]!;
-      for (const name of ['Accountant access', 'Team', 'Foreign currency documents']) expect(text).toContain(`Off for everyone: ${name}`);
-      expect(text).toContain('Turned off by: Basel');
-      expect(text).toContain('Why: MUT-577: opens per person, by an operator grant');
-      expect(text).toContain(`Days: ${days}`);
+      for (const name of ['Accountant access', 'Team', 'Foreign currency documents']) expect(readable(text)).toContain(`Off for everyone: ${name}`);
+      expect(readable(text)).toContain('Turned off by: Basel');
+      expect(readable(text)).toContain('Why: MUT-577: opens per person, by an operator grant');
+      expect(readable(text)).toContain(`Days: ${days}`);
       // Under the numbers, not above them.
       expect(text.indexOf('Opened:')).toBeLessThan(text.indexOf('Off for everyone'));
     }
@@ -67,9 +69,9 @@ describe('Monday’s mail', () => {
   it('writes the section in the operator’s language', async () => {
     const { h, mails } = await reader('ar');
     await run(h, '2027-01-04T06:00:00Z');
-    expect(mails()[0]!.text).toContain('ميزة مغلقة للجميع: وصول المحاسب');
-    expect(mails()[0]!.text).toContain('عدد الأيام: 10');
-    expect(mails()[0]!.html).toContain('data-section');
+    expect(readable(mails()[0]!.text)).toContain('ميزة مغلقة للجميع: وصول المحاسب');
+    expect(readable(mails()[0]!.text)).toContain('عدد الأيام: 10');
+    expect(seen(mails()[0]!.html)).toContain('عدد الأيام 10');
   });
 
   it('says nothing of a feature turned off for one person', async () => {
@@ -77,8 +79,8 @@ describe('Monday’s mail', () => {
     const p = await person(h);
     await h.store.features.turnOff({ userId: p.id, feature: offKey('budget'), by: 'operator', reason: 'Too early', at: since, audit: [] });
     await run(h, '2027-01-04T06:00:00Z');
-    expect(mails()[0]!.text).not.toContain('Budget');
-    expect(mails()[0]!.text).not.toContain('Too early');
+    expect(readable(mails()[0]!.text)).not.toContain('Budget');
+    expect(readable(mails()[0]!.text)).not.toContain('Too early');
   });
 });
 

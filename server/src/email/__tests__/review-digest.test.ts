@@ -5,6 +5,7 @@ import { MemoryMailTransport } from '../transports/memory.js';
 import { createReviewDigest, msUntilNextSweep, REVIEW_COMMAND, scheduleReviewDigest } from '../review-digest.js';
 import { MemoryLedgerStore } from '../../repositories/memory.js';
 import type { LedgerStore } from '../../repositories/ports.js';
+import { readable } from '../../test/mail-text.js';
 
 /** MUT-367 (A4, D13, D27): at most one operator digest an hour, only while reviews are waiting to be announced. */
 const OPERATOR = 'ops@studio.example';
@@ -55,7 +56,7 @@ describe('review digest (MUT-367)', () => {
     expect(mail!.text).toContain(REVIEW_COMMAND);
     // The button first; the command is the fallback under it.
     expect(mail!.html.indexOf('Review signups')).toBeLessThan(mail!.html.indexOf(REVIEW_COMMAND));
-    expect(mail!.text).toContain(`Or review them with ${REVIEW_COMMAND}.`);
+    expect(readable(mail!.text)).toContain(`Or review them with ${REVIEW_COMMAND}.`);
   });
 
   it('MUT-460: with no portal origin the mail carries only the command, as before', async () => {

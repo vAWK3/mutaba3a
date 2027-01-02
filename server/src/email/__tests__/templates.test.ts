@@ -1,11 +1,13 @@
-import guideCopy from '../../weekly-guide/guide-copy.json' with { type: 'json' };
 import { describe, expect, it } from 'vitest';
 import { TEMPLATE_IDS, type MailTemplateId, type TemplateVars } from '../ports.js';
 import { renderMail } from '../templates/index.js';
 import { mailDay } from '../templates/copy.js';
 import { pilotDay } from '../templates/pilot-end-copy.js';
 import { cardTrialDay } from '../templates/card-trial-copy.js';
-import { ART_FILES, MAIL_ART_PATH, type CustomerTemplateId } from '../templates/look.js';
+import type { CustomerTemplateId } from '../templates/look.js';
+import { COPY } from '../templates/copy.js';
+import { ASSETS, COMPANY, SENDER_LINE, WORDS, hrefsOf, linksOf, picturesOf, preheaderOf, seen } from '../../test/mail-html.js';
+import { readable } from '../../test/mail-text.js';
 
 /**
  * MUT-359 A1 (ADR-159 §5, brief §8.4): every mail exists in English and Arabic, Arabic is RTL, nothing but the
@@ -247,10 +249,6 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
 /** Every link in the vars, nested ones too (MUT-535: each profile's panel carries its own). */
 const LINKS_OF = (vars: object): string[] =>
   Object.values(vars).flatMap((v): string[] => (typeof v === 'string' ? (/^https?:\/\//.test(v) ? [v] : []) : v && typeof v === 'object' ? LINKS_OF(v as object) : []));
-/** MUT-469: links a mail shows only as a picture (the store badges, whose alt text names them), so no raw URL is printed for them. */
-const PICTURE_LINKS = (vars: object): string[] => ('stores' in vars ? Object.values(vars.stores as Record<string, string | null>).filter((v): v is string => typeof v === 'string') : []);
-/** The pictures a customer mail draws: its header and chip, and the welcome's three step chips and its store badges. */
-const IMAGE_COUNT = (id: MailTemplateId, vars: object): number => (id === 'welcome' ? 2 + 3 + PICTURE_LINKS(vars).length : id === 'earlier-welcome' ? 2 + 4 + PICTURE_LINKS(vars).length : id === 'weekly-guide' ? 3 : 2);
 /** MUT-1852: the receipts button of the earlier-welcome opens a new mail to the receipts address. */
 const MAILTO_LINKS = (vars: object): string[] => ('receipts' in vars && vars.receipts ? [`mailto:${(vars.receipts as { address: string }).address}`] : []);
 const CURRENCY = /\b(USD|ILS|NIS|EUR|GBP|JOD|AED|SAR|QAR|KWD|BHD|OMR|EGP)\b|[₪$€£]|شيكل|دولار|دينار|درهم|ريال/;
@@ -277,24 +275,25 @@ describe.each(TEMPLATE_IDS)('template %s', (id) => {
     expect(en.html).toContain('<html lang="en" dir="ltr">');
   });
 
-  it('has no images, styles, scripts or links other than the ones passed in', () => {
+  it('has no scripts, no pictures but the shared design’s and no links but the ones passed in', () => {
     for (const mail of [en, ar]) {
-      expect(mail.html).not.toMatch(/<img|<style|<script|<link|url\(|background-image/i);
-      const hrefs = [...mail.html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]!.replace(/&amp;/g, '&'));
-      const allowed = [...LINKS_OF(vars), ...MAILTO_LINKS(vars), ...('supportAddress' in vars ? [`mailto:${vars.supportAddress}`] : [])];
-      for (const href of hrefs) expect(allowed).toContain(href);
-      const urls = [...mail.html.matchAll(/https?:\/\/[^\s"<]+/g)].map((m) => m[0].replace(/&amp;/g, '&'));
-      for (const url of urls) expect(LINKS_OF(vars)).toContain(url);
+      expect(mail.html).not.toMatch(/<script|<link|url\(|background-image/i);
+      // The one style element only recolours for a phone in dark mode.
+      expect(mail.html.match(/<style>[\s\S]*?<\/style>/g)).toHaveLength(1);
+      for (const img of picturesOf(mail.html)) expect(attrOf(img, 'src')).toMatch(new RegExp(`^${ASSETS}`));
+      const allowed = [...LINKS_OF(vars), ...MAILTO_LINKS(vars)];
+      for (const href of hrefsOf(mail.html)) expect(allowed).toContain(href);
+      for (const url of seen(mail.html).match(/https?:\/\/\S+/g) ?? []) expect(LINKS_OF(vars)).toContain(url);
     }
   });
 
-  it('puts each link in the text part and, for copying, inside a left-to-right <bdi>', () => {
+  it('puts each link in the text part, and behind something to press (or on screen) in the HTML', () => {
     for (const link of LINKS_OF(vars)) {
       for (const mail of [en, ar]) {
         expect(mail.text).toContain(link);
-        if (PICTURE_LINKS(vars).includes(link)) continue;
-        // The HTML part escapes the link (`&` → `&amp;`); a mail client shows and copies it unescaped.
-        expect(mail.html).toContain(`<bdi dir="ltr">${link.replace(/&/g, '&amp;')}</bdi>`);
+        // Pressed, or (an address inside a sentence, which was never a link) read on screen.
+        if (!seen(mail.html).includes(link)) expect(hrefsOf(mail.html)).toContain(link);
+        for (const a of linksOf(mail.html)) expect(a.label).toBeTruthy();
       }
     }
   });
@@ -304,7 +303,7 @@ describe.each(TEMPLATE_IDS)('template %s', (id) => {
     for (const mail of [en, ar]) {
       for (const part of [mail.subject, mail.text]) {
         // The English brand name, MTB3A, is the one digit a mail always carries.
-        let rest = part.split('MTB3A').join('');
+        let rest = part.split('MTB3A').join('').split(COMPANY).join('');
         for (const link of LINKS_OF(vars)) rest = rest.split(link).join('');
         for (const n of allowed) rest = rest.split(n).join('');
         expect(rest).not.toMatch(CURRENCY);
@@ -335,7 +334,7 @@ describe('templates', () => {
     const hostile = 'https://portal.example.test/setup#"><script>alert(1)</script>';
     const mail = renderMail('finish-signup', 'en', { link: hostile, validHours: 24 });
     expect(mail.html).not.toContain('<script>');
-    expect(mail.html).toContain('&lt;script&gt;');
+    expect(mail.html).toContain('&#60;script&#62;');
     const declined = renderMail('account-declined', 'ar', { supportAddress: 'a<b>@example.test' });
     expect(declined.html).not.toContain('a<b>');
   });
@@ -363,8 +362,8 @@ describe('templates', () => {
   });
 
   it('wrap the operator command and the support address left-to-right inside Arabic', () => {
-    expect(renderMail('review-digest', 'ar', SAMPLE['review-digest']).html).toContain('<bdi dir="ltr">npm --prefix server run signups:review</bdi>');
-    expect(renderMail('account-declined', 'ar', SAMPLE['account-declined']).html).toContain('<bdi dir="ltr">help@example.test</bdi>');
+    expect(renderMail('review-digest', 'ar', SAMPLE['review-digest']).html).toContain('<span dir="ltr">npm --prefix server run signups:review</span>');
+    expect(renderMail('account-declined', 'ar', SAMPLE['account-declined']).html).toContain('<span dir="ltr">help@example.test</span>');
   });
 
   it('MUT-419: say "within" N days, never "in" N days, and agree Arabic day counts with their number', () => {
@@ -381,8 +380,9 @@ describe('templates', () => {
 
   it("MUT-419: send each trial mail's actions to the portal: Add a card / Subscribe, and Download my records after the trial", () => {
     const ending = renderMail('trial-ending-soon', 'en', SAMPLE['trial-ending-soon']);
-    expect(ending.html).toContain(`href="${SUBSCRIBE.replace(/&/g, '&amp;')}"`);
-    expect(ending.text).toContain('Add a card:');
+    expect(hrefsOf(ending.html)).toContain(SUBSCRIBE);
+    expect(ending.text).toContain(`Add a card\n${SUBSCRIBE}`);
+    expect(linksOf(ending.html)).toContainEqual({ label: 'Add a card', href: SUBSCRIBE });
     expect(ending.html).not.toContain('yourData');
     for (const id of ['trial-ended', 'trial-locking-soon'] as const) {
       for (const locale of ['en', 'ar'] as const) {
@@ -411,8 +411,8 @@ describe('the launch offer in mail (MUT-525 DD7, DD8, DD12d)', () => {
     const ar = renderMail(id, 'ar', withOffer(id), FRAME);
     const enLine = `Launch offer: 50% off your first year on a yearly plan, until ${mailDay(OFFER.endsOn, 'en')}.`;
     const arLine = `عرض الإطلاق: خصم 50% على سنتك الأولى في الاشتراك السنوي، حتى ${mailDay(OFFER.endsOn, 'ar')}.`;
-    expect(en.text).toContain(`${enLine}\n\nGet 50% off a year:\n${SUBSCRIBE}`);
-    expect(ar.text).toContain(`${arLine}\n\nاحصل على خصم 50%:\n${SUBSCRIBE}`);
+    expect(en.text).toContain(`${enLine}\n\nGet 50% off a year\n${SUBSCRIBE}`);
+    expect(ar.text).toContain(`${arLine}\n\nاحصل على خصم 50%\n${SUBSCRIBE}`);
     expect(en.subject).toBe(renderMail(id, 'en', SAMPLE[id] as never).subject);
     expect(ar.subject).toBe(renderMail(id, 'ar', SAMPLE[id] as never).subject);
     // No amount anywhere in a trial mail: percent and day only (D8).
@@ -424,11 +424,11 @@ describe('the launch offer in mail (MUT-525 DD7, DD8, DD12d)', () => {
     const en = renderMail('offer-renewing-soon', 'en', vars, FRAME);
     const ar = renderMail('offer-renewing-soon', 'ar', vars, FRAME);
     expect(en.text).toContain('Your first year ends on November 12, 2027');
-    expect(en.text).toContain('Renews on: November 12, 2027');
-    expect(en.text).toContain('New price: ₪290 a year, plus VAT where it applies');
-    expect(en.text).toContain(`Manage billing:\n${vars.manageLink}`);
+    expect(readable(en.text)).toContain('Renews on: November 12, 2027');
+    expect(readable(en.text)).toContain('New price: ₪290 a year, plus VAT where it applies');
+    expect(en.text).toContain(`Manage billing\n${vars.manageLink}`);
     expect(en.text).toContain("Don't want to renew? Cancel any time before November 12, 2027 from Manage billing. You keep the year you paid for.");
-    expect(en.html).toContain('data-details');
+    expect(seen(en.html)).toContain('New price ₪290 a year, plus VAT where it applies');
     expect(ar.text).toContain('السعر الجديد:');
     expect(ar.text).toContain('₪290');
     expect(ar.text).toContain('إدارة الدفع');
@@ -437,18 +437,26 @@ describe('the launch offer in mail (MUT-525 DD7, DD8, DD12d)', () => {
 });
 
 /**
- * MUT-468 (plan §5, regression contract R2/D3): the frame. The rules above stay unchanged; with no art origin they
- * also prove the images-off render. These add the pictures, the headline and preview line, the footer, contrast and
- * size, and pin every subject to today's wording.
+ * MUT-468 (plan §5, regression contract R2/D3): the frame, now the shared Barmajiyat design (BAR-357, MUT-2849) with its
+ * approved footers (barmajiyat-platform docs/bar-357/legal-wording.md). The rules above stay unchanged. These add the
+ * headline and preview line, the footer, size and dark mode, and pin every subject to today's wording.
  */
-const ART_ORIGIN = 'https://app.example.test';
 const WEBSITE = 'https://site.example.test';
 const RECIPIENT = 'person@example.test';
-const FRAME = { to: RECIPIENT, artOrigin: ART_ORIGIN, websiteOrigin: WEBSITE };
+const FRAME = { to: RECIPIENT, websiteOrigin: WEBSITE };
 const CUSTOMER_IDS = TEMPLATE_IDS.filter((id): id is CustomerTemplateId => id !== 'review-digest');
-// MUT-2055: the weekly guide's pictures are the guides' own heroes, named in guide-copy.json, not in look.ts.
-const GUIDE_ART_FILES = (guideCopy as { hero: string }[]).flatMap(({ hero }) => [`${hero}-2x.png`, `${hero}-rtl-2x.png`]);
-const ART_URLS = [...ART_FILES, ...GUIDE_ART_FILES].map((file) => `${ART_ORIGIN}${MAIL_ART_PATH}${file}`);
+/** Approved footers: the Privacy link and "who added this address" are on invitations only. */
+const INVITE_IDS: MailTemplateId[] = ['accountant-invite', 'accountant-request', 'firm-invite', 'owner-invite', 'owner-handover', 'customer-setup', 'customer-setup-cancelled'];
+/** Advertising (s.30A): the footer names the advertiser and its contact. */
+const OFFER_IDS: MailTemplateId[] = ['comeback-offer', 'product-news', 'earlier-welcome', 'weekly-guide'];
+/** Every mail a person can turn off; each keeps its way out. */
+const OPT_OUT_IDS: MailTemplateId[] = [
+  'comeback-offer', 'monthly-summary', 'accountant-unclaimed-digest', 'vat-period-client', 'vat-period-accountant-digest', 'period-ready', 'receipts-requested',
+  'accountant-accepted', 'quote-accepted', 'quote-changes-asked', 'daily-checkin', 'accountant-message', 'client-message', 'document-inquiry', 'pilot-end-d30',
+  'pilot-end-d14', 'pilot-end-d7', 'pilot-end-d1', 'pilot-end-end', 'pilot-end-grace-over', 'earlier-welcome', 'product-news', 'weekly-guide',
+  'tax-identity-changed', 'tax-details-reminder', 'office-write-notice', 'review-open',
+];
+const bodyOf = (id: MailTemplateId, locale: 'en' | 'ar' | 'he' = 'en') => (COPY[id][locale] as (v: never) => { details?: unknown; optOut?: { href: string } })(SAMPLE[id] as never);
 const LOCALES = ['en', 'ar'] as const;
 /** Today's subjects (captured before the rewrite); the frame must not change a word. */
 const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
@@ -541,54 +549,65 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'tax-identity-changed': { en: 'Hadi Khatib changed your business details', ar: 'غيّر Hadi Khatib تفاصيل مصلحتك' },
   'tax-details-reminder': { en: 'Complete the business details of “Sader Studio” to issue', ar: 'أكمِل تفاصيل «Sader Studio» للإصدار' },
 };
-const tagsOf = (html: string, tag: string) => [...html.matchAll(new RegExp(`<${tag}\\b[^>]*>`, 'g'))].map((m) => m[0]);
 const attrOf = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
 
 describe.each(CUSTOMER_IDS)('MUT-468 frame: %s', (id) => {
   const vars = SAMPLE[id];
   const mails = LOCALES.map((locale) => ({ locale, mail: renderMail(id, locale, vars as never, FRAME) }));
 
-  it("loads pictures only from the portal's served art folder, each one named in look.ts, with alt text and a size", () => {
+  it('draws only the shared design’s pictures, each with a size', () => {
     for (const { mail } of mails) {
-      const imgs = tagsOf(mail.html, 'img');
-      expect(imgs).toHaveLength(IMAGE_COUNT(id, vars)); // the header art and the chip (the welcome adds its steps' chips and the badges)
+      const imgs = picturesOf(mail.html);
+      expect(imgs.length).toBeGreaterThan(0);
       for (const img of imgs) {
-        expect(ART_URLS).toContain(attrOf(img, 'src'));
-        expect(attrOf(img, 'alt')?.trim()).toBeTruthy();
+        expect(attrOf(img, 'src')).toMatch(new RegExp(`^${ASSETS}`));
+        expect(img).toContain('alt="');
         expect(Number(attrOf(img, 'width'))).toBeGreaterThan(0);
         expect(Number(attrOf(img, 'height'))).toBeGreaterThan(0);
       }
-      expect(mail.html).not.toMatch(/<style|<script|<link|url\(|background-image/i);
     }
   });
 
-  it('links only to the links passed in, its pictures and the Privacy page in its own language', () => {
+  it('links only to the links passed in and, on an invitation alone, the Privacy page in its own language', () => {
     for (const { locale, mail } of mails) {
       const privacy = `${WEBSITE}/privacy?lang=${locale}`;
-      const hrefs = [...mail.html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]!.replace(/&amp;/g, '&'));
-      const allowed = [...LINKS_OF(vars), ...MAILTO_LINKS(vars), ...('supportAddress' in vars ? [`mailto:${vars.supportAddress}`] : []), privacy];
-      for (const href of hrefs) expect(allowed).toContain(href);
-      expect(hrefs).toContain(privacy);
-      const urls = [...mail.html.matchAll(/https?:\/\/[^\s"<]+/g)].map((m) => m[0].replace(/&amp;/g, '&'));
-      for (const url of urls) expect([...LINKS_OF(vars), ...ART_URLS, privacy]).toContain(url);
+      for (const href of hrefsOf(mail.html)) expect([...LINKS_OF(vars), ...MAILTO_LINKS(vars), privacy]).toContain(href);
+      expect(hrefsOf(mail.html).includes(privacy)).toBe(INVITE_IDS.includes(id));
+      expect(mail.text.includes(`${WORDS[locale].privacy}\n${privacy}`)).toBe(INVITE_IDS.includes(id));
     }
   });
 
-  it('opens with a hidden preview line, then exactly one headline', () => {
+  it('opens with a hidden preview line before the headline', () => {
     for (const { mail } of mails) {
-      const preview = mail.html.indexOf('data-preheader');
-      expect(preview).toBeGreaterThan(-1);
-      expect(tagsOf(mail.html, 'h1')).toHaveLength(1);
-      expect(preview).toBeLessThan(mail.html.indexOf('<h1'));
+      expect(preheaderOf(mail.html)).toBeTruthy();
+      expect(mail.html.indexOf('display:none')).toBeLessThan(mail.html.indexOf('<h1'));
     }
   });
 
-  it('names the recipient left-to-right and keeps the password line in the footer', () => {
+  it('says in the footer who it is from: the app, then the company or, on advertising, the advertiser and contact', () => {
     for (const { locale, mail } of mails) {
-      expect(mail.html).toContain(`<bdi dir="ltr">${RECIPIENT}</bdi>`);
-      // MUT-2053 (Basel's M1 mail layout): the weekly guide's footer is the recipient, Privacy and the way out, nothing else.
-      if (id === 'weekly-guide') continue;
-      expect(mail.html).toContain(locale === 'ar' ? 'تطلب منك متابعة كلمة المرور' : 'never asks for your password');
+      const signature = WORDS[locale].signature(locale === 'ar' ? 'متابعة' : 'MTB3A');
+      // A letter to a business's customer is the business's: no company line.
+      const company = id === 'issued-document' ? WORDS[locale].signature('') : OFFER_IDS.includes(id) ? SENDER_LINE : COMPANY;
+      for (const part of [seen(mail.html), mail.text]) {
+        expect(part).toContain(signature);
+        expect(part).toContain(company.trim());
+        if (id === 'issued-document') expect(part).not.toContain(COMPANY);
+        expect(part.includes('info@mtb3a.com')).toBe(OFFER_IDS.includes(id) || LINKS_OF(vars).some((l) => l.includes('info@mtb3a.com')));
+      }
+    }
+  });
+
+  it('keeps the way out of every mail that can be turned off, in both parts', () => {
+    for (const { locale, mail } of mails) {
+      const off = bodyOf(id, locale).optOut?.href;
+      expect(off !== undefined).toBe(OPT_OUT_IDS.includes(id));
+      if (off) {
+        expect(linksOf(mail.html)).toContainEqual({ label: WORDS[locale].stop, href: off });
+        expect(mail.text).toContain(`${WORDS[locale].stop}\n${off}`);
+      } else {
+        expect(seen(mail.html)).not.toContain(WORDS[locale].stop);
+      }
     }
   });
 
@@ -608,54 +627,41 @@ describe('MUT-468 frame', () => {
     expect(renderMail('password-changed', 'ar', first, FRAME).subject).toBe('عُيّنت كلمة مرور حسابك في متابعة');
   });
 
-  it('faces directional art right to left in Arabic, and never in English', () => {
-    for (const [id, file] of [['account-ready', 'mail-header-hello-milestone-firm'], ['account-closing', 'mail-header-goodbye-destructive-confirmation']] as const) {
-      expect(renderMail(id, 'ar', SAMPLE[id] as never, FRAME).html).toContain(`${MAIL_ART_PATH}${file}-rtl-2x.png`);
-      const en = renderMail(id, 'en', SAMPLE[id] as never, FRAME).html;
-      expect(en).toContain(`${MAIL_ART_PATH}${file}-2x.png`);
-      expect(en).not.toContain('-rtl-');
-    }
-    // Art without a direction has one file for both languages.
-    expect(renderMail('finish-signup', 'ar', SAMPLE['finish-signup'], FRAME).html).toContain(`${MAIL_ART_PATH}mail-header-hello-spot-email-2x.png`);
-  });
-
-  it('keeps the operator digest plain: no pictures, no headline', () => {
+  it('keeps the operator digest plain: no way out to press and no Privacy link', () => {
     const digest = renderMail('review-digest', 'en', SAMPLE['review-digest'], FRAME).html;
-    expect(digest).not.toContain('<img');
-    expect(digest).not.toContain('<h1');
+    expect(digest).not.toContain('/privacy');
+    expect(seen(digest)).not.toContain(WORDS.en.stop);
   });
 
-  it('drops the Privacy link without a website origin, and every picture without an art origin', () => {
-    const noSite = renderMail('finish-signup', 'en', SAMPLE['finish-signup'], { to: RECIPIENT, artOrigin: ART_ORIGIN }).html;
-    expect(noSite).not.toContain('/privacy');
-    const noArt = renderMail('finish-signup', 'en', SAMPLE['finish-signup'], { to: RECIPIENT, websiteOrigin: WEBSITE }).html;
-    expect(noArt).not.toContain('<img');
-    // The images-off render still has its headline, button and copyable link.
-    expect(noArt).toContain('<h1');
-    expect(noArt).toContain(`<bdi dir="ltr">${LINK}</bdi>`);
+  it('drops the Privacy link without a website origin, and reads with pictures off', () => {
+    const vars = SAMPLE['owner-invite'];
+    expect(renderMail('owner-invite', 'en', vars, FRAME).html).toContain('/privacy');
+    expect(renderMail('owner-invite', 'en', vars, { to: RECIPIENT }).html).not.toContain('/privacy');
+    // Pictures off: the headline, the button and the link in the text part are all text.
+    const mail = renderMail('finish-signup', 'en', SAMPLE['finish-signup'], FRAME);
+    const withoutPictures = mail.html.replace(/<img\b[^>]*>/g, '');
+    expect(withoutPictures).toContain('<h1');
+    expect(hrefsOf(withoutPictures)).toContain(LINK);
+    expect(mail.text).toContain(LINK);
   });
 
-  it('uses only the origin of an art origin given with a trailing slash', () => {
-    const html = renderMail('finish-signup', 'en', SAMPLE['finish-signup'], { ...FRAME, artOrigin: `${ART_ORIGIN}/` }).html;
-    expect(html).toContain(`src="${ART_ORIGIN}${MAIL_ART_PATH}`);
-  });
-
-  it('escapes a hostile recipient and passkey name in the footer and the details panel', () => {
+  it('escapes a hostile passkey name', () => {
     const mail = renderMail('passkey-added', 'en', { passkeyName: '<b>evil</b>', signInLink: 'https://portal.example.test/' }, { ...FRAME, to: 'a<script>@example.test' });
     expect(mail.html).not.toContain('<script>');
     expect(mail.html).not.toContain('<b>evil</b>');
-    expect(mail.html).toContain('&lt;b&gt;evil&lt;/b&gt;');
+    expect(seen(mail.html)).toContain('<b>evil</b>');
   });
 
-  it('shows the passkey name and the deletion day in a details panel and in the text part; no other mail has a panel', () => {
+  it('shows the passkey name and the deletion day as rows, in both parts; no other mail has such rows unless listed', () => {
     const passkey = renderMail('passkey-added', 'en', SAMPLE['passkey-added'], FRAME);
-    expect(passkey.html).toContain('data-details');
-    expect(passkey.text).toContain('Passkey: iCloud Keychain');
+    expect(seen(passkey.html)).toContain('Passkey iCloud Keychain');
+    expect(readable(passkey.text)).toContain('Passkey: iCloud Keychain');
     const closing = renderMail('account-closing', 'ar', SAMPLE['account-closing'], FRAME);
-    expect(closing.html).toContain('data-details');
-    expect(closing.text).toContain(`يوم الحذف: ${mailDay(SAMPLE['account-closing'].deleteOn, 'ar')}`);
+    const day = mailDay(SAMPLE['account-closing'].deleteOn, 'ar');
+    expect(seen(closing.html)).toContain(`يوم الحذف ${readable(day)}`);
+    expect(readable(closing.text)).toContain(`يوم الحذف: ${readable(day)}`);
     for (const id of CUSTOMER_IDS.filter((t) => t !== 'passkey-added' && t !== 'account-closing' && t !== 'offer-renewing-soon' && t !== 'coowner-coverage-ending' && t !== 'comeback-offer' && t !== 'accountant-invite' && t !== 'period-ready' && t !== 'accountant-accepted' && t !== 'quote-accepted' && t !== 'quote-changes-asked' && t !== 'tax-identity-changed' && t !== 'tax-details-reminder' && t !== 'receipts-requested' && t !== 'monthly-summary' && t !== 'plan-change-scheduled' && t !== 'receipt-sender-verify' && t !== 'security-alert' && !t.startsWith('pilot-end-') && !t.startsWith('card-trial-') && t !== 'support-alert-p1' && t !== 'support-nudge' && t !== 'support-digest' && t !== 'support-weekly')) {
-      expect(renderMail(id, 'en', SAMPLE[id] as never, FRAME).html).not.toContain('data-details');
+      expect(bodyOf(id).details).toBeUndefined();
     }
   });
 
@@ -667,58 +673,52 @@ describe('MUT-468 frame', () => {
 
 /** MUT-468 review fixes (specialist T1/T4, adversarial 3/4). */
 describe('MUT-468 frame: review fixes', () => {
-  /** The words a reader sees in the HTML: tags, comments and entities removed. */
-  const visibleText = (html: string) => html.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]*>/g, ' ').replace(/&#?[a-z0-9]+;/gi, ' ');
-
   it.each(CUSTOMER_IDS)('%s: no amount, currency or date in the HTML-only text either (preview line, footer, alt text)', (id) => {
     const allowed = NUMERIC_VARS[id] ?? [];
     for (const locale of LOCALES) {
       const html = renderMail(id, locale, SAMPLE[id] as never, FRAME).html;
-      let rest = visibleText(html).split('MTB3A').join('');
+      let rest = seen(html).split('MTB3A').join('').split(COMPANY).join('');
       // A link's `&` is an entity in the HTML and becomes a space once entities are removed: strip that form too (MUT-613's two-parameter link)
-      for (const link of [...LINKS_OF(SAMPLE[id]), ...ART_URLS, `${WEBSITE}/privacy?lang=${locale}`]) rest = rest.split(link).join('').split(link.replace(/&/g, ' ')).join('');
+      for (const link of LINKS_OF(SAMPLE[id])) rest = rest.split(link).join('');
       for (const n of allowed) rest = rest.split(n).join('');
       expect(rest).not.toMatch(CURRENCY);
       expect(rest).not.toMatch(/[\d٠-٩۰-۹]/u);
       // Alt text is read aloud and shown with images off; it is attribute text, so check it on its own.
-      for (const img of tagsOf(html, 'img')) expect(attrOf(img, 'alt')).not.toMatch(/[\d٠-٩۰-۹]/u);
+      for (const img of picturesOf(html)) expect(attrOf(img, 'alt')?.split('MTB3A').join('')).not.toMatch(/[\d٠-٩۰-۹]/u);
     }
   });
 
-  it('keeps only the origin of an art or website origin given with a path or query, and refuses a non-http one', () => {
-    const html = renderMail('finish-signup', 'en', SAMPLE['finish-signup'], { to: RECIPIENT, artOrigin: `${ART_ORIGIN}/x?a="b`, websiteOrigin: `${WEBSITE}/some/page` }).html;
-    expect(html).toContain(`src="${ART_ORIGIN}${MAIL_ART_PATH}`);
+  it('keeps only the origin of a website origin given with a path or query, and refuses a non-http one', () => {
+    const vars = SAMPLE['owner-invite'];
+    const html = renderMail('owner-invite', 'en', vars, { websiteOrigin: `${WEBSITE}/some/page?a="b` }).html;
+    expect(hrefsOf(html)).toContain(`${WEBSITE}/privacy?lang=en`);
     expect(html).not.toContain('?a=');
-    expect(html).toContain(`href="${WEBSITE}/privacy?lang=en"`);
-    expect(() => renderMail('finish-signup', 'en', SAMPLE['finish-signup'], { artOrigin: 'javascript:alert(1)' })).toThrow(/link/i);
+    expect(() => renderMail('owner-invite', 'en', vars, { websiteOrigin: 'javascript:alert(1)' })).toThrow(/link/i);
   });
 
   it('isolates a details value so a Latin name reads correctly inside an Arabic mail', () => {
     const html = renderMail('passkey-added', 'ar', { passkeyName: 'YubiKey 5C (USB)', signInLink: 'https://portal.example.test/' }, FRAME).html;
-    expect(html).toContain('<bdi>YubiKey 5C (USB)</bdi>');
+    expect(html).toContain('<span dir="ltr">YubiKey 5C (USB)</span>');
   });
 
   it('holds the card at its width in Outlook desktop, which ignores max-width', () => {
     const html = renderMail('finish-signup', 'en', SAMPLE['finish-signup'], FRAME).html;
-    expect(html).toContain('<!--[if mso]><table role="presentation" width="560" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->');
-    expect(html.match(/<!--\[if mso\]>/g)?.length).toBe(html.match(/<!\[endif\]-->/g)?.length);
+    expect(html).toContain('<!--[if mso]><table role="presentation" width="480" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->');
+    expect(html.match(/<!--\[if !?mso\]>/g)?.length).toBe(html.match(/<!\[endif\]-->/g)?.length);
   });
 });
 
 /**
- * MUT-468 dark-mode fix (Basel's Apple Mail check, 2026-10-27): `color-scheme: light` alone is a preference, and Apple
- * Mail still repainted the mail dark around the opaque art. Every mail opts out with `light only`, in both metas and
- * inline on the body and the outer table; the `<html lang dir>` tag stays exactly as the contract above pins it.
+ * BAR-357: the mail follows the phone's dark mode: both metas say it can, and the one style element recolours it
+ * (replaces MUT-468's "light only", whose opaque header art is gone). `<html lang dir>` stays as the contract above pins it.
  */
-describe('MUT-468 frame: light only, in every client that honours it', () => {
-  it.each(TEMPLATE_IDS)('%s opts out of dark-mode repainting', (id) => {
+describe('the shared design: light and dark', () => {
+  it.each(TEMPLATE_IDS)('%s follows dark mode', (id) => {
     for (const locale of LOCALES) {
       const html = renderMail(id, locale, SAMPLE[id] as never, FRAME).html;
-      expect(html).toContain('<meta name="color-scheme" content="light only">');
-      expect(html).toContain('<meta name="supported-color-schemes" content="light only">');
-      expect(html).not.toContain('<meta name="color-scheme" content="light">');
-      expect(tagsOf(html, 'body')[0]).toContain('color-scheme:light only');
-      expect(tagsOf(html, 'table')[0]).toContain('color-scheme:light only');
+      expect(html).toContain('<meta name="color-scheme" content="light dark">');
+      expect(html).toContain('<meta name="supported-color-schemes" content="light dark">');
+      expect(html).toContain('@media (prefers-color-scheme:dark)');
       expect(html).toContain(`<html lang="${locale}" dir="${locale === 'ar' ? 'rtl' : 'ltr'}">`);
     }
   });
@@ -730,48 +730,49 @@ describe('monthly-summary (MUT-535, ADR-259)', () => {
   const ar = renderMail('monthly-summary', 'ar', vars, FRAME);
 
   it('shows each profile’s month per currency, never summed or converted, with its overview link', () => {
-    expect(en.text).toContain('Sader Studio');
-    expect(en.text).toContain('Received in November: ₪12,400 · $900');
-    expect(en.text).toContain('Still owed: ₪3,200 · $450.50');
-    expect(en.text).toContain('Late: ₪1,100 · $200 (3 entries)');
-    expect(en.text).toContain('Open Sader Studio: https://portal.example.test/p/0b7d4f2e-6a1c-4c8e-9f3a-2d5b7e9c1a40');
-    expect(en.html).toContain('data-section');
-    expect(en.text).toContain('as of December 1, 2026');
+    const text = readable(en.text);
+    expect(text).toContain('Sader Studio');
+    expect(text).toContain('Received in November: ₪12,400 · $900');
+    expect(text).toContain('Still owed: ₪3,200 · $450.50');
+    expect(text).toContain('Late: ₪1,100 · $200 (3 entries)');
+    expect(text).toContain('Open Sader Studio\nhttps://portal.example.test/p/0b7d4f2e-6a1c-4c8e-9f3a-2d5b7e9c1a40');
+    expect(seen(en.html)).toContain('Received in November ₪12,400 · $900');
+    expect(text).toContain('as of December 1, 2026');
   });
 
   it('writes Arabic with Levantine months, every amount and name isolated', () => {
     expect(ar.subject).toBe('تشرين الثاني في متابعة');
     expect(ar.text).toContain('تشرين الثاني 2026 باختصار');
-    expect(ar.text).toContain('المستلَم في تشرين الثاني: \u2068₪12,400\u2069 · \u2068$900\u2069');
-    expect(ar.text).toContain('المتأخر: \u2068₪1,100\u2069 · \u2068$200\u2069 (3 قيود)');
-    expect(ar.text).toContain('فتح \u2068Sader Studio\u2069');
+    expect(readable(ar.text)).toContain('المستلَم في تشرين الثاني: ₪12,400 · $900');
+    expect(readable(ar.text)).toContain('المتأخر: ₪1,100 · $200 (3 قيود)');
+    expect(readable(ar.text)).toContain('فتح Sader Studio');
     expect(ar.html).toContain('dir="rtl"');
   });
 
   it('names what is empty rather than leaving a row blank', () => {
     const empty = renderMail('monthly-summary', 'en', { ...vars, profiles: [{ ...vars.profiles[0]!, cameIn: [], overdue: [], overdueCount: 0 }] }, FRAME);
-    expect(empty.text).toContain('Received in November: Nothing recorded');
-    expect(empty.text).toContain('Late: Nothing late');
+    expect(readable(empty.text)).toContain('Received in November: Nothing recorded');
+    expect(readable(empty.text)).toContain('Late: Nothing late');
     const arEmpty = renderMail('monthly-summary', 'ar', { ...vars, profiles: [{ ...vars.profiles[0]!, owed: [], overdue: [], overdueCount: 0 }] }, FRAME);
-    expect(arEmpty.text).toContain('المتأخر: لا يوجد شيء متأخر');
+    expect(readable(arEmpty.text)).toContain('المتأخر: لا يوجد شيء متأخر');
   });
 
   it('carries the yearly line only when given one (MUT-531)', () => {
-    expect(en.text).toContain('Switch to yearly and save ₪58 a year:');
-    expect(ar.text).toContain('الانتقال إلى الاشتراك السنوي وتوفير \u2068₪58\u2069 في السنة');
+    expect(readable(en.text)).toContain('Switch to yearly and save ₪58 a year');
+    expect(readable(ar.text)).toContain('الانتقال إلى الاشتراك السنوي وتوفير ₪58 في السنة');
     const none = renderMail('monthly-summary', 'en', { ...vars, yearly: null }, FRAME);
     expect(none.text).not.toContain('yearly');
   });
 
-  it('says how to turn it off, in the footer and the text part (AC3)', () => {
-    expect(en.html).toContain('data-opt-out');
-    expect(en.html).toContain('href="https://portal.example.test/mail-off#tok_ABC123def"');
-    expect(en.text).toContain("Don't want this monthly email? Turn it off. You can turn it back on in Settings › Notifications.");
-    expect(ar.text).toContain('لا تريد هذه الرسالة الشهرية؟ أوقفها. ويمكنك إعادتها من الإعدادات › الإشعارات.');
+  it('can be turned off from the footer and the text part (AC3)', () => {
+    const off = 'https://portal.example.test/mail-off#tok_ABC123def';
+    expect(linksOf(en.html)).toContainEqual({ label: WORDS.en.stop, href: off });
+    expect(en.text).toContain(`${WORDS.en.stop}\n${off}`);
+    expect(ar.text).toContain(`${WORDS.ar.stop}\n${off}`);
   });
 
   it('counts entries in Arabic grammar', () => {
-    const count = (n: number) => renderMail('monthly-summary', 'ar', { ...vars, profiles: [{ ...vars.profiles[0]!, overdueCount: n }] }, FRAME).text;
+    const count = (n: number) => readable(renderMail('monthly-summary', 'ar', { ...vars, profiles: [{ ...vars.profiles[0]!, overdueCount: n }] }, FRAME).text);
     expect(count(1)).toContain('(قيد واحد)');
     expect(count(2)).toContain('(قيدان)');
     expect(count(11)).toContain('(11 قيدًا)');
@@ -785,44 +786,37 @@ describe('the come-back offer is an advertisement (Communications Law s.30A)', (
       it(`${stage} in ${locale}: no label opens the subject, the sender's details are in both parts, and the unsubscribe stays`, () => {
         const mail = renderMail('comeback-offer', locale, { ...vars, stage }, FRAME);
         expect(mail.subject).not.toContain('פרסומת');
-        for (const part of [mail.html, mail.text]) {
-          expect(part).toContain('Barmajiyat Ltd');
-          expect(part).toContain('65 London Wall');
+        for (const part of [seen(mail.html), mail.text]) {
+          expect(part).toContain(SENDER_LINE);
           expect(part).not.toContain('Narabnd');
-          expect(part).toContain('info@mtb3a.com');
         }
-        expect(mail.html).toContain('data-sender');
-        expect(mail.html).toContain('data-opt-out');
-        expect(mail.text).toContain('mail-off?mail=offers#tok_ABC123def');
+        const stop = linksOf(mail.html).find((a) => a.label === WORDS[locale].stop);
+        expect(stop?.href).toContain('mail-off?mail=offers#tok_ABC123def');
+        expect(mail.text).toContain(`${WORDS[locale].stop}\n${stop?.href}`);
       });
     }
   }
 
-  it('no other mail carries a sender block', () => {
-    for (const id of CUSTOMER_IDS.filter((t) => t !== 'comeback-offer' && t !== 'product-news' && t !== 'earlier-welcome' && t !== 'weekly-guide')) {
+  it('no other mail names an advertiser’s contact', () => {
+    for (const id of CUSTOMER_IDS.filter((t) => !OFFER_IDS.includes(t))) {
       const mail = renderMail(id, 'en', SAMPLE[id] as never, FRAME);
       expect(mail.subject).not.toContain('פרסומת');
-      expect(mail.html).not.toContain('data-sender');
+      expect(mail.text).not.toContain(SENDER_LINE);
     }
   });
-  it('the earlier-welcome how-to carries the record-income-and-expenses guide word for word, each step with its own drawing (MUT-1852)', async () => {
-    const { readFileSync, existsSync } = await import('node:fs');
+  it('the earlier-welcome how-to carries the record-income-and-expenses guide word for word, its steps numbered (MUT-1852)', async () => {
+    const { readFileSync } = await import('node:fs');
     const guide = JSON.parse(readFileSync(new URL('../../../../src/content/guides/record-income-and-expenses.json', import.meta.url), 'utf8')) as {
       title: Record<string, string>; note: Record<string, string>; steps: { text: Record<string, string> }[];
     };
     for (const locale of ['en', 'ar', 'he'] as const) {
       const mail = renderMail('earlier-welcome', locale, SAMPLE['earlier-welcome'] as never, FRAME);
-      expect(mail.html).toContain('data-walkthrough');
-      expect(mail.html).toContain(guide.title[locale]!.replace(/&/g, '&amp;'));
-      guide.steps.forEach((step, i) => {
-        const text = step.text[locale]!;
-        expect(mail.html).toContain(text.replace(/&/g, '&amp;'));
-        expect(mail.text).toContain(`${i + 1}. ${text}`);
-        const file = `step-record-${i + 1}${locale === 'en' ? '' : '-rtl'}-2x.png`;
-        expect(mail.html).toContain(`${MAIL_ART_PATH}${file}`);
-        expect(existsSync(new URL(`../../../../src/hosted/public/mail/v2/${file}`, import.meta.url))).toBe(true);
-      });
-      expect(mail.text).toContain(guide.note[locale]!);
+      const parts = [seen(mail.html), readable(mail.text)];
+      for (const part of parts) {
+        expect(part).toContain(guide.title[locale]!);
+        guide.steps.forEach((step, i) => expect(part).toContain(`${i + 1}. ${step.text[locale]!}`));
+        expect(part).toContain(guide.note[locale]!);
+      }
     }
   });
 });
