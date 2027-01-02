@@ -5608,6 +5608,8 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 - A co-owner's own subscription still doesn't cover a shared profile (TD-193): the portal tells them to ask its creator.
 - API 1.60.0-mut361.
 
+**Addendum (MUT-2869, 2027-01-02):** the person's best standing decides only reads and what has no business yet. A person-level write is gated by the business it changes: the one in the path (`pathProfile` for members, `client` for its accountants too), the accountant's `office` (`desk` for what they keep of their own), or, when the record or body names it, by the route itself (`gateBusinessWrite`). The table is checked against the server's own route set, and an unclassified write fails closed.
+
 ## ADR-183: Vendors Are Saved Per Profile From Every Typed Vendor; Saving Matches Exactly, the Typeahead Fuzzily (MUT-254)
 
 **Status:** Accepted (2026-10-24, MUT-254; Basel's V1/V2). Plan and review amendments A1–A19: `.claude/designs/mut-254-vendors.md`. ADR-182 is held for MUT-253's OCR engine decision.

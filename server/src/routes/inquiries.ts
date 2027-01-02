@@ -1,5 +1,6 @@
 import { createRoute, type z, type OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
+import { gateBusinessWrite } from '../auth/billing-gate.js';
 import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { identityIdempotent } from '../idempotency.js';
@@ -73,9 +74,11 @@ export function registerInquiryRoutes(app: OpenAPIHono<AppEnv>, tools: InquiryRo
       const { user } = c.get('identity');
       const now = c.get('now')();
       const { subjectType, subjectId, reasons, text } = c.req.valid('json');
+      const { profileId } = c.req.valid('param');
+      if ((await inquirySideOf(deps.resolver, profileId, now)).has(accountantUserId)) await gateBusinessWrite(c, baseStore, profileId);
       const asked = await askAboutRecord(deps, {
         accountantUserId,
-        organizationId: c.req.valid('param').profileId,
+        organizationId: profileId,
         subject: { type: subjectType, id: subjectId },
         reasons,
         text,
@@ -129,6 +132,7 @@ export function registerInquiryRoutes(app: OpenAPIHono<AppEnv>, tools: InquiryRo
       const now = c.get('now')();
       const { thread, access } = await conversationAccess(deps, id, userId, now);
       if (access.side !== 'accountant' || thread.kind !== 'document_inquiry' || thread.organizationId !== profileId) throw notFound();
+      await gateBusinessWrite(c, baseStore, profileId);
       const closed = await closeInquiry(deps, thread, { userId, now, requestId: c.get('requestId') });
       return c.json(await tools.detailOf(closed, access, userId), 200);
     },

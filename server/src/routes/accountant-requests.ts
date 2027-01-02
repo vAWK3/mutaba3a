@@ -13,6 +13,7 @@ import {
   byNewest,
 } from '../accountants/requests.js';
 import { setupLinkOrigin } from '../auth/account-setup.js';
+import { gateBusinessWrite, gateNow, readOnlyAmong } from '../auth/billing-gate.js';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
 import { sessionDigest } from '../auth/sessions.js';
 import { normalizeEmail } from '../auth/users.js';
@@ -521,10 +522,10 @@ export function accountantRequestKit(options: AccountantRequestRouteOptions): { 
     },
   );
 
-  /** MUT-1726: a client the office takes on is billed as a customer on the office's books. */
+  /** MUT-1726: a client the office takes on is billed as a customer on the office's books; not while the office's bill is unpaid (MUT-2869). */
   async function afterGrantActivated(c: Context<AppEnv>, grant: AccountantGrantRecord, accountant: Pick<UserRecord, 'id'>, now: Date): Promise<void> {
     const officeId = grant.officeOrganizationId;
-    if (officeId && c.get('accountantOffice') && options.clientLinker) {
+    if (officeId && c.get('accountantOffice') && options.clientLinker && !(await readOnlyAmong(baseStore, [officeId], gateNow(c))).has(officeId)) {
       await autoLinkClient(options.clientLinker, { officeId, accountantUserId: accountant.id, clientId: grant.organizationId, at: now, requestId: c.get('requestId') });
     }
   }
@@ -599,6 +600,8 @@ export function accountantRequestKit(options: AccountantRequestRouteOptions): { 
       if (!pending) throw new ApiError('NOT_FOUND', 'Not found');
       const accountant = await baseStore.users.getById(pending.accountantUserId);
       if (!accountant) throw new ApiError('NOT_FOUND', 'Not found');
+      // As inviting an accountant: giving access is a write on each business chosen.
+      for (const profileId of profileIds) await gateBusinessWrite(c, baseStore, profileId);
       const home = await auditHomeOf(user.id);
       const result = await store.accountantRequests.accept({
         requestId: id,

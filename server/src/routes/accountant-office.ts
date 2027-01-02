@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
+import { gateBusinessWrite } from '../auth/billing-gate.js';
 import type { AppEnv } from '../auth/middleware.js';
 import { isValidTimezone } from '../dates.js';
 import { ApiError } from '../errors.js';
@@ -129,6 +130,7 @@ export function accountantOfficeRoutes(store: LedgerStore, options: { linker?: C
       const current = await store.accountantGrants.officeOf(user.id);
       const wanted = 'profileId' in body ? body.profileId : null;
       if (current !== null && wanted !== current) throw new ApiError('CONFLICT', 'You already have an office', { reason: 'OFFICE_EXISTS', profileId: current });
+      if (wanted && (await store.memberships.find(user.id, wanted))) await gateBusinessWrite(c, store, wanted);
       const officeId = wanted ?? (await createOffice(c, user, body as NewOffice));
       const adopted = await store.accountantGrants.adoptOffice({ accountantUserId: user.id, organizationId: officeId, at: c.get('now')() });
       if (!adopted) throw new ApiError('VALIDATION_FAILED', 'Pick one of your own Business profiles', { reason: 'NOT_OWNED_BUSINESS', field: 'profileId' });

@@ -1,3 +1,4 @@
+import { readOnlyAmong } from '../../auth/billing-gate.js';
 import { acceptedCurrent } from '../../consent/view.js';
 import { ApiError } from '../../errors.js';
 import { promptPolicy } from '../../prompts/policy.js';
@@ -38,7 +39,7 @@ export function missesAiField(suggested: ReceiptSuggestion | null): boolean {
   return !suggested?.transferNotSpent && (!suggested?.date || !suggested.totalMinor || !suggested.vendorName);
 }
 
-export type OptInStore = ReceiptAiGateStore & Pick<LedgerStore, 'expenseReceipts' | 'memberships' | 'reminders' | 'integrations' | 'billing'>;
+export type OptInStore = ReceiptAiGateStore & Pick<LedgerStore, 'expenseReceipts' | 'memberships' | 'reminders' | 'integrations' | 'billing' | 'billingDetails'>;
 
 /** MUT-1647: where the answer was given. */
 export type ReceiptAiAnswerPlace = 'onboarding' | 'prompt' | 'settings';
@@ -54,6 +55,8 @@ export interface SetReceiptAiInput {
   flagOn?: boolean;
   requestId: string | null;
   now: Date;
+  /** BILLING_GATE: receipts of a business that takes no writes are left as they are (MUT-2869). */
+  billingGate?: boolean;
 }
 
 export interface SetReceiptAiOutcome {
@@ -106,7 +109,8 @@ export async function setReceiptAi(deps: { sessionStore: Pick<LedgerStore, 'user
     const waiting = (await store.expenseReceipts.listAiBackfillCandidates(userId, since)).filter((r) => r.id !== first?.id && missesAiField(r.suggested));
     candidates.push(...waiting);
   }
-  const ids = await withinCaps(store, candidates, now);
+  const unpaid = await readOnlyAmong(store, [...new Set(candidates.map((r) => r.organizationId))], { now, enforced: input.billingGate === true });
+  const ids = await withinCaps(store, candidates.filter((r) => !unpaid.has(r.organizationId)), now);
   return { requested: ids.length > 0 ? await requester.requestAiReads(ids, now) : [] };
 }
 

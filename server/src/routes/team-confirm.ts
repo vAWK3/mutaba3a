@@ -1,8 +1,11 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import type { Context } from 'hono';
 import { EarlierAccessSchema } from '../schemas.js';
+import { gateBusinessWrite } from '../auth/billing-gate.js';
 import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
-import type { TeamConfirm } from '../identity/team-confirm.js';
+import type { ChangeCheck, TeamConfirm } from '../identity/team-confirm.js';
+import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema } from '../schemas.js';
 
 /**
@@ -43,9 +46,14 @@ const StartedSchema = z.object({ url: z.string().url(), state: z.string(), expir
 const AppliedSchema = z.object({ state: z.literal('applied'), status: z.number().int(), result: z.record(z.string(), z.unknown()), grantExpiresAt: z.string().optional() }).openapi('TeamChangeApplied');
 const AcceptedInviteSchema = z.object({ orgId: z.string(), role: Role, status: z.literal('ACTIVE') }).openapi('TeamInviteAccepted');
 
-export function teamConfirmRoutes(options: { confirm: TeamConfirm }): OpenAPIHono<AppEnv> {
-  const { confirm } = options;
+export function teamConfirmRoutes(options: { confirm: TeamConfirm; store: LedgerStore }): OpenAPIHono<AppEnv> {
+  const { confirm, store } = options;
   const app = new OpenAPIHono<AppEnv>();
+
+  /** The team's id is its business's. Taking somebody off, or refusing them, is never held back, as with accountants; `approve` only ever confirms that an admin is removed or made a member. */
+  const check = (c: Context<AppEnv>): ChangeCheck => async (orgId, { kind }) => {
+    if (kind !== 'remove' && kind !== 'approve' && kind !== 'deny' && kind !== 'cancel_invite') await gateBusinessWrite(c, store, orgId);
+  };
 
   /** A person's own session only: a delegated token (Malafat acting as the person) has none and never changes a team. */
   const sessionOf = (c: { get: (k: 'identity') => { user: { id: string }; session: { id: string } | null } }): { userId: string; sessionId: string } => {
@@ -72,7 +80,7 @@ export function teamConfirmRoutes(options: { confirm: TeamConfirm }): OpenAPIHon
     }),
     async (c) => {
       const body = c.req.valid('json');
-      return c.json(await confirm.start({ ...sessionOf(c), orgId: body.orgId, change: body.change, locale: body.locale }), 200);
+      return c.json(await confirm.start({ ...sessionOf(c), orgId: body.orgId, change: body.change, locale: body.locale, check: check(c) }), 200);
     },
   );
 
@@ -97,7 +105,7 @@ export function teamConfirmRoutes(options: { confirm: TeamConfirm }): OpenAPIHon
       const body = c.req.valid('json');
       const events = c.get('serverEventSink');
       try {
-        const done = await confirm.complete({ ...sessionOf(c), state: body.state, ...(body.idToken ? { idToken: body.idToken } : {}), ...(body.error ? { error: body.error } : {}) });
+        const done = await confirm.complete({ ...sessionOf(c), check: check(c), state: body.state, ...(body.idToken ? { idToken: body.idToken } : {}), ...(body.error ? { error: body.error } : {}) });
         const { method, ...out } = done;
         events.emit('team_change_confirmed', { method });
         return c.json(out, 200);
@@ -127,7 +135,7 @@ export function teamConfirmRoutes(options: { confirm: TeamConfirm }): OpenAPIHon
     }),
     async (c) => {
       const body = c.req.valid('json');
-      const done = await confirm.write({ ...sessionOf(c), orgId: body.orgId, change: body.change, locale: body.locale });
+      const done = await confirm.write({ ...sessionOf(c), orgId: body.orgId, change: body.change, locale: body.locale, check: check(c) });
       return c.json({ state: 'applied' as const, ...done }, 200);
     },
   );

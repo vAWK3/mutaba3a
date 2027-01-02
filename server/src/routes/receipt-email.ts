@@ -2,6 +2,7 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { isRefusedInviteDomain } from './accountants.js';
 import { generateSetupToken, setupLinkOrigin } from '../auth/account-setup.js';
+import { gateBusinessWrite } from '../auth/billing-gate.js';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
 import { isSamePortalOrigin, requestClientIp, sessionDigest } from '../auth/sessions.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
@@ -205,10 +206,11 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
   }
 
   /** The target profile, if the caller may point a sender at it (write, or an accountant's grant); 404 otherwise, as if it didn't exist. */
-  async function writableTarget(user: UserRecord, profileId: string): Promise<{ organization: Organization; asAccountant: boolean }> {
+  async function writableTarget(c: Context<AppEnv>, user: UserRecord, profileId: string): Promise<{ organization: Organization; asAccountant: boolean }> {
     const { access, organization } = await targetAccessOf(store, user.id, profileId, accessOptions);
     if (!organization || access === 'none') throw new ApiError('NOT_FOUND', 'Profile not found');
     if (access === 'read_only') throw new ApiError('READ_ONLY_PROFILE', 'You can only read this profile', { reason: 'RECEIPTS_READ_ONLY' });
+    await gateBusinessWrite(c, baseStore, organization.id);
     return { organization, asAccountant: access === 'accountant' };
   }
 
@@ -457,7 +459,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
       const body = c.req.valid('json');
       const budget = await options.addLimiter.check(`receipt-sender-add:${user.id}`, now);
       if (!budget.allowed) addLimited(c, budget.retryAfterSeconds);
-      const { organization } = await writableTarget(user, body.profileId);
+      const { organization } = await writableTarget(c, user, body.profileId);
       await requirePaidPlan(organization, now);
       const email = displaySenderEmail(body.email);
       if (isOwnAddress(email) || isRefusedInviteDomain(domainOf(email))) throw new ApiError('SENDER_ADDRESS_REFUSED', 'Use an address you read yourself, not a throwaway or forwarding one');
@@ -522,7 +524,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
       const now = c.get('now')();
       const sender = await ownSender(user, c.req.valid('param').senderId);
       if (sender.status !== 'PENDING') throw new ApiError('CONFLICT', 'This address isn’t waiting for confirmation', { reason: 'NOT_PENDING' });
-      const { organization } = await writableTarget(user, sender.organizationId);
+      const { organization } = await writableTarget(c, user, sender.organizationId);
       // The budget is checked before the token changes, so a refused resend leaves the old link working.
       const budget = await options.verifyMailLimiter.check(`receipt-sender-verify:${sender.emailKey}`, now);
       if (!budget.allowed) {
@@ -562,7 +564,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
       await requireDoor(user);
       const now = c.get('now')();
       const sender = await ownSender(user, c.req.valid('param').senderId);
-      const { organization } = await writableTarget(user, c.req.valid('json').profileId);
+      const { organization } = await writableTarget(c, user, c.req.valid('json').profileId);
       await requirePaidPlan(organization, now);
       const updated = await store.receiptEmailSenders.setProfile({ id: sender.id, organizationId: organization.id, at: now });
       if (updated === 'taken') throw new ApiError('SENDER_TAKEN', 'This address already sends receipts to another account');

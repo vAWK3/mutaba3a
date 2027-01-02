@@ -16,7 +16,7 @@ import {
 } from '../accountants/grants.js';
 import { notifyOwnersAccepted } from '../accountants/accepted-mail.js';
 import { NO_EVENT_PUSH, pushOwnersOf, type EventPush } from '../push/event-push.js';
-import { agentWriteGate } from '../auth/billing-gate.js';
+import { agentWriteGate, gateNow, readOnlyAmong } from '../auth/billing-gate.js';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
 import { defaultDisplayName } from '../auth/self-service.js';
 import { requestClientIp, sessionDigest } from '../auth/sessions.js';
@@ -421,7 +421,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       }
       // MUT-1726: a client the office takes on is billed as a customer on the office's books.
       const officeId = accepted.grant.officeOrganizationId;
-      if (officeId && c.get('accountantOffice') && options.clientLinker) await autoLinkClient(options.clientLinker, { officeId, accountantUserId: user.id, clientId: accepted.grant.organizationId, at: c.get('now')(), requestId });
+      if (officeId && c.get('accountantOffice') && options.clientLinker && !(await readOnlyAmong(store, [officeId], gateNow(c))).has(officeId)) await autoLinkClient(options.clientLinker, { officeId, accountantUserId: user.id, clientId: accepted.grant.organizationId, at: c.get('now')(), requestId });
       await notifyOwnersAccepted({ store, mailer, logger, pepper: settings.pepper, portalOrigin: setupLinkOrigin(settings.portalOrigin, c.req.url) }, accepted.grant, user);
       await pushOwnersOf({ store, eventPush }, accepted.grant.organizationId, 'accountant_accepted', { eventKey: `grant-accepted:${accepted.grant.id}`, data: { profileId: accepted.grant.organizationId } }, now);
       return c.json(await clientView(accepted.grant, c.get('accountantWrite')), 200);

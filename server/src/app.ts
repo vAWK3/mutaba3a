@@ -2339,7 +2339,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   const jobRunner = new JobRunner({ store: deps.store, handlers: {
     ...(deps.generalLedger ? { gl_replay: replayHandler({ store: deps.store, logger: deps.logger, fx: deps.fxHistory ?? null }) } : {}),
     ...(documentsZipJob && deps.attachments ? { documents_zip: documentsZipHandler({ store: deps.store, storage: deps.attachments, issuedPdf: portalRouteDeps.issuedPdf ?? null, scanning: scanOn, logger: deps.logger }) } : {}),
-    ...(documentRequests ? { [BATCH_JOB]: batchHandler({ store: deps.store, requests: documentRequests, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false }) } : {}),
+    ...(documentRequests ? { [BATCH_JOB]: batchHandler({ store: deps.store, requests: documentRequests, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, billingGate: deps.billingGate ?? false }) } : {}),
   }, now, logger: deps.logger, report: (error) => reporter.captureException(error) });
   app.route('/', backgroundRoutes({ store: deps.store, runner: jobRunner, logger: deps.logger, fx: deps.fxHistory ?? null }));
   // MUT-1232 (ADR-444): the nightly moment goals (/jobs/*, the job token), on the unguarded store.
@@ -2671,7 +2671,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // BAR-85: always mounted so the dark-launch gate answers 404 while off; the stub is never reached then.
   {
     const offTeamConfirm = { start: () => { throw new ApiError('NOT_FOUND', 'Not found'); }, complete: () => { throw new ApiError('NOT_FOUND', 'Not found'); }, write: () => { throw new ApiError('NOT_FOUND', 'Not found'); }, acceptInvite: () => { throw new ApiError('NOT_FOUND', 'Not found'); }, endSession: () => undefined } as unknown as TeamConfirm;
-    app.route('/', teamConfirmRoutes({ confirm: deps.teamConfirm ?? offTeamConfirm }));
+    app.route('/', teamConfirmRoutes({ confirm: deps.teamConfirm ?? offTeamConfirm, store: deps.store }));
   }
   app.route('/', oauthCleanupRoutes(deps.store));
   app.route('/', mcpRoutes({ service: oauthService, store: deps.store, agentAccessForAll: deps.agentAccessForAll ?? false, guardedStore: store, reporter, rateLimiter: deps.oauth?.agentLimiter ?? limiterFor('agent', AGENT_REQUESTS_PER_MINUTE), personRateLimiter: deps.oauth?.agentPersonLimiter ?? limiterFor('agentPerson', AGENT_PERSON_REQUESTS_PER_MINUTE), badTokenLimiter: limiterFor('mcpBadToken', deps.mcpBadTokenLimit ?? BAD_TOKEN_LOOKUPS_PER_MINUTE), paths: requestPaths, allowedOrigins: [...(sessions.portalOrigin ? [sessions.portalOrigin] : []), ...(deps.mcpAllowedOrigins ?? [])], version: deps.version,

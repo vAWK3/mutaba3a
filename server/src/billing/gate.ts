@@ -13,13 +13,37 @@ import { wireSource, type Entitlement, type EntitlementState } from './entitleme
  *   organization-independent, 'open'        never gated (identity, sessions, billing, fx, leaving a profile)
  *   organization-independent, 'person'      the person's standing: the best state across their profiles
  *   organization-independent, 'pathProfile' the state of the profile named in the path (members only)
+ *   organization-independent, 'client'      the client's business named in the path: its members, and its accountants
+ *   organization-independent, 'office'      the accountant's office, on whose books it is written; with none, 'person'
+ *   organization-independent, 'desk'        the same for what an accountant keeps of their own: their own office first
+ *   organization-independent, 'route'       the business is in the record or the body, so the route asks for it
+ *                                           (auth/billing-gate.ts gateBusinessWrite), after its own access check
+ *   a write missing here (MUT-2869)         every business it could touch must be open; a read missing here: 'person'
  *
  * Nothing here deletes or hides a record: a refused request changes nothing, and the export always works.
  */
 
 /** What a person may do on a profile, or across all of theirs. */
 export type Standing = 'open' | 'read-only' | 'locked';
-export type GateClass = 'open' | 'person' | 'pathProfile';
+export type GateClass = 'open' | 'person' | 'pathProfile' | 'client' | 'office' | 'desk' | 'route';
+/** Several: each must allow it. */
+export type GateRule = GateClass | readonly GateClass[];
+
+const each = (rule: GateRule, endpoints: readonly string[]): Record<string, GateRule> => Object.fromEntries(endpoints.map((e) => [e, rule]));
+const EMPLOYEE = 'payroll/employees/:employeeId';
+/** The same payroll on the owner's door and the accountant's. */
+const payrollGate = (base: string, rule: GateClass): Record<string, GateRule> => ({
+  ...each('person', ['employees', 'employees/:employeeId', 'employees/:employeeId/form-101', 'employees/:employeeId/form-101/invitations', 'employees/:employeeId/form-101/versions/:versionId', 'employees/:employeeId/form-101/versions/:versionId/attachments/:attachmentId/download', 'employees/:employeeId/form-101/versions/:versionId/pdf', 'employees/:employeeId/items/:itemKey/download', 'employees/:employeeId/payslips', 'employees/:employeeId/payslips/:payslipId/download', 'form-101/queue'].map((path) => `GET ${base}/payroll/${path}`)),
+  ...each(rule, [
+    `POST ${base}/payroll/employees`, `PATCH ${base}/${EMPLOYEE}`, `DELETE ${base}/${EMPLOYEE}`,
+    `POST ${base}/${EMPLOYEE}/form-101/invitations`, `POST ${base}/${EMPLOYEE}/form-101/versions/:versionId/accept`, `POST ${base}/${EMPLOYEE}/form-101/versions/:versionId/reject`, `POST ${base}/${EMPLOYEE}/form-101/versions/:versionId/signed`,
+    `PATCH ${base}/${EMPLOYEE}/items/:itemKey`, `POST ${base}/${EMPLOYEE}/items/:itemKey/uploads`, `POST ${base}/${EMPLOYEE}/items/:itemKey/uploads/:fileId/complete`,
+    `POST ${base}/${EMPLOYEE}/payslips`, `DELETE ${base}/${EMPLOYEE}/payslips/:payslipId`, `POST ${base}/${EMPLOYEE}/payslips/:payslipId/complete`, `PUT ${base}/${EMPLOYEE}/payslips/:payslipId/expense`, `POST ${base}/${EMPLOYEE}/payslips/:payslipId/read`,
+    `POST ${base}/${EMPLOYEE}/upload-link`,
+  ]),
+  // Ending a link somebody outside holds is privacy, as with share links.
+  ...each('open', [`DELETE ${base}/${EMPLOYEE}/form-101/invitations`, `DELETE ${base}/${EMPLOYEE}/upload-link`]),
+});
 
 /**
  * The only profile-scoped endpoints a LOCKED profile still answers: MUT-325's records export and its receipts, and
@@ -28,10 +52,11 @@ export type GateClass = 'open' | 'person' | 'pathProfile';
 export const LOCKED_OPEN_ENDPOINTS: ReadonlySet<string> = new Set(['GET /v1/records-export', 'GET /v1/records-export/receipts/:receiptId', 'GET /v1/records-export/conversation-files/:fileId', 'GET /v1/period-downloads/ticket', 'POST /v1/receipts/zip-ticket', 'POST /v1/period-downloads/documents-job', 'GET /v1/period-downloads/documents-job']);
 
 /**
- * Every organization-independent session endpoint, classified. A test walks the app's organization-independent set
- * and fails on any endpoint missing here, so a new person-level route can't slip past the gate unclassified.
+ * Every organization-independent session endpoint, classified. A test walks the set the server itself uses
+ * (app.ts SESSION_ORGANIZATION_INDEPENDENT_ROUTES) and its route table, and fails on any endpoint missing here
+ * (MUT-2869), so a new person-level route can't slip past the gate unclassified.
  */
-export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
+export const PERSON_LEVEL_GATE: Readonly<Record<string, GateRule>> = {
   // The identity row and the session: who the person is, signing out, their own preferences and the terms.
   'GET /v1/me': 'open',
   'POST /v1/me/barmajiyat-link': 'open',
@@ -255,6 +280,113 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   // A profile's own settings follow that profile.
   'PATCH /v1/profiles/:profileId': 'pathProfile',
   'GET /v1/profiles/:profileId/type-change': 'pathProfile',
+
+  // ---- MUT-2869: the routes this table had missed ----
+  // Reads keep the person's standing: read-only reads everything.
+  ...each('person', [
+    'GET /v1/inquiries', 'GET /v1/operations/:idempotencyKey', 'GET /v1/receipt-email', 'GET /v1/receipt-email/arrivals', 'GET /v1/year-outlook',
+    'GET /v1/threads', 'GET /v1/threads/:id', 'GET /v1/threads/:id/file-sources', 'GET /v1/threads/:id/files/:fileId/download',
+    ...['accounting-export/card-map', 'accounting-export/missing', 'books-year', 'devices', 'home', 'period-status', 'tax-identity', 'tax-identity/id-number', 'vat-periods/current'].map((path) => `GET /v1/profiles/:profileId/${path}`),
+    ...[
+      'allocation-holds', 'document-requests', 'document-requests/:requestId', 'document-requests/:requestId/documents/:documentId/file', 'document-requests/options', 'document-requests/usage', 'fee', 'inquiries',
+      'ledger/accounts', 'ledger/books', 'ledger/books/preview', 'ledger/entries', 'ledger/entries/:entryId', 'ledger/held-events', 'ledger/mappings', 'ledger/reports/account-card', 'ledger/reports/balance-sheet',
+      'ledger/reports/profit-and-loss', 'ledger/reports/trial-balance', 'ledger/years', 'next-number', 'payroll/hours', 'tax-identity', 'tax-identity/id-number', 'threads', 'threads/:id/file-sources',
+      'threads/:id/files/:fileId/download', 'vat-periods/:periodKey/missing-receipts',
+    ].map((path) => `GET /v1/clients/:profileId/${path}`),
+    ...[
+      'billing', 'document-request-batches', 'document-request-batches/:batchId', 'document-request-lists', 'document-requests', 'message-settings', 'message-templates', 'message-templates/:id', 'message-templates/starters',
+      'messages', 'messages/:id', 'numbering', 'payroll/month-status', 'requests', 'threads', 'vat-periods',
+    ].map((path) => `GET /v1/clients/${path}`),
+    // Reads that are a POST (READ_POSTS).
+    'POST /v1/clients/document-request-batches/check', 'POST /v1/clients/messages/preview', 'POST /v1/clients/messages/recipients',
+  ]),
+  // The bill page: each business, and its packs. Paying, and buying less or more, is never held back.
+  ...each('open', ['GET /v1/billing/businesses', 'PUT /v1/billing/businesses/:profileId/packs/:pack', 'DELETE /v1/billing/businesses/:profileId/packs/:pack', 'POST /v1/billing/businesses/:profileId/packs/:pack/preview']),
+  // Help from MTB3A.
+  ...each('open', ['GET /v1/support/threads', 'GET /v1/support/threads/:id', 'POST /v1/support/public', 'POST /v1/support/threads', 'POST /v1/support/threads/:id/messages', 'POST /v1/support/threads/:id/seen', 'POST /v1/support/threads/:id/calls/:callId/pick']),
+  // The person's own notices, mail and reminder choices, and what they have seen or put away: no record of a business.
+  ...each('open', [
+    'GET /v1/me/notifications', 'POST /v1/me/notifications/:id/read', 'POST /v1/me/notifications/read-all', 'POST /v1/push-devices', 'DELETE /v1/push-devices',
+    'GET /v1/me/mail-prefs', 'PUT /v1/me/mail-prefs', 'GET /v1/me/monthly-summary-mail', 'PATCH /v1/me/monthly-summary-mail', 'POST /v1/me/marketing-email-ask',
+    'GET /v1/me/reminders', 'PUT /v1/me/reminders', 'GET /v1/me/reminders/daily-checkin', 'PUT /v1/me/reminders/daily-checkin',
+    'GET /v1/me/prompts', 'GET /v1/me/prompts/next', 'POST /v1/me/prompts/:key/answer', 'POST /v1/profiles/:profileId/prompts/:key/answer',
+    'GET /v1/me/moments/next', 'GET /v1/me/moments/push-plan', 'POST /v1/me/moments/events', 'GET /v1/me/get-started', 'POST /v1/me/get-started/dismiss',
+    'PUT /v1/me/receipt-ai', 'POST /v1/me/receipt-ai/offer-dismissed', 'PUT /v1/receipt-email/enabled', 'POST /v1/receipt-email/intro-seen', 'DELETE /v1/receipt-email/gmail-confirmations/:confirmationId',
+    'POST /v1/profiles/:profileId/home/dismissals', 'DELETE /v1/profiles/:profileId/home/dismissals/:item',
+    'POST /v1/profiles/:profileId/tax-identity/seen', 'POST /v1/profiles/:profileId/tax-identity/later', 'POST /v1/clients/:profileId/tax-identity/seen',
+    'POST /v1/threads/:id/seen', 'POST /v1/clients/:profileId/threads/:id/seen',
+  ]),
+  // Who may reach the person or a business: answering an invitation, muting, blocking and ending access are never paid
+  // for (as MUT-559, MUT-1098). Giving access is a write: see 'route' below.
+  ...each('open', [
+    'GET /v1/me/accountant-messages', 'GET /v1/me/accountant-messages/:id', 'POST /v1/me/accountant-messages/:id/read', 'GET /v1/me/accountant-message-mutes', 'PUT /v1/me/accountant-message-mutes/:accountantUserId',
+    'POST /v1/me/accountant-message-blocks/:accountantUserId', 'DELETE /v1/me/accountant-message-blocks/:accountantUserId',
+    'GET /v1/me/accountant-requests', 'POST /v1/me/accountant-requests/:id/decline', 'POST /v1/clients/invites/:grantId/accept', 'POST /v1/clients/invites/:grantId/decline',
+    'POST /v1/invitations/:invitationId/accept', 'POST /v1/invitations/:invitationId/decline', 'POST /v1/team/invites/:id/accept',
+    'DELETE /v1/profiles/:profileId/devices/:deviceId', 'DELETE /v1/receipt-email/senders/:senderId',
+    // MUT-764: an accountant never pays to take a client on.
+    'POST /v1/clients/requests', 'POST /v1/clients/requests/:id/cancel', 'POST /v1/clients/requests/:id/resend',
+  ]),
+  // MUT-2456: everything on You is free. One month's answer can write in a business: 'route'.
+  ...each('open', ['GET /v1/regular-items', 'POST /v1/regular-items', 'PATCH /v1/regular-items/:itemId', 'DELETE /v1/regular-items/:itemId', 'PUT /v1/regular-items/dismissed']),
+  // Partners, the review desk and the operator: a role with MTB3A, no business of the person's (MUT-459 D2).
+  ...each('open', [
+    'GET /v1/partner', 'POST /v1/partner/terms',
+    'GET /v1/reviews', 'GET /v1/reviews/:id', 'GET /v1/reviews/me/profile', 'PUT /v1/reviews/me/profile', 'POST /v1/reviews/:id/decisions', 'DELETE /v1/reviews/:id/decisions/:decisionId', 'POST /v1/reviews/:id/notes', 'POST /v1/reviews/:id/seen',
+    ...[
+      'GET accounts/:userId/partner', 'POST accounts/:userId/partner-link/rotate', 'PUT accounts/:userId/referral', 'POST accounts/:userId/referral/remove', 'GET acquisition/summary',
+      'GET moments', 'GET moments/person', 'PUT moments/:momentId', 'GET partner-terms', 'PUT partner-terms/status', 'GET partners', 'GET partners/:partnerId/referrals', 'GET partners/export.csv',
+      'GET reviewers', 'PUT reviewers/:userId', 'DELETE reviewers/:userId', 'GET reviews', 'GET reviews/:id', 'POST reviews', 'POST reviews/:id/close', 'POST reviews/:id/meeting-answer', 'POST reviews/:id/notes', 'POST reviews/:id/send', 'POST reviews/:id/versions',
+      'GET support/metrics', 'GET support/name', 'PUT support/name', 'GET support/settings', 'PUT support/settings', 'GET support/saved-replies', 'POST support/saved-replies', 'DELETE support/saved-replies/:id',
+      'GET support/threads', 'GET support/threads/:id', 'POST support/calls/:callId/booked', 'POST support/calls/:callId/outcome', 'POST support/threads/:id/assign', 'POST support/threads/:id/calls', 'POST support/threads/:id/draft',
+      'POST support/threads/:id/messages', 'POST support/threads/:id/priority', 'POST support/threads/:id/status',
+    ].map((route) => route.replace(' ', ' /v1/operator/')),
+  ]),
+  // A business's own settings and records.
+  ...payrollGate('/v1/profiles/:profileId', 'pathProfile'),
+  ...each('pathProfile', [
+    'PUT /v1/profiles/:profileId/accounting-export/card-map', 'POST /v1/profiles/:profileId/devices', 'POST /v1/profiles/:profileId/home/reminded', 'PUT /v1/profiles/:profileId/reporting-rhythm',
+    'PUT /v1/profiles/:profileId/tax-identity', 'POST /v1/profiles/:profileId/tax-identity/remind', 'POST /v1/profiles/:profileId/vat-periods/:periodKey/done',
+  ]),
+  // What an accountant writes in the client's records follows the client's business, as with X-Mutaba3a-Profile.
+  ...payrollGate('/v1/clients/:profileId', 'client'),
+  ...each('client', [
+    'POST /v1/clients/:profileId/payroll/match-ids', 'POST /v1/clients/:profileId/allocation-holds/:heldKey/decision', 'PUT /v1/clients/:profileId/tax-identity', 'PUT /v1/clients/:profileId/vat-period',
+    'POST /v1/clients/:profileId/vat-periods/:periodKey/review',
+    ...[
+      'POST accounts', 'PATCH accounts/:accountId', 'DELETE accounts/:accountId', 'POST accounts/:accountId/archive', 'POST books', 'POST entries', 'POST entries/:entryId/reversal', 'PUT mappings/:kind/:key', 'POST years/:year/close', 'POST years/:year/reopen',
+    ].map((route) => route.replace(' ', ' /v1/clients/:profileId/ledger/')),
+  ]),
+  // Their door admits people the other client doors don't (whoever the client's alerts reach), so the route asks too.
+  ...each(['client', 'route'], ['POST /v1/clients/:profileId/inquiries', 'POST /v1/clients/:profileId/inquiries/:id/close']),
+  // Asked in the office's name, kept with the client.
+  ...each(['office', 'client'], [
+    'POST /v1/clients/:profileId/document-requests', 'POST /v1/clients/:profileId/signature-requests',
+    ...['add-to-papers', 'cancel', 'documents/:documentId/add-to-papers', 'documents/:documentId/send-back', 'link', 'remind'].map((path) => `POST /v1/clients/:profileId/document-requests/:requestId/${path}`),
+  ]),
+  // The office's own books, desk and messages: whether the client has paid is not its concern.
+  ...each('office', [
+    'PUT /v1/accountant-office/members/:userId/scope', 'PUT /v1/clients/:profileId/manager', 'POST /v1/clients/manager-reassign', 'PUT /v1/clients/:profileId/customer-link', 'PUT /v1/clients/:profileId/fee', 'POST /v1/clients/:profileId/charges',
+    'PUT /v1/clients/:profileId/record',
+    'POST /v1/clients/document-request-lists', 'PATCH /v1/clients/document-request-lists/:listId', 'DELETE /v1/clients/document-request-lists/:listId',
+    'POST /v1/clients/:profileId/threads', 'POST /v1/clients/:profileId/threads/:id/messages', 'POST /v1/clients/:profileId/threads/:id/files', 'POST /v1/clients/:profileId/threads/:id/files/:fileId/complete', 'POST /v1/clients/:profileId/threads/:id/files/from-source',
+  ]),
+  // Kept and sent by the accountant themself, in whichever office.
+  ...each('desk', [
+    'PUT /v1/clients/numbering', 'PUT /v1/clients/message-settings', 'POST /v1/clients/message-templates', 'PATCH /v1/clients/message-templates/:id', 'POST /v1/clients/message-templates/:id/archive',
+    'POST /v1/clients/message-templates/starters/:key/copy', 'POST /v1/clients/messages', 'POST /v1/clients/messages/:id/messages/:messageId/retry', 'POST /v1/clients/messages/test',
+  ]),
+  // Calling a message off sends nothing.
+  ...each('open', ['POST /v1/clients/messages/:id/cancel']),
+  // The business is in the record or the body.
+  'PUT /v1/accountant-office': ['person', 'route'],
+  ...each(['office', 'route'], ['POST /v1/clients/document-request-batches', 'POST /v1/clients/document-request-batches/:batchId/retry']),
+  ...each('route', [
+    'POST /v1/threads', 'POST /v1/threads/:id/messages', 'POST /v1/threads/:id/files', 'POST /v1/threads/:id/files/:fileId/complete', 'POST /v1/threads/:id/files/from-source',
+    'POST /v1/receipt-email/senders', 'PATCH /v1/receipt-email/senders/:senderId', 'POST /v1/receipt-email/senders/:senderId/resend',
+    'PUT /v1/regular-items/:itemId/months/:month', 'DELETE /v1/regular-items/:itemId/months/:month',
+    'POST /v1/me/accountant-requests/:id/accept', 'POST /v1/team/changes', 'POST /v1/team/confirm/start', 'POST /v1/team/confirm/complete',
+  ]),
 };
 
 const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -290,7 +422,13 @@ export const READ_POSTS: ReadonlySet<string> = new Set([
   // MUT-2813: downloads that are a POST. A read-only business can take its records with it.
   'POST /v1/customers/:customerId/statement/pdf', 'POST /v1/issued-documents/zip-ticket',
   'POST /v1/list-exports',
+  // MUT-2869: looking before sending, and matching in memory: nothing is stored. Opening a payslip keeps only who opened it.
+  'POST /v1/clients/document-request-batches/check', 'POST /v1/clients/messages/preview', 'POST /v1/clients/messages/recipients', 'POST /v1/clients/:profileId/payroll/match-ids',
+  'POST /v1/clients/:profileId/payroll/employees/:employeeId/payslips/:payslipId/read', 'POST /v1/profiles/:profileId/payroll/employees/:employeeId/payslips/:payslipId/read',
 ]);
+
+/** Whether `endpoint` changes nothing. */
+export const readsOnly = (method: string, endpoint: string): boolean => SAFE_METHODS.has(method) || READ_POSTS.has(endpoint);
 
 /** Whether the gate refuses `endpoint` (`METHOD /hono/:path`) on a profile-scoped route at this standing. */
 export function profileGateRefuses(standing: Standing, method: string, endpoint: string): boolean {

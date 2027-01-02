@@ -1,4 +1,5 @@
 import { officeClientGrant } from '../accountants/office.js';
+import { readOnlyAmong } from '../auth/billing-gate.js';
 import type { BackgroundJob } from '../background/records.js';
 import type { JobHandler } from '../background/runner.js';
 import { makhzanOn } from '../business-papers/custom-types.js';
@@ -27,6 +28,8 @@ export interface BatchJobDeps {
   /** ACCOUNTANT_OFFICE and ACCOUNTANT_WRITE, as the routes read them. */
   accountantOffice: boolean;
   accountantWrite: boolean;
+  /** BILLING_GATE. */
+  billingGate: boolean;
 }
 
 export const itemOf = ({ documentType, typeId, name }: AskedDocument): NewRequestItem =>
@@ -34,7 +37,7 @@ export const itemOf = ({ documentType, typeId, name }: AskedDocument): NewReques
 
 type Outcome = { asked: true } | { notSent: NotSentReason } | { held: HeldReason };
 
-export function batchHandler({ store, requests, accountantOffice, accountantWrite }: BatchJobDeps): JobHandler {
+export function batchHandler({ store, requests, accountantOffice, accountantWrite, billingGate }: BatchJobDeps): JobHandler {
   const { logger, now } = requests.deps;
 
   /** Whoever asks still works this client, and may write there. */
@@ -48,6 +51,8 @@ export function batchHandler({ store, requests, accountantOffice, accountantWrit
     const officeId = batch.organizationId;
     const [user, organization, business] = await Promise.all([senderOf(batch, client), store.organizations.getById(client.organizationId), officeLook(store, officeId, client.language)]);
     if (!user || !organization || !business) return { notSent: 'ACCESS_ENDED' };
+    // MUT-2869: nothing is written in a client whose bill is unpaid; trying again once it is paid asks.
+    if ((await readOnlyAmong(store, [organization.id], { now: now(), enforced: billingGate })).size > 0) return { notSent: 'REFUSED' };
     const contact = await clientContact(store, organization);
     try {
       const result = await requests.send({

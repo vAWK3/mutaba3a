@@ -1,52 +1,13 @@
-import { BARMAJIYAT_CONFIRM_ENDPOINT } from '../auth/barmajiyat-confirm.js';
-import { BARMAJIYAT_LINK_ENDPOINT } from '../auth/barmajiyat-door.js';
-import { SAVINGS_GOAL_ENDPOINTS } from '../savings-goals/access.js';
-import { BUSINESS_APPS_ORGANIZATION_INDEPENDENT_ROUTES, CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/connected-apps.js';
-import { PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/passkeys.js';
-import { OAUTH_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/oauth-consent.js';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import pino from 'pino';
 import { createApp, type AppDependencies } from '../app.js';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { SCOPES } from '../auth/scopes.js';
-import { PERSON_LEVEL_GATE } from '../billing/gate.js';
 import { agentWriteGate } from '../auth/billing-gate.js';
 import type { ApiError } from '../errors.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
-import { ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/sessions.js';
-import { ME_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/me.js';
-import { DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/device-sessions.js';
-import { INBOX_ORGANIZATION_INDEPENDENT_ROUTES } from '../inbox/routes-keys.js';
-import { PROFILE_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/profiles.js';
-import { FX_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/fx-rates.js';
-import { ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/entries.js';
-import { SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/summaries.js';
-import { OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/operator.js';
-import { OPERATOR_USAGE_ROUTES } from '../routes/operator-usage.js';
-import { OPERATOR_PILOT_ENDING_ROUTES } from '../routes/operator-pilot-ending.js';
-import { OPERATOR_ALLOCATION_ORPHANS_ROUTES } from '../routes/operator-allocation-orphans.js';
-import { OPERATOR_MAIL_ROUTES } from '../routes/mail-measurement.js';
-import { OPERATOR_PRODUCT_NEWS_ROUTES } from '../routes/operator-product-news.js';
-import { OPERATOR_CONSENT_ROUTES } from '../routes/operator-consents.js';
-import { CONSENT_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/consents.js';
-import { OPERATOR_PROVISIONING_ROUTES } from '../routes/operator-provisioning.js';
-import { BILLING_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/billing.js';
-import { BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/billing-plan.js';
-import { BILLING_DETAILS_ENDPOINTS } from '../routes/billing-details.js';
-import { BILLING_GIFT_ROUTES } from '../routes/billing-gift.js';
-import { BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/billing-starter.js';
-import { PLANS_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/plans.js';
-import { CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/account-closure.js';
-import { ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/accountants.js';
-import { CLIENT_DOCUMENT_SEARCH_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/client-document-search.js';
-import { SEARCH_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/search.js';
-import { CLIENTS_WAITING_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/waiting.js';
-import { OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/owner-invites.js';
-import { ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/accountant-customers.js';
-import { SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/share-links.js';
-import { TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES } from '../routes/two-factor.js';
 import { provisionUser } from './helpers/provision.js';
 import { scanAll } from '../attachments/__tests__/scan-support.js';
 
@@ -360,44 +321,6 @@ describe('person-level routes follow the person’s best standing (MUT-361 D4)',
     expect(await write('trial-read-only')).toBe('SUBSCRIPTION_LAPSED:READ_ONLY');
     expect(await write('trial-locked')).toBe('SUBSCRIPTION_LAPSED:LOCKED');
     expect(await write('trial-locked', false)).toBe('allowed');
-  });
-
-  it('every organization-independent endpoint is classified', () => {
-    const all = [
-      ...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES,
-      ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES,
-      ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES,
-      ...BILLING_GIFT_ROUTES,
-      ...BILLING_DETAILS_ENDPOINTS,
-      ...SAVINGS_GOAL_ENDPOINTS,
-      ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES,
-      ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES,
-      ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES,
-      ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES,
-      ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES,
-      ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES,
-      ...OPERATOR_USAGE_ROUTES,
-      ...OPERATOR_PILOT_ENDING_ROUTES,
-      ...OPERATOR_ALLOCATION_ORPHANS_ROUTES,
-      ...OPERATOR_PRODUCT_NEWS_ROUTES,
-      ...OPERATOR_MAIL_ROUTES,
-      ...OPERATOR_CONSENT_ROUTES,
-      ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES,
-      ...OPERATOR_PROVISIONING_ROUTES,
-      ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES,
-      ...CLIENT_DOCUMENT_SEARCH_ORGANIZATION_INDEPENDENT_ROUTES,
-      ...CLIENTS_WAITING_ORGANIZATION_INDEPENDENT_ROUTES, ...SEARCH_ORGANIZATION_INDEPENDENT_ROUTES,
-      ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES,
-      ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES,
-      ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES,
-      ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES,
-      ...BUSINESS_APPS_ORGANIZATION_INDEPENDENT_ROUTES,
-      ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES,
-      BARMAJIYAT_LINK_ENDPOINT,
-      BARMAJIYAT_CONFIRM_ENDPOINT,
-    ];
-    expect(all.filter((endpoint) => !(endpoint in PERSON_LEVEL_GATE))).toEqual([]);
-    expect(Object.keys(PERSON_LEVEL_GATE).filter((endpoint) => !all.includes(endpoint))).toEqual([]);
   });
 });
 

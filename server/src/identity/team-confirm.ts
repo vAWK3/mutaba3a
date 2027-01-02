@@ -75,6 +75,9 @@ export interface TeamConfirmDeps {
   random?: () => string;
 }
 
+/** MUT-2869: refuses a change the business may not make now; asked once the caller is known to be its team's admin, and again before a confirmed one is made. */
+export type ChangeCheck = (orgId: string, change: TeamChange) => Promise<void>;
+
 export type ConfirmResult = { state: 'applied'; status: number; result: Record<string, unknown>; grantExpiresAt: string; method: 'passkey' | 'second_factor' | 'password' };
 
 const UNAUTH = (reason: string, extra: Record<string, unknown> = {}) => new ApiError('UNAUTHENTICATED', 'Confirm this change with your Barmajiyat account', { reason, ...extra });
@@ -121,8 +124,9 @@ export function createTeamConfirm(deps: TeamConfirmDeps) {
     return uid;
   }
 
-  async function start(i: { userId: string; sessionId: string; orgId: string; change: TeamChange; locale: 'ar' | 'en' | 'he' }): Promise<{ url: string; state: string; expiresAt: string }> {
+  async function start(i: { userId: string; sessionId: string; orgId: string; change: TeamChange; locale: 'ar' | 'en' | 'he'; check?: ChangeCheck }): Promise<{ url: string; state: string; expiresAt: string }> {
     await mayChange(i.userId, i.orgId);
+    await i.check?.(i.orgId, i.change);
     const state = random();
     const expiresAt = deps.now().getTime() + PENDING_TTL_MS;
     store.putPending(stateDigest(state), { userId: i.userId, sessionId: i.sessionId, orgId: i.orgId, change: i.change, expiresAt });
@@ -140,7 +144,7 @@ export function createTeamConfirm(deps: TeamConfirmDeps) {
   }
 
   /** The page's answer. `idToken` is the fresh token; `error` is the page's cancel. A state answers once either way. */
-  async function complete(i: { userId: string; sessionId: string; state: string; idToken?: string; error?: 'cancelled' | 'failed' }): Promise<ConfirmResult> {
+  async function complete(i: { userId: string; sessionId: string; state: string; idToken?: string; error?: 'cancelled' | 'failed'; check?: ChangeCheck }): Promise<ConfirmResult> {
     const now = deps.now();
     const pending = store.takePending(stateDigest(i.state), now.getTime());
     if (!pending || pending.sessionId !== i.sessionId || pending.userId !== i.userId) throw UNAUTH('STATE_INVALID');
@@ -164,6 +168,7 @@ export function createTeamConfirm(deps: TeamConfirmDeps) {
     if (deps.requireStrong && strong === 'none') throw new ApiError('ROLE_NOT_PERMITTED', 'A passkey or a second step is needed', { reason: 'STRONG_REQUIRED' });
     const grant: ConfirmGrant = { uid, token: i.idToken, expiresAt: authAt + CONFIRM_WINDOW_MS, strong };
     store.putGrant(i.sessionId, grant);
+    await i.check?.(pending.orgId, pending.change);
     let done;
     try {
       done = await apply(grant, pending.orgId, pending.change);
@@ -175,8 +180,9 @@ export function createTeamConfirm(deps: TeamConfirmDeps) {
   }
 
   /** A change with a live grant goes out; without one the caller gets the page URL for this very change (401 CONFIRM_REQUIRED). */
-  async function write(i: { userId: string; sessionId: string; orgId: string; change: TeamChange; locale: 'ar' | 'en' | 'he' }): Promise<{ status: number; result: Record<string, unknown> }> {
+  async function write(i: { userId: string; sessionId: string; orgId: string; change: TeamChange; locale: 'ar' | 'en' | 'he'; check?: ChangeCheck }): Promise<{ status: number; result: Record<string, unknown> }> {
     const uid = await mayChange(i.userId, i.orgId);
+    await i.check?.(i.orgId, i.change);
     const grant = store.getGrant(i.sessionId, deps.now().getTime());
     if (!grant || grant.uid !== uid) {
       const s = await start(i);

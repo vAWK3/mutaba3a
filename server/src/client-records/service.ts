@@ -30,7 +30,7 @@ export function deskOfGrant(userId: string, grant: Pick<AccountantGrantRecord, '
 }
 
 /** MUT-1547: the person's desk outside any one client (ranges, the desk list): their office, else their own. */
-export async function deskOfPerson(store: LedgerStore, userId: string, officeOn: boolean): Promise<DeskKey> {
+export async function deskOfPerson(store: Pick<LedgerStore, 'accountantGrants'>, userId: string, officeOn: boolean): Promise<DeskKey> {
   const owned = await store.accountantGrants.officeOf(userId);
   // MUT-1548: on, a partner who owns no office works in the one they are a member of.
   const officeId = owned ?? (officeOn ? ((await store.accountantGrants.officeMembershipOf(userId))?.officeId ?? null) : null);

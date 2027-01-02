@@ -12,7 +12,7 @@ import { readRegular } from '../regular-items/read.js';
 import { dueIn, loggedFor, nextDue, REGULAR_INTERVALS, REGULAR_KINDS, SUGGESTION_BASES, type RegularFacts, type RegularKind } from '../regular-items/rules.js';
 import { yearlyCostKey, yearlyCostsFor } from '../regular-items/yearly-costs.js';
 import type { JsonObject, LedgerStore, Organization, RegularItemPatch, RegularItemRecord } from '../repositories/ports.js';
-import { agentWriteGate } from '../auth/billing-gate.js';
+import { agentWriteGate, gateBusinessWrite } from '../auth/billing-gate.js';
 import { isBusinessProfile, ownsProfile } from '../personal-profile.js';
 import { soleTraderRefusal } from '../own-withdrawals/access.js';
 import { isAsked, MONTH_STATES, payDateIn, type MoneyKind } from '../regular-items/money-in.js';
@@ -464,6 +464,7 @@ export function regularItemRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         }
         if (row.madeMoney && row.withdrawalId) {
           const made = await store.ownWithdrawals.getById({ personUserId: userId }, row.withdrawalId);
+          if (made) await gateBusinessWrite(c, store, made.organizationId);
           if (made) await store.ownWithdrawals.remove({ personUserId: userId }, made.id, made.version);
         }
         await items.removeMonth(you.id, row.id);

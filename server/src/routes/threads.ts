@@ -1,6 +1,7 @@
 import { createRoute, OpenAPIHono, type z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { readableBooksOf, type ResolverDeps } from '../accountant-messages/recipients.js';
+import { gateBusinessWrite } from '../auth/billing-gate.js';
 import type { AppEnv } from '../auth/middleware.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
@@ -291,6 +292,7 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       const { user } = c.get('identity');
       const { profileId, grantId } = c.req.valid('json');
       const now = c.get('now')();
+      if ((await ownedOrganizationsOf(baseStore, user.id)).includes(profileId)) await gateBusinessWrite(c, baseStore, profileId);
       const { thread, created } = await clientOpensThread(deps, { userId: user.id, organizationId: profileId, grantId, locale: user.locale as UserLocale, channel: channelOf(c), now, requestId: c.get('requestId') });
       const { access } = await conversationAccess(deps, thread.id, user.id, now);
       return c.json(await detailOf(thread, access, user.id), created ? 201 : 200);
@@ -300,6 +302,13 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
   async function clientThread(c: Context<AppEnv>, id: string) {
     const found = await conversationAccess(deps, id, c.get('identity').user.id, c.get('now')());
     if (found.access.side !== 'client') throw NOT_FOUND();
+    return found;
+  }
+
+  /** The same, to write in it: the business's own side is a write of the business (MUT-2869). */
+  async function clientThreadToWrite(c: Context<AppEnv>, id: string) {
+    const found = await clientThread(c, id);
+    await gateBusinessWrite(c, baseStore, found.thread.organizationId);
     return found;
   }
 
@@ -341,7 +350,7 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       },
     }),
     async (c) => {
-      const { thread, access } = await clientThread(c, c.req.valid('param').id);
+      const { thread, access } = await clientThreadToWrite(c, c.req.valid('param').id);
       const { user } = c.get('identity');
       const now = c.get('now')();
       const { body, help, fileId, answerCode, fileAsReceipt } = c.req.valid('json');
@@ -398,7 +407,7 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       },
     }),
     async (c) => {
-      const { thread, access } = await clientThread(c, c.req.valid('param').id);
+      const { thread, access } = await clientThreadToWrite(c, c.req.valid('param').id);
       const { file, upload } = await startThreadFile(deps, thread, access, { userId: c.get('identity').user.id, ...c.req.valid('json'), now: c.get('now')() });
       return c.json({ file: threadFileView(file, options.scanning), upload }, 201);
     },
@@ -423,7 +432,7 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
     }),
     async (c) => {
       const { id, fileId } = c.req.valid('param');
-      const { thread } = await clientThread(c, id);
+      const { thread } = await clientThreadToWrite(c, id);
       const file = await completeThreadFile(deps, thread, { userId: c.get('identity').user.id, fileId, now: c.get('now')() });
       return c.json(threadFileView(file, options.scanning), 200);
     },
@@ -498,7 +507,7 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       },
     }),
     async (c) => {
-      const { thread, access } = await clientThread(c, c.req.valid('param').id);
+      const { thread, access } = await clientThreadToWrite(c, c.req.valid('param').id);
       const file = await attachFromSource(deps, thread, access, { userId: c.get('identity').user.id, sourceId: c.req.valid('json').sourceId, now: c.get('now')(), requestId: c.get('requestId'), retryAfter: retryAfterOf(c) });
       return c.json(threadFileView(file, options.scanning), 201);
     },
@@ -616,6 +625,13 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
     return found;
   }
 
+  /** The same, to write in it: a question about the client's document is the client's, as asking it is (MUT-2869). */
+  async function accountantThreadToWrite(c: Context<AppEnv>, profileId: string, id: string) {
+    const found = await accountantThread(c, profileId, id);
+    if (found.thread.kind === 'document_inquiry') await gateBusinessWrite(c, baseStore, profileId);
+    return found;
+  }
+
   app.openapi(
     createRoute({
       method: 'post',
@@ -638,7 +654,7 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
     }),
     async (c) => {
       const { profileId, id } = c.req.valid('param');
-      const { thread, access } = await accountantThread(c, profileId, id);
+      const { thread, access } = await accountantThreadToWrite(c, profileId, id);
       const { user } = c.get('identity');
       const now = c.get('now')();
       const { body, fileId } = c.req.valid('json');
@@ -691,7 +707,7 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
     }),
     async (c) => {
       const { profileId, id } = c.req.valid('param');
-      const { thread, access } = await accountantThread(c, profileId, id);
+      const { thread, access } = await accountantThreadToWrite(c, profileId, id);
       const { file, upload } = await startThreadFile(deps, thread, access, { userId: c.get('identity').user.id, ...c.req.valid('json'), now: c.get('now')() });
       return c.json({ file: threadFileView(file, options.scanning), upload }, 201);
     },
@@ -716,7 +732,7 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
     }),
     async (c) => {
       const { profileId, id, fileId } = c.req.valid('param');
-      const { thread } = await accountantThread(c, profileId, id);
+      const { thread } = await accountantThreadToWrite(c, profileId, id);
       const file = await completeThreadFile(deps, thread, { userId: c.get('identity').user.id, fileId, now: c.get('now')() });
       return c.json(threadFileView(file, options.scanning), 200);
     },
@@ -795,7 +811,7 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
     }),
     async (c) => {
       const { profileId, id } = c.req.valid('param');
-      const { thread, access } = await accountantThread(c, profileId, id);
+      const { thread, access } = await accountantThreadToWrite(c, profileId, id);
       const file = await attachFromSource(deps, thread, access, { userId: c.get('identity').user.id, sourceId: c.req.valid('json').sourceId, now: c.get('now')(), requestId: c.get('requestId'), retryAfter: retryAfterOf(c) });
       return c.json(threadFileView(file, options.scanning), 201);
     },

@@ -337,6 +337,8 @@ export type AppEnv = {
     accountantThreads: boolean;
     /** MUT-1547 (app-shell.ts, from ACCOUNTANT_OFFICE, ADR-512): client records and numbering ranges are keyed by the accountant's office. */
     accountantOffice: boolean;
+    /** MUT-2869: the answer is a refusal a paid bill ends, and nothing was done (idempotency.ts). */
+    refusedForNow?: boolean;
     /** MUT-1725 (app-shell.ts, from ACCOUNTANT_WRITE, ADR-512 d5): a writing grant records and amends in the client's books. */
     accountantWrite: boolean;
     /** MUT-565 (app-shell.ts, from ACCOUNTANT_PLAN): the client-books cap; off = no cap. */
