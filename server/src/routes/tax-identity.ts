@@ -4,7 +4,7 @@ import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import type { SealedIdVault } from '../pii/sealed-id.js';
-import type { LedgerStore } from '../repositories/ports.js';
+import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
 import { TaxDetailsReminderSchema, TaxIdentityBackfillSummarySchema, TaxIdentityIdNumberSchema, TaxIdentitySchema, UpdateTaxIdentityRequestSchema } from '../tax-identity/schemas.js';
 import { setupLinkOrigin } from '../auth/account-setup.js';
