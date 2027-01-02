@@ -8,6 +8,7 @@ import { planPick } from '../conversations/conversationFiles';
 import { clockOf, noteQuiet, ThreadBubble } from '../conversations/ThreadBubble';
 import { useSendErrorText } from '../conversations/useAttachFlow';
 import { putWithProgress } from '../data/receiptUpload';
+import { useWriteGate } from '../session/me';
 import { formatDay } from '../format/dates';
 import { ReplyComposer } from '../support/ReplyComposer';
 import { inquiriesApi } from './inquiriesApi';
@@ -298,7 +299,9 @@ function ClientReply({ thread, profileId, facts, describe, onSent }: { thread: I
   const attempt = useRef<string | null>(null);
   const uploaded = useRef<{ file: File; id: string } | null>(null);
   const missing = thread.inquiry?.reasons.includes('missing_receipt') === true;
-  const receiptOffered = file !== null && missing && facts.expense && thread.inquiry?.subject.exists === true;
+  // MUT-2869: an unpaid business answers, and its expense takes no receipt.
+  const { writable } = useWriteGate();
+  const receiptOffered = writable && file !== null && missing && facts.expense && thread.inquiry?.subject.exists === true;
   const renew = () => {
     attempt.current = null;
     setProblem(null);
