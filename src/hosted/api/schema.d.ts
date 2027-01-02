@@ -4795,6 +4795,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/accountant-invites/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The accountant invite waiting for the person who just signed in with Barmajiyat
+         * @description MUT-2892. An accountant invited from the business’s setup page on Barmajiyat (the Team service) has no MTB3A link. With the Barmajiyat token they just signed in with, this opens each of those invitations as an MTB3A invite for 30 minutes and answers the first one’s token: show it with /check, then /accept (signed in) or /signup. Only invitations to the token’s verified address, at the level they give, and only that Barmajiyat account can accept. One already accepted, declined or removed is not opened again unless it is sent again. Gives no access by itself. `token` is null when none waits or the Team service does not answer. Additive since 1.708.0-mut2892.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WaitingAccountantInviteRequest"];
+                };
+            };
+            responses: {
+                /** @description The invite’s token, or null */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WaitingAccountantInvite"];
+                    };
+                };
+                /** @description UNAUTHENTICATED reason TOKEN_INVALID or TOKEN_STALE (the Barmajiyat sign-in is over 30 minutes old) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND: accountant access is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many attempts from this address */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE: the token could not be checked; try again */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/accountant-invites/accept": {
         parameters: {
             query?: never;
@@ -100724,6 +100821,14 @@ export interface components {
         };
         AccountantInviteTokenRequest: {
             token: string;
+        };
+        WaitingAccountantInvite: {
+            /** @description For the other `/v1/accountant-invites/*` routes, as the token of a mailed link; good for 30 minutes. null: none waits */
+            token: string | null;
+        };
+        WaitingAccountantInviteRequest: {
+            /** @description The Barmajiyat Identity ID token just signed in with */
+            idToken: string;
         };
         AccountantInviteSignup: {
             email: string;

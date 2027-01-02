@@ -36,6 +36,9 @@ export type TeamChange =
   | { kind: 'cancel_invite'; inviteId: string }
   | { kind: 'resend_invite'; inviteId: string };
 
+/** One row of `/v1/me/accountant-invites` (MyAccountantInviteList). `access` names what the office may do in each app. */
+export interface TeamAccountantInvite { id: string; orgId: string; access: Record<string, 'READ' | 'WRITE'>; invitedBy: string; expiresAt: string }
+
 export class TeamClientError extends Error {
   constructor(readonly status: number, readonly code: string) {
     super(`team service: ${status} ${code}`);
@@ -162,6 +165,12 @@ export class TeamClient {
   async orgsOf(uid: string): Promise<TeamOrgRow[]> {
     const { orgs } = await this.call<{ orgs: TeamOrgRow[] }>('GET', `/v1/people/${encodeURIComponent(uid)}/orgs`);
     return orgs;
+  }
+
+  /** MUT-2892: the accountant invitations waiting for the address in the person's Barmajiyat token, used for this call and never kept. */
+  async accountantInvitesOf(idToken: string): Promise<TeamAccountantInvite[]> {
+    const { invites } = await this.call<{ invites: TeamAccountantInvite[] }>('GET', '/v1/me/accountant-invites', undefined, idToken);
+    return invites;
   }
 
   /** BAR-63: one person's row in one business, REMOVED included. null when there is none (`ENDED`): stop serving, not an outage. */

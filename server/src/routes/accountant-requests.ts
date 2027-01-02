@@ -1,3 +1,4 @@
+import { isForThisAccount } from '../accountants/team-invites.js';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { randomUUID } from 'node:crypto';
@@ -455,7 +456,7 @@ export function accountantRequestKit(options: AccountantRequestRouteOptions): { 
   /** An owner's live invite addressed exactly to the signed-in accountant's verified address; else the one 404. */
   async function inviteToMe(user: UserRecord, grantId: string, now: Date): Promise<AccountantGrantRecord> {
     const grant = user.emailVerifiedAt ? await store.accountantGrants.findInviteTo({ grantId, inviteEmail: normalizeEmail(user.email), at: now }) : null;
-    if (!grant) throw new ApiError('NOT_FOUND', 'Not found');
+    if (!grant || !(await isForThisAccount(store, grant, user))) throw new ApiError('NOT_FOUND', 'Not found');
     return grant;
   }
 

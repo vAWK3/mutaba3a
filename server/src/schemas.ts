@@ -3230,6 +3230,12 @@ export const AccountantGrantParamSchema = ProfileIdParamSchema.extend({ grantId:
 /** D3: the invite token travels in the body, never a path; the portal reads it from the link's fragment. */
 export const AccountantInviteTokenRequestSchema = z.object({ token: SetupTokenSchema }).openapi('AccountantInviteTokenRequest');
 
+/** MUT-2892 */
+export const WaitingAccountantInviteRequestSchema = z.object({ idToken: z.string().min(20).max(8192).openapi({ description: 'The Barmajiyat Identity ID token just signed in with' }) }).openapi('WaitingAccountantInviteRequest');
+export const WaitingAccountantInviteSchema = z
+  .object({ token: z.string().nullable().openapi({ description: 'For the other `/v1/accountant-invites/*` routes, as the token of a mailed link; good for 30 minutes. null: none waits' }) })
+  .openapi('WaitingAccountantInvite');
+
 export const AccountantInviteCheckResponseSchema = z
   .object({
     profileName: z.string(),

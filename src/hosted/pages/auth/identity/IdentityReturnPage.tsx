@@ -24,10 +24,12 @@ import { forgetPartnerCode, keptPartnerCode } from './keptForTab';
 import { holdNewAccountProof } from './newAccountProof';
 import { BarmajiyatDoorPage, ConfirmBarmajiyatAddress, DoorPassword } from './BarmajiyatDoorPage';
 import { barmajiyatAddressOf, doorAnswerOf, type DoorProblem } from './doorProblem';
+import { rememberInviteForTab } from '../../accountant-invite/inviteState';
 import { goToIdentityPage, identityPageAnswers, identityReturnOf, maskEmail, passkeyOffer, type IdentityReturn } from './identityPage';
 
 /** MUT-2599: the invitation pages that make an account; `/setup` (MUT-2600) claims one that was made for the person. */
-const INVITE_PATHS = ['/firm-invite', '/owner-invite', '/accountant-invite'];
+const ACCOUNTANT_INVITE_PATH = '/accountant-invite';
+const INVITE_PATHS = ['/firm-invite', '/owner-invite', ACCOUNTANT_INVITE_PATH];
 const SETUP_PATH = '/setup';
 
 const FAILURE_TEXT = {
@@ -59,7 +61,7 @@ type Step =
   | { kind: 'code'; token: string; facts: Facts; sent: boolean }
   /** 3c: the MTB3A email and password. */
   | { kind: 'password'; token: string; facts: Facts; email: string; confirmed?: true }
-  | { kind: 'twoFactor'; challenge: TwoFactorChallenge; next?: string | undefined }
+  | { kind: 'twoFactor'; challenge: TwoFactorChallenge; token: string; next?: string | undefined }
   /** From the Barmajiyat door (a session is open): the account's password is asked, or the try came to nothing. */
   | { kind: 'doorPassword'; token: string; address: string; confirmed?: true }
   | { kind: 'door'; problem: DoorProblem; token?: string | undefined }
@@ -109,10 +111,25 @@ export function IdentityReturnPage() {
     void navigate({ to: safeNext(to), replace: true } as never);
   }
 
-  function signedIn(me: Me) {
+  /**
+   * MUT-2892: an accountant invited from the business's setup page arrives with nothing but their Barmajiyat account. The
+   * invitation waiting for it opens on its own page, before anything of their own does. Not for somebody headed elsewhere.
+   */
+  async function openWaitingInvite(idToken: string, newAccount = false): Promise<boolean> {
+    if (next && next !== '/') return false;
+    const invite = (await api.waitingAccountantInvite(idToken).catch(() => null))?.token;
+    if (!invite) return false;
+    rememberInviteForTab(invite);
+    if (newAccount) holdNewAccountProof(idToken);
+    go(ACCOUNTANT_INVITE_PATH);
+    return true;
+  }
+
+  async function signedIn(me: Me, idToken: string) {
     queryClient.removeQueries();
     queryClient.setQueryData(ME_KEY, me);
     adoptAccountLocale(me.user.locale);
+    if (await openWaitingInvite(idToken)) return;
     // MUT-2771: this account is linked, so only a Barmajiyat count known to be none may be offered one (passkeyPrompt.ts).
     // Not on the way back to a setup link: adding a passkey leaves the page, and the proof kept in memory with it.
     if (next !== SETUP_PATH && me.user.identity?.passkeys === 0 && passkeySupport() && passkeyOffer.due()) return setStep({ kind: 'offer', next });
@@ -120,7 +137,7 @@ export function IdentityReturnPage() {
   }
 
   async function answered(state: IdentityState, token: string) {
-    if (state.state === 'signed_in' && state.me) return signedIn(state.me);
+    if (state.state === 'signed_in' && state.me) return signedIn(state.me, token);
     const facts: Facts = { email: state.email ?? null, verified: state.emailVerified === true, exists: state.accountExists === true };
     // MUT-2599/2600: the page that asked for a new account gets the proof back and makes it with its own link.
     // Never at the door: its person has an account already, and the proof would be spent on a second one.
@@ -128,6 +145,7 @@ export function IdentityReturnPage() {
       holdNewAccountProof(token);
       return go(next);
     }
+    if (!door && facts.verified && !facts.exists && (await openWaitingInvite(token, true))) return;
     if (facts.verified && facts.exists) {
       // The code door needs the email-code service; without it the same address is proved by its password.
       const codeDoor = (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.barmajiyatLinkCode === true;
@@ -148,7 +166,7 @@ export function IdentityReturnPage() {
       await answered(await call, token);
     } catch (error) {
       const challenge = twoFactorChallengeOf(error);
-      if (challenge) return setStep({ kind: 'twoFactor', challenge, next });
+      if (challenge) return setStep({ kind: 'twoFactor', challenge, token, next });
       if (error instanceof ApiError && error.code === 'ACCOUNT_UNDER_REVIEW') return setStep({ kind: 'underReview' });
       onRefused(error);
     }
@@ -157,7 +175,7 @@ export function IdentityReturnPage() {
   /** The door's link: this Barmajiyat account to the account whose session is open. Only a wrong password or a lock is thrown, to the password screen. */
   async function linkHere(idToken: string, proof?: { password: string; barmajiyatEmail: string }) {
     try {
-      return signedIn(await api.barmajiyatLink({ idToken, ...proof }));
+      return await signedIn(await api.barmajiyatLink({ idToken, ...proof }), idToken);
     } catch (error) {
       const answer = doorAnswerOf(error);
       if (answer === 'wrongPassword' || (answer === 'rateLimited' && proof)) throw error;
@@ -219,7 +237,7 @@ export function IdentityReturnPage() {
   if (step.kind === 'twoFactor') {
     const finish = async (answer: TwoFactorAnswer) => {
       try {
-        signedIn(await api.finishTwoFactorSignIn({ challengeToken: step.challenge.challengeToken, ...answer }));
+        await signedIn(await api.finishTwoFactorSignIn({ challengeToken: step.challenge.challengeToken, ...answer }), step.token);
       } catch (error) {
         // Connected elsewhere while the code was typed: the try is over.
         if (error instanceof ApiError && error.status === 409) return setStep({ kind: 'failed', failure: 'alreadyLinked' });

@@ -495,6 +495,8 @@ export interface AppDependencies {
   barmajiyatDoor?: BarmajiyatDoor;
   /** Moves a just linked person's businesses to their Barmajiyat uid in the Team service. Null or absent = the reconciler does it alone. */
   moveOwnedTeams?: MoveOwnedTeams | null;
+  /** MUT-2892: the Team service's accountant invitations, read with the person's own token. Absent = none is found. */
+  teamAccountantInvites?: Pick<TeamClient, 'accountantInvitesOf'> | null;
   /** MUT-2554: registers a business an app just made in the Team service. Null or absent = the reconciler does it alone. */
   registerBusinessTeam?: RegisterBusinessTeam | null;
   /** Per-IP budget for the Stripe webhook. Defaults to STRIPE_WEBHOOK_POLICY. */
@@ -1189,7 +1191,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.707.0-mut2869';
+export const API_VERSION = '1.708.0-mut2892';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1645,6 +1647,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
     '/',
     accountantRoutes({
       newAccounts,
+      teamInvites: deps.teamAccountantInvites ?? undefined,
       store,
       eventPush,
       settings: sessions,

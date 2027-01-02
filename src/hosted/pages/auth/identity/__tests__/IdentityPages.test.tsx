@@ -314,3 +314,51 @@ describe('MUT-1753: the link refusals', () => {
     expect(await screen.findByText('This address is already linked')).toBeInTheDocument();
   });
 });
+
+describe('MUT-2892: an accountant invited from the business’s setup page', () => {
+  const WAITING = 'POST /v1/accountant-invites/waiting';
+  const INVITE = 'i'.repeat(43);
+  const check = { profileName: 'Studio', ownerName: 'Rana Haddad', maskedEmail: 'm***@mail.ps', expired: false, expiresAt: '2027-01-16T10:00:00.000Z', termsVersion: '2026-10-19' };
+  const waiting = (token: string | null) => ({ [WAITING]: () => ok({ token }), 'POST /v1/accountant-invites/check': () => ok(check) });
+  const doors = { signup: true, recovery: false, malafatSignIn: false, barmajiyatSignIn: true, barmajiyatSignupOnly: true, signInCode: false, starterPlan: false, openSignup: true, deviceSignupCaptcha: false, support: false };
+  const signedIn = { [SIGN_IN]: () => ok({ state: 'signed_in', me: me() }), 'GET /v1/me': () => ok(me()) };
+
+  it('a new person lands on making the account from the invitation: no "have an account?" and nobody starts one of their own', async () => {
+    const api = stubApi(routes({ ...waiting(INVITE), 'GET /v1/self-service': () => ok(doors), [SIGN_IN]: () => needsLink({}) }));
+    const { router } = renderPortal(arrive());
+    expect(await screen.findByRole('button', { name: 'Create account and accept' })).toBeInTheDocument();
+    expect(locationOf(router)).toBe('/accountant-invite');
+    expect(screen.queryByLabelText('Password')).toBeNull();
+    expect(callsTo(api, WAITING).map((c) => c.body)).toEqual([{ idToken: TOKEN }]);
+    expect(callsTo(api, SIGNUP)).toHaveLength(0);
+  });
+
+  it('a person with an account lands on Accept, not on their own books', async () => {
+    stubApi(routes({ ...waiting(INVITE), ...signedIn }));
+    const { router } = renderPortal(arrive());
+    expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument();
+    expect(locationOf(router)).toBe('/accountant-invite');
+  });
+
+  it('asks from the Barmajiyat door too, for somebody whose session was open', async () => {
+    stubApi(routes({ ...waiting(INVITE), 'POST /v1/me/barmajiyat-link': () => ok(me()), 'GET /v1/me': () => ok(me()) }));
+    renderPortal(arrive(undefined, { door: true }));
+    expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['none waits', waiting(null)],
+    ['the server cannot say', { [WAITING]: () => fail(503, 'SERVICE_UNAVAILABLE') }],
+  ])('signs in as always when %s', async (_name, extra) => {
+    stubApi(routes({ ...extra, ...signedIn }));
+    const { router } = renderPortal(arrive());
+    await waitFor(() => expect(locationOf(router)).toMatch(/^\/p\//));
+  });
+
+  it('never takes somebody from where they were headed', async () => {
+    const api = stubApi(routes({ ...waiting(INVITE), ...signedIn }));
+    const { router } = renderPortal(arrive(undefined, { next: '/you' }));
+    await waitFor(() => expect(locationOf(router)).not.toMatch(/^\/identity/));
+    expect(callsTo(api, WAITING)).toHaveLength(0);
+  });
+});

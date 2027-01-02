@@ -23,6 +23,7 @@ import { SUPPORT_EMAIL, TERMS_CLIENT_RELEASE, termsHref, termsLanguageOf } from 
 import { TermsEnglishNote } from '../../components/TermsEnglishNote';
 import { AccountantPlanLead, AccountantPlanOffer, atFreeCap, clientBooksOf, planCovers } from '../../components/AccountantPlanOffer';
 import { CLIENT_BOOKS_KEY } from '../../data/clientBooksQueries';
+import { goToIdentityPage, identityPageAnswers } from '../auth/identity/identityPage';
 import { BarmajiyatSignUp } from '../auth/identity/newAccount';
 import { dropNewAccountProof, newAccountProofHeld, proofRefusalOf, signInWithProof, useNewAccountDoor, type ProofRefusal } from '../auth/identity/newAccountProof';
 import { NEW_PASSWORD_POLICY, passwordProblem, tokenFromHash } from '../auth/setupLink';
@@ -58,6 +59,7 @@ export function AcceptInvitePage() {
   const navigate = useNavigate();
   const incoming = tokenFromHash(location.hash);
   const owesBarmajiyat = useOwesBarmajiyat();
+  const fromBarmajiyat = (location.search as { from?: string }).from === 'barmajiyat';
   const [token, setToken] = useState(() => incoming ?? inviteForTab());
   if (incoming && incoming !== token) setToken(incoming);
 
@@ -69,6 +71,7 @@ export function AcceptInvitePage() {
 
   // Signed in without a Barmajiyat account: that first, then back here (the invitation is kept for this tab).
   if (owesBarmajiyat) return <BarmajiyatDoorPage />;
+  if (fromBarmajiyat && !location.hash) return <Frame context={null}><FindInvite /></Frame>;
   if (!token) return <Frame context={null}><GoneCard /></Frame>;
   return <Invite key={token} token={token} />;
 }
@@ -103,6 +106,57 @@ function Invite({ token }: { token: string }) {
   );
 }
 
+/**
+ * MUT-2892: `/accountant-invite?from=barmajiyat`, where the business's setup page and its mail send an invited accountant.
+ * There is no token in that link: the Barmajiyat account says whose invitation it is, so the person goes through its page
+ * (already signed in there, it comes straight back) and `/identity/return` opens the invitation.
+ */
+function FindInvite() {
+  const { language } = useLanguage();
+  const [down, setDown] = useState(false);
+  const leaving = useRef(false);
+
+  async function find() {
+    if (leaving.current) return;
+    leaving.current = true;
+    setDown(false);
+    if (await identityPageAnswers()) return goToIdentityPage({ mode: 'signin', locale: language, next: '/' });
+    leaving.current = false;
+    setDown(true);
+  }
+  useEffect(() => {
+    void find();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per visit
+  }, []);
+
+  return down ? <Unreachable onRetry={() => void find()} /> : <Checking />;
+}
+
+function Checking() {
+  const { t } = useLanguage();
+  return (
+    <div className="loading loading--section" role="status" aria-label={t('hosted.accountantInvite.checking')}>
+      <BrandLoader size={40} />
+    </div>
+  );
+}
+
+function Unreachable({ minutes, onRetry }: { minutes?: number | undefined; onRetry: () => void }) {
+  const { t } = useLanguage();
+  const tp = useTp();
+  return (
+    <section role="alert" className="hp-two-panel-form">
+      <p className="hp-banner hp-banner-error">
+        <ErrorIcon className="hp-banner-icon" />
+        <span>{minutes ? tp('hosted.auth.rateLimited', minutes) : t('hosted.accountantInvite.failed')}</span>
+      </p>
+      <Button variant="secondary" onClick={onRetry}>
+        {t('hosted.shareLink.retryButton')}
+      </Button>
+    </section>
+  );
+}
+
 function Frame({ context, children }: { context: ReactNode; children: ReactNode }) {
   return <TwoPanelLayout context={context}>{children}</TwoPanelLayout>;
 }
@@ -126,26 +180,11 @@ interface BodyProps {
 
 function Body({ view, token, invite, email, hasClients, onSignup, onOutcome, onRetry }: BodyProps) {
   const { t } = useLanguage();
-  const tp = useTp();
   switch (view.kind) {
     case 'checking':
-      return (
-        <div className="loading loading--section" role="status" aria-label={t('hosted.accountantInvite.checking')}>
-          <BrandLoader size={40} />
-        </div>
-      );
+      return <Checking />;
     case 'unreachable':
-      return (
-        <section role="alert" className="hp-two-panel-form">
-          <p className="hp-banner hp-banner-error">
-            <ErrorIcon className="hp-banner-icon" />
-            <span>{view.minutes ? tp('hosted.auth.rateLimited', view.minutes) : t('hosted.accountantInvite.failed')}</span>
-          </p>
-          <Button variant="secondary" onClick={onRetry}>
-            {t('hosted.shareLink.retryButton')}
-          </Button>
-        </section>
-      );
+      return <Unreachable minutes={view.minutes} onRetry={onRetry} />;
     case 'gone':
       return <GoneCard />;
     case 'invite':

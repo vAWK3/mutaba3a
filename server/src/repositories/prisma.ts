@@ -37,6 +37,7 @@ import { readerKindOf } from '../receipts/document-kind-field.js';
 import { prismaUsage, recordUsageTx, UsageCapReached } from './prisma-usage.js';
 import { insertReferralTx, prismaPartners } from './prisma-partners.js';
 import { addressesAfterRemoval } from '../receipt-email/senders.js';
+import { decideTeamOffer } from '../accountants/team-offer.js';
 import { pauseRemovedSenders, startAccess, prismaReceiptEmailSenders } from './prisma-receipt-email-senders.js';
 import { prismaAccountantMessageTemplates } from './prisma-accountant-message-templates.js';
 import { prismaAccountantMessages } from './prisma-accountant-messages.js';
@@ -1419,8 +1420,9 @@ export class PrismaLedgerStore implements LedgerStore {
           this.prisma.$transaction(async (tx): Promise<InviteAccountantResult> => {
             // The profile's row lock queues two invites, so the cap below can't be raced past.
             await lockOrganization(tx, input.organizationId);
+            // MUT-2892: one opened from a Team invitation gives way to the owner's own, which has a mailed link.
             await tx.accountantGrant.updateMany({
-              where: { organizationId: input.organizationId, inviteEmail: input.inviteEmail, status: 'PENDING', inviteExpiresAt: { lte: input.at } },
+              where: { organizationId: input.organizationId, inviteEmail: input.inviteEmail, status: 'PENDING', OR: [{ inviteExpiresAt: { lte: input.at } }, { teamInviteId: { not: null } }] },
               data: { status: 'REVOKED', revokedAt: input.at, tokenDigest: null },
             });
             const live = await tx.accountantGrant.findMany({
@@ -1461,8 +1463,28 @@ export class PrismaLedgerStore implements LedgerStore {
         throw err;
       }
     },
+    openTeamInvite: async (input) => {
+      const { organizationId, inviteEmail, accountantUserId, invite, at } = input;
+      const opened = { tokenDigest: input.tokenDigest, inviteExpiresAt: input.expiresAt, canWrite: input.canWrite, teamInviteId: invite.id, teamInviteExpiresAt: invite.expiresAt, teamInviteUid: invite.uid };
+      return translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          await lockOrganization(tx, organizationId);
+          const grants = await tx.accountantGrant.findMany({ where: { organizationId, OR: [{ inviteEmail: { equals: inviteEmail, mode: 'insensitive' } }, ...(accountantUserId ? [{ accountantUserId }] : [])] } });
+          const live = await tx.accountantGrant.count({ where: { organizationId, OR: [{ status: 'ACTIVE' }, { status: 'PENDING', inviteExpiresAt: { gt: at } }] } });
+          const decision = decideTeamOffer(grants.map(toAccountantGrant), live, input);
+          if (decision.kind === 'refuse') return null;
+          if (decision.kind === 'renew') return toAccountantGrant(await tx.accountantGrant.update({ where: { id: decision.grantId }, data: opened }));
+          await tx.accountantGrant.updateMany({ where: { id: { in: decision.expired }, status: 'PENDING' }, data: { status: 'REVOKED', revokedAt: at, tokenDigest: null } });
+          const grant = toAccountantGrant(await tx.accountantGrant.create({ data: { organizationId, inviteEmail, locale: input.locale, invitedByUserId: input.invitedByUserId, status: 'PENDING', createdAt: at, ...opened } }));
+          const audit = input.auditFor(grant);
+          if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
+          return grant;
+        }),
+      );
+    },
+    // MUT-2892: one opened from a Team invitation is managed where it was sent until it is accepted.
     listByOrganization: async (organizationId) =>
-      (await this.prisma.accountantGrant.findMany({ where: { organizationId, status: { in: ['PENDING', 'ACTIVE'] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toAccountantGrant),
+      (await this.prisma.accountantGrant.findMany({ where: { organizationId, OR: [{ status: 'ACTIVE' }, { status: 'PENDING', teamInviteId: null }] }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toAccountantGrant),
     lastEnded: async (organizationId, inviteEmail, accountantUserId) =>
       mapNullable(
         await this.prisma.accountantGrant.findFirst({ where: { organizationId, OR: [{ inviteEmail }, ...(accountantUserId ? [{ accountantUserId }] : [])], acceptedAt: { not: null }, status: { in: ['REVOKED', 'LEFT'] } }, orderBy: [{ revokedAt: 'desc' }] }),
@@ -10420,6 +10442,9 @@ export function toAccountantGrant(row: Prisma.AccountantGrantGetPayload<object>)
     contactPhone: row.contactPhone,
     canWrite: row.canWrite,
     origin: row.origin,
+    teamInviteId: row.teamInviteId,
+    teamInviteExpiresAt: row.teamInviteExpiresAt,
+    teamInviteUid: row.teamInviteUid,
     createdAt: row.createdAt,
   };
 }

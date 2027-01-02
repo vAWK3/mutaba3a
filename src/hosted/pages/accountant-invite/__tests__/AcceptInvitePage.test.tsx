@@ -3,6 +3,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 import { fakeTurnstile } from '../../../__tests__/turnstile';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
+import * as identityPage from '../../auth/identity/identityPage';
 import { stripeNavigation } from '../../../data/billingQueries';
 
 const { trackPortal, countPublicPage } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}), countPublicPage: vi.fn() }));
@@ -260,3 +261,31 @@ describe('the Accountant plan (MUT-565, gated on its fields)', () => {
   });
 });
 
+
+describe('MUT-2892: sent here by the business’s setup page, with no token', () => {
+  const go = (answers: boolean) => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign, origin: 'https://portal.example.test' });
+    vi.spyOn(identityPage, 'identityPageAnswers').mockResolvedValue(answers);
+    return assign;
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([['signed out', false], ['signed in', true]])('goes through the Barmajiyat page, %s', async (_name, signedIn) => {
+    const assign = go(true);
+    stubApi(routes(signedIn));
+    renderPortal('/accountant-invite?from=barmajiyat');
+    await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
+    expect(new URL(assign.mock.calls[0]![0] as string).searchParams.get('mode')).toBe('signin');
+    expect(JSON.parse(sessionStorage.getItem('mtb3a.identity.pending')!)).toMatchObject({ next: '/' });
+  });
+
+  it('says so when that page is down, and tries again', async () => {
+    const assign = go(false);
+    stubApi(routes(false));
+    const { user } = renderPortal('/accountant-invite?from=barmajiyat');
+    await user.click(await screen.findByRole('button', { name: /again|retry/i }));
+    expect(assign).not.toHaveBeenCalled();
+    expect(identityPage.identityPageAnswers).toHaveBeenCalledTimes(2);
+  });
+});

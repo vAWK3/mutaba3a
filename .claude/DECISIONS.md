@@ -623,6 +623,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-842 | the team job also sends a business's names by language and its logo (MUT-2862, BAR-363; amends ADR-711 d9), 2027-01-02 |  | 2027-01-02 |
 | ADR-843 | Malafat's Partner role makes an owner in MTB3A, and ends only the ownership it made (MUT-2863; amends ADR-841), 2027-01-02 |  | 2027-01-02 |
 | ADR-844 | a change of plan sends Stripe no tax rate, and an address that moves re-taxes the schedule (MUT-2750; amends ADR-290, ADR-291, ADR-809), 2027-01-02 | Built, not released. Not run against Stripe since: see Consequences. | 2027-01-02 |
+| ADR-845 | an accountant invitation sent from the setup page opens as an MTB3A invite when the person signs in with Barmajiyat (MUT-2892; builds on ADR-245, ADR-711), 2027-01-02 | Built, not released | 2027-01-02 |
 <!-- index:end -->
 
 ---
@@ -14625,6 +14626,18 @@ The business's name is no longer the only detail MTB3A writes to a TEAM business
 5. **Members first, across all businesses.** The run makes two passes: every business's member changes, then names and logos for all. A hanging details or logo route (10 s a call, 120 s for the job) delays no member; it can still leave later businesses' names and logos unsent in that run. The one name of MUT-2722 (`TEAM_NAMES`) still goes just before its own business's members. (The first build ordered them only within each business.)
 
 **Amended 2027-01-02 (MUT-2891).** The main name too reaches a TEAM business whose owner in Team differs from MTB3A's: it is sent under the Team's owner, who stays. A MIRROR team's owner is still moved first.
+
+## ADR-845: an accountant invitation sent from the setup page opens as an MTB3A invite when the person signs in with Barmajiyat (MUT-2892; builds on ADR-245, ADR-711), 2027-01-02
+
+**Context.** The setup page on Barmajiyat keeps an accountant's invitation in the Team service. MTB3A never read it, so the invited person arrived with nothing and was sent into their own books.
+
+**Decision.**
+1. `POST /v1/accountant-invites/waiting` takes the Barmajiyat token the person just signed in with, reads the invitations waiting for its verified address (the person's own route in the Team service; the token is used once and never kept) and opens each as a PENDING grant. Everything after is ADR-245's: the same page, check, accept and sign-up. Opening one gives no access.
+2. The grant carries the invitation's id, its end and the Barmajiyat uid. Only that Barmajiyat account accepts, whatever address its MTB3A account has; the colleague-on-the-domain rule doesn't apply.
+3. It is open 30 minutes (as long as the sign-in proves the address), since MTB3A isn't told when the Team's is cancelled. Signing in opens it again. The owner's list leaves it out until it is accepted.
+4. The Team keeps its own invitation open for its 14 days whatever happens here, so one that was accepted, declined or removed, or sent before the person's access ended, isn't opened again unless it is sent again.
+5. Only a business whose team the Team service holds (source TEAM), never a personal profile.
+6. MTB3A doesn't accept in the Team service, and doesn't read offices that accepted there: until it hears of their removal (MUT-2682) that access could not be ended from the setup page.
 
 ## ADR-844: a change of plan sends Stripe no tax rate, and an address that moves re-taxes the schedule (MUT-2750; amends ADR-290, ADR-291, ADR-809), 2027-01-02
 
