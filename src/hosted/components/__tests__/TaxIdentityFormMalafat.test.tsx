@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { within } from '@testing-library/react';
+import { fireEvent, within } from '@testing-library/react';
 import { emptyProfileRoutes, findProfilePage, me, ok, profile, renderPortal, stubApi } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import type { HostedProfile, TaxIdentity } from '../../api/client';
@@ -44,7 +44,8 @@ describe('Business details on a Malafat firm (MUT-2913)', () => {
     renderPortal(`/p/${FIRM}/profiles/${FIRM}/business`);
     const page = await findProfilePage();
     expect(await within(page).findByLabelText('Legal name')).toHaveAttribute('readonly');
-    expect(within(page).getByLabelText('Business type')).toBeDisabled();
+    fireEvent.click(within(page).getByRole('button', { name: 'Edit Business type' }));
+    expect(within(page).getByRole('combobox', { name: 'Business type' })).toBeDisabled();
     expect(within(page).getByLabelText(/^ID number/)).toHaveAttribute('readonly');
     expect(within(page).queryByRole('button', { name: 'Add a VAT file number' })).not.toBeInTheDocument();
     expect(within(page).getByLabelText('Trade name')).not.toHaveAttribute('readonly');

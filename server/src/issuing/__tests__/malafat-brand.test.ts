@@ -115,11 +115,11 @@ describe('the lock’s refusals', () => {
 });
 
 describe('someone who can’t change the printed details (MUT-2913)', () => {
-  const base = { malafat: null, partner: true, returnTo: null, portalOrigin: 'https://portal.test', profileId: 'p-1' };
+  const base = { malafat: pack().links, partner: true, returnTo: null, portalOrigin: 'https://portal.test', profileId: 'p-1' };
   const items: MissingItem[] = (['firmName', 'taxIdentity', 'vatId', 'dealerType', 'address', 'contact'] as const).map((item) => ({ item, source: 'brand', required: true, fixIn: 'MTB3A' }));
 
   it('gets no link to Business details for the printed items, and keeps the others', () => {
-    const out = withFixUrls(lockedItems(items), base);
+    const out = lockedItems(withFixUrls(items, base));
     expect(out.map((i) => [i.item, i.fixIn, Boolean(i.fixUrl)])).toEqual([
       ['firmName', 'MALAFAT', false],
       ['taxIdentity', 'MALAFAT', false],

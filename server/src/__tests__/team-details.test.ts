@@ -190,7 +190,8 @@ describe('a newer value that can’t be written stays in Team', () => {
     const p = await s.owner();
     s.client.takeBusinessDetails.mockRejectedValueOnce(new Error('down'));
     await s.visit(p.id);
-    await s.store.issuing.putIssuer(s.id, ISSUER, null, s.now());
+    // Saving the invoicing details writes their name into Business details too.
+    await s.store.issuing.putIssuer(s.id, { ...ISSUER, legalName: 'Olive Press Ltd' }, null, s.now());
     s.held.details = { ...FULL, version: 'v2', legalName: 'Renamed Ltd' };
     await s.visit(p.id);
     expect(await s.identity()).toMatchObject({ legalName: 'Olive Press Ltd' });
