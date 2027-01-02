@@ -9,6 +9,7 @@ import { MemoryLedgerStore } from '../../repositories/memory.js';
 import type { UserLocale } from '../../repositories/ports.js';
 import { runComebackMail, type ComebackRunOptions } from '../comeback-mail.js';
 import type { ComebackOffer } from '../comeback.js';
+import { seen } from '../../test/mail-html.js';
 import { readable } from '../../test/mail-text.js';
 
 /**
@@ -117,6 +118,7 @@ describe('runComebackMail (MUT-534)', () => {
       expect(part).toContain('متابعة من برمجيات');
       expect(part).toContain('Barmajiyat Ltd · 65 London Wall, London, UK · info@mtb3a.com');
       expect(part).toContain('لا أريد هذه الرسائل');
+      expect(seen(part)).toContain('هذه رسالة إعلانية من متابعة');
       expect(part).toContain(`${PORTAL}/mail-off?mail=offers#`);
       expect(part).not.toMatch(/رسالة خدمة|بسبب إجراء على حسابك/);
     }
@@ -137,6 +139,7 @@ describe('runComebackMail (MUT-534)', () => {
       expect(part).toContain('MTB3A by Barmajiyat');
       expect(part).toContain('Barmajiyat Ltd · 65 London Wall, London, UK · info@mtb3a.com');
       expect(part).toContain('Stop these emails');
+      expect(seen(part)).toContain('This is a promotional email from MTB3A');
       expect(part).not.toMatch(/service email|because of an action on your MTB3A account/);
     }
   });
