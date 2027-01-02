@@ -1,5 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
+import pino from 'pino';
 import { describe, expect, it } from 'vitest';
+import { memoryServerEvents } from '../analytics/server-events.js';
 import type { IdentityClaims } from '../identity/token.js';
 import { IdNumberVault } from '../payroll/id-number.js';
 import type { MembershipCheck } from '../identity/team-membership.js';
@@ -318,6 +320,26 @@ describe('money (MUT-2506)', () => {
       h.call('SETUP', id, `/money${path}`, { uid: owner.uid, method, verb, body, headers: { ...key(), ...(version ? { 'if-match': version } : {}) } });
     return { h, owner, id, get, send };
   }
+
+  it('MUT-2506: saving the bank account, refused or not, writes the account number to no log line and no analytics event', async () => {
+    const lines: string[] = [];
+    const sink = memoryServerEvents();
+    const h = setup({ app: { logger: pino({ level: 'trace' }, { write: (line: string) => void lines.push(line) }), serverEvents: sink } });
+    const owner = await h.person();
+    const id = await h.business(owner.userId);
+    const { versions } = await read(await h.call('SETUP', id, '/money', { uid: owner.uid }));
+    const save = (body: unknown, method: string) => h.call('SETUP', id, '/money/bank-account', { uid: owner.uid, method, verb: 'PUT', body, headers: { ...key(), 'if-match': versions.bank } });
+    const number = '918273645';
+    lines.length = 0;
+    expect((await save({ ...account, accountNumber: number }, 'other')).status).toBe(401);
+    expect((await save({ ...account, accountNumber: number, branch: 'not-a-branch' }, 'passkey')).status).toBe(422);
+    expect((await save({ ...account, accountNumber: number }, 'passkey')).status).toBe(200);
+    // Stale version: refused once more, after one was saved.
+    expect((await save({ ...account, accountNumber: number }, 'passkey')).status).toBe(409);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join('\n')).not.toContain(number);
+    expect(JSON.stringify(sink.events)).not.toContain(number);
+  });
 
   it('sets the printed bank account after a confirmation, and changes back to an earlier one', async () => {
     const { h, id, get, send } = await owned();

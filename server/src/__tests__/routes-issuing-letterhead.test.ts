@@ -202,3 +202,17 @@ describe('letterhead data (MUT-1633)', () => {
     expect((await h.app.request('/v1/issuer/signature', { method: 'DELETE', headers: on })).status).toBe(403);
   });
 });
+
+describe('damaged pictures (MUT-2838)', () => {
+  it('MUT-2838: logo, signature and stamp answer 422 to a PNG whose picture data is damaged', async () => {
+    const h = issuingHarness();
+    const w = await profile(h);
+    // A whole PNG by its chunks, with the compressed pixels overwritten.
+    const damaged = new Uint8Array(PNG_2);
+    damaged.fill(0xaa, PNG_2.indexOf(0x78, 33), damaged.length - 16);
+    for (const path of ['/v1/issuer/logo', '/v1/issuer/signature', '/v1/issuer/stamp']) {
+      expect((await putImage(h, w.on, path, damaged)).status, path).toBe(422);
+      expect((await putImage(h, w.on, path, PNG_2)).status, path).toBe(204);
+    }
+  });
+});

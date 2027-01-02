@@ -202,6 +202,64 @@ describe('accountant client requests (MUT-2001)', () => {
     expect((await read(await mine(h, client))).items).toHaveLength(1);
   });
 
+  it.each([[true, ['Please share your books']], [false, []]] as const)('MUT-2001: with conversations on and the note switch %s, accepting writes the note as the thread’s first message only when on', async (noteOn, expected) => {
+    const h = harness({ accountantMessages: true, accountantRequestNoteToThread: noteOn });
+    const a = await approved(h);
+    const client = verify(h, await person(h, { sharing: false }));
+    const business = await businessOf(h, client, 'Café Nour');
+    const { id } = await read(await send(h, a, client.email, 'Please share your books'));
+    expect((await accept(h, client, id, [business])).status).toBe(200);
+    await settle();
+    const { threads } = await read(await h.app.request(`/v1/threads?profileId=${business}`, { headers: client.auth }));
+    const messages = [];
+    for (const t of threads as Array<{ id: string }>) messages.push(...(await read(await h.app.request(`/v1/threads/${t.id}`, { headers: client.auth }))).messages);
+    expect(messages.map((m: { body: string }) => m.body)).toEqual(expected);
+    if (noteOn) expect(messages[0]).toMatchObject({ from: 'accountant', mine: false });
+  });
+
+  it('MUT-2001: send, cancel, resend, accept, decline and the invite answers are each audited with ids only', async () => {
+    const h = harness();
+    const a = await approved(h);
+    const client = verify(h, await person(h, { sharing: false }));
+    const owner = await person(h, { displayName: 'Rana Haddad' });
+    const studio = await businessOf(h, owner, 'Rana Studio');
+    const shop = await businessOf(h, owner, 'Rana Shop');
+    const note = 'private-note-words';
+
+    // Cancel and resend on an address with no account.
+    const first = (await read(await send(h, a, 'later@client.ps', note))).id as string;
+    h.setNow(new Date(h.now().getTime() + DAY + 1000));
+    expect((await h.app.request(`${SEND}/${first}/resend`, json({}, a.auth))).status).toBe(200);
+    expect((await h.app.request(`${SEND}/${first}/cancel`, json({}, a.auth))).status).toBe(200);
+    // Accept by one person, decline by another.
+    const accepted = (await read(await send(h, a, client.email, note))).id as string;
+    expect((await accept(h, client, accepted, [client.personalId])).status).toBe(200);
+    const other = verify(h, await person(h, { sharing: false }));
+    const declined = (await read(await send(h, a, other.email, note))).id as string;
+    expect((await h.app.request(`/v1/me/accountant-requests/${declined}/decline`, json({}, other.auth))).status).toBe(204);
+    // The desk answers two invites.
+    for (const profile of [studio, shop]) expect((await inviteAccountant(h, owner, profile, a.email)).status).toBe(201);
+    const incoming = (await read(await list(h, a))).items.filter((r: { direction: string }) => r.direction === 'incoming') as Array<{ id: string; profileNames: string[] }>;
+    const inviteOf = (name: string) => incoming.find((r) => r.profileNames[0] === name)!.id;
+    expect((await h.app.request(`/v1/clients/invites/${inviteOf('Rana Studio')}/accept`, json({}, a.auth))).status).toBe(200);
+    expect((await h.app.request(`/v1/clients/invites/${inviteOf('Rana Shop')}/decline`, json({}, a.auth))).status).toBe(204);
+
+    const orgs = new Set<string>([studio, shop]);
+    for (const p of [a, client, other, owner]) for (const m of await h.store.memberships.listByUser(p.userId)) orgs.add(m.organizationId);
+    const rows = (await Promise.all([...orgs].map((o) => h.store.audit.listByOrganization(o, 500)))).flat().filter((r) => /^accountant\.(request|invite)\./.test(r.action));
+    const of = (action: string) => rows.filter((r) => r.action === action).map((r) => [r.actorId, r.entityId]);
+    expect(of('accountant.request.sent')).toEqual(expect.arrayContaining([[a.userId, first], [a.userId, accepted], [a.userId, declined]]));
+    expect(of('accountant.request.resent')).toEqual([[a.userId, first]]);
+    expect(of('accountant.request.cancelled')).toEqual([[a.userId, first]]);
+    expect(of('accountant.request.accepted')).toEqual([[client.userId, accepted]]);
+    expect(of('accountant.request.declined')).toEqual([[other.userId, declined]]);
+    // The desk's rows are the grants themselves, under the grants' ids.
+    expect(of('accountant.invite.accepted_on_desk')).toEqual([[a.userId, inviteOf('Rana Studio')]]);
+    expect(of('accountant.invite.declined_on_desk')).toEqual([[a.userId, inviteOf('Rana Shop')]]);
+    expect(rows.map((r) => r.metadata ?? {})).toEqual(rows.map(() => ({})));
+    expect(JSON.stringify(rows)).not.toMatch(/private-note-words|@/);
+  });
+
   it('a person who blocked the accountant doesn’t see their request and gets no notice', async () => {
     const h = harness();
     const a = await approved(h);

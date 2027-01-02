@@ -89,6 +89,16 @@ describe('a charge a Partner writes off or credits (MUT-2787, MUT-2684)', () => 
   });
 });
 
+describe('who a credit is written down to (MUT-2684)', () => {
+  it('MUT-2684: a Partner’s credit through Malafat is audited as that person, not the firm key', async () => {
+    const w = await world('Partner', 'malafat');
+    const due = await w.installment();
+    const { credit } = await w.must(await w.send(`/v1/receivables/${due.id}/credits`, { amount: '50.00', reason: 'Discount' }), 201);
+    const rows = (await w.h.store.audit.listByOrganization(w.firm.organizationId, 200)).filter((r) => r.action === 'receivable.credited' && r.entityId === due.id);
+    expect(rows).toMatchObject([{ actorType: 'USER', actorId: w.person.userId, metadata: { creditId: credit.id } }]);
+  });
+});
+
 describe('correcting money recorded in MTB3A, through Malafat (MUT-2787)', () => {
   it('keeps where it was recorded and its matter, and gives the corrected amount', async () => {
     const w = await world('Bookkeeper', 'malafat');
@@ -123,6 +133,18 @@ describe('looking up a save through Malafat (MUT-2685)', () => {
     await w.must(await w.h.app.request('/v1/expenses', json(expense, { ...w.partnerHeaders, 'idempotency-key': 'partners-own-01' })), 201);
     const stranger = await matrixWorld({ door: 'malafat', role: 'Bookkeeper', on: true });
     expect((await stranger.get('/v1/operations/partners-own-01')).status).toBe(404);
+  });
+
+  it('MUT-2685: on the same firm, Malafat acting as one member finds neither another member’s save nor the firm key’s', async () => {
+    const w = await world('Bookkeeper', 'malafat');
+    const body = { kind: 'received', amount: '30.00', currency: 'ILS', occurredOn: w.today, customerId: w.customer.id };
+    await w.must(await w.h.app.request('/v1/income', json(body, { ...w.partnerHeaders, 'idempotency-key': 'same-firm-partner-01' })), 201);
+    await w.must(await w.h.app.request('/v1/customers', json({ name: 'By the key', externalReference: { provider: 'MALAFAT', externalId: 'key-made-01' } }, { ...w.key, 'idempotency-key': 'same-firm-apikey-01' })), 201);
+    // Both keys exist on this firm: whoever saved them finds them.
+    expect((await w.get('/v1/operations/same-firm-partner-01', w.partnerHeaders)).status).toBe(200);
+    expect((await w.get('/v1/operations/same-firm-apikey-01', w.key)).status).toBe(200);
+    expect((await w.get('/v1/operations/same-firm-partner-01')).status).toBe(404);
+    expect((await w.get('/v1/operations/same-firm-apikey-01')).status).toBe(404);
   });
 
   it('lets the lost save be found and never recorded twice', async () => {

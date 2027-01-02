@@ -59,6 +59,37 @@ describe('the General matter reaches income saved before it (MUT-2788)', () => {
     expect(await matterOf(w, saved.id)).toBe(matter.id);
   });
 
+  it('MUT-2788: income of a client added before MTB3A owned the money stays with no matter', async () => {
+    const w = await world();
+    const { client, income } = await clientHere(w);
+    const saved = await w.must(await income(), 201);
+    later(w);
+    // The firm's money becomes MTB3A's only now, after the client was added.
+    for (const enabled of [false, true]) await w.h.store.organizations.setMoneyOwnerMtb3a({ id: w.firm.organizationId, enabled, at: w.h.now(), audit: [] });
+    later(w);
+    await w.must(await link(w, client.id), 200);
+    later(w);
+    await w.must(await general(w, client.id), 201);
+    expect(await matterOf(w, saved.id)).toBeNull();
+  });
+
+  it('MUT-2788: income dated in a closed month stays with no matter; an open month’s goes on the General one', async () => {
+    const w = await world();
+    const { client, income } = await clientHere(w);
+    const [year, month] = w.today.split('-').map(Number) as [number, number];
+    const lastMonth = new Date(Date.UTC(year, month - 2, 15)).toISOString().slice(0, 10);
+    const old = await w.must(await income({ occurredOn: lastMonth }), 201);
+    const open = await w.must(await income(), 201);
+    const closed = await w.h.store.organizations.closeMonth(w.firm.organizationId, lastMonth.slice(0, 7), null, w.h.now(), { actorId: w.partner.userId, requestId: null });
+    expect(closed.kind).toBe('closed');
+    later(w);
+    await w.must(await link(w, client.id), 200);
+    later(w);
+    const matter = await w.must(await general(w, client.id), 201);
+    expect(await matterOf(w, old.id)).toBeNull();
+    expect(await matterOf(w, open.id)).toBe(matter.id);
+  });
+
   it('leaves a client Malafat sent as it is', async () => {
     const w = await world();
     const theirs = await w.must(await w.send('/v1/customers', { name: 'Theirs', externalReference: ref('m-theirs') }, w.key), 201);

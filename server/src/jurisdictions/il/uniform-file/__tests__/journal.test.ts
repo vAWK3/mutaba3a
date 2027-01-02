@@ -78,6 +78,17 @@ describe('buildJournal (cash basis, double entry)', () => {
     expect(net('VATOUT')).toBe(18000n);
   });
 
+  it('MUT-2168: a tax invoice billing part of a transaction invoice posts income and VAT once, when its Owed settles; the 300 posts nothing', () => {
+    const request = doc('PAYMENT_REQUEST', 20, { lines: [line('Project', 1000)] });
+    const share = doc('TAX_INVOICE', 21, { originalId: request.id, lines: [line('Project, first half', 500)] });
+    const originals = new Map([[request.id, { docType: 'PAYMENT_REQUEST', number: 20 }]]);
+    expect(buildJournal(input({ documents: [request, share], originals })).entries).toEqual([]);
+    const { entries } = buildJournal(input({ documents: [request, share], originals, settled: new Set([share.id]) }));
+    expect(entries.map((e) => [e.ref.type, e.ref.number])).toEqual([[305, '21']]);
+    expect(shape(entries[0]!)).toEqual([`D ${CUSTOMER_KEY} 59000`, 'C INC1800 50000', 'C VATOUT 9000']);
+    expect(entries[0]!.base).toBeNull();
+  });
+
   it('a credit note reverses the income and VAT against the customer, naming its tax invoice; a refund pays it out', () => {
     const original = doc('TAX_INVOICE_RECEIPT', 5);
     const credit = doc('CREDIT_NOTE', 2, { originalId: original.id, refundId: 'r1', lines: [line('זיכוי', 50)] });

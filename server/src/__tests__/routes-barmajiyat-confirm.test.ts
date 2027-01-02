@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { challengeOf, identityApp, json, PASSWORD, provisionPerson, read, refusal, SAME_ORIGIN, totpNow, type IdentityApp, type TestPerson } from './helpers/identity-app.js';
+import { webauthnConfigOf } from '../auth/webauthn.js';
+import { challengeOf, identityApp, json, PASSWORD, PORTAL, provisionPerson, read, refusal, SAME_ORIGIN, totpNow, type IdentityApp, type TestPerson } from './helpers/identity-app.js';
+import { SoftAuthenticator } from './helpers/soft-authenticator.js';
 
 /** MUT-2586: "Confirm it's you" on the Barmajiyat page in place of the MTB3A password. */
 type Headers = Record<string, string>;
@@ -38,6 +40,27 @@ describe('POST /v1/sessions/current/confirm', () => {
     expect(await refusal(await close(h, other), 403)).toMatchObject({ code: 'RECENT_SIGN_IN_REQUIRED' });
     h.advance(11);
     expect(await refusal(await close(h, mine), 403)).toMatchObject({ code: 'RECENT_SIGN_IN_REQUIRED' });
+  });
+
+  const passkeyApp = () => identityApp({ app: { webauthn: webauthnConfigOf({ rpId: new URL(PORTAL).hostname, origins: PORTAL }) } });
+  const addPasskey = async (h: IdentityApp, headers: Headers) => {
+    const options = await h.app.request('/v1/passkeys/creation-options', json({}, headers));
+    if (options.status !== 200) return options;
+    const { challengeId, publicKey } = await read(options);
+    return h.app.request('/v1/passkeys', json({ challengeId, response: new SoftAuthenticator().create(publicKey, PORTAL) }, headers));
+  };
+  const remove = (h: IdentityApp, headers: Headers, id: string) => h.app.request(`/v1/passkeys/${id}`, { method: 'DELETE', headers });
+
+  it('MUT-2586: a confirmation lets a passkey be added and removed with no password, and adding is refused again after 10 minutes', async () => {
+    const h = passkeyApp();
+    const { web } = await linked(h);
+    expect(await refusal(await addPasskey(h, web), 403)).toMatchObject({ code: 'RECENT_SIGN_IN_REQUIRED' });
+    expect((await confirm(h, web, h.token(UID))).status).toBe(200);
+    const added = await addPasskey(h, web);
+    expect(added.status).toBe(201);
+    expect((await remove(h, web, (await read(added)).id)).status).toBe(204);
+    h.advance(11);
+    expect(await refusal(await addPasskey(h, web), 403)).toMatchObject({ code: 'RECENT_SIGN_IN_REQUIRED' });
   });
 
   it('refuses another Barmajiyat account, an old sign-in, an unreadable token and a person who is not connected; nothing changes', async () => {
