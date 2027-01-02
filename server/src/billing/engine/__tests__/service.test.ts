@@ -622,6 +622,9 @@ describe('BAR-350: one business that can’t pass its days', () => {
     expect((await h.call('POST', `${org}/gift`, { operator: true, body: { app: 'malafat', plan: 'starter', reason: 'test', by: 'op' } })).status).toBeLessThan(300);
     expect((await h.call('PUT', `${org}/discount`, { operator: true, body: { percent: 10, until: '2027-06-30' } })).status).toBeLessThan(300);
     expect((await h.call('PUT', `${org}/sold-to`, { body: { soldTo: party } })).status).toBeLessThan(300);
+    expect((await h.call('POST', `${org}/document-issued`, { body: {} })).status).toBeLessThan(300);
+    expect((await h.call('PUT', `${org}/lines/mtb3a.pack_receipts`, { uid, body: {} })).status).toBeLessThan(300);
+    expect((await h.call('DELETE', `${org}/lines/mtb3a.pack_receipts`, { uid })).status).toBeLessThan(300);
     expect((await h.call('PUT', `${org}/payer`, { uid, body: { accountId } })).status).toBe(503);
   });
   it('a business whose day is behind for a moment only passes it and gets its answer', async () => {
@@ -630,6 +633,39 @@ describe('BAR-350: one business that can’t pass its days', () => {
     h.setNow(new Date('2027-03-11T12:00:00Z')); await h.engine.job();
     (h.store as MemoryEngineStore).amend((state) => { state.orgs[orgId]!.day = '2027-03-10'; });
     expect((await buy('k2')).status).toBeLessThan(300);
+  });
+});
+
+// BAR-360 case 4. No pack is sold by the number yet, so the contract's suite can't ask it: this one is, in a catalog of its own.
+describe('more of a pack, said yes to by the payer who starts next month (BAR-360)', () => {
+  it.each([['they come', true, 3], ['they don’t', false, 1]] as const)('waits for them (%s)', async (_, comes, after) => {
+    const catalog = structuredClone(SUITE_CATALOG), mtb3a = catalog.apps.find((a) => a.app === 'mtb3a')!;
+    mtb3a.lines.push({ ...structuredClone(mtb3a.lines.find((l) => l.line === 'mtb3a.pack_documents')!), line: 'mtb3a.pack_many', many: true });
+    const h = harness('2027-01-01', { catalog });
+    const person = async () => {
+      const p = await h.adapter.seedPerson();
+      const accountId = ((await h.call('POST', '/engine/v1/accounts', { uid: p.uid, body: ACCOUNT })).body as { id: string }).id;
+      await h.engine.saveCard(accountId, CARD);
+      return { ...p, accountId };
+    };
+    const ada = await person(), bo = await person(), org = `/engine/v1/orgs/${await h.adapter.seedOrg(ada.uid)}`;
+    const ok = async (method: 'PUT' | 'POST', path: string, uid: string, body: object) => {
+      const r = await h.call(method, `${org}${path}`, { uid, body });
+      expect(r.status).toBeLessThan(300);
+      return r.body as { request: { id: string } };
+    };
+    await ok('PUT', '/payer', ada.uid, { accountId: ada.accountId });
+    await ok('PUT', '/lines/mtb3a.solo', ada.uid, {});
+    h.setNow(new Date('2027-01-31T12:00:00Z')); await h.engine.job();
+    await ok('PUT', '/lines/mtb3a.pack_many', ada.uid, { quantity: 1 });
+    const { request } = await ok('PUT', '/payer', ada.uid, { email: bo.email, lines: [{ line: 'mtb3a.pack_many', quantity: 3 }] });
+    await ok('POST', `/payer/requests/${request.id}/approve`, bo.uid, { accountId: bo.accountId });
+    if (!comes) await ok('PUT', '/payer', ada.uid, { accountId: ada.accountId });
+    h.setNow(new Date('2027-02-04T12:00:00Z')); await h.engine.job();
+    const february = (h.store as MemoryEngineStore).charges.filter((c) => c.line === 'mtb3a.pack_many' && c.month === '2027-02');
+    expect(february.reduce((n, c) => n + (c.quantity ?? 1), 0)).toBe(after);
+    expect(february.reduce((n, c) => n + c.amountMinor, 0)).toBe(after * 1900);
+    expect(february.map((c) => c.accountId)).toEqual(february.map(() => (comes ? bo.accountId : ada.accountId)));
   });
 });
 

@@ -1,7 +1,7 @@
 {
   "source": "barmajiyat-platform services/billing",
   "ref": "origin/mac-main",
-  "commit": "8ea6aba7d",
+  "commit": "7e95b4cc8",
   "version": "0.21.0",
   "files": {
     "engine.openapi.yaml": "d549d968c8d97e3bb72b5bedb6c3413e7c8981f7294c9b702eb3ef9a05d9878d",
@@ -12,6 +12,6 @@
     "calendar.ts": "dc4147e57e6a1e3ffaeb0c1d7c6072309fc45a0e2e9fa047c5dd4645ba5b76ce",
     "engine/types.ts": "b5fe093a57157e7fc5d14b10cfdcbfd78ae343b1bdce46f8f63ef386f2c606d1",
     "engine/bodies.ts": "dcd92a23dd73f53550329d684ebb354f0b428c4cc39e6ec64aa968c8bd8d002c",
-    "__tests__/conformance.ts": "277cff211e19c4c7c84d9d694de342882973e5ac814a4391febd6b5004225e9f"
+    "__tests__/conformance.ts": "a061bf03bc3b4bd62903aa43b9fd5b46299c3dfceaae9046ea77f7c7b872d2f4"
   }
 }

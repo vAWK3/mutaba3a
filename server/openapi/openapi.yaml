@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.715.0-mut2861
+  version: 1.717.0-mut2914
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -45690,6 +45690,9 @@ components:
           type: string
         names:
           $ref: "#/components/schemas/SetupNames"
+        nameManagedInMalafat:
+          type: boolean
+          description: "A Malafat firm: its main `name` is changed in Malafat, so show it read-only. The names per language, colour and links still change here. Left out otherwise (BAR-364)."
         colour:
           type: string
           nullable: true
@@ -55129,24 +55132,6 @@ components:
             - failed
       required:
         - state
-    TeamInviteAccepted:
-      type: object
-      properties:
-        orgId:
-          type: string
-        role:
-          type: string
-          enum:
-            - ADMIN
-            - MEMBER
-        status:
-          type: string
-          enum:
-            - ACTIVE
-      required:
-        - orgId
-        - role
-        - status
     OAuthCleanupSummary:
       type: object
       properties:
@@ -119272,66 +119257,6 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: "CONFLICT reason: the Team service's code (LAST_ADMIN, OWNER_PROTECTED, ALREADY_MEMBER …)"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "503":
-          description: SERVICE_UNAVAILABLE
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-  /v1/team/invites/{id}/accept:
-    post:
-      tags:
-        - Team
-      summary: Accept your own team invitation (BAR-46)
-      description: Accepts an invitation for the signed-in person's own linked Barmajiyat account, with their own verified address. Neither is taken from the request. The Team service refuses an invitation sent to another address. Joining a team gives no MTB3A role by itself.
-      security:
-        - session: []
-        - deviceSession: []
-      parameters:
-        - schema:
-            type: string
-            minLength: 1
-            maxLength: 128
-          required: true
-          name: id
-          in: path
-      responses:
-        "200":
-          description: "Accepted: the person is an active member of the team"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TeamInviteAccepted"
-        "401":
-          description: No valid session
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "403":
-          description: ROLE_NOT_PERMITTED reason NOT_LINKED, EMAIL_NOT_VERIFIED or INVITE_EMAIL_MISMATCH; PRINCIPAL_NOT_ACCEPTED
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "404":
-          description: NOT_FOUND reason INVITE_NOT_FOUND
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "409":
-          description: CONFLICT reason INVITE_EXPIRED, INVITE_NOT_PENDING or NOT_AUTHORITATIVE
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorEnvelope"
-        "429":
-          description: RATE_LIMITED
           content:
             application/json:
               schema:

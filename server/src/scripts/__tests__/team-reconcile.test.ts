@@ -11,7 +11,7 @@ const planReconcile = (d: TeamPlan, a: TeamState | null, k: KnownIds = known({ m
 const NOW = new Date('2026-12-26T10:00:00Z');
 function records(rows: Array<Pick<BusinessTeamRecord, 'organizationId' | 'source' | 'mirroredMemberIds'>> = [], over: Partial<ReconcileKnowledge> = {}) {
   const map = new Map(rows.map((r) => [r.organizationId, { ...r, updatedAt: NOW }]));
-  const teams = memoryBusinessTeams(map);
+  const teams = memoryBusinessTeams(map, new Map());
   let writes = 0;
   const options = (dryRun: boolean) => ({
     dryRun,

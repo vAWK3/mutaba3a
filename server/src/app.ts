@@ -2,8 +2,10 @@ import { collectionsPushRoutes } from './routes/collections-push.js';
 import type { Feature, FeatureBoard } from './features.js';
 import { withTeamAccess, type TeamAccessGate } from './identity/team-access.js';
 import type { TeamProfilesView } from './identity/team-profiles.js';
-import type { AddOwnedTeamBusinesses } from './identity/team-businesses.js';
+import { carryWithin, type AddOwnedTeamBusinesses } from './identity/team-businesses.js';
+import { createCarryTeamDetails, type TeamDetailsClient } from './identity/team-details.js';
 import type { TeamClient } from './identity/team-client.js';
+import { DEFAULT_LIVE_JURISDICTIONS } from './issuing/jurisdictions.js';
 import type { TeamRoster } from './identity/team-roster.js';
 import { coverageEndingOf, warnCoOwners } from './billing/coverage-ending.js';
 import { uniformFileLedgerOf } from './general-ledger/reader.js';
@@ -844,7 +846,7 @@ export interface AppDependencies {
   /** BAR-131 (TEAM_PROFILE_LIST): makes the record of a business the person owns that started in another app, as they open MTB3A; null/absent = off. */
   addOwnedTeamBusinesses?: AddOwnedTeamBusinesses | null;
   /** BAR-131: the Team service, for an app's sign-up that names the organization; null/absent = such a call is 503. */
-  teamOrganizations?: Pick<TeamClient, 'organization' | 'connectSelf'> | null;
+  teamOrganizations?: (Pick<TeamClient, 'organization' | 'connectSelf'> & TeamDetailsClient) | null;
   /** MUT-1893 (TEAM_ACCESS): refuses a person the team removed from a TEAM business; null/absent = MTB3A's memberships alone. */
   teamAccess?: TeamAccessGate | null;
   /** MUT-1893 (TEAM_ACCESS): who is on a business's Barmajiyat team, for its owner to give a role; null/absent = invitations only. */
@@ -1191,7 +1193,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.715.0-mut2861';
+export const API_VERSION = '1.717.0-mut2914';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -2244,11 +2246,13 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', adminSecurityRoutes({ store, logger: deps.logger }));
   // MUT-367: the signup review queue (operator; the store guard refuses every principal, as for accountSetup).
   app.route('/', adminSignupReviewRoutes({ store, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup, welcomeMail }));
+  // MUT-2898: what a business kept in the Team service before it had a record here.
+  const carryTeamDetails = deps.teamOrganizations ? createCarryTeamDetails({ store: deps.store, client: deps.teamOrganizations, now, live: deps.invoicingJurisdictions ?? DEFAULT_LIVE_JURISDICTIONS, prints: logoPrints }) : null;
   // MUT-459 (ADR-212): the portal's operator console. The unguarded base store, as /admin's: the store guard refuses
   // `operator` methods to every principal, and these routes reach them only through operatorGate.
   app.route('/', partnerProvisioningRoutes(deps.store, {
     vault: deps.clientIdentity?.vault ?? null,
-    person: { verifier: deps.identityVerifier ?? null, account: { passwordHasher, pepper: sessions.pepper, partnerProgram, signup: accountStart }, registerTeam: deps.registerBusinessTeam ?? null, organizations: deps.teamOrganizations ?? null },
+    person: { verifier: deps.identityVerifier ?? null, account: { passwordHasher, pepper: sessions.pepper, partnerProgram, signup: accountStart }, registerTeam: deps.registerBusinessTeam ?? null, organizations: deps.teamOrganizations ?? null, carryDetails: carryTeamDetails && ((input) => carryWithin(carryTeamDetails, input, deps.logger)) },
   }));
   // MUT-1751 (ADR-519): one answer for every app, with the switches the product's own gates read. Beneath the guard: the routes decide who asks.
   const entitlements = new EntitlementService(deps.store, {

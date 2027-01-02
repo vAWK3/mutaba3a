@@ -55,11 +55,8 @@ async function world(over: Partial<AppDependencies> = {}) {
     team: {
       memberOf: async () => ({ id: 'row', role: 'ADMIN', status: 'ACTIVE', isOwner: true, source: 'TEAM', cacheTtlSeconds: 60, outageGraceSeconds: 600 }),
       personChange: async () => ({ status: 200, body: { ok: true } }),
-      acceptInvite: async () => { throw new Error('not here'); },
     } as never,
     uidOf: async (userId) => uids.get(userId) ?? null,
-    verifiedEmailOf: async () => null,
-    forgetMembership: async () => {},
     pageOrigin: 'https://id.example.com',
     returnUrl: 'https://app.example.com/identity/return',
     requireStrong: false,

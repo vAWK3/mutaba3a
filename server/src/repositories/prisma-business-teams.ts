@@ -1,8 +1,8 @@
 import type { PrismaClient } from '@prisma/client';
-import type { BusinessTeamRecord, BusinessTeamRepository } from './ports.js';
+import type { BusinessTeamRecord, BusinessTeamRepository, TeamDetailsCarry } from './ports.js';
 
 /** BAR-46: the team records on Postgres. The backfill CLI uses it with a client of its own. */
-export function prismaBusinessTeams(prisma: () => Pick<PrismaClient, 'businessTeam' | '$executeRaw'>): BusinessTeamRepository {
+export function prismaBusinessTeams(prisma: () => Pick<PrismaClient, 'businessTeam' | 'teamDetailsCarry' | '$executeRaw' | '$queryRaw'>): BusinessTeamRepository {
   return {
     get: async (organizationId) => {
       const row = await prisma().businessTeam.findUnique({ where: { organizationId } });
@@ -19,5 +19,23 @@ export function prismaBusinessTeams(prisma: () => Pick<PrismaClient, 'businessTe
         UPDATE business_teams
         SET "mirroredMemberIds" = ARRAY(SELECT DISTINCT unnest("mirroredMemberIds" || ${[...memberIds]}::varchar[]) AS id ORDER BY id), "updatedAt" = ${at}
         WHERE "organizationId" = ${organizationId}::uuid AND source::text = 'MIRROR'`) > 0,
+    pendingDetails: async (organizationIds) =>
+      organizationIds.length === 0 ? [] : (await prisma().teamDetailsCarry.findMany({ where: { organizationId: { in: [...organizationIds] } }, select: { organizationId: true }, orderBy: { organizationId: 'asc' } })).map((r) => r.organizationId),
+    claimDetails: async ({ organizationId, at, until }) => {
+      const [row] = await prisma().$queryRaw<TeamDetailsCarry[]>`
+        UPDATE "team_details_carries" SET "claimedUntil" = ${until}
+        WHERE "organizationId" = ${organizationId}::uuid AND ("claimedUntil" IS NULL OR "claimedUntil" <= ${at})
+        RETURNING "savedAs", "fields", "identityVersion"`;
+      return row ?? null;
+    },
+    noteDetails: async ({ organizationId, savedAs, fields, identityVersion, at }) => {
+      await prisma().teamDetailsCarry.updateMany({ where: { organizationId }, data: { savedAs, fields: { set: [...fields] }, identityVersion, updatedAt: at } });
+    },
+    releaseDetails: async (organizationId) => {
+      await prisma().teamDetailsCarry.updateMany({ where: { organizationId }, data: { claimedUntil: null } });
+    },
+    endDetails: async (organizationId) => {
+      await prisma().teamDetailsCarry.deleteMany({ where: { organizationId } });
+    },
   };
 }

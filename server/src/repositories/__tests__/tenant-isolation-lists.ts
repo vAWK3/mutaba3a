@@ -20,6 +20,10 @@ export const OPERATOR_ONLY: readonly Listed[] = [
     methods: ['businessTeams.listTeamSourced', 'businessTeams.record', 'businessTeams.addMirrored'],
   },
   {
+    reason: 'MUT-2898: taking a new business’s details from the Team service, on its owner’s visit or an app’s sign-up, beneath the guard; names of fields only.',
+    methods: ['businessTeams.pendingDetails', 'businessTeams.claimDetails', 'businessTeams.noteDetails', 'businessTeams.releaseDetails', 'businessTeams.endDetails'],
+  },
+  {
     reason: 'Provisioning by the operator: it mints the key that will name the organization.',
     methods: ['apiKeys.create'],
   },
