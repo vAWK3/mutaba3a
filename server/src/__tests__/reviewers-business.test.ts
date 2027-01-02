@@ -150,6 +150,37 @@ describe('the billing engine', () => {
     expect(orgs[REVIEWERS_PROFILE_ID]!.pastDue).toBeUndefined();
   });
 
+  it.each(['pays', 'declines'] as const)('on a firm’s bill with another client, only the other client is billed when the card %s', async (card) => {
+    const [one, other, firm] = ['1', '2', '3'].map((n) => `00000000-0000-4000-9000-00000000000${n}`) as [string, string, string];
+    const was = engineHarness('2027-03-10');
+    const { uid } = await was.adapter.seedPerson();
+    const billTo = { legalName: 'Olive Office', email: 'pay@olive.example.test', address: { country: 'IL' } };
+    const accountId = ((await was.call('POST', '/engine/v1/accounts', { uid, body: { name: 'Olive', currency: 'ILS', billTo } })).body as { id: string }).id;
+    await was.engine.saveCard(accountId, CARD);
+    for (const id of [one, other]) {
+      expect((await was.call('PUT', `/engine/v1/orgs/${id}/payer`, { uid, body: { accountId, group: firm } })).status).toBe(200);
+      expect((await was.call('PUT', `/engine/v1/orgs/${id}/lines/mtb3a.solo`, { uid, body: {} })).status).toBe(200);
+    }
+    await was.adapter.advanceTo('2027-04-04');
+    const state = await was.store.read({ orgIds: [one, other, firm], documents: 'all' });
+    const due = Object.values(state.invoices).filter((i) => i.status === 'due');
+    expect(due.map((i) => i.lines.map((l) => l.orgId).sort())).toEqual([[one, other]]);
+    const full = due[0]!.totalMinor;
+
+    const h = engineHarness('2027-04-04');
+    await h.store.write(async (tx) => {
+      const none = await tx.load({ orgIds: [REVIEWERS_PROFILE_ID] });
+      await tx.save(none, JSON.parse(JSON.stringify(state).replaceAll(one, REVIEWERS_PROFILE_ID)), new Date('2027-04-04T12:00:00Z'));
+    });
+    if (card === 'declines') h.collector.declining.add(`cus_${accountId}`);
+    await h.engine.job();
+    expect(h.collector.bills.map((b) => b.totalMinor)).toEqual([full / 2]);
+    const { orgs, invoices, charges } = await h.store.read({ orgIds: [REVIEWERS_PROFILE_ID, other], documents: 'all' });
+    expect(invoices[due[0]!.id]).toMatchObject({ totalMinor: full / 2, status: card === 'pays' ? 'paid' : 'open' });
+    expect(Object.values(charges).filter((c) => c.month === '2027-04').map((c) => [c.orgId === other, c.totalMinor, c.status]).sort()).toEqual([[false, 0, 'paid'], [true, full / 2, card === 'pays' ? 'paid' : 'open']]);
+    expect([orgs[REVIEWERS_PROFILE_ID]!.pastDue !== undefined, orgs[other]!.pastDue !== undefined]).toEqual([false, card === 'declines']);
+  });
+
   it('the same line on an ordinary business is charged by the daily run', async () => {
     const { h } = await buy('00000000-0000-4000-9000-000000000001');
     const bought = h.collector.bills.length;
