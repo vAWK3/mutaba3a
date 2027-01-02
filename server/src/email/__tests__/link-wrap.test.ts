@@ -17,9 +17,15 @@ describe('long links on a phone', () => {
     optOut: { text: '', label: 'e', href: url('optout'), after: '' },
   });
 
-  it.each(paths)('%s: behind its own words and on a line of its own in the text part', (path) => {
+  it.each(paths.filter((p) => p !== 'inline'))('%s: behind its own words and on a line of its own in the text part', (path) => {
     expect(hrefsOf(html)).toContain(url(path));
     expect(text.split('\n')).toContain(url(path));
+  });
+
+  it('MUT-2884: an address in a sentence is printed once in each part, and pressed where it stands', () => {
+    expect(text.split(url('inline'))).toHaveLength(2);
+    expect(hrefsOf(html).filter((h) => h === url('inline'))).toHaveLength(1);
+    expect(seen(html).split(url('inline'))).toHaveLength(2);
   });
 
   it('prints only the address a sentence names, left to right, where it may break anywhere', () => {
