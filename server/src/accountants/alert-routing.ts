@@ -30,6 +30,15 @@ async function officeRecipients(store: RoutingStore, officeId: string, holderId:
   return [...owners].map((userId) => ({ userId, to: 'owner' as const }));
 }
 
+/** MUT-2869: the grant through whose office this person gets the client's alerts, holding none themselves; null when there is none. */
+export async function routedGrantOf(store: RoutingStore, userId: string, organizationId: string): Promise<AccountantGrantRecord | null> {
+  for (const grant of await store.accountantGrants.listByOrganization(organizationId)) {
+    if (grant.status !== 'ACTIVE' || grant.accountantUserId === null || grant.officeOrganizationId === null) continue;
+    if ((await officeRecipients(store, grant.officeOrganizationId, grant.accountantUserId, organizationId)).some((r) => r.userId === userId)) return grant;
+  }
+  return null;
+}
+
 /** Who a client's alert reaches: one entry per person, the manager or the owners for an office's grants, the holder otherwise. */
 export async function routedAccountantsOf(store: RoutingStore, organizationId: string): Promise<RoutedRecipient[]> {
   const grants = (await store.accountantGrants.listByOrganization(organizationId)).filter((g: AccountantGrantRecord) => g.status === 'ACTIVE' && g.accountantUserId !== null);
