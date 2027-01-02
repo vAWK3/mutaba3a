@@ -504,3 +504,29 @@ describe('MUT-2057: why a cheque bounced, when, and the bank fee', () => {
     expect(w.logs.join('\n')).not.toContain('SECRET-NOTE-9');
   });
 });
+
+describe('MUT-2824: a cheque bundle sent again with the same key after a 5xx', () => {
+  it('refuses other details and records nothing more; the first details still answer with the bundle', async () => {
+    const { app, as, get, store, client } = await setup();
+    const append = store.audit.append;
+    // The bundle is committed, then the first audit row fails: a 500 that releases the key.
+    store.audit.append = async (...args) => {
+      if (args[0].action !== 'payment.recorded') return append(...args);
+      store.audit.append = append;
+      throw new Error('the database went away after the bundle committed');
+    };
+    const key = { 'idempotency-key': `bundle-${++seq}` };
+    const send = (second: string) =>
+      app.request('/v1/cheque-bundles', json({ customerId: client.id, currency: 'ILS', cheques: [{ ...cheque({ number: '1' }), amount: '200.00' }, { ...cheque({ number: '2' }), amount: second }] }, { ...as, ...key }));
+    expect((await send('200.00')).status).toBe(500);
+    const changed = await send('300.00');
+    expect(changed.status).toBe(422);
+    expect((await read(changed)).error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+    const recorded = (await get('/v1/cheques')).items as Loose[];
+    expect(recorded.map((c) => c.amount)).toEqual(['200.00', '200.00']);
+    const same = await send('200.00');
+    expect(same.status).toBe(201);
+    expect((await read(same)).cheques.map((c: Loose) => c.id).sort()).toEqual(recorded.map((c) => c.id).sort());
+    expect((await get('/v1/cheques')).items).toHaveLength(2);
+  });
+});
