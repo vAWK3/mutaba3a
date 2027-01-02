@@ -3,6 +3,7 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { todayFor, validationError } from '../agreements/compose.js';
 import { deskGrantsOf, deskScopeOf } from '../accountants/office.js';
+import { readOnlyAmong } from '../auth/billing-gate.js';
 import { assertClientReadable, type AppEnv } from '../auth/middleware.js';
 import { accountantReadOnly } from '../auth/writability.js';
 import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
@@ -380,12 +381,13 @@ export function documentRequestBatchRoutes({ requests: configured, store, accoun
       const [asked, organizations, month] = await Promise.all([askedAlready(actor.office.id, known, documents), store.organizations.getByIds(known), monthOf(c, actor.office.id)]);
       const byId = new Map(organizations.map((o) => [o.id, o]));
       const { tellClient } = requests().deps;
+      const unpaid = await readOnlyAmong(c, store, known);
       const rows = await mapSome(ids, async (profileId) => {
         const organization = byId.get(profileId);
         if (!organization) return { profileId, name: null, reach: 'NONE' as const, canWrite: false, openRequestId: null };
         const contact = await clientContact(store, organization);
         const reach = contact.email ? ('EMAIL' as const) : (await tellClient?.reaches(profileId, actor.office.id)) ? ('APP' as const) : contact.phone ? ('LINK' as const) : ('NONE' as const);
-        return { profileId, name: contact.name, reach, canWrite: await mayWrite(c, actor.user, desk.get(profileId)), openRequestId: asked.get(profileId) ?? null };
+        return { profileId, name: contact.name, reach, canWrite: !unpaid.has(profileId) && (await mayWrite(c, actor.user, desk.get(profileId))), openRequestId: asked.get(profileId) ?? null };
       });
       return c.json({ clients: rows, month }, 200);
     },
@@ -441,7 +443,8 @@ export function documentRequestBatchRoutes({ requests: configured, store, accoun
       if (input.dueOn && input.dueOn < todayFor(office, now)) throw validationError('DUE_DATE_PAST', 'The date has passed', { field: 'dueOn' });
       const ids = input.clients.map((r) => r.profileId);
       if (new Set(ids).size !== ids.length) throw validationError('CLIENT_TWICE', 'A client is named twice', { field: 'clients' });
-      const writable = await mapSome(ids, (p) => mayWrite(c, user, desk.get(p)));
+      const unpaid = await readOnlyAmong(c, store, ids.filter((p) => desk.has(p)));
+      const writable = await mapSome(ids, async (p) => !unpaid.has(p) && (await mayWrite(c, user, desk.get(p))));
       const refused = ids.filter((_, i) => !writable[i]);
       if (refused.length > 0) throw validationError('CLIENTS_NOT_WRITABLE', 'You can’t write to some of these clients', { field: 'clients', profileIds: refused });
       const list = input.listId ? await batches.getList(office.id, input.listId) : null;
@@ -537,7 +540,8 @@ export function documentRequestBatchRoutes({ requests: configured, store, accoun
       if (!all.some((r) => desk.has(r.organizationId)) && batch.createdByUserId !== user.id) throw notFound();
       if (await sendingNow(batch)) throw new ApiError('CONFLICT', 'The batch is still being sent', { reason: 'STILL_SENDING' });
       const left = all.filter((r) => r.state !== 'ASKED' && desk.has(r.organizationId));
-      const writable = await mapSome(left, (r) => mayWrite(c, user, desk.get(r.organizationId)));
+      const unpaid = await readOnlyAmong(c, store, left.map((r) => r.organizationId));
+      const writable = await mapSome(left, async (r) => !unpaid.has(r.organizationId) && (await mayWrite(c, user, desk.get(r.organizationId))));
       const mine = left.filter((_, i) => writable[i]).map((r) => r.organizationId);
       if (mine.length === 0) throw new ApiError('CONFLICT', 'Nobody is left to ask', { reason: 'NOTHING_TO_SEND' });
       if (batch.dueOn && batch.dueOn < todayFor(office, c.get('now')())) throw validationError('DUE_DATE_PAST', 'The date has passed', { field: 'dueOn' });

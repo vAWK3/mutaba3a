@@ -1,0 +1,366 @@
+import { randomUUID } from 'node:crypto';
+import pino from 'pino';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { SESSION_ORGANIZATION_INDEPENDENT_ROUTES, type AppDependencies } from '../app.js';
+import { MemoryAttachmentStorage } from '../attachments/storage.js';
+import { gatePersonLevel } from '../auth/billing-gate.js';
+import { buildRouteAccessIndex } from '../auth/middleware.js';
+import { LOCKED_OPEN_ENDPOINTS, PERSON_LEVEL_GATE, READ_POSTS, type GateClass } from '../billing/gate.js';
+import { createTeamConfirm } from '../identity/team-confirm.js';
+import type { TeamChange } from '../identity/team-client.js';
+import { IdNumberVault } from '../payroll/id-number.js';
+import { HoursSealer } from '../payroll/hours/figures.js';
+import { profileIdVault } from '../pii/sealed-id.js';
+import { MemoryLedgerStore } from '../repositories/memory.js';
+import { businessOf, idem, issuingHarness, json, person, read, shared, type Loose, type Person } from './helpers/accountants.js';
+import { FakeMakhzan, HOOK_SECRET } from './helpers/makhzan.js';
+
+/**
+ * MUT-2869: every route that names no profile in the header, against the business it changes. The list is the server's
+ * own (its organization-independent set and its route table), so a new route is asked about the moment it exists.
+ */
+
+/** The in-memory store makes its own ids: a test names one of them the reviewers' business (MUT-2868). */
+const stand = vi.hoisted(() => ({ id: null as string | null }));
+vi.mock('../reviewers.js', async (original) => {
+  const real = await original<typeof import('../reviewers.js')>();
+  return { ...real, isReviewers: (id: string | null | undefined) => real.isReviewers(id) || (stand.id !== null && id === stand.id) };
+});
+
+const SAFE = new Set(['GET', 'HEAD']);
+const PDF = new TextEncoder().encode('%PDF-1.4 hello');
+const MONTH = '2026-11';
+
+async function world(over: Partial<AppDependencies> = {}) {
+  const store = new MemoryLedgerStore({ starterPlan: true, paidBusinessCaps: true });
+  /** Each business has a plan of its own, on a bill paid in time unless it is in here. */
+  const unpaid = new Set<string>();
+  const paying = new Set<string>();
+  store.organizationLines = async (ids) => ids.filter((id) => paying.has(id)).map((organizationId) => ({ organizationId, tier: 'BUSINESS' as const, until: null, ...(unpaid.has(organizationId) ? { unpaid: true as const } : {}) }));
+  const storage = new MemoryAttachmentStorage();
+  const uids = new Map<string, string>();
+  const teamConfirm = createTeamConfirm({
+    verifier: { verify: async (token) => ({ uid: token.split(':')[0]!, email: null, emailVerified: true, authTime: h.now() }) as never },
+    team: {
+      memberOf: async () => ({ id: 'row', role: 'ADMIN', status: 'ACTIVE', isOwner: true, source: 'TEAM', cacheTtlSeconds: 60, outageGraceSeconds: 600 }),
+      personChange: async () => ({ status: 200, body: { ok: true } }),
+      acceptInvite: async () => { throw new Error('not here'); },
+    } as never,
+    uidOf: async (userId) => uids.get(userId) ?? null,
+    verifiedEmailOf: async () => null,
+    forgetMembership: async () => {},
+    pageOrigin: 'https://id.example.com',
+    returnUrl: 'https://app.example.com/identity/return',
+    requireStrong: false,
+    now: () => h.now(),
+  } as Parameters<typeof createTeamConfirm>[0]);
+  const queue = { enqueue: async () => undefined };
+  const h = issuingHarness({
+    store,
+    billingGate: true,
+    attachments: storage,
+    // Everything on, as in route-security: what a switched-off feature answers (404) says nothing about the gate.
+    savingsGoals: true, yourYear: true, moneyIn: true, ownWithdrawals: true, cheques: true, supplierCredits: true, documentInquiries: true,
+    accountingExport: true, receiptsLibrary: true, accountantProvisioning: true, vatPeriodReminders: true, accountantMessages: true, accountantRequests: true,
+    payroll: { vault: new IdNumberVault('gate-person-routes-payroll-key-32-characters!', 'gate-person-routes-pepper-32-characters-long'), form101: true },
+    payrollHours: { sealer: new HoursSealer('gate-person-routes-payroll-key-32-characters!') },
+    clientIdentity: { vault: profileIdVault('gate-person-routes-profile-key-32-characters!', 'gate-person-routes-pepper-32-characters-long') },
+    accountantOffice: true, clientFees: true, clientAnswers: 'all', makhzan: { client: new FakeMakhzan().client, webhookSecret: HOOK_SECRET },
+    booksCheck: { fx: null }, reviewInbox: true, partnerProgram: { on: true, attributeProvisioned: true, attributePilot: true },
+    emailReceipts: { on: true, allPaid: true }, malafatDelegation: true, partnerApps: true, issuingDevices: { on: true }, entitlementsApi: true,
+    generalLedger: { accountantOpens: true }, shareLinks: true, ownerInvites: true, periodDownloads: true, documentsZipJob: true, businessHome: true, accountantWrite: true,
+    bankStatements: { dispatcher: queue }, invoiceInbox: { dispatcher: queue, forAll: true }, invoiceCopies: true,
+    receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: queue },
+    teamConfirm,
+    logger: pino({ level: 'silent' }),
+    ...over,
+  });
+  const owner = await person(h, { displayName: 'Nour' });
+  uids.set(owner.userId, 'uid-owner');
+  const studio = await businessOf(h, owner, 'Studio');
+  paying.add(studio);
+  const accountant = await shared(h, owner, studio);
+  const grants = await read(await h.app.request(`/v1/profiles/${studio}/accountants`, { headers: owner.auth }));
+  const grantId = (grants.items ?? grants)[0].id as string;
+  expect((await h.app.request(`/v1/profiles/${studio}/accountants/${grantId}/write`, json({ canWrite: true }, owner.auth, 'PUT'))).status).toBe(200);
+  const made = await h.app.request('/v1/accountant-office', json({ name: 'Dar Accounting', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, accountant.auth, 'PUT'));
+  expect(made.status).toBe(200);
+  const office = (await read(made)).office.profileId as string;
+  paying.add(office);
+  const send = (who: Person, method: string, path: string, body?: unknown, extra: Record<string, string> = {}) =>
+    h.app.request(path, body === undefined ? { method, headers: { ...who.auth, ...idem(), ...extra } } : json(body, { ...who.auth, ...idem(), ...extra }, method));
+  const ok = async (who: Person, method: string, path: string, body?: unknown, extra: Record<string, string> = {}): Promise<Loose> => {
+    const res = await send(who, method, path, body, extra);
+    if (res.status >= 300) throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`);
+    return res.status === 204 ? null : read(res);
+  };
+  return { h, store, storage, unpaid, paying, owner, studio, accountant, grantId, office, send, ok };
+}
+type World = Awaited<ReturnType<typeof world>>;
+
+/** The endpoint with the studio as its profile and nobody's ids elsewhere, and an empty body: the gate answers first. */
+async function knock(w: World, who: Person, endpoint: string, profileId = w.studio): Promise<number> {
+  const [method, path] = endpoint.split(' ') as [string, string];
+  const url = path.replace(':profileId', profileId).replace(/:(\w+)/g, () => randomUUID());
+  return (await w.send(who, method, url, SAFE.has(method) || method === 'DELETE' ? undefined : {})).status;
+}
+/** Asked of many clients at once: the office has paid, and some of the clients haven't. */
+const batchOf = (clients: readonly string[]) => ({ documents: [{ documentType: 'id_card' }], dueOn: '2026-11-20', clients: clients.map((profileId) => ({ profileId, language: 'ar' })) });
+async function answering402(w: World, who: Person, endpoints: readonly string[], profileId?: string): Promise<string[]> {
+  const refused: string[] = [];
+  for (const endpoint of endpoints) if ((await knock(w, who, endpoint, profileId)) === 402) refused.push(endpoint);
+  return refused;
+}
+
+const classesOf = (endpoint: string): readonly GateClass[] => { const rule = PERSON_LEVEL_GATE[endpoint]!; return typeof rule === 'string' ? [rule] : rule; };
+const all = [...SESSION_ORGANIZATION_INDEPENDENT_ROUTES].sort();
+const reads = all.filter((e) => e.startsWith('GET ') || READ_POSTS.has(e));
+const writes = all.filter((e) => !reads.includes(e));
+const writesOf = (gateClass: GateClass) => writes.filter((e) => classesOf(e).includes(gateClass));
+/** They end the account or its sessions, so the walk does not press them; 'open' here and in LOCKED_OPEN_ENDPOINTS. */
+const ENDS_THE_SESSION = (endpoint: string) => LOCKED_OPEN_ENDPOINTS.has(endpoint) || /sign-out|\/closure|DELETE \/v1\/(device-)?sessions|DELETE \/v1\/me$/.test(endpoint);
+
+describe('the classification is the server’s own route table', () => {
+  it('classifies every organization-independent route, and names none that is not there', () => {
+    expect(all.filter((endpoint) => !(endpoint in PERSON_LEVEL_GATE))).toEqual([]);
+    expect(Object.keys(PERSON_LEVEL_GATE).filter((endpoint) => !SESSION_ORGANIZATION_INDEPENDENT_ROUTES.has(endpoint))).toEqual([]);
+  });
+
+  it('finds each of them in the table the server routes by', async () => {
+    const { h } = await world();
+    const table = buildRouteAccessIndex(h.app.openAPIRegistry.definitions, h.app.routes);
+    expect(all.filter((endpoint) => !table.has(endpoint))).toEqual([]);
+  });
+
+  it('puts no write of a business with the person: only what has no business yet, and what never was one’s', () => {
+    expect(writesOf('person')).toMatchInlineSnapshot(`
+      [
+        "DELETE /v1/inbox/:entryId",
+        "PATCH /v1/inbox/:entryId",
+        "POST /v1/inbox",
+        "POST /v1/profiles",
+        "PUT /v1/accountant-office",
+      ]
+    `);
+  });
+});
+
+describe('an unpaid business', () => {
+  let w: World;
+  beforeAll(async () => {
+    w = await world();
+    w.unpaid.add(w.studio);
+  });
+
+  it('takes no write from its owner, though their Personal profile is open', async () => {
+    const endpoints = writesOf('pathProfile');
+    expect(endpoints.length).toBeGreaterThan(20);
+    expect(await answering402(w, w.owner, endpoints)).toEqual(endpoints);
+  });
+
+  it('takes none from its accountant, whose office has paid', async () => {
+    const endpoints = writesOf('client');
+    expect(endpoints.length).toBeGreaterThan(35);
+    expect(await answering402(w, w.accountant, endpoints)).toEqual(endpoints);
+  });
+
+  it('is not held against the office: its own books, desk and messages stay open', async () => {
+    expect(await answering402(w, w.accountant, writesOf('office').filter((e) => !classesOf(e).includes('client')))).toEqual([]);
+  });
+
+  it('reads everything, and keeps every open door', async () => {
+    const doors = [...reads, ...writesOf('open')].filter((e) => !ENDS_THE_SESSION(e));
+    expect(await answering402(w, w.owner, doors)).toEqual([]);
+    expect(await answering402(w, w.accountant, doors)).toEqual([]);
+  });
+
+  it('says nothing to somebody who isn’t in it', async () => {
+    const stranger = await person(w.h);
+    const endpoints = [...writesOf('pathProfile'), ...writesOf('client')];
+    expect(await answering402(w, stranger, endpoints)).toEqual([]);
+  });
+
+  it('names the business in the refusal, with the answer the other routes give', async () => {
+    const res = await w.send(w.owner, 'PUT', `/v1/profiles/${w.studio}/reporting-rhythm`, {});
+    expect(res.status).toBe(402);
+    expect((await read(res)).error).toMatchObject({ code: 'SUBSCRIPTION_LAPSED', details: { profileId: w.studio, state: 'READ_ONLY' } });
+  });
+});
+
+describe('an office with an unpaid bill', () => {
+  it('writes nothing in its own name, and still works its clients’ books', async () => {
+    const w = await world();
+    w.unpaid.add(w.office);
+    const endpoints = writesOf('office');
+    expect(await answering402(w, w.accountant, endpoints)).toEqual(endpoints);
+    expect(await answering402(w, w.accountant, writesOf('client').filter((e) => !classesOf(e).includes('office')))).toEqual([]);
+    expect(await answering402(w, w.accountant, reads.filter((e) => !ENDS_THE_SESSION(e)))).toEqual([]);
+  });
+});
+
+describe('nobody is refused who shouldn’t be', () => {
+  const pressed = all.filter((e) => !ENDS_THE_SESSION(e));
+
+  it('with every business paid, no route answers 402', async () => {
+    const w = await world();
+    expect(await answering402(w, w.owner, pressed)).toEqual([]);
+    expect(await answering402(w, w.accountant, pressed)).toEqual([]);
+  });
+
+  it('the store reviewers’ business never answers 402, whatever it owes', async () => {
+    const w = await world();
+    w.unpaid.add(w.studio);
+    stand.id = w.studio;
+    try {
+      expect(await answering402(w, w.owner, pressed)).toEqual([]);
+      expect(await answering402(w, w.accountant, pressed)).toEqual([]);
+      expect((await w.send(w.owner, 'POST', '/v1/expenses', { amount: '12.00', currency: 'ILS', occurredOn: '2026-11-01', title: 'Paper' }, { 'x-mutaba3a-profile': w.studio })).status).toBe(201);
+    } finally {
+      stand.id = null;
+    }
+  });
+
+  it('with the gate off, an unpaid business writes as before', async () => {
+    const w = await world({ billingGate: false });
+    w.unpaid.add(w.studio);
+    w.unpaid.add(w.office);
+    expect(await answering402(w, w.owner, pressed)).toEqual([]);
+    expect(await answering402(w, w.accountant, pressed)).toEqual([]);
+  });
+});
+
+describe('a route nobody classified', () => {
+  const ask = async (w: World, who: Person, method: string, endpoint: string, path: string) => {
+    const c = { req: { method, path }, get: (key: string) => (key === 'now' ? w.h.now : undefined), set: () => {} };
+    return gatePersonLevel(c as never, { user: { id: who.userId } } as never, endpoint, w.store).then(() => 'allowed', (err: { code: string }) => err.code);
+  };
+
+  it('refuses a write while any business it could change is unpaid, and lets reads through', async () => {
+    const w = await world();
+    expect(await ask(w, w.owner, 'POST', 'POST /v1/brand-new', '/v1/brand-new')).toBe('allowed');
+    w.unpaid.add(w.studio);
+    expect(await ask(w, w.owner, 'POST', 'POST /v1/brand-new', '/v1/brand-new')).toBe('SUBSCRIPTION_LAPSED');
+    expect(await ask(w, w.owner, 'GET', 'GET /v1/brand-new', '/v1/brand-new')).toBe('allowed');
+    // The accountant isn't a member: the path says whose it is.
+    expect(await ask(w, w.accountant, 'POST', 'POST /v1/brand-new', '/v1/brand-new')).toBe('allowed');
+    expect(await ask(w, w.accountant, 'POST', 'POST /v1/clients/:profileId/brand-new', `/v1/clients/${w.studio}/brand-new`)).toBe('SUBSCRIPTION_LAPSED');
+  });
+});
+
+/** Each route that asks for itself: everything is set up while the business is paid, then the write is made. */
+type Probe = (w: World) => Promise<() => Promise<Response>>;
+const thread = async (w: World) => (await w.ok(w.owner, 'POST', '/v1/threads', { profileId: w.studio, grantId: w.grantId })).id as string;
+const sender = async (w: World) => (await w.ok(w.owner, 'POST', '/v1/receipt-email/senders', { email: 'receipts@studio-nour.ps', profileId: w.studio })).id as string;
+async function payYourself(w: World) {
+  await w.store.taxIdentities.put(w.studio, { legalName: null, tradeName: null, businessType: 'EXEMPT', incomeTaxTrack: null, activity: 'SERVICES', companyNumber: null, withholdingFileNumber: null, vatFileNumber: null, fieldChanges: {}, answered: null }, null, w.h.now());
+  const { item } = await w.ok(w.owner, 'POST', '/v1/regular-items', { kind: 'PAY_YOURSELF', name: null, currency: 'ILS', amount: '900.00', intervalMonths: 1, startMonth: MONTH, payDay: 5, moneyKind: 'FROM_BUSINESS', businessId: w.studio }, { 'x-mutaba3a-profile': w.owner.personalId });
+  return `/v1/regular-items/${item.id}/months/${MONTH}`;
+}
+const INVITE: TeamChange = { kind: 'invite', email: 'sami@studio.ps', role: 'MEMBER' } as TeamChange;
+const REMOVE: TeamChange = { kind: 'remove', id: 'uid-9' };
+const you = (w: World) => ({ 'x-mutaba3a-profile': w.owner.personalId });
+const startConfirm = async (w: World, change: TeamChange) => new URL((await w.ok(w.owner, 'POST', '/v1/team/confirm/start', { orgId: w.studio, change })).url).searchParams.get('state')!;
+const TOKEN = 'uid-owner:a-long-enough-identity-token';
+
+const PROBES: Record<string, Probe> = {
+  'POST /v1/threads': async (w) => () => w.send(w.owner, 'POST', '/v1/threads', { profileId: w.studio, grantId: w.grantId }),
+  'POST /v1/threads/:id/messages': async (w) => { const id = await thread(w); return () => w.send(w.owner, 'POST', `/v1/threads/${id}/messages`, { body: 'Can you check March?' }); },
+  'POST /v1/threads/:id/files': async (w) => { const id = await thread(w); return () => w.send(w.owner, 'POST', `/v1/threads/${id}/files`, { filename: 'receipt.pdf', mimeType: 'application/pdf', sizeBytes: PDF.length }); },
+  'POST /v1/threads/:id/files/:fileId/complete': async (w) => {
+    const id = await thread(w);
+    const started = await w.ok(w.owner, 'POST', `/v1/threads/${id}/files`, { filename: 'receipt.pdf', mimeType: 'application/pdf', sizeBytes: PDF.length });
+    w.storage.put(new URL(started.upload.url).pathname.replace(/^\/+/, '').replace(/^upload\//, ''), { sizeBytes: PDF.length, contentType: 'application/pdf' }, PDF);
+    return () => w.send(w.owner, 'POST', `/v1/threads/${id}/files/${(started.file ?? started).id}/complete`);
+  },
+  'POST /v1/threads/:id/files/from-source': async (w) => { const id = await thread(w); return () => w.send(w.owner, 'POST', `/v1/threads/${id}/files/from-source`, { sourceId: `mtb3a:${randomUUID()}` }); },
+  'POST /v1/receipt-email/senders': async (w) => () => w.send(w.owner, 'POST', '/v1/receipt-email/senders', { email: 'receipts@studio-nour.ps', profileId: w.studio }),
+  'PATCH /v1/receipt-email/senders/:senderId': async (w) => { const id = await sender(w); return () => w.send(w.owner, 'PATCH', `/v1/receipt-email/senders/${id}`, { profileId: w.studio }); },
+  'POST /v1/receipt-email/senders/:senderId/resend': async (w) => { const id = await sender(w); return () => w.send(w.owner, 'POST', `/v1/receipt-email/senders/${id}/resend`, {}); },
+  'PUT /v1/regular-items/:itemId/months/:month': async (w) => { const path = await payYourself(w); return () => w.send(w.owner, 'PUT', path, { answer: 'RECEIVED' }, you(w)); },
+  'DELETE /v1/regular-items/:itemId/months/:month': async (w) => { const path = await payYourself(w); await w.ok(w.owner, 'PUT', path, { answer: 'RECEIVED' }, you(w)); return () => w.send(w.owner, 'DELETE', path, undefined, you(w)); },
+  'POST /v1/me/accountant-requests/:id/accept': async (w) => {
+    const other = await person(w.h, { displayName: 'Hadi Khatib' });
+    const people = (w.store as unknown as { people: Map<string, { emailVerifiedAt: Date | null }> }).people;
+    for (const p of [other, w.owner]) people.get(p.userId)!.emailVerifiedAt = w.h.now();
+    await w.store.provision.setApproval({ userId: other.userId, enabled: true, createLimitPerDay: null, lookupLimitPerDay: null, at: w.h.now() });
+    await w.ok(other, 'POST', '/v1/clients/requests', { email: w.owner.email });
+    const mine = await w.ok(w.owner, 'GET', '/v1/me/accountant-requests');
+    const id = (mine.items ?? mine.requests)[0].id as string;
+    return () => w.send(w.owner, 'POST', `/v1/me/accountant-requests/${id}/accept`, { profileIds: [w.studio] });
+  },
+  'POST /v1/team/confirm/start': async (w) => () => w.send(w.owner, 'POST', '/v1/team/confirm/start', { orgId: w.studio, change: INVITE }),
+  'POST /v1/team/confirm/complete': async (w) => { const state = await startConfirm(w, INVITE); return () => w.send(w.owner, 'POST', '/v1/team/confirm/complete', { state, idToken: TOKEN }); },
+  'POST /v1/team/changes': async (w) => {
+    await w.ok(w.owner, 'POST', '/v1/team/confirm/complete', { state: await startConfirm(w, REMOVE), idToken: TOKEN });
+    return () => w.send(w.owner, 'POST', '/v1/team/changes', { orgId: w.studio, change: INVITE });
+  },
+  'PUT /v1/accountant-office': async (w) => () => w.send(w.accountant, 'PUT', '/v1/accountant-office', { profileId: w.office }),
+  'POST /v1/clients/document-request-batches': async (w) => () => w.send(w.accountant, 'POST', '/v1/clients/document-request-batches', { documents: [{ documentType: 'id_card' }], dueOn: '2026-11-20', clients: [{ profileId: w.studio, language: 'ar' }] }),
+  'POST /v1/clients/document-request-batches/:batchId/retry': async (w) => () => w.send(w.accountant, 'POST', `/v1/clients/document-request-batches/${randomUUID()}/retry`, {}),
+};
+
+describe('the routes that ask for themselves', () => {
+  it('each has a probe here', () => {
+    expect(Object.keys(PROBES).sort()).toEqual(writesOf('route').sort());
+  });
+
+  const own = Object.keys(PROBES).filter((e) => !classesOf(e).includes('office'));
+  it.each(own)('%s', async (endpoint) => {
+    const paid = await world();
+    const allowed = await (await PROBES[endpoint]!(paid))();
+    // A source or a saved state the probe didn't make may be missing; what matters is that billing didn't answer.
+    expect([endpoint, allowed.status === 402, allowed.status < 500]).toEqual([endpoint, false, true]);
+    if (!endpoint.endsWith('from-source')) expect([allowed.status < 300, allowed.status < 300 ? '' : await allowed.text()]).toEqual([true, '']);
+    const w = await world();
+    const write = await PROBES[endpoint]!(w);
+    for (const id of [w.studio, w.office]) w.unpaid.add(id);
+    const refused = await write();
+    expect(refused.status).toBe(402);
+    expect((await read(refused)).error.code).toBe('SUBSCRIPTION_LAPSED');
+  });
+
+  it('an unpaid business still takes somebody off its team', async () => {
+    const w = await world();
+    w.unpaid.add(w.studio);
+    const res = await w.send(w.owner, 'POST', '/v1/team/confirm/complete', { state: await startConfirm(w, REMOVE), idToken: TOKEN });
+    expect([res.status, (await read(res)).state]).toEqual([200, 'applied']);
+  });
+
+  it('a month of a business that owes can’t be taken back, and nothing about it changes', async () => {
+    const w = await world();
+    const path = await payYourself(w);
+    await w.ok(w.owner, 'PUT', path, { answer: 'RECEIVED' }, you(w));
+    w.unpaid.add(w.studio);
+    expect((await w.send(w.owner, 'DELETE', path, undefined, you(w))).status).toBe(402);
+    expect(await w.store.ownWithdrawals.listByPerson(w.owner.userId, {})).toHaveLength(1);
+  });
+});
+
+describe('one ask sent to many clients', () => {
+  async function two() {
+    const w = await world();
+    await w.store.integrations.connect({ organizationId: w.office, provider: 'DOCS', externalTenantId: w.office, displayName: 'Makhzan', connectedByApiKeyId: null, at: w.h.now() });
+    await w.store.entitlements.grant({ row: { id: randomUUID(), organizationId: w.office, key: 'docs.requests', limits: null, source: 'OPERATOR', sourceProvider: null, sourceRef: null, startsAt: w.h.now(), endsAt: null, revokedAt: null, grantedBy: 'operator', createdAt: w.h.now() }, audit: [] });
+    const other = await person(w.h, { displayName: 'Omar' });
+    const paid = await businessOf(w.h, other, 'Paid client');
+    w.paying.add(paid);
+    await shared(w.h, other, paid, w.accountant);
+    const grants = await read(await w.h.app.request(`/v1/profiles/${paid}/accountants`, { headers: other.auth }));
+    await w.ok(other, 'PUT', `/v1/profiles/${paid}/accountants/${(grants.items ?? grants)[0].id}/write`, { canWrite: true });
+    return { w, paid };
+  }
+
+  it('shows the unpaid client as one it can’t write to, and asks nothing of it', async () => {
+    const { w, paid } = await two();
+    const check = async () => ((await w.ok(w.accountant, 'POST', '/v1/clients/document-request-batches/check', { documents: [{ documentType: 'id_card' }], clients: [w.studio, paid] })).clients as Loose[]).map((c) => c.canWrite);
+    expect(await check()).toEqual([true, true]);
+    w.unpaid.add(w.studio);
+    expect(await check()).toEqual([false, true]);
+    const refused = await w.send(w.accountant, 'POST', '/v1/clients/document-request-batches', batchOf([w.studio, paid]));
+    expect(refused.status).toBe(422);
+    expect((await read(refused)).error.details).toMatchObject({ reason: 'CLIENTS_NOT_WRITABLE', profileIds: [w.studio] });
+    expect((await w.send(w.accountant, 'POST', '/v1/clients/document-request-batches', batchOf([paid]))).status).toBeLessThan(300);
+    w.unpaid.delete(w.studio);
+    expect((await w.send(w.accountant, 'POST', '/v1/clients/document-request-batches', batchOf([w.studio, paid]))).status).toBeLessThan(300);
+  });
+});

@@ -2671,7 +2671,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // BAR-85: always mounted so the dark-launch gate answers 404 while off; the stub is never reached then.
   {
     const offTeamConfirm = { start: () => { throw new ApiError('NOT_FOUND', 'Not found'); }, complete: () => { throw new ApiError('NOT_FOUND', 'Not found'); }, write: () => { throw new ApiError('NOT_FOUND', 'Not found'); }, acceptInvite: () => { throw new ApiError('NOT_FOUND', 'Not found'); }, endSession: () => undefined } as unknown as TeamConfirm;
-    app.route('/', teamConfirmRoutes({ confirm: deps.teamConfirm ?? offTeamConfirm }));
+    app.route('/', teamConfirmRoutes({ confirm: deps.teamConfirm ?? offTeamConfirm, store: deps.store }));
   }
   app.route('/', oauthCleanupRoutes(deps.store));
   app.route('/', mcpRoutes({ service: oauthService, store: deps.store, agentAccessForAll: deps.agentAccessForAll ?? false, guardedStore: store, reporter, rateLimiter: deps.oauth?.agentLimiter ?? limiterFor('agent', AGENT_REQUESTS_PER_MINUTE), personRateLimiter: deps.oauth?.agentPersonLimiter ?? limiterFor('agentPerson', AGENT_PERSON_REQUESTS_PER_MINUTE), badTokenLimiter: limiterFor('mcpBadToken', deps.mcpBadTokenLimit ?? BAD_TOKEN_LOOKUPS_PER_MINUTE), paths: requestPaths, allowedOrigins: [...(sessions.portalOrigin ? [sessions.portalOrigin] : []), ...(deps.mcpAllowedOrigins ?? [])], version: deps.version,
