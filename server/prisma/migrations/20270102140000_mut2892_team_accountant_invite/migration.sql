@@ -1,0 +1,3 @@
+-- MUT-2892: which Barmajiyat Team invitation an accountant invite was opened from, for which Barmajiyat account, so one that was used, declined or removed is never opened again. Additive, nullable; every existing row stays null.
+-- Rollback: ALTER TABLE "accountant_grants" DROP COLUMN IF EXISTS "teamInviteId"; ALTER TABLE "accountant_grants" DROP COLUMN IF EXISTS "teamInviteExpiresAt"; ALTER TABLE "accountant_grants" DROP COLUMN IF EXISTS "teamInviteUid";
+ALTER TABLE "accountant_grants" ADD COLUMN "teamInviteId" VARCHAR(128), ADD COLUMN "teamInviteExpiresAt" TIMESTAMP(3), ADD COLUMN "teamInviteUid" VARCHAR(128);

@@ -23,7 +23,7 @@ import { landingUrl } from './landingUrl';
 // MUT-1019: a partner's /join/<code> too: it is the sign-up, with the code held in memory.
 // MUT-2052: a campaign mail's /go/<token> too: it is on its way to the page the link names.
 // MUT-1045: the phone's /device-check too: it is mid-way through the check for the app's Create an account.
-const SIGNED_OUT_PAGES = new Set(['/sign-in', '/setup', '/malafat', '/malafat/return', '/identity/return', '/signup', '/recover', '/accountant-invite', '/owner-invite', '/share', '/mail-off', '/verify-sender', '/s', '/q', '/device-check', '/u', '/101', '/bp']);
+const SIGNED_OUT_PAGES = new Set(['/sign-in', '/setup', '/malafat', '/malafat/return', '/identity/return', '/signup', '/recover', '/accountant-invite', '/waiting-invite', '/owner-invite', '/share', '/mail-off', '/verify-sender', '/s', '/q', '/device-check', '/u', '/101', '/bp']);
 
 export function SessionBridge() {
   const queryClient = useQueryClient();

@@ -165,8 +165,10 @@ export function useSetAccountantWrite(profileId: string) {
 /** `off`: the server answers 404 (SHARE_LINKS off): the Links column hides itself and Accountants takes the page. */
 export type ShareLinksState = { off: true } | ({ off: false } & ShareLinkList);
 
-export function useShareLinks(profileId: string) {
+/** `on` false: the person has no links (MUT-2892), so nothing is asked. */
+export function useShareLinks(profileId: string, on = true) {
   return useQuery({
+    enabled: on,
     queryKey: shareLinksKey(profileId),
     queryFn: async ({ signal }): Promise<ShareLinksState> => {
       try {

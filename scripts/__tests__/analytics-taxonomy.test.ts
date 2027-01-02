@@ -1020,6 +1020,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       month_closed: ['portal'],
       month_reopened: ['portal'],
       payment_recorded: ['portal', 'ios', 'android'],
+      // MUT-2763: portal only until the phone's ticket.
+      payment_withholding_saved: ['portal'],
       // MUT-309: a payment on a vendor bill (the portal's bill drawer; the phone follows).
       bill_payment_recorded: ['portal', 'ios', 'android'],
       // MUT-1809: supplier credit notes (portal).

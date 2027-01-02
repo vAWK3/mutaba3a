@@ -287,3 +287,27 @@ describe('MUT-2551: the Suppliers list and Add supplier by role', () => {
     expect((await h.app.request('/v1/suppliers/overview', { headers: lina.on() })).status).toBe(200);
   });
 });
+
+describe('MUT-2890: a supplier’s country, by role and by business', () => {
+  const countryOf = async (h: Harness, as: Person, id: string) => (await read(await h.app.request(`/v1/vendors/${id}`, { headers: as.on() }))).country;
+
+  it('refuses a SUBMITTER, and the country stays as it was', async () => {
+    const { h, lina, omar } = await setup();
+    const paz = await read(await h.app.request('/v1/vendors', json({ name: 'Paz' }, lina.on(idem()))));
+    await expectRole(await h.app.request(`/v1/vendors/${paz.id}`, json({ country: 'CY' }, omar.on(), 'PATCH')), { action: 'suppliers.create', role: 'SUBMITTER' });
+    expect(await countryOf(h, lina, paz.id)).toBeNull();
+    expect((await h.app.request(`/v1/vendors/${paz.id}`, json({ country: 'CY' }, lina.on(), 'PATCH'))).status).toBe(200);
+    expect(await countryOf(h, lina, paz.id)).toBe('CY');
+  });
+
+  it('answers 404 for another business’s supplier, and its country stays as it was', async () => {
+    const { h, rana } = await setup();
+    const other = (await read(await h.app.request('/admin/v1/organizations', json({ name: `Firm ${++seq}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, admin)))) as { id: string };
+    const sami = await person(h, other.id, 'Sami Nasser');
+    const theirs = await read(await h.app.request('/v1/vendors', json({ name: 'Delek' }, sami.on(idem()))));
+    const res = await h.app.request(`/v1/vendors/${theirs.id}`, json({ country: 'CY' }, rana.on(), 'PATCH'));
+    expect(res.status).toBe(404);
+    expect((await read(res)).error.code).toBe('NOT_FOUND');
+    expect(await countryOf(h, sami, theirs.id)).toBeNull();
+  });
+});

@@ -197,7 +197,7 @@ export const OPERATOR_ONLY: readonly Listed[] = [
   },
   {
     reason: 'The public invite page and the view stamp: keyed by digest or person, beneath the guard.',
-    methods: ['accountantGrants.countActiveBefore', 'accountantGrants.signupAndAccept', 'accountantGrants.touchViewed'],
+    methods: ['accountantGrants.countActiveBefore', 'accountantGrants.openTeamInvite', 'accountantGrants.signupAndAccept', 'accountantGrants.touchViewed'],
   },
   {
     reason: 'The closure worker: keyed by the person who closed.',

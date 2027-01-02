@@ -300,3 +300,31 @@ describe('a bill from a receipt (D8)', () => {
     expect(await store.expenseReceipts.getById(firm.id, receipt.id)).toMatchObject({ filingStatus: 'TO_REVIEW', billId: null });
   });
 });
+
+describe('MUT-2824: a bill payment sent again with the same key after a 5xx', () => {
+  it('refuses another amount and records nothing more; the first details still answer with the payment', async () => {
+    const { app, as, get, store, addBill } = await setup();
+    const bill = await addBill();
+    const record = store.bills.recordPayment;
+    // The payment commits, then the request fails: a 500 that releases the key.
+    store.bills.recordPayment = async (...args) => {
+      store.bills.recordPayment = record;
+      await record(...args);
+      throw new Error('the database went away after the payment committed');
+    };
+    const key = idem();
+    const send = (amount: string) =>
+      app.request('/v1/bill-payments', json({ currency: 'ILS', paidOn: '2026-11-20', method: 'BANK', amount, allocations: [{ billId: bill.id, amount }] }, { ...as(), ...key }));
+    expect((await send('100.00')).status).toBe(500);
+    const changed = await send('200.00');
+    expect(changed.status).toBe(422);
+    expect((await read(changed)).error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+    const payments = (await read(await get('/v1/bill-payments'))).items;
+    expect(payments).toHaveLength(1);
+    expect(payments[0]).toMatchObject({ amount: '100.00' });
+    const same = await send('100.00');
+    expect(same.status).toBe(201);
+    expect((await read(same)).id).toBe(payments[0].id);
+    expect((await read(await get('/v1/bill-payments'))).items).toHaveLength(1);
+  });
+});

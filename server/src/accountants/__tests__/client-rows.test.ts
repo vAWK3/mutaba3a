@@ -29,6 +29,9 @@ function grant(organizationId: string, over: Partial<AccountantGrantRecord> = {}
     contactPhone: null,
     canWrite: true,
     origin: 'OWNER_INVITE',
+    teamInviteId: null,
+    teamInviteExpiresAt: null,
+    teamInviteUid: null,
     createdAt: at(1),
     ...over,
   };

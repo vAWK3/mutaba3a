@@ -1107,7 +1107,7 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   // MUT-981: an accountant message's mute page and its one-click unsubscribe (the signed token is the credential).
   'POST /v1/mail-preferences/accountant-messages', 'POST /v1/mail-preferences/accountant-messages/unsubscribe',
   // MUT-559: an accountant invite's check, and signing up from it (the token in the body, D3).
-  'POST /v1/accountant-invites/check', 'POST /v1/accountant-invites/signup',
+  'POST /v1/accountant-invites/check', 'POST /v1/accountant-invites/waiting', 'POST /v1/accountant-invites/signup',
   // MUT-993: an employee's upload link (the token in the body is the credential).
   'POST /v1/upload-links/check', 'POST /v1/upload-links/uploads', 'POST /v1/upload-links/uploads/complete',
   // MUT-1902: an employee's Form 101 (the invitation's token in the body, then its own signed session).
