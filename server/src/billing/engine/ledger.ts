@@ -158,6 +158,8 @@ export interface OrgState {
   linesOn?: Record<string, Day>;
   /** By counted line and month, one it was off all through for want of payment and came back after: its count is free (BAR-372). Gone once it is counted. */
   closed?: Record<string, true>;
+  /** By counted line that is off, the day it went off, where a bill that is now paid turned it off before the one that keeps it off (BAR-372). */
+  wentOff?: Record<string, Day>;
   /** By charge that isn't paid yet, the day after the first whole calendar month it pays for (BAR-348). */
   whole?: Record<string, Day>;
   /** The day after the first whole calendar month that was paid for. */
@@ -292,7 +294,10 @@ export const aloneOff = (org: OrgState, line: string, day: Day): boolean => {
   return (from !== undefined && day >= from) || (org.linesOn?.[line] !== undefined && day < org.linesOn[line]) || org.lines.some((l) => l.line === line && l.stopped === true);
 };
 /** The day a line went off for want of payment, while it is off on `day`. None while it waits for its days to pass after it was paid (`linesOn`): that stretch is over. */
-const lineSince = (org: OrgState, line: string, day: Day): Day | undefined => [offSince(org, day, appOf(line)), aloneFrom(org, line)].filter((d) => d !== undefined && d <= day).sort()[0];
+const lineSince = (org: OrgState, line: string, day: Day): Day | undefined => {
+  const from = [offSince(org, day, appOf(line)), aloneFrom(org, line)].filter((d) => d !== undefined && d <= day).sort()[0];
+  return from === undefined ? undefined : [from, org.wentOff?.[line] ?? from].sort()[0];
+};
 const lineOff = (org: OrgState, line: string, day: Day): boolean => offSince(org, day, appOf(line)) !== undefined || aloneOff(org, line, day);
 const billOf = (org: OrgState, c: Pick<OwnCharge, 'invoiceId' | 'line'>): string => c.invoiceId ?? [`+${c.line}`, `+${appOf(c.line)}`].find((k) => org.bills?.[k]) ?? '';
 /** Off for a bill nobody paid in time. A trial isn't on the bill yet, so it runs to its last day. */
@@ -552,6 +557,7 @@ export class Ledger {
     delete org.pastDue;
     delete org.bills;
     delete org.linesOn;
+    delete org.wentOff;
     delete org.unpaidPlans;
   }
   private costsNothing(c: OwnCharge): void {
@@ -793,7 +799,10 @@ export class Ledger {
     pay();
     const org = this.org(orgId), now = counted();
     for (const [line, since] of was) {
-      if (since === undefined || now.get(line) !== undefined) continue;
+      if (since === undefined) continue;
+      const still = now.get(line);
+      if (still !== undefined) { if (since < still) (org.wentOff ??= {})[line] = since; continue; }
+      if (org.wentOff) delete org.wentOff[line];
       for (let m = since.endsWith('-01') ? monthOf(since) : addMonths(monthOf(since), 1); lastOf(m) < day; m = addMonths(m, 1)) (org.closed ??= {})[`${line}|${m}`] = true;
     }
   }
@@ -833,7 +842,7 @@ export class Ledger {
           // Off only for this answer, and it turned nothing off: as when a bill is paid.
           if (this.org(orgId).pastDue?.kept) this.partPaid(orgId, today);
           else if (this.org(orgId).pastDue && this.org(orgId).pastDue!.paidOn === undefined) this.paidNow(orgId, today);
-          else this.daysToPay(orgId, today);
+          else this.keepingClosed(orgId, today, () => this.daysToPay(orgId, today));
         }
         else {
           const less = this.ease(orgId, today), { bills, pastDue } = this.org(orgId), bill = bills?.[documentId];
