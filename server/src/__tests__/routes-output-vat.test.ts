@@ -114,12 +114,15 @@ describe('a tax document with no Owed behind it (MUT-1278)', () => {
     expect(await w.books()).toBe('270.00');
   });
 
-  it('a credit note cannot be issued against it (no Owed to credit), so nothing nets', async () => {
+  it('a credit note cannot be issued against it (it has no client, and a credit note needs one), so nothing nets', async () => {
     const h = issuingHarness({ store: new MemoryLedgerStore() });
     const w = await world(h);
     const doc = await walkIn(w);
-    const res = await h.app.request('/v1/issued-documents', json({ docType: 'CREDIT_NOTE', documentDate: '2026-11-06', currency: 'ILS', language: 'en', customerId: w.customerId, originalId: doc.id, lines: line('100.00') }, { ...w.on, ...idem() }));
-    expect(res.status).not.toBe(201);
+    // Sent with no client, as the document has none. MUT-2842 covers crediting it.
+    expect(doc.customerId).toBeNull();
+    const res = await h.app.request('/v1/issued-documents', json({ docType: 'CREDIT_NOTE', documentDate: '2026-11-06', currency: 'ILS', language: 'en', originalId: doc.id, lines: line('100.00') }, { ...w.on, ...idem() }));
+    const body = (await res.json()) as { error: { code: string; details?: { field?: string } } };
+    expect([res.status, body.error.code, body.error.details?.field]).toEqual([422, 'VALIDATION_FAILED', 'customerId']);
     expect(await w.vat()).toBe('90.00');
   });
 

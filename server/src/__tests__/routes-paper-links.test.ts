@@ -105,3 +105,22 @@ describe('MUT-2178: Link to… picker read', () => {
     expect((await off.get(`/v1/receipts/${orid}/link-targets`)).status).toBe(404);
   });
 });
+
+describe('MUT-2177: Matches on a delivery note’s Link to…', () => {
+  it('MUT-2177 AC6: the same supplier’s bill or expense within 14 days is in matches; outside the window or another supplier’s is not', async () => {
+    const h = await setup();
+    const billOn = (issueDate: string, vendor = 'Ramallah Print House') => h.addBill({ issueDate, vendor, reference: null });
+    const expenseOn = (occurredOn: string, vendor = 'Ramallah Print House') => h.addExpense({ occurredOn, vendor });
+    const inBill = await billOn('2026-12-04');
+    const inExpense = await expenseOn('2026-11-06');
+    await billOn('2026-11-05');
+    await expenseOn('2026-11-05');
+    await billOn('2026-11-20', 'Somebody Else');
+    await expenseOn('2026-11-20', 'Somebody Else');
+    const note = await h.upload('DELIVERY_NOTE', { vendorName: h.field('Ramallah Print House'), date: h.field('2026-11-20') });
+    const res = await read(await h.get(`/v1/receipts/${note}/link-targets`));
+    expect(res.matches.map((m: Loose) => [m.type, m.id]).sort()).toEqual([['bill', inBill.id], ['expense', inExpense.id]]);
+    // The others are still there to pick by hand.
+    expect([res.bills.length, res.expenses.length]).toEqual([3, 3]);
+  });
+});

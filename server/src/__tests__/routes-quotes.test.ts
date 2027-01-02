@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import pino from 'pino';
+import { FakePushSender } from '../push/fake-sender.js';
+import { createPushService } from '../push/service.js';
 import { quoteIdOf } from '../notifications/sources/reminders.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import type { AppDependencies } from '../app.js';
@@ -288,6 +291,38 @@ describe('the customer’s address (MUT-2545)', () => {
     expect(text).not.toMatch(/SECRET/);
     expect(text).not.toContain(t.profileId);
     expect(text).not.toContain(t.customerId);
+  });
+});
+
+describe('a request for changes reaches the owners (MUT-2572)', () => {
+  it('MUT-2572: both owners are pushed (number only, never the note) and mailed; with documentNotices off an owner keeps the bell and gets no mail', async () => {
+    const store = new MemoryLedgerStore();
+    const sender = new FakePushSender();
+    const t = await setup({ store, push: createPushService({ store, sender, logger: pino({ level: 'silent' }) }) });
+    const coOwner = await person(t.h);
+    expect((await t.h.app.request(`/admin/v1/users/${coOwner.userId}/memberships`, json({ organizationId: t.profileId, role: 'OWNER' }, ADMIN))).status).toBe(201);
+    for (const [who, token] of [[t.owner, 'phone-owner'], [coOwner, 'phone-co']] as const) expect((await t.h.app.request('/v1/push-devices', json({ platform: 'ios', token }, who.auth))).status).toBeLessThan(300);
+    const mailsTo = (who: Person) => t.h.transport.list({ to: who.email }).filter((m) => m.template === 'quote-changes-asked');
+    const bellOf = async (who: Person) => (await store.notifications.recentOf(who.userId, new Date(0), 50)).filter((r) => r.kind === 'quote_changes_asked');
+    const ask = async (note: string) => {
+      const doc = await t.sent();
+      expect((await t.link('request-changes', { token: await t.token(doc.id), note })).status).toBe(200);
+      return doc;
+    };
+
+    await ask('SECRET-ASK lower please');
+    expect(sender.deliveries.map((d) => d.token).sort()).toEqual(['phone-co', 'phone-owner']);
+    expect(JSON.stringify(sender.deliveries)).not.toContain('SECRET-ASK');
+    for (const who of [t.owner, coOwner]) {
+      expect(mailsTo(who)).toHaveLength(1);
+      expect(JSON.stringify(mailsTo(who))).not.toContain('SECRET-ASK');
+      expect(await bellOf(who)).toHaveLength(1);
+    }
+
+    expect((await t.h.app.request('/v1/me/mail-prefs', json({ category: 'documentNotices', on: false }, coOwner.auth, 'PUT'))).status).toBe(200);
+    await ask('And sooner');
+    expect([mailsTo(t.owner).length, mailsTo(coOwner).length]).toEqual([2, 1]);
+    expect((await bellOf(coOwner)).map((r) => r.subjectRef).sort()).toEqual(['QT-0001', 'QT-0002']);
   });
 });
 

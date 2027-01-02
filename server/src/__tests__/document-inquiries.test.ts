@@ -318,6 +318,42 @@ describe('the push and the mail', () => {
   });
 });
 
+describe('MUT-1563: a muted accountant, and the audit trail', () => {
+  it.each([
+    ['push', true],
+    ['mail', false],
+  ])('MUT-1563: after the client mutes the accountant a new question sends the client no %s, and is still listed', async (_channel, withPhone) => {
+    const d = await desk();
+    if (withPhone) await phone(d, d.owner, 'tok-owner');
+    const heard = await asked(d);
+    await drain(d);
+    const toOwner = () => [d.sender.deliveries.filter((p) => p.token === 'tok-owner').length, d.h.transport.list({ to: d.owner.email }).filter((m) => m.template === 'document-inquiry').length];
+    // Before the mute: pushed with a phone, mailed without one.
+    expect(toOwner()).toEqual(withPhone ? [1, 0] : [0, 1]);
+    const put = await call(d, 'PUT', `/v1/me/accountant-message-mutes/${d.accountant.userId}`, d.owner, { muted: true });
+    expect(put.status, await put.clone().text()).toBe(200);
+    d.h.setNow(new Date(d.h.now().getTime() + HOUR));
+    const muted = await asked(d, { subjectId: await receiptedExpenseOn(d.h, d.owner, d.book, 'Muted') });
+    await drain(d);
+    expect(toOwner()).toEqual(withPhone ? [1, 0] : [0, 1]);
+    const listed = (await read(await call(d, 'GET', `/v1/threads?profileId=${d.book}&kinds=accountant,document_inquiry`, d.owner))).threads.map((t: Loose) => t.id);
+    expect(listed.sort()).toEqual([heard.id, muted.id].sort());
+  });
+
+  it('MUT-1563: asking and closing write thread.created and thread.closed with ids and codes only', async () => {
+    const d = await desk();
+    const t = await asked(d, { text: 'secret words' });
+    expect((await close(d, t.id)).status).toBe(200);
+    const rows = (await d.store.audit.listByOrganization(d.book, 100)).filter((r) => r.entityType === 'support_thread' && r.entityId === t.id);
+    const row = (action: string) => rows.filter((r) => r.action === action);
+    expect(row('thread.created')).toMatchObject([{ actorType: 'USER', actorId: d.accountant.userId }]);
+    expect(row('thread.created')[0]!.metadata).toEqual({ kind: 'document_inquiry', subjectType: 'expense', subjectId: d.expense, reasons: 'missing_receipt' });
+    expect(row('thread.closed')).toMatchObject([{ actorType: 'USER', actorId: d.accountant.userId }]);
+    expect(row('thread.closed')[0]!.metadata).toEqual({ kind: 'document_inquiry' });
+    expect(JSON.stringify(rows)).not.toMatch(/secret|Fuel|@/);
+  });
+});
+
 describe('«إرفاق كإيصال»: the answer’s file is also the receipt', () => {
   async function uploaded(d: Desk, threadId: string): Promise<string> {
     const body = await read(await call(d, 'POST', `/v1/threads/${threadId}/files`, d.owner, { filename: 'receipt.pdf', mimeType: 'application/pdf', sizeBytes: PDF.length }));
