@@ -21,6 +21,17 @@
 - Release: after the server with migration `20270102140000_mut2892_team_accountant_invite`; the phone build comes after this server.
 - Files: server/src/routes/{accountants,me}.ts, accountants/grants.ts; src/hosted/pages/client-books/managerRules.ts; tests routes-accountant-team-invites, routes-client-books-shown, managerRules, ClientBooks; qa portal accountant-invite, sharing.
 
+## 2027-01-02 - MUT-2913: a Malafat firm's printed fields are read-only for a partner who didn't create it
+- Why: the server refuses those fields (MUT-2647) but the portal still offered them, and Save failed with a general error.
+- Changed: the owner's tax identity answer names them (`setInMalafat`); the form shows them read-only with "Managed in Malafat", and the business-type card is not shown. The payment list in the income drawer has no stray bullets. API 1.718.0.
+- Tests written, not run (Basel, 2 January): routes-malafat-firm-tax-identity, TaxIdentityFormMalafat.
+
+## 2027-01-02 - A detail MTB3A refuses is not deleted from Team (MUT-2898, ADR-846)
+- Why: MTB3A told Team the details were taken even when it had left one out, and Team then deleted it.
+- Changed: while any value is refused, Team is not told; every visit tries again, so a correction in Team or a value filled in here ends it. A warning names the fields and the business, never a value.
+- Release: ships with MUT-2898. No migration.
+- Tests written, not run (Basel, 2 January): team-details.
+
 ## 2027-01-02 - team:backfill leaves another app's business alone (BAR-131)
 - Why: `team:backfill -- --apply` sent every business to the Team service. One that started in another app is refused there (409), and the run stopped before the businesses after it.
 - Changed: each business is asked about first. A home app that isn't MTB3A, or a team that runs itself (TEAM), is skipped and named, with nothing recorded as mirrored. A refusal as not MTB3A's no longer stops the run.

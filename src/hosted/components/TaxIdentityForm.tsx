@@ -71,8 +71,10 @@ export function TaxIdentityForm({ formId, identity, changed, changedLabelKey, re
   const t = useT();
   const ids = useId();
   const withAddress = address !== undefined;
+  // MUT-2913: what the server says this person can't change here.
+  const locked: ReadonlySet<string> = new Set(identity.setInMalafat ?? []);
   const read = draftOf(identity, null);
-  const prefilled = prefillName !== undefined && prefillName.trim() !== '' && read.legalName === '' ? prefillName.trim() : null;
+  const prefilled = prefillName !== undefined && prefillName.trim() !== '' && read.legalName === '' && !locked.has('legalName') ? prefillName.trim() : null;
   const [draft, setDraft] = useState<IdentityDraft>(() => (prefilled !== null ? { ...read, legalName: prefilled } : read));
   const savedAddress: AddressDraft = { line1: address?.line1 ?? '', city: address?.city ?? '' };
   const [addr, setAddr] = useState<AddressDraft>(savedAddress);
@@ -167,7 +169,7 @@ export function TaxIdentityForm({ formId, identity, changed, changedLabelKey, re
       <label className="form-label" htmlFor={`${ids}-${key}`}>
         {label}
       </label>
-      <input id={`${ids}-${key}`} className="input" dir="auto" autoComplete="off" value={draft[key]} onChange={(e) => set(key, e.target.value)} aria-invalid={serverKey(key) !== null || undefined} />
+      <input id={`${ids}-${key}`} className="input" dir="auto" autoComplete="off" value={draft[key]} readOnly={locked.has(key)} onChange={(e) => set(key, e.target.value)} aria-invalid={serverKey(key) !== null || undefined} />
       {serverKey(key) && <p className="form-error">{t(serverKey(key)!)}</p>}
       {extra}
     </div>
@@ -190,6 +192,7 @@ export function TaxIdentityForm({ formId, identity, changed, changedLabelKey, re
             inputMode="numeric"
             autoComplete="off"
             value={value}
+            readOnly={locked.has(field)}
             onChange={(e) => set(field, e.target.value)}
             aria-invalid={key !== null || undefined}
             aria-describedby={key ? `${ids}-${field}-error` : undefined}
@@ -230,7 +233,7 @@ export function TaxIdentityForm({ formId, identity, changed, changedLabelKey, re
             <Select
               id={`${ids}-type`}
               value={draft.businessType}
-              disabled={busy}
+              disabled={busy || locked.has('businessType')}
               onChange={(e) => {
                 const type = e.target.value as BusinessType | '';
                 replace({ ...draft, businessType: type, incomeTaxTrack: trackAfterTypeChange(type, draft.incomeTaxTrack) });
@@ -302,7 +305,7 @@ export function TaxIdentityForm({ formId, identity, changed, changedLabelKey, re
               {number('vatFileNumber', t('hosted.taxIdentity.vatFile'))}
               {markFor('vatFileNumber')}
             </>
-          ) : (
+          ) : locked.has('vatFileNumber') ? null : (
             <div className="form-group">
               <Button type="button" variant="ghost" size="sm" onClick={() => setShowVat(true)}>
                 {t('hosted.taxIdentity.diffVat')}
@@ -335,6 +338,7 @@ export function TaxIdentityForm({ formId, identity, changed, changedLabelKey, re
 
   // The one summary: what issuing still lacks, minus what the person has filled in since. Per-field errors stay on the field.
   const stillLacking = gaps.filter((gap) => {
+    if (locked.has(gap)) return false;
     if (gap === 'legalName') return draft.legalName.trim() === '';
     if (gap === 'businessType') return draft.businessType === '';
     if (gap === 'companyNumber') return takesCompanyNumber(draft.businessType) && draft.companyNumber.trim() === '';
@@ -362,6 +366,7 @@ export function TaxIdentityForm({ formId, identity, changed, changedLabelKey, re
           {t('hosted.taxIdentity.notSaved')}
         </p>
       )}
+      {locked.size > 0 && <p className="hp-muted">{`${[t('hosted.taxIdentity.legalName'), t('hosted.taxIdentity.type'), t('hosted.taxIdentity.groups.numbers')].join(' · ')}: ${t('hosted.malafat.managed')}`}</p>}
       {stillLacking.length > 0 && (
         <p className="hp-identity-summary" role="status" data-testid="identity-summary">
           {t('hosted.taxIdentity.missingSummary', { items: stillLacking.map(gapLabel).join(' · ') })}

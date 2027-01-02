@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { profileIdVault } from '../pii/sealed-id.js';
 import { delegatedHarness, lawyer, malafatFirm } from './helpers/delegated.js';
 import { FIRM_ISSUER, setUpFromMalafat } from './helpers/malafat-issuing.js';
-import { json, read, type Person } from './helpers/oauth-agent.js';
+import { json, person, read, type Person } from './helpers/oauth-agent.js';
+import { giveAccess, type HoursHarness } from './helpers/payroll-hours.js';
 import { PEPPER } from './helpers/payroll.js';
 
 /**
@@ -62,6 +63,22 @@ describe.each([true, false])('tax details on a Malafat firm (one business identi
     const res = await f.save(f.creator, { legalName: 'Sader & Partners' });
     expect(res.status, await res.clone().text()).toBe(200);
     expect((await f.printed()).legalName).toBe('Sader & Partners');
+  });
+
+  it('MUT-2913: the answer names what only the creator may change', async () => {
+    const f = await managedFirm(oneBusinessIdentity);
+    const answer = async (who: Person) => read(await f.h.app.request(`/v1/profiles/${f.firm.organizationId}/tax-identity`, { headers: f.session(who) }));
+    expect((await answer(f.other)).setInMalafat).toEqual(['legalName', 'businessType', 'companyNumber', 'idNumber', 'vatFileNumber']);
+    expect((await answer(f.creator)).setInMalafat).toBeUndefined();
+  });
+
+  it('the firm’s accountant still changes the name (Basel, 26 December 2026)', async () => {
+    const f = await managedFirm(oneBusinessIdentity);
+    const accountant = await giveAccess(f.h as unknown as HoursHarness, f.creator, f.firm.organizationId, await person(f.h, { displayName: 'Hadi Accountant' }));
+    const path = `/v1/clients/${f.firm.organizationId}/tax-identity`;
+    const { version } = await read(await f.h.app.request(path, { headers: accountant.cookie }));
+    const res = await f.h.app.request(path, json({ legalName: 'Sader & Partners' }, version ? { ...accountant.cookie, 'if-match': String(version) } : accountant.cookie, 'PUT'));
+    expect(res.status, await res.clone().text()).toBe(200);
   });
 
   it('a branding save by the other partner leaves the printed name, type and number as they were', async () => {

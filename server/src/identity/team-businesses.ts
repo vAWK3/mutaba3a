@@ -95,7 +95,7 @@ export function createAddOwnedTeamBusinesses(options: {
         if (over()) return;
         if ((await carry({ organizationId: id, ownerUserId: userId, requestId, over })) !== 'waiting') continue;
         refuse(id);
-        logger.warn({ organizationId: id }, 'a business’s details stay in the Team service: they kept changing, or its signature or stamp can’t be used');
+        logger.warn({ organizationId: id }, 'a business’s details stay in the Team service for now');
       } catch (error) {
         refuse(id, error instanceof TeamClientError && error.status === 404 ? REFUSED_MS : NO_ANSWER_MS);
         logger.warn({ organizationId: id, error: carryFailure(error) }, NOT_CARRIED);
