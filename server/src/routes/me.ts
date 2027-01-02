@@ -467,10 +467,11 @@ export async function buildMe(
     const organization = teamOrganizations.get(row.id) ?? row;
     const entitlement = shown?.get(organization.id);
     const coverage = organization.ownerUserId ? coverageByCreator.get(organization.ownerUserId) : null;
+    const malafatUrl = malafatUrls.get(organization.id);
     return {
       ...withOwedVatDefault(hosted.get(organization.id)!, owedVatDefaults.get(organization.id)),
       matters: matters.get(organization.id) ?? null,
-      ...(malafatUrls.get(organization.id) ? { malafatUrl: malafatUrls.get(organization.id) } : {}),
+      ...(malafatUrl ? { malafatUrl } : {}),
       ...(rulesFacts && isBusinessProfile(organization) ? { jurisdiction: jurisdictionViewOf(rulesFacts.get(organization.id), organization.memberSyncAt === null ? detailsDeadlineOf(store.billingDetails.due, entitlements?.get(organization.id)) : null) } : {}),
       billing: entitlement ? serializeEntitlement(entitlement) : null,
       ...(taxStates && isBusinessProfile(organization) ? { taxIdentityState: taxIdentityStateOf(taxStates.get(organization.id)) } : {}),
