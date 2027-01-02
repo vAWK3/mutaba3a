@@ -448,29 +448,67 @@ describe('a business connected to Malafat, with MALAFAT_PAYS on (MUT-2812)', () 
 });
 
 describe('a bill that is not paid (MUT-2813)', () => {
-  /** Pro bought in January, February's payment refused, and nobody paid for the 14 days after it. */
-  async function unpaid(day = '2027-02-18') {
+  /**
+   * Pro bought on 10 January. Every charge before `declines` is paid, the next one is refused (they are made on the 4th), and it is
+   * `day` now. By default February, a whole month, was paid and March was refused: 14 days, so read-only from 18 March.
+   */
+  async function unpaid({ declines = '2027-02-05', day = '2027-03-18' } = {}) {
     const h = setup({ gate: true });
     const p = await owner(h);
     const id = await created(h, p, 'Studio');
     await buy(h, p, id);
     const [accountId] = Object.keys((await h.engine.store.read({ orgIds: [id] })).accounts);
-    await h.engine.adapter.setCard(accountId!, 'declines');
     const to = async (d: string) => {
       await h.engine.adapter.advanceTo(d);
       await h.engine.engine.job();
       h.setNow(new Date(`${d}T09:00:00Z`));
     };
+    const card = async (answer: 'pays' | 'declines') => { await h.engine.adapter.setCard(accountId!, answer); await h.engine.engine.job(); };
+    await to(declines);
+    await card('declines');
     await to(day);
-    return { h, p, id, to, pay: async () => { await h.engine.adapter.setCard(accountId!, 'pays'); await h.engine.engine.job(); } };
+    return { h, p, id, to, card, pay: () => card('pays') };
   }
   const billing = async (h: Setup, p: Person, id: string) => (await me(h, p)).profiles.find((x: { id: string }) => x.id === id).billing;
   const spend = (h: Setup, p: Person, id: string) => h.app.request('/v1/expenses', json({ amount: '12.00', currency: 'ILS', occurredOn: '2027-01-05', title: 'Paper' }, { ...p.on(id), ...idem() }));
 
-  it('works as before for the 14 days the card is tried', async () => {
-    const { h, p, id } = await unpaid('2027-02-17');
-    expect(await billing(h, p, id)).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'SOLO' });
-    expect((await spend(h, p, id)).status).toBe(201);
+  it('works as before for the 14 days the card is tried, once a whole month was paid for', async () => {
+    const { h, p, id, to } = await unpaid({ day: '2027-03-04' });
+    for (const day of ['2027-03-04', '2027-03-17']) {
+      await to(day);
+      expect(await billing(h, p, id), day).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'SOLO' });
+      expect((await spend(h, p, id)).status, day).toBe(201);
+    }
+    await to('2027-03-18');
+    expect(await billing(h, p, id)).toMatchObject({ state: 'READ_ONLY', tier: 'SOLO', onBill: true });
+    expect((await spend(h, p, id)).status).toBe(402);
+  });
+
+  // BAR-348 (Basel, 1 January 2027): the days of the month it was bought in aren't a whole month.
+  it('before a whole month was paid for there are no 14 days: it works to the end of the next day', async () => {
+    const { h, p, id, to, pay } = await unpaid({ declines: DAY, day: '2027-02-04' });
+    for (const day of ['2027-02-04', '2027-02-05']) {
+      await to(day);
+      expect(await billing(h, p, id), day).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'SOLO' });
+      expect((await spend(h, p, id)).status, day).toBe(201);
+    }
+    await to('2027-02-06');
+    expect(await billing(h, p, id)).toMatchObject({ state: 'READ_ONLY', tier: 'SOLO', onBill: true });
+    expect((await spend(h, p, id)).status).toBe(402);
+    await pay();
+    expect(await billing(h, p, id)).toMatchObject({ state: 'ACTIVE', tier: 'SOLO' });
+  });
+
+  it('a card refused again makes it read-only at once before a whole month was paid for, and never shortens the 14 days', async () => {
+    const first = await unpaid({ declines: DAY, day: '2027-02-04' });
+    await first.card('declines');
+    expect(await billing(first.h, first.p, first.id)).toMatchObject({ state: 'READ_ONLY', tier: 'SOLO', onBill: true });
+    const later = await unpaid({ day: '2027-03-05' });
+    await later.card('declines');
+    await later.to('2027-03-17');
+    expect(await billing(later.h, later.p, later.id)).toMatchObject({ state: 'ACTIVE', tier: 'SOLO' });
+    await later.to('2027-03-18');
+    expect(await billing(later.h, later.p, later.id)).toMatchObject({ state: 'READ_ONLY', tier: 'SOLO', onBill: true });
   });
 
   it('is then read-only, never the free plan, and opens as soon as it is paid', async () => {
