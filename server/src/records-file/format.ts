@@ -57,5 +57,6 @@
  * 51 (MUT-2462, ADR-777): a new `regularItems` map.
  * 52 (MUT-2612, ADR-793): `projs` gained `isMatter` (absent on an older file = a project).
  * 53 (MUT-2622, ADR-796): a new `regularMonths` map; `pays` and `regularItems` gained money in's fields (absent = null).
+ * 54 (MUT-2890): `vendors` gained `country` (null = not said; absent on an older file = null).
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 53;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 54;

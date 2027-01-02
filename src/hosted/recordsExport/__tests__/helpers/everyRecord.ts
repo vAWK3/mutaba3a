@@ -181,7 +181,7 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
 
   // expCats, exps, expReceipts, vendors, vendorNames: a categorized expense at a saved vendor (with an alias), with a READY receipt
   const category = await store.expenseCategories.create(org, { name: 'Travel', color: null, groupKey: 'vehicles' }, AT); // MUT-2136 (format 43): a chosen group
-  const vendor = (await store.vendors.resolve({ organizationId: org, name: 'Yellow Cab', registrationNo: '516667276', phone: '+972 2 555 0100', email: 'billing@yellowcab.test' }, AT))!;
+  const vendor = (await store.vendors.resolve({ organizationId: org, name: 'Yellow Cab', registrationNo: '516667276', phone: '+972 2 555 0100', email: 'billing@yellowcab.test', country: 'CY' }, AT))!;
   await store.vendors.resolve({ organizationId: org, name: 'Yellow Taxi', registrationNo: '51-666-7276' }, AT);
   await store.vendors.resolve({ organizationId: org, name: 'Corner Shop' }, AT);
   const expense = await store.expenses.create(

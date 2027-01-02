@@ -171,6 +171,8 @@ export const SUBMITTER_REFUSED_WRITES: ReadonlySet<string> = new Set([
   'expenseGroups.setOverride',
   'expenseGroups.clearOverride',
   'vendors.removeIfUnused',
+  // MUT-2890: a supplier's country decides what the VAT file claims.
+  'vendors.setCountry',
   // MUT-2547: Unassigned is for the people who keep the books (its routes refuse a submitter first).
   'vendors.learnName',
   'expenseReceipts.setUnknown',
