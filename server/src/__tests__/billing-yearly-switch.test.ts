@@ -190,7 +190,7 @@ describe('POST /v1/billing/yearly-switch (D1, D4, R2)', () => {
     expect(rows[0]!.metadata).toEqual({ currency: 'ILS', amountDue: 27100 });
   });
 
-  it('MUT-750: an Israeli item keeps its VAT rate through the switch (sent explicitly)', async () => {
+  it('MUT-750: an Israeli item’s VAT rate is given to the switch, for its preview', async () => {
     const h = harness();
     const u = await person(h);
     const { id } = await subscribed(h, u.userId);

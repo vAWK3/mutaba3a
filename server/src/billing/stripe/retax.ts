@@ -1,6 +1,7 @@
 import { taxRatesFor } from '../checkout.js';
 import type { BillingTaxes, BillingTaxLayer } from '../jurisdictions/index.js';
 import type { PlanGateway } from './plan-gateway.js';
+import { sameRates } from './schedule-phases.js';
 
 /**
  * MUT-750 (ADR-290, amends ADR-288 d4), MUT-2740 (ADR-809): the tax follows the billing address. A plan subscription
@@ -13,7 +14,7 @@ export interface TaxFollowsAddress {
    * item sold while it was on still carries its rate. Going to one only when it is on. Switching a tax on or off is not a move.
    */
   concerns(from: string | null, to: string | null): boolean;
-  /** `changed`: Stripe was asked to re-tax; `unchanged`: the item already matched. Throws StripeGatewayError. */
+  /** `changed`: Stripe was asked to re-tax; `unchanged`: the item, and its schedule if it has one, already matched. Throws StripeGatewayError. */
   retax(input: { subscriptionId: string; country: string | null }): Promise<'changed' | 'unchanged'>;
 }
 
@@ -40,13 +41,10 @@ export function createTaxFollowsAddress(options: TaxFollowsAddressOptions): TaxF
       const tax = taxRatesFor(layer && { layer, rateId: await options.taxRateId(layer) });
       if (!tax) throw new TaxRateMissing(country ?? 'no country');
       const live = await options.plan.planOf(subscriptionId);
-      if (!live.automaticTax && sameRates(live.taxRateIds, tax.taxRates)) return 'unchanged';
-      await options.plan.retax({ subscriptionId, itemId: live.itemId, country, ...tax });
-      return 'changed';
+      const itemIsRight = !live.automaticTax && sameRates(live.taxRateIds, tax.taxRates);
+      // A schedule's later parts may still carry the old rate when the item doesn't, so it is looked at (MUT-2750).
+      if (itemIsRight && !live.scheduleId) return 'unchanged';
+      return options.plan.retax({ subscriptionId, itemId: live.itemId, country, scheduleId: live.scheduleId, itemIsRight, ...tax });
     },
   };
-}
-
-function sameRates(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && [...a].sort().every((id, i) => id === [...b].sort()[i]);
 }
