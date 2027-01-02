@@ -3570,7 +3570,7 @@ export const SelfServiceAcceptedSchema = z.object({ status: z.literal('sent') })
  */
 export const SelfServiceDoorsSchema = z
   .object({
-    /** POST /v1/signups is open: SELF_SIGNUP_ENABLED, on a server that mails links. */
+    /** POST /v1/signups is open: SELF_SIGNUP_ENABLED, on a server that mails links. MUT-2598: with SIGNUP_BARMAJIYAT_ONLY, false for phone builds up to 57. */
     signup: z.boolean(),
     /** POST /v1/account-recovery can mail a link: a mailer other than noop and a Turnstile secret. */
     recovery: z.boolean(),

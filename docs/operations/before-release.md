@@ -41,7 +41,7 @@ Never two on the same evening without a check between them.
 `signup_barmajiyat_only` (Terraform, `SIGNUP_BARMAJIYAT_ONLY`) is off. Turning it on, in order:
 
 - [ ] Release the API and the portal with this change (no migration).
-- [ ] Release a phone build with this change. Builds up to 57 (0.15.0) can't make an account of their own with the setting on: the server hides their "Create account" (`signup: false` on `/v1/self-service`). In 0.15.0, "Continue with Barmajiyat" still makes one, if that build has it on.
+- [ ] Release a phone build with this change. Builds up to 57 (0.15.0) can't make an account of their own with the setting on: the server hides their "Create account" (`signup: false` on `/v1/self-service`). With `email_first_sign_in` on, 0.15.0 shows no "Continue with Barmajiyat" either, so a new person makes the account on the web or after updating. Still dead ends in those builds: a partner's `/join` link, and "Create account" on a firm's invitation.
 - [ ] Check on that build, on a real iPhone and Android phone: "Continue with Barmajiyat" opens the page and comes back. The `https` return needs iOS 17.4.
 - [ ] Set `signup_barmajiyat_only = true` in `production.tfvars` and apply. Leave `self_signup_enabled = true`: off closes Barmajiyat signup too.
 - [x] The two mails that said "set a password" (the accountant's setup mail and recovery for a never-claimed account) use the approved Barmajiyat words while `SIGNUP_BARMAJIYAT_ONLY` is on (2027-01-02).

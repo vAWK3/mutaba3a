@@ -128,8 +128,9 @@ const LAST_BUILD_WITH_OWN_SIGNUP = 57;
 
 /**
  * MUT-2598: an older phone answers `signup` with its own "Create account", whose code is never mailed while new accounts
- * are made only through Barmajiyat. It is told signup is closed, so it hides that link; "Continue with Barmajiyat" has its
- * own switch in the build and still makes the account. Every phone since MUT-293 names its platform and build.
+ * are made only through Barmajiyat. It is told signup is closed, so it hides that link. Its email-first screen has no
+ * "Continue with Barmajiyat" (58 adds it), so a new person makes the account on the web or after updating. Every phone
+ * since MUT-293 names its platform and build.
  */
 export function phoneHasOnlyOwnSignup(header: (name: string) => string | undefined): boolean {
   const platform = header('x-app-platform');

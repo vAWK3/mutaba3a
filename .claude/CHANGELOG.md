@@ -1,6 +1,7 @@
 ## 2027-01-02 - The published phone app hides its own "Create account" while new accounts are made through Barmajiyat (MUT-2598)
 - Why: builds up to 57 (0.15.0) don't read `barmajiyatSignupOnly`, so their "Create account" waited for a code that is never mailed.
 - Changed (server), behind SIGNUP_BARMAJIYAT_ONLY (off): `GET /v1/self-service` says `signup: false` to those builds only. Later builds, the portal and the website are told as before.
+- Not covered in those builds: a partner's `/join` link, and "Create account" on a firm's invitation. Their email-first screen has no "Continue with Barmajiyat", so a new person makes the account on the web or after updating.
 - Files: server/src/routes/self-service.ts; test new-account-barmajiyat-only-mut2598 (written and typechecked, not run).
 
 ## 2027-01-02 - A customer's claimed account stays claimed after an operator lock (MUT-2864)
