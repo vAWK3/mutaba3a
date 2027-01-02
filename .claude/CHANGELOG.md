@@ -1,3 +1,7 @@
+## 2027-01-02 - MUT-2765: /recover fills in the email the phone app passes after a #
+
+`/recover#email=…` (Basel, 2027-01-02): `takeLinkedEmail` runs first in `src/hosted/main.tsx`, puts a plausible address in the field's memory and takes the fragment off the address before the router, Sentry or PostHog start. Nothing is sent until the person presses send. Deploy the portal before the phone build that sends it. Not tested in a browser.
+
 ## 2027-01-02 - A held plan upgrade stops the same month's charge under the smaller plan (MUT-2878)
 - Why: second read of 45a710bf0. The two-payer guard matched the line's name, so a held upgrade (written on the bigger plan) did not stop the daily run asking the card for the same month on the smaller one: paid twice.
 - Changed: for a plan, the guard matches the app and the month, and an add-on the held plan includes. Three tests: those two, and that on a shared document only who pays waits behind another payer’s held payment.
