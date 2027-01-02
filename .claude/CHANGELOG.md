@@ -17,6 +17,11 @@
 - Changed: for a plan, the guard matches the app and the month, and an add-on the held plan includes. Three tests: those two, and that on a shared document only who pays waits behind another payer’s held payment.
 - Files: server/src/billing/engine/service.ts, its service.test.ts.
 
+## 2027-01-02 - Every member sees the business's names and logo; the setup page and the Team copy follow the same rules (MUT-2891)
+- Why: Basel on MUT-2862: everybody sees them; owners in MTB3A and admins in the Team change them.
+- Changed: `GET /v1/business-brand/names` and `/logo` answer every member, a Submitter too, and nothing else of the record; the setup page refuses to rename a Malafat firm (`MANAGED_IN_MALAFAT`), as `PATCH /v1/profiles` does; the team job sends the main name to a TEAM business whose owner there differs (amends ADR-842). API 1.706.0-mut2891.
+- Files: server/src/routes/business-brand.ts, platform/setup/business.ts, scripts/team-backfill/reconcile.ts.
+
 ## 2027-01-02 - An offer mail's page title carries no advertisement label either (MUT-2881)
 - Why: the shared design writes "Ad · " into an offer's subject and `<title>`; only the subject was put back (ADR-602, BAR-358: no label for MTB3A in any language).
 - Changed: `renderLayout` writes an offer's title as its subject. The shared package is untouched.
