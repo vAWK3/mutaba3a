@@ -12,6 +12,7 @@ export type MatchField = 'name' | 'ownerName' | 'legalName' | 'tradeName' | 'cli
 /** The fields the list holds for a client (the desk row's client, or anything shaped like it). */
 export interface SearchableClient {
   name: string;
+  names?: { ar?: string; he?: string; en?: string };
   ownerName?: string | null;
   ownerEmail?: string | null;
   ownerPhone?: string | null;
@@ -27,6 +28,10 @@ const FULL_ID_DIGITS = [8, 9] as const;
 
 const TEXT_FIELDS: ReadonlyArray<{ field: MatchField; of: (client: SearchableClient) => string | null | undefined }> = [
   { field: 'name', of: (c) => c.name },
+  // MUT-2861: a business is found by any of its names.
+  { field: 'name', of: (c) => c.names?.ar },
+  { field: 'name', of: (c) => c.names?.he },
+  { field: 'name', of: (c) => c.names?.en },
   { field: 'ownerName', of: (c) => c.ownerName },
   { field: 'legalName', of: (c) => c.identity?.legalName },
   { field: 'tradeName', of: (c) => c.identity?.tradeName },

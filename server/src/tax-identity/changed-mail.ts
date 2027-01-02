@@ -3,6 +3,7 @@ import type { Mailer, TaxIdentityMailField } from '../email/ports.js';
 import { mailWanted, unsubscribeHeaders } from '../email/unsubscribe.js';
 import type { Logger } from '../logger.js';
 import type { LedgerStore, Organization, UserRecord } from '../repositories/ports.js';
+import { businessName } from '../business-brand/names.js';
 
 export interface TaxIdentityChangedMailDeps {
   store: LedgerStore;
@@ -40,7 +41,7 @@ export async function notifyOwnersTaxIdentityChanged(
         locale: owner.locale,
         vars: {
           accountantName: name,
-          profileName: organization.name,
+          profileName: await businessName(deps.store, organization, owner.locale),
           fields: [...input.fields],
           link: `${origin}/p/${organization.id}?editProfile=${organization.id}`,
           offLink: `${origin}/mail-off?mail=accountant-notices#${mailOffToken(deps.pepper, owner.id)}`,

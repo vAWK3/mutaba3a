@@ -39,6 +39,8 @@ import { ownLineMeterOf, payerPlanOf } from '../usage/plan-of.js';
 import { stockLimitOf } from '../usage/caps.js';
 import type { TeamRoster } from '../identity/team-roster.js';
 import { PERSON } from './security.js';
+import { businessName, firmNamesOf } from '../business-brand/names.js';
+import { BusinessNamesSchema } from '../schemas.js';
 
 /**
  * MUT-306 (firm-books D3, D10; ADR-099 amendment "invites"): a firm owner's staff, through the API.
@@ -115,6 +117,8 @@ const InvitationCheckSchema = z
   .object({
     invitationId: z.string().uuid(),
     firmName: z.string(),
+    /** MUT-2861: as HostedProfile.names. */
+    firmNames: BusinessNamesSchema.optional(),
     inviterName: z.string().nullable(),
     role: ROLE,
     /** The invited address with most of its local part hidden, so the right person signs in. */
@@ -234,7 +238,7 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
         to: invitation.email,
         template: 'firm-invite',
         locale: invitation.locale,
-        vars: { inviterName: inviter.displayName, firmName: organization.name, link: firmInviteUrl(setupLinkOrigin(settings.portalOrigin, c.req.url), token) },
+        vars: { inviterName: inviter.displayName, firmName: await businessName(store, organization, invitation.locale), link: firmInviteUrl(setupLinkOrigin(settings.portalOrigin, c.req.url), token) },
         idempotencyKey: `firm-invite:${invitation.id}:${invitation.tokenDigest}`,
       });
       if (result.status !== 'sent') logger.info({ template: 'firm-invite', outcome: result.status }, 'firm invite not sent');
@@ -530,6 +534,7 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
         {
           invitationId: invitation.id,
           firmName: organization.name,
+          ...(await firmNamesOf(store, organization.id)),
           inviterName: inviter?.displayName ?? null,
           role: invitation.role,
           maskedEmail: maskEmail(invitation.email),

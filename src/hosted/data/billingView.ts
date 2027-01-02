@@ -3,6 +3,7 @@ import type { BillingEntitlement, BillingOffer, BillingOverview, BillingPlan, Bi
 import type { Language } from '../../lib/i18n/types';
 import { daysUntil, formatInstant, todayInZone, TRIAL_TIMEZONE } from '../format/dates';
 import { billingPilotEndedOf, billingPilotOf, PILOT_LAST_DAYS } from './pilot';
+import { type NamedBusiness } from './businessName';
 
 /**
  * MUT-362 (plan §2.7, design review DR1–DR12): what the Billing drawer shows. One panel (status chip + headline, DR1),
@@ -60,6 +61,7 @@ export interface BillingView {
 export interface BillingProfile {
   id: string;
   name: string;
+  names?: NamedBusiness['names'];
   /** A payment of this person's would cover it: GET /v1/billing `coveredProfileIds` (review D4), not /v1/me `owned`. */
   owned: boolean;
   billing: BillingEntitlement | null | undefined;

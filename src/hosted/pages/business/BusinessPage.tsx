@@ -26,6 +26,7 @@ import { billPageUrl, sharedPageUrl, trackBillOpened, trackSharedPageOpened } fr
 import { BUSINESS_GROUPS, businessCards, type BusinessCardId, type BusinessGroup } from './businessCards';
 import { cardStates, FROM_SUMMARY, type CardState } from './cardStates';
 import './business.css';
+import { useShownName } from '../../data/businessName';
 
 /** Below this the panels are one column, in their reading order. */
 const ONE_COLUMN_QUERY = '(max-width: 759px)';
@@ -61,6 +62,7 @@ const ICONS: Record<BusinessCardId, ComponentType<IconProps>> = {
  * server doesn't allow is not there.
  */
 export function BusinessPage({ profile, copiesOpen = false, setCopiesOpen }: { profile: HostedProfile; copiesOpen?: boolean; setCopiesOpen?: (open: boolean) => void }) {
+  const bizName = useShownName();
   const t = useT();
   const tp = useTp();
   const me = useMe();
@@ -170,7 +172,7 @@ export function BusinessPage({ profile, copiesOpen = false, setCopiesOpen }: { p
       <header className="hp-business-head">
         <ProfileLogo profile={profile} />
         <div>
-          <h1 dir="auto">{profile.name}</h1>
+          <h1 dir="auto">{bizName(profile)}</h1>
           {profile.managedInMalafat && (
             <p className="hp-title-with-mark">
               <MalafatMark size={16} />

@@ -17,19 +17,19 @@ export interface CloseAccountImpact {
   leaves: string[];
 }
 
-export function closeAccountImpactOf(me: Pick<Me, 'user' | 'profiles'>): CloseAccountImpact {
+export function closeAccountImpactOf(me: Pick<Me, 'user' | 'profiles'>, nameOf: (profile: Me['profiles'][number]) => string = (profile) => profile.name): CloseAccountImpact {
   const impact: CloseAccountImpact = { deletes: [], passesOn: [], leaves: [] };
   for (const profile of me.profiles ?? []) {
     const owners = profile.owners ?? [];
     const created = profile.isPersonalDefault || owners.some((o) => o.creator && o.userId === me.user.id);
     if (!profile.owned || !created) {
-      impact.leaves.push(profile.name);
+      impact.leaves.push(nameOf(profile));
       continue;
     }
     const others = owners.filter((o) => o.userId !== me.user.id);
-    if (!profile.isPersonalDefault && others.length > 0) impact.passesOn.push({ profile: profile.name, people: others.map((o) => o.name ?? o.email) });
-    else if (profile.keptOnAccountClose) impact.leaves.push(profile.name);
-    else impact.deletes.push(profile.name);
+    if (!profile.isPersonalDefault && others.length > 0) impact.passesOn.push({ profile: nameOf(profile), people: others.map((o) => o.name ?? o.email) });
+    else if (profile.keptOnAccountClose) impact.leaves.push(nameOf(profile));
+    else impact.deletes.push(nameOf(profile));
   }
   return impact;
 }

@@ -4,6 +4,7 @@ import { mailWanted, unsubscribeHeaders } from '../email/unsubscribe.js';
 import type { Logger } from '../logger.js';
 import type { LedgerStore, Organization, UserRecord } from '../repositories/ports.js';
 import { vatPackFor } from './pack.js';
+import { businessName } from '../business-brand/names.js';
 
 export interface ReceiptsRequestedMailDeps {
   store: LedgerStore;
@@ -39,7 +40,7 @@ export async function notifyOwnersReceiptsRequested(
         locale: owner.locale,
         vars: {
           accountantName: accountant.displayName.trim() || accountant.email,
-          profileName: organization.name,
+          profileName: await businessName(deps.store, organization, owner.locale),
           period: { kind: period.kind, year: period.year, firstMonth: period.firstMonth, lastMonth: period.lastMonth },
           count: input.count,
           note: input.note,

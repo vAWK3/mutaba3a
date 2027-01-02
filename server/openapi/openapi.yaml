@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.714.0-mut2892
+  version: 1.716.0-bar364
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -1119,6 +1119,8 @@ components:
           format: uuid
         name:
           type: string
+        names:
+          $ref: "#/components/schemas/BusinessNames"
         source:
           type: string
           enum:
@@ -1410,6 +1412,15 @@ components:
         - hasLogo
         - issuesInvoicesElsewhere
         - billTermDays
+    BusinessNames:
+      type: object
+      properties:
+        ar:
+          type: string
+        he:
+          type: string
+        en:
+          type: string
     Currency:
       type: string
       enum:
@@ -1573,6 +1584,8 @@ components:
           format: uuid
         name:
           type: string
+        names:
+          $ref: "#/components/schemas/BusinessNames"
         ownerName:
           type: string
           nullable: true
@@ -1707,6 +1720,8 @@ components:
           format: uuid
         firmName:
           type: string
+        firmNames:
+          $ref: "#/components/schemas/BusinessNames"
         role:
           type: string
           enum:
@@ -2729,6 +2744,8 @@ components:
                 businessName:
                   type: string
                   nullable: true
+                businessNames:
+                  $ref: "#/components/schemas/BusinessNames"
                 codeLocked:
                   type: boolean
               required:
@@ -3715,6 +3732,8 @@ components:
       properties:
         profileName:
           type: string
+        profileNames:
+          $ref: "#/components/schemas/BusinessNames"
         ownerName:
           type: string
           nullable: true
@@ -4215,6 +4234,8 @@ components:
           format: uuid
         firmName:
           type: string
+        firmNames:
+          $ref: "#/components/schemas/BusinessNames"
         inviterName:
           type: string
           nullable: true
@@ -4405,6 +4426,8 @@ components:
             - HANDOVER
         profileName:
           type: string
+        profileNames:
+          $ref: "#/components/schemas/BusinessNames"
         inviterName:
           type: string
           nullable: true
@@ -45667,6 +45690,9 @@ components:
           type: string
         names:
           $ref: "#/components/schemas/SetupNames"
+        nameManagedInMalafat:
+          type: boolean
+          description: "A Malafat firm: its main `name` is changed in Malafat, so show it read-only. The names per language, colour and links still change here. Left out otherwise (BAR-364)."
         colour:
           type: string
           nullable: true

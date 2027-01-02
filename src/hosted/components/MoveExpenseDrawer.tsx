@@ -10,6 +10,7 @@ import { formatDay } from '../format/dates';
 import { InfoIcon } from '../../components/icons/generated';
 import { useMoveRefusalText } from './pausedRefusal';
 import { MoveToProfileDrawer } from './MoveToProfileDrawer';
+import { useShownName } from '../data/businessName';
 
 /**
  * MUT-589 (ADR-255): move a saved expense, with its receipts, to another of the person's profiles. The shared move
@@ -34,6 +35,7 @@ export function MoveExpenseDrawer({ profile, expenseId, onClose, onMoved }: Move
 }
 
 function MoveExpenseDrawerBody({ profile, expense, onClose, onMoved }: { profile: HostedProfile; expense: Expense & { receipts?: unknown[] }; onClose: () => void; onMoved: (target: HostedProfile) => void }) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const move = useMoveExpense(profile.id);
   const refusalText = useMoveRefusalText('hosted.expenses.move.errors');
@@ -42,7 +44,7 @@ function MoveExpenseDrawerBody({ profile, expense, onClose, onMoved }: { profile
   const [moveBanner, setMoveBanner] = useState<string | null>(null);
   const preview = useExpenseMovePreview(profile.id, expense.id, chosen?.id ?? null);
 
-  const previewBanner = chosen && preview.isError ? refusalText(expenseMoveErrorOf(preview.error), chosen.name) : null;
+  const previewBanner = chosen && preview.isError ? refusalText(expenseMoveErrorOf(preview.error), bizName(chosen)) : null;
 
   const submit = async (target: HostedProfile) => {
     if (!preview.data) return;
@@ -54,7 +56,7 @@ function MoveExpenseDrawerBody({ profile, expense, onClose, onMoved }: { profile
       onMoved(target);
     } catch (error) {
       const key = expenseMoveErrorOf(error);
-      setMoveBanner(refusalText(key, target.name));
+      setMoveBanner(refusalText(key, bizName(target)));
       // The expense or the target changed: read the changes again, so the next Move confirms what is there now.
       if (key === 'changed') void preview.refetch();
     }
@@ -71,7 +73,7 @@ function MoveExpenseDrawerBody({ profile, expense, onClose, onMoved }: { profile
         </>
       )}
       {' · '}
-      {t('hosted.expenses.move.onProfile', { profile: profile.name })}
+      {t('hosted.expenses.move.onProfile', { profile: bizName(profile) })}
     </>
   );
 
@@ -106,13 +108,14 @@ function MoveExpenseDrawerBody({ profile, expense, onClose, onMoved }: { profile
 
 /** D1: every field that changes on the target, before the person confirms; nothing else does. */
 export function ExpenseMoveChanges({ changes, receiptCount, currency, target }: { changes: ExpenseMoveChange[]; receiptCount: number; currency: string; target: HostedProfile }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const tp = useTp();
   const value = (change: ExpenseMoveChange, v: string | null) =>
     v === null ? null : change.field === 'vat' ? <DecimalAmount value={v} currency={currency as Expense['currency']} /> : <bdi dir="auto">{v}</bdi>;
   return (
     <div className="hp-move-changes">
-      <h3 className="hp-move-changes-title">{t('hosted.expenses.move.changesTitle', { name: target.name })}</h3>
+      <h3 className="hp-move-changes-title">{t('hosted.expenses.move.changesTitle', { name: bizName(target) })}</h3>
       {changes.length === 0 ? (
         <p className="hp-move-changes-none">{t('hosted.expenses.move.noChanges')}</p>
       ) : (

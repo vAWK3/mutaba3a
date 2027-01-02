@@ -23,6 +23,7 @@ import { formatPeriod, formatReportDay, formatSigned, formatWhole } from '../../
 import { useMe, useWritableFor } from '../../session/me';
 import { FirstRun } from './ReportsPage';
 import { PageHeader } from './shared';
+import { useShownName, useShownProfileName } from '../../data/businessName';
 
 /**
  * The Glance (MUT-448): account-level Reports at `/reports`. One verdict across the person's profiles (MUT-447),
@@ -65,7 +66,13 @@ export function GlancePage({ search, setSearch, shell }: GlancePageProps) {
   const { query, dimmed } = useVerdict(range, !locked);
   const verdict = query.data;
   const readable = useMemo(() => new Set(me.profiles.filter(canReadReports).map((p) => p.id)), [me.profiles]);
-  const glance = useMemo(() => (verdict ? glanceOf(verdict, { period, readable }) : null), [verdict, period, readable]);
+  // MUT-2861: the verdict names businesses by id; the screen shows each one's name in its language.
+  const shownProfile = useShownProfileName();
+  const glance = useMemo(() => {
+    if (!verdict) return null;
+    const named = <T extends { profileId: string; name: string }>(p: T): T => ({ ...p, name: shownProfile(p.profileId, p.name) });
+    return glanceOf({ ...verdict, profiles: verdict.profiles.map(named), unavailable: verdict.unavailable.map(named) }, { period, readable });
+  }, [verdict, period, readable, shownProfile]);
   useGlanceViewed(period, Boolean(verdict));
 
   const outside = useMemo(() => outsideProfiles(me.profiles, verdict ?? null, me), [me, verdict]);
@@ -161,15 +168,16 @@ export function GlancePage({ search, setSearch, shell }: GlancePageProps) {
 
 /** Review: profiles the person can open that no total counts (firms they staff): a plain row each, into its Reports. */
 function OutsideList({ profiles, period, at }: { profiles: readonly HostedProfile[]; period: Period; at?: string }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   if (profiles.length === 0) return null;
   return (
     <ul className="hp-glance-list hp-glance-outside" aria-label={t(`${G}.outside.label`)}>
       {profiles.map((p) => (
         <li key={p.id}>
-          <Link to={`/p/${p.id}/reports`} search={at ? { period, at } : {}} className="hp-glance-row press" aria-label={t(`${G}.outside.linkName`, { name: p.name })}>
+          <Link to={`/p/${p.id}/reports`} search={at ? { period, at } : {}} className="hp-glance-row press" aria-label={t(`${G}.outside.linkName`, { name: bizName(p) })}>
             <span className="hp-glance-name">
-              <bdi>{p.name}</bdi>
+              <bdi>{bizName(p)}</bdi>
               <span className="hp-glance-kind">{t(`${G}.outside.label`)}</span>
             </span>
             <span className="hp-glance-chevron" aria-hidden="true">

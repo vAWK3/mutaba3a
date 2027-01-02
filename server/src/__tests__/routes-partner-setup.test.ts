@@ -574,7 +574,9 @@ describe('MTB3A’s own rules on the setup routes (MUT-2506)', () => {
 
   it('MUT-2891: keeps a Malafat firm’s main name, and still changes its names per language', async () => {
     const { get, send } = await synced();
-    const { versions } = await get('/business');
+    const { versions, nameManagedInMalafat } = await get('/business');
+    // BAR-364: the page is told, so it shows the name read-only.
+    expect(nameManagedInMalafat).toBe(true);
     const renamed = await send('/business/name', 'PATCH', { name: 'Atelier Two', names: { ar: 'مشغل نور' } }, versions.name);
     expect(await code(renamed)).toEqual([409, 'CONFLICT', 'MANAGED_IN_MALAFAT']);
     const kept = await get('/business');

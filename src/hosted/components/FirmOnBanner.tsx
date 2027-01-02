@@ -3,6 +3,7 @@ import { useLanguage } from '../../lib/i18n/core';
 import { useMe, useProfile } from '../session/me';
 import { firmBannerKey, rememberFirmBannerDismissed, wasFirmBannerDismissed } from '../data/firmBanner';
 import { InfoIcon } from '../../components/icons/generated';
+import { useShownName } from '../data/businessName';
 
 /**
  * MUT-300 (DR5): one dismissible "Firm features are on" note on the
@@ -11,10 +12,11 @@ import { InfoIcon } from '../../components/icons/generated';
  * more, so it needs no server round trip (data/firmBanner.ts).
  */
 export function FirmOnBanner() {
+  const bizName = useShownName();
   const profile = useProfile();
   const me = useMe();
   // A fresh note per profile, so switching profiles reads that profile's dismissal
-  return profile.firm ? <FirmNote key={profile.id} storageKey={firmBannerKey(me.user.id, profile.id)} profileName={profile.name} /> : null;
+  return profile.firm ? <FirmNote key={profile.id} storageKey={firmBannerKey(me.user.id, profile.id)} profileName={bizName(profile)} /> : null;
 }
 
 function FirmNote({ storageKey, profileName }: { storageKey: string; profileName: string }) {

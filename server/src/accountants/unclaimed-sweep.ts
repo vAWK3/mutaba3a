@@ -9,6 +9,7 @@ import type { AuditEventInput, LedgerStore, UnclaimedSweepRow, UserLocale } from
 import { PROVISION_LINK_TTL_MS } from '../routes/accountant-customers.js';
 import { personalOrganizationIdOf } from './provision.js';
 import { DISABLED_PUSH, type PushService } from '../push/service.js';
+import { businessName } from '../business-brand/names.js';
 
 /**
  * MUT-767 (accountant channel, ADR-300; eng R1, T6): the daily sweep of accounts an accountant created that nobody has
@@ -173,7 +174,7 @@ async function remind(options: UnclaimedSweepOptions, row: UnclaimedSweepRow, ac
       to: result.email,
       template: 'customer-setup',
       locale: result.locale,
-      vars: { accountantName: accountant?.displayName ?? '', businessName: result.organization.name, link: setupUrl(options.origin, token), validDays: PROVISION_LINK_TTL_MS / DAY_MS, reminder: true, ...(options.barmajiyatOnly ? { barmajiyat: true } : {}) },
+      vars: { accountantName: accountant?.displayName ?? '', businessName: await businessName(store, result.organization, result.locale), link: setupUrl(options.origin, token), validDays: PROVISION_LINK_TTL_MS / DAY_MS, reminder: true, ...(options.barmajiyatOnly ? { barmajiyat: true } : {}) },
       idempotencyKey: `customer-reminder:${row.userId}:${day}`,
     });
     sent = outcome.status === 'sent';

@@ -11,6 +11,7 @@ import { formatMinor } from './billingText';
 import { InPlaceConfirm } from './InPlaceConfirm';
 import { MeterRow } from './MeterRow';
 import { RowGroup, RowSwitch } from './YouRows';
+import { useShownProfileName } from '../data/businessName';
 
 /**
  * MUT-2630 / MUT-2634 (Basel, wireframe A): a card per business, with its plan, total, meters and pack
@@ -34,6 +35,7 @@ function totalOf(bill: BusinessBill): number {
 }
 
 function BusinessCard({ bill }: { bill: BusinessBill }) {
+  const shownProfile = useShownProfileName();
   const t = useT();
   const { language } = useLanguage();
   const { line } = bill;
@@ -42,9 +44,9 @@ function BusinessCard({ bill }: { bill: BusinessBill }) {
   // MUT-2740: "+ VAT" only where the engine adds it for this payer's country, whatever the currency.
   const taxed = line !== undefined && line.totalMinor > line.amountMinor;
   return (
-    <section className="hp-billing-status" aria-label={bill.name} data-testid={`business-bill-${bill.profileId}`}>
+    <section className="hp-billing-status" aria-label={shownProfile(bill.profileId, bill.name)} data-testid={`business-bill-${bill.profileId}`}>
       <h3 className="hp-billing-headline">
-        <bdi>{bill.name}</bdi>
+        <bdi>{shownProfile(bill.profileId, bill.name)}</bdi>
       </h3>
       <p>
         {t(`hosted.plan.name.${bill.plan}`)}

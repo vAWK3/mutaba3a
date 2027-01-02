@@ -8,6 +8,7 @@ import { INBOX_FILTERS, inboxCounts, matchesInboxFilter, type InboxFilter } from
 import { useConversationInbox } from './useConversations';
 import { useConversationDrawers } from './useConversationDrawers';
 import { useDeskPlace } from '../pages/client-books/deskPlace';
+import { useShownClientName } from '../data/clientBooksQueries';
 
 /**
  * MUT-1712 (alternative A): the accountant's Conversations, the first subtab of the desk's Messages: every client's
@@ -15,6 +16,7 @@ import { useDeskPlace } from '../pages/client-books/deskPlace';
  * conversation in the drawer (`?talk=<profileId>`). No status column: a dot for unread, bold name; nothing else.
  */
 export function ConversationsTab() {
+  const shownClient = useShownClientName();
   const t = useT();
   const when = useWhenText();
   const drawers = useConversationDrawers();
@@ -43,7 +45,7 @@ export function ConversationsTab() {
                   <button type="button" className="hp-msg-row-main" onClick={() => (item.inquiry ? drawers.openInquiry(item.profileId, item.id, 'accountant') : drawers.openTalk(item.profileId, 'inbox'))}>
                     <span className="hp-msg-row-name" dir="auto">
                       {item.unread && <span className="hp-msg-dot" role="img" aria-label={t('hosted.msg.client.unread')} data-testid="conversation-unread-dot" />}
-                      {item.profileName}
+                      {shownClient(item.profileId, item.profileName)}
                       {item.inquiry && <QuestionLabel inquiry={item.inquiry} side="accountant" threadId={item.id} />}
                     </span>
                     <span className="hp-muted">{when.listed(item.lastMessageAt)}</span>

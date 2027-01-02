@@ -31,7 +31,7 @@ export function searchReady(typed: string): boolean {
   return foldText(typed).length >= MIN;
 }
 
-export type SearchScope = { kind: 'business'; profileId: string; name: string } | { kind: 'all' } | { kind: 'clients' };
+export type SearchScope = { kind: 'business'; profileId: string; name: string; names?: HostedProfile['names'] } | { kind: 'all' } | { kind: 'clients' };
 
 /**
  * Where a search from this page can look, the first one chosen: the open profile, and every business of the person when
@@ -41,11 +41,11 @@ export function scopesOf(me: Me, profile: HostedProfile | null, desk: boolean, d
   if (desk) return [{ kind: 'clients' }];
   const here = profile && billingGateOf(me, profile) !== 'locked' ? profile : null;
   const elsewhere = me.profiles.some((p) => p.id !== here?.id && navKindOf(p) !== 'personal' && navKindOf(p) !== 'you' && billingGateOf(me, p) !== 'locked');
-  const scopes: SearchScope[] = [...(here ? [{ kind: 'business' as const, profileId: here.id, name: here.name }] : []), ...(elsewhere ? [{ kind: 'all' as const }] : [])];
+  const scopes: SearchScope[] = [...(here ? [{ kind: 'business' as const, profileId: here.id, name: here.name, names: here.names }] : []), ...(elsewhere ? [{ kind: 'all' as const }] : [])];
   if (scopes.length > 0) return scopes;
   if (deskOpen) return [{ kind: 'clients' }];
   const first = profile === null ? me.profiles.find((p) => billingGateOf(me, p) !== 'locked') : undefined;
-  return first ? [{ kind: 'business', profileId: first.id, name: first.name }] : [];
+  return first ? [{ kind: 'business', profileId: first.id, name: first.name, names: first.names }] : [];
 }
 
 export interface PageMatch {

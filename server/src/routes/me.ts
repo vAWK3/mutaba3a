@@ -391,7 +391,7 @@ export async function buildMe(
   // D1): likewise one owners read for every profile the caller owns; the two are independent, so they run together.
   const ownedIds = loaded.filter(({ organization, membership }) => ownsProfile(organization, user.id, membership.role)).map(({ organization }) => organization.id);
   // MUT-646: which profiles have an issuer logo, one read for all of them (hasLogo on each profile).
-  const [billingRead, ownerEntries, logoIds, ownerInviteRows, taxStates, offerSendIds] = await Promise.all([
+  const [billingRead, ownerEntries, logoIds, ownerInviteRows, taxStates, offerSendIds, brandNames] = await Promise.all([
     billingAt ? entitlementsWithFactsFor(store, loaded, billingAt, user.id) : null,
     store.memberships.listOwnersOf(ownedIds),
     store.issuing.logoOrganizationIds(loaded.map(({ organization }) => organization.id)),
@@ -401,6 +401,8 @@ export async function buildMe(
     clientIdentityOn ? store.taxIdentities.statesOf(loaded.filter(({ organization }) => isBusinessProfile(organization)).map(({ organization }) => organization.id)) : null,
     // MUT-1621: one read of the profiles' "offer to email after issuing" settings, only while DOCUMENT_SEND is on.
     documentSendOn ? store.issuing.offerSendOrganizationIds(loaded.map(({ organization }) => organization.id)) : null,
+    // MUT-2861: one read of the names the profiles filled in per language.
+    store.businessBrand.names(loaded.map(({ organization }) => organization.id)),
   ]);
   const invites = ownerInviteRows ? { rows: ownerInviteRows, at: billingAt ?? new Date() } : null;
   const entitlements = billingRead?.entitlements ?? null;
@@ -435,7 +437,7 @@ export async function buildMe(
     loaded.map(({ organization: row, membership, malafatConnected }) => {
       const organization = teamOrganizations.get(row.id) ?? row;
       const malafatCovers = entitlements?.get(row.id)?.source === 'MALAFAT';
-      return [organization.id, hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, malafatCovers ? malafatOwnerCap : (lineOwnerCap(row.id) ?? planOwnerCap), moneyRightsOn ? moneyStandingOf(membership, { on: true, malafatConnected }) : null)] as const;
+      return [organization.id, hostedProfileFor(organization, malafatConnected ? 'MALAFAT' : null, user.id, membership, ownerEntries, logoIds.has(organization.id), invites, malafatCovers ? malafatOwnerCap : (lineOwnerCap(row.id) ?? planOwnerCap), moneyRightsOn ? moneyStandingOf(membership, { on: true, malafatConnected }) : null, brandNames.get(organization.id))] as const;
     }),
   );
   // MUT-2612: where each profile has Malafat's matters, the connections read once.
@@ -844,7 +846,8 @@ async function invitationsFor(store: LedgerStore, user: UserRecord, at: Date) {
     pending.map(async (i) => {
       const [organization, inviter] = await Promise.all([store.organizations.getById(i.organizationId).then((o) => (o ? withOwnerTeamAccessOne(store, o) : null)), i.invitedByUserId ? store.users.getById(i.invitedByUserId) : null]);
       if (!organization || teamRefusal(organization) !== null) return null;
-      return { id: i.id, firmName: organization.name, role: i.role, invitedByName: inviter?.displayName ?? null, expiresAt: i.expiresAt.toISOString() };
+      const firmNames = (await store.businessBrand.names([organization.id])).get(organization.id);
+      return { id: i.id, firmName: organization.name, ...(firmNames ? { firmNames } : {}), role: i.role, invitedByName: inviter?.displayName ?? null, expiresAt: i.expiresAt.toISOString() };
     }),
   );
   return rows.filter((r) => r !== null);

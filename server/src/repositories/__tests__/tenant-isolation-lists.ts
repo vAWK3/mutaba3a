@@ -269,7 +269,7 @@ export const NOT_AN_ORGANIZATIONS: readonly Listed[] = [
   },
   {
     reason: 'The organization row itself, or the lookup that finds which organization a request is for: routes compare it with the memberships of the person or the key.',
-    methods: ['organizations.getById', 'organizations.getByIds', 'organizations.getBySlug', 'organizations.list', 'organizations.updateOwned', 'organizations.typeChangeImpact', 'organizations.setRequireApproval', 'organizations.closeMonth', 'organizations.reopenMonth', 'apiKeys.findByPrefix', 'sessions.findByDigest', 'integrations.findByProviderAndTenant'],
+    methods: ['businessBrand.names', 'organizations.getById', 'organizations.getByIds', 'organizations.getBySlug', 'organizations.list', 'organizations.updateOwned', 'organizations.typeChangeImpact', 'organizations.setRequireApproval', 'organizations.closeMonth', 'organizations.reopenMonth', 'apiKeys.findByPrefix', 'sessions.findByDigest', 'integrations.findByProviderAndTenant'],
   },
   {
     reason: 'Keyed by the person, their email, session or sign-in challenge: a row on no organization. The route passes the signed-in user’s.',

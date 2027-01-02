@@ -10,6 +10,7 @@ import { Drawer } from './Drawer';
 import { ErrorIcon } from '../../components/icons/generated';
 import { ProfileKindLine } from './ProfileKindLine';
 import { visibleProfiles } from '../data/visibleProfiles';
+import { useShownName } from '../data/businessName';
 
 /**
  * MUT-503 (DR2, DR3, DR6, DR9), generalised by MUT-589: a drawer that moves one record to another of the person's
@@ -43,6 +44,7 @@ export interface MoveToProfileDrawerProps {
 }
 
 export function MoveToProfileDrawer({ profile, title, lead, notes, chosen, onChoose, details, banner, submitBlocked = false, pending, onSubmit, onClose, formId }: MoveToProfileDrawerProps) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const me = useMe();
   const navigate = useNavigate();
@@ -63,7 +65,7 @@ export function MoveToProfileDrawer({ profile, title, lead, notes, chosen, onCho
         {t('common.cancel')}
       </Button>
       <Button type="submit" form={formId} disabled={!chosen || submitBlocked} isLoading={pending} keepLabelWhileLoading>
-        {chosen ? t('hosted.receipts.move.moveTo', { name: chosen.name }) : t('hosted.receipts.move.submit')}
+        {chosen ? t('hosted.receipts.move.moveTo', { name: bizName(chosen) }) : t('hosted.receipts.move.submit')}
       </Button>
     </div>
   );
@@ -108,8 +110,8 @@ export function MoveToProfileDrawer({ profile, title, lead, notes, chosen, onCho
               >
                 <span className="hp-profile-row-text">
                   <span className="hp-profile-row-line">
-                    <span className="hp-profile-row-name" dir="auto" title={p.name}>
-                      {p.name}
+                    <span className="hp-profile-row-name" dir="auto" title={bizName(p)}>
+                      {bizName(p)}
                     </span>
                   </span>
                   {off ? <span className="hp-option-sub">{gate !== 'locked' && closed ? t('hosted.billing.chip.readOnly') : t(`hosted.receipts.move.reason.${gate === 'locked' ? 'locked' : 'readOnly'}`)}</span> : <ProfileKindLine profile={p} viewerId={me.user.id} />}

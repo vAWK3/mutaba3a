@@ -25,6 +25,7 @@ import { doorTarget } from '../conversations/conversationRules';
 import { useConversationDrawers } from '../conversations/useConversationDrawers';
 import { useConversationsOn, useProfileConversations, useStartConversation, useUnreadByProfile } from '../conversations/useConversations';
 import { useDotPhase } from '../support/useSupport';
+import { useShownName } from '../data/businessName';
 
 /**
  * The profile chip's sheet (MUT-1389, Model 2; MUT-1658): every profile with one mark (Yours, Co-owned, Personal, Member; a
@@ -57,6 +58,7 @@ export function ProfileSheet({ active }: { active: HostedProfile | null }) {
 }
 
 function OpenSheet({ active }: { active: HostedProfile | null }) {
+  const bizName = useShownName();
   const t = useT();
   const me = useMe();
   const drawers = useProfileDrawers();
@@ -149,7 +151,7 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
         label={
           <span className="hp-option-line">
             <ProfileLogo profile={profile} />
-            <span dir="auto">{nav && navKindOf(profile) === 'you' ? t('hosted.nav.you') : profile.name}</span>
+            <span dir="auto">{nav && navKindOf(profile) === 'you' ? t('hosted.nav.you') : bizName(profile)}</span>
           </span>
         }
         tail={
@@ -167,7 +169,7 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
     return (
       <div key={profile.id} className="hp-profile-row-gear">
         {row}
-        <button type="button" className="hp-profile-gear press" aria-label={t('hosted.shell.chip.settingsOf', { name: profile.name })} onClick={() => openSettings(profile, 'gear')}>
+        <button type="button" className="hp-profile-gear press" aria-label={t('hosted.shell.chip.settingsOf', { name: bizName(profile) })} onClick={() => openSettings(profile, 'gear')}>
           <SettingsIcon size={20} />
         </button>
       </div>
@@ -200,7 +202,7 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
                     {isDeskPath(pathname) ? '✓' : ''}
                   </span>
                 }
-                label={<span dir="auto">{office?.name ?? t('hosted.clientBooks.title')}</span>}
+                label={<span dir="auto">{office ? bizName(office) : t('hosted.clientBooks.title')}</span>}
                 tail={<span className="hp-profile-mark">{t('hosted.nav.office')}</span>}
                 profileRow
                 onClick={() => void navigate({ to: '/client-books' })}
@@ -213,7 +215,7 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
                 lead={<span className="hp-check" aria-hidden="true" />}
                 label={
                   <span className="hp-option-line">
-                    <span dir="auto">{invitation.firmName}</span>
+                    <span dir="auto">{bizName({ name: invitation.firmName, names: invitation.firmNames })}</span>
                   </span>
                 }
                 tail={<span className="hp-profile-mark">{t('hosted.members.invited')}</span>}
@@ -249,7 +251,7 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
               onClick={openDoor}
             />
           )}
-          {!nav && active && <RowButton tone="action" label={t('hosted.shell.chip.settingsOf', { name: active.name })} onClick={() => openSettings(active, 'chip')} />}
+          {!nav && active && <RowButton tone="action" label={t('hosted.shell.chip.settingsOf', { name: bizName(active) })} onClick={() => openSettings(active, 'chip')} />}
           <NewProfileRow />
         </RowGroup>
       </div>

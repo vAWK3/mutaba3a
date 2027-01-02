@@ -13,7 +13,7 @@ import { serializeWithoutCurrencies } from '../routes/without-bucket.js';
 import { formatMoney, type Currency } from '../money.js';
 import { customerBalances } from '../statements/balances.js';
 import { ledgerEntries } from '../statements/lines.js';
-import type { AccountantGrantRecord, AuditEventInput, ClientActivity, ClientActivityWindow, ClientDeskCounts, LedgerStore, Organization, VatPeriodRecord } from '../repositories/ports.js';
+import type { BusinessNames, AccountantGrantRecord, AuditEventInput, ClientActivity, ClientActivityWindow, ClientDeskCounts, LedgerStore, Organization, VatPeriodRecord } from '../repositories/ports.js';
 
 /**
  * MUT-559 (ADR-245): an owner shares one profile, read-only, with an accountant. The rules of a grant's life live
@@ -100,6 +100,8 @@ export function grantAudit(grant: Pick<AccountantGrantRecord, 'id' | 'organizati
 export interface ClientProfileFacts {
   organization: Pick<Organization, 'id' | 'name' | 'profileType' | 'timezone' | 'ownerUserId' | 'personalOwnerUserId'>;
   ownerName: string | null;
+  /** MUT-2861: `businessBrand.names` of the profile. */
+  names?: BusinessNames;
   /** MUT-762 (desk v2): the owner's account email and own phone; null when there is no owner account (an operator firm). */
   ownerEmail: string | null;
   ownerPhone: string | null;
@@ -113,6 +115,7 @@ export interface ClientProfileFacts {
 export interface AccountantClientRow {
   profileId: string;
   name: string;
+  names?: BusinessNames;
   ownerName: string | null;
   profileType: 'personal' | 'business' | null;
   sharedSince: string;
@@ -220,6 +223,7 @@ function clientRowOf(grant: AccountantGrantRecord, facts: ClientProfileFacts, lo
   const row: AccountantClientRow = {
     profileId: organization.id,
     name: organization.name,
+    ...(facts.names ? { names: facts.names } : {}),
     ownerName,
     profileType: organization.profileType ? PROFILE_TYPE_VIEW[organization.profileType] : null,
     sharedSince: shared.toISOString(),
@@ -242,7 +246,8 @@ async function profileFactsOf(store: LedgerStore, grants: readonly AccountantGra
       if (!organization) return null;
       const [owner, writer] = await Promise.all([profileOwner(store, organization), grant.status === 'ACTIVE' && grant.canWrite ? profileWriterOf(store, organization.id) : null]);
       const ownerName = owner?.displayName ?? (await displayNameOf(store, grant.invitedByUserId));
-      return [organization.id, { organization, ownerName, ownerEmail: owner?.email ?? null, ownerPhone: owner?.phone ?? null, malafatFed: writer === 'MALAFAT', closingSince: closingSince(owner) }];
+      const names = (await store.businessBrand.names([organization.id])).get(organization.id);
+      return [organization.id, { organization, ...(names ? { names } : {}), ownerName, ownerEmail: owner?.email ?? null, ownerPhone: owner?.phone ?? null, malafatFed: writer === 'MALAFAT', closingSince: closingSince(owner) }];
     }),
   );
   return new Map(facts.filter((f) => f !== null));

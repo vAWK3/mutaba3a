@@ -7,6 +7,7 @@ import { useProfileDrawers } from './ProfileDrawers';
 import { ringColorOf } from './YouIsland';
 import { useUnreadByProfile } from '../conversations/useConversations';
 import { useDotPhase } from '../support/useSupport';
+import { useShownName } from '../data/businessName';
 
 /** The chip's id: the sheet returns focus to it, and `aria-controls` points the other way at the sheet's. */
 export const PROFILE_CHIP_ID = 'hp-profile-chip';
@@ -19,6 +20,7 @@ export const PROFILE_SHEET_ID = 'hp-profile-sheet';
  * or a tap outside, closes it and focus returns here. A button, never a link: it opens a dialog.
  */
 export function ProfileChip({ profile, glance, name: shownName }: { profile: HostedProfile | null; glance: boolean; /** MUT-2540: the accountant's desk names itself. */ name?: string }) {
+  const bizName = useShownName();
   const t = useT();
   const nav = usePortalNav();
   const drawers = useProfileDrawers();
@@ -26,7 +28,7 @@ export function ProfileChip({ profile, glance, name: shownName }: { profile: Hos
   const unread = useUnreadByProfile();
   // MUT-2617: with the sidebar on, an owner's unread conversation is said once, on the top bar's Conversation button
   const dot = useDotPhase(!glance && profile !== null && !(nav && hasTopBarConversation(profile)) && (unread.get(profile.id) ?? 0) > 0);
-  const name = shownName ?? (glance || !profile ? t('hosted.shell.chip.allProfiles') : nav && navKindOf(profile) === 'you' ? t('hosted.nav.you') : profile.name);
+  const name = shownName ?? (glance || !profile ? t('hosted.shell.chip.allProfiles') : nav && navKindOf(profile) === 'you' ? t('hosted.nav.you') : bizName(profile));
   return (
     <button
       type="button"

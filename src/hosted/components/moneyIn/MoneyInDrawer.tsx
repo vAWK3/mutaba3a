@@ -13,6 +13,7 @@ import { Drawer } from '../Drawer';
 import { RowSwitch } from '../YouRows';
 import { KindChips } from './KindChips';
 import { PayDayField, PayslipField } from './fields';
+import { useShownName } from '../../data/businessName';
 
 export interface MoneyInDrawerProps {
   profile: HostedProfile;
@@ -25,6 +26,7 @@ export interface MoneyInDrawerProps {
 
 /** MUT-2622: money in on You: the amount, the kind in one tap, and what that kind asks. */
 export function MoneyInDrawer({ profile, initialKind = null, onClose, onSaved, onOwed }: MoneyInDrawerProps) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const id = useId();
   const { busy, save } = useSaveMoneyIn(profile);
@@ -146,7 +148,7 @@ export function MoneyInDrawer({ profile, initialKind = null, onClose, onSaved, o
             <select id={`${id}-business`} className="input" value={business.id} onChange={(e) => setBusinessId(e.target.value)}>
               {businesses.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.name}
+                  {bizName(b)}
                 </option>
               ))}
             </select>

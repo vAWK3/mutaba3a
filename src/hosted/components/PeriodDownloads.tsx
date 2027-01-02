@@ -210,6 +210,8 @@ function DownloadRow({ type, slot, vatLabel, onDownload, job, jobBusy, onJobDown
         : estimate.receipts === 0
           ? t('hosted.clientBooks.download.noReceipts')
           : `${tp('hosted.clientBooks.table.receipts', estimate.receipts)} · ${t('hosted.clientBooks.download.about', { size: aboutSize(estimate.receiptBytes, language) })}`;
+  // MUT-2890: of the left-out ones, those an earlier download of these days had. A warning: it blocks nothing.
+  const dropped = slot.kind === 'ready' ? (slot.ticket.vatDetailed?.droppedAbroad ?? 0) : 0;
   const off = slot.kind !== 'ready' || (type === 'receipts' && estimate?.receipts === 0) || (type === 'documents' && estimate !== null && estimate.receipts + estimate.issued === 0);
   const jobShown = job !== undefined && job.view.phase !== 'idle';
   return (
@@ -224,6 +226,7 @@ function DownloadRow({ type, slot, vatLabel, onDownload, job, jobBusy, onJobDown
           {slot.kind === 'loading' ? t('hosted.clientBooks.table.loading') : slot.kind === 'problem' ? <ProblemText problem={slot.problem} /> : detail}
         </span>
       )}
+      {dropped > 0 ? <span className="hp-field-hint" role="status">{tp('hosted.clientBooks.download.vatDropped', dropped)}</span> : null}
     </div>
   );
 }

@@ -4,6 +4,15 @@
 - Not run against any database. Basel's word before anyone runs it with `--apply`.
 - Files: server/src/scripts/team-backfill/{seed,cli}.ts; test team-backfill.
 
+## 2027-01-02 - The setup page is told a Malafat firm's name is Malafat's (BAR-364)
+- Why: a firm's main name is changed in Malafat, so the business page shows it read-only.
+- Changed: `GET …/setup/business` carries `nameManagedInMalafat: true` for a Malafat firm.
+- Files: server/src/platform/setup/{business,schemas}.ts, openapi; test routes-partner-setup.
+
+## 2027-01-02 - MUT-2890: the portal warns when a re-downloaded VAT file leaves out earlier expenses
+
+A second line under the file, from `vatDetailed.droppedAbroad`; Basel approved the words (ar/en/he).
+
 ## 2027-01-02 - No record for a business that never connected MTB3A (MUT-2901)
 - Why: since BAR-378 a business exists without MTB3A. Team hides it from MTB3A's key today; MTB3A now checks too, before it makes a record.
 - Changed: a Team business gets its record only when `mtb3a` is in its `apps`; one not connected is asked about again after a minute.

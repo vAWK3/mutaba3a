@@ -68,6 +68,7 @@ import { useReceiptsAvailability } from '../data/receiptQueries';
 import { SaveFailedBanner } from '../support/SaveFailedBanner';
 import { useSaveFailure } from '../support/saveFailure';
 import { AddedLine } from './AddedLine';
+import { useShownName } from '../data/businessName';
 
 export type { HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 
@@ -163,6 +164,7 @@ function newExpenseCurrency(profileCurrency: Currency | undefined): Currency {
 }
 
 export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, initialClientId, initialProjectId, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false, officeReopen = false, startUnpaid = false, onBilled, startPaidBy, onSaved, holdDelete, decision }: ExpenseDrawerProps) {
+  const bizName = useShownName();
   // After-save feedback (R1 via HP1, MUT-91): always from the drawer, the one
   // place that knows a save happened (ADR-057 §4). Delete marks nothing.
   const markSaved = (id: string, confirmed = false) => useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [id], profileId, ...(confirmed ? { confirmed } : {}) });
@@ -388,7 +390,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         const held = await holdCreate({
           kind: 'expense',
           amount: formatDecimal(body.amount, body.currency, language),
-          profileName: profile?.name ?? '',
+          profileName: profile ? bizName(profile) : '',
           profileId,
           firm: profile?.firm === true,
           send: ({ keepalive }) => createMutation.mutateAsync({ body, idempotencyKey, keepalive }),

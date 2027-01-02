@@ -86,6 +86,7 @@ import { PilotRecapCard } from './PilotRecapCard';
 import { usageLinesOf } from '../data/usageLines';
 import { PilotBilling } from './PilotBilling';
 import { Scene } from './Scene';
+import { useShownName } from '../data/businessName';
 
 /**
  * Settings › Billing (MUT-362, plan §2.7–§2.8): the account menu's drawer, Arabic first. The status view reads in one
@@ -490,6 +491,7 @@ function StatusView({
   onChangeActive: () => void;
   onChangePlan: () => void;
 }) {
+  const bizName = useShownName();
   const t = useT();
   const tp = useTp();
   const { language } = useLanguage();
@@ -613,7 +615,7 @@ function StatusView({
       {!perBusiness && paid && <PlanMeters usage={paid} billing={billing} canUpgrade={!connectFirst && isSellable(billing) && planMoveOf(billing, me, new Date()) !== 'included'} />}
       {!perBusiness && paid && paidActive && paidActive.readOnly.length > 0 && (
         <ReadOnlyBusinesses
-          names={paidActive.readOnly.map((id) => me.profiles.find((p) => p.id === id)?.name ?? '')}
+          names={paidActive.readOnly.map((id) => bizName(me.profiles.find((p) => p.id === id) ?? { name: '' }))}
           planLine={t('hosted.planLimit.includes', { plan: t(`hosted.plan.name.${paid.plan}`), items: tp('hosted.billing.plans.businesses', paidActive.cap) })}
           onChoose={onChangeActive}
         />
@@ -1081,6 +1083,7 @@ function PlanLines({ catalog, offer, language }: { catalog: BillingOverview['cat
 }
 
 function ProfilesList({ profiles }: { profiles: BillingProfile[] }) {
+  const bizName = useShownName();
   const t = useT();
   const tp = useTp();
   const { language } = useLanguage();
@@ -1091,7 +1094,7 @@ function ProfilesList({ profiles }: { profiles: BillingProfile[] }) {
       <ul>
         {profiles.map((p) => (
           <li key={p.id}>
-            <span className="hp-billing-profile-name">{p.name}</span>
+            <span className="hp-billing-profile-name">{bizName(p)}</span>
             <span>{panelCopy(entitlementPanel(p), t, tp, day).chip}</span>
           </li>
         ))}

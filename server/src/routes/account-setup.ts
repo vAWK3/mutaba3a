@@ -40,6 +40,7 @@ import { staleTerms, termsAcceptanceOf, termsAcceptedAudit, termsAcceptedEvent }
 import { draftForSignupLink, PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
 import { businessTrialStarted, type TrialEvents } from '../billing/trial-events.js';
 import { emitMarketingEmailChanged, MARKETING_EMAIL_ID, marketingEmailRow } from '../consent/marketing-email.js';
+import { namesBesideClaim } from '../business-brand/names.js';
 
 /**
  * The two public routes a setup link reaches (MUT-235, ADR-088). MUT-366: a
@@ -165,7 +166,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
             termsVersion: terms.version,
             twoFactor: second ? { method: second.method } : null,
             ...(newAccounts.barmajiyatOnly && neverClaimed(person) ? { barmajiyat: true } : {}),
-            ...(claim && context ? { claim: { accountantName: context.accountantName, businessName: context.business?.name ?? null, codeLocked: isClaimCodeLocked(claim) } } : {}),
+            ...(claim && context ? { claim: { accountantName: context.accountantName, businessName: context.business?.name ?? null, ...(context.business ? await namesBesideClaim(store, context.business.id) : {}), codeLocked: isClaimCodeLocked(claim) } } : {}),
           },
           200,
         );
