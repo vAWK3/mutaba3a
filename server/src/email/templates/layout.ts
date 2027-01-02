@@ -1,6 +1,6 @@
 import type { UserLocale } from '../../repositories/ports.js';
 import type { RenderedMail } from '../ports.js';
-import { cleaned, escaped, html as words, renderMail, value, type Block } from '../../vendor/mail/index.js';
+import { cleaned, COMPANY, escaped, html as words, renderMail, value, type Block } from '../../vendor/mail/index.js';
 import type { MailDesign } from './design.js';
 import { STORE_BADGES, type StepChip, type StoreId } from './look.js';
 
@@ -44,6 +44,8 @@ export interface MailBody {
   optOut?: { text: string; label: string; href: string; after: string };
   /** Communications Law s.30A: an advertisement names its sender (name, address, contact) in the message. */
   sender?: string;
+  /** MUT-2877 (Basel, 2027-01-02): the footer line that calls the mail promotional. Kept until the lawyer's answer on s.30A. */
+  promotionalLine?: string;
   /** MUT-2055 (layout M1, the guide card): the guide's picture, centred above the button; a file under MAIL_ART_PATH, its alt text. */
   picture?: { file: string; alt: string };
   /** MUT-2053: the footer says only who it was sent to, Privacy and the way out: neither a service mail nor marked an advertisement (ADR-602 d1). */
@@ -125,6 +127,18 @@ function linked(drawn: string, paragraphs: Inline[][]): string {
   return out;
 }
 
+/** The shared footer has no such line: it goes just above the advertiser's own, in the mail's language and direction. */
+function promoted({ html, text }: { html: string; text: string }, line: string): { html: string; text: string } {
+  const advertiser = `${COMPANY} · ${ADVERTISER_CONTACT}`;
+  const inHtml = html.lastIndexOf(`<div style="margin-top:4px"><span dir="ltr">${escaped(advertiser)}</span></div>`);
+  const inText = text.lastIndexOf(advertiser);
+  if (inHtml < 0 || inText < 0) throw new Error('the offer footer has no advertiser line to put the promotional line above');
+  return {
+    html: `${html.slice(0, inHtml)}<div style="margin-top:4px">${words(line)}</div>${html.slice(inHtml)}`,
+    text: `${text.slice(0, inText)}${line}\n${text.slice(inText)}`,
+  };
+}
+
 type Row = { label: string; value: string };
 const rowsBlock = (rows: Row[]): Block => ({ type: 'rows', rows: rows.map((r) => ({ label: flat(r.label), value: [value(flat(r.value))] })) });
 
@@ -180,5 +194,6 @@ export function renderLayout(locale: UserLocale, body: MailBody, design: MailDes
   const page = linked(html, [...body.intro, ...(body.outro ?? [])]);
   // ADR-602 (MUT-2050, MUT-2881): no advertisement label, which the shared design adds to an offer's subject and page title.
   if (design.type !== 'offer') return { subject, html: page, text };
-  return { subject: body.subject, html: page.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escaped(body.subject)}</title>`), text };
+  const offer = { html: page.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escaped(body.subject)}</title>`), text };
+  return { subject: body.subject, ...(body.promotionalLine ? promoted(offer, body.promotionalLine) : offer) };
 }
