@@ -1837,7 +1837,7 @@ resource "google_cloud_run_v2_service" "api" {
         # and this server's key in its list (a hand-made Secret Manager secret, team_service_secret) come with it or with any switch below
         # (team_reconciler.tf).
         dynamic "env" {
-          for_each = var.team_reconciler_enabled ? merge({ TEAM_RECONCILER_ENABLED = "true", TEAM_SERVICE_URL = var.team_service_url }, var.team_names ? { TEAM_NAMES = "true" } : {}) : {}
+          for_each = var.team_reconciler_enabled ? merge({ TEAM_RECONCILER_ENABLED = "true", TEAM_SERVICE_URL = var.team_service_url }, var.team_names ? { TEAM_NAMES = "true" } : {}, var.team_brand ? { TEAM_BRAND = "true" } : {}) : {}
           content {
             name  = env.key
             value = env.value
@@ -2324,6 +2324,11 @@ resource "google_cloud_run_v2_service" "api" {
     precondition {
       condition     = !var.team_names || var.team_reconciler_enabled
       error_message = "team_names needs team_reconciler_enabled: its job sends them (MUT-2722)."
+    }
+
+    precondition {
+      condition     = !var.team_brand || var.team_reconciler_enabled
+      error_message = "team_brand needs team_reconciler_enabled: its job sends them (MUT-2862)."
     }
 
     precondition {

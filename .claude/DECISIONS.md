@@ -619,6 +619,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-838 | the Barmajiyat address is remembered at sign-in, and business apps are managed on the business's page (MUT-1784), 2027-01-01 |  | 2027-01-01 |
 | ADR-839 | a business made to be bought waits for its own plan, whatever its owner is on (MUT-2855), 2027-01-01 |  | 2027-01-01 |
 | ADR-840 | every owner changes a Malafat firm's registered details on the shared setup page (MUT-2857; amends ADR-798), 2027-01-02 |  | 2027-01-02 |
+| ADR-842 | the team job also sends a business's names by language and its logo (MUT-2862; amends ADR-711 d9), 2027-01-02 |  | 2027-01-02 |
 <!-- index:end -->
 
 ---
@@ -14601,3 +14602,13 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 8. Currency and time zone are the owner's own in MTB3A; the free plan's open business stays as in ADR-799 d4.
 
 **Consequences.** `/v1/me` may write, once per business. The switch is TEAM_PROFILE_LIST, for the visit and the partner call alike.
+
+## ADR-842: the team job also sends a business's names by language and its logo (MUT-2862, BAR-363; amends ADR-711 d9), 2027-01-02
+
+The business's name is no longer the only detail MTB3A writes to a TEAM business. Behind its own `TEAM_BRAND`, off by default: `TEAM_NAMES` was already on in production, and turning this on is Basel's step.
+
+1. **What.** The name in each language: the profile's, and a kept brand pack's where the profile has none (MUT-1740). The current logo, which a firm on its pack keeps in the same slot.
+2. **Only what differs** from what MTB3A itself last sent, which the Team state answers as `details`. The logo's file is read only when its hash differs.
+3. **A refused logo** is logged by business id and not sent again by that server instance until the logo changes. Kept in memory, not in the database: Team has MTB3A's own limits (PNG or JPEG, 256 KB) but decodes the whole file, so a refusal is rare, not impossible.
+4. **A removed logo, or the last name cleared, is sent too** (Team 0.33.0): a business with nothing left is still compared.
+5. **Members first, across all businesses.** The run makes two passes: every business's member changes, then names and logos for all. A hanging details or logo route (10 s a call, 120 s for the job) delays no member; it can still leave later businesses' names and logos unsent in that run. The one name of MUT-2722 (`TEAM_NAMES`) still goes just before its own business's members. (The first build ordered them only within each business.)

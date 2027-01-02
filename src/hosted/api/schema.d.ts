@@ -5930,7 +5930,7 @@ export interface paths {
         get?: never;
         /**
          * Give or take a person’s money right on a Malafat firm (MUT-2856)
-         * @description Malafat acting as a Partner, who must own the business in MTB3A. Never yourself (403 reason SELF) and never another owner (409 reason OWNER). For more than the person has now, the Team service is asked at that moment whether they are on the team: 404 for anybody else, 409 reason NO_ACCOUNT for somebody who has not opened MTB3A yet, 503 when it does not answer. Taking never asks. OWNER (MUT-2863, since 1.702.0-mut2863) makes a new Partner an owner of this business: their MTB3A account must be connected to this Barmajiyat account (else 409 reason NO_ACCOUNT), 409 PLAN_LIMIT where the plan has no more partners, and an owner stays one. This route never ends an ownership. In force from the person’s next request. The same right again changes nothing, so no Idempotency-Key. 404 while rights are off; 409 reason RIGHTS_NOT_GIVEN_HERE on a firm the Team service does not keep. Audited as `member.money_right_changed` { from, to }. Since 1.701.0-mut2856.
+         * @description Malafat acting as a Partner, who must own the business in MTB3A. Never yourself (403 reason SELF) and never another owner (409 reason OWNER). For more than the person has now, the Team service is asked at that moment whether they are on the team: 404 for anybody else, 409 reason NO_ACCOUNT for somebody who has not opened MTB3A yet, 503 when it does not answer. Taking never asks. OWNER (MUT-2863, since 1.703.0-mut2863) makes a new Partner an owner of this business: their MTB3A account must be connected to this Barmajiyat account (else 409 reason NO_ACCOUNT), 409 PLAN_LIMIT where the plan has no more partners, and an owner stays one. This route never ends an ownership. In force from the person’s next request. The same right again changes nothing, so no Idempotency-Key. 404 while rights are off; 409 reason RIGHTS_NOT_GIVEN_HERE on a firm the Team service does not keep. Audited as `member.money_right_changed` { from, to }. Since 1.701.0-mut2856.
          */
         put: {
             parameters: {
@@ -6039,7 +6039,7 @@ export interface paths {
         get?: never;
         /**
          * Lower a person’s money right, with the firm’s key (MUT-2856)
-         * @description For Malafat’s hourly check, when a role there no longer gives what the person has here. It only ever lowers: a right above the one held is 409 reason RAISE_REFUSED, somebody with no role here is 404, an owner 409 reason OWNER. MUT-2863 (since 1.702.0-mut2863): an owner made through Malafat (PUT /v1/members/money-rights/{uid}, OWNER) may be lowered here when they leave the Partner role; 409 reason OWNER still for anybody who owns it in their own right, for the main owner, and when no other owner on the team would be left; 503 when the team doesn’t answer. 404 while rights are off. Audited as `member.money_right_changed` by the key. Since 1.701.0-mut2856.
+         * @description For Malafat’s hourly check, when a role there no longer gives what the person has here. It only ever lowers: a right above the one held is 409 reason RAISE_REFUSED, somebody with no role here is 404, an owner 409 reason OWNER. MUT-2863 (since 1.703.0-mut2863): an owner made through Malafat (PUT /v1/members/money-rights/{uid}, OWNER) may be lowered here when they leave the Partner role; 409 reason OWNER still for anybody who owns it in their own right, for the main owner, and when no other owner on the team would be left; 503 when the team doesn’t answer. 404 while rights are off. Audited as `member.money_right_changed` by the key. Since 1.701.0-mut2856.
          */
         put: {
             parameters: {
@@ -75252,7 +75252,7 @@ export interface paths {
         put?: never;
         /**
          * Bring the Team service copy of every MIRROR business to MTB3A (every 5 minutes; a dry run unless dryRun=false)
-         * @description BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds, and one a day while ownerChanged is not 0.
+         * @description BAR-78 (BAR-46, ADR-711 d3). Idempotent. A business already TEAM is skipped. Counts only; a logo the Team service refuses is also logged with its business id. Sentry gets one message when the oldest dated change the copy was missing is over 120 seconds, and one a day while ownerChanged is not 0.
          */
         post: {
             parameters: {
@@ -100835,7 +100835,7 @@ export interface components {
             right: components["schemas"]["GivenMoneyRight"];
         };
         /**
-         * @description MUT-2863: a MoneyRight, or OWNER: a new Partner owns the business here. Additive since 1.702.0-mut2863
+         * @description MUT-2863: a MoneyRight, or OWNER: a new Partner owns the business here. Additive since 1.703.0-mut2863
          * @enum {string}
          */
         GivenMoneyRight: "NONE" | "SEE" | "RECORD" | "MANAGE" | "OWNER";
@@ -119208,6 +119208,10 @@ export interface components {
             renamed: number;
             /** @description Businesses whose name could not be sent: the team has another owner id, or the Team service failed for them. Since 1.645.0-mut2722. */
             nameStuck: number;
+            /** @description Businesses whose names by language or logo were sent to the team; in a dry run, would be. Not part of drift. 0 while TEAM_BRAND is off. Since 1.702.0-mut2862. */
+            detailsSent: number;
+            /** @description Businesses whose names by language or logo could not be sent: the Team service failed or refused them. Since 1.702.0-mut2862. */
+            detailsStuck: number;
         };
         BillingEngineJob: {
             /** @description Payments a crash had left without an answer, now finished. */

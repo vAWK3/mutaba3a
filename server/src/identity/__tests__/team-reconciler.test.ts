@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createTeamReconciler, knowledgeOf, TEAM_MIRROR_LAG_ALERT_SECONDS, type TeamSnapshot } from '../team-reconciler.js';
+import { createHash } from 'node:crypto';
 import { TeamClient, TeamClientError, type SeedMember, type TeamSource } from '../team-client.js';
 import { planBackfill } from '../../scripts/team-backfill/plan.js';
 import { reconcileAll } from '../../scripts/team-backfill/reconcile.js';
+import { readTeamSnapshot } from '../team-snapshot-db.js';
+import { QUERIES } from '../../scripts/census/mtb3a.js';
 
 /** BAR-78: the MIRROR reconciler as a job. A fake Team service holds the copies; nothing here touches a network. */
 const NOW = new Date('2026-12-21T10:00:00Z');
@@ -27,12 +30,27 @@ function snapshot(extra: Partial<TeamSnapshot> = {}): TeamSnapshot {
   };
 }
 
-interface Copy { ownerId: string; source: TeamSource; name?: string | null; members: SeedMember[] }
+interface Copy { ownerId: string; source: TeamSource; name?: string | null; members: SeedMember[]; details?: { names?: Record<string, string>; logo?: { ref: string } } }
 function fakeTeam(initial: Record<string, Copy> = {}, failFor?: string) {
   const copies = new Map(Object.entries(initial));
   const calls: string[] = [];
   const client = {
     state: async (orgId: string) => { calls.push(`state ${orgId}`); if (orgId === failFor) throw new Error('boom'); return copies.get(orgId) ?? null; },
+    setNames: async (orgId: string, names: Record<string, string>) => {
+      calls.push(`names ${orgId} ${JSON.stringify(names)}`);
+      const copy = copies.get(orgId)!;
+      copies.set(orgId, { ...copy, details: { ...copy.details, names } });
+    },
+    setLogo: async (orgId: string, bytes: Uint8Array, contentType: string) => {
+      calls.push(`logo ${orgId} ${contentType}`);
+      const copy = copies.get(orgId)!;
+      copies.set(orgId, { ...copy, details: { ...copy.details, logo: { ref: createHash('sha256').update(bytes).digest('hex') } } });
+    },
+    removeLogo: async (orgId: string) => {
+      calls.push(`logo-removed ${orgId}`);
+      const copy = copies.get(orgId)!;
+      copies.set(orgId, { ...copy, details: copy.details?.names ? { names: copy.details.names } : {} });
+    },
     rename: async (orgId: string, ownerId: string, name: string) => {
       calls.push(`rename ${orgId} ${name}`);
       const copy = copies.get(orgId);
@@ -120,6 +138,117 @@ describe('names (MUT-2722)', () => {
     await make(team, named(`  ${'x'.repeat(250)} `, '   ')).run(false);
     expect([team.copies.get('b1')!.name, team.copies.get('b2')!.name]).toEqual(['x'.repeat(200), null]);
     expect(await make(team, named(`  ${'x'.repeat(250)} `, '   ')).run(false)).toMatchObject({ renamed: 0 });
+  });
+});
+
+describe('names by language and logo (MUT-2862)', () => {
+  const owner: SeedMember = { id: 'uid-1', role: 'ADMIN', status: 'ACTIVE' }, u2: SeedMember = { id: 'u2', role: 'MEMBER', status: 'ACTIVE' };
+  const bytes = new Uint8Array([1, 2, 3]);
+  const sha = createHash('sha256').update(bytes).digest('hex');
+  const brands = (b1: { names: Record<string, string>; logo?: { id: string; sha256: string } }) => snapshot({ brands: new Map([['b1', b1], ['p1', { names: { en: 'Salma' } }]]) });
+  const two = (source: TeamSource = 'MIRROR') => ({ b1: { ownerId: 'uid-1', source, members: [owner, u2] }, b2: { ownerId: 'uid-1', source: 'MIRROR' as const, members: [owner] } });
+  const logos = () => { const read: string[] = []; return { read, load: async (orgId: string, id: string) => { read.push(`${orgId} ${id}`); return { bytes, contentType: 'image/png' }; } }; };
+  const job = (team: ReturnType<typeof fakeTeam>, snap: TeamSnapshot, extra: { load?: ReturnType<typeof logos>['load']; lines?: unknown[] } = {}) =>
+    createTeamReconciler({ load: async () => snap, client: team.client, teams: { record: async () => undefined }, now: () => NOW, logo: extra.load ?? logos().load, log: (line) => { extra.lines?.push(line); } });
+  const sent = (team: ReturnType<typeof fakeTeam>) => team.calls.filter((c) => c.startsWith('names') || c.startsWith('logo'));
+
+  it('sends changed names and logo once, to a TEAM business too, and reads the file only when its id changed', async () => {
+    const team = fakeTeam(two('TEAM'));
+    const files = logos();
+    const snap = brands({ names: { ar: ' زيتون ', en: 'Zaytoun' }, logo: { id: 'l1', sha256: sha } });
+    expect(await job(team, snap, { load: files.load }).run(false)).toMatchObject({ detailsSent: 1, detailsStuck: 0, drift: 0 });
+    expect(sent(team)).toEqual(['names b1 {"ar":"زيتون","en":"Zaytoun"}', 'logo b1 image/png']);
+    expect(files.read).toEqual(['b1 l1']);
+    expect(await job(team, snap, { load: files.load }).run(false)).toMatchObject({ detailsSent: 0 });
+    expect(sent(team)).toHaveLength(2);
+    expect(files.read).toHaveLength(1);
+  });
+
+  it('a seeded business gets them in the same run; a name taken away is taken away', async () => {
+    const team = fakeTeam();
+    expect(await job(team, brands({ names: { en: 'Zaytoun' } })).run(false)).toMatchObject({ seeded: 2, detailsSent: 1 });
+    expect(sent(team)).toEqual(['names b1 {"en":"Zaytoun"}']);
+    expect(await job(team, brands({ names: {} })).run(false)).toMatchObject({ detailsSent: 1 });
+    expect(sent(team).at(-1)).toBe('names b1 {}');
+  });
+
+  it('the last name cleared and the logo removed reach the team once, though nothing is left to read', async () => {
+    const team = fakeTeam(two());
+    await job(team, brands({ names: { en: 'Zaytoun' }, logo: { id: 'l1', sha256: sha } })).run(false);
+    // Nothing left for b1: the snapshot has no row for it at all.
+    const gone = snapshot({ brands: new Map() });
+    expect(await job(team, gone).run(false)).toMatchObject({ detailsSent: 1, detailsStuck: 0 });
+    expect(sent(team).slice(-2)).toEqual(['names b1 {}', 'logo-removed b1']);
+    expect(await job(team, gone).run(false)).toMatchObject({ detailsSent: 0 });
+    expect(sent(team)).toHaveLength(4);
+  });
+
+  it('every business’s members go before anyone’s names or logo, so a hanging route delays nobody’s removal', async () => {
+    const ghost: SeedMember = { id: 'ghost', role: 'MEMBER', status: 'ACTIVE' };
+    const team = fakeTeam({ b1: { ownerId: 'uid-1', source: 'MIRROR', members: [owner, u2, ghost] }, b2: { ownerId: 'uid-1', source: 'MIRROR', members: [owner, ghost] } });
+    await job(team, brands({ names: { en: 'Z' }, logo: { id: 'l1', sha256: sha } })).run(false);
+    expect(team.calls.filter((c) => !c.startsWith('state'))).toEqual(['mirror b1 ghost', 'mirror b2 ghost', 'names b1 {"en":"Z"}', 'logo b1 image/png']);
+  });
+
+  it('an owner changed again during the run: nothing is sent about that business', async () => {
+    const team = fakeTeam({ b1: { ownerId: 'u1', source: 'MIRROR', members: [{ id: 'u1', role: 'ADMIN', status: 'ACTIVE' }] } });
+    team.client.changeOwner = async (orgId: string, ownerId: string) => {
+      team.copies.set(orgId, { ...team.copies.get(orgId)!, ownerId: 'someone-else' });
+      return { ownerId, changed: true };
+    };
+    expect(await job(team, brands({ names: { en: 'Z' } })).run(false)).toMatchObject({ skipped: 1, detailsSent: 0 });
+    expect(sent(team)).toEqual([]);
+  });
+
+  it('a last name cleared in MTB3A is read as nothing and cleared in the team (loader to reconciler)', async () => {
+    const reader = (firmName: string | null) => ({
+      rows: async (sql: string): Promise<Array<Record<string, unknown>>> => {
+        if (sql.includes('"business_brand_locales"')) return firmName === null ? [] : [{ organizationId: 'b1', locale: 'en', firmName }];
+        if (sql === QUERIES.orgs) return [{ id: 'b1', profileType: 'BUSINESS', ownerUserId: 'u1', firmOwnerUserId: null, personalOwnerUserId: null, memberSynced: false, firmEnabled: false }];
+        if (sql.includes('FROM "memberships"')) return [{ userId: 'u1', organizationId: 'b1', role: 'OWNER', createdAt: at(300) }];
+        if (sql.includes('FROM "barmajiyat_identities"')) return [{ userId: 'u1', uid: 'uid-1' }];
+        if (sql.includes('FROM "users"')) return [{ id: 'u1' }];
+        return [];
+      },
+    });
+    const team = fakeTeam();
+    const run = async (firmName: string | null) => {
+      const load = () => readTeamSnapshot(reader(firmName), { brand: true });
+      return createTeamReconciler({ load, client: team.client, teams: { record: async () => undefined }, now: () => NOW, logo: async () => null }).run(false);
+    };
+    expect(await run('Zaytoun')).toMatchObject({ seeded: 1, detailsSent: 1 });
+    expect(await run(null)).toMatchObject({ detailsSent: 1, detailsStuck: 0 });
+    expect(sent(team)).toEqual(['names b1 {"en":"Zaytoun"}', 'names b1 {}']);
+  });
+
+  it('a dry run counts and sends nothing; with TEAM_BRAND off nothing is compared', async () => {
+    const dry = fakeTeam(two()), off = fakeTeam(two()), files = logos();
+    expect(await job(dry, brands({ names: { en: 'Z' }, logo: { id: 'l1', sha256: sha } }), { load: files.load }).run(true)).toMatchObject({ detailsSent: 1 });
+    expect(await job(off, snapshot()).run(false)).toMatchObject({ detailsSent: 0, detailsStuck: 0 });
+    expect([...sent(dry), ...sent(off), ...files.read]).toEqual([]);
+  });
+
+  it('a refused logo is logged by business id once, not sent again until it changes, and holds back no member', async () => {
+    const team = fakeTeam({ ...two(), b1: { ownerId: 'uid-1', source: 'MIRROR', members: [owner] } });
+    let tries = 0;
+    team.client.setLogo = async () => { tries += 1; throw new TeamClientError(400, 'LOGO_TYPE'); };
+    const lines: unknown[] = [];
+    const reconciler = job(team, brands({ names: {}, logo: { id: 'l1', sha256: sha } }), { lines });
+    expect(await reconciler.run(false)).toMatchObject({ detailsStuck: 1, detailsSent: 0, changed: 1, skipped: 0 });
+    expect(await reconciler.run(false)).toMatchObject({ detailsStuck: 1, inSync: 2 });
+    expect(tries).toBe(1);
+    expect(lines).toEqual([{ event: 'team_logo_refused', businessId: 'b1', code: 'LOGO_TYPE' }]);
+    expect(team.copies.get('b1')!.members.map((m) => m.id)).toContain('u2');
+  });
+
+  it('a failure that may pass is tried again on the next run', async () => {
+    const team = fakeTeam(two());
+    const setNames = team.client.setNames;
+    team.client.setNames = async () => { throw new TeamClientError(503, 'UNAVAILABLE'); };
+    const reconciler = job(team, brands({ names: { en: 'Z' } }));
+    expect(await reconciler.run(false)).toMatchObject({ detailsStuck: 1 });
+    team.client.setNames = setNames;
+    expect(await reconciler.run(false)).toMatchObject({ detailsSent: 1, detailsStuck: 0 });
   });
 });
 

@@ -1236,6 +1236,15 @@ describe('loadConfig — the Team service switches (BAR-46, BAR-85, MUT-1893)', 
     expect(loadConfig({ ...base, ...service, TEAM_RECONCILER_ENABLED: 'true', TEAM_NAMES: 'true' }).TEAM_NAMES).toBe(true);
   });
 
+  it('TEAM_BRAND is off by default, reads true or false only, and needs the job that sends names and logos (MUT-2862)', () => {
+    const job = { ...base, ...service, TEAM_RECONCILER_ENABLED: 'true' };
+    expect(loadConfig(job).TEAM_BRAND).toBe(false);
+    expect(loadConfig({ ...job, TEAM_BRAND: 'false' }).TEAM_BRAND).toBe(false);
+    expect(loadConfig({ ...job, TEAM_BRAND: 'true' }).TEAM_BRAND).toBe(true);
+    expect(() => loadConfig({ ...job, TEAM_BRAND: 'yes' })).toThrow('TEAM_BRAND');
+    expect(() => loadConfig({ ...base, ...service, TEAM_BRAND: 'true' })).toThrow('TEAM_BRAND');
+  });
+
   it('TEAM_ACCESS needs the service, its key and the job that records which businesses are TEAM', () => {
     expect(() => loadConfig({ ...base, TEAM_ACCESS: 'true' })).toThrow('TEAM_ACCESS');
     expect(() => loadConfig({ ...base, ...service, TEAM_ACCESS: 'true' })).toThrow('TEAM_RECONCILER_ENABLED');

@@ -1,6 +1,6 @@
-import { TeamClientError, type SeedMember, type TeamClient, type TeamSource } from '../../identity/team-client.js';
+import { TeamClientError, type BusinessNames, type SeedMember, type SentDetails, type TeamClient, type TeamSource } from '../../identity/team-client.js';
 import type { BusinessTeamRecord, BusinessTeamRepository } from '../../repositories/ports.js';
-import type { TeamPlan } from './plan.js';
+import { teamName, type TeamPlan } from './plan.js';
 
 /**
  * BAR-46 (ADR-711 d3): the MIRROR. MTB3A's memberships are the truth while a business is MIRROR; this brings the Team
@@ -33,6 +33,13 @@ import type { TeamPlan } from './plan.js';
  * older than 0.21.0 and does not say which name it has: it would be sent on every run. A name that is refused holds nothing else
  * back, and names are not drift.
  *
+ * NAMES BY LANGUAGE AND THE LOGO (MUT-2862), when the snapshot carries them: compared with what MTB3A itself last sent
+ * (the state's `details`), so an unchanged business sends nothing and the logo's file is read only when its SHA-256 differs.
+ * A business with nothing left in the snapshot is still compared: a cleared name and a removed logo are sent too. Two
+ * passes: every business's member changes are sent first, then names and logos for all, so a hanging details or logo route
+ * delays nobody's membership. A seeded business gets them in the same run. A logo the service refuses is not sent again by
+ * this process until it changes. Neither is drift.
+ *
  * Every other row is left as it is. It is reported `unsure` when it could have been MTB3A's: the uid of a linked MTB3A
  * person with no record, or an id shaped like an MTB3A user id that no account has (a purge, or another app's id). The
  * rest are `kept`: people who are not MTB3A users.
@@ -42,7 +49,25 @@ export type MirrorOp =
   | { op: 'mirror'; orgId: string; id: string; role: SeedMember['role']; status: SeedMember['status'] }
   | { op: 'owner'; orgId: string; ownerId: string; expectedOwnerId: string };
 
-export interface TeamState { ownerId: string; source: TeamSource; name?: string | null; members: SeedMember[] }
+export interface TeamState { ownerId: string; source: TeamSource; name?: string | null; members: SeedMember[]; details?: SentDetails }
+
+/** What MTB3A holds of a business's names by language and current logo (the file itself is read only to send it). */
+export interface BrandSnapshot { names: BusinessNames; logo?: { id: string; sha256: string } }
+
+export interface DetailsSource {
+  brands: ReadonlyMap<string, BrandSnapshot>;
+  logo: (orgId: string, logoId: string) => Promise<{ bytes: Uint8Array; contentType: string } | null>;
+  /** `${orgId}:${sha256}` of each refused file; the caller keeps it between runs. */
+  refused: Set<string>;
+  log: (line: { event: string; businessId: string; code: string }) => void;
+}
+
+const REFUSED_LOGO: ReadonlySet<string> = new Set(['LOGO_TYPE', 'LOGO_TOO_LARGE']);
+const LANGUAGES = ['ar', 'en', 'he'] as const;
+
+/** As the service takes them: trimmed, at most 200 characters, and no empty one. */
+const namesAsSent = (names: BusinessNames): BusinessNames =>
+  Object.fromEntries(LANGUAGES.flatMap((l) => { const name = teamName(names[l]); return name ? [[l, name]] : []; }));
 
 /** What MTB3A knows about the ids in a team. */
 export interface KnownIds {
@@ -116,6 +141,10 @@ export interface ReconcileReport {
   renamed: string[];
   /** Businesses whose name could not be sent, and why. */
   nameStuck: Array<{ orgId: string; because: string }>;
+  /** Businesses whose names by language or logo were sent (dry run: would be). Ids only. */
+  detailed: string[];
+  /** Businesses whose names or logo could not be sent, and why. */
+  detailStuck: Array<{ orgId: string; because: string }>;
   /** Rows of people who are not MTB3A users, left alone. */
   kept: Array<{ orgId: string; ids: string[] }>;
   /** Rows that could have been MTB3A's, left alone: for a person to look at. */
@@ -129,6 +158,8 @@ export interface ReconcileOptions {
   records: { teams: Pick<BusinessTeamRepository, 'record'>; now: () => Date };
   /** BAR-78: sees each business's diff before it is applied (the job dates the oldest unmirrored change from it). */
   onOps?: (orgId: string, ops: readonly MirrorOp[], actual: TeamState | null) => void;
+  /** MUT-2862: absent while TEAM_BRAND is off. */
+  details?: DetailsSource;
 }
 
 /** The team as `changeOwner` leaves it, for a dry run. */
@@ -141,9 +172,44 @@ const ownerRefused = (e: unknown): e is TeamClientError =>
 const sameIds = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size === b.size && [...a].every((id) => b.has(id));
 
 /** Reads each business's copy, diffs, and (unless `dryRun`) applies. Never throws on one business: it is reported. */
-export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | 'mirrorMember' | 'changeOwner' | 'rename'>, plans: readonly TeamPlan[], options: ReconcileOptions): Promise<ReconcileReport> {
-  const { dryRun, known, records, onOps } = options;
-  const report: ReconcileReport = { businesses: plans.length, inSync: 0, seeded: 0, changed: 0, skipped: [], operations: 0, ownerMoved: [], ownerStuck: [], renamed: [], nameStuck: [], kept: [], unsure: [] };
+export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | 'mirrorMember' | 'changeOwner' | 'rename' | 'setNames' | 'setLogo' | 'removeLogo'>, plans: readonly TeamPlan[], options: ReconcileOptions): Promise<ReconcileReport> {
+  const { dryRun, known, records, onOps, details } = options;
+  const report: ReconcileReport = { businesses: plans.length, inSync: 0, seeded: 0, changed: 0, skipped: [], operations: 0, ownerMoved: [], ownerStuck: [], renamed: [], nameStuck: [], detailed: [], detailStuck: [], kept: [], unsure: [] };
+
+  /** `sent`: what the service holds from MTB3A. Never throws. */
+  const sendDetails = async (orgId: string, sent: SentDetails | undefined): Promise<void> => {
+    if (!details) return;
+    const brand = details.brands.get(orgId) ?? { names: {} };
+    const names = namesAsSent(brand.names);
+    const namesDiffer = LANGUAGES.some((l) => names[l] !== sent?.names?.[l]);
+    const logo = brand.logo && brand.logo.sha256 !== sent?.logo?.ref ? brand.logo : null;
+    const key = logo ? `${orgId}:${logo.sha256}` : '';
+    const refused = logo !== null && details.refused.has(key);
+    const removed = !brand.logo && Boolean(sent?.logo);
+    if (refused) report.detailStuck.push({ orgId, because: 'LOGO_REFUSED' });
+    if (!namesDiffer && !removed && (!logo || refused)) return;
+    try {
+      if (!dryRun) {
+        if (namesDiffer) await client.setNames(orgId, names);
+        if (logo && !refused) {
+          const file = await details.logo(orgId, logo.id);
+          if (file) await client.setLogo(orgId, file.bytes, file.contentType);
+        }
+        if (removed) await client.removeLogo(orgId);
+      }
+      report.detailed.push(orgId);
+    } catch (e) {
+      const because = e instanceof TeamClientError ? e.code : 'NO_ANSWER';
+      if (logo && REFUSED_LOGO.has(because)) {
+        details.refused.add(key);
+        details.log({ event: 'team_logo_refused', businessId: orgId, code: because });
+      }
+      report.detailStuck.push({ orgId, because });
+    }
+  };
+
+  /** The businesses in the team, whose names and logo the second pass sends. */
+  const detailsDue: Array<{ orgId: string; sent: SentDetails | undefined }> = [];
 
   for (const desired of plans) {
     const { orgId } = desired;
@@ -155,6 +221,8 @@ export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | '
       await records.teams.record({ organizationId: orgId, source, mirroredMemberIds: [...ids].sort(), at: records.now() });
       last = { source, ids: new Set(ids) };
     };
+    /** Set once the business is in the team; `sent` is what the service holds from MTB3A. */
+    let inTeam: { sent: SentDetails | undefined } | null = null;
     try {
       let actual: TeamState | null = await client.state(orgId);
       const mirrored = new Set(before?.mirroredMemberIds);
@@ -209,9 +277,12 @@ export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | '
           report.nameStuck.push({ orgId, because: e instanceof TeamClientError ? e.code : 'NO_ANSWER' });
         }
       }
+      if (actual) inTeam = { sent: actual.details };
       const diff = planReconcile(desired, actual, { mirrored, userIds: known.userIds, linkedUids: known.linkedUids });
       if (diff.kind === 'skip') {
         report.skipped.push({ orgId, reason: diff.reason });
+        // An owner that could not be settled: nothing is sent about this business.
+        if (diff.reason === 'OWNER_CHANGED') inTeam = null;
         // Changed again since this run's own change: the next run reads it again.
         if (actual && diff.reason === 'OWNER_CHANGED') report.ownerStuck.push({ orgId, teamOwnerId: actual.ownerId, ownerId: desired.ownerId, linked: actual.ownerId === desired.ownerUserId, because: 'OWNER_MISMATCH' });
         // The access path asks the Team service only about a business recorded TEAM.
@@ -228,7 +299,10 @@ export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | '
       onOps?.(orgId, diff.ops, actual);
       report.operations += diff.ops.length;
       if (diff.ops[0]!.op === 'seed') report.seeded += 1; else if (!move) report.changed += 1;
-      if (dryRun) continue;
+      if (dryRun) {
+        if (!actual) inTeam = { sent: undefined };
+        continue;
+      }
       // Recorded before it is sent, so a run that stops half way still knows its own rows; narrowed once all of it landed,
       // so a person MTB3A let go who another app then adds is that app's.
       await record('MIRROR', new Set([...mirrored, ...wanted]));
@@ -237,9 +311,15 @@ export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | '
         else if (o.op === 'mirror') await client.mirrorMember(o.orgId, o.id, o.role, o.status);
       }
       await record('MIRROR', wanted);
+      if (diff.ops[0]!.op === 'seed') inTeam = { sent: undefined };
     } catch (e) {
       report.skipped.push({ orgId, reason: e instanceof Error ? e.message : 'ERROR' });
+    } finally {
+      // However the business's turn ended.
+      if (inTeam) detailsDue.push({ orgId, sent: inTeam.sent });
     }
   }
+  // After everyone's members; it never throws.
+  for (const { orgId, sent } of detailsDue) await sendDetails(orgId, sent);
   return report;
 }
