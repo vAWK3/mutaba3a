@@ -109,6 +109,17 @@ describe('team membership cache (BAR-66)', () => {
   });
 });
 
+describe('asking now, for a write (MUT-2891)', () => {
+  it('asks again inside the fresh minute, and gives no grace when the service is silent', async () => {
+    const s = setup([row('ACTIVE'), row('REMOVED'), new Error('503')]);
+    await s.checker.check('org', 'u1');
+    expect(await s.checker.fresh('org', 'u1')).toMatchObject({ verdict: 'REMOVED', stale: false });
+    expect(await s.checker.check('org', 'u1')).toMatchObject({ verdict: 'REMOVED' });
+    expect(await s.checker.fresh('org', 'u1')).toEqual({ verdict: 'UNAVAILABLE', stale: false, source: null });
+    expect(s.memberOf).toHaveBeenCalledTimes(3);
+  });
+});
+
 describe('membership stores', () => {
   it('Upstash: writes with a TTL and reads back', async () => {
     const data = new Map<string, unknown>();

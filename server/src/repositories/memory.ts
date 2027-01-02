@@ -967,6 +967,15 @@ export class MemoryLedgerStore implements LedgerStore {
         .filter((o) => profileOwnerOf(o) === userId)
         .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
         .map((o) => ({ ...o })),
+    renameMalafatFirm: async (id, name, _at, audit) => {
+      const org = this.orgs.get(id);
+      if (!org || org.memberSyncAt === null) return { kind: 'not_found' };
+      if (org.name === name) return { kind: 'unchanged' };
+      org.name = name;
+      org.version += 1;
+      for (const event of audit) await this.audit.append(event);
+      return { kind: 'renamed' };
+    },
     updateOwned: async (id, ownerUserId, expectedVersion, patch: UpdateOwnedOrganizationPatch, preset, at, audit, issuerCopy) => {
       const org = this.orgs.get(id);
       // MUT-373 (OV2): the creator, or a co-owner — ownsProfile, the same rule the Postgres query spells out.

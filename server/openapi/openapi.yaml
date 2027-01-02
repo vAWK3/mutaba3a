@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.710.0-mut2892
+  version: 1.713.0-mut2892
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -8592,6 +8592,26 @@ components:
           description: "A public EC P-256 JWK: `kty` EC, `crv` P-256, `x`, `y` (base64url, 43 characters) and a `kid` (1-128 characters). A private key (`d`) or another curve is 422."
       required:
         - jwk
+    FirmNameResponse:
+      type: object
+      properties:
+        name:
+          type: string
+        changed:
+          type: boolean
+      required:
+        - name
+        - changed
+    FirmNameRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+        - name
+      additionalProperties: false
     MatterLinkResponse:
       type: object
       properties:
@@ -45431,6 +45451,9 @@ components:
               type: boolean
             edit:
               type: boolean
+            editNames:
+              type: boolean
+              description: "Change the names per language and the logo. With `edit` false (a Team Admin who is no owner in MTB3A, on the setup page) those alone: PATCH …/business/name takes `names` only. Since 1.711.0-mut2891."
             taxNumbers:
               type: boolean
               description: Company, VAT file and withholding file numbers.
@@ -45442,6 +45465,7 @@ components:
           required:
             - read
             - edit
+            - editNames
             - taxNumbers
             - papers
             - ownerId
@@ -45727,6 +45751,9 @@ components:
               type: boolean
             edit:
               type: boolean
+            editNames:
+              type: boolean
+              description: "Change the names per language and the logo. With `edit` false (a Team Admin who is no owner in MTB3A, on the setup page) those alone: PATCH …/business/name takes `names` only. Since 1.711.0-mut2891."
             taxNumbers:
               type: boolean
               description: Company, VAT file and withholding file numbers.
@@ -45738,6 +45765,7 @@ components:
           required:
             - read
             - edit
+            - editNames
             - taxNumbers
             - papers
             - ownerId
@@ -64957,7 +64985,7 @@ paths:
       tags:
         - Sessions
       summary: The accountant invite waiting for the person who just signed in with Barmajiyat
-      description: "MUT-2892. An accountant invited from the business’s setup page on Barmajiyat (the Team service) has no MTB3A link. With the Barmajiyat token they just signed in with, this opens each of those invitations as an MTB3A invite for 30 minutes and answers the first one’s token: show it with /check, then /accept (signed in) or /signup. Only invitations to the token’s verified address, at the level they give, and only that Barmajiyat account can accept. One already accepted, declined or removed is not opened again unless it is sent again. Gives no access by itself. `token` is null when none waits. Additive since 1.710.0-mut2892."
+      description: "MUT-2892. An accountant invited from the business’s setup page on Barmajiyat (the Team service) has no MTB3A link. With the Barmajiyat token they just signed in with, this opens each of those invitations as an MTB3A invite for 30 minutes and answers the first one’s token: show it with /check, then /accept (signed in) or /signup. Only invitations to the token’s verified address, at the level they give, and only that Barmajiyat account can accept. One already accepted, declined or removed is not opened again unless it is sent again. Gives no access by itself. `token` is null when none waits. Additive since 1.713.0-mut2892."
       security: []
       requestBody:
         required: true
@@ -70677,6 +70705,57 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: "VALIDATION_FAILED reason STEP_UP_KEY_INVALID: not a public EC P-256 key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/integration/firm-name:
+    put:
+      tags:
+        - Integration
+      summary: Send the firm’s new main name from Malafat (MAL-2041)
+      description: "A Malafat firm’s main name is Malafat’s: nobody in MTB3A can change it. Send it when the firm is renamed, and once for a firm whose names differ. Trimmed, 1 to 200 characters. Naturally idempotent (the name as it is answers `changed: false` and writes nothing), so a failed send is simply sent again. Audited; MTB3A passes it on to the Team service. Since 1.712.0-mal2041."
+      security:
+        - apiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FirmNameRequest"
+      responses:
+        "200":
+          description: The firm’s main name, and whether this call changed it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmNameResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope; CAPABILITY_NOT_ALLOWED (the operation is not part of the key’s app); PRINCIPAL_NOT_ACCEPTED reason KEY_OF_ANOTHER_APP
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT with details.reason NOT_CONNECTED: bind the tenant first; NOT_A_MALAFAT_FIRM: Malafat has never synced this business’s members, so its owners name it"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation
           content:
             application/json:
               schema:

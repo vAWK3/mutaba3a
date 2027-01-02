@@ -439,6 +439,8 @@ export interface OrganizationRepository {
   countOwnedBy(userId: string): Promise<number>;
   /** MUT-1363: the profiles the user created (`profileOwnerOf`), oldest first. A person owns a handful at most (MAX_OWNED_PROFILES). */
   listOwnedBy(userId: string): Promise<Organization[]>;
+  /** MAL-2041: a Malafat firm's main name, sent by Malafat. Only a firm with `memberSyncAt`; the same name writes nothing. */
+  renameMalafatFirm(id: string, name: string, at: Date, audit: AuditEventInput[]): Promise<{ kind: 'renamed' | 'unchanged' | 'not_found' }>;
   /**
    * MUT-182 (eng review D4): the one versioned write behind PATCH
    * /v1/profiles/{id}. In one transaction, holding the organization's row
