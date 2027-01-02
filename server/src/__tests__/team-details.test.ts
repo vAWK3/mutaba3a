@@ -257,7 +257,17 @@ describe('the country of the address (BAR-382)', () => {
     expect(await s.store.billingDetails.get(s.id)).toMatchObject({ country: 'IL', addressLine1: 'Main 1' });
     expect((await s.store.issuing.rulesFactsOf([s.id])).get(s.id)).toMatchObject({ country: 'IL', confirmed: true });
     expect(await s.store.organizations.getById(s.id)).toMatchObject({ addressCountry: 'IL' });
+    // BAR-382: Team keeps its copy until MTB3A answers with the country (MUT-2902, MUT-2903).
+    expect(s.client.takeBusinessDetails).not.toHaveBeenCalled();
+    expect(await s.pending()).toBe(true);
   });
+
+  it('one MTB3A can’t issue in yet is not lost: Team keeps it', async () => {
+    const s = setup(at('PS'));
+    const p = await s.owner();
+    await s.visit(p.id);
+    expect(s.client.takeBusinessDetails).not.toHaveBeenCalled();
+    expect(s.held.details).not.toBeNull();
 
   it('not chosen stays unknown, and one MTB3A can’t use is not made a rule', async () => {
     for (const country of [null, 'ZZ']) {
@@ -266,7 +276,7 @@ describe('the country of the address (BAR-382)', () => {
       await s.visit(p.id);
       expect(await s.store.billingDetails.get(s.id)).toBeNull();
       expect((await s.store.issuing.rulesFactsOf([s.id])).get(s.id)).toMatchObject({ country: null, confirmed: false });
-      expect(await s.pending()).toBe(false);
+      expect(await s.pending()).toBe(country !== null);
     }
   });
 });

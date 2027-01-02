@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { LedgerStore, TeamDetailsCarry } from '../repositories/ports.js';
 import { TeamClientError, type TeamBusinessDetails, type TeamClient, type TeamTaken } from './team-client.js';
+import { SIGN_IMAGE_SLOT } from '../issuing/types.js';
 import { saveTeamDetails } from './team-details-save.js';
 
 /**
@@ -59,7 +60,14 @@ export function createCarryTeamDetails(options: {
         return 'done';
       }
       const key = keyOf(details);
-      if (progress.savedAs === key + REFUSED) return 'waiting';
+      if (progress.savedAs === key + REFUSED) {
+        // A picture the person has put in MTB3A since covers the one MTB3A couldn't use.
+        const setup = await store.issuing.getSetup(organizationId);
+        const covered = (['signature', 'stamp'] as const).every((kind) => !details.images?.[kind] || setup?.[SIGN_IMAGE_SLOT[kind]]);
+        if (!covered) return 'waiting';
+        progress.savedAs = key;
+        await note();
+      }
       if (progress.savedAs !== key) {
         const saved = await saveTeamDetails(details, {
           store, organizationId, ownerUserId, requestId, now, live, prints, over, progress, note,
@@ -74,6 +82,9 @@ export function createCarryTeamDetails(options: {
         await note();
         if (saved === 'refused') return 'waiting';
       }
+      // BAR-382 (platform D-53): "taken" deletes Team's copy, and the other apps ask MTB3A for the country, which it
+      // can't answer from what is saved here yet (MUT-2902, MUT-2903). So a business with a country stays in Team too.
+      if (details.address?.country) return 'waiting';
       if (over()) return 'later';
       if (await client.takeBusinessDetails(organizationId, takenOf(details))) {
         await teams.endDetails(organizationId);

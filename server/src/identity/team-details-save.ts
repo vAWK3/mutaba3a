@@ -224,6 +224,8 @@ const image = (kind: SignImageKind): Step => async ({ images }, c) => {
   const bytes = await c.readImage(kind, sha256);
   if (!bytes) return { fields: [], stop: 'again' };
   if (c.over()) return { fields: [], stop: 'over' };
+  // Somebody may have put their own there while Team's was being read.
+  if (((await store.issuing.getSetup(organizationId))?.[SIGN_IMAGE_SLOT[kind]] ?? null) !== id) return NOTHING;
   try {
     await saveSignImage(store, { organizationId, kind, bytes, at: c.now(), prints: c.prints });
   } catch (error) {
