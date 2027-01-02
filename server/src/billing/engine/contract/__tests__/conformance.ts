@@ -2370,6 +2370,25 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         await e.advanceTo('2027-06-10');
         expect((await charges(org, '2027-06')).filter((c) => c.line === ADDON)).toHaveLength(1);
       });
+      it.each([['a pack', SOLO, PACK, KEY], ['an add-on', PROFESSIONAL, 'malafat.annex_generator', 'legal.case_management']])('%s is ended while it is stopped and paid, and a new payer takes it from the 1st that same day: nothing until then', async (_, plan, extra, base) => {
+        const a = await account(owner.uid), who = await e.seedPerson(), b = await account(who.uid);
+        await ok(pay(org, owner.uid, a)); await ok(add(org, plan, { interval: 'year' }));
+        await e.advanceTo('2027-01-15');
+        await ok(add(org, extra, { interval: 'month' }));
+        await e.advanceTo('2027-03-01');
+        await e.setCard(a, 'declines');
+        await e.advanceTo('2027-05-20');
+        await ok(end(org, extra));
+        await e.setCard(a, 'pays');
+        const { request } = await ok(e.call('PUT', `${at(org)}/payer`, { uid: owner.uid, body: { email: who.email, lines: [{ line: extra, interval: 'month' }] } }), 202);
+        await ok(e.call('POST', `${at(org)}/payer/requests/${request.id}/approve`, { uid: who.uid, body: { accountId: b } }));
+        const sources = async () => JSON.stringify((await answer(org)).items).includes(`"${extra}"`);
+        expect([await sources(), await on(org, base)]).toEqual([false, true]);
+        await e.advanceTo('2027-06-04');
+        expect([await sources(), await on(org, base)]).toEqual([true, true]);
+        const rows = (await charges(org, '2027-03', '2027-04', '2027-05', '2027-06')).filter((c) => c.line === extra);
+        expect(rows.map((c) => [c.month, c.accountId, c.status])).toEqual([['2027-03', a, 'paid'], ['2027-06', b, 'paid']]);
+      });
       it('the other app\'s bill is paid first: an app that went off later keeps its own day, and its count of that month is charged', async () => {
         const USERS = 'malafat.extra_users_professional', a = await account(owner.uid);
         await ok(pay(org, owner.uid, a)); await ok(add(org, PROFESSIONAL, { interval: 'year' })); await ok(add(org, BASIC));

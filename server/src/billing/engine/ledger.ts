@@ -1575,6 +1575,8 @@ export class Ledger {
     if (gift) return this.planAfterGift(orgId, org, c, w, day);
     // One plan of an app: this one takes the place of one that waits for the cover to end.
     if (c.plan) delete org.planned[app];
+    // One that ended today, stopped for want of payment, is over: for a later day it is bought new (BAR-371).
+    if (day > today) org.lines = org.lines.filter((l) => l.line !== c.line || !l.stopped);
     if (c.pack) return this.addPack(orgId, org, c, w, day);
     const mine = org.lines.find((l) => l.line === c.line);
     if (mine && w.interval !== undefined && w.interval !== boughtBy(mine)) throw new EngineError('INTERVAL_KEPT');
