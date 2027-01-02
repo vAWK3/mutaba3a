@@ -14630,7 +14630,21 @@ The business's name is no longer the only detail MTB3A writes to a TEAM business
 **Amended 2027-01-02 (MUT-2891, 2).** While MTB3A is connected, a Team Admin who is no owner in MTB3A changes the names per language and the logo on the setup page, and nothing else (`rights.business.editNames`). Only for a TEAM team, only through the SETUP provider, and the Team service is asked again at each such write (no cached answer, no outage grace: 503). The main name is not theirs.
 
 **Amended 2027-01-02 (MAL-2041).** Malafat sends a managed firm's main name: `PUT /v1/integration/firm-name` with the firm's API key, as the members sync (a server job, retried and run once for existing firms, so no person's token). Only a firm with `memberSyncAt`; nobody inside MTB3A renames it. A Malafat firm may have no MTB3A record at all: it renames in Team.
+
 ## ADR-845: an accountant invitation sent from the setup page opens as an MTB3A invite when the person signs in with Barmajiyat (MUT-2892; builds on ADR-245, ADR-711), 2027-01-02
+
+**Context.** The setup page on Barmajiyat keeps an accountant's invitation in the Team service. MTB3A never read it, so the invited person arrived with nothing and was sent into their own books.
+
+**Decision.**
+1. `POST /v1/accountant-invites/waiting` takes the Barmajiyat token the person just signed in with, reads the invitations waiting for its verified address (the person's own route in the Team service; the token is used once and never kept) and opens each as a PENDING grant. Everything after is ADR-245's: the same page, check, accept and sign-up. Opening one gives no access.
+2. The grant carries the invitation's id, its end and the Barmajiyat uid. Only that Barmajiyat account accepts or makes an account from it (never with a password), whatever address its MTB3A account has; the colleague-on-the-domain rule doesn't apply.
+3. It is open 30 minutes (as long as the sign-in proves the address), since MTB3A isn't told when the Team's is cancelled. Signing in opens it again. The owner's list leaves it out until it is accepted.
+4. The Team keeps its own invitation open for its 14 days whatever happens here, so one that was accepted, declined or removed, or sent before the person's access ended, isn't opened again unless it is sent again.
+5. Only a business whose team the Team service holds (source TEAM), never a personal profile.
+6. Someone who came for an invitation is told when there is none, or when nobody could say (503), and is never started on books of their own instead.
+   The link is `/waiting-invite?invite=<id>`, never `/accountant-invite`: the phone app opens that path and drops it without a token. The id only picks among the account's own invitations. One accepted before opens the client's books.
+7. Every owner may invite an accountant, with no grant (Basel, 2027-01-02: "Yes, every owner"): `accountant_invites` on /v1/me. The `accountant_access` grant keeps PIN share links and the Sharing page's "Download a period" per person, as before; its off row stops both. Amends ADR-249's addendum (MUT-577).
+8. MTB3A doesn't accept in the Team service, and doesn't read offices that accepted there: until it hears of their removal (MUT-2682) that access could not be ended from the setup page.
 
 ## ADR-844: a change of plan sends Stripe no tax rate, and an address that moves re-taxes the schedule (MUT-2750; amends ADR-290, ADR-291, ADR-809), 2027-01-02
 
