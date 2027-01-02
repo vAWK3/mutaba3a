@@ -8546,7 +8546,7 @@ export const PeriodDownloadTicketSchema = z
         sales: z.number().int().openapi({ description: 'Sales lines (tax invoices, invoice-receipts and credit notes dated in the period).' }),
         inputs: z.number().int().openapi({ description: 'Input lines (approved expenses with VAT and the supplier\'s VAT number).' }),
         excluded: z.number().int().openapi({ description: 'Expenses with VAT left out: no supplier VAT number, not in shekels, or a supplier outside Israel.' }),
-        droppedAbroad: z.number().int().optional().openapi({ description: 'Since 1.711.0-mut2890: of the expenses left out, how many a file downloaded earlier for this period held (or may have), their supplier since marked outside Israel.' }),
+        droppedAbroad: z.number().int().optional().openapi({ description: 'Since 1.713.0-mut2890: of the expenses left out, how many a file downloaded earlier for this period held (or may have), their supplier since marked outside Israel.' }),
       })
       .optional()
       .openapi({ description: 'Since 1.417.0 (MUT-1323): `type=vat-detailed` only, what the file holds.' }),
