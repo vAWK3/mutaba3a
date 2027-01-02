@@ -281,10 +281,10 @@ export class BillingEngine {
 
   /** What the card must pay for the step that just ran; null for nothing. */
   private billOf(ledger: Ledger): Pick<Payment, 'accountId' | 'billTo' | 'currency' | 'lines' | 'taxMinor' | 'totalMinor' | 'carriedMinor'> | null {
-    const rows = [...ledger.taken].map((k) => ledger.state.charges[k]!);
+    const keys = [...ledger.taken], rows = keys.map((k) => ledger.state.charges[k]!);
     const totalMinor = rows.reduce((n, c) => n + c.totalMinor, 0);
     if (totalMinor === 0) return null;
-    return { accountId: rows[0]!.accountId!, billTo: ledger.state.invoices[rows[0]!.invoiceId!]!.billTo, currency: rows[0]!.currency, lines: rows.map(lineOf), taxMinor: rows.reduce((n, c) => n + c.taxMinor, 0), totalMinor, carriedMinor: ledger.state.accounts[rows[0]!.accountId!]!.carriedMinor ?? 0 };
+    return { accountId: rows[0]!.accountId!, billTo: ledger.state.invoices[rows[0]!.invoiceId!]!.billTo, currency: rows[0]!.currency, lines: rows.map((c, n) => { const until = ledger.takenTo.get(keys[n]!); return { ...lineOf(c), ...(until !== undefined ? { until } : {}) }; }), taxMinor: rows.reduce((n, c) => n + c.taxMinor, 0), totalMinor, carriedMinor: ledger.state.accounts[rows[0]!.accountId!]!.carriedMinor ?? 0 };
   }
 
   // ─── The card ─────────────────────────────────────────────────────────────
@@ -463,7 +463,7 @@ export class BillingEngine {
       const bought = (line: string): string => (listed(line)?.plan ? appOf(line) : line);
       // And an add-on the held plan includes is paid for in it.
       const paysFor = (held: string, line: string): boolean => bought(held) === bought(line) || (listed(held)?.includes?.includes(line) ?? false);
-      const elsewhere = (await tx.waiting({ orgIds: [...new Set(rows.map((c) => c.orgId))], accountIds: [] })).filter((p) => p.lines.some((l) => rows.some((c) => c.orgId === l.orgId && paysFor(l.line, c.line) && c.month === l.month)));
+      const elsewhere = (await tx.waiting({ orgIds: [...new Set(rows.map((c) => c.orgId))], accountIds: [] })).filter((p) => p.lines.some((l) => rows.some((c) => c.orgId === l.orgId && paysFor(l.line, c.line) && c.month >= l.month && c.month <= (l.until ?? l.month))));
       if (elsewhere.some((p) => p.status === 'held')) throw new DocumentStuck();
       if (elsewhere.length) return { others: elsewhere };
       // Either answer of the card must be one that can be written down: tried on a copy before any money is taken.

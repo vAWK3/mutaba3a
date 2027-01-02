@@ -292,6 +292,8 @@ export class Ledger {
   free = false;
   /** What the card must pay for this step, by charge key. Always on one document. */
   readonly taken = new Set<string>();
+  /** MUT-2885: of `taken`, the last month a charge pays for, when it pays past its own. */
+  readonly takenTo = new Map<string, Month>();
   /** The document this step's charges are on. */
   private stepDocument: string | undefined;
 
@@ -522,7 +524,10 @@ export class Ledger {
     };
     this.s.charges[key] = made;
     if (link) this.invoice(made, link, day);
-    if (status === 'paid' && account !== undefined) this.taken.add(key);
+    if (status === 'paid' && account !== undefined) {
+      this.taken.add(key);
+      if (c.covers && monthOf(c.covers.to) > c.month) this.takenTo.set(key, monthOf(c.covers.to));
+    }
     const whole = c.covers && afterWholeMonth(c.covers);
     if (whole) (org.whole ??= {})[key] = whole;
     if (status === 'paid') this.paidCharge(made);
@@ -1280,12 +1285,27 @@ export class Ledger {
     // One that starts while the plan before still carries it runs until this one.
     org.lines = org.lines.filter((l) => !(c.includes?.includes(l.line) && l.since > today && l.since >= plan.since));
     for (const l of org.lines) if (c.includes?.includes(l.line)) {
+      this.dropUnasked(org.lines, l, today);
       // Not charged yet this month: it ends today, before it is.
       const paidTo = this.cat(l.line).pack ? this.periodEnd(l, today) : l.paid && l.paid.to >= today ? l.paid.to : today;
       const before = addDays(plan.since, -1), to = paidTo > before ? paidTo : before;
       if (l.endsAt === undefined || byGift(l)) Object.assign(l, { endsAt: to, endedWith: `in:${c.line}` });
       // It was ending later, by its owner or with another plan: only the day changes.
       else if (l.endsAt > to) l.endsAt = to;
+    }
+  }
+  /**
+   * MUT-2885: a held payment is finished as of the day it was taken. What was charged for the add-on after that day, and waited
+   * for the payment, was never asked and is in the plan: it goes. (A step taken today has nothing charged after it.)
+   */
+  private dropUnasked(lines: OwnLine[], l: OwnLine, today: Day): void {
+    for (const [key, c] of Object.entries(this.s.charges)) {
+      const doc = c.invoiceId === null ? undefined : this.s.invoices[c.invoiceId];
+      if (c.status !== 'due' || doc === undefined || doc.issuedOn <= today || c.line !== l.line || lines !== this.s.orgs[c.orgId]?.lines) continue;
+      delete this.s.charges[key];
+      delete this.s.orgs[c.orgId]!.whole?.[key];
+      delete l.paid;
+      this.total(doc);
     }
   }
   /** `plan`, which was to include it, was called off or another took its place. A plan that ran and ended brings nothing back. */

@@ -97,6 +97,55 @@ describe('when the money and the answer come apart', () => {
     h.setNow(new Date('2027-04-05T12:00:00Z')); await h.engine.job();
     expect(h.collector.charged).toHaveLength(asked + 1);
   });
+  // MUT-2885: a yearly Starter with the custom domain by the month, and an upgrade to Professional, which includes it, that is held.
+  async function heldUpgrade(on: string) {
+    const { h, orgId } = await paying();
+    h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a', 'malafat'] }]));
+    const uid = Object.values((await h.store.read()).accounts)[0]!.ownerUid;
+    const take = (line: string, body: object = {}) => h.call('PUT', `/engine/v1/orgs/${orgId}/lines/${line}`, { uid, body });
+    expect((await take('malafat.starter', { interval: 'year' })).status).toBeLessThan(300);
+    expect((await take('malafat.custom_domain')).status).toBeLessThan(300);
+    h.setNow(new Date(`${on}T05:00:00Z`)); await h.engine.job();
+    h.collector.failBefore = new BillHeld('total');
+    expect((await take('malafat.professional', { interval: 'year' })).status).toBe(503);
+    h.collector.failBefore = null;
+    const asked = h.collector.charged.length, [held] = await h.store.heldPayments();
+    const memory = h.store as MemoryEngineStore;
+    const addOn = () => memory.charges.filter((c) => c.line === 'malafat.custom_domain' && c.month >= '2027-04');
+    const day = async (d: string) => { h.setNow(new Date(`${d}T12:00:00Z`)); await h.engine.job(); };
+    // The operator saw in Stripe that it was paid.
+    const retry = async () => {
+      h.collector.results.set(held!.id, { paid: true, stripeInvoiceId: 'in_seen' });
+      await h.engine.retryHeld(held!.id, { stripeInvoiceId: 'in_seen' }, { reason: 'test', facts: {} });
+      await h.engine.job();
+      expect((await h.store.heldPayments()).map((p) => p.id)).toEqual([]);
+    };
+    return { h, orgId, held: held!, asked, memory, addOn, day, retry };
+  }
+  for (const [name, on] of [['in the month of the add-on’s charge', '2027-04-02'], ['the month before it', '2027-03-20']] as const) {
+    it(`a held upgrade retried, taken ${name}, never charges the add-on it includes (MUT-2885)`, async () => {
+      const { h, orgId, asked, memory, addOn, day, retry } = await heldUpgrade(on);
+      await day('2027-04-04');
+      expect(h.collector.charged).toHaveLength(asked);
+      await retry();
+      await day('2027-04-05');
+      await day('2027-05-04');
+      expect(h.collector.charged).toHaveLength(asked);
+      expect(addOn()).toEqual([]);
+      // No document is left waiting for money that isn't owed.
+      expect(memory.amend((s) => Object.values(s.invoices).filter((i) => i.status === 'due' || i.status === 'open'))).toEqual([]);
+      expect(memory.amend((s) => s.orgs[orgId]!.lines.map((l) => l.line))).toContain('malafat.professional');
+    });
+    it(`a held upgrade closed, taken ${name}, leaves the add-on’s April to be asked once (MUT-2885)`, async () => {
+      const { h, held, asked, addOn, day } = await heldUpgrade(on);
+      await day('2027-04-04');
+      await h.engine.closeHeld(held.id, { reason: 'test', facts: {} });
+      await day('2027-04-05');
+      await day('2027-04-06');
+      expect(h.collector.charged).toHaveLength(asked + 1);
+      expect(addOn().map((c) => [c.month, c.status])).toEqual([['2027-04', 'paid']]);
+    });
+  }
   it('a refused card is an answer, and buys nothing', async () => {
     const { h, buy, accountId, orgId } = await paying();
     h.collector.declining.add(`cus_${accountId}`);

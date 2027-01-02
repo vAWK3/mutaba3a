@@ -254,6 +254,8 @@ async function save(db: Db, before: State, after: State, now: Date): Promise<voi
   // A second row for one organization, line, month and part fails here; only a pack has parts past the first.
   const charges = changes(before.charges, after.charges);
   if (charges.made.length) await db.suiteCharge.createMany({ data: charges.made.map(([, c]) => ({ orgId: c.orgId, line: c.line, month: c.month, part: c.part ?? 1, ...chargeRow(c) })) });
+  // MUT-2885: a charge that was never asked for can be taken back.
+  for (const key of charges.gone) { const c = before.charges[key]!; await db.suiteCharge.delete({ where: { orgId_line_month_part: { orgId: c.orgId, line: c.line, month: c.month, part: c.part ?? 1 } } }); }
   for (const [, c] of charges.changed) await db.suiteCharge.update({ where: { orgId_line_month_part: { orgId: c.orgId, line: c.line, month: c.month, part: c.part ?? 1 } }, data: chargeRow(c) });
 
   if (after.events.length) await db.suiteEvent.createMany({ data: after.events.map((e) => ({ ...e, at: new Date(e.at), nextAt: now })) });

@@ -21,7 +21,7 @@ export interface Scope {
 }
 
 export interface Answer { status: number; body: unknown }
-export interface PaymentLine { orgId: string; line: string; month: string; quantity?: number; /** The month's minimum was charged, and not the quantity's price. */ minimumMinor?: number; /** What a discount took off: `amountMinor` is what is left. */ discount?: DiscountTaken; amountMinor: number; taxMinor: number }
+export interface PaymentLine { orgId: string; line: string; month: string; /** The last month it pays for, when that is past `month`. */ until?: string; quantity?: number; /** The month's minimum was charged, and not the quantity's price. */ minimumMinor?: number; /** What a discount took off: `amountMinor` is what is left. */ discount?: DiscountTaken; amountMinor: number; taxMinor: number }
 export interface Payment {
   id: string;
   kind: 'step' | 'document';
