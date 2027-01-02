@@ -363,6 +363,43 @@ describe('MUT-2748: close', () => {
     expect([(await o.doc()).status, o.asked.length]).toEqual(['paid', 1]);
   });
 
+  it.each(['held', 'pending'] as const)('MUT-2878: a new payer asked for it, and that payment is %s: the first one’s card is not asked as well', async (status) => {
+    const o = await monthHeld();
+    expect(await o.run({ close: o.p.id, ...WHY })).toBe(0);
+    const other = ((await o.h.call('POST', '/engine/v1/accounts', { uid: o.uid, body: { name: 'New', currency: 'ILS', billTo: { legalName: 'New', email: 'new@office.example.test', address: { country: 'IL' } } } })).body as { id: string }).id;
+    await o.h.engine.saveCard(other, CARD);
+    const payers: string[] = [];
+    o.s.collector.collect = async (bill) => { payers.push(bill.customer); throw new Error('no answer'); };
+    expect((await o.h.call('PUT', `/engine/v1/orgs/${o.orgId}/payer`, { uid: o.uid, body: { accountId: other } })).status).toBe(503);
+    const step = o.store.allPayments.find((p) => p.accountId === other && p.status === 'pending')!;
+    expect(step.lines.map((l) => l.month)).toContain('2027-04');
+    if (status === 'held') await o.store.write((tx) => tx.putPayment({ ...step, status, finishedAt: new Date() }));
+    await o.advance('2027-04-07');
+    await o.h.engine.job();
+    expect(new Set(payers).size).toBe(1);
+    expect(await o.store.payment(step.id)).toMatchObject({ status });
+    expect(o.store.allPayments.filter((p) => p.documentId === o.p.documentId)).toHaveLength(1);
+  });
+
+  it('MUT-2878: held when another card was tried: closing it is no refusal of that card, so nothing is off at once', async () => {
+    const s = stripe(), o = await office(s), orgId = await o.org();
+    expect(await o.buy(orgId)).toBeLessThan(300);
+    const good = s.collector.collect;
+    s.collector.collect = async () => ({ paid: false });
+    await o.advance('2027-04-04');
+    await o.h.engine.job();
+    s.collector.collect = async () => { const { BillHeld } = await import('../../billing/engine/collector.js'); throw new BillHeld('no'); };
+    await o.advance('2027-04-05');
+    await o.h.engine.saveCard(o.accountId, CARD);
+    const [p] = o.held();
+    expect(await o.run({ close: p!.id, ...WHY })).toBe(0);
+    expect((await o.store.read()).orgs[orgId]!.pastDue).toEqual({ since: '2027-04-04', readOnlyFrom: '2027-04-06', first: true });
+    s.collector.collect = good;
+    await o.advance('2027-04-06');
+    await o.h.engine.job();
+    expect([(await o.store.read()).invoices[p!.documentId!]!.status, await o.on(orgId)]).toEqual(['paid', true]);
+  });
+
   it('MUT-2878: after one whole month was paid for, it is asked every day and there are 14 days', async () => {
     const o = await monthHeld('2027-03-01');
     expect(await o.run({ close: o.p.id, ...WHY })).toBe(0);

@@ -697,6 +697,8 @@ export class Ledger {
    * the card's answer: the card is asked once more from tomorrow, also where nothing else is tried again by itself (`first`, or off).
    */
   closed(documentId: string): void {
+    // Nor was it the answer to another card that was saved meanwhile: only a refusal of that one turns everything off at once.
+    for (const c of Object.values(this.s.charges)) if (c.invoiceId === documentId) delete owed(this.org(c.orgId), this.today())?.again;
     this.collected(documentId, false);
     const doc = this.s.invoices[documentId]!;
     if (doc.status === 'open') doc.tryOn = addDays(this.today(), 1);

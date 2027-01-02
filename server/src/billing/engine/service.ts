@@ -457,6 +457,10 @@ export class BillingEngine {
       const doc = state.invoices[id];
       if (!doc || doc.paymentId !== undefined || (doc.status !== 'due' && doc.status !== 'open')) return null;
       const rows = Object.values(state.charges).filter((c) => c.invoiceId === id);
+      // MUT-2878: a new payer's card is already asked for some of it, or was and the operator has to look. Nobody pays for it twice.
+      const elsewhere = (await tx.waiting({ orgIds: [...new Set(rows.map((c) => c.orgId))], accountIds: [] })).filter((p) => p.lines.some((l) => rows.some((c) => c.orgId === l.orgId && c.line === l.line && c.month === l.month)));
+      if (elsewhere.some((p) => p.status === 'held')) throw new EngineBusy();
+      if (elsewhere.length) return { others: elsewhere };
       // Either answer of the card must be one that can be written down: tried on a copy before any money is taken.
       for (const paid of [true, false]) {
         try { this.ledger(structuredClone(before), facts, now).collected(id, paid); }
