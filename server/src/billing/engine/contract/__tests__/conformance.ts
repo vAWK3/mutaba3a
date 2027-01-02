@@ -2224,6 +2224,15 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
       expect((await charges(org, '2027-03', '2027-04')).filter((c) => c.line === PACK).map((c) => c.month)).toEqual(['2027-03', '2027-04']);
     });
 
+    it('a plan still on trial doesn\'t sell a pack for a smaller one that starts later with a new payer (BAR-374)', async () => {
+      const who = await e.seedPerson();
+      await e.advanceTo('2027-01-10');
+      await ok(pay(org, owner.uid, await account(owner.uid))); await ok(add(org, 'mtb3a.business'));
+      const { request } = await ok(e.call('PUT', `${at(org)}/payer`, { uid: owner.uid, body: { email: who.email, lines: [{ line: SOLO }] } }), 202);
+      await ok(e.call('POST', `${at(org)}/payer/requests/${request.id}/approve`, { uid: who.uid, body: { accountId: await account(who.uid) } }));
+      await refused(add(org, 'mtb3a.pack_documents'), 409, 'LINE_REQUIRES');
+    });
+
     describe('a pack by the month beside a yearly plan that is ending (0.24.0, BAR-375)', () => {
       const PACK = 'mtb3a.pack_documents';
       const pack = async () => (await bill(org)).lines.find((l: any) => l.line === PACK);
@@ -2293,6 +2302,27 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         expect(await pack()).toMatchObject({ endsAt: '2027-02-28' });
         await e.advanceTo('2027-05-10');
         expect(await packMonths(...months(1, 5))).toEqual(months(1, 2));
+      });
+      it('the same when the plan ends on the very day the pack does: that month isn\'t charged', async () => {
+        const a = await account(owner.uid), who = await e.seedPerson(), b = await account(who.uid);
+        await ok(pay(org, owner.uid, a)); await ok(add(org, SOLO)); await ok(add(org, PACK));
+        await e.advanceTo('2027-02-01');
+        await ok(end(org, PACK));
+        const { request } = await ok(e.call('PUT', `${at(org)}/payer`, { uid: owner.uid, body: { email: who.email, lines: [{ line: PACK, interval: 'month' }] } }), 202);
+        await ok(e.call('POST', `${at(org)}/payer/requests/${request.id}/approve`, { uid: who.uid, body: { accountId: b } }));
+        await e.advanceTo('2027-02-02');
+        await ok(end(org, SOLO));
+        await e.advanceTo('2027-02-03');
+        await ok(pay(org, owner.uid, a));
+        expect(await pack()).toMatchObject({ endsAt: '2027-02-28' });
+        await e.advanceTo('2027-03-10');
+        expect(await packMonths(...months(1, 3))).toEqual(['2027-01']);
+      });
+      it('beside a given plan that ends within the month: it can end that day at the latest, never later', async () => {
+        await ok(e.call('POST', `${at(org)}/gift`, { operator: true, body: { app: 'mtb3a', plan: 'solo', until: '2027-03-15', reason: 'pilot', by: 'basel' } }));
+        await ok(pay(org, owner.uid, await account(owner.uid))); await ok(add(org, PACK));
+        await e.advanceTo('2027-03-02');
+        expect(await pack()).toMatchObject({ endsAt: '2027-03-15', canEndOn: '2027-03-15' });
       });
       it('a pack by the year whose plan ends before its renewal is charged: that month, never the year', async () => {
         await ok(pay(org, owner.uid, await account(owner.uid))); await ok(add(org, SOLO, { interval: 'year' })); await ok(add(org, PACK, { interval: 'year' }));

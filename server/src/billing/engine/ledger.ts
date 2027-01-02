@@ -1938,7 +1938,7 @@ export class Ledger {
     for (const l of [...org.lines]) if (l.keptBy && gone(l.keptBy.accountId)) {
       const { endsAt } = l.keptBy;
       delete l.keptBy;
-      if ((l.endsAt !== undefined && !(withAPlan(l) && l.endsAt > endsAt)) || !org.lines.includes(l)) continue;
+      if ((l.endsAt !== undefined && !(withAPlan(l) && l.endsAt >= endsAt)) || !org.lines.includes(l)) continue;
       const given = withAPlan(l) ? l.endsAt! : undefined, on = endsAt >= today ? endsAt : this.periodEnd(l, today);
       delete l.endedWith;
       l.endsAt = given !== undefined && given < on ? given : on;
@@ -2376,7 +2376,7 @@ export class Ledger {
       return {
         line: l.line, app: appOf(l.line), ...(l.plan ? { plan: l.plan } : {}), kind: l.kind, ...(c.unit ? { unit: c.unit } : {}), interval: l.interval,
         status: l.since > today ? 'scheduled' : trialing(l, today) ? 'trialing' : 'active', since: l.since,
-        ...(l.trialEndsOn && trialing(l, today) ? { trialEndsOn: l.trialEndsOn } : {}), ...(l.endsAt ? { endsAt: l.endsAt, ...(this.canEndSooner(org, l, today) ? { canEndOn: this.lastDayIfEnded(org, l, today) } : {}) } : l.since <= today ? { canEndOn: this.lastDayIfEnded(org, l, today) } : {}), ...(offFrom !== undefined && l.since <= today ? { offFrom } : {}), ...(n !== undefined ? { quantity: n } : {}), ...(l.lower ? { next: { quantity: l.lower.quantity, from: l.lower.from } } : {}),
+        ...(l.trialEndsOn && trialing(l, today) ? { trialEndsOn: l.trialEndsOn } : {}), ...(l.endsAt ? { endsAt: l.endsAt, ...(this.canEndSooner(org, l, today) ? { canEndOn: [this.lastDayIfEnded(org, l, today), l.endsAt].sort()[0] } : {}) } : l.since <= today ? { canEndOn: this.lastDayIfEnded(org, l, today) } : {}), ...(offFrom !== undefined && l.since <= today ? { offFrom } : {}), ...(n !== undefined ? { quantity: n } : {}), ...(l.lower ? { next: { quantity: l.lower.quantity, from: l.lower.from } } : {}),
         ...taxed(amountMinor), currency,
         ...(minimum !== undefined ? { minimum: taxed(minimum) } : {}),
         ...(later ? { later: { on: later.on, ...withTotal(later.amountMinor, this.taxOf(later.amountMinor, this.billTo(org, shown, monthOf(later.on)), later.on)) } } : {}),
