@@ -1,3 +1,8 @@
+## 2027-01-02 - An offer mail's page title carries no advertisement label either (MUT-2881)
+- Why: the shared design writes "Ad · " into an offer's subject and `<title>`; only the subject was put back (ADR-602, BAR-358: no label for MTB3A in any language).
+- Changed: `renderLayout` writes an offer's title as its subject. The shared package is untouched.
+- Files: server/src/email/templates/layout.ts, server/src/email/__tests__/no-advert-label.test.ts.
+
 ## 2027-01-02 - The mail tests read the shared design (MUT-2879)
 - Why: 1,012 tests in 14 files still read the old layout (MUT-2849, d87c0cb9c). Every mail was compared before and after: amounts, dates, names and links are all there; the footers match the approved wording (BAR-358). Found: the account-declined support address is no longer a link (MUT-2883), and product news repeats each address and shows the measuring link in its text version (MUT-2884).
 - Changed (tests only): what a mail says and what can be pressed, through one helper (`server/src/test/mail-html.ts`), so the next design change is one edit.
