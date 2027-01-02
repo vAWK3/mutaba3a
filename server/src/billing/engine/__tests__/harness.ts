@@ -63,7 +63,7 @@ export class FakeCollector implements Collector {
 export const CARD = { brand: 'visa', last4: '4242', expMonth: 12, expYear: 2030 };
 
 /** MUT-2740: the contract's suite expects Israel's 18%, so its tax is on unless a test gives other rates. */
-export function harness(start: string, o: { store?: EngineStore; newOrg?: () => string; vat?: Record<string, number>; paymentsOpen?: boolean; jurisdictions?: JurisdictionTable } = {}) {
+export function harness(start: string, o: { store?: EngineStore; newOrg?: () => string; vat?: Record<string, number>; paymentsOpen?: boolean; jurisdictions?: JurisdictionTable; catalog?: typeof SUITE_CATALOG } = {}) {
   let now = noon(start);
   let n = 0;
   const people = new Map<string, { uid: string; email: string }>();
@@ -88,7 +88,7 @@ export function harness(start: string, o: { store?: EngineStore; newOrg?: () => 
     idsAfter: async (cursor: string | undefined, limit: number) => [...new Set([...covered.keys(), ...[...given.values()].flatMap((g) => g.orgIds)])].filter((id) => cursor === undefined || id > cursor).sort().slice(0, limit),
   };
   const options = {
-    store, collector, catalog: SUITE_CATALOG, logger, now: () => now,
+    store, collector, catalog: o.catalog ?? SUITE_CATALOG, logger, now: () => now,
     facts, rules: { vat: o.vat ?? { IL: 18 } }, knownVat: engineTaxes(NO_BILLING_TAXES).knownVat,
     paymentsOpen: o.paymentsOpen ?? true, ...(o.jurisdictions ? { jurisdictions: o.jurisdictions } : {}),
   };
