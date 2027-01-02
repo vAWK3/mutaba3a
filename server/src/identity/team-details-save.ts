@@ -43,19 +43,41 @@ export interface SaveContext {
   readImage: (kind: SignImageKind, sha256: string) => Promise<Uint8Array | null>;
 }
 
+const digest = (value: string | null | undefined) => (value ? createHash('sha256').update(value).digest('hex').slice(0, 16) : '');
+
+/** What the Team service holds under each of these names, as sent; null when it has nothing there. */
+function teamValue(d: TeamBusinessDetails, name: string): string | null | undefined {
+  if (name === 'address') {
+    const a = d.address;
+    return a && (a.line1 || a.city || a.postalCode) ? JSON.stringify([a.line1, a.city, a.postalCode, a.country]) : null;
+  }
+  if (name === 'country') return d.address?.country;
+  if ((LEGAL_FIELDS as readonly string[]).includes(name)) return d[name as (typeof LEGAL_FIELDS)[number]];
+  if ((CONTACT_FIELDS as readonly string[]).includes(name)) return d[name as (typeof CONTACT_FIELDS)[number]];
+  if (name === 'brandColor') return d.brand?.colour;
+  if ((SOCIAL as readonly string[]).includes(name)) return d.brand?.social[name as (typeof SOCIAL)[number]];
+  if (name === 'documentStyle') return d.brand?.letterhead.style;
+  if (name === 'signerName') return d.brand?.letterhead.signerName;
+  return d.images?.[name as SignImageKind]?.sha256;
+}
+
 /** A digest of what MTB3A has under each of these names now ('' = nothing), to see later whether somebody filled it in. */
 export async function hereNow(c: Pick<SaveContext, 'store' | 'organizationId'>, names: readonly string[]): Promise<Record<string, string>> {
   const { store, organizationId } = c;
-  const [organization, identity, issuer, contacts, letterhead, setup, brand] = await Promise.all([
+  const [organization, identity, issuer, contacts, letterhead, setup, brand, billing] = await Promise.all([
     store.organizations.getById(organizationId), store.taxIdentities.get(organizationId), store.issuing.getIssuer(organizationId),
-    store.issuing.getHeldContacts(organizationId), store.issuing.getHeldLetterhead(organizationId), store.issuing.getSetup(organizationId), store.businessBrand.get(organizationId),
+    store.issuing.getHeldContacts(organizationId), store.issuing.getHeldLetterhead(organizationId), store.issuing.getSetup(organizationId), store.businessBrand.get(organizationId), store.billingDetails.get(organizationId),
   ]);
   const held = (issuer ?? contacts) as unknown as Record<string, string | null>;
   const print = (issuer ?? letterhead) as unknown as Record<string, string | null>;
   const legalValues = (identity ?? {}) as unknown as Record<string, string | null>;
   const valueOf = (name: string): string | null | undefined => {
-    if (name === 'address') return organization?.addressLine1 || organization?.city ? JSON.stringify([organization.addressLine1, organization.city]) : null;
-    if (name === 'postalCode') return organization?.postalCode;
+    // The postal code goes with its address: another address here ends the wait for either.
+    if (name === 'address' || name === 'postalCode') {
+      const columns = [organization?.addressLine1, organization?.city, organization?.postalCode, organization?.addressCountry];
+      return columns.some(Boolean) ? JSON.stringify(columns) : null;
+    }
+    if (name === 'country') return billing?.confirmedAt ? billing.country : null;
     if ((LEGAL_FIELDS as readonly string[]).includes(name)) return legalValues[name];
     if ((CONTACT_FIELDS as readonly string[]).includes(name)) return held[name];
     if (name === 'brandColor') return brand?.brandColor;
@@ -65,10 +87,7 @@ export async function hereNow(c: Pick<SaveContext, 'store' | 'organizationId'>, 
     if (name === 'signerName') return print.signerName;
     return setup?.[SIGN_IMAGE_SLOT[name as SignImageKind]];
   };
-  return Object.fromEntries(names.map((name) => {
-    const value = valueOf(name);
-    return [name, value ? createHash('sha256').update(value).digest('hex').slice(0, 16) : ''];
-  }));
+  return Object.fromEntries(names.map((name) => [name, digest(valueOf(name))]));
 }
 
 /** `again`: Team changed while it was read. */
@@ -134,8 +153,9 @@ const address: Step = async ({ address: sent }, c) => {
   const keys = ['addressLine1', 'city', 'postalCode', 'addressCountry'] as const;
   const flat = (columns: { [K in (typeof keys)[number]]?: string | null }) => (keys.some((k) => columns[k]) ? JSON.stringify(keys.map((k) => columns[k] ?? null)) : null);
   if (valueFor(c, 'address', flat(organization), flat(next)) === undefined) {
-    // The postal code refused before, corrected in Team: written beside the address that is here.
-    if (!c.outstanding.has('postalCode') || postalRefused || !typed(sent.postalCode)) return { fields: [], refused };
+    // The postal code refused before, corrected in Team: written beside the address that is here, if it is still Team's.
+    const sameStreet = organization.addressLine1 === sent.line1 && organization.city === sent.city;
+    if (!c.outstanding.has('postalCode') || postalRefused || !typed(sent.postalCode) || !sameStreet) return { fields: [], refused };
     const { addressLine1, city: town, addressCountry } = organization;
     await c.store.issuing.reconcileIdentity(c.organizationId, { identity: null, address: { addressLine1, city: town, postalCode: sent.postalCode, addressCountry }, copy: {} }, c.now());
     return { fields: ['address'], refused };
@@ -177,10 +197,13 @@ const legal: Step = async (details, c) => {
   const fields: string[] = [];
   const refused: string[] = [];
   for (const field of LEGAL_FIELDS) {
-    // Printed on documents once invoicing is set up.
-    if (issuer && (field === 'legalName' || field === 'businessType')) continue;
     const value = valueFor(c, field, values[field], details[field], field !== 'tradeName' && current?.fieldChanges[field] !== undefined);
     if (value === undefined) continue;
+    // Printed on documents once invoicing is set up: not written, and Team keeps it.
+    if (issuer && (field === 'legalName' || field === 'businessType')) {
+      if (value !== null) refused.push(field);
+      continue;
+    }
     const refuse = () => { if (value !== null) refused.push(field); };
     if (field === 'businessType' && value !== null && !(BUSINESS_TYPES as readonly string[]).includes(value)) {
       refuse();
@@ -274,10 +297,6 @@ const letterhead: Step = async ({ brand: sent }, c) => {
   const ownStyle = issuer !== null && (issuer.documentStyle !== DEFAULT_DOCUMENT_STYLE || Boolean(setup?.defaultsSavedAt));
   if (sent.letterhead.style && !documentStyle && !ownStyle) refused.push('documentStyle');
   if (sent.letterhead.signerName && !signerName && !issuer?.signerName) refused.push('signerName');
-  // Team's earlier value is printed by now and Team holds a newer one: not put on documents, and not lost.
-  const newer = (field: 'documentStyle' | 'signerName', value: string | null) => Boolean(issuer && value && c.progress.fields.includes(field) && c.progress.identityVersion !== null && issuer[field] !== value);
-  if (newer('documentStyle', documentStyle)) refused.push('documentStyle');
-  if (newer('signerName', signerName)) refused.push('signerName');
   if (issuer) {
     const taken = (field: string) => c.progress.fields.includes(field);
     const saved = await saveOnIssuer(c, issuer, {
@@ -327,6 +346,7 @@ export async function saveTeamDetails(details: TeamBusinessDetails, c: SaveConte
   const { store, organizationId, progress } = c;
   const version = () => store.partnerEvents.businessIdentityVersion(organizationId);
   const refused: string[] = [];
+  const written = new Set<string>();
   for (const step of STEPS) {
     if (c.over()) return 'over';
     if (progress.identityVersion !== null && (await version()) !== progress.identityVersion) progress.identityVersion = null;
@@ -337,10 +357,24 @@ export async function saveTeamDetails(details: TeamBusinessDetails, c: SaveConte
     if (fields.length > 0) {
       progress.fields = [...new Set([...progress.fields, ...fields])];
       progress.identityVersion = touched ? null : await version();
+      const here = await hereNow(c, fields);
+      for (const name of fields) {
+        written.add(name);
+        progress.supplied[name] = { here: here[name]!, team: digest(teamValue(details, name)) };
+      }
       await c.note();
       await store.audit.append({ organizationId, actorType: 'USER', actorId: c.ownerUserId, action: 'organization.details_from_team', entityType: 'organization', entityId: organizationId, metadata: { fields }, requestId: c.requestId });
     }
     if (stop) return stop;
   }
-  return { refused };
+  // Team changed a value it gave before, nobody changed it here, and it wasn't written (it is printed by now, or the
+  // business was changed elsewhere): Team keeps it.
+  const kept = Object.keys(progress.supplied).filter((name) => !written.has(name));
+  const here = await hereNow(c, kept);
+  for (const name of kept) {
+    const was = progress.supplied[name]!;
+    const sent = teamValue(details, name);
+    if (sent && digest(sent) !== was.team && here[name] === was.here) refused.push(name);
+  }
+  return { refused: [...new Set(refused)] };
 }
