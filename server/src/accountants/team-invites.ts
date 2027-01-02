@@ -1,6 +1,8 @@
 import { generateSetupToken } from '../auth/account-setup.js';
 import { sessionDigest } from '../auth/sessions.js';
 import { normalizeEmail } from '../auth/users.js';
+import { ApiError } from '../errors.js';
+import { canInviteAccountant } from '../features.js';
 import { LINK_SIGN_IN_MS, type IdentityClaims } from '../identity/token.js';
 import type { TeamAccountantInvite, TeamClient } from '../identity/team-client.js';
 import type { Logger } from '../logger.js';
@@ -31,26 +33,38 @@ export interface TeamInviteDeps {
   logger: Logger;
 }
 
-/** The token of the first invitation opened, for `/accountant-invite`; null when none waits, or the Team does not answer. */
-export async function openTeamInvites(deps: TeamInviteDeps, input: { idToken: string; claims: IdentityClaims; at: Date; requestId: string | null }): Promise<string | null> {
-  const { claims, at } = input;
-  if (!claims.emailVerified || claims.email === null) return null;
+export interface WaitingInvite {
+  /** For `/accountant-invite`; null when none waits. */
+  token: string | null;
+  /** Nothing to accept, but the person already has the books of the business that invited them. */
+  profileId: string | null;
+}
+
+/**
+ * Opens the invitations waiting for this account and answers the first, or the one they came for (`inviteId`, from the
+ * link; it only picks among their own). 503 when the Team does not answer: "none" would be a guess.
+ */
+export async function openTeamInvites(deps: TeamInviteDeps, input: { idToken: string; claims: IdentityClaims; inviteId?: string | undefined; at: Date; requestId: string | null }): Promise<WaitingInvite> {
+  const { claims, at, inviteId } = input;
+  const found: WaitingInvite = { token: null, profileId: null };
+  if (!claims.emailVerified || claims.email === null) return found;
   let invites: TeamAccountantInvite[];
   try {
     invites = await deps.team.accountantInvitesOf(input.idToken);
   } catch (error) {
-    // Signing in goes on without it; the next sign-in asks again.
     deps.logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'the Team service did not say which accountant invitations wait');
-    return null;
+    throw new ApiError('SERVICE_UNAVAILABLE', 'The invitations could not be read; try again shortly');
   }
   const email = normalizeEmail(claims.email);
-  const link = await deps.store.barmajiyatIdentities.findByUid(claims.uid);
-  let first: string | null = null;
-  for (const invite of invites.slice(0, MAX_AT_ONCE)) {
-    const token = await open(deps, invite, { ...input, email, uid: claims.uid, userId: link?.userId ?? null, at });
-    first ??= token;
+  const userId = (await deps.store.barmajiyatIdentities.findByUid(claims.uid))?.userId ?? null;
+  // Cancelled and sent anew it has another id: then, as with none, the first that waits.
+  const asked = invites.filter((i) => i.id === inviteId);
+  for (const invite of (asked.length > 0 ? asked : invites).slice(0, MAX_AT_ONCE)) {
+    const token = await open(deps, invite, { ...input, email, uid: claims.uid, userId, at });
+    found.token ??= token;
+    if (token === null && userId !== null && ORG_ID.test(invite.orgId) && (await deps.store.accountantGrants.findActive(userId, invite.orgId))) found.profileId ??= invite.orgId;
   }
-  return first;
+  return found;
 }
 
 async function open(deps: TeamInviteDeps, invite: TeamAccountantInvite, who: { email: string; uid: string; userId: string | null; at: Date; requestId: string | null }): Promise<string | null> {
@@ -66,6 +80,8 @@ async function open(deps: TeamInviteDeps, invite: TeamAccountantInvite, who: { e
   const inviter = await store.barmajiyatIdentities.findByUid(invite.invitedBy);
   const ownerId = profileOwnerOf(organization);
   const invitedByUserId = inviter && (await store.memberships.find(inviter.userId, organization.id)) ? inviter.userId : ownerId;
+  // Accountant access switched off for the owner, or for who invited, stops these too.
+  for (const id of new Set([ownerId, invitedByUserId])) if (id && !(await canInviteAccountant(store, id))) return null;
   const owner = ownerId ? await store.users.getById(ownerId) : null;
   const token = generateSetupToken();
   const grant = await store.accountantGrants.openTeamInvite({

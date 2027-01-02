@@ -181,8 +181,8 @@ describe('no self-registration route exists (MUT-37)', () => {
       'POST /v1/account-setup/two-factor',
       // MUT-559 (ADR-245): the accountant invite's check, and signing up from it.
       'POST /v1/accountant-invites/check',
-      'POST /v1/accountant-invites/waiting',
       'POST /v1/accountant-invites/signup',
+      'POST /v1/accountant-invites/waiting',
       // BAR-38: Sign in with Barmajiyat Identity; links only an existing account by proof of control, creates none.
       'POST /v1/auth/identity',
       'POST /v1/auth/identity/link',

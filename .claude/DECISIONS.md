@@ -14633,11 +14633,14 @@ The business's name is no longer the only detail MTB3A writes to a TEAM business
 
 **Decision.**
 1. `POST /v1/accountant-invites/waiting` takes the Barmajiyat token the person just signed in with, reads the invitations waiting for its verified address (the person's own route in the Team service; the token is used once and never kept) and opens each as a PENDING grant. Everything after is ADR-245's: the same page, check, accept and sign-up. Opening one gives no access.
-2. The grant carries the invitation's id, its end and the Barmajiyat uid. Only that Barmajiyat account accepts, whatever address its MTB3A account has; the colleague-on-the-domain rule doesn't apply.
+2. The grant carries the invitation's id, its end and the Barmajiyat uid. Only that Barmajiyat account accepts or makes an account from it (never with a password), whatever address its MTB3A account has; the colleague-on-the-domain rule doesn't apply.
 3. It is open 30 minutes (as long as the sign-in proves the address), since MTB3A isn't told when the Team's is cancelled. Signing in opens it again. The owner's list leaves it out until it is accepted.
 4. The Team keeps its own invitation open for its 14 days whatever happens here, so one that was accepted, declined or removed, or sent before the person's access ended, isn't opened again unless it is sent again.
 5. Only a business whose team the Team service holds (source TEAM), never a personal profile.
-6. MTB3A doesn't accept in the Team service, and doesn't read offices that accepted there: until it hears of their removal (MUT-2682) that access could not be ended from the setup page.
+6. Someone who came for an invitation is told when there is none, or when nobody could say (503), and is never started on books of their own instead.
+   The link is `/waiting-invite?invite=<id>`, never `/accountant-invite`: the phone app opens that path and drops it without a token. The id only picks among the account's own invitations. One accepted before opens the client's books.
+7. Every owner may invite an accountant, with no grant (Basel, 2027-01-02: "Yes, every owner"): `accountant_invites` on /v1/me. The `accountant_access` grant keeps PIN share links and the Sharing page's "Download a period" per person, as before; its off row stops both. Amends ADR-249's addendum (MUT-577).
+8. MTB3A doesn't accept in the Team service, and doesn't read offices that accepted there: until it hears of their removal (MUT-2682) that access could not be ended from the setup page.
 
 ## ADR-844: a change of plan sends Stripe no tax rate, and an address that moves re-taxes the schedule (MUT-2750; amends ADR-290, ADR-291, ADR-809), 2027-01-02
 

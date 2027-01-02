@@ -59,7 +59,7 @@ describe('Monday’s mail', () => {
       const { text } = mails()[i]!;
       for (const name of ['Accountant access', 'Team', 'Foreign currency documents']) expect(readable(text)).toContain(`Off for everyone: ${name}`);
       expect(readable(text)).toContain('Turned off by: Basel');
-      expect(readable(text)).toContain('Why: MUT-577: opens per person, by an operator grant');
+      expect(readable(text)).toContain('Why: MUT-577: PIN share links only, opens per person, by an operator grant');
       expect(readable(text)).toContain(`Days: ${days}`);
       // Under the numbers, not above them.
       expect(text.indexOf('Opened:')).toBeLessThan(text.indexOf('Off for everyone'));

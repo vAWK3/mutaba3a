@@ -274,16 +274,27 @@ describe('MUT-2892: sent here by the business’s setup page, with no token', ()
   it.each([['signed out', false], ['signed in', true]])('goes through the Barmajiyat page, %s', async (_name, signedIn) => {
     const assign = go(true);
     stubApi(routes(signedIn));
-    renderPortal('/accountant-invite?from=barmajiyat');
+    renderPortal('/waiting-invite?invite=inv-7');
     await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
     expect(new URL(assign.mock.calls[0]![0] as string).searchParams.get('mode')).toBe('signin');
-    expect(JSON.parse(sessionStorage.getItem('mtb3a.identity.pending')!)).toMatchObject({ next: '/' });
+    expect(JSON.parse(sessionStorage.getItem('mtb3a.identity.pending')!)).toMatchObject({ next: '/waiting-invite?invite=inv-7' });
+  });
+
+  it('an invitation opened for a Barmajiyat account asks for that account again when the page was reloaded, never for a password', async () => {
+    sessionStorage.setItem('mtb3a-accountant-invite', TOKEN);
+    sessionStorage.setItem('mtb3a-accountant-invite-barmajiyat', 'true');
+    stubApi(routes(false));
+    const { user } = renderPortal('/accountant-invite');
+    await user.click(await screen.findByRole('button', { name: /create an account/i }));
+    expect(await screen.findByRole('button', { name: /Barmajiyat/ })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Password')).toBeNull();
+    sessionStorage.clear();
   });
 
   it('says so when that page is down, and tries again', async () => {
     const assign = go(false);
     stubApi(routes(false));
-    const { user } = renderPortal('/accountant-invite?from=barmajiyat');
+    const { user } = renderPortal('/waiting-invite?invite=inv-7');
     await user.click(await screen.findByRole('button', { name: /again|retry/i }));
     expect(assign).not.toHaveBeenCalled();
     expect(identityPage.identityPageAnswers).toHaveBeenCalledTimes(2);

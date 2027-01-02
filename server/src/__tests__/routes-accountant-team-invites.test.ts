@@ -43,8 +43,9 @@ async function setup() {
     sent.set(email, [...(sent.get(email) ?? []), row]);
     return row;
   };
-  const waiting = async (idToken: string): Promise<string | null> => {
-    const res = await h.app.request(WAITING, json({ idToken }, SAME_ORIGIN));
+  /** `as`: the portal asks with the session it just got. */
+  const waiting = async (idToken: string, as?: Person): Promise<string | null> => {
+    const res = await h.app.request(WAITING, json({ idToken }, { ...SAME_ORIGIN, ...as?.auth }));
     expect(res.status).toBe(200);
     return (await read(res)).token as string | null;
   };
@@ -88,7 +89,7 @@ describe('an invitation from the setup page (MUT-2892)', () => {
     const expense = await expenseOn(s.h, s.owner, s.profileId, 'Paper');
     await receiptOnExpense(s.h, s.owner, s.profileId, expense);
     s.invite('hadi@books.ps', { access: { mtb3a: 'WRITE' } });
-    const token = (await s.waiting(s.identity('uid-hadi', 'hadi@books.ps')))!;
+    const token = (await s.waiting(s.identity('uid-hadi', 'hadi@books.ps'), hadi))!;
     // Opening it gives nothing yet.
     expect((await s.h.app.request('/v1/expenses', { headers: hadi.on(s.profileId) })).status).toBe(404);
     expect((await s.accept(hadi, token)).status).toBe(200);
@@ -224,11 +225,50 @@ describe('an invitation from the setup page (MUT-2892)', () => {
     expect(await s.waiting(s.identity('uid-x', 'hadi@books.ps', { emailVerified: false }))).toBeNull();
   });
 
-  it('a Team service that does not answer leaves the sign-in alone; a server with accountant access off has no such route', async () => {
+  it('answers the one the person came for, and the books they already have from one', async () => {
+    const s = await setup();
+    const hadi = await person(s.h, { email: 'hadi@books.ps' });
+    await s.link(hadi, 'uid-hadi');
+    const other = await businessOf(s.h, s.owner, 'Second Studio');
+    await s.teamSourced(other);
+    const first = s.invite('hadi@books.ps');
+    const second = s.invite('hadi@books.ps', { orgId: other });
+    const ask = async (inviteId?: string) => read(await s.h.app.request(WAITING, json({ idToken: s.identity('uid-hadi', 'hadi@books.ps'), ...(inviteId ? { inviteId } : {}) }, SAME_ORIGIN)));
+    const { token } = await ask(second.id);
+    expect(await read(await s.h.app.request('/v1/accountant-invites/check', json({ token }, SAME_ORIGIN)))).toMatchObject({ profileName: 'Second Studio' });
+    expect((await s.accept(hadi, token as string)).status).toBe(200);
+    expect(await ask(second.id)).toEqual({ token: null, profileId: other });
+    // An id that is none of theirs is as no id: cancelled and sent anew, an old mail still leads somewhere.
+    expect(await ask(randomUUID())).toMatchObject({ token: expect.any(String) });
+    expect(await ask(first.id)).toMatchObject({ token: expect.any(String), profileId: null });
+  });
+
+  it('opens nothing while accountant access is switched off for the owner', async () => {
+    const s = await setup();
+    s.invite('hadi@books.ps');
+    await s.h.store.features.grant({ userId: s.owner.userId, feature: 'accountant_access_off', grantedBy: 'test', at: s.h.now(), audit: [] });
+    expect(await s.waiting(s.identity('uid-hadi', 'hadi@books.ps'))).toBeNull();
+  });
+
+  it('makes an account only with the Barmajiyat account it was opened for, never with a password (MUT-2892)', async () => {
+    const s = await setup();
+    s.invite('hadi@books.ps');
+    const token = (await s.waiting(s.identity('uid-hadi', 'hadi@books.ps')))!;
+    const signup = (proof: object) => s.h.app.request('/v1/accountant-invites/signup', json({ token, turnstileToken: 'ok', acceptedTermsVersion: CURRENT_TERMS.version, ...proof }, SAME_ORIGIN));
+    const typed = await signup({ password: 'a long enough password' });
+    expect([typed.status, (await read(typed)).error.details]).toEqual([409, { reason: 'BARMAJIYAT_REQUIRED' }]);
+    // The same address on another Barmajiyat account is not the account it was opened for.
+    expect((await signup({ idToken: s.identity('uid-other', 'hadi@books.ps') })).status).toBe(404);
+    expect(await s.h.store.users.findByEmail('hadi@books.ps')).toBeNull();
+    expect((await signup({ idToken: s.identity('uid-hadi', 'hadi@books.ps') })).status).toBe(201);
+  });
+
+  it('says so when the Team service does not answer, never that nothing waits; a server with accountant access off has no such route', async () => {
     const s = await setup();
     s.invite('hadi@books.ps');
     s.team.down = true;
-    expect(await s.waiting(s.identity('uid-hadi', 'hadi@books.ps'))).toBeNull();
+    const res = await s.h.app.request(WAITING, json({ idToken: s.identity('uid-hadi', 'hadi@books.ps') }, SAME_ORIGIN));
+    expect([res.status, (await read(res)).error.code]).toEqual([503, 'SERVICE_UNAVAILABLE']);
     const off = accountantHarness({ accountantAccess: false });
     expect((await off.app.request(WAITING, json({ idToken: 'x'.repeat(30) }, SAME_ORIGIN))).status).toBe(404);
   });

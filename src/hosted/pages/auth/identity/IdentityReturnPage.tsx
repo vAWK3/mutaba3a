@@ -24,7 +24,7 @@ import { forgetPartnerCode, keptPartnerCode } from './keptForTab';
 import { holdNewAccountProof } from './newAccountProof';
 import { BarmajiyatDoorPage, ConfirmBarmajiyatAddress, DoorPassword } from './BarmajiyatDoorPage';
 import { barmajiyatAddressOf, doorAnswerOf, type DoorProblem } from './doorProblem';
-import { rememberInviteForTab } from '../../accountant-invite/inviteState';
+import { barmajiyatInviteId, forgetInviteForTab, inviteIsBarmajiyats, rememberInviteForTab, WAITING_INVITE_PATH } from '../../accountant-invite/inviteState';
 import { goToIdentityPage, identityPageAnswers, identityReturnOf, maskEmail, passkeyOffer, type IdentityReturn } from './identityPage';
 
 /** MUT-2599: the invitation pages that make an account; `/setup` (MUT-2600) claims one that was made for the person. */
@@ -99,6 +99,9 @@ export function IdentityReturnPage() {
   const next = incoming.next;
   // The door's person has an account: the way on never offers a new one, not even when their session ended on the way.
   const door = (incoming.kind === 'token' || incoming.kind === 'error') && incoming.door === true;
+  // MUT-2892: on the way to an invitation their Barmajiyat account says is theirs. One with a mailed token of MTB3A's own is not asked about.
+  const onWaitingPath = next?.split('?')[0] === WAITING_INVITE_PATH;
+  const [cameForInvite] = useState(() => onWaitingPath || (next === ACCOUNTANT_INVITE_PATH && inviteIsBarmajiyats()));
   // Starting an account follows the server's sign-up switch (MUT-1753).
   const signupOpen = useSelfServiceDoors().signup;
 
@@ -114,15 +117,30 @@ export function IdentityReturnPage() {
   /**
    * MUT-2892: an accountant invited from the business's setup page arrives with nothing but their Barmajiyat account. The
    * invitation waiting for it opens on its own page, before anything of their own does. Not for somebody headed elsewhere.
+   * One who came for an invitation (the setup page's link, its mail) is told when there is none or nobody could say, and
+   * is never started on books of their own instead.
    */
   async function openWaitingInvite(idToken: string, newAccount = false): Promise<boolean> {
-    if (next && next !== '/') return false;
-    const invite = (await api.waitingAccountantInvite(idToken).catch(() => null))?.token;
-    if (!invite) return false;
-    rememberInviteForTab(invite);
-    if (newAccount) holdNewAccountProof(idToken);
-    go(ACCOUNTANT_INVITE_PATH);
-    return true;
+    if (next && next !== '/' && !cameForInvite) return false;
+    const wanted = (onWaitingPath && new URLSearchParams(next?.split('?')[1]).get('invite')) || (cameForInvite && barmajiyatInviteId()) || undefined;
+    const ask = () => api.waitingAccountantInvite(idToken, wanted);
+    try {
+      // Nobody new is started on books of their own over one slow answer.
+      const { token, profileId } = await (newAccount ? ask().catch(ask) : ask());
+      if (token) rememberInviteForTab(token, { inviteId: wanted });
+      else if (!cameForInvite) return false;
+      else if (profileId) {
+        forgetInviteForTab();
+        void navigate({ to: '/client-books/$profileId', params: { profileId }, replace: true });
+        return true;
+      } else forgetInviteForTab();
+      if (token && newAccount) holdNewAccountProof(idToken);
+      go(ACCOUNTANT_INVITE_PATH);
+      return true;
+    } catch {
+      if (cameForInvite) setStep({ kind: 'failed', failure: 'unreachable' });
+      return cameForInvite;
+    }
   }
 
   async function signedIn(me: Me, idToken: string) {
@@ -139,13 +157,13 @@ export function IdentityReturnPage() {
   async function answered(state: IdentityState, token: string) {
     if (state.state === 'signed_in' && state.me) return signedIn(state.me, token);
     const facts: Facts = { email: state.email ?? null, verified: state.emailVerified === true, exists: state.accountExists === true };
+    if (!door && facts.verified && !facts.exists && (await openWaitingInvite(token, true))) return;
     // MUT-2599/2600: the page that asked for a new account gets the proof back and makes it with its own link.
     // Never at the door: its person has an account already, and the proof would be spent on a second one.
     if (!door && next && (next === SETUP_PATH || (INVITE_PATHS.includes(next) && !facts.exists)) && (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.barmajiyatSignupOnly) {
       holdNewAccountProof(token);
       return go(next);
     }
-    if (!door && facts.verified && !facts.exists && (await openWaitingInvite(token, true))) return;
     if (facts.verified && facts.exists) {
       // The code door needs the email-code service; without it the same address is proved by its password.
       const codeDoor = (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.barmajiyatLinkCode === true;
@@ -232,7 +250,7 @@ export function IdentityReturnPage() {
   }, [incoming]);
 
   if (step.kind === 'exchanging') return <CheckingSession />;
-  if (step.kind === 'failed') return <Failed failure={step.failure} onContinue={step.failure === 'unverified' ? anotherBarmajiyat : undefined} />;
+  if (step.kind === 'failed') return <Failed failure={step.failure} onContinue={step.failure === 'unverified' || (step.failure === 'unreachable' && cameForInvite) ? anotherBarmajiyat : undefined} />;
   if (step.kind === 'underReview') return <UnderReviewNotice onLeave={() => void navigate({ to: '/sign-in', replace: true })} />;
   if (step.kind === 'twoFactor') {
     const finish = async (answer: TwoFactorAnswer) => {

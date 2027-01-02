@@ -1420,17 +1420,17 @@ export class PrismaLedgerStore implements LedgerStore {
           this.prisma.$transaction(async (tx): Promise<InviteAccountantResult> => {
             // The profile's row lock queues two invites, so the cap below can't be raced past.
             await lockOrganization(tx, input.organizationId);
-            // MUT-2892: one opened from a Team invitation gives way to the owner's own, which has a mailed link.
-            await tx.accountantGrant.updateMany({
-              where: { organizationId: input.organizationId, inviteEmail: input.inviteEmail, status: 'PENDING', OR: [{ inviteExpiresAt: { lte: input.at } }, { teamInviteId: { not: null } }] },
-              data: { status: 'REVOKED', revokedAt: input.at, tokenDigest: null },
-            });
             const live = await tx.accountantGrant.findMany({
-              where: { organizationId: input.organizationId, OR: [{ status: 'ACTIVE' }, { status: 'PENDING', inviteExpiresAt: { gt: input.at } }] },
+              where: { organizationId: input.organizationId, OR: [{ status: 'ACTIVE' }, { status: 'PENDING', inviteExpiresAt: { gt: input.at } }], NOT: { status: 'PENDING', inviteEmail: input.inviteEmail, teamInviteId: { not: null } } },
               select: { inviteEmail: true },
             });
             if (live.some((g) => g.inviteEmail === input.inviteEmail)) return { kind: 'already_invited' };
             if (live.length >= input.max) return { kind: 'limit', count: live.length };
+            // MUT-2892: one opened from a Team invitation gives way to the owner's own, which has a mailed link. Only once that one is made.
+            await tx.accountantGrant.updateMany({
+              where: { organizationId: input.organizationId, inviteEmail: input.inviteEmail, status: 'PENDING', OR: [{ inviteExpiresAt: { lte: input.at } }, { teamInviteId: { not: null } }] },
+              data: { status: 'REVOKED', revokedAt: input.at, tokenDigest: null },
+            });
             const row = await tx.accountantGrant.create({
               data: {
                 organizationId: input.organizationId,
@@ -1473,7 +1473,11 @@ export class PrismaLedgerStore implements LedgerStore {
           const live = await tx.accountantGrant.count({ where: { organizationId, OR: [{ status: 'ACTIVE' }, { status: 'PENDING', inviteExpiresAt: { gt: at } }] } });
           const decision = decideTeamOffer(grants.map(toAccountantGrant), live, input);
           if (decision.kind === 'refuse') return null;
-          if (decision.kind === 'renew') return toAccountantGrant(await tx.accountantGrant.update({ where: { id: decision.grantId }, data: opened }));
+          if (decision.kind === 'renew') {
+            // An accept or a decline doesn't queue on the profile's lock: one answered meanwhile is left as it is.
+            const { count } = await tx.accountantGrant.updateMany({ where: { id: decision.grantId, status: 'PENDING' }, data: opened });
+            return count === 0 ? null : toAccountantGrant(await tx.accountantGrant.findUniqueOrThrow({ where: { id: decision.grantId } }));
+          }
           await tx.accountantGrant.updateMany({ where: { id: { in: decision.expired }, status: 'PENDING' }, data: { status: 'REVOKED', revokedAt: at, tokenDigest: null } });
           const grant = toAccountantGrant(await tx.accountantGrant.create({ data: { organizationId, inviteEmail, locale: input.locale, invitedByUserId: input.invitedByUserId, status: 'PENDING', createdAt: at, ...opened } }));
           const audit = input.auditFor(grant);
@@ -14058,7 +14062,9 @@ async function dropPersonalLeftovers(tx: Prisma.TransactionClient, organizationI
 async function endOpenInvites(tx: Prisma.TransactionClient, organizationId: string, userId: string, at: Date) {
   const person = await tx.user.findUnique({ where: { id: userId }, select: { email: true } });
   if (!person?.email) return [];
-  await tx.accountantGrant.updateMany({ where: { organizationId, inviteEmail: person.email, status: 'PENDING' }, data: { status: 'REVOKED', revokedAt: at, tokenDigest: null } });
+  // MUT-2892: one opened for their Barmajiyat account may carry another address.
+  const linked = await tx.barmajiyatIdentity.findUnique({ where: { userId }, select: { uid: true } });
+  await tx.accountantGrant.updateMany({ where: { organizationId, status: 'PENDING', OR: [{ inviteEmail: person.email }, ...(linked ? [{ teamInviteUid: linked.uid }] : [])] }, data: { status: 'REVOKED', revokedAt: at, tokenDigest: null } });
   await tx.ownerInvite.updateMany({ where: { organizationId, inviteEmail: person.email, status: 'PENDING', kind: 'CO_OWNER' }, data: { status: 'CANCELLED', endedAt: at } });
   const pending = await tx.firmInvitation.findMany({ where: { organizationId, email: person.email, status: 'PENDING' }, select: { id: true, organizationId: true, role: true } });
   if (pending.length) await tx.firmInvitation.updateMany({ where: { id: { in: pending.map((i) => i.id) } }, data: { status: 'REVOKED', decidedAt: at } });

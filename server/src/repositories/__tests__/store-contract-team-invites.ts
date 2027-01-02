@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { ACCOUNTANT_REQUEST_LIMITS } from '../../accountants/requests.js';
 import type { LedgerStore, OpenTeamInviteInput } from '../ports.js';
 
 /** MUT-2892 contract: opening a Barmajiyat Team accountant invitation behaves the same in memory and on Postgres (accountants/team-offer.ts). */
@@ -73,6 +74,37 @@ export function describeTeamInviteStoreContract(name: string, makeStore: () => P
       const t = await setup();
       await t.own(at(-20 * DAY));
       expect(await t.open(at(0))).toMatchObject({ status: 'PENDING', teamInviteId: t.row.id });
+    });
+
+    it('one that ran out does not stand in the way of the accountant’s own request', async () => {
+      const s = await setup();
+      const opened = (await s.open(at(0)))!;
+      const asked = await s.store.accountantRequests.create({ id: randomUUID(), accountantUserId: s.hadi.user.id, targetEmail: s.owner.email, targetEmailDigest: `d-${s.owner.email}`, targetUserId: null, note: null, locale: 'ar', at: at(DAY), expiresAt: at(15 * DAY), limits: ACCOUNTANT_REQUEST_LIMITS, auditFor: () => [] });
+      if (asked.kind !== 'created') throw new Error('not created');
+      const accepted = await s.store.accountantRequests.accept({ requestId: asked.request.id, userId: s.owner.user.id, email: s.owner.email, organizationIds: [s.owner.org.id], accountantEmail: s.hadi.email, at: at(2 * DAY), maxPerProfile: 5, auditFor: () => [] });
+      expect(accepted).toMatchObject({ kind: 'accepted', granted: [{ status: 'ACTIVE', origin: 'ACCOUNTANT_REQUEST', teamInviteId: null }] });
+      expect(await s.store.accountantGrants.findByDigest(opened.tokenDigest!)).toBeNull();
+    });
+
+    it('a refused invite of the owner’s own leaves it open', async () => {
+      const s = await setup();
+      const opened = (await s.open(at(0)))!;
+      for (let i = 0; i < 2; i++) await s.own(at(0), undefined, `y${i}-${randomUUID()}@team-invites.ps`);
+      expect(await s.store.accountantGrants.invite({ organizationId: s.owner.org.id, inviteEmail: s.hadi.email, locale: 'ar', invitedByUserId: s.owner.user.id, tokenDigest: randomUUID(), at: at(MINUTE), expiresAt: at(14 * DAY), max: 2, auditFor: () => [] })).toEqual({ kind: 'limit', count: 2 });
+      expect(await s.store.accountantGrants.findByDigest(opened.tokenDigest!)).toMatchObject({ status: 'PENDING' });
+    });
+
+    it('ends with the person’s access, whatever address it was sent to', async () => {
+      const s = await setup();
+      const uid = `uid-${randomUUID()}`;
+      await s.store.barmajiyatIdentities.link({ uid, userId: s.hadi.user.id, proof: 'EMAIL', at: at(0), audit: [] });
+      const other = (await s.open(at(0), { inviteEmail: `other-${randomUUID()}@team-invites.ps`, accountantUserId: null, invite: { ...s.row, uid } }))!;
+      const digest = randomUUID().replaceAll('-', '');
+      await s.own(at(MINUTE), digest);
+      const accepted = await s.accept(digest, at(2 * MINUTE));
+      if (accepted.kind !== 'accepted') throw new Error(accepted.kind);
+      await s.store.accountantGrants.revoke({ organizationId: s.owner.org.id, grantId: accepted.grant.id, at: at(3 * MINUTE), auditFor: () => [] });
+      expect(await s.store.accountantGrants.findByDigest(other.tokenDigest!)).toBeNull();
     });
 
     it('keeps the most accountants a profile may have', async () => {

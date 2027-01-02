@@ -2312,7 +2312,8 @@ export const api = {
   checkAccountantInvite: (token: string, signal?: AbortSignal) =>
     request<AccountantInviteCheck>('POST', '/v1/accountant-invites/check', { body: { token }, signal }),
   /** MUT-2892: the invite sent from the business's setup page to the person who just signed in with Barmajiyat; null when none waits. */
-  waitingAccountantInvite: (idToken: string) => request<Schemas['WaitingAccountantInvite']>('POST', '/v1/accountant-invites/waiting', { body: { idToken } }),
+  waitingAccountantInvite: (idToken: string, inviteId?: string) =>
+    request<Schemas['WaitingAccountantInvite']>('POST', '/v1/accountant-invites/waiting', { body: { idToken, ...(inviteId ? { inviteId } : {}) } }),
   acceptAccountantInvite: (token: string) => request<AccountantClient>('POST', '/v1/accountant-invites/accept', { body: { token } }),
   signupFromAccountantInvite: (body: AccountantInviteSignupRequest) =>
     request<AccountantInviteSignup>('POST', '/v1/accountant-invites/signup', { body }),

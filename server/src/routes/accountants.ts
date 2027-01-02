@@ -27,12 +27,12 @@ import { ACCOUNTANT_PLAN_OFF, clientCapOf, planCovers, resolveAccountantPlan, ty
 import { onSameBusinessDomain } from '../email/domains/shared-domain.js';
 import type { Mailer } from '../email/ports.js';
 import { accountantPlanRequired, ApiError } from '../errors.js';
-import { newCredential, OWN_PASSWORDS, type NewAccountRules } from '../identity/new-account.js';
+import { barmajiyatRequired, newCredential, OWN_PASSWORDS, type NewAccountRules } from '../identity/new-account.js';
 import { checkedClaims } from '../identity/start-account.js';
 import type { TeamClient } from '../identity/team-client.js';
 import { LINK_SIGN_IN_MS } from '../identity/token.js';
 import { isForThisAccount, openTeamInvites } from '../accountants/team-invites.js';
-import { hasFeature } from '../features.js';
+import { canInviteAccountant } from '../features.js';
 import type { CurrentTerms } from '../legal.js';
 import type { Logger } from '../logger.js';
 import { ownedProfileOf, personalProfileFor } from '../personal-profile.js';
@@ -240,7 +240,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       responses: {
         201: { description: 'Invited (pending)', content: { 'application/json': { schema: AccountantGrantSchema } } },
         403: errorResponse('READ_ONLY_PROFILE, details.reason NOT_OWNER: a profile you belong to but don’t own'),
-        404: errorResponse('No such profile for you, or accountant access is off on this server or for your account (the operator’s accountant_access feature, MUT-577)'),
+        404: errorResponse('No such profile for you, or accountant access is off on this server or turned off for your account (MUT-2892)'),
         409: errorResponse('CONFLICT: details.reason EARLIER_ACCESS { role, from, until } (earlierAccess ASK), ALREADY_INVITED, ACCOUNTANT_LIMIT or PERSONAL_PROFILE (MUT-2449)'),
         422: errorResponse('VALIDATION_FAILED: not an address, or details.reason SELF_INVITE, or INVITE_ADDRESS_REFUSED (a disposable or relay address)'),
         429: errorResponse('RATE_LIMITED: too many invites this hour'),
@@ -248,8 +248,8 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
     }),
     async (c) => {
       const { user } = c.get('identity');
-      // MUT-577: inviting needs the operator's accountant_access feature, else the switched-off 404 (before any profile).
-      if (!(await hasFeature(store, user.id, 'accountant_access'))) throw new ApiError('NOT_FOUND', 'Not found');
+      // MUT-2892: every owner invites; one the operator turned accountant access off for gets the switched-off 404 (before any profile).
+      if (!(await canInviteAccountant(store, user.id))) throw new ApiError('NOT_FOUND', 'Not found');
       const { profileId } = c.req.valid('param');
       const body = c.req.valid('json');
       const organization = await ownedBy(user, profileId);
@@ -392,7 +392,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       tags: ['Sessions'],
       summary: 'The accountant invite waiting for the person who just signed in with Barmajiyat',
       description:
-        'MUT-2892. An accountant invited from the business’s setup page on Barmajiyat (the Team service) has no MTB3A link. With the Barmajiyat token they just signed in with, this opens each of those invitations as an MTB3A invite for 30 minutes and answers the first one’s token: show it with /check, then /accept (signed in) or /signup. Only invitations to the token’s verified address, at the level they give, and only that Barmajiyat account can accept. One already accepted, declined or removed is not opened again unless it is sent again. Gives no access by itself. `token` is null when none waits or the Team service does not answer. Additive since 1.708.0-mut2892.',
+        'MUT-2892. An accountant invited from the business’s setup page on Barmajiyat (the Team service) has no MTB3A link. With the Barmajiyat token they just signed in with, this opens each of those invitations as an MTB3A invite for 30 minutes and answers the first one’s token: show it with /check, then /accept (signed in) or /signup. Only invitations to the token’s verified address, at the level they give, and only that Barmajiyat account can accept. One already accepted, declined or removed is not opened again unless it is sent again. Gives no access by itself. `token` is null when none waits. Additive since 1.708.0-mut2892.',
       security: [],
       request: { body: jsonBody(WaitingAccountantInviteRequestSchema) },
       responses: {
@@ -402,15 +402,15 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
         404: errorResponse('NOT_FOUND: accountant access is off'),
         422: errorResponse('Validation failed'),
         429: errorResponse('Too many attempts from this address'),
-        503: errorResponse('SERVICE_UNAVAILABLE: the token could not be checked; try again'),
+        503: errorResponse('SERVICE_UNAVAILABLE: the token could not be checked, or the Team service did not answer; try again'),
       },
     }),
     async (c) => {
       const now = await publicGuard(c);
-      if (!options.teamInvites || !newAccounts.verifier) return c.json({ token: null }, 200);
-      const { idToken } = c.req.valid('json');
+      if (!options.teamInvites || !newAccounts.verifier) return c.json({ token: null, profileId: null }, 200);
+      const { idToken, inviteId } = c.req.valid('json');
       const claims = await checkedClaims(newAccounts.verifier, idToken, now, LINK_SIGN_IN_MS);
-      return c.json({ token: await openTeamInvites({ store, team: options.teamInvites, pepper: settings.pepper, maxPerProfile, logger }, { idToken, claims, at: now, requestId: c.get('requestId') }) }, 200);
+      return c.json(await openTeamInvites({ store, team: options.teamInvites, pepper: settings.pepper, maxPerProfile, logger }, { idToken, claims, inviteId, at: now, requestId: c.get('requestId') }), 200);
     },
   );
 
@@ -482,7 +482,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
         201: { description: 'Created and accepted', content: { 'application/json': { schema: AccountantInviteSignupResponseSchema } } },
         403: errorResponse('CROSS_SITE_REQUEST or CHECK_FAILED'),
         404: errorResponse('NOT_FOUND: no such invite, used, revoked or expired'),
-        409: errorResponse('CONFLICT (ACCOUNT_EXISTS, or details.reason PERSONAL_PROFILE, MUT-2449), or TERMS_VERSION_STALE'),
+        409: errorResponse('CONFLICT (ACCOUNT_EXISTS, or details.reason PERSONAL_PROFILE, MUT-2449, or BARMAJIYAT_REQUIRED: an invite opened from Barmajiyat is taken up with `idToken` only, MUT-2892), or TERMS_VERSION_STALE'),
         422: errorResponse('Validation failed (the password is 12 to 128 characters)'),
         429: errorResponse('Too many attempts from this address'),
       },
@@ -501,7 +501,10 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       const organization = await store.organizations.getById(grant.organizationId);
       if (!organization) throw inviteNotFound();
       assertNotYou(c.get('personalYou'), organization);
+      // MUT-2892: opened for one Barmajiyat account, so only that one makes an account from it, whatever the sign-up switch says.
+      if (grant.teamInviteUid !== null && body.idToken === undefined) throw barmajiyatRequired();
       const credential = await newCredential({ rules: newAccounts, store, passwordHasher }, { password: body.password, idToken: body.idToken, email: grant.inviteEmail, now: c.get('now')() });
+      if (grant.teamInviteUid !== null && credential.identityLink?.uid !== grant.teamInviteUid) throw inviteNotFound();
       // A fresh instant after the slow hash, as the setup redeem takes.
       const at = c.get('now')();
       const requestId = c.get('requestId');

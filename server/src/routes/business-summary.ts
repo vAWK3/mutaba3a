@@ -6,7 +6,7 @@ import { summaryDoors } from '../business-summary/doors.js';
 import { daysLeft } from '../business-papers/papers.js';
 import { ownerInvitesOf } from '../co-owner-invites.js';
 import { featureOn } from '../feature-grants.js';
-import { hasFeature } from '../features.js';
+import { canInviteAccountant } from '../features.js';
 import { isLiveInvitation, teamRefusal } from '../firm.js';
 import { isBusinessProfile, isMalafatFirm, ownsProfile } from '../personal-profile.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
@@ -65,7 +65,7 @@ export function businessSummaryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         owned,
         reads: { expenses: hasScope(auth.scopes, 'expenses:read'), issuing: hasScope(auth.scopes, 'issuing:read') },
         on: {
-          accountantAccess: c.get('accountantAccess') && (await hasFeature(store, user.id, 'accountant_access')),
+          accountantAccess: c.get('accountantAccess') && (await canInviteAccountant(store, user.id)),
           payroll: c.get('payroll'),
           businessPapers: await featureOn(c, store, 'business_papers'),
           priceList: await featureOn(c, store, 'saved_items'),

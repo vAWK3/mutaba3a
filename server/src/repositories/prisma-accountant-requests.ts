@@ -154,6 +154,8 @@ export function prismaAccountantRequests(db: () => PrismaClient): AccountantRequ
                   ),
                 );
               } else if (p.kind === 'new') {
+                // MUT-2892: one whose time ran out still holds the address's one place (accountant_grants_one_live_invite).
+                await tx.accountantGrant.updateMany({ where: { organizationId: p.organizationId, inviteEmail: { equals: input.accountantEmail, mode: 'insensitive' }, status: 'PENDING', inviteExpiresAt: { lte: input.at } }, data: { status: 'REVOKED', revokedAt: input.at, tokenDigest: null } });
                 granted.push(
                   toAccountantGrant(
                     await tx.accountantGrant.create({

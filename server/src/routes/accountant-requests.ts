@@ -310,7 +310,7 @@ export function accountantRequestKit(options: AccountantRequestRouteOptions): { 
       profileNames: profile ? [profile.name] : [],
       status: g.status === 'DECLINED' ? ('declined' as const) : ('pending' as const),
       createdAt: g.createdAt.toISOString(),
-      expiresAt: g.inviteExpiresAt.toISOString(),
+      expiresAt: (g.teamInviteExpiresAt ?? g.inviteExpiresAt).toISOString(),
       respondedAt: g.status === 'DECLINED' ? (g.revokedAt?.toISOString() ?? null) : null,
     };
   }
@@ -382,7 +382,9 @@ export function accountantRequestKit(options: AccountantRequestRouteOptions): { 
       ]);
       const merged = [...outgoing.map((r) => ({ kind: 'out' as const, r, createdAt: r.createdAt, id: r.id })), ...incoming.map((g) => ({ kind: 'in' as const, g, createdAt: g.createdAt, id: g.id }))].sort(byNewest);
       const page = merged.slice(0, limit);
-      const items = await Promise.all(page.map((m) => (m.kind === 'out' ? outgoingRow(m.r, now) : incomingRow(m.g))));
+      // MUT-2892: one opened for a Barmajiyat account is that account's alone, whoever has the address here.
+      const theirs = await Promise.all(page.map((m) => m.kind === 'out' || isForThisAccount(baseStore, m.g, user)));
+      const items = await Promise.all(page.filter((_m, i) => theirs[i]).map((m) => (m.kind === 'out' ? outgoingRow(m.r, now) : incomingRow(m.g))));
       const last = page[page.length - 1];
       return c.json({ items, nextCursor: merged.length > limit && last ? encodeCursor(last) : null }, 200);
     },
