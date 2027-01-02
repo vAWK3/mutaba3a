@@ -68,6 +68,7 @@ import { issuingProfileOf, type IssuedPdf } from './issuing.js';
 import { SigningFailed, issuedCopier, needsBackgroundZip, registerDocumentsZipJob } from './documents-zip-job.js';
 import { PERSON_OR_MALAFAT } from './security.js';
 import { buildVatDetailed, vatDetailedOffer, vatDetailedProfileOf, vatPeriodOfMonths } from '../vat-periods/detailed-report.js';
+import { droppedSinceDownload, VAT_DOWNLOAD_LINES, VAT_DOWNLOADED, type AbroadExpense, type DownloadedPeriod } from '../vat-periods/redownload.js';
 
 /**
  * MUT-314 (ADR-248): download a period of one profile, in two steps (D3).
@@ -344,6 +345,16 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
     return c.get('malafatFirmIssuing') || (await profileWriterOf(baseStore, organization.id)) !== 'MALAFAT';
   }
 
+  /** MUT-2890: the count is a warning only; when it can't be read the ticket is given without it. */
+  async function droppedOrNothing(c: Context<AppEnv>, organizationId: string, period: DownloadedPeriod, abroad: readonly AbroadExpense[]): Promise<number | undefined> {
+    try {
+      return await droppedSinceDownload(options.baseStore, organizationId, period, abroad);
+    } catch (error) {
+      logger.error({ err: error, requestId: c.get('requestId') }, 'vat-detailed: earlier downloads could not be compared');
+      return undefined;
+    }
+  }
+
   /**
    * MUT-1323: the detailed VAT report's ticket. The months must be one VAT period of the profile that the file is offered
    * for (vat-periods/detailed-report.ts); the caller must read the profile's issued documents (a submitter doesn't). The
@@ -379,7 +390,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
       expiresAt: expiresAt.toISOString(),
       filename: file.filename,
       estimate: { expenses: file.inputs, income: 0, receipts: 0, receiptBytes: 0, issued: file.sales },
-      vatDetailed: { period: offer.period.key, sales: file.sales, inputs: file.inputs, excluded: file.excluded },
+      vatDetailed: { period: offer.period.key, sales: file.sales, inputs: file.inputs, excluded: file.excluded, droppedAbroad: await droppedOrNothing(c, auth.organization.id, offer.period, file.abroad) },
     };
   }
 
@@ -396,14 +407,26 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
     const offer = vatDetailedOffer(profile, period?.key === claims.vatPeriod ? period : null, todayIn(organization.timezone, now));
     if (!offer.ok) throw downloadUnavailable();
     const file = await buildVatDetailed(store, profile, offer.period, now);
+    // MUT-2890: what this file put on its input lines, written before the download row that says it is there.
+    await baseStore.audit.append({
+      organizationId: organization.id,
+      // No person on it: deleting an account empties the metadata of that person's rows, and the row below says who.
+      actorType: 'SYSTEM',
+      actorId: null,
+      action: VAT_DOWNLOAD_LINES,
+      entityType: 'organization',
+      entityId: organization.id,
+      metadata: { period: offer.period.key, startDate: offer.period.startDate, endDate: offer.period.endDate, inputExpenseIds: file.inputExpenseIds },
+      requestId: c.get('requestId'),
+    });
     await baseStore.audit.append({
       organizationId: organization.id,
       actorType: 'USER',
       actorId: claims.sub,
-      action: 'period.vat_detailed_downloaded',
+      action: VAT_DOWNLOADED,
       entityType: 'organization',
       entityId: organization.id,
-      metadata: { type: claims.type, kind: claims.kind, period: offer.period.key, sales: file.sales, inputs: file.inputs, excluded: file.excluded },
+      metadata: { type: claims.type, kind: claims.kind, period: offer.period.key, sales: file.sales, inputs: file.inputs, excluded: file.excluded, lines: true },
       requestId: c.get('requestId'),
     });
     c.header('Content-Disposition', contentDisposition(file.filename));
