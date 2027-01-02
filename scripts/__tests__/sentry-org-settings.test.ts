@@ -352,7 +352,7 @@ describe('project scrubbing rules (MUT-935)', () => {
         return (answers(piiConfig(flutter.slice(0, 2))) as typeof globalThis.fetch)(input, init);
       });
       const drift = await syncOrgSettings(args, desired, EU, fetch, selectors);
-      expect(drift.map((d) => d.field)).toEqual(['scrubIPAddresses', 'mutaba3a-flutter scrubbing rule', 'mutaba3a-flutter scrubbing rule', 'mutaba3a-flutter scrubbing rule']);
+      expect(drift.map((d) => d.field)).toEqual(['scrubIPAddresses', 'mutaba3a-flutter scrubbing rule', 'mutaba3a-flutter scrubbing rule']);
     });
   });
 

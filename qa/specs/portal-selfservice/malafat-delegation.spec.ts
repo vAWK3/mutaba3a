@@ -250,11 +250,13 @@ test('The office’s members are managed in Malafat, listed read-only', { tag: '
   const partner = await malafatSeat('PARTNER', 'salma');
   const pending = await malafatSeat('INTERN', 'tariq');
   await firstSignIn(page, partner);
-  await step("Open the office's settings page, Members", async () => {
+  await step("Open the office's old Members address: Team opens", async () => {
     await page.goto(`/p/${partner.organizationId}/profiles/${partner.organizationId}/members`);
+    await expect(page).toHaveURL(new RegExp(`/p/${partner.organizationId}/firm$`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
   });
   await step('Members with their Malafat roles, managed in Malafat, and no controls', async () => {
-    // the members block (MUT-1657: a section of the profile's settings page)
+    // MUT-2618: the Team page is where a Malafat business's members are read
     const section = page.getByRole('main');
     await expect(section.getByText("This office's name and members are managed in Malafat.")).toBeVisible();
     await expect(section.getByText(partner.name).first()).toBeVisible();
