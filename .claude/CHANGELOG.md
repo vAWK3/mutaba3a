@@ -1,3 +1,8 @@
+## 2027-01-02 - The Expenses list of the new navigation gets its marks, columns and empty ways back (MUT-2595)
+- Why: Basel, 1 January: all eight things the old Expenses list had come back.
+- Changed (portal): Category and Client columns (given up first on a narrow list), receipt thumbnail, the office's mark, From Malafat, From bill, Closed, "Expense saved · Show" with the saved row tinted, and on an empty list the ways to log with the guide. No new text, no migration.
+- Files: src/hosted/pages/expenses/ExpensesListPage.tsx, src/hosted/pages/views/{ExpenseDocumentRow.tsx,expenseDocuments.css}; test ExpensesListPage.
+
 ## 2027-01-02 - A plan bought ahead on a business made to be bought starts when the gift on it ends (MUT-2858)
 - Why: while its gift kept it open, its owner's pilot still counted as cover, so the plan was booked for after the pilot (refused with an endless pilot) and the business was read-only in between.
 - Changed (server): a marked business past its owner's count that would wait once an operator's dated gift to it (BAR-350) ends is told to the billing engine without its owner's grants. No migration, no switch, no new text.

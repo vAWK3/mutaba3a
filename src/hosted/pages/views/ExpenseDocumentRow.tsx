@@ -1,3 +1,8 @@
+import { MadeInCaption } from '../../components/MadeInCaption';
+import { ExpenseThumb } from '../../components/documentFirst/ExpenseDocumentMark';
+import { OfficeWroteMark } from '../../components/OfficeWroteMark';
+import type { ExpenseFirstReceipt, MadeIn } from '../../api/client';
+import type { OfficeWriterOf } from '../client-books/clientBookWriteRules';
 import { QuestionMark } from '../../inquiries/QuestionMark';
 import { Badge } from '../../../components/ui/Badge';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -22,15 +27,34 @@ const STATE_KEY = { TO_PAY: 'UNPAID', PARTLY_PAID: 'PARTIAL', PAID: 'SETTLED' } 
 
 const MARK_KEY = { NEEDS_RECEIPT: 'hosted.documentFirst.needsReceipt', WITHOUT_RECEIPT: 'hosted.documentFirst.withoutReceipt', REJECTED: 'hosted.approval.rejected', WAITING_APPROVAL: 'hosted.approval.waiting' } as const;
 
+/** MUT-2595: what the Expenses list of the new navigation shows beside the document itself. */
+export interface ExpenseRowDetails {
+  profileId: string;
+  category: string;
+  client: string;
+  firstReceipt?: ExpenseFirstReceipt | null;
+  /** MUT-1728: the accountant's office wrote or amended it. */
+  writer?: OfficeWriterOf | null;
+  madeIn?: MadeIn;
+  /** MUT-309: a bill payment posted it. */
+  fromBill?: boolean;
+  /** MUT-312: dated in a closed month. */
+  closed?: boolean;
+  /** MUT-91: just saved. */
+  flashed?: boolean;
+}
+
 export interface ExpenseDocumentRowProps {
   row: DocumentRow;
   showVat: boolean;
   /** The business's country gives allocation numbers: without them neither warning shows. */
   showAllocation: boolean;
   onOpen: (row: DocumentRow) => void;
+  /** Adds the Category and Client columns and the row's marks; the head takes `columns` with it. */
+  details?: ExpenseRowDetails;
 }
 
-export function ExpenseDocumentRow({ row, showVat, showAllocation, onOpen }: ExpenseDocumentRowProps) {
+export function ExpenseDocumentRow({ row, showVat, showAllocation, onOpen, details }: ExpenseDocumentRowProps) {
   const { t, language } = useLanguage();
   const tp = useTp();
   const word = t(`hosted.bills.state.${STATE_KEY[row.state]}`);
@@ -60,10 +84,17 @@ export function ExpenseDocumentRow({ row, showVat, showAllocation, onOpen }: Exp
       <DecimalAmount value={row.amount} currency={row.currency} />
     );
   return (
-    <li className="hp-xdoc-item">
+    <li className={`hp-xdoc-item${details?.flashed ? ' row-flash' : ''}`}>
       <button type="button" className="hp-xdoc-row press" onClick={() => onOpen(row)} data-testid="expense-document-row" data-source={row.source}>
         <span className="hp-xdoc-doc">
+          {details?.firstReceipt && <ExpenseThumb profileId={details.profileId} receipt={details.firstReceipt} />}
           {documentTitle(row, t)}
+          {details?.writer && (
+            <>
+              {' '}
+              <OfficeWroteMark writer={details.writer} />
+            </>
+          )}
           <QuestionMark inquiry={row.question} side="client" />
         </span>
         <span className="hp-xdoc-supplier">
@@ -73,7 +104,18 @@ export function ExpenseDocumentRow({ row, showVat, showAllocation, onOpen }: Exp
               {row.whatFor}
             </bdi>
           )}
+          <MadeInCaption madeIn={details?.madeIn} />
         </span>
+        {details && (
+          <>
+            <span className="hp-xdoc-category" data-testid="expense-document-category">
+              <bdi dir="auto">{details.category}</bdi>
+            </span>
+            <span className="hp-xdoc-client" data-testid="expense-document-client">
+              <bdi dir="auto">{details.client}</bdi>
+            </span>
+          </>
+        )}
         <span className="hp-xdoc-date">{formatDay(row.date, language)}</span>
         <span className="hp-xdoc-due">{row.due && formatDay(row.due, language)}</span>
         <span className="hp-xdoc-statecell">
@@ -86,6 +128,16 @@ export function ExpenseDocumentRow({ row, showVat, showAllocation, onOpen }: Exp
           {problem && (
             <Badge variant="warning" size="sm" className="hp-xdoc-flag" data-testid="expense-allocation-check">
               {problem}
+            </Badge>
+          )}
+          {details?.fromBill && (
+            <Badge variant="neutral" size="sm" className="hp-xdoc-flag" data-testid="expense-from-bill">
+              {t('hosted.bills.posted.badge')}
+            </Badge>
+          )}
+          {details?.closed && (
+            <Badge variant="neutral" size="sm" className="hp-xdoc-flag hp-pill-closed" data-testid="expense-month-closed">
+              {t('hosted.close.closed')}
             </Badge>
           )}
         </span>
@@ -101,12 +153,14 @@ export function ExpenseDocumentRow({ row, showVat, showAllocation, onOpen }: Exp
   );
 }
 
-export function ExpenseDocumentsHead({ showVat }: { showVat: boolean }) {
+export function ExpenseDocumentsHead({ showVat, columns = false }: { showVat: boolean; columns?: boolean }) {
   const { t } = useLanguage();
   return (
     <div className="hp-xdoc-head" aria-hidden="true">
       <span>{t('hosted.expenseDocuments.columns.document')}</span>
       <span>{t('hosted.expenseDocuments.columns.supplier')}</span>
+      {columns && <span className="hp-xdoc-category">{t('hosted.expenses.columns.category')}</span>}
+      {columns && <span className="hp-xdoc-client">{t('hosted.expenses.columns.client')}</span>}
       <span>{t('hosted.expenseDocuments.columns.date')}</span>
       <span>{t('hosted.expenseDocuments.columns.due')}</span>
       <span>{t('hosted.expenseDocuments.columns.state')}</span>

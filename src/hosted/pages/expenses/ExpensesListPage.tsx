@@ -1,6 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useMattersOn } from '../../session/mattersOn';
 import { useQuery } from '@tanstack/react-query';
+import { saveFeedbackPreset } from '../../../lib/motion/saveFeedbackPreset';
+import { useSavedFlashRows } from '../../../lib/useSavedFlash';
 import { SearchInput } from '../../../components/filters/SearchInput';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { Button } from '../../../components/ui/Button';
@@ -10,6 +12,8 @@ import { api, type HostedProfile } from '../../api/client';
 import { AllocationCheckDrawer } from '../../components/AllocationCheckDrawer';
 import { BillDrawer } from '../../components/bills/BillDrawer';
 import { NewBillDrawer } from '../../components/bills/NewBillDrawer';
+import { EmptyGuide } from '../../components/emptyGuide/EmptyGuide';
+import type { EmptyGuideState } from '../../components/emptyGuide/useEmptyGuide';
 import { WithoutReceipt } from '../../components/documentFirst/WithoutReceipt';
 import { ExpenseDrawer } from '../../components/ExpenseDrawer';
 import { ClientFilter, CurrencyFilter, DateFilter, FilterBar, PickFilter } from '../../components/FilterControls';
@@ -20,11 +24,15 @@ import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
 import { ExportListButton } from '../../components/transfer/ExportListButton';
 import { Scene } from '../../components/Scene';
+import { AnchoredNote, SavedNotice } from '../../components/SavedNotice';
 import { hasOtherProfiles, useExpenseMovedToast } from '../../components/useMovedToast';
+import { WaysToLog } from '../../components/WaysToLog';
+import { useWaysToLog } from '../../components/waysRules';
+import { useAnchoredList } from '../../data/anchoredList';
 import { billsWritable } from '../../data/billRules';
 import { useBills, usePayablesSummary } from '../../data/billQueries';
 import { useExpenseCategories, useExpenses } from '../../data/expenseQueries';
-import { EXPENSE_DOC_STATES, type ExpenseDocState, type ExpensesViewSearch } from '../../data/filters';
+import { EXPENSE_DOC_STATES, type ExpenseDocState, type ExpensesViewSearch, type SearchWriteOptions } from '../../data/filters';
 import { canAddClient } from '../../data/incomeAffordances';
 import { issuingEligible, useIssuer } from '../../data/issuingQueries';
 import { mayMoveExpensesFrom } from '../../data/profileRules';
@@ -32,12 +40,14 @@ import { useCustomerDirectory, useProjectDirectory } from '../../data/queries';
 import { useSupplierDirectory } from '../../data/supplierQueries';
 import { formatMonthName, todayInZone } from '../../format/dates';
 import { profileKey, useMe, useProfile, useWriteGate } from '../../session/me';
-import { ExpenseDocumentRow, ExpenseDocumentsHead } from '../views/ExpenseDocumentRow';
+import { writerOf } from '../client-books/clientBookWriteRules';
+import { ExpenseDocumentRow, ExpenseDocumentsHead, type ExpenseRowDetails } from '../views/ExpenseDocumentRow';
 import { NoMatch, PageHeader, ShowMore } from '../views/shared';
 import '../views/expenseDocuments.css';
 import '../income/incomeList.css';
 import { bucketsShown, composeDocumentRows, type DocumentRow } from './expenseDocumentRows';
 import { ExpensesNav } from './ExpensesNav';
+import { useExpenseViewFacts } from './useExpenseViewFacts';
 import { expensesFiltersOf, expensesNarrowed, expensesReads, expensesSearchOf, expensesTotals, lateTotals, type ExpensesFilters } from './expensesPlace';
 import { offers } from '../../data/jurisdiction';
 
@@ -50,7 +60,7 @@ const STATE_WORD: Record<ExpenseDocState, string> = { all: 'all', 'to-pay': 'toP
  * Record expense and Move to another business open here too, and Without receipt closes the list: its drawer is the one place
  * that takes a No receipt mark back off.
  */
-export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSearch; setSearch: (next: ExpensesViewSearch) => void }) {
+export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSearch; setSearch: (next: ExpensesViewSearch, options?: SearchWriteOptions) => void }) {
   const profile = useProfile();
   const me = useMe();
   const { t } = useLanguage();
@@ -62,6 +72,8 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
   const movedToast = useExpenseMovedToast();
   const filters = expensesFiltersOf(search);
   const { state } = filters;
+  // MUT-91: Show after a save starts the expenses at the saved one; a change of filters drops it.
+  const { anchor } = search;
   const reads = expensesReads(filters);
 
   const customers = useCustomerDirectory(profile.id);
@@ -70,14 +82,13 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
   const categories = useExpenseCategories(profile.id);
   const categoriesById = useMemo(() => new Map((categories.data ?? []).map((c) => [c.id, c])), [categories.data]);
   const bills = useBills(profile.id, { ...(filters.late ? { status: 'overdue' as const } : {}), q: filters.q, vendorId: filters.vendorId, categoryId: filters.categoryId, currency: filters.currency, from: filters.from, to: filters.to }, reads.bills);
-  const expenses = useExpenses(profile.id, filters, false, reads.expenses);
+  const expenses = useExpenses(profile.id, { ...filters, anchor }, false, reads.expenses);
+  const { error: expensesError, refetch: refetchExpenses } = expenses;
   const showVat = useIssuer(profile.id, issuingEligible(profile, me)).data?.dealerType !== 'EXEMPT';
   useExpenseListViewed(state, true);
 
-  const rows = useMemo<DocumentRow[] | undefined>(() => {
-    if ((reads.bills && !bills.data) || (reads.expenses && !expenses.data)) return undefined;
-    return composeDocumentRows(state, reads.bills ? (bills.data ?? []) : [], reads.expenses ? (expenses.data ?? []) : [], true);
-  }, [state, reads.bills, reads.expenses, bills.data, expenses.data]);
+  const waiting = (reads.bills && !bills.data) || (reads.expenses && !expenses.data);
+  const rows: DocumentRow[] | undefined = waiting ? undefined : composeDocumentRows(state, reads.bills ? (bills.data ?? []) : [], reads.expenses ? (expenses.data ?? []) : [], true);
   const narrowed = expensesNarrowed(filters);
   usePortalListFiltered('expenses', { period: !!(filters.from || filters.to), payer: false, search: !!filters.q, category: !!filters.categoryId, supplier: !!filters.vendorId }, rows?.length ?? null);
 
@@ -85,14 +96,63 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
 
   const manyCurrencies = new Set([...lines, ...(rows ?? [])].map((x) => x.currency)).size > 1;
 
+  const { state: _state, ...listFilters } = filters; // eslint-disable-line @typescript-eslint/no-unused-vars
+  // The saved record is an expense, so Show opens Paid, where no open bill stands above it.
+  const anchored = useAnchoredList<{ anchor?: string | undefined }>(
+    { ...listFilters, anchor },
+    (next, options) => setSearch(next.anchor ? { view: 'documents', state: 'paid', anchor: next.anchor } : expensesSearchOf({ ...filters, state: 'all' }), options),
+    expensesError,
+    () => void refetchExpenses(),
+  );
+  const listInError = (reads.bills && bills.isError) || (reads.expenses && expenses.isError);
+  const savedIds = listInError ? [] : (rows ?? []).filter((r) => r.source === 'expense').map((r) => r.id);
+  const fetching = (reads.bills && bills.isFetching) || (reads.expenses && expenses.isFetching);
+  const flashed = useSavedFlashRows('hosted-expenses', savedIds, { isLoading: !rows && !listInError, isFetching: fetching });
+
+  const detailsOf = (row: DocumentRow): ExpenseRowDetails => {
+    const bill = row.source === 'bill' ? bills.data?.find((b) => b.id === row.id) : undefined;
+    const expense = row.source === 'expense' ? expenses.data?.find((e) => e.id === row.id) : undefined;
+    const categoryId = (expense ?? bill)?.categoryId;
+    return {
+      profileId: profile.id,
+      category: (categoryId && categoriesById.get(categoryId)?.name) || '—',
+      client: (expense?.customerId && customers.data?.get(expense.customerId)?.name) || '—',
+      ...(expense
+        ? {
+            firstReceipt: expense.firstReceipt ?? null,
+            writer: writerOf(expense, me.user.id),
+            madeIn: expense.madeIn,
+            fromBill: Boolean(expense.postedBy),
+            closed: Boolean(profile.closedThroughMonth) && expense.occurredOn.slice(0, 7) <= profile.closedThroughMonth!,
+            flashed: flashed(expense.id),
+          }
+        : {}),
+    };
+  };
+
+  // MUT-1419: an empty page shows every way to log, once nothing waits in To review.
+  const ways = useWaysToLog();
+  const nothingWaiting = useExpenseViewFacts().toReview === 0;
+  const [typedFromWays, setTypedFromWays] = useState(false);
+
   const change = (patch: Partial<ExpensesFilters>) => setSearch(expensesSearchOf({ ...filters, ...patch }));
-  const openOver = (patch: Partial<ExpensesViewSearch>) => setSearch({ ...expensesSearchOf(filters), ...patch });
-  const closeOver = () => setSearch(expensesSearchOf(filters));
+  const base = () => ({ ...expensesSearchOf(filters), ...(anchor ? { anchor } : {}) });
+  const openOver = (patch: Partial<ExpensesViewSearch>) => setSearch({ ...base(), ...patch });
+  const closeOver = () => setSearch(base());
+  const openNew = (typed: boolean) => {
+    setTypedFromWays(typed);
+    openOver({ newExpense: true });
+  };
+  // Gone from this list: a list anchored on it would ask for a record that isn't there.
+  const dropRecord = (id: string | undefined) => setSearch(id && id === anchor ? expensesSearchOf(filters) : base());
   const openRow = (row: DocumentRow) => openOver(row.source === 'bill' ? { bill: row.id } : { expense: row.id });
   const creating = Boolean(search.newExpense) && writable;
   const queries = [...(reads.bills ? [bills] : []), ...(reads.expenses ? [expenses] : [])];
   const moreBills = reads.bills && bills.hasNextPage;
   const moreExpenses = reads.expenses && expenses.hasNextPage;
+  // MUT-1432: the guide sits under the ways to act while they are what the page shows.
+  const guideState: EmptyGuideState =
+    !rows || narrowed || anchor || queries.some((q) => q.isPending || q.isError) ? 'unknown' : rows.length > 0 ? 'data' : state === 'all' && writable && nothingWaiting ? 'empty' : 'unknown';
 
   return (
     <>
@@ -103,7 +163,7 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
           </Button>
         )}
         {writable && (
-          <Button variant="primary" size="sm" onClick={() => openOver({ newExpense: true })} data-testid="expense-add">
+          <Button variant="primary" size="sm" onClick={() => openNew(false)} data-testid="expense-add">
             {t('hosted.moneyPages.addExpense')}
           </Button>
         )}
@@ -139,9 +199,10 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
         )}
       </FilterBar>
       <MoneyTotals lines={lines} testId="expenses-totals" />
+      {anchor && !anchored.staleAnchor && <AnchoredNote onShowLatest={anchored.showLatest} focusRequest={anchored.focusRequest} />}
       <QueryView
-        queries={queries}
-        data={rows}
+        queries={anchored.staleAnchor ? [] : queries}
+        data={anchored.staleAnchor ? undefined : rows}
         loading={<Skeleton rows={4} />}
         isEmpty={(r) => r.length === 0}
         empty={
@@ -154,11 +215,13 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
               {...(state === 'to-pay' ? { className: 'hp-bills-empty', art: <Scene name="bills-empty" size={160} motion="drop-in" /> } : {})}
               title={t(state === 'all' ? 'hosted.moneyPages.noExpenses' : 'hosted.moneyPages.nothing')}
               action={
-                state === 'all' && writable ? (
-                  <Button variant="primary" size="sm" onClick={() => openOver({ newExpense: true })}>
+                state !== 'all' || !writable ? undefined : nothingWaiting ? (
+                  <WaysToLog onType={() => openNew(true)} facts={ways} />
+                ) : (
+                  <Button variant="primary" size="sm" onClick={() => openNew(false)}>
                     {t('hosted.moneyPages.uploadReceipt')}
                   </Button>
-                ) : undefined
+                )
               }
             />
           )
@@ -167,12 +230,12 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
         {(r) => (
           <>
             <section className="hp-xdoc-section" aria-label={t('hosted.destinations.expenses')}>
-              <ul className={`hp-xdoc-list${showVat ? '' : ' hp-xdoc-list--no-vat'}`}>
+              <ul className={`hp-xdoc-list hp-xdoc-list--columns${showVat ? '' : ' hp-xdoc-list--no-vat'}`}>
                 <li aria-hidden="true">
-                  <ExpenseDocumentsHead showVat={showVat} />
+                  <ExpenseDocumentsHead showVat={showVat} columns />
                 </li>
                 {r.map((row) => (
-                  <ExpenseDocumentRow key={row.key} row={row} showVat={showVat} showAllocation={offers(profile, 'CLEARANCE')} onOpen={openRow} />
+                  <ExpenseDocumentRow key={row.key} row={row} showVat={showVat} showAllocation={offers(profile, 'CLEARANCE')} onOpen={openRow} details={detailsOf(row)} />
                 ))}
               </ul>
             </section>
@@ -180,6 +243,8 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
           </>
         )}
       </QueryView>
+      <EmptyGuide page="expenses" state={guideState} />
+      <SavedNotice kind="expense" message={t('hosted.savedFlash.expenseSaved')} profileId={profile.id} onShow={anchored.show} anchor={anchor} filtersKey={JSON.stringify({ ...filters, anchor })} listInError={listInError && !anchored.staleAnchor} preset={saveFeedbackPreset(profile)} />
       {/* The bucket knows a period and nothing else, so a list narrowed by more doesn't show its totals. */}
       {bucketsShown(state) && !expensesNarrowed({ ...filters, from: undefined, to: undefined }) && (
         <WithoutReceipt
@@ -206,7 +271,8 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
           initialProjectId={search.forProject}
           onCreated={(id) => openOver({ expense: id })}
           onClose={closeOver}
-          onDeleted={closeOver}
+          onDeleted={dropRecord}
+          startTyping={typedFromWays}
           canAddClient={canAddClient(profile, writable)}
           readOnly={!writable}
           firm={profile.business}
@@ -224,7 +290,7 @@ export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSe
           expenseId={search.moveExpense}
           onClose={closeOver}
           onMoved={(target) => {
-            closeOver();
+            dropRecord(search.moveExpense);
             movedToast(target, search.moveExpense!);
           }}
         />

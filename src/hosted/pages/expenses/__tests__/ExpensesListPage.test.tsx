@@ -105,6 +105,32 @@ describe('Expenses of the new navigation (MUT-2539)', () => {
     expect(await screen.findByTestId('expenses-totals')).not.toHaveTextContent('to pay');
   });
 
+  describe('what the old list showed (MUT-2595)', () => {
+    const full = { ...expense, categoryId: CAT, madeIn: 'MALAFAT', postedBy: { billId: B1 }, createdBy: { name: 'Levy' }, createdByUserId: 'someone-else', firstReceipt: { id: 'r1', kind: 'TAX_INVOICE_RECEIPT' } };
+
+    it('has Category and Client, the thumbnail and the marks of a row', async () => {
+      setup({ p: { ...firmProfile(), closedThroughMonth: '2026-12' }, routes: { 'GET /v1/bills': () => ok(page([])), 'GET /v1/expenses': () => ok(page([full])) } });
+      const row = await screen.findByTestId('expense-document-row');
+      await waitFor(() => expect(within(row).getByTestId('expense-document-category')).toHaveTextContent('Fuel'));
+      expect(within(row).getByTestId('expense-document-client')).toHaveTextContent('—');
+      for (const id of ['expense-thumb', 'office-wrote-mark', 'made-in-malafat', 'expense-from-bill', 'expense-month-closed']) expect(within(row).getByTestId(id)).toBeInTheDocument();
+    });
+
+    it('offers the ways to log on an empty list', async () => {
+      const { user, router } = setup({ routes: { 'GET /v1/bills': () => ok(page([])), 'GET /v1/expenses': () => ok(page([])) } });
+      await user.click(await screen.findByRole('button', { name: /Type it/ }));
+      await waitFor(() => expect(locationOf(router)).toContain('newExpense'));
+    });
+
+    it('starts the list at the saved expense, on Paid, and shows the newest again', async () => {
+      const { user, router, last } = setup({ path: `/expenses?view=documents&state=paid&anchor=${X1}` });
+      await screen.findByTestId('expense-document-row');
+      expect(last('/v1/expenses')).toMatchObject({ anchor: X1 });
+      await user.click(screen.getByRole('button', { name: /latest/i }));
+      await waitFor(() => expect(locationOf(router)).not.toContain('anchor'));
+    });
+  });
+
   describe('the allocation number warnings (MUT-557, MUT-574)', () => {
     const check = (status: string, fields: string[] = []) => ({ status, reason: null, fields, checkedAt: '2026-12-15T09:00:00.000Z' });
     const list = (...rows: Record<string, unknown>[]) => ({ 'GET /v1/bills': () => ok(page([])), 'GET /v1/expenses': () => ok(page(rows.map((over, i) => ({ ...expense, id: X1.replace(/^a1/, `a${i + 1}`), ...over })))) });
@@ -174,7 +200,7 @@ describe('Expenses of the new navigation (MUT-2539)', () => {
     const none = { 'GET /v1/bills': () => ok(page([])), 'GET /v1/expenses': () => ok(page([])) };
     const empty = setup({ routes: none });
     expect(await screen.findByText('No expenses yet.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Upload a receipt' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Type it/ })).toBeInTheDocument();
     empty.unmount();
     setup({ routes: { 'GET /v1/expenses': () => fail(500, 'INTERNAL') } });
     expect(await screen.findByRole('button', { name: /try again|retry/i })).toBeInTheDocument();
