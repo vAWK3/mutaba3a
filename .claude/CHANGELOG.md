@@ -1,3 +1,8 @@
+## 2027-01-02 - An unpaid business takes no writes on the routes that name it in the path or the record (MUT-2869)
+- Why: 319 routes were missing from the billing gate's table and followed the person's best business, so a read-only business still took writes whenever the person had another open one (their own You is enough).
+- Changed (server): every one is classified by the business it changes (`client`, `office` and `route` are new classes); a write in no class is refused while any business it could change is unpaid. Support, the bill page and packs, notices, answering and ending access, reading and exporting stay open. An office's own writes follow the office's bill, what it writes in a client's records follows the client's. Demo Bakery is never refused. A paid business is refused nothing new. No migration, no switch, no new text.
+- Files: server/src/billing/gate.ts, auth/billing-gate.ts, identity/team-confirm.ts, routes/{accountant-office,accountant-requests,document-request-batches,receipt-email,regular-items,team-confirm,threads}.ts; tests billing-gate-person-routes (new), billing-gate-routes.
+
 ## 2027-01-02 - The detailed VAT report writes foreign-currency invoices in shekels (MUT-2870)
 - Why: it wrote their dollar, euro or dinar figures as shekels.
 - Changed (server): sales lines read `legalAmountsOf`, the figures frozen at issue; header totals follow. A document with no shekel figures stops the file. Shekel documents: same bytes. No migration, no switch, no new text.
