@@ -853,6 +853,8 @@ const AGENT_SWITCH_OPERATIONS = ['PUT /v1/me/agent-access'];
 /** MUT-596: who is on the selected profile, read-only (a Malafat firm's seats); a person's, never a key's. */
 const MEMBER_OPERATIONS = [
   'GET /v1/members',
+  // MUT-1893 (ADR-837): an owner gives somebody already on the Barmajiyat team a role; who may, and for whom: routes-team-role.test.ts.
+  'POST /v1/members',
   // MUT-306: the firm owner's invitations, role changes and removals; the invitee's accept and decline.
   'POST /v1/members/invitations',
   'POST /v1/members/invitations/{invitationId}/resend',
@@ -1455,6 +1457,12 @@ describe('authenticate() enforces each declaration', () => {
   /** MUT-2592: the harness's profile has no type, so it is a business the caller doesn't own: the invoice inbox is its owner's. */
   const ownersOnly = (key: string, code: string) => code === 'READ_ONLY_PROFILE' && /\/v1\/(income-invoices|invoice-copies)\b/.test(key);
 
+  /**
+   * MUT-2586: closing an account without its password asks for a confirmation on the Barmajiyat page within 10 minutes.
+   * The session was let in, and the body sent here names no password (routes-barmajiyat-confirm.test.ts).
+   */
+  const unconfirmedClosure = (key: string, code: string) => key === 'POST /v1/me/closure' && code === 'RECENT_SIGN_IN_REQUIRED';
+
   it('a session is let through on every operation that declares it (no handler re-refuses it)', async () => {
     const refused: string[] = [];
     // Sign-out would end the shared session mid-loop; routes-sessions.test.ts covers it.
@@ -1462,7 +1470,7 @@ describe('authenticate() enforces each declaration', () => {
       const res = await request(op, { cookie: sessionCookie, 'x-mutaba3a-profile': orgId, origin: 'http://localhost' });
       const code = res.status === 401 || res.status === 403 ? ((await res.json()) as Loose).error?.code : null;
       // MUT-710 (D10): the issuing gate lets the principal through and asks for the second step; routes-two-factor-gate.test.ts covers it.
-      if (code && !NOT_A_PRINCIPAL_REFUSAL.has(code) && !ownersOnly(op.key, code)) refused.push(`${op.key} → ${res.status} ${code}`);
+      if (code && !NOT_A_PRINCIPAL_REFUSAL.has(code) && !ownersOnly(op.key, code) && !unconfirmedClosure(op.key, code)) refused.push(`${op.key} → ${res.status} ${code}`);
     }
     expect(refused).toEqual([]);
   });
@@ -1474,7 +1482,7 @@ describe('authenticate() enforces each declaration', () => {
       const res = await request(op, { authorization: `Bearer ${deviceToken}`, 'x-mutaba3a-profile': orgId });
       const code = res.status === 401 || res.status === 403 ? ((await res.json()) as Loose).error?.code : null;
       // MUT-710 (D10): the issuing gate lets the principal through and asks for the second step; routes-two-factor-gate.test.ts covers it.
-      if (code && !NOT_A_PRINCIPAL_REFUSAL.has(code) && !ownersOnly(op.key, code)) refused.push(`${op.key} → ${res.status} ${code}`);
+      if (code && !NOT_A_PRINCIPAL_REFUSAL.has(code) && !ownersOnly(op.key, code) && !unconfirmedClosure(op.key, code)) refused.push(`${op.key} → ${res.status} ${code}`);
     }
     expect(refused).toEqual([]);
   });
