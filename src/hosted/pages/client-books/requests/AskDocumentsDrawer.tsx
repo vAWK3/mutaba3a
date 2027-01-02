@@ -14,6 +14,7 @@ import { LinkAndCode } from './LinkAndCode';
 import { BiggerPlan, MonthBanner, MonthUsedUp } from './MonthLimit';
 import { Problem } from './Problem';
 import { askBody, askValid, biggerPlanUrl, choiceNamed, choicesOf, leftThisMonth, monthRefusal, NAME_MAX, requestProblem, typedKey, usedUp, type Month, type MonthRefusal } from './requestRules';
+import { useShownName } from '../../../data/businessName';
 
 /**
  * MUT-1850 (Basel 2026-12-25, side A): what to ask a client for and how it reaches them. By email Makhzan sends it; by
@@ -40,6 +41,7 @@ export function AskDocumentsDrawer({ client, onClose, onMade }: Props) {
 }
 
 function AskForm({ client, options, month, onClose, onMade }: Props & { options: DocumentRequestOptions; month: Month }) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const ids = useId();
   const showToast = useToast();
@@ -87,7 +89,7 @@ function AskForm({ client, options, month, onClose, onMade }: Props & { options:
         }
       >
         <p className="hp-muted">
-          <bdi dir="auto">{client.name}</bdi> · <bdi dir="auto">{name}</bdi>
+          <bdi dir="auto">{bizName(client)}</bdi> · <bdi dir="auto">{name}</bdi>
         </p>
         <LinkAndCode link={made.link} phone={phone} language={options.language} />
       </Drawer>
@@ -154,7 +156,7 @@ function AskForm({ client, options, month, onClose, onMade }: Props & { options:
   const who = (
     <div ref={whoRef} className="hp-req-month">
       <p className="hp-muted">
-        <bdi dir="auto">{client.name}</bdi>
+        <bdi dir="auto">{bizName(client)}</bdi>
         {name && !askName && (
           <>
             {' · '}

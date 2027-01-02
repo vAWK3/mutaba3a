@@ -1,5 +1,6 @@
 import type { ProfileMember } from '../../api/client';
 import { isAccountantRole } from './clientBooksRules';
+import { type NamedBusiness } from '../../data/businessName';
 
 /**
  * MUT-1552 (epic MUT-1368, ADR-512 d4): the desk's account-manager rules. Present only while the server sends
@@ -75,8 +76,8 @@ export function needsOfficeSetup(me: unknown, approved: boolean): boolean {
 }
 
 /** The Business profiles the person owns that are not an office yet: the ones they can name as their office. */
-export function ownedBusinesses(profiles: ReadonlyArray<{ id: string; name: string; type: string | null; owned?: boolean | null; accountantOffice?: boolean | null }>): Array<{ id: string; name: string }> {
-  return profiles.filter((p) => p.type === 'BUSINESS' && p.owned === true && !p.accountantOffice).map((p) => ({ id: p.id, name: p.name }));
+export function ownedBusinesses(profiles: ReadonlyArray<{ id: string; name: string; type: string | null; owned?: boolean | null; accountantOffice?: boolean | null; names?: NamedBusiness['names'] }>): Array<{ id: string } & NamedBusiness> {
+  return profiles.filter((p) => p.type === 'BUSINESS' && p.owned === true && !p.accountantOffice).map((p) => ({ id: p.id, name: p.name, names: p.names }));
 }
 
 /** A new office's defaults (the app's home market); the profile's own settings change them. */

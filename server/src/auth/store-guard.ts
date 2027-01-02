@@ -438,7 +438,7 @@ export const STORE_ACCESS: StoreAccess = {
   brandPacks: { get: 'read', remove: 'operator' },
   // MUT-1883 (ADR-542): the business profile's brand; written as the profile's issuing setup is (a session; the route
   // keeps it to the owners). `changed` tells partner apps of a brand change kept in the issuer details or images.
-  businessBrand: { get: { read: 'issuing' }, save: { write: 'issuing' }, changed: { write: 'issuing' } },
+  businessBrand: { names: 'read', get: { read: 'issuing' }, save: { write: 'issuing' }, changed: { write: 'issuing' } },
   // MUT-1970 (ADR-557): the partner outbox. Written only inside the identity writers' own transactions; read by the
   // partner door and the drift job, both on the store beneath the guard (no person).
   // MUT-1899: an entity event is bookkeeping of a write the route already allowed.

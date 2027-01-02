@@ -4,6 +4,10 @@
 - Release: migration `20270102150000_mut2898_team_details` (one empty table, two nullable columns). Before or together with BAR-379's deploy (before-release.md).
 - Files: server/src/identity/{team-details,team-details-save,team-client,team-businesses}.ts, issuing/held-letterhead.ts, routes/partner-provisioning.ts, both stores; tests team-details, team-client-details, the storage contracts.
 
+## 2027-01-02 - MUT-2890: the portal warns when a re-downloaded VAT file leaves out earlier expenses
+
+A second line under the file, from `vatDetailed.droppedAbroad`; Basel approved the words (ar/en/he).
+
 ## 2027-01-02 - No record for a business that never connected MTB3A (MUT-2901)
 - Why: since BAR-378 a business exists without MTB3A. Team hides it from MTB3A's key today; MTB3A now checks too, before it makes a record.
 - Changed: a Team business gets its record only when `mtb3a` is in its `apps`; one not connected is asked about again after a minute.

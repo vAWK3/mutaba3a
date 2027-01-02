@@ -29,6 +29,7 @@ import { UniformFileExport } from './UniformFileExport';
 import { MalafatInvoicing } from './MalafatInvoicing';
 import { isManagedInMalafat, onMalafatFirm } from '../../data/malafatFirm';
 import { afterTaxAuthority, DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, stepsFor, stepTitleKey, type PaperModel, type SetupStep } from './setupSteps';
+import { useShownName } from '../../data/businessName';
 
 /**
  * MUT-646: You › Profiles › Invoicing (round 3, variant 2). First visit: three cards on what issuing means, then the
@@ -41,6 +42,7 @@ import { afterTaxAuthority, DEFAULT_INK, REQUIRED_STEPS, SETUP_STEPS, stepsFor, 
  */
 /** MUT-1657: `embedded` is the Invoicing section of the profile's settings page (it names the profile and leads back itself). */
 export function InvoicingSetupPage({ profile, initialStep, embedded = false, onFinished }: { profile: HostedProfile; /** MUT-722: the step to open on. */ initialStep?: SetupStep; embedded?: boolean; /** MUT-2541: over a form, the last step closes the setup instead of going Home. */ onFinished?: () => void }) {
+  const bizName = useShownName();
   const t = useT();
   const me = useMeOrNull();
   const setup = useIssuingSetup(profile.id);
@@ -65,7 +67,7 @@ export function InvoicingSetupPage({ profile, initialStep, embedded = false, onF
             </span>{' '}
             {t('hosted.sharing.back')}
           </Link>
-          <h1 className="hp-sharing-title">{t('hosted.invoicing.title', { profile: isolate(profile.name) })}</h1>
+          <h1 className="hp-sharing-title">{t('hosted.invoicing.title', { profile: isolate(bizName(profile)) })}</h1>
         </>
       )}
       {profile.type === 'BUSINESS' && !onMalafatFirm(profile) && (!noIssuing || inbox === 'on') && <IssuesElsewhereSection profile={profile} />}

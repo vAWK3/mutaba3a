@@ -51,6 +51,7 @@ import { resetsOn, usageMonthOf } from '../usage/month.js';
 import { ownLineMeterOf, payerPlanOf } from '../usage/plan-of.js';
 import { subjectKeyOf } from '../usage/subject.js';
 import { PERSON } from './security.js';
+import { businessName } from '../business-brand/names.js';
 
 /**
  * MUT-1072 (epic MUT-1067): who may forward receipts to receipts@mtb3a.cloud, and where each address's forwards file.
@@ -230,7 +231,7 @@ export function receiptEmailRoutes(options: ReceiptEmailRouteOptions): OpenAPIHo
         vars: {
           ownerName: owner.displayName,
           email: sender.email,
-          profileName: organization.name,
+          profileName: await businessName(store, organization, sender.locale),
           link: senderVerifyUrl(setupLinkOrigin(settings.portalOrigin, c.req.url), token),
           hours: Math.round(SENDER_VERIFY_TTL_MS / 3_600_000),
         },

@@ -9577,7 +9577,12 @@ export interface BusinessBrandRecord {
 
 export type BusinessBrandInput = Omit<BusinessBrandRecord, 'version' | 'updatedAt'>;
 
+/** MUT-2861: the names a business filled in per language; a language left out has none. */
+export type BusinessNames = Partial<Record<BrandLocale, string>>;
+
 export interface BusinessBrandRepository {
+  /** MUT-2861: of these businesses, those with a name in some language. Anyone who belongs to a business reads them. */
+  names(organizationIds: readonly string[]): Promise<Map<string, BusinessNames>>;
   get(organizationId: string): Promise<BusinessBrandRecord | null>;
   /**
    * Writes the whole brand (the route merged the patch) when `expectedVersion` is the stored one (0 = no row yet), its

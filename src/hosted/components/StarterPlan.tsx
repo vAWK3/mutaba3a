@@ -16,6 +16,7 @@ import { MeterRow } from './MeterRow';
 import { usePaymentsClosed } from '../data/usePaymentsClosed';
 import { UpgradeToSolo } from './PlanLimitNotice';
 import { useToast } from './Toast';
+import { useShownName } from '../data/businessName';
 
 /**
  * MUT-731 (ADR-284, wireframes 1, 3, 4): the free Starter plan's pieces. Billing's "This month" meters, the plan's
@@ -85,9 +86,10 @@ export function StarterBilling({ usage, activeBusinesses, canUpgrade, onChangeAc
 }
 
 function ActiveBusinessRows({ activeBusinesses, onChange }: { activeBusinesses: ActiveBusinesses; onChange: () => void }) {
+  const bizName = useShownName();
   const t = useT();
   const { profiles } = useMe();
-  const nameOf = (id: string) => profiles.find((p) => p.id === id)?.name ?? '';
+  const nameOf = (id: string) => bizName(profiles.find((p) => p.id === id) ?? { name: '' });
   return (
     <section className="hp-billing-plan hp-billing-profiles" aria-labelledby="hp-starter-active">
       <h4 id="hp-starter-active">{t('hosted.billing.starter.activeBusiness')}</h4>
@@ -123,6 +125,7 @@ function ActiveBusinessRows({ activeBusinesses, onChange }: { activeBusinesses: 
  * server agreed. `idle` labels the button before a choice.
  */
 export function PickActiveBusiness({ businesses, onDone, titleId }: { businesses: Me['profiles']; onDone?: () => void; titleId: string }) {
+  const bizName = useShownName();
   const t = useT();
   const groupId = useId();
   const [picked, setPicked] = useState<string | null>(null);
@@ -135,7 +138,7 @@ export function PickActiveBusiness({ businesses, onDone, titleId }: { businesses
         {businesses.map((b) => (
           <label key={b.id} className="hp-pick-row" data-testid="pick-business">
             <input type="radio" name={groupId} value={b.id} checked={picked === b.id} onChange={() => setPicked(b.id)} />
-            <bdi className="hp-pick-name">{b.name}</bdi>
+            <bdi className="hp-pick-name">{bizName(b)}</bdi>
           </label>
         ))}
       </div>
@@ -157,7 +160,7 @@ export function PickActiveBusiness({ businesses, onDone, titleId }: { businesses
           data-testid="pick-business-confirm"
           onClick={() => chosen && choose.mutate(chosen.id, { onSuccess: () => onDone?.() })}
         >
-          {chosen ? t('hosted.billing.pickActive.confirm', { name: chosen.name }) : t('hosted.billing.pickActive.choose')}
+          {chosen ? t('hosted.billing.pickActive.confirm', { name: bizName(chosen) }) : t('hosted.billing.pickActive.choose')}
         </Button>
       </div>
     </div>

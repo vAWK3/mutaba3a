@@ -4,6 +4,7 @@ import { mailWanted, unsubscribeHeaders } from '../email/unsubscribe.js';
 import type { Logger } from '../logger.js';
 import type { PushService } from '../push/service.js';
 import type { LedgerStore, Organization, UserRecord } from '../repositories/ports.js';
+import { businessName } from '../business-brand/names.js';
 
 /** MUT-1853 (Q4): at most one reminder per profile in this window. */
 export const OWNER_REMINDER_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -39,7 +40,8 @@ export async function remindOwnersOfTaxDetails(
     for (const entry of owners) {
       const owner = await deps.store.users.getById(entry.userId);
       if (!owner || owner.status !== 'ACTIVE' || !mailWanted(owner.mailPrefs, 'accountantNotices')) continue;
-      const push = await deps.push.notifyUser(owner.id, { kind: 'tax_details_reminder', vars: {}, names: { profile: organization.name }, data: { profileId: organization.id, profileName: organization.name }, eventKey: `${organization.id}:${input.at.toISOString()}` }, input.at);
+      const shownName = await businessName(deps.store, organization, owner.locale);
+      const push = await deps.push.notifyUser(owner.id, { kind: 'tax_details_reminder', vars: {}, names: { profile: shownName }, data: { profileId: organization.id, profileName: shownName }, eventKey: `${organization.id}:${input.at.toISOString()}` }, input.at);
       if (push.sent > 0) pushed += 1;
       const result = await deps.mailer.send({
         to: owner.email,
@@ -47,7 +49,7 @@ export async function remindOwnersOfTaxDetails(
         locale: owner.locale,
         vars: {
           bookkeeperName: name,
-          profileName: organization.name,
+          profileName: shownName,
           fields: [...input.fields],
           link: `${origin}/p/${organization.id}?editProfile=${organization.id}&from=tax-reminder`,
           offLink: `${origin}/mail-off?mail=accountant-notices#${mailOffToken(deps.pepper, owner.id)}`,
