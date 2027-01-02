@@ -212,6 +212,57 @@ describe('a newer value that can’t be written stays in Team', () => {
   });
 });
 
+/** The rows of the MUT-2898 table that the rules answer and no test above covers; the open rows wait for a decision. */
+describe('who changed what', () => {
+  const notSaid = async (details: TeamBusinessDetails) => {
+    const s = setup(details);
+    const p = await s.owner();
+    s.client.takeBusinessDetails.mockRejectedValueOnce(new Error('down'));
+    await s.visit(p.id);
+    return { s, p };
+  };
+
+  it('a field emptied here before the details came stays empty', async () => {
+    const s = setup(FULL);
+    const p = await s.owner();
+    s.client.businessDetails.mockRejectedValueOnce(new Error('down'));
+    await s.visit(p.id);
+    await s.store.taxIdentities.put(s.id, { legalName: null, tradeName: null, businessType: null, incomeTaxTrack: null, activity: 'GENERAL' as never, companyNumber: null, withholdingFileNumber: null, vatFileNumber: null, fieldChanges: { legalName: { at: s.now().toISOString(), by: 'OWNER' } }, answered: null }, null, s.now());
+    await s.visit(p.id);
+    expect((await s.identity())?.legalName).toBeNull();
+  });
+
+  it('a newer value in Team waits when something else was changed here', async () => {
+    const { s, p } = await notSaid(FULL);
+    await s.edit({ tradeName: 'Changed here' });
+    s.held.details = { ...FULL, version: 'v2', phone: '04-7654321' };
+    await s.visit(p.id);
+    expect((await s.store.issuing.getHeldContacts(s.id)).phone).toBe('04-1234567');
+    expect(s.held.details).not.toBeNull();
+  });
+
+  it('a contact printed by now: Team’s newer one stays in Team', async () => {
+    const { s, p } = await notSaid(FULL);
+    await s.store.issuing.putIssuer(s.id, { ...ISSUER, phone: '04-1234567' }, null, s.now());
+    s.held.details = { ...FULL, version: 'v2', phone: '04-7654321' };
+    await s.visit(p.id);
+    expect(await s.store.issuing.getIssuer(s.id)).toMatchObject({ phone: '04-1234567' });
+    expect(s.held.details).not.toBeNull();
+  });
+
+  it('cleared in Team, untouched here: cleared here too', async () => {
+    const { s, p } = await notSaid(FULL);
+    s.held.details = { ...FULL, version: 'v2', website: null };
+    await s.visit(p.id);
+    expect((await s.store.issuing.getHeldContacts(s.id)).website).toBeNull();
+    expect(s.held.details).toBeNull();
+  });
+
+  it.todo('OPEN: both sides hold their own value: which stays, and is Team’s deleted');
+  it.todo('OPEN: cleared in Team where MTB3A can’t clear it (printed, address, changed elsewhere)');
+  it.todo('OPEN: Team’s new letterhead value is refused while the previous one is only held');
+});
+
 describe('a failure on the way loses nothing', () => {
   it('no answer from Team: the record is made, and a later visit brings the details', async () => {
     const s = setup(FULL);
