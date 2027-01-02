@@ -5786,7 +5786,9 @@ export interface ReissueProvisionedLinkInput {
   setupLink: { tokenDigest: string; expiresAt: Date };
   /**
    * HMAC of the new claim code, bound to the address the link goes to (known inside the transaction). Null (MUT-767,
-   * a customer reminder) keeps the current code and its wrong tries on the fresh link.
+   * a customer reminder) keeps the accountant's last code and its wrong tries on the fresh link, or answers `held`
+   * (MUT-2865) and writes nothing: no code since the last operator `--lock`, that code locked by wrong tries, an
+   * operator's link still open, or the account disabled or closing. So a mailed link never goes without a code.
    */
   claimCodeDigestFor: ((email: string) => string) | null;
   at: Date;
@@ -5798,7 +5800,9 @@ export type ReissueProvisionedLinkResult =
   | { kind: 'issued'; email: string; previousEmail: string; displayName: string; locale: UserLocale; organization: Organization }
   | { kind: 'not_found' }
   | { kind: 'claimed' }
-  | { kind: 'email_taken' };
+  | { kind: 'email_taken' }
+  /** MUT-2865: a reminder only (`claimCodeDigestFor` null): none may be sent now. Nothing is written. */
+  | { kind: 'held' };
 
 /** MUT-767: one unclaimed provisioned account, as the daily sweep reads it. */
 export interface UnclaimedSweepRow {

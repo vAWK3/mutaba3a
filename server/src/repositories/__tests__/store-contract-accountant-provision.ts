@@ -360,6 +360,60 @@ export function describeLedgerStoreAccountantProvisionContract(name: string, mak
         expect(await store.provision.setupLinkOf(c.user.id)).toMatchObject({ claimCodeDigest: input.claimCodeDigest, claimCodeAttempts: 1 });
       });
 
+      it('MUT-2865: a reminder never makes a link without a code and never cancels an operator’s open link', async () => {
+        const store = await makeStore();
+        const a = await accountant(store);
+        const input = provisionInput(a.userId);
+        const c = created(await store.provision.create(input));
+        await store.provision.failClaimCode(input.setupLink.tokenDigest);
+        const operatorDigest = `o-${unique()}${unique()}`;
+        await store.accountSetup.issue({ userId: c.user.id, tokenDigest: operatorDigest, purpose: 'SETUP', at: at(10), expiresAt: at(20), lock: false, audit: [] });
+
+        const remind = (minute: number) => {
+          const next = reissueInput(a.userId, c.user.id, { at: at(minute), claimCodeDigestFor: null });
+          return store.provision.reissue(next);
+        };
+        expect(await remind(15)).toEqual({ kind: 'held' });
+        expect(await store.accountSetup.findByDigest(operatorDigest)).toMatchObject({ cancelledAt: null, usedAt: null });
+        expect(await store.provision.setupLinkOf(c.user.id)).toMatchObject({ tokenDigest: operatorDigest });
+
+        // Once the operator's link is over, the accountant's last code and its wrong tries are back.
+        expect((await remind(20)).kind).toBe('issued');
+        expect(await store.provision.setupLinkOf(c.user.id)).toMatchObject({ claimCodeDigest: input.claimCodeDigest, claimCodeAttempts: 1 });
+      });
+
+      it('MUT-2865: no reminder after an operator lock or a locked code until the accountant makes a new one, nor while disabled or closing', async () => {
+        const store = await makeStore();
+        const a = await accountant(store);
+        const c = created(await store.provision.create(provisionInput(a.userId)));
+        const remind = (userId: string, minute: number) => store.provision.reissue(reissueInput(a.userId, userId, { at: at(minute), claimCodeDigestFor: null }));
+        await store.accountSetup.issue({ userId: c.user.id, tokenDigest: `l-${unique()}${unique()}`, purpose: 'SETUP', at: at(10), expiresAt: at(20), lock: true, audit: [] });
+        expect(await remind(c.user.id, 30)).toEqual({ kind: 'held' });
+
+        expect((await store.provision.reissue(reissueInput(a.userId, c.user.id, { at: at(40), claimCodeDigestFor: () => 'code-after-the-lock' }))).kind).toBe('issued');
+        expect((await remind(c.user.id, 41)).kind).toBe('issued');
+        expect((await store.provision.setupLinkOf(c.user.id))?.claimCodeDigest).toBe('code-after-the-lock');
+
+        // A reminder after a change of address carries the new address's code.
+        await store.provision.reissue(reissueInput(a.userId, c.user.id, { at: at(42), email: `moved-${unique()}@cafe-nour.ps` }));
+        const moved = await store.provision.setupLinkOf(c.user.id);
+        expect((await remind(c.user.id, 43)).kind).toBe('issued');
+        expect((await store.provision.setupLinkOf(c.user.id))?.claimCodeDigest).toBe(moved?.claimCodeDigest);
+
+        // Locked by five wrong tries: the accountant makes a new code first.
+        const open = (await store.provision.setupLinkOf(c.user.id))!.tokenDigest;
+        for (let i = 0; i < 5; i++) await store.provision.failClaimCode(open);
+        expect(await remind(c.user.id, 44)).toEqual({ kind: 'held' });
+        expect((await store.provision.reissue(reissueInput(a.userId, c.user.id, { at: at(45) }))).kind).toBe('issued');
+
+        await store.users.setStatus(c.user.id, 'DISABLED', at(50));
+        expect(await remind(c.user.id, 51)).toEqual({ kind: 'held' });
+
+        const closing = created(await store.provision.create(provisionInput(a.userId)));
+        expect(await store.provision.expireUnclaimed({ userId: closing.user.id, provisionedBefore: at(5), at: at(50), audit: [] })).toBe(true);
+        expect(await remind(closing.user.id, 51)).toEqual({ kind: 'held' });
+      });
+
       it('MUT-767: pages unclaimed, not-closing accounts oldest first, reads reminder days, and expires only an old unclaimed one', async () => {
         const store = await makeStore();
         const a = await accountant(store);

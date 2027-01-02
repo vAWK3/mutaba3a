@@ -2495,6 +2495,19 @@ export class MemoryLedgerStore implements LedgerStore {
     return person.passwordHash !== null || [...this.setupLinks.values()].some((l) => l.userId === person.id && l.usedAt !== null);
   }
 
+  /** MUT-2865: the Prisma store's `reminderCodeTx`, in memory. */
+  private reminderCode(person: UserRecord, at: Date): { claimCodeDigest: string; claimCodeAttempts: number } | null {
+    if (person.status !== 'ACTIVE' || person.closure) return null;
+    const links = [...this.setupLinks.values()].filter((l) => l.userId === person.id).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    if (links.some((l) => !l.mailed && l.usedAt === null && l.cancelledAt === null && l.expiresAt.getTime() > at.getTime())) return null;
+    for (const link of links) {
+      const held = this.provisionedLinks.get(link.id);
+      if (!held?.claimCodeDigest || link.createdAt.getTime() < person.passwordChangedAt.getTime()) continue;
+      return held.claimCodeAttempts < CLAIM_CODE_MAX_ATTEMPTS ? { claimCodeDigest: held.claimCodeDigest, claimCodeAttempts: held.claimCodeAttempts } : null;
+    }
+    return null;
+  }
+
   readonly provision: ProvisionRepository = {
     create: async (input) => {
       const approval = this.provisionApprovals.get(input.accountantUserId);
@@ -2602,12 +2615,11 @@ export class MemoryLedgerStore implements LedgerStore {
       if (this.everClaimed(person)) return { kind: 'claimed' };
       const email = input.email ?? person.email;
       if (email !== person.email && [...this.people.values()].some((u) => u.email === email)) return { kind: 'email_taken' };
+      const code = input.claimCodeDigestFor ? { claimCodeDigest: input.claimCodeDigestFor(email), claimCodeAttempts: 0 } : this.reminderCode(person, input.at);
+      if (!code) return { kind: 'held' };
       this.assertSetupDigestFree(input.setupLink.tokenDigest);
       const previousEmail = person.email;
       if (email !== person.email) Object.assign(person, { email, emailVerifiedAt: null, updatedAt: input.at });
-      const newest = [...this.setupLinks.values()].filter((l) => l.userId === person.id).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
-      const kept = newest ? this.provisionedLinks.get(newest.id) : undefined;
-      const code = input.claimCodeDigestFor ? { claimCodeDigest: input.claimCodeDigestFor(email), claimCodeAttempts: 0 } : { claimCodeDigest: kept?.claimCodeDigest ?? null, claimCodeAttempts: kept?.claimCodeAttempts ?? 0 };
       this.cancelOpenSetupLinks(person.id, input.at);
       const link = this.storeSetupLink(person.id, { tokenDigest: input.setupLink.tokenDigest, purpose: 'SETUP', expiresAt: input.setupLink.expiresAt }, input.at, true);
       this.provisionedLinks.set(link.id, { ...code, mailStatus: 'PENDING' });

@@ -16,6 +16,16 @@ export async function claimOfLink(store: Pick<LedgerStore, 'provision'>, link: P
   return claim?.claimCodeDigest ? claim : null;
 }
 
+/**
+ * MUT-2865: a link that reached a mailbox for an account an accountant created, still without a password, and asks for no
+ * code. None is made any more (a reminder after an operator's link once was); one mailed before that opens nothing. The
+ * operator's own links are handed over, not mailed, and still need none.
+ */
+export async function lacksItsClaimCode(store: Pick<LedgerStore, 'provision'>, link: PersonSetupLinkRecord, person: Pick<UserRecord, 'id' | 'passwordHash'>): Promise<boolean> {
+  if (!link.mailed || person.passwordHash !== null) return false;
+  return (await claimOfLink(store, link)) === null && (await store.provision.originOf(person.id)) !== null;
+}
+
 export const isClaimCodeLocked = (claim: Pick<ProvisionedSetupLink, 'claimCodeAttempts'>): boolean => claim.claimCodeAttempts >= CLAIM_CODE_MAX_ATTEMPTS;
 
 /**

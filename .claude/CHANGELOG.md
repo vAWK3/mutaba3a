@@ -1,3 +1,8 @@
+## 2027-01-02 - A mailed setup link for an accountant's customer always asks for the code (MUT-2865)
+- Why: the daily reminder copied the code of the newest setup link. An operator's link has none, so the reminder after one cancelled it and mailed a link that whoever reads the mailbox could claim the business with.
+- Changed (server): a reminder carries the accountant's last code and its wrong tries, or isn't sent: an operator's link is still open, no new code since an operator lock or five wrong tries, the account disabled or closing. A day held back isn't counted as sent, so a later run sends it. A mailed link with no code for such an account that has no password, sent before this, now opens nothing and sends the customer to their accountant. The operator's own links are unchanged. No migration, no switch, no new text.
+- Files: server/src/{accountants/claim,accountants/unclaimed-sweep,repositories/ports,repositories/prisma,repositories/memory,routes/account-setup,routes/accountant-customers}.ts; tests store-contract-accountant-provision, routes-accountant-sweep, routes-accountant-claim.
+
 ## 2027-01-02 - The published phone app hides its own "Create account" while new accounts are made through Barmajiyat (MUT-2598)
 - Why: builds up to 57 (0.15.0) don't read `barmajiyatSignupOnly`, so their "Create account" waited for a code that is never mailed.
 - Changed (server), behind SIGNUP_BARMAJIYAT_ONLY (off): `GET /v1/self-service` says `signup: false` to those builds only. Later builds, the portal and the website are told as before.
