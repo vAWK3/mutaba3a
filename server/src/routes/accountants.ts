@@ -392,7 +392,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       tags: ['Sessions'],
       summary: 'The accountant invite waiting for the person who just signed in with Barmajiyat',
       description:
-        'MUT-2892. An accountant invited from the business’s setup page on Barmajiyat (the Team service) has no MTB3A link. With the Barmajiyat token they just signed in with, this opens each of those invitations as an MTB3A invite for 30 minutes and answers the first one’s token: show it with /check, then /accept (signed in) or /signup. Only invitations to the token’s verified address, at the level they give, and only that Barmajiyat account can accept. One already accepted, declined or removed is not opened again unless it is sent again. Gives no access by itself. `token` is null when none waits. Additive since 1.714.0-mut2892.',
+        'MUT-2892. An accountant invited from the business’s setup page on Barmajiyat (the Team service) has no MTB3A link. With the Barmajiyat token they just signed in with, this opens each of those invitations as an MTB3A invite for 30 minutes and answers the first one’s token: show it with /check, then /accept (signed in) or /signup. Only invitations to the token’s verified address, at the level they give, and only that Barmajiyat account can accept. One already accepted, declined or removed is not opened again unless it is sent again. Gives no access by itself. `token` is null when none waits. The phone app asks after a Barmajiyat sign-in. Additive since 1.714.0-mut2892.',
       security: [],
       request: { body: jsonBody(WaitingAccountantInviteRequestSchema) },
       responses: {
@@ -406,7 +406,8 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       },
     }),
     async (c) => {
-      const now = await publicGuard(c);
+      // The phone app too (MUT-2892): what proves the person is the token in the body, never a cookie.
+      const now = await publicGuard(c, true);
       if (!options.teamInvites || !newAccounts.verifier) return c.json({ token: null, profileId: null }, 200);
       const { idToken, inviteId } = c.req.valid('json');
       const claims = await checkedClaims(newAccounts.verifier, idToken, now, LINK_SIGN_IN_MS);
