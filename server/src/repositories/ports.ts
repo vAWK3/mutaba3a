@@ -7281,6 +7281,8 @@ export interface VendorRecord {
   registrationNo: string | null;
   phone: string | null;
   email: string | null;
+  /** MUT-2890: ISO 3166-1 alpha-2, said by a person; null = not said. */
+  country: string | null;
   lastCategoryId: string | null;
   /** MUT-303: the currency of the last new expense saved with this vendor (or the last one whose currency changed). */
   lastCurrency: string | null;
@@ -7335,6 +7337,8 @@ export interface ResolveVendorInput {
   registrationNo?: string | null;
   phone?: string | null;
   email?: string | null;
+  /** MUT-2890: only from a person adding a supplier; never read off a receipt or guessed. Fills a missing one. */
+  country?: string | null;
 }
 
 /**
@@ -7378,6 +7382,8 @@ export interface VendorRepository {
    */
   touch(organizationId: string, vendorId: string, change: { categoryId: string | null } & VendorLearning, at: Date): Promise<void>;
   getById(organizationId: string, id: string): Promise<VendorRecord | null>;
+  /** MUT-2890: the person's answer on the supplier's page; null takes it back. Never bumps `version`. null when no such supplier. */
+  setCountry(organizationId: string, id: string, country: string | null, at: Date): Promise<VendorRecord | null>;
   /**
    * The typeahead: names whose key starts with or contains the query's key (SQL prefilter), plus every name of the
    * profile (up to `nameScanCap`, default VENDOR_NAME_SCAN_CAP, most recently used vendors first), scored in JS

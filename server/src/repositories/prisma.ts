@@ -7898,6 +7898,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const name = input.name.trim();
       const phone = input.phone?.trim() || null;
       const email = input.email?.trim() || null;
+      const country = input.country ?? null;
       // A P2002 aborts the Postgres transaction, so nothing reads after a failed insert: vendorWrite retries the whole
       // transaction, and the retry finds the row the other writer committed.
       return this.vendorWrite(() =>
@@ -7905,6 +7906,7 @@ export class PrismaLedgerStore implements LedgerStore {
           const fill = async (id: string) => {
             if (phone) await tx.vendor.updateMany({ where: { id, phone: null }, data: { phone, updatedAt: at } });
             if (email) await tx.vendor.updateMany({ where: { id, email: null }, data: { email, updatedAt: at } });
+            if (country) await tx.vendor.updateMany({ where: { id, country: null }, data: { country, updatedAt: at } });
           };
           const nameOwner = await tx.vendorName.findUnique({ where: { organizationId_nameKey: { organizationId: org, nameKey } } });
           const byReg = regKey ? await tx.vendor.findUnique({ where: { organizationId_registrationKey: { organizationId: org, registrationKey: regKey } } }) : null;
@@ -7921,12 +7923,17 @@ export class PrismaLedgerStore implements LedgerStore {
             return toVendor(await tx.vendor.findUniqueOrThrow({ where: { id: nameOwner.vendorId } }));
           }
           const vendor = await tx.vendor.create({
-            data: { organizationId: org, canonicalName: name, registrationNo: regKey ? input.registrationNo!.trim() : null, registrationKey: regKey, phone, email, lastUsedAt: at, createdAt: at, updatedAt: at },
+            data: { organizationId: org, canonicalName: name, registrationNo: regKey ? input.registrationNo!.trim() : null, registrationKey: regKey, phone, email, country, lastUsedAt: at, createdAt: at, updatedAt: at },
           });
           await tx.vendorName.create({ data: { organizationId: org, vendorId: vendor.id, name, nameKey, createdAt: at } });
           return toVendor(vendor);
         }),
       );
+    },
+    setCountry: async (organizationId, id, country, at) => {
+      await this.prisma.vendor.updateMany({ where: { id, organizationId }, data: { country, updatedAt: at } });
+      const row = await this.prisma.vendor.findFirst({ where: { id, organizationId } });
+      return row ? toVendor(row) : null;
     },
     touch: (organizationId, vendorId, change, at) =>
       translate(() =>

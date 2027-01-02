@@ -5,6 +5,8 @@ import { trackPortal } from '../../analytics/portalAnalytics';
 import { ApiError, apiErrorReason } from '../../api/client';
 import { Drawer } from '../../components/Drawer';
 import { useCreateSupplier } from '../../data/supplierQueries';
+import { useProfile } from '../../session/me';
+import { asksSupplierCountry, SupplierCountry } from './SupplierCountry';
 
 const FORM_ID = 'hosted-add-supplier';
 const FIELDS = [
@@ -19,6 +21,8 @@ type Values = Record<(typeof FIELDS)[number]['name'], string>;
 export function AddSupplierDrawer({ profileId, onClose, onAdded }: { profileId: string; onClose: () => void; onAdded: (vendorId: string) => void }) {
   const { t } = useLanguage();
   const create = useCreateSupplier(profileId);
+  const countryShown = asksSupplierCountry(useProfile());
+  const [country, setCountry] = useState('');
   const [values, setValues] = useState<Values>({ name: '', registrationNo: '', phone: '', email: '' });
   const [error, setError] = useState<{ field: string; key: string } | null>(null);
 
@@ -30,7 +34,7 @@ export function AddSupplierDrawer({ profileId, onClose, onAdded }: { profileId: 
     if (given.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(given.email)) return setError({ field: 'email', key: 'hosted.suppliers.errors.email' });
     setError(null);
     try {
-      const vendor = await create.mutateAsync({ ...given, name: given.name });
+      const vendor = await create.mutateAsync({ ...given, name: given.name, ...(country ? { country } : {}) });
       void trackPortal('supplier_added', { has_tax_number: Boolean(given.registrationNo) });
       onAdded(vendor.id);
     } catch (failure) {
@@ -84,6 +88,11 @@ export function AddSupplierDrawer({ profileId, onClose, onAdded }: { profileId: 
             {error?.field === f.name && <p className="form-error">{t(error.key)}</p>}
           </div>
         ))}
+        {countryShown && (
+          <div className="form-group">
+            <SupplierCountry id={`${FORM_ID}-country`} value={country} onChange={setCountry} />
+          </div>
+        )}
         {error?.field === '' && (
           <p className="form-error" role="alert">
             {t(error.key)}

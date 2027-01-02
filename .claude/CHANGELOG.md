@@ -1,3 +1,7 @@
+## 2027-01-02 - MUT-2890: a supplier's country; a supplier abroad is never a T line of the PCN874
+
+`vendors.country` (nullable, migration `20270102130000_mut2890_vendor_country`), `country` on `POST /v1/vendors` and `VendorDetail`, new `PATCH /v1/vendors/{vendorId}` (API 1.706.0-mut2890), records file 54. Portal: the country list on Add supplier and on the supplier's Details tab, for businesses with VAT periods. A country other than IL leaves the expense out of the file's input lines, counted in `excluded`; no country = as before. Never read off a receipt. The phone has no supplier form.
+
 ## 2027-01-02 - MUT-2765: /recover fills in the email the phone app passes after a #
 
 `/recover#email=…` (Basel, 2027-01-02): `takeLinkedEmail` runs first in `src/hosted/main.tsx`, puts a plausible address in the field's memory and takes the fragment off the address before the router, Sentry or PostHog start. Nothing is sent until the person presses send. Deploy the portal before the phone build that sends it. Not tested in a browser.
