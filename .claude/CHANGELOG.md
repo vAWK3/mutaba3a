@@ -1,3 +1,7 @@
+## 2027-01-02 - MUT-2765: /recover fills in the email the phone app passes after a #
+
+`/recover#email=…` (Basel, 2027-01-02): `takeLinkedEmail` runs first in `src/hosted/main.tsx`, puts a plausible address in the field's memory and takes the fragment off the address before the router, Sentry or PostHog start. Nothing is sent until the person presses send. Deploy the portal before the phone build that sends it. Not tested in a browser.
+
 ## 2027-01-02 - A held upgrade can be retried after the next charge day (MUT-2886)
 - Why: an upgrade held on 2 April was priced with April unpaid. On the 4th April was written under the smaller plan, and the retry then took it for paid, credited it, got another total and was held again.
 - Changed: finishing it takes back that month's charge of the smaller plan, when its card was never asked, and prices the upgrade as it was paid. A later month already charged under the smaller plan stays, isn't charged again, and is credited at what was paid for it if the plan changes again. It is held again, and refunded, when a year or extra users were charged under the smaller plan meanwhile. Found by the second reader: a smaller plan its owner had ended before the upgrade was still asked for that month, which was paid twice. Closed instead, April is asked for once, as before.
