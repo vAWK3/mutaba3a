@@ -1,7 +1,7 @@
 {
   "source": "barmajiyat-platform services/billing",
   "ref": "fix/bar-371-pack-only",
-  "commit": "a30be9db3",
+  "commit": "dca59a8f1",
   "version": "0.22.0",
   "files": {
     "engine.openapi.yaml": "739cf08c0d0c0100e3f2e4b13f770fceb87bf158eaa7dc9f562e6e6fa744af4b",
@@ -12,6 +12,6 @@
     "calendar.ts": "dc4147e57e6a1e3ffaeb0c1d7c6072309fc45a0e2e9fa047c5dd4645ba5b76ce",
     "engine/types.ts": "7fe81d0fc3c118700ae3c0b27360c57195983b247423a1760f9d4c7fdf3d40ac",
     "engine/bodies.ts": "dcd92a23dd73f53550329d684ebb354f0b428c4cc39e6ec64aa968c8bd8d002c",
-    "__tests__/conformance.ts": "03454e03cd63cbcb0eef9f76fce9b5030a1cf1bb676f558007fa949e2b54297a"
+    "__tests__/conformance.ts": "eafc69c99ff26870127db8bf4a6b23235d5055deadc8204492197921168a90c5"
   }
 }

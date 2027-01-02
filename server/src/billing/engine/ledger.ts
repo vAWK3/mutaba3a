@@ -640,7 +640,8 @@ export class Ledger {
     if (!open.size) delete org.bills;
     const now = org.pastDue, waits = now?.paidOn !== undefined, before = waits ? now!.next : now;
     const firstOfThem = (of: BillDays[], was: Day | undefined): Day | undefined => { const first = of.map((b) => b.readOnlyFrom).sort()[0]; return first !== undefined && was !== undefined && was <= day && (first <= day || of.some((b) => b.again)) ? was : first; };
-    const first = firstOfThem(bills, before?.readOnlyFrom), apps = [...new Set(bills.flatMap((b) => b.keeps ?? []))];
+    // An app that was kept on has a day of its own for as long as something is unpaid: never the day another app went off.
+    const first = firstOfThem(bills, before?.readOnlyFrom), apps = [...new Set([...bills.flatMap((b) => b.keeps ?? []), ...Object.keys(before?.kept ?? {})])];
     const kept = Object.fromEntries(apps.map((a) => [a, firstOfThem(bills.filter((b) => !b.keeps?.includes(a)), appFrom(before, a)) ?? null]));
     const left: Unpaid | undefined = since === undefined || first === undefined ? undefined : { since, readOnlyFrom: first, ...(apps.length ? { kept } : {}) };
     // Paid, and waiting for its days to pass: these are the days to pay from then on.
@@ -1583,7 +1584,21 @@ export class Ledger {
     if (!c.plan && org.lines.some((l) => alive(l, day) && this.cat(l.line).includes?.includes(c.line))) throw new EngineError('LINE_COVERED');
     // An add-on whose plan is ending can't be kept past it.
     if (mine && this.missing(org, c)) throw new EngineError('LINE_REQUIRES', { line: c.requires![0]!, lines: c.requires! });
-    if (mine) { this.goesOn(org, c, mine); return; }
+    if (mine) {
+      const again = mine.stopped === true;
+      // Ended while it was stopped for want of payment, it is over: wanted again the same day, it is bought again and charged from today (BAR-371).
+      if (again) {
+        if (org.paused) throw new EngineError('PAUSED');
+        if (this.payingAccount(org, today).paymentMethod === null) throw new EngineError('NO_PAYMENT_METHOD');
+        if (this.openCharges(orgId).length) throw new EngineError('PAYMENT_FAILED');
+      }
+      this.goesOn(org, c, mine);
+      if (again) {
+        this.chargeDue(orgId, org, today, today, [c.line]);
+        if (this.openCharges(orgId).length) throw new EngineError('PAYMENT_FAILED');
+      }
+      return;
+    }
 
     if (org.paused) throw new EngineError('PAUSED');
     const account = this.payingAccount(org, day);
