@@ -3,14 +3,16 @@ import { address, chooseSignupPath, liveState, mailTo, newsMonth, outbox, passRe
 import { stubTurnstile } from '../../support/turnstile';
 
 /**
- * MUT-468: the new mail frame, on the live dev API (support/selfservice-live.mjs). The API mails into its memory
- * outbox and serves the built portal on its own origin, which is also PORTAL_ORIGIN, so the mail's pictures load
- * from <origin>/mail/v2 exactly as they will from the production portal (MUT-484: transparent art). The mail is opened in the page as a mail app would.
+ * MUT-468, in the shared Barmajiyat design since d87c0cb9c: mails from the live dev API (support/selfservice-live.mjs),
+ * which mails into its memory outbox and serves the built portal on its own origin (PORTAL_ORIGIN). The design's
+ * pictures are the identity service's (MAIL_PICTURES); the portal's /mail/v2 serves mails already sent. The mail is
+ * opened in the page as a mail app would.
  */
 
 const HEADLINE = 'خطوة أخيرة: عيّن كلمة المرور';
 const BUTTON = 'تعيين كلمة المرور';
 const PASSWORD = 'a long enough passphrase';
+const MAIL_PICTURES = 'https://id.brmajiyat.com/mail/v1/';
 
 test.beforeEach(async ({ page }) => {
   await stubTurnstile(page, 'pass');
@@ -30,38 +32,32 @@ test('The Arabic signup mail is on brand, its pictures load from the portal, and
   const mail = await mailTo(email, 'finish-signup');
   const setupLink = setupLinkIn(mail);
 
-  await step('Open the signup mail: Arabic, right to left, the hello band, the envelope art and chip, the headline', async () => {
+  await step('Open the signup mail: Arabic, right to left, the MTB3A mark and name, the headline', async () => {
     await page.setContent(mail.html, { waitUntil: 'load' });
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('heading', { level: 1, name: HEADLINE })).toBeVisible();
-    const header = page.getByRole('img', { name: 'ظرف داخل دائرة' });
-    await expect(header).toBeVisible();
-    await expect(header).toHaveAttribute('src', `${origin}/mail/v2/mail-header-hello-spot-email-2x.png`);
-    // Loaded, not a broken-image box: the picture has real pixels.
-    expect(await header.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(320);
-    await expect(page.getByRole('img', { name: 'أيقونة ظرف' })).toBeVisible();
-    await expect(page.getByText(email)).toBeVisible();
+    await expect(page.locator('img.in-light').first()).toHaveAttribute('src', `${MAIL_PICTURES}mtb3a-mark-light.png`);
+    await expect(page.getByText('متابعة', { exact: true })).toBeVisible();
     // MUT-893: from «متابعة», sent as an RFC 2047 encoded word.
     expect(mail.from).toBe('=?UTF-8?B?2YXYqtin2KjYudip?= <' + mail.from.split('<')[1]);
     expect(Buffer.from(mail.from.match(/=\?UTF-8\?B\?(.+?)\?=/)![1]!, 'base64').toString('utf8')).toBe('متابعة');
   });
 
-  await step('Its pictures come from the portal as PNGs cached for a year', async () => {
+  await step('The pictures of mails already sent still come from the portal as PNGs cached for a year', async () => {
     const res = await request.get(`${origin}/mail/v2/mail-header-hello-spot-email-2x.png`);
     expect(res.status()).toBe(200);
     expect(res.headers()['content-type']).toBe('image/png');
     expect(res.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
   });
 
-  await step('Turn images off and open it again: the headline, the button and the copyable link are all there', async () => {
+  await step('Turn images off and open it again: the headline and the button are there, and the text part has the link', async () => {
     // A fresh page with pictures blocked before it loads, so no cached copy can stand in (review T2).
     const imagesOff = await page.context().newPage();
-    await imagesOff.route('**/mail/v*/**', (route) => route.abort());
+    await imagesOff.route(`${MAIL_PICTURES}**`, (route) => route.abort());
     await imagesOff.setContent(mail.html, { waitUntil: 'load' });
-    expect(await imagesOff.getByRole('img', { name: 'ظرف داخل دائرة' }).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(0);
     await expect(imagesOff.getByRole('heading', { level: 1, name: HEADLINE })).toBeVisible();
     await expect(imagesOff.getByRole('link', { name: BUTTON })).toHaveAttribute('href', setupLink);
-    await expect(imagesOff.getByText(setupLink)).toBeVisible();
+    expect(mail.text).toContain(setupLink);
     await imagesOff.close();
   });
 
@@ -89,16 +85,15 @@ test('The Arabic signup mail is on brand, its pictures load from the portal, and
     await page.setContent(news.html, { waitUntil: 'load' });
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByText(/Barmajiyat Ltd/)).toBeVisible();
-    await expect(page.getByRole('link', { name: /ألغِ الاشتراك/ })).toHaveAttribute('href', /\/mail-off\?mail=product-news#/);
-    await expect(page.getByRole('link', { name: BUTTON })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'لا أريد هذه الرسائل' })).toHaveAttribute('href', /\/mail-off\?mail=product-news#/);
+    await expect(page.locator('a.btn-text')).toHaveCount(0);
   });
 });
 
-test("An Arabic account's closing mail faces its directional art right to left", { tag: '@portal-selfservice.mail.mail-directional-art' }, async ({ page, step }) => {
-  // TD-371: with open sign-up there is no review, so no account-ready mail; Close my account sends account-closing,
-  // whose bin picture has a direction too (look.ts destructive-confirmation, rtl).
+test("An Arabic account's closing mail reads right to left", { tag: '@portal-selfservice.mail.mail-directional-art' }, async ({ page, step }) => {
+  // TD-371: with open sign-up there is no review, so no account-ready mail; Close my account sends account-closing.
+  // The shared design has no directional picture: the words, the rows and the button are what face right to left.
   const email = address('mail-rtl-art', 'gmail.com');
-  const origin = liveState().origin;
 
   await step('Sign up in Arabic with a webmail address and finish /setup: it opens at once', async () => {
     await page.goto('/signup');
@@ -125,15 +120,14 @@ test("An Arabic account's closing mail faces its directional art right to left",
     await expect(page.getByRole('heading', { name: 'حسابك قيد الإغلاق' })).toBeVisible();
   });
 
-  await step('Open the closing mail: Arabic, right to left, headed by the mirrored bin picture, loaded', async () => {
+  await step('Open the closing mail: Arabic, right to left, the deletion day and the button to keep the account', async () => {
     const mail = await mailTo(email, 'account-closing');
     expect(mail.locale).toBe('ar');
     await page.setContent(mail.html, { waitUntil: 'load' });
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('heading', { level: 1, name: /^سيُحذف حسابك بتاريخ/ })).toBeVisible();
-    const header = page.getByRole('img', { name: 'سلة بغطاء مفتوح' });
-    await expect(header).toHaveAttribute('src', `${origin}/mail/v2/mail-header-goodbye-destructive-confirmation-rtl-2x.png`);
-    expect(await header.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(320);
+    await expect(page.getByText('يوم الحذف', { exact: true })).toBeVisible();
+    await expect(page.locator('a.btn-text')).toHaveText('تسجيل الدخول للإبقاء على حسابي');
   });
 });
 
@@ -167,24 +161,22 @@ test('A new account gets one Arabic welcome with three first steps and the store
     expect(welcome.subject).not.toBe('عنوان إيصالاتك');
   });
 
-  await step('Open the welcome: Arabic, right to left, from «متابعة», the mirrored header, three numbered steps', async () => {
+  await step('Open the welcome: Arabic, right to left, from «متابعة», the welcome drawing, three numbered steps', async () => {
     expect(welcome.locale).toBe('ar');
     expect(Buffer.from(welcome.from.match(/=\?UTF-8\?B\?(.+?)\?=/)![1]!, 'base64').toString('utf8')).toBe('متابعة');
     await page.setContent(welcome.html, { waitUntil: 'load' });
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('heading', { level: 1, name: 'أهلًا بك في متابعة' })).toBeVisible();
-    const header = page.getByRole('img', { name: 'باب مفتوح ومسار منقّط يؤدي إليه' });
-    await expect(header).toHaveAttribute('src', `${origin}/mail/v2/mail-header-hello-onboarding-rtl-2x.png`);
-    expect(await header.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(400);
-    for (const n of ['1', '2', '3']) await expect(page.locator('[data-steps] span', { hasText: new RegExp(`^${n}$`) })).toBeVisible();
+    await expect(page.locator(`img.in-light[src="${MAIL_PICTURES}welcome-mtb3a-light.png"]`)).toBeVisible();
+    for (const name of ['1. أضف زبونًا', '2. سجّل دخلًا', '3. شاهد المستحق لك']) await expect(page.getByRole('link', { name })).toBeVisible();
   });
 
-  await step('Step 1 is the only button; steps 2 and 3 are links, each with its link to copy', async () => {
+  await step('Step 1 is the only button; steps 2 and 3 are links, and the text part has each link', async () => {
     await expect(page.getByRole('link', { name: 'أضف زبونًا' })).toHaveAttribute('href', `${origin}/start/client?from=welcome`);
     await expect(page.getByRole('link', { name: 'سجّل دخلًا' })).toHaveAttribute('href', `${origin}/start/income?from=welcome`);
     await expect(page.getByRole('link', { name: 'شاهد المستحق لك' })).toHaveAttribute('href', `${origin}/start/owed?from=welcome`);
-    expect(await page.locator('a[style*="padding:14px 28px"]').count()).toBe(1);
-    await expect(page.getByText(`${origin}/start/owed?from=welcome`)).toBeVisible();
+    await expect(page.locator('a.btn-text')).toHaveText(['1. أضف زبونًا']);
+    for (const path of ['client', 'income', 'owed']) expect(welcome.text).toContain(`${origin}/start/${path}?from=welcome`);
   });
 
   await step('The official badges link their stores and the closing line invites a reply', async () => {
@@ -195,7 +187,7 @@ test('A new account gets one Arabic welcome with three first steps and the store
 
   await step('Turn images off and open it again: every step, the badges’ words and the sign-off are still there', async () => {
     const imagesOff = await page.context().newPage();
-    await imagesOff.route('**/mail/v*/**', (route) => route.abort());
+    await imagesOff.route(`${MAIL_PICTURES}**`, (route) => route.abort());
     await imagesOff.setContent(welcome.html, { waitUntil: 'load' });
     await expect(imagesOff.getByRole('heading', { level: 1, name: 'أهلًا بك في متابعة' })).toBeVisible();
     await expect(imagesOff.getByRole('link', { name: 'سجّل دخلًا' })).toBeVisible();
