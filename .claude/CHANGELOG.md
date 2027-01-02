@@ -3,6 +3,10 @@
 - Changed: a refused add-on beside a plan paid by the year stops alone, from its bill's own read-only day. Anything else refused turns off every app but one whose plan is paid by the year with nothing of its own refused but such add-ons. The same when nobody pays any more. Paid, only what was off comes back and is charged for this month. A pack ended while it is stopped ends that day and doesn't come back. A yearly plan refused and then paid is on again, and a pack still unpaid stops alone. What was unpaid before this turns everything off, as it did.
 - Files: server/src/billing/engine/ledger.ts and lines.ts, the vendored contract, paid-while-behind and per-business-billing tests.
 
+## 2027-01-02 - MUT-2890: a re-downloaded PCN874 period knows what a supplier marked abroad takes out
+
+No record of filings exists, only of downloads: each now writes its input expense ids (`period.vat_detailed_lines`, hidden from API keys), and `vatDetailed.droppedAbroad` on the ticket counts the abroad expenses an earlier download held. Downloads made before this count the expenses that existed then. The file is unchanged and nothing is blocked; the portal line waits for approved wording.
+
 ## 2027-01-02 - A client's conversation is only its own office's (MUT-2894)
 - Why: with accountants in two offices, the owner or account manager of one could write in the client's conversation with the other, open its files, and was told of its messages.
 - Changed: access, notices, and a notice still waiting to be sent go by the office that holds the conversation's own accountant's access (`routedInThread`). Anyone else: 404. Questions about a record stay shared by all the client's accountants.
