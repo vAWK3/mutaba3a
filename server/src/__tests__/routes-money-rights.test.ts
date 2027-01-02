@@ -238,19 +238,29 @@ describe('what each right opens', () => {
     }
   });
 
-  it('Record: none of them, as a Bookkeeper', async () => {
+  // On a firm whose money is MTB3A's a Bookkeeper records an Owed (ADR-815, malafat-firm-matrix.test.ts); changing one is an owner's, or Manage's.
+  it('Record: exactly a Bookkeeper’s: they record an Owed, and none of the rest', async () => {
     const { w, give } = await world();
     expect((await give('RECORD')).status).toBe(200);
-    for (const name of MONEY) expect((await run(w, name)).status, name).toBe(403);
+    for (const name of MONEY) expect((await run(w, name)).status, name).toBe(name === 'record income owed' ? 201 : 403);
   });
 
   it('See: reads the firm’s money and changes nothing', async () => {
     const { w, give } = await world();
     expect((await give('SEE')).status).toBe(200);
-    expect((await w.get('/v1/receivables')).status).toBe(200);
+    // Owed money and clients are read and added in MTB3A itself: those routes don't take Malafat's token, whoever it acts for.
+    for (const path of ['/v1/receivables', '/v1/payments', '/v1/expenses']) expect((await w.get(path, w.session)).status, path).toBe(200);
     expect((await w.get('/v1/expenses')).status).toBe(200);
-    for (const name of [...MONEY, 'add a client', 'record income received']) {
+    for (const name of [...MONEY, 'record income received']) {
       expect(await errorOf(await run(w, name)), name).toMatchObject({ status: 403, details: { reason: 'MONEY_SEE_ONLY' } });
+    }
+    const owed = await w.owed();
+    const received = { kind: 'received', amount: '80.00', currency: 'ILS', occurredOn: w.today, customerId: w.customer.id };
+    for (const [path, body] of [
+      ['/v1/customers', { name: 'Levi' }], ['/v1/income', received], ['/v1/income', { ...received, kind: 'owed' }],
+      [`/v1/receivables/${owed.id}/settle`, {}], [`/v1/receivables/${owed.id}/credits`, { amount: '50.00', reason: 'Discount' }], [`/v1/receivables/${owed.id}/write-off`, {}],
+    ] as const) {
+      expect(await errorOf(await w.send(path, body, w.session)), `${path}, in the portal`).toMatchObject({ status: 403, details: { reason: 'MONEY_SEE_ONLY' } });
     }
     expect(await errorOf(await w.expense())).toMatchObject({ status: 403, details: { reason: 'MONEY_SEE_ONLY' } });
   });
@@ -259,7 +269,11 @@ describe('what each right opens', () => {
     const { w, give } = await world();
     expect((await give('MANAGE')).status).toBe(200);
     const other = await malafatFirm(w.h);
-    expect((await w.h.app.request('/v1/receivables', { headers: { ...w.as, 'x-mutaba3a-profile': other.organizationId } })).status).toBe(404);
+    for (const [door, headers] of [['the portal', w.session], ['Malafat', w.as]] as const) {
+      const res = await w.h.app.request('/v1/expenses', { headers: { ...headers, 'x-mutaba3a-profile': other.organizationId } });
+      expect(res.status, door).toBe(404);
+    }
+    expect((await w.get('/v1/receivables', { ...w.session, 'x-mutaba3a-profile': other.organizationId })).status).toBe(404);
   });
 
   it('stays with the owners: the team, accountants and the month', async () => {
