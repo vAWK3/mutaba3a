@@ -6,7 +6,8 @@ import { OFFICE_A, QA_TERMS_VERSION, office } from '../../support/portal';
 import { ClientBooksApi, INVITE_TOKEN, STUDIO } from '../../support/clientBooksApi';
 import { FakeApi, expense } from '../../support/portalApi';
 import { identityWorld } from '../../support/identityWorld';
-import { businessOf, person, type AccountantHarness } from '../../../server/src/__tests__/helpers/accountants';
+import { businessOf, signedIn, type AccountantHarness } from '../../../server/src/__tests__/helpers/accountants';
+import { PASSWORD as SERVER_PASSWORD, provisionPerson } from '../../../server/src/__tests__/helpers/identity-app';
 import en from '../../../src/hosted/i18n/en.json' with { type: 'json' };
 import ar from '../../../src/hosted/i18n/ar.json' with { type: 'json' };
 import he from '../../../src/hosted/i18n/he.json' with { type: 'json' };
@@ -246,7 +247,9 @@ async function invitedWorld() {
   const invites: Array<{ id: string; orgId: string; access: { mtb3a: 'READ' }; invitedBy: string; expiresAt: string }> = [];
   const w = await identityWorld({ emailFirst: true, app: { accountantAccess: true, teamAccountantInvites: { accountantInvitesOf: async () => invites } } });
   const h = w.h as unknown as AccountantHarness;
-  const owner = await person(h, { displayName: 'Rana Haddad', sharing: false });
+  // Made over the portal's own origin, which this app answers to: "Rana Saleh".
+  const made = await provisionPerson(w.h);
+  const owner = await signedIn(h, made.email, SERVER_PASSWORD, made.id, '');
   const client = await businessOf(h, owner, 'Studio');
   await w.h.store.businessTeams.record({ organizationId: client, source: 'TEAM', mirroredMemberIds: [], at: new Date() });
   const id = '5b1f0c1e-0000-4000-8000-000000000001';
@@ -260,7 +263,7 @@ for (const language of ['ar', 'he', 'en'] as const) {
     const words = WORDS[language].accountantInvite;
     await page.setViewportSize(PHONE);
     await stubTurnstile(page);
-    await step('Open the link of the invitation: Barmajiyat, then the invitation', async () => {
+    await step('Open the link of the invitation: Barmajiyat, then the new account for it', async () => {
       await w.open(page, `qa-new-${language}`, INVITED, w.link, language);
       await expect(page).toHaveURL(/\/accountant-invite$/);
       await expect(page.locator('html')).toHaveAttribute('dir', language === 'en' ? 'ltr' : 'rtl');
@@ -268,7 +271,6 @@ for (const language of ['ar', 'he', 'en'] as const) {
       await expectNoHorizontalOverflow(page, `The invitation, ${language}, 375`);
     });
     await step('Create the account: a name and the terms, no password', async () => {
-      await page.getByRole('button', { name: words.createAccount }).click();
       await page.getByLabel(words.signup.name).fill('Sami Khoury');
       await expect(page.locator('input[type="password"]')).toHaveCount(0);
       await page.getByRole('checkbox').first().check();
@@ -289,7 +291,7 @@ test('On a phone, someone with an account accepts the setup page’s invitation 
   await page.setViewportSize(PHONE);
   await step('Open the link of the invitation', async () => {
     await w.open(page, 'qa-sami', INVITED, w.link);
-    await expect(page.getByRole('heading', { name: "Accept Rana Haddad's invite?" })).toBeVisible();
+    await expect(page.getByRole('heading', { name: "Accept Rana Saleh's invite?" })).toBeVisible();
     await expectNoHorizontalOverflow(page, 'Accept, 375');
   });
   await step('Accept', async () => {

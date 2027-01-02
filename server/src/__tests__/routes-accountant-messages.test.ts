@@ -6,7 +6,7 @@ import { FakePushSender } from '../push/fake-sender.js';
 import { createPushService } from '../push/service.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { accountantHarness, ADMIN, businessOf, DAY, idem, JOB, json, ORIGIN, person, read, shared, T0, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
-import { reroleMember } from './roles.js';
+import { reroleMember } from './helpers/roles.js';
 
 /**
  * MUT-981 (epic MUT-977): sending accountant messages (now and scheduled), the minute dispatcher, per-client delivery on
