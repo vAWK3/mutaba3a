@@ -395,7 +395,7 @@ export function describeLedgerStoreAccountantProvisionContract(name: string, mak
         expect((await store.provision.setupLinkOf(c.user.id))?.claimCodeDigest).toBe('code-after-the-lock');
 
         // A reminder after a change of address carries the new address's code.
-        await store.provision.reissue(reissueInput(a.userId, c.user.id, { at: at(42), email: `moved-${unique()}@cafe-nour.ps` }));
+        expect((await store.provision.reissue(reissueInput(a.userId, c.user.id, { at: at(42), email: `moved-${unique()}@cafe-nour.ps` }))).kind).toBe('issued');
         const moved = await store.provision.setupLinkOf(c.user.id);
         expect((await remind(c.user.id, 43)).kind).toBe('issued');
         expect((await store.provision.setupLinkOf(c.user.id))?.claimCodeDigest).toBe(moved?.claimCodeDigest);
