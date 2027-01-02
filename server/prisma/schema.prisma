@@ -263,6 +263,9 @@ model Organization {
   heldPhone               String?      @db.VarChar(40)
   heldEmail               String?      @db.VarChar(200)
   heldWebsite             String?      @db.VarChar(200)
+  /// MUT-2898: the letterhead's style and signer, held and cleared the same way.
+  heldDocumentStyle       String?      @db.VarChar(32)
+  heldSignerName          String?      @db.VarChar(80)
   /// MUT-2773: the currencies the business works with (its default included); empty = never asked, so all are offered.
   currencies              String[]     @default([]) @db.VarChar(3)
   /// MUT-1296 (ADR-457): the business issues its invoices in another system (POS/ERP): no Issue offers, no To issue,
@@ -328,6 +331,7 @@ model Organization {
   regularMonths  RegularMonth[]
   regularDismissals     RegularDismissal[]
   businessTeam          BusinessTeam?
+  teamDetailsCarry      TeamDetailsCarry?
   setupPeopleEditors    SetupPeopleEditor[]
   setupWriteLease       SetupWriteLease?
   billingDetails        OrganizationBillingDetails?
@@ -7885,6 +7889,21 @@ model BusinessTeam {
 
   @@index([source])
   @@map("business_teams")
+}
+
+/// MUT-2898: a business added from the Team service whose details there MTB3A has not taken yet. The row goes once it has.
+/// `savedAs` is the Team version saved here; `fields` the names (never values) of what was saved from it;
+/// `identityVersion` the business identity version after that save, null once somebody else changed the business.
+model TeamDetailsCarry {
+  organizationId  String       @id @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  savedAs         String?      @db.VarChar(96)
+  fields          String[]     @default([]) @db.VarChar(32)
+  identityVersion Int?
+  claimedUntil    DateTime?
+  updatedAt       DateTime
+
+  @@map("team_details_carries")
 }
 
 /// MUT-2341 (epic MUT-2321): a Home item a person put away until `until` (the profile's day), on every device.

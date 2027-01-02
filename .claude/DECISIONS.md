@@ -623,6 +623,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-842 | the team job also sends a business's names by language and its logo (MUT-2862, BAR-363; amends ADR-711 d9), 2027-01-02 |  | 2027-01-02 |
 | ADR-843 | Malafat's Partner role makes an owner in MTB3A, and ends only the ownership it made (MUT-2863; amends ADR-841), 2027-01-02 |  | 2027-01-02 |
 | ADR-844 | a change of plan sends Stripe no tax rate, and an address that moves re-taxes the schedule (MUT-2750; amends ADR-290, ADR-291, ADR-809), 2027-01-02 | Built, not released. Seen in Stripe's test mode on 2027-01-02: see Consequences. | 2027-01-02 |
+| ADR-846 | a business that kept its details in the Team service starts its record with them, once (MUT-2898; extends ADR-832), 2027-01-02 | Built, not released. The Team service's routes for the details are BAR-379; the colour, links, letterhead, signature and stamp are BAR-389 and BAR-390, the add… | 2027-01-02 |
 <!-- index:end -->
 
 ---
@@ -14422,6 +14423,26 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 - **One person's history.** Only expenses they added, in profiles they write to now. Their names for vendors are keyed by the person (`person_vendor_aliases`), never `vendor_names`, which co-owners share.
 - **Already elsewhere, uploaded statements:** linked there by default only for the same vendor and in one other profile; found in two, nothing is chosen.
 - `vendorFilingsBy` stays for the inbox's matching (`unassigned/`).
+
+## ADR-846: a business that kept its details in the Team service starts its record with them, once (MUT-2898; extends ADR-832), 2027-01-02
+
+**Status:** Built, not released. The Team service's routes for the details are BAR-379; the colour, links, letterhead, signature and stamp are BAR-389 and BAR-390, the address's country BAR-382.
+
+**Context.** A business without MTB3A keeps its details in the Team service. Once it connects MTB3A they are held here, and Team deletes its copy as soon as MTB3A says it took them. An owner or accountant may type in MTB3A before that happens.
+
+**Decision.**
+1. `addFromTeam` marks the new record in the same transaction (`team_details_carries`). Both ways a record is made from Team, the owner's first visit and an app's sign-up with `organizationId`, then take the details. The mark goes when Team has been told, or has none; an unmarked business is never asked about, so those already here don't change.
+2. Everything is saved before `taken` is said. The mark keeps the Team version that was saved, so a visit after a stop only says `taken` and does not write again over what was edited here. `VERSION_CONFLICT` or `NOT_ALL_TAKEN` means read again, three times in one visit at most. One visit works on a business at a time.
+3. Only what is blank here is filled, and not what somebody emptied. A value that came from Team follows a newer one there only while the business identity version shows nobody changed the business since. The mark holds names of fields and that version, never a value.
+4. Each value goes through MTB3A's own checks on its own; a refused one is left empty and the rest is kept. Registration numbers are stored where Business details store them, and are in no log, audit row or error.
+5. The country is the one the owner chose in Team for the business's own address, saved as they confirmed it. Not chosen stays not known. It is never worked out from anything else, and never set once invoicing is set up (MUT-2639 is unchanged).
+6. With invoicing details already here, nothing documents print as the business's name, type or number changes. Blank contacts, signer and an unchosen style are filled.
+7. Before they exist, the letterhead's style and signer are held on the profile as the contacts are (MUT-2791) and taken when they are created.
+8. A signature or stamp of MTB3A's own stays, and Team's file is not read. One that is not a picture MTB3A can print is not said to be taken: Team then keeps all the details until the owner replaces it, asked again every 10 minutes at most.
+9. `brand` and `images` are named in `taken` only when the read sent them: a Team service from before them refuses a field it doesn't know.
+10. The time limits are those of ADR-832: 3 seconds, no read or write starts after them, and a failure stops neither the visit nor the sign-up.
+
+**Consequences.** A text MTB3A refuses (a phone over 40 characters, say) is empty here and gone from Team. What is left after a failed sign-up waits for the owner's own visit. A new group of details in Team is one more step in `team-details-save.ts`.
 
 ## ADR-843: Malafat's Partner role makes an owner in MTB3A, and ends only the ownership it made (MUT-2863; amends ADR-841), 2027-01-02
 

@@ -210,8 +210,13 @@ describe('STORE_ACCESS', () => {
       'businessSetup.removePeopleEditor',
       'businessSetup.takeWriteLease',
       'businessTeams.addMirrored',
+      'businessTeams.claimDetails',
+      'businessTeams.endDetails',
       'businessTeams.listTeamSourced',
+      'businessTeams.noteDetails',
+      'businessTeams.pendingDetails',
       'businessTeams.record',
+      'businessTeams.releaseDetails',
       // MUT-2323: the daily collections run deletes removed evidence after its 30 days, unguarded.
       'caseEvidence.purgeOld',
       'chequeIntakes.create',

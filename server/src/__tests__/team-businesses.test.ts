@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { createAddOwnedTeamBusinesses } from '../identity/team-businesses.js';
+import { createCarryTeamDetails } from '../identity/team-details.js';
 import { TeamClientError, type TeamOrg, type TeamOrgRow } from '../identity/team-client.js';
 import type { Logger } from '../logger.js';
 import { identityApp, json, provisionPerson, read, refusal } from './helpers/identity-app.js';
@@ -23,13 +24,15 @@ function setup(orgs: TeamOrg[], rows: TeamOrgRow[] = orgs.map((o) => rowOf(o)), 
     return { apps: ['makhzan', 'mtb3a'], changed: true };
   });
   const orgsOf = vi.fn(async () => rows);
+  // MUT-2898: nothing is kept for these in the Team service (team-details.test.ts has those that have).
+  const details = { businessDetails: async () => null, businessDetailsImage: async () => null, takeBusinessDetails: async () => true };
   const h = identityApp({
     signup: { open: true },
     app: {
-      partnerServiceTokens: { MTHOOL: SERVICE, MALAFAT: SERVICE }, registerBusinessTeam: async () => true, teamOrganizations: { organization, connectSelf },
+      partnerServiceTokens: { MTHOOL: SERVICE, MALAFAT: SERVICE }, registerBusinessTeam: async () => true, teamOrganizations: { organization, connectSelf, ...details },
     },
   });
-  const add = createAddOwnedTeamBusinesses({ store: h.store, client: { organization }, orgsOf, now: h.now, logger: { warn: () => {} } as unknown as Logger, ...(budgetMs === undefined ? {} : { budgetMs }) });
+  const add = createAddOwnedTeamBusinesses({ store: h.store, client: { organization }, orgsOf, now: h.now, carry: createCarryTeamDetails({ store: h.store, client: details, now: h.now, live: ['IL'], prints: null }), logger: { warn: () => {} } as unknown as Logger, ...(budgetMs === undefined ? {} : { budgetMs }) });
   const headers = (token?: string) => ({ 'x-service-token': SERVICE, ...(token ? { authorization: `Bearer ${token}` } : {}) });
   return {
     ...h, organization, connectSelf, orgsOf,

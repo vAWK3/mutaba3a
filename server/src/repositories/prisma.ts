@@ -79,6 +79,7 @@ import { prismaDayCloses } from './prisma-day-closes.js';
 import { prismaPartnerDevices } from './prisma-partner-devices.js';
 import { businessIdentityChanged, prismaPartnerEvents } from './prisma-partner-events.js';
 import { firstContacts, patchContacts, type Contacts } from '../issuing/held-contacts.js';
+import { firstLetterhead, type HeldLetterhead } from '../issuing/held-letterhead.js';
 import { prismaPartnerProfiles } from './prisma-partner-profiles.js';
 import { prismaMoments } from './prisma-moments.js';
 import { prismaGoalFacts } from './prisma-goal-facts.js';
@@ -641,6 +642,12 @@ const heldContactsOf = (row: { heldPhone: string | null; heldEmail: string | nul
 async function lockHeldContacts(tx: Prisma.TransactionClient, organizationId: string): Promise<Contacts> {
   await tx.$queryRaw`SELECT 1 FROM "organizations" WHERE "id" = ${organizationId}::uuid FOR NO KEY UPDATE`;
   return heldContactsOf(await tx.organization.findUnique({ where: { id: organizationId }, select: HELD_SELECT }));
+}
+
+/** MUT-2898: the letterhead held beside them. */
+async function heldLetterheadOf(db: Pick<Prisma.TransactionClient, 'organization'>, organizationId: string): Promise<HeldLetterhead> {
+  const row = await db.organization.findUnique({ where: { id: organizationId }, select: { heldDocumentStyle: true, heldSignerName: true } });
+  return { documentStyle: row?.heldDocumentStyle ?? null, signerName: row?.heldSignerName ?? null };
 }
 
 /** MUT-2800: takes the row of an original that never arrived. One DELETE, so of two racing copies only one gets it. */
@@ -2629,8 +2636,9 @@ export class PrismaLedgerStore implements LedgerStore {
           const record = await translate(() =>
             this.prisma.$transaction(async (tx) => {
               const contacts = firstContacts(input, await lockHeldContacts(tx, organizationId));
-              const created = await tx.issuerDetails.create({ data: { organizationId, ...input, ...contacts, createdAt: at, updatedAt: at } });
-              await tx.organization.updateMany({ where: { id: organizationId, OR: [{ heldPhone: { not: null } }, { heldEmail: { not: null } }, { heldWebsite: { not: null } }] }, data: { heldPhone: null, heldEmail: null, heldWebsite: null } });
+              const letterhead = firstLetterhead(input, await heldLetterheadOf(tx, organizationId));
+              const created = await tx.issuerDetails.create({ data: { organizationId, ...input, ...contacts, ...letterhead, createdAt: at, updatedAt: at } });
+              await tx.organization.updateMany({ where: { id: organizationId, OR: [{ heldPhone: { not: null } }, { heldEmail: { not: null } }, { heldWebsite: { not: null } }, { heldDocumentStyle: { not: null } }, { heldSignerName: { not: null } }] }, data: { heldPhone: null, heldEmail: null, heldWebsite: null, heldDocumentStyle: null, heldSignerName: null } });
               await syncTaxIdentityFromIssuer(tx, organizationId, created, null, at);
               return created;
             }),
@@ -2664,6 +2672,14 @@ export class PrismaLedgerStore implements LedgerStore {
           await businessIdentityChanged(tx, organizationId, at);
         }
         return { kind: 'held' as const, contacts, changed };
+      }),
+    getHeldLetterhead: (organizationId) => heldLetterheadOf(this.prisma, organizationId),
+    holdLetterhead: (organizationId, { documentStyle, signerName }) =>
+      this.prisma.$transaction(async (tx) => {
+        await lockHeldContacts(tx, organizationId);
+        if (await tx.issuerDetails.findUnique({ where: { organizationId }, select: { version: true } })) return 'issuer_exists' as const;
+        await tx.organization.update({ where: { id: organizationId }, data: { heldDocumentStyle: documentStyle, heldSignerName: signerName } });
+        return 'held' as const;
       }),
     getSetup: (organizationId) => this.prisma.issuingSetup.findUnique({ where: { organizationId }, select: SETUP_SELECT }),
     logoOrganizationIds: async (organizationIds) => {
