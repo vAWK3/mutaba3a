@@ -14628,6 +14628,8 @@ The business's name is no longer the only detail MTB3A writes to a TEAM business
 
 **Amended 2027-01-02 (MUT-2891, 2).** While MTB3A is connected, a Team Admin who is no owner in MTB3A changes the names per language and the logo on the setup page, and nothing else (`rights.business.editNames`). Only for a TEAM team, only through the SETUP provider, and the Team service is asked again at each such write (no cached answer, no outage grace: 503). The main name is not theirs.
 
+**Amended 2027-01-02 (MAL-2041).** Malafat sends a managed firm's main name: `PUT /v1/integration/firm-name` with the firm's API key, as the members sync (a server job, retried and run once for existing firms, so no person's token). Only a firm with `memberSyncAt`; nobody inside MTB3A renames it. A Malafat firm may have no MTB3A record at all: it renames in Team.
+
 ## ADR-844: a change of plan sends Stripe no tax rate, and an address that moves re-taxes the schedule (MUT-2750; amends ADR-290, ADR-291, ADR-809), 2027-01-02
 
 **Status:** Built, not released. Seen in Stripe's test mode on 2027-01-02: see Consequences.

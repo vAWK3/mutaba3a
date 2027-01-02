@@ -5,6 +5,12 @@
 
 ## 2027-01-02 — Team Admins change names and logo on the setup page (MUT-2891, 1.710.0)
 
+## 2027-01-02 — Malafat sends a renamed firm’s name (MAL-2041, 1.711.0)
+
+- `PUT /v1/integration/firm-name` (firm key, `integration:write`); audited; the Team sync passes the name on.
+
+## 2027-01-02 — Team Admins change names and logo on the setup page (MUT-2891, 1.709.0)
+
 - A Team Admin who is no owner in MTB3A may change the names per language and the logo; `rights.business.editNames` says so. Removal or demotion counts at once; Team silent refuses.
 
 ## 2027-01-02 - MUT-2890: a supplier's country; a supplier abroad is never a T line of the PCN874
