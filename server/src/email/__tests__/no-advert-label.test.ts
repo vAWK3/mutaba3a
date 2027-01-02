@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { decoded } from '../../test/mail-html.js';
 import { TEMPLATE_IDS, type MailTemplateId } from '../ports.js';
 import { renderMail } from '../templates/index.js';
 import type { UserLocale } from '../../repositories/ports.js';
@@ -22,9 +23,11 @@ describe('no advertisement label in any mail', () => {
 
   for (const { name, id, vars } of cases) {
     for (const locale of LOCALES) {
-      it(`${name} (${locale}): subject has no label, and no label opens the text`, () => {
+      it(`${name} (${locale}): subject and page title have no label, and no label opens the text`, () => {
         const mail = renderMail(id, locale, vars as never, FRAME);
         for (const label of LABELS) expect(mail.subject).not.toContain(label);
+        // MUT-2881: a browser tab or a saved copy shows the title: the subject, no more.
+        expect(decoded(mail.html.match(/<title>([\s\S]*?)<\/title>/)![1]!)).toBe(mail.subject);
         for (const label of ['פרסומת', 'إعلان:', 'Advertisement:']) expect(mail.text).not.toContain(label);
       });
     }

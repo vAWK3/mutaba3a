@@ -1,6 +1,6 @@
 import type { UserLocale } from '../../repositories/ports.js';
 import type { RenderedMail } from '../ports.js';
-import { cleaned, renderMail, value, type Block } from '../../vendor/mail/index.js';
+import { cleaned, escaped, renderMail, value, type Block } from '../../vendor/mail/index.js';
 import type { MailDesign } from './design.js';
 import { STORE_BADGES, type StepChip, type StoreId } from './look.js';
 
@@ -160,6 +160,7 @@ export function renderLayout(locale: UserLocale, body: MailBody, design: MailDes
     stop: body.optOut ? checkedHref(body.optOut.href) : undefined,
     contact: ADVERTISER_CONTACT,
   });
-  // ADR-602 (MUT-2050): no subject carries an advertisement label, which the shared design adds to an offer.
-  return { subject: design.type === 'offer' ? body.subject : subject, html, text };
+  // ADR-602 (MUT-2050, MUT-2881): no advertisement label, which the shared design adds to an offer's subject and page title.
+  if (design.type !== 'offer') return { subject, html, text };
+  return { subject: body.subject, html: html.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escaped(body.subject)}</title>`), text };
 }
