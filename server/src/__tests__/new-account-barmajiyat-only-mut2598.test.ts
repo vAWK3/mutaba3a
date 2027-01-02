@@ -127,6 +127,19 @@ describe('MUT-2598: own sign-up is closed while Barmajiyat’s stays open', () =
     expect(closed).not.toHaveProperty('barmajiyatSignupOnly');
   });
 
+  it.each(['ios', 'android'])('tells an %s build up to 57 that sign-up is closed, so it hides its own Create account; a later one and the portal are told as before', async (platform) => {
+    const { off, on } = setup();
+    const doors = async (h: AccountantHarness, build?: string) =>
+      read(await h.app.request('/v1/self-service', { headers: { 'x-app-platform': platform, ...(build === undefined ? {} : { 'x-app-build': build }) } }));
+    for (const build of ['50', '57']) expect(await doors(on, build)).toMatchObject({ signup: false, barmajiyatSignupOnly: true, barmajiyatSignIn: true });
+    for (const build of ['58', '60', 'x', undefined]) expect(await doors(on, build)).toMatchObject({ signup: true, barmajiyatSignupOnly: true });
+    // The setting off: nothing depends on the build.
+    expect(await doors(off, '57')).toEqual(await doors(off, '60'));
+    expect(await doors(off, '57')).toMatchObject({ signup: true });
+    // A build with no phone platform (the portal, the website) is not asked.
+    expect(await read(await on.app.request('/v1/self-service', { headers: { 'x-app-build': '57' } }))).toMatchObject({ signup: true });
+  });
+
   it('mails no sign-up link and takes no sign-up', async () => {
     const { on } = setup();
     const res = await on.app.request('/v1/signups', json({ email: 'new@studio.ps', locale: 'en', turnstileToken: 'ok' }, SAME_ORIGIN));
