@@ -107,6 +107,8 @@ DATABASE_URL=… STRIPE_SECRET_KEY=… npm run billing:held -- --live     # with
 - Closing a monthly bill also needs `MALAFAT_PAYS`, `STARTER_PLAN`, `PILOT_END` and `PAID_BUSINESS_CAPS`, as the server has them.
 - Use `--apply` only once every server runs the version that has this command: an older one doesn't make its checks.
 - Retried after the 4th of a later month, what was bought is on, and the months that began while it was held are not charged.
+  A monthly upgrade can't be retried once the next charge day has passed (MUT-2886): it is held again, so refund it and close it.
+  Retry a held upgrade only once every server runs the same version.
   A retried upgrade takes back what waited meanwhile for an add-on the new plan includes.
 
 A change of this setting no longer causes one: a payment is finished with the tax it was written with.

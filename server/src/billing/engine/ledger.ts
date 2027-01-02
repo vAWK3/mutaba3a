@@ -1284,8 +1284,9 @@ export class Ledger {
     const today = this.today();
     // One that starts while the plan before still carries it runs until this one.
     org.lines = org.lines.filter((l) => !(c.includes?.includes(l.line) && l.since > today && l.since >= plan.since));
+    // By what the plan includes, not by what is still on: an add-on its owner had ended may be gone by the time a held payment is finished.
+    for (const line of c.includes ?? []) this.dropUnasked(org, line, today);
     for (const l of org.lines) if (c.includes?.includes(l.line)) {
-      this.dropUnasked(org.lines, l, today);
       // Not charged yet this month: it ends today, before it is.
       const paidTo = this.cat(l.line).pack ? this.periodEnd(l, today) : l.paid && l.paid.to >= today ? l.paid.to : today;
       const before = addDays(plan.since, -1), to = paidTo > before ? paidTo : before;
@@ -1298,13 +1299,13 @@ export class Ledger {
    * MUT-2885: a held payment is finished as of the day it was taken. What was charged for the add-on after that day, and waited
    * for the payment, was never asked and is in the plan: it goes. (A step taken today has nothing charged after it.)
    */
-  private dropUnasked(lines: OwnLine[], l: OwnLine, today: Day): void {
+  private dropUnasked(org: OrgState, line: string, today: Day): void {
     for (const [key, c] of Object.entries(this.s.charges)) {
       const doc = c.invoiceId === null ? undefined : this.s.invoices[c.invoiceId];
-      if (c.status !== 'due' || doc === undefined || doc.paymentId !== undefined || doc.issuedOn <= today || c.line !== l.line || lines !== this.s.orgs[c.orgId]?.lines) continue;
+      if (c.status !== 'due' || doc === undefined || doc.paymentId !== undefined || doc.issuedOn <= today || c.line !== line || this.s.orgs[c.orgId] !== org) continue;
       delete this.s.charges[key];
-      delete this.s.orgs[c.orgId]!.whole?.[key];
-      delete l.paid;
+      delete org.whole?.[key];
+      for (const l of org.lines) if (l.line === line) delete l.paid;
       this.total(doc);
     }
   }
