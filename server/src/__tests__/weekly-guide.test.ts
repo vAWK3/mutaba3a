@@ -281,7 +281,10 @@ describe('the weekly guide: the run', () => {
     const [mail] = mailsTo(s, p.email);
     expect(mail!.subject).toBe('امسح إيصالًا في ثوانٍ');
     expect(mail!.html).toContain('dir="rtl"');
-    expect(mail!.html).not.toMatch(/إعلانية|رسالة خدمة|פרסומת/);
+    // MUT-2877 (Basel, 2027-01-02): the footer says it is promotional, once; no other advertisement wording.
+    const promotional = 'هذه رسالة إعلانية من متابعة';
+    expect(mail!.html.split(promotional)).toHaveLength(2);
+    expect(mail!.html.replace(promotional, '')).not.toMatch(/إعلانية|رسالة خدمة|פרסומת/);
     expect(mail!.headers?.['List-Unsubscribe']).toContain('mail=weekly-guide&token=');
     expect(mail!.text).toContain('/mail-off?mail=weekly-guide#');
   });

@@ -464,6 +464,7 @@ const OPT_OUT_IDS: MailTemplateId[] = [
   'pilot-end-d14', 'pilot-end-d7', 'pilot-end-d1', 'pilot-end-end', 'pilot-end-grace-over', 'earlier-welcome', 'product-news', 'weekly-guide',
   'tax-identity-changed', 'tax-details-reminder', 'office-write-notice', 'review-open',
 ];
+const PROMOTIONAL = { en: 'This is a promotional email from MTB3A', ar: 'هذه رسالة إعلانية من متابعة', he: 'זוהי הודעה שיווקית מ-MTB3A' };
 const bodyOf = (id: MailTemplateId, locale: 'en' | 'ar' | 'he' = 'en') => (COPY[id][locale] as (v: never) => { details?: unknown; optOut?: { href: string } })(SAMPLE[id] as never);
 const LOCALES = ['en', 'ar'] as const;
 /** Today's subjects (captured before the rewrite); the frame must not change a word. */
@@ -558,6 +559,16 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'tax-details-reminder': { en: 'Complete the business details of “Sader Studio” to issue', ar: 'أكمِل تفاصيل «Sader Studio» للإصدار' },
 };
 const attrOf = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
+
+describe.each(TEMPLATE_IDS)('the promotional line (MUT-2877): %s', (id) => {
+  it.each(['en', 'ar', 'he'] as const)('is in the footer of an offer, above the advertiser, and on no other mail (%s)', (locale) => {
+    const mail = renderMail(id, locale, SAMPLE[id] as never, FRAME);
+    for (const part of [seen(mail.html), seen(mail.text)]) {
+      expect(part.includes(`${PROMOTIONAL[locale]} ${SENDER_LINE.trim()}`)).toBe(OFFER_IDS.includes(id));
+      if (!OFFER_IDS.includes(id)) expect(part).not.toContain(PROMOTIONAL[locale]);
+    }
+  });
+});
 
 describe.each(CUSTOMER_IDS)('MUT-468 frame: %s', (id) => {
   const vars = SAMPLE[id];

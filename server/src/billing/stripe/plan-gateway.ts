@@ -2,6 +2,7 @@ import Stripe from 'stripe';
 import { CATALOG_FAILURE_TTL_MS, CATALOG_TTL_MS } from './checkout-gateway.js';
 import { STRIPE_API_VERSION, StripeGatewayError, toGatewayError } from './gateway.js';
 import { PAUSE_FROM_METADATA, PAUSE_MONTHS_METADATA, pauseOf, periodEndOf, stateOf } from './mirror.js';
+import { PhaseWouldLose, phasesLeft, phaseWithRates, scheduleHas } from './schedule-phases.js';
 import type { FailedPaymentFacts } from '../card-failed-mail.js';
 import { SWITCH_AFTER_PAID_INVOICES, type CancellationReason } from '../retention.js';
 
@@ -62,12 +63,14 @@ export interface PlanGateway {
   /**
    * MUT-750 (ADR-290): re-taxes the item after the billing address moved into or out of Israel, from the next invoice
    * (no proration). Keyed on the subscription, the new country and the minute: a redelivery makes one change.
+   * MUT-2750: with a schedule on it, the schedule is what is changed, in every part left, or its next part would bring the
+   * old rate back. Nothing is sent when all of it is right already. It refuses, changing nothing, when a part can't be sent back whole.
    */
-  retax(input: RetaxInput): Promise<void>;
+  retax(input: RetaxInput): Promise<'changed' | 'unchanged'>;
   /**
    * MUT-734 (ADR-291): an upgrade, as the yearly switch: the item moves to `priceId` at the previewed proration date,
    * charged now (`always_invoice`), and a payment that didn't go through leaves the plan as it was
-   * (`pending_if_incomplete`). The item's tax rates go with it (ADR-290); `mutaba3a_plan` names the new plan.
+   * (`pending_if_incomplete`). The item keeps its own tax rates: none are sent (MUT-2750, ADR-844); `mutaba3a_plan` names the new plan.
    */
   changePlan(input: SwitchInput & { plan: string }): Promise<SwitchResult>;
   /**
@@ -104,6 +107,10 @@ export interface RetaxInput {
   /** The billing address's new country (null: none); names the idempotency key. */
   country: string | null;
   taxRates: string[];
+  /** MUT-2750: the schedule on it (`LivePlan.scheduleId`), if any. */
+  scheduleId?: string | null;
+  /** With a schedule: the subscription's item has these rates already, and automatic tax is off. */
+  itemIsRight?: boolean;
 }
 
 export type CardRetryResult = { outcome: 'paid' | 'declined' | 'needs-action'; hostedInvoiceUrl: string | null };
@@ -158,7 +165,10 @@ export interface SwitchInput {
   itemId: string;
   yearlyPriceId: string;
   prorationDate: Date;
-  /** MUT-750 (ADR-290): the item's tax rates, sent explicitly with the new price so an Israeli plan keeps its VAT. */
+  /**
+   * The item's tax rates (`LivePlan.taxRateIds`), for the preview only: a change sent with `pending_if_incomplete` may not
+   * carry them, and Stripe keeps the item's own (MUT-2750, ADR-844).
+   */
   taxRates?: string[];
   /** MUT-2740: whether Stripe's automatic tax is on now (`LivePlan.automaticTax`): the change turns it off first. */
   automaticTax: boolean;
@@ -277,12 +287,13 @@ export function createPlanGateway(options: PlanGatewayOptions): PlanGateway {
     },
     async switchToYearly(input) {
       await automaticTaxOff(input);
+      // MUT-2750 (ADR-844): no `tax_rates` either. Stripe refuses them here, and the item keeps its own.
       // D4: no `discounts` here, ever: the switch carries no coupon, the launch offer's included.
       const sub = await wrapped(() =>
         stripe.subscriptions.update(
           input.subscriptionId,
           {
-            items: [{ id: input.itemId, price: input.yearlyPriceId, ...taxRatesOf(input) }],
+            items: [{ id: input.itemId, price: input.yearlyPriceId }],
             proration_behavior: 'always_invoice',
             proration_date: seconds(input.prorationDate),
             payment_behavior: 'pending_if_incomplete',
@@ -301,7 +312,7 @@ export function createPlanGateway(options: PlanGatewayOptions): PlanGateway {
         stripe.subscriptions.update(
           input.subscriptionId,
           {
-            items: [{ id: input.itemId, price: input.yearlyPriceId, ...taxRatesOf(input) }],
+            items: [{ id: input.itemId, price: input.yearlyPriceId }],
             proration_behavior: 'always_invoice',
             proration_date: seconds(input.prorationDate),
             payment_behavior: 'pending_if_incomplete',
@@ -340,7 +351,8 @@ export function createPlanGateway(options: PlanGatewayOptions): PlanGateway {
     async releaseSchedule(scheduleId) {
       await wrapped(() => stripe.subscriptionSchedules.release(scheduleId, {}, { idempotencyKey: `mut734-release-${scheduleId}-${minuteOf(options.now())}` }));
     },
-    async retax({ subscriptionId, itemId, country, taxRates }) {
+    async retax({ subscriptionId, itemId, country, taxRates, scheduleId, itemIsRight }) {
+      if (scheduleId) return retaxSchedule(scheduleId, subscriptionId, country, taxRates, itemIsRight === true);
       await wrapped(() =>
         stripe.subscriptions.update(
           subscriptionId,
@@ -348,6 +360,7 @@ export function createPlanGateway(options: PlanGatewayOptions): PlanGateway {
           { idempotencyKey: `mut750-retax-${subscriptionId}-${country ?? 'none'}-${minuteOf(options.now())}` },
         ),
       );
+      return 'changed';
     },
     async schedulePause({ subscriptionId, from, resumesAt, months }) {
       await wrapped(() =>
@@ -444,6 +457,21 @@ export function createPlanGateway(options: PlanGatewayOptions): PlanGateway {
     );
   }
 
+  /** MUT-2750: the days running now and every part after them, in one call; the subscription's item follows its running part. */
+  async function retaxSchedule(scheduleId: string, subscriptionId: string, country: string | null, taxRates: string[], itemIsRight: boolean): Promise<'changed' | 'unchanged'> {
+    const schedule = await wrapped(() => stripe.subscriptionSchedules.retrieve(scheduleId));
+    if (itemIsRight && scheduleHas(schedule, taxRates)) return 'unchanged';
+    if (schedule.status !== 'active' || !schedule.current_phase) throw new StripeGatewayError({ code: 'schedule_not_running', type: 'UnexpectedResponse', requestId: null, transient: false });
+    await wrapped(() =>
+      stripe.subscriptionSchedules.update(
+        scheduleId,
+        { phases: phasesLeft(schedule).map((phase) => phaseWithRates(phase, () => taxRates, false)), proration_behavior: 'none' },
+        { idempotencyKey: `mut2750-retax-${subscriptionId}-${country ?? 'none'}-${minuteOf(options.now())}` },
+      ),
+    );
+    return 'changed';
+  }
+
   /** D7: the month Resume now charges, the subscription's own price for its new period, collected at once. */
   async function chargeMonth(sub: Stripe.Subscription, key: string): Promise<EndPauseResult> {
     const item = sub.items.data[0];
@@ -513,11 +541,12 @@ async function wrapped<T>(call: () => Promise<T>): Promise<T> {
   try {
     return await call();
   } catch (err) {
+    if (err instanceof PhaseWouldLose) throw new StripeGatewayError({ code: `schedule_${err.field}`, type: 'UnexpectedResponse', requestId: null, transient: false });
     throw toGatewayError(err);
   }
 }
 
-/** MUT-750: an item update names its tax rates only when it has some; Stripe keeps none on an item that had none. */
+/** MUT-750: an item names its tax rates only when it has some; Stripe keeps none on an item that had none. */
 function taxRatesOf(input: Pick<SwitchInput, 'taxRates'>): { tax_rates?: string[] } {
   return input.taxRates && input.taxRates.length > 0 ? { tax_rates: input.taxRates } : {};
 }

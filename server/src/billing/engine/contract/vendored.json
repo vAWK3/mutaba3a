@@ -1,7 +1,7 @@
 {
   "source": "barmajiyat-platform services/billing",
-  "ref": "fix/bar-369-own-days",
-  "commit": "badef13fa",
+  "ref": "origin/mac-main",
+  "commit": "8ea6aba7d",
   "version": "0.21.0",
   "files": {
     "engine.openapi.yaml": "d549d968c8d97e3bb72b5bedb6c3413e7c8981f7294c9b702eb3ef9a05d9878d",

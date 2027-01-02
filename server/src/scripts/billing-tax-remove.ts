@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import Stripe from 'stripe';
 import { BILLING_TAX_LAYERS, parseBillingTaxJurisdictions, type BillingTaxLayer } from '../billing/jurisdictions/index.js';
 import { STRIPE_API_VERSION } from '../billing/stripe/gateway.js';
+import { idOf, PhaseWouldLose, phasesLeft, phaseWithRates, type RateRef } from '../billing/stripe/schedule-phases.js';
 
 /**
  * MUT-2740 (ADR-809): takes our tax rate off the subscriptions sold with it, in every country whose tax is off. Their next
@@ -41,52 +42,14 @@ function countryOfRate(rate: Stripe.TaxRate, layers: readonly BillingTaxLayer[])
   return layers.find((l) => !rate.inclusive && rate.metadata?.[l.providerRate.metadataKey] === l.country)?.country ?? null;
 }
 
-type RateRef = string | Stripe.TaxRate;
-const rateId = (rate: RateRef): string => (typeof rate === 'string' ? rate : rate.id);
-const idOf = (ref: string | { id: string }): string => (typeof ref === 'string' ? ref : ref.id);
-/** What is left of an item's rates; Stripe clears them with an empty string. */
-const without = (rates: readonly RateRef[], gone: ReadonlySet<string>): string[] | '' => {
-  const kept = rates.map(rateId).filter((id) => !gone.has(id));
-  return kept.length > 0 ? kept : '';
-};
-
-const isEmpty = (v: unknown): boolean => v === null || v === undefined || v === '' || v === false || (typeof v === 'object' && Object.values(v).every(isEmpty));
-const PHASE_KEPT: ReadonlySet<string> = new Set(['items', 'start_date', 'end_date', 'currency', 'proration_behavior', 'automatic_tax', 'discounts', 'metadata', 'collection_method', 'default_payment_method', 'description', 'billing_cycle_anchor', 'trial_end']);
-const ITEM_KEPT: ReadonlySet<string> = new Set(['price', 'plan', 'quantity', 'metadata', 'tax_rates']);
-function onlyKnown(part: object, known: ReadonlySet<string>): void {
-  for (const [key, value] of Object.entries(part)) {
-    const ownIssuer = key === 'invoice_settings' && isEmpty({ ...(value as object | null), issuer: null }) && ((value as Stripe.SubscriptionSchedule.Phase.InvoiceSettings | null)?.issuer?.type ?? 'self') === 'self';
-    if (!known.has(key) && !isEmpty(value) && !ownIssuer) throw new Left(`its schedule has ${key}, which this script would lose`);
-  }
-}
-
-/** A phase as Stripe gave it, sent back whole without the rates. Stripe replaces a phase, so what can't be sent back stops it. */
-function phaseWithout(phase: Stripe.SubscriptionSchedule.Phase, gone: ReadonlySet<string>): Stripe.SubscriptionScheduleUpdateParams.Phase {
-  onlyKnown(phase, PHASE_KEPT);
-  return {
-    items: phase.items.map((item) => {
-      onlyKnown(item, ITEM_KEPT);
-      return { price: idOf(item.price), ...(item.quantity !== undefined ? { quantity: item.quantity } : {}), ...(isEmpty(item.metadata) ? {} : { metadata: item.metadata! }), tax_rates: without(item.tax_rates ?? [], gone) };
-    }),
-    start_date: phase.start_date,
-    end_date: phase.end_date,
-    proration_behavior: phase.proration_behavior,
-    ...(phase.automatic_tax ? { automatic_tax: { enabled: phase.automatic_tax.enabled } } : {}),
-    ...(phase.discounts.length > 0 ? { discounts: phase.discounts.map((d) => (d.discount ? { discount: idOf(d.discount) } : d.coupon ? { coupon: idOf(d.coupon) } : { promotion_code: idOf(d.promotion_code!) })) } : {}),
-    ...(isEmpty(phase.metadata) ? {} : { metadata: phase.metadata! }),
-    ...(phase.collection_method ? { collection_method: phase.collection_method } : {}),
-    ...(phase.default_payment_method ? { default_payment_method: idOf(phase.default_payment_method) } : {}),
-    ...(phase.description ? { description: phase.description } : {}),
-    ...(phase.billing_cycle_anchor ? { billing_cycle_anchor: phase.billing_cycle_anchor } : {}),
-    ...(phase.trial_end ? { trial_end: phase.trial_end } : {}),
-  };
-}
+/** What is left of an item's rates. */
+const without = (rates: readonly RateRef[], gone: ReadonlySet<string>): string[] => rates.map(idOf).filter((id) => !gone.has(id));
+/** Stripe clears an item's rates with an empty string. */
+const sent = (rates: string[]): string[] | '' => (rates.length > 0 ? rates : '');
 
 type Schedule = Stripe.SubscriptionSchedule;
 /** The rates of the days running now, once each. */
 const ratesOf = (sub: Stripe.Subscription): Stripe.TaxRate[] => once([...sub.items.data.flatMap((item) => item.tax_rates ?? []), ...(sub.default_tax_rates ?? [])]);
-/** The parts of a schedule that still count: the one running now and those after it. */
-const phasesLeft = (schedule: Schedule): Stripe.SubscriptionSchedule.Phase[] => schedule.phases.filter((p) => schedule.current_phase === null || p.start_date >= schedule.current_phase.start_date);
 const phaseRates = (phase: Stripe.SubscriptionSchedule.Phase): Stripe.TaxRate[] =>
   once([...phase.items, ...phase.add_invoice_items].flatMap((item) => item.tax_rates ?? []).concat(phase.default_tax_rates ?? []));
 const once = (rates: Stripe.TaxRate[]): Stripe.TaxRate[] => [...new Map(rates.map((r) => [r.id, r])).values()];
@@ -116,11 +79,11 @@ async function remove(stripe: Stripe, id: string, isOff: (rate: Stripe.TaxRate) 
   if (schedule) {
     if (schedule.status !== 'active' || !schedule.current_phase) throw new Left('its schedule is not running');
     if ((sub.default_tax_rates ?? []).some((r) => gone.has(r.id))) throw new Left('the rate is on the whole subscription, and it has a schedule');
-    await stripe.subscriptionSchedules.update(schedule.id, { phases: phasesLeft(schedule).map((p) => phaseWithout(p, gone)), proration_behavior: 'none' });
+    await stripe.subscriptionSchedules.update(schedule.id, { phases: phasesLeft(schedule).map((p) => phaseWithRates(p, (rates) => without(rates, gone))), proration_behavior: 'none' });
   } else {
-    const items = sub.items.data.filter((item) => (item.tax_rates ?? []).some((r) => gone.has(r.id))).map((item) => ({ id: item.id, tax_rates: without(item.tax_rates ?? [], gone) }));
+    const items = sub.items.data.filter((item) => (item.tax_rates ?? []).some((r) => gone.has(r.id))).map((item) => ({ id: item.id, tax_rates: sent(without(item.tax_rates ?? [], gone)) }));
     const defaults = sub.default_tax_rates ?? [];
-    await stripe.subscriptions.update(id, { ...(items.length > 0 ? { items } : {}), ...(defaults.some((r) => gone.has(r.id)) ? { default_tax_rates: without(defaults, gone) } : {}), proration_behavior: 'none' });
+    await stripe.subscriptions.update(id, { ...(items.length > 0 ? { items } : {}), ...(defaults.some((r) => gone.has(r.id)) ? { default_tax_rates: sent(without(defaults, gone)) } : {}), proration_behavior: 'none' });
   }
   const after = await readOne(stripe, id);
   if (!isClean(carriedBy(after.sub, after.schedule, isOff))) throw new Left('Stripe still shows the rate');
@@ -243,7 +206,7 @@ export async function main(argv: readonly string[], io: TaxRemoveIo): Promise<nu
       print(`REMOVED  ${id}`);
     } catch (err) {
       left += 1;
-      print(`LEFT     ${id}  ${err instanceof Left ? err.message : `Stripe refused (${codeOf(err)})`}`);
+      print(`LEFT     ${id}  ${err instanceof Left || err instanceof PhaseWouldLose ? err.message : `Stripe refused (${codeOf(err)})`}`);
     }
   }
   print(`${found.size - left} removed, ${left} left`);

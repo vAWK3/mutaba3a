@@ -3,6 +3,20 @@
 - Changed: an organization keeps the days of each open bill (`bills`), and `pastDue` is worked out from them: the first refusal, and the first read-only day. Any bill past its day turns the paid apps off; paying one never moves another's. Retries, and "refused again is off at once" (BAR-348), are for each bill. What was unpaid before keeps the days the business had.
 - Files: server/src/billing/engine/ledger.ts, the vendored contract, its harness and paid-while-behind tests.
 
+## 2027-01-02 - MUT-2765: /recover fills in the email the phone app passes after a #
+
+`/recover#email=…` (Basel, 2027-01-02): `takeLinkedEmail` runs first in `src/hosted/main.tsx`, puts a plausible address in the field's memory and takes the fragment off the address before the router, Sentry or PostHog start. Nothing is sent until the person presses send. Deploy the portal before the phone build that sends it. Not tested in a browser.
+
+## 2027-01-02 - A held upgrade can be retried after the next charge day (MUT-2886)
+- Why: an upgrade held on 2 April was priced with April unpaid. On the 4th April was written under the smaller plan, and the retry then took it for paid, credited it, got another total and was held again.
+- Changed: finishing it takes back that month's charge of the smaller plan, when its card was never asked, and prices the upgrade as it was paid. A later month already charged under the smaller plan stays, isn't charged again, and is credited at what was paid for it if the plan changes again. It is held again, and refunded, when a year or extra users were charged under the smaller plan meanwhile. Found by the second reader: a smaller plan its owner had ended before the upgrade was still asked for that month, which was paid twice. Closed instead, April is asked for once, as before.
+- Files: server/src/billing/engine/ledger.ts; tests service, prisma-engine; docs/operations/billing-tax.md.
+
+## 2027-01-02 - A subscription with our VAT rate can upgrade and go yearly, and an address change reaches its schedule (MUT-2750, ADR-844)
+- Why: Stripe refuses `tax_rates` with `pending_if_incomplete`, and the re-tax after an address change left a scheduled downgrade with the old rate.
+- Changed: both changes send no rate (Stripe keeps the item's own); the re-tax rewrites the schedule when there is one. With no tax, requests are unchanged to the byte. Not run against Stripe: sandbox checks 5 and 9 are to be run again.
+- Files: server/src/billing/stripe/{plan-gateway,retax,schedule-phases}.ts, server/src/scripts/billing-tax-remove.ts; tests plan-gateway, retax; docs/operations/billing-tax.md; .claude/DECISIONS.md (ADR-844).
+
 ## 2027-01-02 - A held plan upgrade stops the same month's charge under the smaller plan (MUT-2878)
 - Why: second read of 45a710bf0. The two-payer guard matched the line's name, so a held upgrade (written on the bigger plan) did not stop the daily run asking the card for the same month on the smaller one: paid twice.
 - Changed: for a plan, the guard matches the app and the month, and an add-on the held plan includes. Three tests: those two, and that on a shared document only who pays waits behind another payer’s held payment.

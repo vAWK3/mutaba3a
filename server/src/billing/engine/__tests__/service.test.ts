@@ -206,6 +206,252 @@ describe('when the money and the answer come apart', () => {
     const bill = memory.amend((s) => s.invoices[april.documentId!]!);
     expect([bill.status, bill.totalMinor]).toEqual(['paid', april.totalMinor]);
   });
+  // MUT-2886: Starter by the month (240), and an upgrade to Professional (720) that is held. VAT 18%.
+  async function heldMonthly(on: string, o: { addOn?: string; interval?: 'year'; endFirst?: true; nextPayer?: true } = {}) {
+    const { h, orgId, accountId } = await paying();
+    h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a', 'malafat'] }]));
+    const uid = Object.values((await h.store.read()).accounts)[0]!.ownerUid;
+    const take = (line: string, body: object = {}) => h.call('PUT', `/engine/v1/orgs/${orgId}/lines/${line}`, { uid, body });
+    const memory = h.store as MemoryEngineStore;
+    const at = async (d: string, t = '12') => { h.setNow(new Date(`${d}T${t}:00:00Z`)); await h.engine.job(); };
+    const by = o.interval ? { interval: o.interval } : {};
+    expect((await take('malafat.starter', by)).status).toBeLessThan(300);
+    if (o.addOn) expect((await take(o.addOn)).status).toBeLessThan(300);
+    for (const d of ['2027-04-04', '2027-05-04', '2027-06-04']) if (d < on) await at(d);
+    await at(on, '05');
+    if (o.endFirst) expect((await h.call('DELETE', `/engine/v1/orgs/${orgId}/lines/malafat.starter`, { uid })).status).toBeLessThan(300);
+    if (o.nextPayer) {
+      const next = ((await h.call('POST', '/engine/v1/accounts', { uid, body: { ...ACCOUNT, name: 'Next' } })).body as { id: string }).id;
+      await h.engine.saveCard(next, CARD);
+      const set = await h.call('PUT', `/engine/v1/orgs/${orgId}/payer`, { uid, body: { accountId: next } });
+      expect([set.status, set.body]).toEqual([200, expect.anything()]);
+    }
+    h.collector.failBefore = new BillHeld('total');
+    expect((await take('malafat.professional', by)).status).toBe(503);
+    h.collector.failBefore = null;
+    const [held] = await h.store.heldPayments(), asked = h.collector.charged.length;
+    const retry = async () => {
+      h.collector.results.set(held!.id, { paid: true, stripeInvoiceId: 'in_seen' });
+      await h.engine.retryHeld(held!.id, { stripeInvoiceId: 'in_seen' }, { reason: 'test', facts: {} });
+      await h.engine.job();
+      return h.store.heldPayments();
+    };
+    const plans = () => memory.charges.filter((c) => /malafat\.(starter|professional)$/.test(c.line)).map((c) => [c.line.slice(8), c.month, c.status, c.totalMinor]);
+    const waits = () => memory.amend((s) => Object.values(s.invoices).filter((i) => i.status === 'due' || i.status === 'open'));
+    const line = () => memory.amend((s) => structuredClone(s.orgs[orgId]!.lines.filter((l) => l.plan)));
+    return { h, orgId, accountId, uid, take, memory, at, held: held!, asked, retry, plans, waits, line };
+  }
+  const PRO = Math.round(72000 * 1.18), STARTER = Math.round(24000 * 1.18), UPGRADE = Math.round(Math.round((72000 * 29) / 30) * 1.18);
+  const since = (h: Awaited<ReturnType<typeof heldMonthly>>) => h.h.collector.charged.slice(h.asked);
+
+  it.each(['2027-04-04', '2027-04-20', '2027-05-03'])('a monthly upgrade held before the charge day and retried on %s is on, and April is paid for once (MUT-2886)', async (back) => {
+    const t = await heldMonthly('2027-04-02');
+    expect(t.held.totalMinor).toBe(UPGRADE);
+    await t.at('2027-04-04');
+    expect(t.plans()).toContainEqual(['starter', '2027-04', 'due', STARTER]);
+    await t.at(back);
+    expect(await t.retry()).toEqual([]);
+    expect(t.plans().filter(([, month]) => month === '2027-04')).toEqual([['professional', '2027-04', 'paid', UPGRADE]]);
+    expect(t.line()).toMatchObject([{ line: 'malafat.professional', paid: { from: '2027-04-02', to: '2027-04-30' } }]);
+    expect(t.waits()).toEqual([]);
+    expect(since(t)).toEqual([]);
+    await t.at('2027-05-04');
+    await t.at('2027-06-04');
+    expect(since(t)).toEqual([PRO, PRO]);
+  });
+  it.each(['2027-05-04', '2027-05-20'])('retried on %s, after May was asked for under the smaller plan, neither month is asked for again (MUT-2886)', async (back) => {
+    const t = await heldMonthly('2027-04-02');
+    await t.at('2027-04-04');
+    await t.at('2027-05-04');
+    expect(since(t)).toEqual([STARTER]);
+    await t.at(back);
+    expect(await t.retry()).toEqual([]);
+    expect(t.plans().slice(-3).sort()).toEqual([['professional', '2027-04', 'paid', UPGRADE], ['starter', '2027-03', 'paid', expect.any(Number)], ['starter', '2027-05', 'paid', STARTER]]);
+    expect(t.line()).toMatchObject([{ line: 'malafat.professional', paid: { from: '2027-04-02', to: '2027-05-31' } }]);
+    await t.at('2027-05-28');
+    expect(since(t)).toEqual([STARTER]);
+    await t.at('2027-06-04');
+    expect(since(t)).toEqual([STARTER, PRO]);
+  });
+  it('retried on the morning of May’s charge day, before the card is asked, May is asked for once (MUT-2886)', async () => {
+    const t = await heldMonthly('2027-04-02');
+    await t.at('2027-04-04');
+    await t.at('2027-05-04', '05');
+    expect(since(t)).toEqual([]);
+    expect(await t.retry()).toEqual([]);
+    await t.at('2027-05-04');
+    await t.at('2027-05-05');
+    expect(since(t)).toEqual([STARTER]);
+  });
+  it('closed instead, April is asked for once under the smaller plan (MUT-2886)', async () => {
+    const t = await heldMonthly('2027-04-02');
+    await t.at('2027-04-04');
+    await t.h.engine.closeHeld(t.held.id, { reason: 'test', facts: {} });
+    await t.at('2027-04-05');
+    await t.at('2027-04-06');
+    expect(since(t)).toEqual([STARTER]);
+    expect(t.line()).toMatchObject([{ line: 'malafat.starter' }]);
+  });
+  it('held after the month was paid, it is retried past the next charge day as before: the credit stays (MUT-2886)', async () => {
+    const t = await heldMonthly('2027-04-20');
+    await t.at('2027-05-04');
+    expect(await t.retry()).toEqual([]);
+    expect(t.plans().filter(([line]) => line === 'professional')).toEqual([['professional', '2027-04', 'paid', t.held.totalMinor]]);
+    expect(since(t)).toEqual([STARTER]);
+    await t.at('2027-06-04');
+    expect(since(t)).toEqual([STARTER, PRO]);
+  });
+  it('an add-on on the same bill that the bigger plan includes goes with it, and the bill is void (MUT-2886)', async () => {
+    const t = await heldMonthly('2027-04-02', { addOn: 'malafat.custom_domain' });
+    await t.at('2027-04-04');
+    expect(t.waits()).toHaveLength(1);
+    expect(await t.retry()).toEqual([]);
+    await t.at('2027-04-05');
+    expect(t.waits()).toEqual([]);
+    expect(since(t)).toEqual([]);
+  });
+  it('what else is on the bill stays on it, and is asked for alone, with its own VAT (MUT-2886)', async () => {
+    const t = await heldMonthly('2027-04-02', { addOn: 'mtb3a.solo' });
+    await t.at('2027-04-04');
+    const [bill] = t.waits();
+    const solo = bill!.lines.find((l) => l.line === 'mtb3a.solo')!;
+    expect(bill!.lines).toHaveLength(2);
+    expect(await t.retry()).toEqual([]);
+    await t.at('2027-04-05');
+    expect(since(t)).toEqual([solo.totalMinor]);
+    expect(t.memory.amend((s) => s.invoices[bill!.id])).toMatchObject({ status: 'paid', amountMinor: solo.amountMinor, taxMinor: solo.taxMinor, totalMinor: solo.totalMinor });
+  });
+  it.each(['2027-04-20', '2027-05-02', '2027-05-20'])('the smaller plan ended by its owner before the upgrade, retried %s: April is paid for once (MUT-2886)', async (back) => {
+    const t = await heldMonthly('2027-04-02', { endFirst: true });
+    await t.at('2027-04-04');
+    await t.at(back);
+    expect(await t.retry()).toEqual([]);
+    await t.at('2027-05-28');
+    const may = back < '2027-05-04' ? [PRO] : [];
+    expect(since(t)).toEqual(may);
+    expect(t.plans().filter(([, month]) => month === '2027-04')).toEqual([['professional', '2027-04', 'paid', UPGRADE]]);
+    expect(t.waits()).toEqual([]);
+    await t.at('2027-06-04');
+    expect(since(t)).toEqual([...may, PRO]);
+  });
+  it('a second upgrade after the retry credits what was paid for May, not the bigger plan’s price (MUT-2886)', async () => {
+    const t = await heldMonthly('2027-04-02');
+    await t.at('2027-04-04');
+    await t.at('2027-05-04');
+    await t.at('2027-05-10');
+    expect(await t.retry()).toEqual([]);
+    expect(t.line()).toMatchObject([{ paid: { to: '2027-05-31', as: { line: 'malafat.starter' } } }]);
+    expect((await t.take('malafat.firm')).status).toBeLessThan(300);
+    const firm = SUITE_CATALOG.apps.flatMap((a) => a.lines).find((l) => l.line === 'malafat.firm')!.prices.find((p) => p.currency === 'ILS' && p.interval === 'month')!.amountMinor!;
+    const net = Math.round((firm * 22) / 31) - Math.round((24000 * 22) / 31);
+    expect(since(t)).toEqual([STARTER, net + Math.round(net * 0.18)]);
+  });
+  it.each([
+    ['in its first year', '2027-02-02', ['2027-01-04'], ['2027-02-04', '2027-03-04', '2027-03-10'], '2027-03', 3920, '2027-04-04'],
+    ['its first year over since', '2027-12-02', ['2027-11-04'], ['2027-12-04', '2028-01-04', '2028-01-10'], '2028-01', 4900, '2028-02-04'],
+  ] as const)('that credit is what the smaller plan was charged at, %s (MUT-2886)', async (_, on, before, after, month, charged, next) => {
+    const h = harness('2026-12-28');
+    h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a', 'makhzan'] }]));
+    const { uid } = await h.adapter.seedPerson(), orgId = await h.adapter.seedOrg(uid);
+    const accountId = ((await h.call('POST', '/engine/v1/accounts', { uid, body: ACCOUNT })).body as { id: string }).id;
+    await h.engine.saveCard(accountId, CARD);
+    await h.call('PUT', `/engine/v1/orgs/${orgId}/payer`, { uid, body: { accountId } });
+    const take = (line: string) => h.call('PUT', `/engine/v1/orgs/${orgId}/lines/${line}`, { uid, body: {} });
+    const at = async (d: string, t = '12') => { h.setNow(new Date(`${d}T${t}:00:00Z`)); await h.engine.job(); };
+    const memory = h.store as MemoryEngineStore;
+    expect((await take('makhzan.basic')).status).toBeLessThan(300);
+    for (const d of before) await at(d);
+    await at(on, '05');
+    h.collector.failBefore = new BillHeld('total');
+    expect((await take('makhzan.plus')).status).toBe(503);
+    h.collector.failBefore = null;
+    const [held] = await h.store.heldPayments();
+    for (const d of after) await at(d);
+    const small = memory.charges.find((c) => c.line === 'makhzan.basic' && c.month === month)!;
+    h.collector.results.set(held!.id, { paid: true, stripeInvoiceId: 'in_seen' });
+    await h.engine.retryHeld(held!.id, { stripeInvoiceId: 'in_seen' }, { reason: 'test', facts: {} });
+    await h.engine.job();
+    expect(await h.store.heldPayments()).toEqual([]);
+    expect((await take('makhzan.pro')).status).toBeLessThan(300);
+    const pro = memory.charges.find((c) => c.line === 'makhzan.pro')!;
+    await at(next);
+    const full = memory.charges.find((c) => c.line === 'makhzan.pro' && c.month === next.slice(0, 7))!;
+    expect(small.amountMinor).toBe(charged);
+    expect(pro.amountMinor).toBe(Math.round((full.amountMinor * 22) / 31) - Math.round((small.amountMinor * 22) / 31));
+  });
+  it('extra users of the month already charged under the smaller plan: it stays held, and nothing changes (MUT-2886)', async () => {
+    const t = await heldMonthly('2027-04-02');
+    await t.at('2027-04-04');
+    await t.at('2027-05-04', '05');
+    expect((await t.h.call('PUT', `/engine/v1/orgs/${t.orgId}/lines/malafat.extra_users_starter/quantity/2027-04`, { body: { quantity: 8, digest: 'a'.repeat(64) } })).status).toBeLessThan(300);
+    await t.at('2027-05-04');
+    const before = t.plans();
+    expect(await t.retry()).toHaveLength(1);
+    expect(t.plans()).toEqual(before);
+    expect(t.line()).toMatchObject([{ line: 'malafat.starter' }]);
+  });
+  it('a year charged to a new payer under the smaller plan: it stays held, and no year is given away (MUT-2886)', async () => {
+    const t = await heldMonthly('2028-03-02', { interval: 'year', nextPayer: true });
+    await t.at('2028-03-04');
+    await t.at('2028-04-04');
+    await t.at('2028-04-20');
+    const before = t.plans();
+    expect(before.filter(([, month]) => month >= '2028')).toEqual([['starter', '2028-03', 'due', expect.any(Number)], ['starter', '2028-04', 'paid', 288864]]);
+    expect(await t.retry()).toHaveLength(1);
+    expect(t.plans()).toEqual(before);
+    expect(t.line()).toMatchObject([{ line: 'malafat.starter', interval: 'year' }]);
+  });
+  it('a yearly plan that was to renew while its upgrade was held: the year’s charge goes too (MUT-2886)', async () => {
+    const { h, orgId } = await paying();
+    h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a', 'malafat'] }]));
+    const uid = Object.values((await h.store.read()).accounts)[0]!.ownerUid;
+    const take = (line: string) => h.call('PUT', `/engine/v1/orgs/${orgId}/lines/${line}`, { uid, body: { interval: 'year' } });
+    const at = async (d: string, t = '12') => { h.setNow(new Date(`${d}T${t}:00:00Z`)); await h.engine.job(); };
+    expect((await take('malafat.starter')).status).toBeLessThan(300);
+    await at('2028-03-02', '05');
+    h.collector.failBefore = new BillHeld('total');
+    expect((await take('malafat.professional')).status).toBe(503);
+    h.collector.failBefore = null;
+    const [held] = await h.store.heldPayments(), asked = h.collector.charged.length, memory = h.store as MemoryEngineStore;
+    await at('2028-03-04');
+    expect(memory.charges.filter((c) => c.status === 'due').map((c) => [c.line, c.month])).toEqual([['malafat.starter', '2028-03']]);
+    h.collector.results.set(held!.id, { paid: true, stripeInvoiceId: 'in_seen' });
+    await h.engine.retryHeld(held!.id, { stripeInvoiceId: 'in_seen' }, { reason: 'test', facts: {} });
+    for (const d of ['2028-03-05', '2028-04-04']) await at(d);
+    expect(await h.store.heldPayments()).toEqual([]);
+    expect(h.collector.charged).toHaveLength(asked);
+    expect(memory.charges.filter((c) => c.month === '2028-03').map((c) => [c.line, c.status])).toEqual([['malafat.professional', 'paid']]);
+    expect(memory.amend((s) => s.orgs[orgId]!.lines.filter((l) => l.plan))).toMatchObject([{ line: 'malafat.professional', interval: 'year', paid: { from: '2028-03-02', to: '2029-02-28' } }]);
+  });
+  it('a yearly plan upgraded in its last month, its next year charged since, is held again and nothing changes (MUT-2886)', async () => {
+    const { h, orgId } = await paying();
+    h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a', 'malafat'] }]));
+    const uid = Object.values((await h.store.read()).accounts)[0]!.ownerUid;
+    const take = (line: string) => h.call('PUT', `/engine/v1/orgs/${orgId}/lines/${line}`, { uid, body: { interval: 'year' } });
+    const at = async (d: string, t = '12') => { h.setNow(new Date(`${d}T${t}:00:00Z`)); await h.engine.job(); };
+    expect((await take('malafat.starter')).status).toBeLessThan(300);
+    await at('2028-02-10');
+    h.collector.failBefore = new BillHeld('total');
+    expect((await take('malafat.professional')).status).toBe(503);
+    h.collector.failBefore = null;
+    await at('2028-03-04');
+    const [held] = await h.store.heldPayments(), asked = h.collector.charged.length;
+    h.collector.results.set(held!.id, { paid: true, stripeInvoiceId: 'in_seen' });
+    await h.engine.retryHeld(held!.id, { stripeInvoiceId: 'in_seen' }, { reason: 'test', facts: {} });
+    await h.engine.job();
+    expect(await h.store.heldPayments()).toHaveLength(1);
+    expect(h.collector.charged).toHaveLength(asked);
+    expect((h.store as MemoryEngineStore).amend((s) => s.orgs[orgId]!.lines.filter((l) => l.plan).map((l) => l.line))).toEqual(['malafat.starter']);
+  });
+  it('with an unpaid bill of a later month it is held again, and nothing is taken back (MUT-2886)', async () => {
+    const t = await heldMonthly('2027-04-02');
+    await t.at('2027-04-04');
+    t.h.collector.declining.add(`cus_${t.accountId}`);
+    await t.at('2027-05-04');
+    expect(await t.retry()).toHaveLength(1);
+    expect(t.plans()).toContainEqual(['starter', '2027-04', 'due', STARTER]);
+    expect(t.line()).toMatchObject([{ line: 'malafat.starter' }]);
+  });
   it('a refused card is an answer, and buys nothing', async () => {
     const { h, buy, accountId, orgId } = await paying();
     h.collector.declining.add(`cus_${accountId}`);
