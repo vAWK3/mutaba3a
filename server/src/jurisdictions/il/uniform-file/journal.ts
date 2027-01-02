@@ -7,6 +7,7 @@ import {
 } from './accounts.js';
 import type { UniformFileDocument } from './export.js';
 import { linesOfDocument } from '../../../issuing/payment-lines.js';
+import { convertMinor } from '../../../issuing/fx.js';
 
 /**
  * MUT-1156 (ADR-397): the double-entry journal (B100) MTB3A's records make, on a cash basis (Basel, 2026-12-03): income is
@@ -65,7 +66,9 @@ export interface UniformFileExpense {
 }
 
 export interface JournalRefund {
+  /** In `currency`, the Owed's: a foreign one is not shekels. */
   amountMinor: bigint;
+  currency: string;
   method: PaymentMethod;
 }
 
@@ -216,7 +219,7 @@ function documentEntry(doc: UniformFileDocument, input: JournalInput, accounts: 
       }
       const refund = doc.refundId ? input.refunds.get(doc.refundId) : undefined;
       if (refund && refund.amountMinor > 0n) {
-        const back = refund.amountMinor < doc.grossMinor ? refund.amountMinor : doc.grossMinor;
+        const back = refundBack(doc, refund);
         customerLine('D', back);
         moneyLine('C', back, refund.method);
       }
@@ -233,6 +236,19 @@ function documentEntry(doc: UniformFileDocument, input: JournalInput, accounts: 
       }
       return entry();
   }
+}
+
+/**
+ * MUT-2873: the money a credit note gave back, in shekels and never more than the note. A dollar refund is at the note's
+ * own rate, frozen at issue (its original's), never one looked up now; refunding all of it is the note's shekel total.
+ */
+function refundBack(doc: UniformFileDocument, refund: JournalRefund): bigint {
+  const { foreign, fxRate } = doc;
+  if (refund.currency === (doc.currency ?? BASE_CURRENCY)) return refund.amountMinor < doc.grossMinor ? refund.amountMinor : doc.grossMinor;
+  if (!foreign || !fxRate || refund.currency !== foreign.currency) throw new RangeError(`uniform file: the refund of credit note ${doc.number} of ${doc.documentDate} is in ${refund.currency} with no rate on record; no file is made for this range`);
+  if (refund.amountMinor >= foreign.grossMinor) return doc.grossMinor;
+  const back = convertMinor(refund.amountMinor, fxRate, refund.currency, BASE_CURRENCY);
+  return back < doc.grossMinor ? back : doc.grossMinor;
 }
 
 function expenseEntry(expense: UniformFileExpense, input: JournalInput, accounts: Map<string, BookAccount>): JournalEntry {
