@@ -3391,6 +3391,11 @@ model AccountantGrant {
   canWrite             Boolean               @default(true)
   /// MUT-2001 (ADR-626): the owner's invite, or the person accepting an accountant's request.
   origin               AccountantGrantOrigin @default(OWNER_INVITE)
+  /// MUT-2892: the Barmajiyat Team invitation this was opened from, and the Barmajiyat account that may accept it. The
+  /// Team keeps the id when it is sent again and moves the expiry, so the two together name one sending.
+  teamInviteId         String?               @db.VarChar(128)
+  teamInviteExpiresAt  DateTime?
+  teamInviteUid        String?               @db.VarChar(128)
   /// MUT-2431: months of hours filed to this access.
   hoursFilings         PayrollHoursFiling[]
   createdAt            DateTime
