@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLanguage } from '../../lib/i18n/core';
@@ -7,6 +8,7 @@ import { DESK_PAGE, feedBounds, feedKinds, firstDay, lastDay, type KindFilter, t
 import { useCursorList } from './queries';
 import { DOCUMENTS_PAGE, externalDocument, issuedDocument, mergeDocumentsByDate, nextSourceToRead, onSide, receiptDocument, sideOf, type ClientDocument, type DocumentSource } from '../pages/client-books/clientDocumentsRules';
 import { expenseCategoriesKey } from './expenseQueries';
+import { useShownName } from './businessName';
 
 /**
  * MUT-562: the Client books desk's reads (MUT-575's routes). The list is the accountant's own (`['clientBooks']`, no
@@ -19,8 +21,21 @@ const STALE_MS = 30_000;
 /** A signed URL is fetched again this long before it expires (receiptQueries' margin). */
 const URL_MARGIN_MS = 60_000;
 
-export function useClientBooks() {
-  return useQuery({ queryKey: CLIENT_BOOKS_KEY, queryFn: ({ signal }) => api.clientBooks(signal), staleTime: STALE_MS });
+export function useClientBooks(enabled = true) {
+  return useQuery({ enabled, queryKey: CLIENT_BOOKS_KEY, queryFn: ({ signal }) => api.clientBooks(signal), staleTime: STALE_MS });
+}
+
+/** MUT-2861: for an answer that names a client's business by id: its shown name, else what the answer said. */
+export function useShownClientName(enabled = true): (profileId: string, fallback: string) => string {
+  const shown = useShownName();
+  const items = useClientBooks(enabled).data?.items;
+  return useCallback(
+    (profileId: string, fallback: string) => {
+      const book = items?.find((item) => item.profileId === profileId);
+      return book ? shown(book) : fallback;
+    },
+    [items, shown],
+  );
 }
 
 /** Remove an ended client from the list (MUT-575: it sets dismissedAt; the owner sees nothing change). */

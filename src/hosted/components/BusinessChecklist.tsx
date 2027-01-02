@@ -5,6 +5,7 @@ import { useT } from '../../lib/i18n/core';
 import { api } from '../api/client';
 import { BILLING_KEY } from '../data/billingQueries';
 import { ME_KEY } from '../session/me';
+import { useShownProfileName } from '../data/businessName';
 
 export interface ChecklistBusiness {
   id: string;
@@ -17,6 +18,7 @@ export interface ChecklistBusiness {
  * reaches the cap the other rows stop taking ticks; each unticked row says what happens to it (`offLabel`).
  */
 export function BusinessChecklist({ businesses, cap, chosen, onChange, offLabel }: { businesses: ChecklistBusiness[]; cap: number; chosen: string[]; onChange: (ids: string[]) => void; offLabel: string }) {
+  const shownProfile = useShownProfileName();
   const t = useT();
   const headingId = useId();
   const full = chosen.length >= cap;
@@ -38,7 +40,7 @@ export function BusinessChecklist({ businesses, cap, chosen, onChange, offLabel 
             <label key={b.id} className="hp-keep-row" data-on={on || undefined} data-testid="keep-business">
               <input type="checkbox" checked={on} disabled={!on && full} onChange={() => toggle(b.id)} />
               <span className="hp-keep-name">
-                <bdi dir="auto">{b.name}</bdi>
+                <bdi dir="auto">{shownProfile(b.id, b.name)}</bdi>
                 {!on && <span className="hp-keep-off">{offLabel}</span>}
               </span>
             </label>

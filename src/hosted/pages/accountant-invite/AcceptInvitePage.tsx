@@ -37,6 +37,7 @@ import {
   type InviteOutcome,
   type InviteView,
 } from './inviteState';
+import { useShownName } from '../../data/businessName';
 
 /**
  * `/accountant-invite#<token>` (MUT-562 over MUT-559's routes, layout B): where an accountant invite's email lands.
@@ -107,6 +108,9 @@ function Frame({ context, children }: { context: ReactNode; children: ReactNode 
   return <TwoPanelLayout context={context}>{children}</TwoPanelLayout>;
 }
 
+/** MUT-2861: the inviting business, as the shown name reads it. */
+const invitedBusiness = (invite: AccountantInviteCheck) => ({ name: invite.profileName, names: invite.profileNames });
+
 function InviteContext({ invite, mismatch }: { invite: AccountantInviteCheck; mismatch: boolean }) {
   const { t } = useLanguage();
   if (mismatch) return null;
@@ -125,6 +129,7 @@ interface BodyProps {
 }
 
 function Body({ view, token, invite, email, hasClients, onSignup, onOutcome, onRetry }: BodyProps) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const tp = useTp();
   switch (view.kind) {
@@ -188,7 +193,7 @@ function Body({ view, token, invite, email, hasClients, onSignup, onOutcome, onR
       return (
         <section className="hp-two-panel-form">
           <h1>{t('hosted.accountantInvite.signInToContinue.title')}</h1>
-          <p className="hp-setup-lead">{t('hosted.accountantInvite.signInToContinue.body', { profile: invite?.profileName ?? '' })}</p>
+          <p className="hp-setup-lead">{t('hosted.accountantInvite.signInToContinue.body', { profile: invite ? bizName(invitedBusiness(invite)) : '' })}</p>
           {/* MUT-2553: the invitation is used up, so signing in goes to the book it opened, not back to the link */}
           <SignInToAccept next={`/client-books/${view.profileId}`} />
         </section>
@@ -197,10 +202,11 @@ function Body({ view, token, invite, email, hasClients, onSignup, onOutcome, onR
 }
 
 function InviteHeading({ invite }: { invite: AccountantInviteCheck }) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   return (
     <>
-      <h1>{invite.ownerName ? t('hosted.accountantInvite.invited', { owner: invite.ownerName, profile: invite.profileName }) : t('hosted.accountantInvite.invitedNoOwner', { profile: invite.profileName })}</h1>
+      <h1>{invite.ownerName ? t('hosted.accountantInvite.invited', { owner: invite.ownerName, profile: bizName(invitedBusiness(invite)) }) : t('hosted.accountantInvite.invitedNoOwner', { profile: bizName(invitedBusiness(invite)) })}</h1>
       <p className="hp-setup-lead">{t('hosted.accountantInvite.forAddress', { email: invite.maskedEmail, date: inviteEnds(invite.expiresAt, language) })}</p>
     </>
   );
@@ -291,6 +297,7 @@ const CONFIRM_POLL_MS = 2_000;
 const CONFIRM_LIMIT_MS = 30_000;
 
 function AcceptCard({ token, invite, email, onOutcome }: { token: string; invite: AccountantInviteCheck; email: string; onOutcome: (outcome: InviteOutcome) => void }) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const land = useLandOnClient();
   const returned = useLocation({ select: (location) => (location.search as Record<string, unknown>).checkout === 'success' });
@@ -343,7 +350,7 @@ function AcceptCard({ token, invite, email, onOutcome }: { token: string; invite
     return (
       <section className="hp-two-panel-form" data-state="needs-plan">
         <h1>{t('hosted.accountantInvite.fourth.title')}</h1>
-        <AccountantPlanLead className="hp-setup-lead" text={t('hosted.accountantInvite.fourth.body', { count: freeLimit, profile: invite.profileName })} />
+        <AccountantPlanLead className="hp-setup-lead" text={t('hosted.accountantInvite.fourth.body', { count: freeLimit, profile: bizName(invitedBusiness(invite)) })} />
         <AccountantPlanOffer returnPath={INVITE_PATH} place="invite" />
         <Link to="/" className="btn btn-secondary btn-md hp-block">
           {t('hosted.accountantInvite.fourth.notNow', { date: until })}
@@ -354,7 +361,7 @@ function AcceptCard({ token, invite, email, onOutcome }: { token: string; invite
   return (
     <section className="hp-two-panel-form">
       <h1>{heading}</h1>
-      <p className="hp-setup-lead">{t('hosted.accountantInvite.accept.body', { profile: invite.profileName, email: `\u2068${email}\u2069` })}</p>
+      <p className="hp-setup-lead">{t('hosted.accountantInvite.accept.body', { profile: bizName(invitedBusiness(invite)), email: `\u2068${email}\u2069` })}</p>
       <AccessScopeList />
       {confirming && !timedOut && !covered && (
         <p className="hp-banner" role="status">
@@ -395,6 +402,7 @@ const POLICY_VARS = { min: NEW_PASSWORD_POLICY.minLength, max: NEW_PASSWORD_POLI
  * /setup). Then POST /v1/sessions and the client book.
  */
 function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invite: AccountantInviteCheck; onBack: () => void; onOutcome: (outcome: InviteOutcome) => void }) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const tp = useTp();
   const ids = useId();
@@ -522,7 +530,7 @@ function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invit
   return (
     <form className="hp-two-panel-form" noValidate onSubmit={onSubmit}>
       <p className="hp-two-panel-eyebrow">
-        {invite.ownerName ? t('hosted.accountantInvite.invited', { owner: invite.ownerName, profile: invite.profileName }) : t('hosted.accountantInvite.invitedNoOwner', { profile: invite.profileName })}
+        {invite.ownerName ? t('hosted.accountantInvite.invited', { owner: invite.ownerName, profile: bizName(invitedBusiness(invite)) }) : t('hosted.accountantInvite.invitedNoOwner', { profile: bizName(invitedBusiness(invite)) })}
       </p>
       <h1>{t('hosted.accountantInvite.signup.title')}</h1>
       {banner && (

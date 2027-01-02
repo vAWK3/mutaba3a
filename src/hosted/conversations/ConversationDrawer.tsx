@@ -26,6 +26,7 @@ import {
   useBlockAccountant,
 } from './useConversations';
 import '../support/support.css';
+import { useShownName } from '../data/businessName';
 
 /**
  * MUT-1712 (MUT-1427 S2, alternative A, ADR-508): one conversation between a client and their accountant, in the support
@@ -67,11 +68,13 @@ function useConversation(source: ConversationSource) {
 }
 
 export function ConversationDrawer({ source, onClose, onNotFound }: ConversationDrawerProps) {
+  const bizName = useShownName();
   const t = useT();
   const queryClient = useQueryClient();
   const query = useConversation(source);
   const books = useClientBooks();
-  const profileName = source.side === 'accountant' ? books.data?.items.find((item) => item.profileId === source.profileId)?.name ?? null : null;
+  const book = source.side === 'accountant' ? books.data?.items.find((item) => item.profileId === source.profileId) : undefined;
+  const profileName = book ? bizName(book) : null;
   const missing = query.error instanceof ApiError && query.error.status === 404;
   const conversation = query.data;
   const title = source.side === 'client' ? (conversation?.accountantName ?? t('hosted.msg.client.title')) : (profileName ?? t('hosted.msg.tabs.conversations'));

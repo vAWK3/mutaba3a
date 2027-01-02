@@ -23,6 +23,7 @@ import { amountText, lineName, monthName, runName } from './budgetFormat';
 import { BudgetLimitNotice } from './BudgetLimitNotice';
 import { amountRuns, amountsFrom, timingOf, type Budget, type BudgetLine, type Timing, type TimingDraft } from './budgetRules';
 import { useBudgetNames } from './useBudgetNames';
+import { useShownName } from '../../data/businessName';
 
 const TIMINGS: readonly Timing[] = ['every', 'chosen', 'once', 'each'];
 const FORM_ID = 'hp-budget-line';
@@ -58,6 +59,7 @@ function useOwnProfiles(here: string): HostedProfile[] {
  * show under it and change only through "Change earlier months". The line's history is at the foot.
  */
 export function BudgetLineDrawer({ profile, budget, baseCurrency, today, line, draft, office, onClose }: LineDrawerProps) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const toast = useToast();
   const attempt = useAttemptKey();
@@ -165,7 +167,7 @@ export function BudgetLineDrawer({ profile, budget, baseCurrency, today, line, d
           )}
           {direction === 'TRANSFER' && !line && (
             <Select label={t('hosted.budget.transferTo')} id="hp-budget-transfer" value={transferTo} onChange={(e) => setTransferTo(e.target.value)}>
-              {others.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              {others.map((p) => <option key={p.id} value={p.id}>{bizName(p)}</option>)}
             </Select>
           )}
           <Input label={t('hosted.budget.name')} id="hp-budget-name" value={name} maxLength={80} placeholder={t('hosted.budget.nameOptional')} onChange={(e) => setName(e.target.value)} />

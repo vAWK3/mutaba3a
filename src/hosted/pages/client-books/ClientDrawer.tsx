@@ -12,6 +12,7 @@ import { maskedId } from '../../data/taxIdentityRules';
 import { useOnline } from '../../data/useOnline';
 import type { DeskRow } from './deskRules';
 import { ManagerPicker } from './ManagerPicker';
+import { useShownName } from '../../data/businessName';
 
 /** MUT-1552: an office member's drawer names the manager; a partner changes it. */
 interface ManagerProps {
@@ -27,11 +28,12 @@ interface ManagerProps {
  * Nothing here asks the accountant to approve or confirm anything.
  */
 export function ClientDrawer({ row, onClose, manager }: { row: DeskRow; onClose: () => void; manager?: ManagerProps | null }) {
+  const bizName = useShownName();
   const t = useT();
   const client = row.client as AccountantClientWithStats;
   const identity = useClientIdentity(client.profileId);
   return (
-    <Drawer title={row.name} onClose={onClose} closeLabel={t('common.close')} footer={<Footer profileId={client.profileId} />}>
+    <Drawer title={bizName(row)} onClose={onClose} closeLabel={t('common.close')} footer={<Footer profileId={client.profileId} />}>
       <ClientConversationRow profileId={client.profileId} />
       <QueryView queries={[identity]} data={identity.data} loading={<Skeleton rows={4} />}>
         {(data) => <Loaded client={client} identity={data} manager={manager ?? null} />}

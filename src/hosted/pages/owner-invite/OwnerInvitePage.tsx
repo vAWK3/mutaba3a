@@ -34,6 +34,7 @@ import {
   type OwnerInviteOutcome,
   type OwnerInviteView,
 } from './ownerInviteState';
+import { useShownName } from '../../data/businessName';
 
 /**
  * `/owner-invite#<token>` (MUT-1099 over MUT-1098/834's routes, ux.md F-3): where a co-owner invitation's mail, or a
@@ -103,6 +104,9 @@ function Frame({ context, children }: { context: ReactNode; children: ReactNode 
   );
 }
 
+/** MUT-2861: the inviting business, as the shown name reads it. */
+const invitedBusiness = (invite: OwnerInviteCheck) => ({ name: invite.profileName, names: invite.profileNames });
+
 function InviteContext({ invite }: { invite: OwnerInviteCheck }) {
   const { t, language } = useLanguage();
   return <p className="hp-two-panel-lead">{t('hosted.ownerInvite.forAddress', { masked: `⁨${invite.maskedEmail}⁩`, date: inviteDay(invite.expiresAt, language) })}</p>;
@@ -119,6 +123,7 @@ interface BodyProps {
 }
 
 function Body({ view, token, invite, email, onSignup, onOutcome, onRetry }: BodyProps) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const tp = useTp();
   switch (view.kind) {
@@ -155,7 +160,7 @@ function Body({ view, token, invite, email, onSignup, onOutcome, onRetry }: Body
     case 'already':
       return (
         <section className="hp-two-panel-form" data-state="already">
-          <h1>{t('hosted.ownerInvite.alreadyTitle', { profile: invite?.profileName ?? '' })}</h1>
+          <h1>{t('hosted.ownerInvite.alreadyTitle', { profile: invite ? bizName(invitedBusiness(invite)) : '' })}</h1>
           <Link to="/" className="btn btn-primary btn-md hp-block">
             {t('hosted.ownerInvite.back')}
           </Link>
@@ -189,8 +194,8 @@ function Body({ view, token, invite, email, onSignup, onOutcome, onRetry }: Body
 }
 
 /** The heading: an invitation ("{inviter} invited you to {profile}") or a handover request (MUT-834). */
-function invitedLine(t: (key: string, vars?: Record<string, string>) => string, invite: OwnerInviteCheck): string {
-  const vars = { inviter: invite.inviterName ?? '', profile: invite.profileName };
+function invitedLine(t: (key: string, vars?: Record<string, string>) => string, invite: OwnerInviteCheck, profile: string): string {
+  const vars = { inviter: invite.inviterName ?? '', profile };
   return t(invite.kind === 'HANDOVER' ? 'hosted.ownerInvite.handoverInvited' : 'hosted.ownerInvite.invited', vars);
 }
 
@@ -205,10 +210,11 @@ function SignInToAccept({ secondary = false, next = INVITE_PATH }: { secondary?:
 }
 
 function SignedOutInvite({ invite, onSignup }: { invite: OwnerInviteCheck; onSignup: () => void }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   return (
     <section className="hp-two-panel-form" data-state="invite">
-      <h1>{invitedLine(t, invite)}</h1>
+      <h1>{invitedLine(t, invite, bizName(invitedBusiness(invite)))}</h1>
       <div className="hp-two-panel-actions">
         <SignInToAccept />
         {invite.kind === 'CO_OWNER' && (
@@ -266,6 +272,7 @@ function useLandOnProfile() {
 }
 
 function AcceptCard({ token, invite, email, onOutcome }: { token: string; invite: OwnerInviteCheck; email: string; onOutcome: (outcome: OwnerInviteOutcome) => void }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const land = useLandOnProfile();
   const [busy, setBusy] = useState<'accept' | 'decline' | null>(null);
@@ -315,8 +322,8 @@ function AcceptCard({ token, invite, email, onOutcome }: { token: string; invite
 
   return (
     <section className="hp-two-panel-form" data-state="accept">
-      <p className="hp-two-panel-eyebrow">{invitedLine(t, invite)}</p>
-      <h1>{t(handover ? 'hosted.ownerInvite.handoverTitle' : 'hosted.ownerInvite.title', { profile: invite.profileName })}</h1>
+      <p className="hp-two-panel-eyebrow">{invitedLine(t, invite, bizName(invitedBusiness(invite)))}</p>
+      <h1>{t(handover ? 'hosted.ownerInvite.handoverTitle' : 'hosted.ownerInvite.title', { profile: bizName(invitedBusiness(invite)) })}</h1>
       {handover && <p className="hp-setup-lead">{t('hosted.ownerInvite.handoverFact')}</p>}
       <p className="hp-field-hint">{t('hosted.ownerInvite.signedInAs', { email: `⁨${email}⁩` })}</p>
       {inline && (
@@ -359,6 +366,7 @@ const POLICY_VARS = { min: NEW_PASSWORD_POLICY.minLength, max: NEW_PASSWORD_POLI
  * needs no plan (Basel, 2026-12-03); the account gets the same trial as any signup (Q3).
  */
 function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invite: OwnerInviteCheck; onBack: () => void; onOutcome: (outcome: OwnerInviteOutcome) => void }) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const tp = useTp();
   const ids = useId();
@@ -483,7 +491,7 @@ function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invit
   }
   return (
     <form className="hp-two-panel-form" noValidate onSubmit={onSubmit} data-state="signup">
-      <p className="hp-two-panel-eyebrow">{invitedLine(t, invite)}</p>
+      <p className="hp-two-panel-eyebrow">{invitedLine(t, invite, bizName(invitedBusiness(invite)))}</p>
       <h1>{t('hosted.ownerInvite.create')}</h1>
       {banner && (
         <p className="hp-banner hp-banner-error" role="alert">

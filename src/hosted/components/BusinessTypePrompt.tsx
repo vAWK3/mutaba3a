@@ -10,6 +10,7 @@ import { useMomentGate, useMomentRendered } from '../moments/momentGate';
 import { answerMoment } from '../moments/momentLedger';
 import { useMe, useOptionalProfile } from '../session/me';
 import { BusinessTypeChoice, IncomeTaxTrackChoice } from './BusinessTypeChoice';
+import { useShownName } from '../data/businessName';
 
 /**
  * MUT-1409 (epic MUT-1400, AC 3): the Home card, once, for an existing business profile that has no business type: the
@@ -18,10 +19,11 @@ import { BusinessTypeChoice, IncomeTaxTrackChoice } from './BusinessTypeChoice';
  * device. Later is the Books check's finding (R9); nothing here asks twice.
  */
 export function BusinessTypePrompt() {
+  const bizName = useShownName();
   const me = useMe();
   const profile = useOptionalProfile();
   const chosen = useMomentGate('ask.business_type');
-  return chosen && profile && typePromptDue(me, profile) ? <Card profileId={profile.id} name={profile.name} /> : null;
+  return chosen && profile && typePromptDue(me, profile) ? <Card profileId={profile.id} name={bizName(profile)} /> : null;
 }
 
 const NAME = 'hosted-business-type-prompt';

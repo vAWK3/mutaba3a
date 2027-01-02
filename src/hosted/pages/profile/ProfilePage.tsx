@@ -45,6 +45,7 @@ import { markRepeatsName, sectionIdsOf, sectionLabelKey, showsTaxDetails, type P
 import { useProfileRows } from './useProfileRows';
 import { billPageUrl, trackBillOpened } from './billPage';
 import { offers } from '../../data/jurisdiction';
+import { useShownName } from '../../data/businessName';
 
 const NARROW_QUERY = '(max-width: 759px)';
 
@@ -74,6 +75,7 @@ export function ProfilePage({ work, editId, section, search }: { work: HostedPro
 }
 
 function Loaded({ work, edited, section, search }: { work: HostedProfile; edited: HostedProfile; section: ProfileSection | null; search: ProfilePageSearch }) {
+  const bizName = useShownName();
   const t = useT();
   const online = useOnline();
   const narrow = useMediaQuery(NARROW_QUERY);
@@ -109,7 +111,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
 
   return (
     <div className="hp-settings hp-profile-page" data-view={section === null ? 'list' : 'group'} data-testid="profile-page">
-      <nav className="hp-settings-list" aria-label={t('hosted.profilePage.settingsOf', { name: edited.name })}>
+      <nav className="hp-settings-list" aria-label={t('hosted.profilePage.settingsOf', { name: bizName(edited) })}>
         <Link className="hp-link-button hp-profile-page-back" to={back.to} search={back.search as never}>
           ‹ {t('hosted.profilePage.back')}
         </Link>
@@ -117,9 +119,9 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
           <ProfileLogo profile={edited} />
           <div className="hp-you-who">
             <h1 ref={heading} tabIndex={-1} className="hp-you-name" dir="auto">
-              {edited.name}
+              {bizName(edited)}
             </h1>
-            {!markRepeatsName(edited.name, mark) && <small className="hp-profile-mark">{mark}</small>}
+            {!markRepeatsName(bizName(edited), mark) && <small className="hp-profile-mark">{mark}</small>}
             {!online && <small className="hp-profile-page-offline">{t('hosted.profilePage.offline')}</small>}
           </div>
         </header>
@@ -132,11 +134,11 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
       <section className="hp-settings-pane" aria-labelledby="hp-profile-pane-eyebrow hp-profile-pane-title">
         {narrow && (
           <Link className="hp-link-button hp-settings-back" to={profilePagePath(work.id, edited.id)} search={kept as never}>
-            ‹ <span dir="auto">{edited.name}</span>
+            ‹ <span dir="auto">{bizName(edited)}</span>
           </Link>
         )}
         <p id="hp-profile-pane-eyebrow" className="hp-profile-page-eyebrow" dir="auto">
-          {edited.name}
+          {bizName(edited)}
         </p>
         <h2 id="hp-profile-pane-title" className="hp-settings-pane-title">
           {t(sectionLabelKey(me, edited, shown))}

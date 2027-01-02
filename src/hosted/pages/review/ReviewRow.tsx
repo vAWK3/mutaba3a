@@ -11,6 +11,7 @@ import { DocumentKindChip } from './DocumentKindChip';
 import { FindingsMark } from './ReviewFindings';
 import { actionOf, chipLabel, chipOf, isClaudeBatch, isConfirmable, paperName, reviewPathOf } from '../../data/reviewRows';
 import type { Currency } from '../../api/client';
+import { useShownProfileName } from '../../data/businessName';
 
 /**
  * MUT-1491: one To review row: where it came from, what was read (a party, an amount with its currency, a day), the one
@@ -49,6 +50,7 @@ export function ReviewRow({
   /** Opens the wide review drawer; a statement has its own page and keeps its link. */
   onOpenDrawer: () => void;
 }) {
+  const shownProfile = useShownProfileName();
   const { t, language } = useLanguage();
   const tp = useTp();
   const action = actionOf(item);
@@ -83,7 +85,7 @@ export function ReviewRow({
       <div className="hp-review-amount">{amount ? <bdi>{amount}</bdi> : null}</div>
       <div className="hp-review-state">
         {item.documentKind && item.opens.kind === 'RECEIPT' && <DocumentKindChip kind={item.documentKind} disabled={busy} onChange={onKind} />}
-        {chip && <span className={`hp-review-chip hp-review-chip-${chip}`}>{chipLabel(t, item, chip)}</span>}
+        {chip && <span className={`hp-review-chip hp-review-chip-${chip}`}>{chipLabel(t, item.alsoIn ? { ...item, alsoIn: { ...item.alsoIn, profileName: shownProfile(item.alsoIn.profileId, item.alsoIn.profileName) } } : item, chip)}</span>}
         <FindingsMark count={lineCount(item.findings)} />
         {item.creditLeft && <span className="hp-review-chip">{t('hosted.credits.creditLeft', { amount: formatDecimal(minorStringToDecimal(item.creditLeft.amountMinor, item.creditLeft.currency as Currency), item.creditLeft.currency as Currency, language) })}</span>}
       </div>

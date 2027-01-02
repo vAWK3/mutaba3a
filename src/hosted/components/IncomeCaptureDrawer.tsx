@@ -80,6 +80,7 @@ import { DateInput } from '../../components/ui/DateInput';
 import { useRefusalText } from './pausedRefusal';
 import { ClosedMonthNotice } from './ClosedMonthNotice';
 import { closedMonthOf } from '../data/closeRules';
+import { useShownName } from '../data/businessName';
 
 /**
  * Add income on the signed-in user's personal profile (MUT-133). Create-only,
@@ -122,6 +123,7 @@ function defaultCurrency(profile: HostedProfile): Currency {
 }
 
 export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, defaultProjectId, initialMethod, onClose, onSaved, onOfferIssue, onSetUpInvoicing, writable = true }: IncomeCaptureDrawerProps) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const mattersOn = useMattersOn();
   const tp = useTp();
@@ -291,7 +293,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
     const held = await holdCreate({
       kind: 'income',
       amount: formatDecimal(amount, values.currency, language),
-      profileName: profile.name,
+      profileName: bizName(profile),
       profileId: profile.id,
       firm: profile.firm === true,
       send: () => settleFirm.mutateAsync({ body: request, idempotencyKey }),
@@ -380,7 +382,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
         const held = await holdCreate({
           kind: 'income',
           amount: formatDecimal(chequeSum ?? body.amount, values.currency, language),
-          profileName: profile.name,
+          profileName: bizName(profile),
           profileId: profile.id,
           firm: profile.firm === true,
           send: ({ keepalive }) => bundle.mutateAsync({ body: request, idempotencyKey, keepalive }),
@@ -428,7 +430,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
       const held = await holdCreate({
         kind: 'income',
         amount: formatDecimal(body.amount, values.currency, language),
-        profileName: profile.name,
+        profileName: bizName(profile),
         profileId: profile.id,
         firm: profile.firm === true,
         send: ({ keepalive }) => create.mutateAsync({ body, idempotencyKey, keepalive }),

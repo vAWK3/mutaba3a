@@ -32,6 +32,8 @@ export interface DeskRow {
   state: DeskState;
   /** The business: the client book's name, else the customer's profile, else their own name. */
   name: string;
+  /** MUT-2861: the business's names per language, for what the screen shows. */
+  names?: AccountantClientWithStats['names'];
   ownerName: string | null;
   email: string | null;
 }
@@ -58,7 +60,7 @@ export function buildDeskRows(clients: readonly AccountantClientWithStats[], cus
     if (customer) joined.add(customer.userId);
     // An ended share wins: setup actions on a book the accountant can no longer open would only fail.
     const state: DeskState = isEnded(client) ? 'ended' : customer ? customerState(customer, activating) : 'active';
-    return { key: client.profileId, client, customer, state, name: client.name, ownerName: client.ownerName ?? customer?.displayName ?? null, email: customer?.email ?? null };
+    return { key: client.profileId, client, customer, state, name: client.name, names: client.names, ownerName: client.ownerName ?? customer?.displayName ?? null, email: customer?.email ?? null };
   });
   for (const customer of customers) {
     if (joined.has(customer.userId)) continue;

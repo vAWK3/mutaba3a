@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { useT } from '../../../lib/i18n/core';
+import { useT, useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { api } from '../../api/client';
 import { ErrorIcon } from '../../../components/icons/generated';
@@ -17,7 +17,8 @@ import { CLAIM_CODE_LENGTH, claimCodeFailure, claimContextKey, type ClaimCodeFai
 
 export function ClaimContextLine({ claim }: { claim: ClaimContext }) {
   const t = useT();
-  const { key, vars } = claimContextKey(claim);
+  const { language } = useLanguage();
+  const { key, vars } = claimContextKey(claim, language);
   return (
     <div className="hp-claim-context">
       <Scene name="handover-welcome" size={120} />

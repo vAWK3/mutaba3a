@@ -1,4 +1,6 @@
 import { ApiError, retryMinutes, type BillingOverview, type Me, type SetupLinkCheck } from '../../api/client';
+import { shownName } from '../../data/businessName';
+import { type Language } from '../../../lib/i18n/types';
 
 /**
  * MUT-769: the pure half of `/setup` for an account an accountant created (MUT-764/765): what the context line says,
@@ -18,9 +20,9 @@ export type ClaimContext = NonNullable<Extract<SetupLinkCheck, { state: 'valid' 
 export const claimMarketingStart = (onRecord: boolean | null): boolean => onRecord === true;
 
 /** The context line's key and names: either name may be missing (a removed business, an accountant with no name). */
-export function claimContextKey(claim: Pick<ClaimContext, 'accountantName' | 'businessName'>): { key: string; vars: Record<string, string> } {
+export function claimContextKey(claim: Pick<ClaimContext, 'accountantName' | 'businessName' | 'businessNames'>, language: Language = 'en'): { key: string; vars: Record<string, string> } {
   const accountant = claim.accountantName?.trim() || null;
-  const business = claim.businessName?.trim() || null;
+  const business = (claim.businessName && shownName({ name: claim.businessName, names: claim.businessNames }, language).trim()) || null;
   const base = 'hosted.accountantChannel.claim.';
   if (accountant && business) return { key: `${base}context`, vars: { accountant, business } };
   if (business) return { key: `${base}contextNoAccountant`, vars: { business } };

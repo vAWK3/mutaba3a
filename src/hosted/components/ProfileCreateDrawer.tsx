@@ -41,6 +41,7 @@ import { BillingAccountRow, BillingAddressFields } from './BillingAddressFields'
 import { EMPTY_BILLING_ADDRESS, missingBillingFields, newBusinessAddress, type BillingAddressDraft, type BillingAddressField } from '../data/billingAddressForm';
 import { coreInvoicingOn, rulesOfCountry } from '../data/jurisdiction';
 import { RowGroup } from './YouRows';
+import { useShownName } from '../data/businessName';
 
 /**
  * New profile (MUT-183 plan §2.3): name, type, currency and time zone, in a
@@ -61,6 +62,7 @@ export interface ProfileCreateDrawerProps {
 }
 
 export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProps) {
+  const bizName = useShownName();
   const t = useT();
   const me = useMe();
   const navigate = useNavigate();
@@ -150,7 +152,7 @@ export function ProfileCreateDrawer({ active, onClose }: ProfileCreateDrawerProp
 
   /** The one success path, so MUT-191 (a note after a Business profile) can extend it. */
   const onCreated = (profile: HostedProfile) => {
-    showToast(t('hosted.profiles.created', { name: profile.name }), { tone: 'info' });
+    showToast(t('hosted.profiles.created', { name: bizName(profile) }), { tone: 'info' });
     // A business profile: its page shows the Malafat note once, on arrival (MUT-191)
     if (profile.type === 'BUSINESS') useMalafatPortalMoments.getState().markBusinessCreated(profile.id);
     void navigate({ to: `/p/${profile.id}` });

@@ -35,6 +35,7 @@ import { useSignOut } from './useSignOut';
 import { trackPortal, trackWelcomeStepOpened } from '../analytics/portalAnalytics';
 import { Scene } from '../components/Scene';
 import { readLastProfile, rememberLastProfile, resolveLandingProfileId } from './landingProfile';
+import { useShownName } from '../data/businessName';
 
 /**
  * Everything behind sign-in (mut-43-auth-states.md S1, S2, S11, S12). Once the
@@ -238,6 +239,7 @@ function NoProfiles() {
  * taken off), a full screen says so with one action, Switch profile, instead of S12.
  */
 export function ProfileLayout({ profileId }: { profileId: string }) {
+  const bizName = useShownName();
   const me = useMe();
   const nav = usePortalNav();
   // A boolean select: ProfileLayout re-renders when the person enters or leaves the You page, not on every search change
@@ -253,8 +255,8 @@ export function ProfileLayout({ profileId }: { profileId: string }) {
   const open = useLostAccess((s) => s.open);
   const remember = useLostAccess((s) => s.remember);
   useEffect(() => {
-    if (profile) remember(profile.id, profile.name);
-  }, [profile, remember]);
+    if (profile) remember(profile.id, bizName(profile));
+  }, [profile, remember, bizName]);
   // MUT-2124: the profile opened last in this browser, the landing's second rule
   const profileOpenId = profile?.id;
   useEffect(() => {
@@ -345,6 +347,7 @@ const REFUSAL_RECENT_MS = 10_000;
 
 
 function ProfileUnavailable() {
+  const bizName = useShownName();
   const t = useT();
   const navigate = useNavigate();
   const { profiles } = useMe();
@@ -353,7 +356,7 @@ function ProfileUnavailable() {
   return (
     <div className="hp-empty">
       <h2>{t('hosted.auth.unavailable.title')}</h2>
-      <Button onClick={() => void navigate({ to: `/p/${first.id}` })}>{t('hosted.auth.unavailable.goTo', { name: first.name })}</Button>
+      <Button onClick={() => void navigate({ to: `/p/${first.id}` })}>{t('hosted.auth.unavailable.goTo', { name: bizName(first) })}</Button>
     </div>
   );
 }
