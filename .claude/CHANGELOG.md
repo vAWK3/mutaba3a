@@ -1,3 +1,9 @@
+## 2027-01-02 - An unpaid business writes to its accountant, and is asked and answers like any other (MUT-2869)
+- Why: Basel's answers to the five questions. 1: while a bill is unpaid the business still writes to its accountant. 2: an accountant's request for documents or a signature goes through Makhzan and the accountant's plan decides, never the client's bill. 3 to 5 stay refused.
+- Changed: the five conversation routes of the business are open while it is read-only; a photo sent "as a receipt" reaches the accountant and is not filed. Asking, the link, reminding, sending back and cancelling follow the office only, in a batch too; an office that stops paying mid-batch sends nothing more until a retry. The client's sending, declining and confirming are open while it is read-only. Adding what came to the client's business papers stays refused. No migration, no switch, no new text.
+- Also: the portal drawer of a request offers Send and Decline to a read-only business (src/hosted/components/asked/AskedDrawer.tsx). The phone still hides them: its own ticket.
+- Files: server/src/{billing/gate,auth/billing-gate,document-requests/batch-job,support/inquiry-receipt}.ts, routes/{threads,document-request-batches,own-document-requests}.ts; test billing-gate-person-routes.
+
 ## 2027-01-02 - A held plan upgrade stops the same month's charge under the smaller plan (MUT-2878)
 - Why: second read of 45a710bf0. The two-payer guard matched the line's name, so a held upgrade (written on the bigger plan) did not stop the daily run asking the card for the same month on the smaller one: paid twice.
 - Changed: for a plan, the guard matches the app and the month, and an add-on the held plan includes. Three tests: those two, and that on a shared document only who pays waits behind another payer’s held payment.

@@ -51,8 +51,6 @@ export function batchHandler({ store, requests, accountantOffice, accountantWrit
     const officeId = batch.organizationId;
     const [user, organization, business] = await Promise.all([senderOf(batch, client), store.organizations.getById(client.organizationId), officeLook(store, officeId, client.language)]);
     if (!user || !organization || !business) return { notSent: 'ACCESS_ENDED' };
-    // MUT-2869: nothing is written in a client whose bill is unpaid; trying again once it is paid asks.
-    if ((await readOnlyAmong(store, [organization.id], { now: now(), enforced: billingGate })).size > 0) return { notSent: 'REFUSED' };
     const contact = await clientContact(store, organization);
     try {
       const result = await requests.send({
@@ -98,6 +96,8 @@ export function batchHandler({ store, requests, accountantOffice, accountantWrit
       const batch = await batches.get(job.organizationId, batchId);
       const client = batch && !batch.heldReason ? await batches.nextWaiting(batchId) : null;
       if (!batch || !client) return finished;
+      // MUT-2869: the office asks, so its bill decides and never the client's. Unpaid, the rest waits for a retry.
+      if ((await readOnlyAmong(store, [batch.organizationId], { now: now(), enforced: billingGate })).size > 0) return finished;
       const outcome: Outcome = (await makhzanOn(store, batch.organizationId, now())) ? await ask(batch, client, job) : { held: 'REQUESTS_OFF' };
       if ('held' in outcome) {
         await batches.hold(batchId, outcome.held);

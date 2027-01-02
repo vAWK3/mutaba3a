@@ -151,6 +151,16 @@ export async function gateBusinessWrite(c: Context<AppEnv>, store: GateStore, or
   if (organization) await agentWriteGate(store, organization, c.get('now')(), true);
 }
 
+/**
+ * MUT-2869 (Basel, 2027-01-02): the business writes to its accountant. Open while it is read-only; refused only when it is
+ * locked, as reading the conversation is. Called as `gateBusinessWrite` is.
+ */
+export async function gateAnswer(c: Context<AppEnv>, store: GateStore, organizationId: string): Promise<void> {
+  const organization = await store.organizations.getById(organizationId);
+  const refusal = organization && (await agentReadRefusal(store, organization, c.get('now')(), c.get('billingGate') === true));
+  if (refusal) throw refusal;
+}
+
 /** Which of these businesses take no writes now, in one read; none while the gate is off. */
 export async function readOnlyAmong(store: Pick<GateStore, 'organizations' | 'integrations' | 'billing' | 'planLimits' | 'billingDetails'>, organizationIds: readonly string[], when: { now: Date; enforced: boolean }): Promise<ReadonlySet<string>> {
   if (!when.enforced || organizationIds.length === 0) return new Set();

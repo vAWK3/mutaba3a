@@ -5,7 +5,7 @@ import { SESSION_ORGANIZATION_INDEPENDENT_ROUTES, type AppDependencies } from '.
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { agentPersonWriteGate, gatePersonLevel } from '../auth/billing-gate.js';
 import { buildRouteAccessIndex } from '../auth/middleware.js';
-import { LOCKED_OPEN_ENDPOINTS, PERSON_LEVEL_GATE, READ_POSTS, type GateClass } from '../billing/gate.js';
+import { ANSWERS_WHILE_READ_ONLY, LOCKED_OPEN_ENDPOINTS, PERSON_LEVEL_GATE, profileGateRefuses, READ_POSTS, type GateClass } from '../billing/gate.js';
 import { createTeamConfirm } from '../identity/team-confirm.js';
 import type { TeamChange } from '../identity/team-client.js';
 import { IdNumberVault } from '../payroll/id-number.js';
@@ -161,7 +161,7 @@ describe('an unpaid business', () => {
 
   it('takes none from its accountant, whose office has paid', async () => {
     const endpoints = writesOf('client');
-    expect(endpoints.length).toBeGreaterThan(35);
+    expect(endpoints.length).toBeGreaterThan(30);
     expect(await answering402(w, w.accountant, endpoints)).toEqual(endpoints);
   });
 
@@ -318,8 +318,6 @@ const PROBES: Record<string, Probe> = {
     return () => w.send(w.owner, 'POST', '/v1/team/changes', { orgId: w.studio, change: INVITE });
   },
   'PUT /v1/accountant-office': async (w) => () => w.send(w.accountant, 'PUT', '/v1/accountant-office', { profileId: w.office }),
-  'POST /v1/clients/document-request-batches': async (w) => () => w.send(w.accountant, 'POST', '/v1/clients/document-request-batches', { documents: [{ documentType: 'id_card' }], dueOn: '2026-11-20', clients: [{ profileId: w.studio, language: 'ar' }] }),
-  'POST /v1/clients/document-request-batches/:batchId/retry': async (w) => () => w.send(w.accountant, 'POST', `/v1/clients/document-request-batches/${randomUUID()}/retry`, {}),
 };
 
 describe('the routes that ask for themselves', () => {
@@ -327,13 +325,27 @@ describe('the routes that ask for themselves', () => {
     expect(Object.keys(PROBES).sort()).toEqual(writesOf('route').sort());
   });
 
-  const own = Object.keys(PROBES).filter((e) => !classesOf(e).includes('office'));
+  /** The business writes to its accountant: open while it is unpaid (Basel, 2027-01-02). */
+  const talks = Object.keys(PROBES).filter((e) => / \/v1\/threads/.test(e));
+  const own = Object.keys(PROBES).filter((e) => !talks.includes(e));
+  it.each(talks)('%s is open to an unpaid business', async (endpoint) => {
+    const w = await world();
+    const write = await PROBES[endpoint]!(w);
+    for (const id of [w.studio, w.office]) w.unpaid.add(id);
+    const res = await write();
+    // No file of that id to copy: the route's own answer.
+    expect(res.status < 300 ? 200 : res.status).toBe(endpoint.endsWith('from-source') ? 404 : 200);
+  });
+  it('the five conversation routes, and no other', () => {
+    expect(talks.sort()).toEqual(['POST /v1/threads', 'POST /v1/threads/:id/files', 'POST /v1/threads/:id/files/:fileId/complete', 'POST /v1/threads/:id/files/from-source', 'POST /v1/threads/:id/messages']);
+  });
+
   it.each(own)('%s', async (endpoint) => {
     const paid = await world();
     const allowed = await (await PROBES[endpoint]!(paid))();
     // A source or a saved state the probe didn't make may be missing; what matters is that billing didn't answer.
     expect([endpoint, allowed.status === 402, allowed.status < 500]).toEqual([endpoint, false, true]);
-    if (!endpoint.endsWith('from-source')) expect([allowed.status < 300, allowed.status < 300 ? '' : await allowed.text()]).toEqual([true, '']);
+    expect([allowed.status < 300, allowed.status < 300 ? '' : await allowed.text()]).toEqual([true, '']);
     const w = await world();
     const write = await PROBES[endpoint]!(w);
     for (const id of [w.studio, w.office]) w.unpaid.add(id);
@@ -357,9 +369,8 @@ describe('the routes that ask for themselves', () => {
 
   it('once the bill is paid the same request goes through with the same key', async () => {
     const w = await world();
-    const id = await thread(w);
     const key = { 'idempotency-key': randomUUID() };
-    const write = () => w.send(w.owner, 'POST', `/v1/threads/${id}/messages`, { body: 'Can you check March?' }, key);
+    const write = () => w.send(w.owner, 'POST', '/v1/receipt-email/senders', { email: 'receipts@studio-nour.ps', profileId: w.studio }, key);
     w.unpaid.add(w.studio);
     expect((await write()).status).toBe(402);
     w.unpaid.delete(w.studio);
@@ -378,62 +389,141 @@ describe('the routes that ask for themselves', () => {
   });
 });
 
+async function two(makhzan = new FakeMakhzan()) {
+  const w = await world({ makhzan: { client: makhzan.client, webhookSecret: HOOK_SECRET } });
+  await w.store.integrations.connect({ organizationId: w.office, provider: 'DOCS', externalTenantId: w.office, displayName: 'Makhzan', connectedByApiKeyId: null, at: w.h.now() });
+  await w.store.entitlements.grant({ row: { id: randomUUID(), organizationId: w.office, key: 'docs.requests', limits: null, source: 'OPERATOR', sourceProvider: null, sourceRef: null, startsAt: w.h.now(), endsAt: null, revokedAt: null, grantedBy: 'operator', createdAt: w.h.now() }, audit: [] });
+  const other = await person(w.h, { displayName: 'Omar' });
+  const paid = await businessOf(w.h, other, 'Paid client');
+  w.paying.add(paid);
+  await shared(w.h, other, paid, w.accountant);
+  const grants = await read(await w.h.app.request(`/v1/profiles/${paid}/accountants`, { headers: other.auth }));
+  await w.ok(other, 'PUT', `/v1/profiles/${paid}/accountants/${(grants.items ?? grants)[0].id}/write`, { canWrite: true });
+  return { w, paid };
+}
+const NEW_REQUEST = { documents: [{ documentType: 'id_card' }], recipient: { name: 'Nour', email: 'nour@studio.ps' }, language: 'ar', dueOn: '2026-11-20' };
+const run = (w: World) => w.h.app.request('/jobs/v1/background/run', { method: 'POST', headers: JOB });
+const sentIn = async (w: World, id: string) => (await w.store.audit.listByOrganization(id, 200)).filter((e) => e.action === 'document_request.sent').length;
+
 describe('one ask sent to many clients', () => {
-  async function two(makhzan = new FakeMakhzan()) {
-    const w = await world({ makhzan: { client: makhzan.client, webhookSecret: HOOK_SECRET } });
-    await w.store.integrations.connect({ organizationId: w.office, provider: 'DOCS', externalTenantId: w.office, displayName: 'Makhzan', connectedByApiKeyId: null, at: w.h.now() });
-    await w.store.entitlements.grant({ row: { id: randomUUID(), organizationId: w.office, key: 'docs.requests', limits: null, source: 'OPERATOR', sourceProvider: null, sourceRef: null, startsAt: w.h.now(), endsAt: null, revokedAt: null, grantedBy: 'operator', createdAt: w.h.now() }, audit: [] });
-    const other = await person(w.h, { displayName: 'Omar' });
-    const paid = await businessOf(w.h, other, 'Paid client');
-    w.paying.add(paid);
-    await shared(w.h, other, paid, w.accountant);
-    const grants = await read(await w.h.app.request(`/v1/profiles/${paid}/accountants`, { headers: other.auth }));
-    await w.ok(other, 'PUT', `/v1/profiles/${paid}/accountants/${(grants.items ?? grants)[0].id}/write`, { canWrite: true });
-    return { w, paid };
-  }
-
-  it('shows the unpaid client as one it can’t write to, and asks nothing of it', async () => {
-    const { w, paid } = await two();
-    const check = async () => ((await w.ok(w.accountant, 'POST', '/v1/clients/document-request-batches/check', { documents: [{ documentType: 'id_card' }], clients: [w.studio, paid] })).clients as Loose[]).map((c) => c.canWrite);
-    expect(await check()).toEqual([true, true]);
-    w.unpaid.add(w.studio);
-    expect(await check()).toEqual([false, true]);
-    const refused = await w.send(w.accountant, 'POST', '/v1/clients/document-request-batches', batchOf([w.studio, paid]));
-    expect(refused.status).toBe(422);
-    expect((await read(refused)).error.details).toMatchObject({ reason: 'CLIENTS_NOT_WRITABLE', profileIds: [w.studio] });
-    expect((await w.send(w.accountant, 'POST', '/v1/clients/document-request-batches', batchOf([paid]))).status).toBeLessThan(300);
-    const key = { 'idempotency-key': randomUUID() };
-    const ask = () => w.send(w.accountant, 'POST', '/v1/clients/document-request-batches', batchOf([w.studio, paid]), key);
-    expect((await ask()).status).toBe(422);
-    w.unpaid.delete(w.studio);
-    expect((await ask()).status).toBeLessThan(300);
-  });
-
-  it('asks nothing of a client that stopped paying after the batch was made, also when it is tried again, until it pays', async () => {
+  it('asks an unpaid client like any other: the office’s plan decides', async () => {
     const makhzan = new FakeMakhzan();
     const { w, paid } = await two(makhzan);
-    const run = () => w.h.app.request('/jobs/v1/background/run', { method: 'POST', headers: JOB });
-    const sentIn = async (id: string) => (await w.store.audit.listByOrganization(id, 200)).filter((e) => e.action === 'document_request.sent').length;
-    const later = () => w.h.setNow(new Date(w.h.now().getTime() + 60_000));
-    const { id } = await w.ok(w.accountant, 'POST', '/v1/clients/document-request-batches', batchOf([w.studio, paid]));
-    makhzan.month = { used: 5, limit: 5 } as never;
-    await run();
-    expect(await w.ok(w.accountant, 'GET', `/v1/clients/document-request-batches/${id}`)).toMatchObject({ heldReason: 'MONTHLY_LIMIT' });
     w.unpaid.add(w.studio);
-    makhzan.month = { used: 0, limit: 50 } as never;
-    later();
-    await w.ok(w.accountant, 'POST', `/v1/clients/document-request-batches/${id}/retry`, {});
-    await run();
-    expect([await sentIn(w.studio), await sentIn(paid)]).toEqual([0, 1]);
-    w.unpaid.delete(w.studio);
-    later();
-    await w.ok(w.accountant, 'POST', `/v1/clients/document-request-batches/${id}/retry`, {});
-    await run();
-    expect([await sentIn(w.studio), await sentIn(paid)]).toEqual([1, 1]);
+    const { clients } = await w.ok(w.accountant, 'POST', '/v1/clients/document-request-batches/check', { documents: [{ documentType: 'id_card' }], clients: [w.studio, paid] });
+    expect((clients as Loose[]).map((c) => c.canWrite)).toEqual([true, true]);
+    await w.ok(w.accountant, 'POST', '/v1/clients/document-request-batches', batchOf([w.studio, paid]));
+    await run(w);
+    expect([await sentIn(w, w.studio), await sentIn(w, paid)]).toEqual([1, 1]);
+  });
+
+  it('an office that stopped paying after the batch was made asks nobody, until it pays and tries again', async () => {
+    const { w, paid } = await two();
+    const { id } = await w.ok(w.accountant, 'POST', '/v1/clients/document-request-batches', batchOf([w.studio, paid]));
+    w.unpaid.add(w.office);
+    await run(w);
+    expect([await sentIn(w, w.studio), await sentIn(w, paid)]).toEqual([0, 0]);
+    expect(await w.ok(w.accountant, 'GET', `/v1/clients/document-request-batches/${id}`)).toMatchObject({ state: 'HELD', heldReason: null, clients: [{ state: 'WAITING' }, { state: 'WAITING' }] });
+    const retry = () => w.send(w.accountant, 'POST', `/v1/clients/document-request-batches/${id}/retry`, {});
+    expect((await retry()).status).toBe(402);
+    w.unpaid.delete(w.office);
+    w.h.setNow(new Date(w.h.now().getTime() + 60_000));
+    expect((await retry()).status).toBe(200);
+    await run(w);
+    expect([await sentIn(w, w.studio), await sentIn(w, paid)]).toEqual([1, 1]);
+  });
+});
+
+describe('an office asks an unpaid client, and it answers', () => {
+  it('asks, reminds, hands the link over and sends back; files nothing in the client’s papers', async () => {
+    const makhzan = new FakeMakhzan();
+    const { w } = await two(makhzan);
+    w.unpaid.add(w.studio);
+    const base = `/v1/clients/${w.studio}/document-requests`;
+    const asked = await w.ok(w.accountant, 'POST', base, NEW_REQUEST);
+    const one = `${base}/${asked.id}`;
+    expect((await w.send(w.accountant, 'POST', `${one}/link`, {})).status).toBe(200);
+    const others = [`${one}/remind`, `${one}/documents/${asked.documents[0].id}/send-back`, `${one}/cancel`, `/v1/clients/${w.studio}/signature-requests`];
+    for (const path of others) expect([path, (await w.send(w.accountant, 'POST', path, {})).status === 402]).toEqual([path, false]);
+    for (const path of [`${one}/add-to-papers`, `${one}/documents/${asked.documents[0].id}/add-to-papers`]) expect([path, (await w.send(w.accountant, 'POST', path, {})).status]).toEqual([path, 402]);
+  });
+
+  it('an unpaid office asks nobody, whoever pays', async () => {
+    const { w } = await two();
+    w.unpaid.add(w.office);
+    const res = await w.send(w.accountant, 'POST', `/v1/clients/${w.studio}/document-requests`, NEW_REQUEST);
+    expect([res.status, (await read(res)).error.code]).toEqual([402, 'SUBSCRIPTION_LAPSED']);
+  });
+
+  const answers = async (w: World) => {
+    const asked = await w.ok(w.accountant, 'POST', `/v1/clients/${w.studio}/document-requests`, NEW_REQUEST);
+    const at = `/v1/document-requests/${asked.id}`;
+    const headers = { 'x-mutaba3a-profile': w.studio };
+    const files = async () => {
+      const form = new FormData();
+      form.append('files', new Blob([PDF.slice().buffer as ArrayBuffer]), 'id.pdf');
+      return w.h.app.request(`${at}/documents/${asked.documents[0].id}/files`, { method: 'POST', body: form, headers: { ...w.owner.on(w.studio), ...idem() } });
+    };
+    return { asked, files, post: (path: string, body: unknown) => w.send(w.owner, 'POST', `${at}/${path}`, body, headers) };
+  };
+
+  it('the unpaid client sends what was asked, confirms and declines, and writes nothing else', async () => {
+    const { w } = await two();
+    const a = await answers(w);
+    w.unpaid.add(w.studio);
+    const sent = await a.files();
+    expect([sent.status, sent.status === 200 ? '' : await sent.text()]).toEqual([200, '']);
+    for (const [path, body] of [['confirmation/code', {}], ['confirmation', { code: '123456' }], ['sign-link', {}]] as const) expect([path, (await a.post(path, body)).status === 402]).toEqual([path, false]);
+    expect((await a.post('decline', { reason: 'OTHER' })).status).toBe(200);
+    expect((await w.send(w.owner, 'POST', '/v1/expenses', { amount: '12.00', currency: 'ILS', occurredOn: '2026-11-01', title: 'Paper' }, { 'x-mutaba3a-profile': w.studio })).status).toBe(402);
+  });
+
+  it('only what was asked of this business: another business’s request is not found', async () => {
+    const { w } = await two();
+    const a = await answers(w);
+    const mine = await businessOf(w.h, w.owner, 'My other one');
+    w.paying.add(mine);
+    w.unpaid.add(mine);
+    for (const path of ['decline', 'confirmation/code']) expect((await w.send(w.owner, 'POST', `/v1/document-requests/${a.asked.id}/${path}`, { reason: 'OTHER' }, { 'x-mutaba3a-profile': mine })).status).toBe(404);
+  });
+
+  it('every answering route is one the server has', async () => {
+    const { h } = await world();
+    const table = buildRouteAccessIndex(h.app.openAPIRegistry.definitions, h.app.routes);
+    expect([...ANSWERS_WHILE_READ_ONLY].filter((endpoint) => !table.has(endpoint))).toEqual([]);
+  });
+
+  it.each([['locked', true], ['read-only', false], ['open', false]] as const)('a %s business', (standing, refused) => {
+    for (const endpoint of ANSWERS_WHILE_READ_ONLY) expect(profileGateRefuses(standing, 'POST', endpoint)).toBe(refused);
   });
 });
 
 describe('what an open or office route could write on the side', () => {
+  it('an unpaid business answers a missing-receipt question with the photo, and no receipt is filed', async () => {
+    const answer = async (owes: boolean) => {
+      const w = await world();
+      const expenseId = await expenseIn(w);
+      const { thread: asked } = await w.ok(w.accountant, 'POST', `/v1/clients/${w.studio}/inquiries`, { ...question(expenseId), reasons: ['missing_receipt'] });
+      if (owes) w.unpaid.add(w.studio);
+      const started = await w.ok(w.owner, 'POST', `/v1/threads/${asked.id}/files`, { filename: 'receipt.pdf', mimeType: 'application/pdf', sizeBytes: PDF.length });
+      w.storage.put((await w.store.support.getThreadFile(started.file.id))!.storageKey, { sizeBytes: PDF.length, contentType: 'application/pdf' }, PDF);
+      await w.ok(w.owner, 'POST', `/v1/threads/${asked.id}/files/${started.file.id}/complete`);
+      const { message } = await w.ok(w.owner, 'POST', `/v1/threads/${asked.id}/messages`, { body: '', fileId: started.file.id, fileAsReceipt: true });
+      return [message.file.id === started.file.id, message.filedAsReceipt === true, (await w.store.expenseReceipts.listByExpense(w.studio, expenseId)).length];
+    };
+    expect(await answer(false)).toEqual([true, true, 1]);
+    expect(await answer(true)).toEqual([true, false, 0]);
+  });
+
+  it('a stranger reaches no conversation of an unpaid business', async () => {
+    const w = await world();
+    const id = await thread(w);
+    w.unpaid.add(w.studio);
+    const stranger = await person(w.h);
+    expect((await w.send(stranger, 'POST', `/v1/threads/${id}/messages`, { body: 'Hello' })).status).toBe(404);
+    expect((await w.send(stranger, 'POST', '/v1/threads', { profileId: w.studio, grantId: w.grantId })).status).toBe(404);
+  });
+
   it('a question about an unpaid client’s document is not carried on through the conversation routes', async () => {
     const w = await world();
     const { thread: asked } = await w.ok(w.accountant, 'POST', `/v1/clients/${w.studio}/inquiries`, question(await expenseIn(w)));
