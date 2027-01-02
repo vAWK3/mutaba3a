@@ -558,7 +558,7 @@ export class Ledger {
     const { paidOn: _, next, ...all } = org.pastDue;
     for (const c of this.openCharges(orgId)) (org.bills ??= {})[c.invoiceId ?? ''] ??= { ...(next ?? all) };
   }
-  /** BAR-369: the first read-only day of the bills still open counts. While it stays off, it has been since the day it went off. */
+  /** BAR-369: the first read-only day of the bills still open counts. While it stays off, it has been since the day it went off. It isn't on again while a new card's answer for another bill is awaited: a refusal may turn it off at once. */
   private daysToPay(orgId: string, day: Day): void {
     this.ownDays(orgId);
     const org = this.org(orgId), open = new Set(this.openCharges(orgId).map((c) => c.invoiceId ?? ''));
@@ -566,7 +566,7 @@ export class Ledger {
     const bills = Object.values(org.bills ?? {}), since = bills.map((b) => b.since).sort()[0], first = bills.map((b) => b.readOnlyFrom).sort()[0];
     if (!bills.length) delete org.bills;
     const now = org.pastDue, waits = now?.paidOn !== undefined, was = waits ? now!.next?.readOnlyFrom : now?.readOnlyFrom;
-    const left: Unpaid | undefined = since === undefined || first === undefined ? undefined : { since, readOnlyFrom: was !== undefined && was <= day && first <= day ? was : first };
+    const left: Unpaid | undefined = since === undefined || first === undefined ? undefined : { since, readOnlyFrom: was !== undefined && was <= day && (first <= day || bills.some((b) => b.again)) ? was : first };
     // Paid, and waiting for its days to pass: these are the days to pay from then on.
     if (waits) { if (left) now!.next = left; else delete now!.next; }
     else if (left) org.pastDue = left;
@@ -698,7 +698,9 @@ export class Ledger {
     if (wasOff && !this.isOff(org, day)) this.chargeDue(orgId, org, day, day);
   }
   /** The card was tried for a document. Refused: its charges are open, and the days to pay start with the first refusal. */
-  collected(documentId: string, paid: boolean): void {
+  collected(documentId: string, paid: boolean): void { this.answered(documentId, paid, true); }
+  /** `asked`: false when the operator closed the payment, so this is no answer of the card. */
+  private answered(documentId: string, paid: boolean, asked: boolean): void {
     this.write(() => {
       const doc = this.s.invoices[documentId]!;
       const today = this.today();
@@ -718,9 +720,11 @@ export class Ledger {
           this.unpaid(orgId, documentId, today);
           const bill = this.org(orgId).bills![documentId]!;
           // BAR-348: tried again before a whole month was ever paid for, and refused again: off at once.
-          if (bill.again && bill.readOnlyFrom > today) bill.readOnlyFrom = today;
+          if (asked && bill.again && bill.readOnlyFrom > today) bill.readOnlyFrom = today;
           delete bill.again;
-          this.daysToPay(orgId, today);
+          // Off only for this answer, and it turned nothing off: as when a bill is paid.
+          if (this.org(orgId).pastDue!.paidOn === undefined) this.paidNow(orgId, today);
+          else this.daysToPay(orgId, today);
         }
         else if (this.org(orgId).pastDue) this.paidNow(orgId, today);
       }
@@ -732,8 +736,7 @@ export class Ledger {
    */
   closed(documentId: string): void {
     // Nor was it the answer to another card that was saved meanwhile: only a refusal of that one turns everything off at once.
-    for (const c of Object.values(this.s.charges)) if (c.invoiceId === documentId) delete this.org(c.orgId).bills?.[documentId]?.again;
-    this.collected(documentId, false);
+    this.answered(documentId, false, false);
     const doc = this.s.invoices[documentId]!;
     if (doc.status === 'open') doc.tryOn = addDays(this.today(), 1);
   }
@@ -743,9 +746,9 @@ export class Ledger {
    */
   private paidNow(orgId: string, today: Day): void {
     const org = this.org(orgId);
-    const left = this.openCharges(orgId).map((c) => org.bills?.[c.invoiceId ?? '']?.readOnlyFrom ?? today);
+    const left = this.openCharges(orgId).map((c) => org.bills?.[c.invoiceId ?? '']);
     if (org.pastDue!.paidOn === undefined) {
-      if (!this.isOff(org, today) || left.some((d) => d <= today)) { this.daysToPay(orgId, today); if (!org.pastDue) delete org.unpaidPlans; return; }
+      if (!this.isOff(org, today) || left.some((b) => !b || b.again || b.readOnlyFrom <= today)) { this.daysToPay(orgId, today); if (!org.pastDue) delete org.unpaidPlans; return; }
       if (org.day >= today) {
         const before = structuredClone(this.s);
         try { this.paidUp(orgId, today); return; }
@@ -829,7 +832,7 @@ export class Ledger {
         ...(l.to === undefined && l.from <= today ? { canStopOn: this.lastDayIfStopped(today) } : {}),
         ...(l.to !== undefined ? { canKeep: l.ending === 'stopped' } : {}),
       })));
-    const since = open.flatMap((c) => (this.s.orgs[c.orgId] && owed(this.s.orgs[c.orgId]!, today)?.since) ?? []).sort()[0];
+    const since = open.flatMap((c) => { const org = this.s.orgs[c.orgId]; return (org && (org.bills?.[c.invoiceId ?? '']?.since ?? owed(org, today)?.since)) ?? []; }).sort()[0];
     const role = this.roleOn(a, uid)!;
     const invites = Object.values(this.s.invites).filter((i) => i.accountId === a.id && this.waits(i)).map(({ id, email, expiresOn }) => ({ id, email, expiresOn }));
     return { ...account, role, ...this.sales(), ...(role === 'owner' ? { invites } : {}), paysFor, ...(open.length && since ? { unpaid: { currency: open[0]!.currency, since, ...sumOf(open), ...this.carriedOf(a.id) } } : {}) };

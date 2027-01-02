@@ -2125,6 +2125,53 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         await e.setCard(a, 'pays');
         expect([await on(org, KEY), (await bill(org)).status]).toEqual([true, 'active']);
       });
+      it('one card pays the old bill and refuses the newer one at once: still off, and nothing is charged until that is paid too', async () => {
+        await e.advanceTo('2027-01-15');
+        const a = await account(owner.uid);
+        await ok(pay(org, owner.uid, a)); for (const line of [SOLO, EMPLOYEES, STARTER]) await ok(add(org, line));
+        await e.setCard(a, 'declines');
+        await e.advanceTo('2027-01-29');
+        expect((await bill(org)).readOnlyFrom).toBe('2027-01-31');
+        await e.advanceTo('2027-02-04'); await ok(count(org, '2027-01', 3));
+        const rows = await charges(org, '2027-01'), first = rows.find((c) => c.line === STARTER)!.invoiceId as string;
+        expect(rows.find((c) => c.line === EMPLOYEES)).toMatchObject({ status: 'open' });
+        await e.advanceTo('2027-02-05');
+        await e.setCard(a, { pays: [first] });
+        expect([await on(org, KEY), await charges(org, '2027-02')]).toEqual([false, []]);
+        await e.advanceTo('2027-02-10');
+        await e.setCard(a, 'pays');
+        expect(await on(org, KEY)).toBe(true);
+        const due = await charges(org, '2027-02');
+        expect(due.map((c) => c.line).sort()).toEqual([STARTER, SOLO].sort());
+        onlyOnce(due);
+      });
+      it('a claim nobody paid after: the bill the firm was refused for keeps its own day', async () => {
+        const firm = await account(owner.uid);
+        await ok(pay(org, owner.uid, firm)); await ok(add(org, EMPLOYEES));
+        await e.advanceTo('2027-02-04'); await ok(count(org, '2027-01', 3));
+        await e.advanceTo('2027-03-04'); await ok(count(org, '2027-02', 3));
+        await e.advanceTo('2027-03-10');
+        expect(await ok(claim('2027-03-10'))).toMatchObject({ graceEndsOn: '2027-04-14' });
+        await e.setCard(firm, 'declines');
+        await e.advanceTo('2027-04-04'); await ok(count(org, '2027-03', 3, 'd', { through: '2027-03-10' }));
+        expect((await bill(org)).readOnlyFrom).toBe('2027-04-18');
+        await e.advanceTo('2027-04-17');
+        expect(await on(org, 'hr.work_hours')).toBe(true);
+        await e.advanceTo('2027-04-18');
+        expect(await on(org, 'hr.work_hours')).toBe(false);
+      });
+      it('two accounts each owe one of the bills: each says since when it owes', async () => {
+        const a = await account(owner.uid), b = await account(owner.uid);
+        await ok(pay(org, owner.uid, a)); await ok(add(org, SOLO));
+        await e.advanceTo('2027-03-02');
+        expect(await ok(pay(org, owner.uid, b))).toMatchObject({ effectiveFrom: '2027-04-01' });
+        await e.advanceTo('2027-03-11'); await ok(add(org, STARTER));
+        for (const id of [a, b]) await e.setCard(id, 'declines');
+        await e.advanceTo('2027-04-04');
+        const since = async (id: string) => (await ok(e.call('GET', `/engine/v1/accounts/${id}`, { uid: owner.uid }))).unpaid?.since;
+        expect([await since(a), await since(b)]).toEqual(['2027-03-25', '2027-04-04']);
+        expect(await bill(org)).toMatchObject({ readOnlyFrom: '2027-04-08', unpaid: { since: '2027-03-25' } });
+      });
     });
 
     describe('why an app is off (BAR-348)', () => {
