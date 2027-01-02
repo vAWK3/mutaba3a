@@ -8,7 +8,7 @@ import { BillHeld, type Collected, type Collector } from './collector.js';
 import type { Owed } from './held.js';
 import { emptyOrg, EngineError, Ledger, RULES, sameParty, type EnginePerson, type EngineRules, type GivenGrant, type OrgState, type OwnDocument, type State } from './ledger.js';
 import { groupOf, type Answer, type EngineStore, type EngineTx, type OperatorNote, type Payment, type PaymentLine, type Scope, type StoredCommand } from './store.js';
-import { isReviewers } from '../../reviewers.js';
+import { isReviewers, REVIEWERS_PROFILE_ID } from '../../reviewers.js';
 
 /** What a person's own plan and MTB3A's grants already give an organization, read from today's facts. */
 export type PersonFacts = Pick<OrgState, 'covered' | 'granted'> & {
@@ -141,7 +141,7 @@ export class BillingEngine {
         if (!org.planGrants.some((x) => x.grantRef === grantRef)) given.orgs.push(id);
       }
     }
-    const ledger = new Ledger({ state, now, catalog: this.o.catalog, newId: (prefix) => `${prefix}_${randomUUID().replaceAll('-', '')}`, known: new Set(facts.keys()), rules, ...(this.o.jurisdictions ? { jurisdictions: this.o.jurisdictions } : {}) });
+    const ledger = new Ledger({ state, now, catalog: this.o.catalog, newId: (prefix) => `${prefix}_${randomUUID().replaceAll('-', '')}`, known: new Set(facts.keys()), exempt: isReviewers, rules, ...(this.o.jurisdictions ? { jurisdictions: this.o.jurisdictions } : {}) });
     // BAR-341: always yes or no, from the setting that refuses a purchase.
     ledger.setSales(!this.closed);
     return ledger;
@@ -445,6 +445,8 @@ export class BillingEngine {
     const now = this.now(), known = await this.o.store.read({ documentIds: [id] });
     const { accountId } = known.invoices[id] ?? {};
     if (accountId === undefined) return;
+    // MUT-2860: what the store reviewers' business had on it is taken off first, and nobody's card is asked for that.
+    if (Object.values(known.charges).some((c) => c.invoiceId === id && c.status !== 'paid' && isReviewers(c.orgId))) await this.change([REVIEWERS_PROFILE_ID], now, () => undefined, { documentIds: [id] });
     const facts = await this.o.facts.of([...new Set(Object.values(known.charges).filter((c) => c.invoiceId === id).map((c) => c.orgId))], now);
     const payment = await this.commit(async (tx) => {
       // One bill of an account at a time (see tryWrite).

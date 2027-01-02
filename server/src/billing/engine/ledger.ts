@@ -274,7 +274,9 @@ export function unpaidPlan(org: OrgState, app: App, day: Day): string | null {
 
 export interface LedgerOptions { state: State; now: Date; catalog: Catalog; newId: (prefix: string) => string; rules?: Partial<EngineRules>; jurisdictions?: JurisdictionTable;
   /** The organizations whose person plans and grants are in the state: only they can be compared with what was told last. */
-  known?: ReadonlySet<string> }
+  known?: ReadonlySet<string>;
+  /** MUT-2860: organizations that are never charged and never off for a bill, whatever lines they have. */
+  exempt?: (orgId: string) => boolean }
 
 export class Ledger {
   private s: State;
@@ -284,6 +286,7 @@ export class Ledger {
   private readonly rules: EngineRules;
   private readonly table: JurisdictionTable;
   private readonly known: ReadonlySet<string>;
+  private readonly exempt: (orgId: string) => boolean;
   mode: 'schedule' | 'step' = 'schedule';
   /** Payments are closed: a month's count is kept and nothing is charged for it, then or later. */
   free = false;
@@ -300,6 +303,8 @@ export class Ledger {
     this.rules = { ...RULES, ...o.rules };
     this.table = o.jurisdictions ?? SUITE_JURISDICTIONS;
     this.known = o.known ?? new Set();
+    this.exempt = o.exempt ?? (() => false);
+    for (const id of Object.keys(this.s.orgs)) if (this.exempt(id)) this.forgive(id);
   }
   get state(): State { return this.s; }
 
@@ -472,8 +477,27 @@ export class Ledger {
 
   /** BAR-338: an amount charged on `day`, less the organization's discount when that day is within it. */
   private less(org: OrgState, amountMinor: number, day: Day): { amountMinor: number; discount?: DiscountTaken } {
+    if (this.isExempt(org)) return lessBy(amountMinor, 100);
     const d = org.discount;
     return d && day <= d.until ? lessBy(amountMinor, d.percent) : { amountMinor };
+  }
+
+  private isExempt(org: OrgState): boolean { return Object.entries(this.s.orgs).some(([id, o]) => o === org && this.exempt(id)); }
+  /** What was still to be paid, from before it was exempt, costs nothing. What a card is being asked for now waits for its answer. */
+  private forgive(orgId: string): void {
+    const org = this.s.orgs[orgId]!;
+    for (const c of Object.values(this.s.charges)) {
+      const doc = c.invoiceId === null ? undefined : this.s.invoices[c.invoiceId];
+      if (c.orgId !== orgId || c.status === 'paid' || doc?.paymentId !== undefined) continue;
+      this.costsNothing(c);
+      if (doc) this.total(doc);
+    }
+    delete org.pastDue;
+    delete org.unpaidPlans;
+  }
+  private costsNothing(c: OwnCharge): void {
+    const full = c.amountMinor + (c.discount?.amountMinor ?? 0);
+    Object.assign(c, lessBy(full, 100), { taxMinor: 0, totalMinor: 0, status: 'paid' });
   }
 
   /** The only way a charge is made. */
@@ -647,6 +671,7 @@ export class Ledger {
       // Nothing is owed for what a discount took all of, whatever the card says to the rest of the document.
       for (const c of rows) {
         c.status = paid || c.totalMinor === 0 ? 'paid' : 'open';
+        if (c.status === 'open' && this.exempt(c.orgId)) this.costsNothing(c);
         if (c.status === 'paid') this.paidCharge(c);
       }
       delete doc.paymentId;
