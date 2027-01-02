@@ -13,6 +13,7 @@ import { identityBlockOf } from '../../business-identity/read.js';
 import { writeBusinessIdentity } from '../../business-identity/write.js';
 import { PAPER_KINDS } from '../../business-papers/papers.js';
 import { mainOwnerOf } from '../../co-owners.js';
+import { isMalafatFirm } from '../../personal-profile.js';
 import { ApiError } from '../../errors.js';
 import { brandImportPending, managedByOf, managedInMalafat } from '../../issuing/managed-by.js';
 import type { SealedIdVault } from '../../pii/sealed-id.js';
@@ -212,6 +213,8 @@ export function setupBusinessRoutes(app: OpenAPIHono<AppEnv>, options: SetupBusi
       provider, profileId, group: 'name', headers: c.req.valid('header'), body,
       write: async (caller, current, now) => {
         const userId = caller.person.userId!;
+        // MUT-2891: the lock PATCH /v1/profiles applies. Before the brand is saved, so a refusal changes nothing.
+        if (body.name !== undefined && body.name !== current.organization.name && isMalafatFirm(current.organization)) throw managedInMalafat('name');
         const locales = Object.fromEntries(Object.entries(body.names ?? {}).map(([locale, firmName]) => [locale, { firmName: blank(firmName) }]));
         const patch = {
           ...(body.colour !== undefined ? { brandColor: body.colour } : {}),
