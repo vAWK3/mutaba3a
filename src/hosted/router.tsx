@@ -69,7 +69,7 @@ import { parseSuppliers, useSuppliersPlace, type SuppliersSearch } from './pages
 import { parseProfilePageSearch } from './pages/profile/profileSections';
 import { IssuedDocumentPage } from './pages/views/IssuedDocuments';
 import { ConsentPage } from './pages/connect/ConsentPage';
-import { AcceptInvitePage } from './pages/accountant-invite/AcceptInvitePage';
+import { AcceptInvitePage, WaitingInvitePage } from './pages/accountant-invite/AcceptInvitePage';
 import { OwnerInvitePage } from './pages/owner-invite/OwnerInvitePage';
 import { JoinFirmPage } from './pages/firm-invite/JoinFirmPage';
 import { MembersPage } from './pages/members/MembersPage';
@@ -256,6 +256,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
    * reads its token from the fragment and strips it at once.
    */
   const acceptInviteRoute = createRoute({ getParentRoute: () => rootRoute, path: '/accountant-invite', component: AcceptInvitePage });
+  const waitingInviteRoute = createRoute({ getParentRoute: () => rootRoute, path: '/waiting-invite', component: WaitingInvitePage });
   /** MUT-1099: a co-owner invitation's page (and a handover request's, MUT-834); the token in the fragment. */
   const ownerInviteRoute = createRoute({ getParentRoute: () => rootRoute, path: '/owner-invite', component: OwnerInvitePage });
   /** MUT-1130 (MUT-306): a firm invitation's page, "Join {firm}?"; the token in the fragment, or `?id=` from the switcher's Invited row. */
@@ -1458,6 +1459,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     carryOverReceiveRoute,
     welcomeRoute,
     acceptInviteRoute,
+    waitingInviteRoute,
     ownerInviteRoute,
     firmInviteRoute,
     shareLinkRoute,

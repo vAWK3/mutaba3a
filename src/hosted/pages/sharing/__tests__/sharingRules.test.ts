@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, type AccountantGrant } from '../../../api/client';
 import type { ShareLink } from '../../../api/client';
-import { downloadErrorOf, monthName, monthOptions, monthSpan, foldDigits, grantRow, inviteErrorOf, isolate, linkErrorOf, linkRow, liveLinks, monthsLabel, periodRange, pinOf, relativeDay, revokeErrorOf, sharingOpen, shortDay } from '../sharingRules';
+import { downloadErrorOf, monthName, monthOptions, monthSpan, foldDigits, grantRow, inviteErrorOf, isolate, linkErrorOf, linkRow, liveLinks, monthsLabel, periodRange, pinOf, relativeDay, revokeErrorOf, linksGranted, sharingOpen, shortDay } from '../sharingRules';
 
 /**
  * MUT-561: the Sharing page's pure rules. Each accountant row's chip, meta and one action at a fixed clock; who gets
@@ -30,6 +30,13 @@ const meOn = { clients: [], user: { features: ['accountant_access'] } };
 describe('sharingOpen (D8)', () => {
   it('opens for an owner, signed in, on a server with accountant access', () => {
     expect(sharingOpen(meOn, owner)).toBe(true);
+  });
+
+  it('MUT-2892: opens for an owner who may invite, without opening links or the download', () => {
+    const invites = { clients: [], user: { features: ['accountant_invites'] } };
+    expect(sharingOpen(invites, owner)).toBe(true);
+    expect(linksGranted(invites)).toBe(false);
+    expect(linksGranted(meOn)).toBe(true);
   });
 
   it.each([
