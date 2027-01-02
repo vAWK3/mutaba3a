@@ -93,6 +93,17 @@ describe('POST /v1/accountant/customers (MUT-764)', () => {
     expect(h.transport.list({ to: accountant.email }).filter((m) => m.template === 'customer-setup')).toEqual([]);
   });
 
+  it('a customer the accountant made is no invitation: without the approval, Client books is not named (MUT-2892)', async () => {
+    const h = harness();
+    const accountant = await approved(h);
+    expect((await create(h, accountant, body())).status).toBe(201);
+    await h.store.provision.setApproval({ userId: accountant.userId, enabled: false, createLimitPerDay: null, lookupLimitPerDay: null, at: h.now() });
+    const me = await read(await h.app.request('/v1/me', { headers: accountant.auth }));
+    expect(me.clients).toHaveLength(1);
+    expect(me.user.roles.accountant).toBe(false);
+    expect(me.user.features).not.toContain('client_books');
+  });
+
   it('never puts the setup link or its token in the response, and the code only in the first one', async () => {
     const h = harness();
     const accountant = await approved(h);

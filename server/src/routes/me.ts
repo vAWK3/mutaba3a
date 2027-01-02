@@ -597,7 +597,7 @@ export async function buildMe(
   // MUT-2892 (ADR-363, Basel 2027-01-02): Client books also shows to an accountant who accepted a business's invitation, while
   // one they accepted is still active. Never through a business they work in themselves.
   const worksIn = new Set(loaded.map(({ organization }) => organization.id));
-  if (clients?.acceptedIds.some((id) => !worksIn.has(id)) && !features.includes('client_books')) features.push('client_books');
+  if (clients?.invitedIds.some((id) => !worksIn.has(id)) && !features.includes('client_books')) features.push('client_books');
   if (portalNavOn && !features.includes('portal_nav')) features.push('portal_nav');
   // MUT-2510 (epic MUT-2509, ADR-759): the phone's new navigation, for everyone at once.
   if (phoneNavOn && !features.includes('phone_nav')) features.push('phone_nav');

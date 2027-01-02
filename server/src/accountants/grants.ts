@@ -272,12 +272,20 @@ function monthWindowOf(organization: Pick<Organization, 'id' | 'timezone'>, now:
 /** MUT-583: of these profile owners, the ones the accountant brought through his partner link (partners/view.ts). */
 export type PartnerLinkReferees = (ownerUserIds: readonly string[]) => Promise<ReadonlySet<string>>;
 
+/**
+ * MUT-2892: whether the business invited the accountant. Not a client they asked for, nor a customer they made: that access
+ * is ACTIVE from the start, with no inviter. (An inviter whose account was deleted is null too, but the invite came first.)
+ */
+function wasInvited(grant: AccountantGrantRecord): boolean {
+  return grant.origin === 'OWNER_INVITE' && grant.acceptedAt !== null && (grant.invitedByUserId !== null || grant.acceptedAt > grant.createdAt);
+}
+
 /** MUT-565: the person's client books with the cap applied: the rows, and how many grants are ACTIVE (what the cap counts). */
 export interface ClientBooks<R> {
   rows: R[];
   activeCount: number;
-  /** MUT-2892: the active rows whose access this person accepted themselves (not a colleague in their office). */
-  acceptedIds: string[];
+  /** MUT-2892: the active rows whose business invited this person, who accepted (not a colleague in their office). */
+  invitedIds: string[];
 }
 
 /** MUT-1779: posts what these clients' office fees have due (client-fees/fees.ts `billClientsDue`); absent with CLIENT_FEES off. */
@@ -307,9 +315,9 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
   // MUT-565 review: a client shown as ended (owner closing, or the profile gone) takes no place, as in the store's count.
   const active = grants.filter((g) => g.status === 'ACTIVE' && profiles.has(g.organizationId) && profiles.get(g.organizationId)!.closingSince === null);
   const rows = clientRows(grants, profiles, cap === null ? null : readableClientIds(active, cap));
-  const acceptedByThem = new Set(active.filter((g) => g.accountantUserId === userId && g.acceptedAt !== null).map((g) => g.organizationId));
-  const acceptedIds = rows.filter((r) => r.status === 'active' && acceptedByThem.has(r.profileId)).map((r) => r.profileId);
-  if (!activityAt) return { rows, activeCount: active.length, acceptedIds };
+  const invited = new Set(active.filter((g) => g.accountantUserId === userId && wasInvited(g)).map((g) => g.organizationId));
+  const invitedIds = rows.filter((r) => r.status === 'active' && invited.has(r.profileId)).map((r) => r.profileId);
+  if (!activityAt) return { rows, activeCount: active.length, invitedIds };
   const read = rows.filter((r) => r.status === 'active' && !r.needsPlan);
   const windows = read.map((r) => monthWindowOf(profiles.get(r.profileId)!.organization, activityAt));
   const activity = windows.length > 0 ? await store.entries.clientActivity(windows) : new Map<string, ClientActivity>();
@@ -374,7 +382,7 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
       ...(identityOn && readable ? clientRecordFieldsOf(recordOf.get(row.profileId), identityOf.get(row.profileId), ranges, acceptedAt.get(row.profileId) ?? null) : {}),
     };
   });
-  return { rows: withStats, activeCount: active.length, acceptedIds };
+  return { rows: withStats, activeCount: active.length, invitedIds };
 }
 
 /** MUT-1726: the office's balance with a customer, per currency (charges less credits and payments; negative = in credit). */

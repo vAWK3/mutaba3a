@@ -65,7 +65,7 @@ describe('who sees Client books (MUT-2892)', () => {
     const owner = await person(h);
     const studio = await businessOf(h, owner);
     await shared(h, owner, studio);
-    const coOwner = await coOwnerOf(h, studio);
+    const coOwner = await coOwnerOf(h as never, studio);
     const member = await person(h, { sharing: false });
     await h.store.memberships.grant(member.userId, studio, h.now());
     for (const role of ['BOOKKEEPER', 'SUBMITTER'] as const) {

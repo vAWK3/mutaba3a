@@ -373,12 +373,17 @@ describe('the Accountant plan on the desk (MUT-565, gated on its fields)', () =>
     expect(await screen.findByRole('link', { name: 'Client books' })).toHaveAttribute('href', '/client-books');
     own.unmount();
     routes();
-    renderPortal('/client-books');
+    const list = renderPortal('/client-books');
     const row = (await screen.findAllByRole('row')).find((r) => r.textContent?.includes('Sweets'))!;
     expect(within(row).getByText('Needs the Accountant plan')).toBeInTheDocument();
     expect(screen.queryByText(/free client books/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Subscribe/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add client' })).toBeNull();
+    list.unmount();
+    routes();
+    renderPortal('/client-books/12121212-1212-4121-8121-121212121212');
+    expect(await screen.findByRole('heading', { name: 'Sweets needs the Accountant plan' })).toBeInTheDocument();
+    expect(screen.queryByText(/Subscribe/)).toBeNull();
   });
 
   it('without MUT-565’s fields nothing of the plan shows', async () => {
