@@ -8,7 +8,7 @@ paths:
   - src/hosted/components/ledger/StatementDrawer.tsx
   - src/hosted/format/statementCsv.ts
   - src/hosted/data/statementExport.ts
-  - src/lib/csv.ts
+  - server/src/period-pack/csv.ts
   - server/src/routes/customers.ts
 features:
   - id: live-csv
