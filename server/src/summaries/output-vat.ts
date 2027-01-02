@@ -1,4 +1,5 @@
 import type { IsoDate } from '../dates.js';
+import { legalAmountsOf } from '../issuing/legal-amounts.js';
 import { docTypeTitle, DOCUMENT_LANGUAGES, type DocumentLanguage } from '../issuing/labels.js';
 import type { AllocationHistoryRow, IssuedDocumentRecord, ReceivableRecord } from '../repositories/ports.js';
 import { freedByCreditNoteAt } from '../repositories/allocation-history.js';
@@ -14,7 +15,63 @@ import type { VatRow } from './vat-summary.js';
  * its VAT counts on its posting date. Only an Owed a document stands behind follows the documents.
  */
 
+/**
+ * MUT-2871 (Basel, 2027-01-02): a foreign-currency document's own figures and the shekels frozen on it. An Israeli
+ * business counts its VAT at these, as the PCN874 does; no rate is read again.
+ */
+export interface Shekels {
+  grossMinor: bigint;
+  vatMinor: bigint;
+  baseGrossMinor: bigint;
+  baseVatMinor: bigint;
+}
+
+/** The frozen shekels of a document in another currency; undefined for a shekel one, which is counted as it is. */
+export function shekelsOf(d: Parameters<typeof legalAmountsOf>[0]): Shekels | undefined {
+  const legal = legalAmountsOf(d);
+  if (legal.currency !== 'ILS' || d.currency === 'ILS') return undefined;
+  return { grossMinor: d.grossMinor, vatMinor: d.vatMinor, baseGrossMinor: legal.grossMinor, baseVatMinor: legal.vatMinor };
+}
+
+/** `value` of a document's own money, in its shekels: half up, and the whole of it is exactly the frozen figure. */
+function scaled(value: bigint, own: bigint, base: bigint): bigint {
+  if (own === 0n) return 0n;
+  const sign = value < 0n !== own < 0n ? -1n : 1n;
+  const abs = (n: bigint) => (n < 0n ? -n : n);
+  return sign * ((abs(value) * abs(base) * 2n + abs(own)) / (abs(own) * 2n));
+}
+
+/** An amount of gross and its VAT, in the shekels of the document it belongs to (a receipt carries no VAT: its gross's rate). */
+function inShekelsOf(s: Shekels, grossMinor: bigint, vatMinor: bigint): { grossMinor: bigint; vatMinor: bigint } {
+  const vat = s.vatMinor === 0n ? scaled(vatMinor, s.grossMinor, s.baseGrossMinor) : scaled(vatMinor, s.vatMinor, s.baseVatMinor);
+  return { grossMinor: scaled(grossMinor, s.grossMinor, s.baseGrossMinor), vatMinor: vat };
+}
+
+/**
+ * MUT-2871: what is counted in shekels after an event that moved the Owed's own money by `gross` and `vat`. A document
+ * counted whole is exactly its frozen figures, never a share of the Owed converted: a credit note takes off its own, a tax
+ * invoice for a request's open share adds its own, and a credited one takes them back.
+ */
+function shekelsCounted(
+  before: { grossMinor: bigint; vatMinor: bigint },
+  e: { gross: bigint; vat: bigint; next: bigint; standing: number; note: Shekels | undefined; source: Shekels },
+): { grossMinor: bigint; vatMinor: bigint } {
+  const source = e.note ?? e.source;
+  const add = (gross: bigint, vat: bigint) => ({ grossMinor: before.grossMinor + gross, vatMinor: before.vatMinor + vat });
+  if (e.note && e.gross === -source.grossMinor) return add(-source.baseGrossMinor, -source.baseVatMinor);
+  if (e.next === 0n) return { grossMinor: 0n, vatMinor: 0n };
+  if (e.gross === 0n && e.vat === 0n) return before;
+  if (e.gross === source.grossMinor) return add(source.baseGrossMinor, source.baseVatMinor);
+  if (e.gross === -source.grossMinor) return add(-source.baseGrossMinor, -source.baseVatMinor);
+  // A tax invoice for the whole Owed after receipts: the Owed is that document's figures, whatever rate the receipts took.
+  if (e.standing > 0 && e.next === source.grossMinor) return { grossMinor: source.baseGrossMinor, vatMinor: source.baseVatMinor };
+  const moved = inShekelsOf(source, e.gross, e.vat);
+  return add(moved.grossMinor, moved.vatMinor);
+}
+
 export interface OutputDocument {
+  /** MUT-2871: set on a foreign-currency document. */
+  shekels?: Shekels;
   /** TAX_INVOICE, TAX_INVOICE_RECEIPT, RECEIPT or PAYMENT_REQUEST; a cancelled request is left out by the caller. */
   docType: string;
   documentDate: IsoDate;
@@ -64,6 +121,8 @@ export interface OutputFacts {
 
 /** A credit on the Owed, a credit note's or a plain one. It takes off the VAT that was counted on what it credits, and nothing for what was not (MUT-2837). */
 export interface OwedCredit {
+  /** MUT-2871: a foreign-currency credit note's frozen shekels. */
+  shekels?: Shekels;
   id: string;
   on: IsoDate;
   minor: bigint;
@@ -147,14 +206,16 @@ interface VatEvent {
   credit?: OwedCredit;
   /** PAID and BOUNCED: the money. */
   money?: PaidMoney;
+  /** MUT-2871: the shekels of the document behind the event, when it is in another currency. */
+  shekels?: Shekels | undefined;
 }
 
 function eventsOf({ documents, money, credits = [] }: OutputFacts): VatEvent[] {
   const events: VatEvent[] = credits.map((c) => ({ on: c.on, kind: 'REDUCED', minor: c.minor, invoices: false, credit: c }));
   for (const d of documents) {
     if (d.billsOwed && (d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT')) {
-      events.push({ on: d.documentDate, kind: 'INVOICED', minor: 0n, invoices: true, ...(d.credited ? { documentId: d.credited.invoiceId } : {}) });
-      if (d.credited) events.push({ on: d.credited.date, kind: 'CREDITED', minor: 0n, invoices: true, documentId: d.credited.noteId });
+      events.push({ on: d.documentDate, kind: 'INVOICED', minor: 0n, invoices: true, shekels: d.shekels, ...(d.credited ? { documentId: d.credited.invoiceId } : {}) });
+      if (d.credited) events.push({ on: d.credited.date, kind: 'CREDITED', minor: 0n, invoices: true, documentId: d.credited.noteId, shekels: d.shekels });
     } else if (d.docType === 'RECEIPT' || d.docType === 'TAX_INVOICE_RECEIPT') {
       for (const m of money.filter((x) => d.paymentIds.includes(x.paymentId))) {
         const minor = d.counts ? (d.counts.get(m) ?? 0n) : m.minor;
@@ -162,8 +223,8 @@ function eventsOf({ documents, money, credits = [] }: OutputFacts): VatEvent[] {
         // Money a credit note freed is no longer the tax invoice/receipt's that it credited: one issued since stands.
         const invoices = d.docType === 'TAX_INVOICE_RECEIPT' && (!m.freedAt || (!!d.issuedAt && d.issuedAt > m.freedAt));
         const on = m.from !== null && m.from > d.documentDate ? m.from : d.documentDate;
-        events.push({ on, kind: 'PAID', minor, invoices, money: m });
-        if (m.bouncedOn !== null) events.push({ on: m.bouncedOn > on ? m.bouncedOn : on, kind: 'BOUNCED', minor, invoices, money: m });
+        events.push({ on, kind: 'PAID', minor, invoices, money: m, shekels: d.shekels });
+        if (m.bouncedOn !== null) events.push({ on: m.bouncedOn > on ? m.bouncedOn : on, kind: 'BOUNCED', minor, invoices, money: m, shekels: d.shekels });
       }
     }
   }
@@ -193,7 +254,13 @@ export function outputVatRowsOf(r: OutputOwed, facts: OutputFacts | undefined): 
   // What tax invoices/receipts stand for whose cheque was returned, and the money that replaced it, by payment.
   let returned = 0n;
   const replaces = new Map<PaidMoney, bigint>();
+  // MUT-2871: an Owed in another currency with a document here counts in shekels: what has been counted in them, and the
+  // last document seen, for an event that names none.
+  const foreign = r.currency !== 'ILS' ? (facts.documents.find((d) => d.shekels)?.shekels ?? null) : null;
+  let counting = { grossMinor: 0n, vatMinor: 0n };
+  let last = foreign;
   for (const e of eventsOf(facts)) {
+    if (e.shekels) last = e.shekels;
     const first = e.kind === 'INVOICED' && standing === 0;
     if (e.kind === 'INVOICED') standing += 1;
     else if (e.kind === 'CREDITED') standing -= 1;
@@ -218,15 +285,21 @@ export function outputVatRowsOf(r: OutputOwed, facts: OutputFacts | undefined): 
     const vatMinor = (owed > 0n ? ((vat > creditedVat ? vat - creditedVat : 0n) * next) / owed : 0n) - countedVat;
     counted = next;
     countedVat += vatMinor;
+    let own = { currency: r.currency, grossMinor, vatMinor };
+    if (foreign) {
+      const before = counting;
+      counting = shekelsCounted(before, { gross: grossMinor, vat: vatMinor, next, standing, note: e.credit?.shekels, source: e.shekels ?? last! });
+      own = { currency: 'ILS', grossMinor: counting.grossMinor - before.grossMinor, vatMinor: counting.vatMinor - before.vatMinor };
+    }
     const names = e.credit ? { kind: 'credit' as const, id: e.credit.id } : e.documentId ? { kind: 'document' as const, id: e.documentId } : { kind: 'receivable' as const, id: r.id };
     rows.push({
-      ...names, side: 'output', date: e.on, currency: r.currency, netMinor: grossMinor - vatMinor, vatMinor, grossMinor, title: r.title ?? null, vendor: null, customerId: r.customerId, projectId: r.projectId, taxInvoice: false,
+      ...names, side: 'output', date: e.on, currency: own.currency, netMinor: own.grossMinor - own.vatMinor, vatMinor: own.vatMinor, grossMinor: own.grossMinor, title: r.title ?? null, vendor: null, customerId: r.customerId, projectId: r.projectId, taxInvoice: false,
     });
   }
   return rows;
 }
 
-export type UnbackedDocument = Pick<IssuedDocumentRecord, 'id' | 'docType' | 'number' | 'documentDate' | 'currency' | 'netMinor' | 'vatMinor' | 'grossMinor' | 'language' | 'jurisdictionPackVersion' | 'customerId' | 'projectId' | 'receivableId' | 'shareReceivableId' | 'paymentId' | 'paymentLines'>;
+export type UnbackedDocument = Pick<IssuedDocumentRecord, 'id' | 'docType' | 'number' | 'documentDate' | 'currency' | 'netMinor' | 'vatMinor' | 'grossMinor' | 'language' | 'jurisdictionPackVersion' | 'customerId' | 'projectId' | 'receivableId' | 'shareReceivableId' | 'paymentId' | 'paymentLines' | 'subtotalMinor' | 'discountMinor' | 'baseCurrency' | 'netBaseMinor' | 'vatBaseMinor' | 'grossBaseMinor'>;
 
 /** The Received a document was issued with (its payment and its payment lines'). */
 export function paymentIdsOf(d: Pick<IssuedDocumentRecord, 'paymentId' | 'paymentLines'>): string[] {
@@ -258,15 +331,19 @@ export function paidOwedBy(money: ReadonlyMap<string, readonly PaidMoney[]>, pay
 /** MUT-1278: such a document's output VAT: the document's own net, VAT and gross, on its date, less `elsewhereMinor` of it that counts through an Owed. Its title is how it was printed ("Tax invoice/receipt 12"). */
 export function outputVatRowOfDocument(d: UnbackedDocument, elsewhereMinor = 0n): VatRow {
   const language: DocumentLanguage = (DOCUMENT_LANGUAGES as readonly string[]).includes(d.language) ? (d.language as DocumentLanguage) : 'ar';
-  const grossMinor = d.grossMinor - min(elsewhereMinor, d.grossMinor);
-  const vatMinor = grossMinor === d.grossMinor ? d.vatMinor : (d.vatMinor * grossMinor) / d.grossMinor;
+  const shekels = shekelsOf(d);
+  const total = shekels ? shekels.baseGrossMinor : d.grossMinor;
+  const vatTotal = shekels ? shekels.baseVatMinor : d.vatMinor;
+  const elsewhere = shekels ? scaled(elsewhereMinor, d.grossMinor, total) : elsewhereMinor;
+  const grossMinor = total - min(elsewhere, total);
+  const vatMinor = grossMinor === total ? vatTotal : (vatTotal * grossMinor) / total;
   return {
-    kind: 'document', id: d.id, side: 'output', date: d.documentDate, currency: d.currency, netMinor: grossMinor - vatMinor, vatMinor, grossMinor, title: `${docTypeTitle(language, d.docType, d.jurisdictionPackVersion)} ${d.number}`, vendor: null, customerId: d.customerId, projectId: d.projectId, taxInvoice: false,
+    kind: 'document', id: d.id, side: 'output', date: d.documentDate, currency: shekels ? 'ILS' : d.currency, netMinor: grossMinor - vatMinor, vatMinor, grossMinor, title: `${docTypeTitle(language, d.docType, d.jurisdictionPackVersion)} ${d.number}`, vendor: null, customerId: d.customerId, projectId: d.projectId, taxInvoice: false,
   };
 }
 
 /** MUT-2194: a credit note that posted nothing to the ledger (its 305 documents a receipt): it takes its own VAT off, on its date. */
 export function outputVatRowOfCreditNote(d: UnbackedDocument): VatRow {
   const row = outputVatRowOfDocument(d);
-  return { ...row, netMinor: -d.netMinor, vatMinor: -d.vatMinor, grossMinor: -d.grossMinor };
+  return { ...row, netMinor: -row.netMinor!, vatMinor: -row.vatMinor!, grossMinor: -row.grossMinor };
 }

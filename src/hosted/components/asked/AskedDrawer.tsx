@@ -10,7 +10,7 @@ import { useOwnRequest } from '../../data/askedQueries';
 import { docState, isOpen, needsSending, type OwnDocument, type OwnRequest } from '../../data/askedRules';
 import { useOnline } from '../../data/useOnline';
 import { isolate, shortDay } from '../../pages/sharing/sharingRules';
-import { useWritableFor } from '../../session/me';
+import { useAnswersFor } from '../../session/me';
 import { Drawer } from '../Drawer';
 import { Skeleton } from '../QueryView';
 import { ChooseFile, DocNotes, DocTag } from './DocumentParts';
@@ -70,7 +70,7 @@ export function AskedDrawer({ profile, requestId, onClose }: Props) {
 
 function RequestView({ profile, request, onClose, onRefetch }: { profile: HostedProfile; request: OwnRequest; onClose: () => void; onRefetch: () => void }) {
   const { t } = useLanguage();
-  const writable = useWritableFor(profile);
+  const writable = useAnswersFor(profile);
   const online = useOnline();
   const answers = useAskedAnswers(profile.id, request.id);
   const code = useCodeStep(profile.id, request.id, () => void answers.confirmed());

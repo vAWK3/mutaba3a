@@ -117,10 +117,11 @@ describe('names (MUT-2722)', () => {
     expect(await make(team, named('One')).run(false)).toMatchObject({ renamed: 0, nameStuck: 0 });
     expect(sent(team)).toEqual([]);
   });
-  it('another owner is reported, never forced', async () => {
+  it('MUT-2891: a TEAM business whose team owner differs is still named, under that owner, who stays', async () => {
     const team = fakeTeam({ b1: { ownerId: 'uid-9', source: 'TEAM', name: null, members: [] }, b2: { ownerId: 'uid-1', source: 'MIRROR', name: 'Two', members: [owner] } });
-    expect(await make(team, named('One')).run(false)).toMatchObject({ renamed: 0, nameStuck: 1 });
-    expect(sent(team)).toEqual([]);
+    expect(await make(team, named('One')).run(false)).toMatchObject({ renamed: 1, nameStuck: 0, ownerMoved: 0 });
+    expect(sent(team)).toEqual(['rename b1 One']);
+    expect(team.copies.get('b1')!.ownerId).toBe('uid-9');
   });
   it('the owner is brought first, then the name', async () => {
     const team = fakeTeam({ b1: { ownerId: 'u1', source: 'MIRROR', name: null, members: [{ ...owner, id: 'u1' }] }, b2: { ownerId: 'uid-1', source: 'MIRROR', name: 'Two', members: [owner] } });

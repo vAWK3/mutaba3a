@@ -567,6 +567,17 @@ describe('MTB3A’s own rules on the setup routes (MUT-2506)', () => {
     expect(await get('/money')).toMatchObject({ bankAccount: { accountLast4: '6789' }, paymentTermsDays: 30, pricesIncludeVat: true });
   });
 
+  it('MUT-2891: keeps a Malafat firm’s main name, and still changes its names per language', async () => {
+    const { get, send } = await synced();
+    const { versions } = await get('/business');
+    const renamed = await send('/business/name', 'PATCH', { name: 'Atelier Two', names: { ar: 'مشغل نور' } }, versions.name);
+    expect(await code(renamed)).toEqual([409, 'CONFLICT', 'MANAGED_IN_MALAFAT']);
+    const kept = await get('/business');
+    expect([kept.name, kept.names.ar]).toEqual(['Atelier', null]);
+    expect((await send('/business/name', 'PATCH', { name: 'Atelier', names: { ar: 'مشغل نور' } }, kept.versions.name)).status).toBe(200);
+    expect((await get('/business')).names.ar).toBe('مشغل نور');
+  });
+
   it('MUT-2857: lets every owner of a firm Malafat syncs change its registered details here, and nobody below owner', async () => {
     let second = { uid: '', userId: '' };
     const { h, id, get } = await synced(async (made) => {

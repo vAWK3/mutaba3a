@@ -359,11 +359,13 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateRule>> = {
   ]),
   // Their door admits people the other client doors don't (whoever the client's alerts reach), so the route asks too.
   ...each(['client', 'route'], ['POST /v1/clients/:profileId/inquiries', 'POST /v1/clients/:profileId/inquiries/:id/close']),
-  // Asked in the office's name, kept with the client.
-  ...each(['office', 'client'], [
+  // The office asks, through its own Makhzan plan: what the client owes does not count (Basel, 2027-01-02).
+  ...each('office', [
     'POST /v1/clients/:profileId/document-requests', 'POST /v1/clients/:profileId/signature-requests',
-    ...['add-to-papers', 'cancel', 'documents/:documentId/add-to-papers', 'documents/:documentId/send-back', 'link', 'remind'].map((path) => `POST /v1/clients/:profileId/document-requests/:requestId/${path}`),
+    ...['cancel', 'documents/:documentId/send-back', 'link', 'remind'].map((path) => `POST /v1/clients/:profileId/document-requests/:requestId/${path}`),
   ]),
+  // Filing what came is a write in the client's business papers.
+  ...each(['office', 'client'], ['add-to-papers', 'documents/:documentId/add-to-papers'].map((path) => `POST /v1/clients/:profileId/document-requests/:requestId/${path}`)),
   // The office's own books, desk and messages: whether the client has paid is not its concern.
   ...each('office', [
     'PUT /v1/accountant-office/members/:userId/scope', 'PUT /v1/clients/:profileId/manager', 'POST /v1/clients/manager-reassign', 'PUT /v1/clients/:profileId/customer-link', 'PUT /v1/clients/:profileId/fee', 'POST /v1/clients/:profileId/charges',
@@ -380,8 +382,9 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateRule>> = {
   ...each('open', ['POST /v1/clients/messages/:id/cancel']),
   // The business is in the record or the body.
   'PUT /v1/accountant-office': ['person', 'route'],
-  ...each(['office', 'route'], ['POST /v1/clients/document-request-batches', 'POST /v1/clients/document-request-batches/:batchId/retry']),
+  ...each('office', ['POST /v1/clients/document-request-batches', 'POST /v1/clients/document-request-batches/:batchId/retry']),
   ...each('route', [
+    // The business writes to its accountant: open while read-only (gateAnswer).
     'POST /v1/threads', 'POST /v1/threads/:id/messages', 'POST /v1/threads/:id/files', 'POST /v1/threads/:id/files/:fileId/complete', 'POST /v1/threads/:id/files/from-source',
     'POST /v1/receipt-email/senders', 'PATCH /v1/receipt-email/senders/:senderId', 'POST /v1/receipt-email/senders/:senderId/resend',
     'PUT /v1/regular-items/:itemId/months/:month', 'DELETE /v1/regular-items/:itemId/months/:month',
@@ -433,10 +436,19 @@ export const READ_POSTS: ReadonlySet<string> = new Set([
 /** Whether `endpoint` changes nothing. */
 export const readsOnly = (method: string, endpoint: string): boolean => SAFE_METHODS.has(method) || READ_POSTS.has(endpoint);
 
+/**
+ * MUT-2869 (Basel, 2027-01-02): a read-only business still answers what an accountant's office asked of it. The answer goes
+ * to the office through Makhzan; nothing is written in the business's records.
+ */
+export const ANSWERS_WHILE_READ_ONLY: ReadonlySet<string> = new Set([
+  'POST /v1/document-requests/:requestId/documents/:documentId/files', 'POST /v1/document-requests/:requestId/decline',
+  'POST /v1/document-requests/:requestId/confirmation/code', 'POST /v1/document-requests/:requestId/confirmation',
+]);
+
 /** Whether the gate refuses `endpoint` (`METHOD /hono/:path`) on a profile-scoped route at this standing. */
 export function profileGateRefuses(standing: Standing, method: string, endpoint: string): boolean {
   if (standing === 'locked') return !LOCKED_OPEN_ENDPOINTS.has(endpoint);
-  return standingRefuses(standing, READ_POSTS.has(endpoint) || LOCKED_OPEN_ENDPOINTS.has(endpoint) ? 'GET' : method);
+  return standingRefuses(standing, READ_POSTS.has(endpoint) || ANSWERS_WHILE_READ_ONLY.has(endpoint) || LOCKED_OPEN_ENDPOINTS.has(endpoint) ? 'GET' : method);
 }
 
 /**
