@@ -75,6 +75,11 @@ describe('an invitation from the setup page (MUT-2892)', () => {
     expect(await s.h.store.barmajiyatIdentities.findByUser(user.id)).toMatchObject({ uid: 'uid-hadi' });
     expect(await s.h.store.accountantGrants.findActive(user.id, s.profileId)).toMatchObject({ canWrite: false });
     expect(await s.h.store.memberships.find(user.id, s.profileId)).toBeNull();
+    // Basel, 2027-01-02: that client's books only, and no office is made. What is theirs is the account's own personal profile.
+    const theirs = await s.h.store.memberships.listByUser(user.id);
+    expect(theirs).toHaveLength(1);
+    expect((await s.h.store.organizations.getById(theirs[0]!.organizationId))!.personalOwnerUserId).toBe(user.id);
+    expect((await s.h.store.accountantGrants.findActive(user.id, s.profileId))!.officeOrganizationId ?? null).toBeNull();
     // Still waiting in the Team service, and not asked about again here.
     expect(await s.waiting(s.identity('uid-hadi', 'hadi@books.ps'))).toBeNull();
   });
@@ -101,6 +106,18 @@ describe('an invitation from the setup page (MUT-2892)', () => {
     expect(await s.h.store.accountantGrants.findActive(hadi.userId, s.profileId)).toMatchObject({ canWrite: true });
     // The owner of the client sees nothing of theirs.
     expect((await s.h.app.request('/v1/expenses', { headers: s.owner.on(own) })).status).toBe(404);
+  });
+
+  it('an accountant with no office accepts into that client’s books only, and no office is made (Basel, 2027-01-02)', async () => {
+    const s = await setup();
+    const hadi = await person(s.h, { email: 'hadi@books.ps' });
+    await s.link(hadi, 'uid-hadi');
+    s.invite('hadi@books.ps');
+    const token = (await s.waiting(s.identity('uid-hadi', 'hadi@books.ps'), hadi))!;
+    expect((await s.accept(hadi, token)).status).toBe(200);
+    expect(await s.activeOf(hadi)).toEqual([s.profileId]);
+    expect((await s.h.store.memberships.listByUser(hadi.userId)).map((m) => m.organizationId)).toEqual([hadi.personalId]);
+    expect((await s.h.store.accountantGrants.findActive(hadi.userId, s.profileId))!.officeOrganizationId ?? null).toBeNull();
   });
 
   it('goes by the Barmajiyat account: another address in MTB3A accepts, anyone else holding the token does not', async () => {
@@ -214,14 +231,19 @@ describe('an invitation from the setup page (MUT-2892)', () => {
     expect(open.map((g) => g.organizationId).sort()).toEqual([s.profileId, second].sort());
   });
 
-  it('needs the person’s own fresh, verified Barmajiyat sign-in, from the portal', async () => {
+  it('needs the person’s own fresh, verified Barmajiyat sign-in, from the portal or the phone app', async () => {
     const s = await setup();
     s.invite('hadi@books.ps');
     const ask = (idToken: string, headers: Record<string, string> = SAME_ORIGIN) => s.h.app.request(WAITING, json({ idToken }, headers));
     expect((await ask('forged-token-'.padEnd(40, 'x'))).status).toBe(401);
     expect((await ask(s.identity('uid-hadi', 'hadi@books.ps', { authTime: new Date(T0.getTime() - LINK_SIGN_IN_MS - MINUTE) }))).status).toBe(401);
-    expect((await ask(s.identity('uid-hadi', 'hadi@books.ps'), {})).status).toBe(403);
+    // Another site, and a page that sends a session's cookie from anywhere else.
+    expect((await ask(s.identity('uid-hadi', 'hadi@books.ps'), { origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' })).status).toBe(403);
+    expect((await ask(s.identity('uid-hadi', 'hadi@books.ps'), { cookie: 'x=1' })).status).toBe(403);
     expect(s.team.asked).toBe(0);
+    // The app sends none of a browser's headers; the token is as fresh and as much theirs.
+    expect((await ask('forged-token-'.padEnd(40, 'x'), {})).status).toBe(401);
+    expect((await read(await ask(s.identity('uid-hadi', 'hadi@books.ps'), {}))).token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(await s.waiting(s.identity('uid-x', 'hadi@books.ps', { emailVerified: false }))).toBeNull();
   });
 

@@ -5,7 +5,8 @@ import { DEFAULT_MOMENTS_BUDGET } from '../moments/budget.js';
 import { FakePushSender } from '../push/fake-sender.js';
 import { createPushService } from '../push/service.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
-import { accountantHarness, businessOf, DAY, idem, JOB, json, ORIGIN, person, read, shared, T0, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
+import { accountantHarness, ADMIN, businessOf, DAY, idem, JOB, json, ORIGIN, person, read, shared, T0, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
+import { reroleMember } from './helpers/roles.js';
 
 /**
  * MUT-981 (epic MUT-977): sending accountant messages (now and scheduled), the minute dispatcher, per-client delivery on
@@ -300,6 +301,42 @@ describe('delivery per client', () => {
     expect(mail!.headers?.['List-Unsubscribe']).toMatch(/\/v1\/mail-preferences\/accountant-messages\/unsubscribe\?token=/);
     expect(d.h.transport.list({ to: d.owners[2]!.email }).filter((m) => m.template === 'accountant-message')).toHaveLength(0);
     expect((await read(await call(d, 'GET', '/v1/me/accountant-messages', d.owners[2]!))).items).toHaveLength(1);
+  });
+
+  it('MUT-2916: a co-owner sees and mutes the accountant for themselves only; a team member cannot', async () => {
+    const d = await desk(1);
+    const mutesOf = async (who: Person) => (await read(await call(d, 'GET', '/v1/me/accountant-message-mutes', who))).items;
+    const mute = (who: Person, muted: boolean) => call(d, 'PUT', `/v1/me/accountant-message-mutes/${d.accountant.userId}`, who, { muted });
+    const row = (muted: boolean) => ({ accountantUserId: d.accountant.userId, accountantName: 'Hadi Khatib', muted });
+
+    // On the team, not an owner: nothing to see, nothing to mute.
+    const staff = await person(d.h, { displayName: 'Nour' });
+    await d.store.memberships.grant(staff.userId, d.books[0]!, T0);
+    await reroleMember(d.store, staff.userId, d.books[0]!, 'BOOKKEEPER');
+    expect(await mutesOf(staff)).toEqual([]);
+    expect((await mute(staff, true)).status).toBe(404);
+
+    const coOwner = await person(d.h, { displayName: 'Lina Haddad' });
+    const added = await d.h.app.request(`/admin/v1/users/${coOwner.userId}/memberships`, json({ organizationId: d.books[0], role: 'OWNER' }, ADMIN));
+    expect(added.status, await added.clone().text()).toBe(201);
+    expect(await mutesOf(coOwner)).toEqual([row(false)]);
+    expect((await mute(coOwner, true)).status).toBe(200);
+    expect(await mutesOf(coOwner)).toEqual([row(true)]);
+
+    // The other owner still gets the message by email.
+    expect(await mutesOf(d.owners[0]!)).toEqual([row(false)]);
+    await sendNow(d);
+    await drain(d);
+    const mailed = (who: Person) => d.h.transport.list({ to: who.email }).filter((m) => m.template === 'accountant-message');
+    expect(mailed(d.owners[0]!)).toHaveLength(1);
+    expect(mailed(coOwner)).toHaveLength(0);
+
+    expect((await mute(coOwner, false)).status).toBe(200);
+    expect(await mutesOf(coOwner)).toEqual([row(false)]);
+    // No longer a co-owner, and never muted: off the list.
+    await d.store.memberships.revoke(coOwner.userId, d.books[0]!);
+    expect(await mutesOf(coOwner)).toEqual([]);
+    expect((await mute(coOwner, true)).status).toBe(404);
   });
 
   it('the mail\'s link mutes one accountant: the page reads first, then mutes; one click mutes too', async () => {

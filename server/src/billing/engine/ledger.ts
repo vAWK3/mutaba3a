@@ -1849,9 +1849,12 @@ export class Ledger {
   }
   /** What needs a plan that is going ends `on` that day with it. An add-on that is charged ahead past it stays for what is paid (`paidOn`: today, when the plan changes now). */
   private endDependents(org: OrgState, plan: string, on: Day, paidOn?: Day): void {
+    const gone = paidOn !== undefined && !org.lines.some((l) => l.plan && l.line === plan && alive(l, paidOn));
     for (const l of org.lines) {
       // A given plan carries an add-on, never the per-unit line of a bought one.
       const c = this.cat(l.line);
+      // BAR-375: its plan had been ended for later and is replaced today. Nothing charges the pack after that, so it isn't on after what is charged.
+      if (gone && c.pack && l.endedWith === plan) l.endsAt = [l.endsAt!, [on, ...(l.since <= paidOn! ? [this.periodEnd(l, paidOn!)] : []), ...(l.tranches ?? []).map((t) => t.to)].sort().at(-1)!].sort()[0]!;
       if (l.endsAt !== undefined || !(this.comesWithAPlan(l.line) ? !c.requires!.some((r) => this.hasOwn(org, r)) : this.missing(org, c))) continue;
       const paidTo = paidOn !== undefined && l.since <= paidOn && !this.comesWithAPlan(l.line) ? this.periodEnd(l, paidOn) : on;
       Object.assign(l, { endsAt: paidTo > on ? paidTo : on, endedWith: plan });

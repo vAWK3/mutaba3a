@@ -22,7 +22,7 @@ export interface IdentityWorld {
   forget: () => void;
 }
 
-export async function identityWorld(options: { twoStep?: boolean; barmajiyatOnly?: boolean; emailFirst?: boolean } = {}): Promise<IdentityWorld & { open: (page: Page, uid: string, claims?: { email: string; email_verified: boolean }, path?: string, language?: 'ar' | 'en' | 'he') => Promise<void> }> {
+export async function identityWorld(options: { twoStep?: boolean; barmajiyatOnly?: boolean; emailFirst?: boolean; app?: NonNullable<Parameters<typeof identityApp>[0]>['app'] } = {}): Promise<IdentityWorld & { open: (page: Page, uid: string, claims?: { email: string; email_verified: boolean }, path?: string, language?: 'ar' | 'en' | 'he') => Promise<void> }> {
   const { verifier, tokenFor } = await localIdentity('qa-identity');
   // MUT-2598: `barmajiyatOnly` is SIGNUP_BARMAJIYAT_ONLY over the same open sign-up.
   // MUT-2319: `emailFirst` is production's sign-in card.
@@ -30,7 +30,7 @@ export async function identityWorld(options: { twoStep?: boolean; barmajiyatOnly
     ? { selfService: { signupEnabled: true, openSignup: true, mailsLinks: true, barmajiyatSignIn: true, barmajiyatOnly: options.barmajiyatOnly === true, emailFirstSignIn: options.emailFirst === true, turnstile: { mode: 'test' as const, verify: async () => true }, ipLimiter: new SlidingWindowRateLimiter(1000), addressMinuteLimiter: new SlidingWindowRateLimiter(1000), addressDayLimiter: new SlidingWindowRateLimiter(1000), floors: { signupMs: 0, recoveryMs: 0 } } }
     : {};
   const door = { required: false };
-  const h = identityApp({ now: () => new Date(), app: { identityVerifier: verifier, barmajiyatDoor: door, ...only } });
+  const h = identityApp({ now: () => new Date(), app: { identityVerifier: verifier, barmajiyatDoor: door, ...only, ...options.app } });
   // With the switch on no password account can be made, and that flow makes its own people.
   const person = options.barmajiyatOnly ? { id: '', email: '', secret: '' } : await provisionPerson(h, options.twoStep ? 'totp' : null);
   // Answered already: the question opens over Home.

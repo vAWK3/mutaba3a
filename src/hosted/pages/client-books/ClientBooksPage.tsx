@@ -244,7 +244,7 @@ export function ClientBooksPage() {
 
   const clientsView = (
     <>
-      {summary && summary.cap !== null && !planCovers(summary) && (
+      {(isAccountantRole(me) || office) && summary && summary.cap !== null && !planCovers(summary) && (
         <p className="hp-free-books">{t('hosted.clientBooks.free', { readable: Math.min(summary.readable, summary.freeLimit), freeLimit: summary.freeLimit })}</p>
       )}
       {subscribing && isAccountantRole(me) && (
@@ -311,7 +311,7 @@ export function ClientBooksPage() {
             identity={identityOn}
             onClient={(row) => goTo({ client: row.client!.profileId })}
             onVat={(row) => goTo({ vat: row.client!.profileId })}
-            onSubscribe={() => setSubscribing(true)}
+            onSubscribe={isAccountantRole(me) ? () => setSubscribing(true) : undefined}
             onOpen={(row, pane) => goTo({ customer: row.customer!.userId, ...(pane ? { pane } : {}) })}
           />
         )}
@@ -570,7 +570,8 @@ interface TableProps {
   now: Date;
   onContact: (row: DeskRow) => void;
   onVat: (row: DeskRow) => void;
-  onSubscribe: () => void;
+  /** The Accountant plan's offer: the accountant role's only. */
+  onSubscribe: (() => void) | undefined;
   onOpen: (row: DeskRow, pane?: 'card') => void;
 }
 

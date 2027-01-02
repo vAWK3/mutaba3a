@@ -1,13 +1,14 @@
 ## 2027-01-02 - A month that was read-only all through isn't charged by count, also when the bill is paid before the count comes (MUT-2906, BAR-372)
 - Why: the count looked at what is unpaid now. Paid on 2 April, March was charged in full on 4 April though it was read-only all month.
 - `ledger.ts`: when something is on again, each month it was off all through is written on the organization (`closed`), and `setQuantity` reads it. This also holds for a second read-only stretch of a business whose days can't pass. A month that was open for some of its days is charged as before.
+- The day a counted line went off is kept while it stays off (`wentOff`), also over two bills paid one by one. The contract is copied from platform 9b7916f, without the rules country (MUT-2902). Left: MUT-2919.
 - Tests written, not run (Basel, 2 January).
 
 ## 2027-01-02 - A pack beside a yearly plan that is ending is charged to its last day; a pack for a smaller plan booked next is sold (MUT-2905, BAR-375, BAR-374)
 - Why: once a plan paid by the year was ended, its monthly pack stayed on to the plan's last day and was never charged again.
 - `ledger.ts`: a pack whose last day is its plan's is charged until then, and its owner can still take it off sooner (`canEndOn`). One the owner took off is not charged again. A yearly pack that ends before its next year is over goes by the month. `tooEarly` lets a pack for a smaller plan booked next be sold while another bought plan of the app is on.
 - A pack left over from a plan that was replaced today isn't charged again. One its owner took off ends on that day also when a later payer had kept it. In its last month it can be taken off before it is charged.
-- The contract is copied from platform 05b4c85: BAR-375 without the rules country (BAR-392), which is MUT-2902. Tests written, not run (Basel, 2 January).
+- The contract is copied from platform 664b54c: BAR-375 without the rules country (BAR-392), which is MUT-2902. Tests written, not run (Basel, 2 January).
 
 ## 2027-01-02 - What is paid by the year stays on when something else is refused (MUT-2889, BAR-371, platform contract 0.23.0 without the rules country, which is MUT-2902)
 - Why: Basel's five answers on BAR-371. A refused monthly pack, or another app's monthly bill, made a business read-only though its year was paid.
@@ -19,6 +20,29 @@
 - Changed: a record made from Team (the owner's first visit, or an app's sign-up with `organizationId`) is filled with the legal details, address and its country, contacts, colour, links, letterhead, signature and stamp, only where MTB3A has none. Then Team is told "taken", once. A stop on the way is finished by the next visit. No API change, no new text.
 - Release: migration `20270102150000_mut2898_team_details` (one empty table, two nullable columns). Before or together with BAR-379's deploy (before-release.md).
 - Files: server/src/identity/{team-details,team-details-save,team-client,team-businesses}.ts, issuing/held-letterhead.ts, routes/partner-provisioning.ts, both stores; tests team-details, team-client-details, the storage contracts.
+
+## 2027-01-02 - A co-owner can mute the accountant whose messages they get (MUT-2916)
+- Why: an accountant's messages go to every owner, but the list to mute from read only the businesses a person created.
+- Changed: `/v1/me/accountant-message-mutes` reads the businesses they co-own too. Per person; a team member still gets 404. No new text, no API change.
+- Files: server/src/routes/accountant-messages.ts; tests routes-accountant-messages, the co-owners storage contract.
+
+## 2027-01-02 - An accountant invited from the setup page gets in on a phone (MUT-2892)
+- Why: the invitation from the Barmajiyat setup page has no MTB3A link; the phone app has to ask for it after a Barmajiyat sign-in, as the portal does.
+- Changed: `/v1/accountant-invites/waiting` answers the phone app too (no cookie, no cross-site call). The portal's own flow is unchanged and has phone-width QA flows.
+- Changed: Client books also shows to an accountant who accepted a business's invitation, while one they accepted is active (Basel, 2027-01-02; ADR-363 amended). `/v1/me` `user.features` names `client_books`; Add client and the plan offer stay with the role.
+- Release: after the server with migration `20270102140000_mut2892_team_accountant_invite`; the phone build comes after this server.
+- Files: server/src/routes/{accountants,me}.ts, accountants/grants.ts; src/hosted/pages/client-books/managerRules.ts; tests routes-accountant-team-invites, routes-client-books-shown, managerRules, ClientBooks; qa portal accountant-invite, sharing.
+
+## 2027-01-02 - MUT-2913: a Malafat firm's printed fields are read-only for a partner who didn't create it
+- Why: the server refuses those fields (MUT-2647) but the portal still offered them, and Save failed with a general error.
+- Changed: the owner's tax identity answer names them (`setInMalafat`); the form shows them read-only with "Managed in Malafat", and the business-type card is not shown. The payment list in the income drawer has no stray bullets. API 1.718.0.
+- Tests written, not run (Basel, 2 January): routes-malafat-firm-tax-identity, TaxIdentityFormMalafat.
+
+## 2027-01-02 - A detail MTB3A refuses is not deleted from Team (MUT-2898, ADR-846)
+- Why: MTB3A told Team the details were taken even when it had left one out, and Team then deleted it.
+- Changed: while any value is refused, Team is not told; every visit tries again, so a correction in Team or a value filled in here ends it. A warning names the fields and the business, never a value.
+- Release: ships with MUT-2898. No migration.
+- Tests written, not run (Basel, 2 January): team-details.
 
 ## 2027-01-02 - team:backfill leaves another app's business alone (BAR-131)
 - Why: `team:backfill -- --apply` sent every business to the Team service. One that started in another app is refused there (409), and the run stopped before the businesses after it.

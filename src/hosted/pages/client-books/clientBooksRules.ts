@@ -239,7 +239,7 @@ export function showsClientBooks(clients: readonly unknown[] | undefined): boole
 
 /**
  * MUT-787: the account's accountant role (the operator's flag, `/v1/me` `user.roles.accountant`). A client-book grant alone is
- * a relationship, not the role, so the desk and the accountant plan show only for this.
+ * a relationship, not the role, so the accountant plan shows only for this. Who sees Client books: `seesClientBooks`.
  */
 export function isAccountantRole(me: unknown): boolean {
   return (me as { user?: { roles?: { accountant?: boolean } } } | undefined)?.user?.roles?.accountant === true;

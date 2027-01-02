@@ -20,15 +20,17 @@ export interface DeskRowActionsProps {
   /** MUT-2543 (the sidebar is on): the client's open setup beside the month's report. Off: one action a row, as before. */
   all: boolean;
   onOpen: (row: DeskRow, pane?: 'card') => void;
-  onSubscribe: () => void;
+  /** Absent without the accountant role, whose plan it is. */
+  onSubscribe: (() => void) | undefined;
   /** MUT-1850: the office may ask this desk's clients for documents. */
   canAsk?: boolean;
 }
 
 /** A book past the free ones. ADR-811: nothing to press while nobody can pay; the row still says what it needs. */
-function SubscribeToRead({ name, onSubscribe }: { name: string; onSubscribe: () => void }) {
+function SubscribeToRead({ name, onSubscribe }: { name: string; onSubscribe: DeskRowActionsProps['onSubscribe'] }) {
   const { t } = useLanguage();
-  if (usePaymentsClosed()) return null;
+  const closed = usePaymentsClosed();
+  if (closed || !onSubscribe) return null;
   return (
     <Button variant="ghost" size="sm" onClick={onSubscribe} aria-label={t('hosted.clientBooks.subscribeAria', { profile: name })}>
       {t('hosted.accountantPlan.subscribe')}

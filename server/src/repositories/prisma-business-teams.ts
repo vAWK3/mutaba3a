@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
 import type { BusinessTeamRecord, BusinessTeamRepository, TeamDetailsCarry } from './ports.js';
 
 /** BAR-46: the team records on Postgres. The backfill CLI uses it with a client of its own. */
@@ -25,11 +25,12 @@ export function prismaBusinessTeams(prisma: () => Pick<PrismaClient, 'businessTe
       const [row] = await prisma().$queryRaw<TeamDetailsCarry[]>`
         UPDATE "team_details_carries" SET "claimedUntil" = ${until}
         WHERE "organizationId" = ${organizationId}::uuid AND ("claimedUntil" IS NULL OR "claimedUntil" <= ${at})
-        RETURNING "savedAs", "fields", "identityVersion"`;
-      return row ?? null;
+        RETURNING "savedAs", "fields", "identityVersion", "refused", "supplied"`;
+      // Null until the first save.
+      return row ? { ...row, supplied: row.supplied ?? {} } : null;
     },
-    noteDetails: async ({ organizationId, savedAs, fields, identityVersion, at }) => {
-      await prisma().teamDetailsCarry.updateMany({ where: { organizationId }, data: { savedAs, fields: { set: [...fields] }, identityVersion, updatedAt: at } });
+    noteDetails: async ({ organizationId, savedAs, fields, identityVersion, refused, supplied, at }) => {
+      await prisma().teamDetailsCarry.updateMany({ where: { organizationId }, data: { savedAs, fields: { set: [...fields] }, identityVersion, refused: refused ?? Prisma.DbNull, supplied, updatedAt: at } });
     },
     releaseDetails: async (organizationId) => {
       await prisma().teamDetailsCarry.updateMany({ where: { organizationId }, data: { claimedUntil: null } });

@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { LedgerStore, TeamDetailsCarry } from '../repositories/ports.js';
 import { TeamClientError, type TeamBusinessDetails, type TeamClient, type TeamTaken } from './team-client.js';
-import { SIGN_IMAGE_SLOT } from '../issuing/types.js';
-import { saveTeamDetails } from './team-details-save.js';
+import type { Logger } from '../logger.js';
+import { hereNow, saveTeamDetails } from './team-details-save.js';
 
 /**
  * MUT-2898 (ADR-846): a business that kept its details in the Team service (BAR-379) starts its MTB3A record with them.
@@ -22,8 +22,6 @@ export type CarryTeamDetails = (input: { organizationId: string; ownerUserId: st
 const CLAIM_MS = 30_000;
 /** The owner may change the details while they are being taken; then they are read again. */
 const ROUNDS = 3;
-/** Saved, but for a picture MTB3A can't use: Team keeps everything until the owner replaces it. */
-const REFUSED = '|refused';
 
 /** What was saved: the version, and which of the newer groups this Team service sent with it. */
 const keyOf = (d: TeamBusinessDetails): string => `${d.version}${d.brand ? '|brand' : ''}${d.images ? '|images' : ''}`;
@@ -46,8 +44,10 @@ export function createCarryTeamDetails(options: {
   live: readonly string[];
   /** Whether a picture can be drawn on a PDF; null = not checked. */
   prints: ((bytes: Uint8Array) => Promise<boolean>) | null;
+  /** Operators see which fields are refused; never a value. */
+  logger: Pick<Logger, 'warn'>;
 }): CarryTeamDetails {
-  const { store, client, now, live, prints } = options;
+  const { store, client, now, live, prints, logger } = options;
   const teams = store.businessTeams;
 
   async function carry({ organizationId, ownerUserId, requestId, over }: Parameters<CarryTeamDetails>[0], progress: TeamDetailsCarry): Promise<CarryOutcome> {
@@ -60,17 +60,18 @@ export function createCarryTeamDetails(options: {
         return 'done';
       }
       const key = keyOf(details);
-      if (progress.savedAs === key + REFUSED) {
-        // A picture the person has put in MTB3A since covers the one MTB3A couldn't use.
-        const setup = await store.issuing.getSetup(organizationId);
-        const covered = (['signature', 'stamp'] as const).every((kind) => !details.images?.[kind] || setup?.[SIGN_IMAGE_SLOT[kind]]);
-        if (!covered) return 'waiting';
-        progress.savedAs = key;
+      // Saved but for refused values: Team keeps everything until each is corrected there (a new version) or filled in here.
+      if (progress.savedAs === key && progress.refused) {
+        const here = await hereNow({ store, organizationId }, Object.keys(progress.refused));
+        if (Object.entries(progress.refused).some(([name, was]) => here[name] === was)) return 'waiting';
+        progress.refused = null;
         await note();
       }
       if (progress.savedAs !== key) {
+        const here = progress.refused ? await hereNow({ store, organizationId }, Object.keys(progress.refused)) : {};
+        const outstanding = new Set(Object.entries(progress.refused ?? {}).filter(([name, was]) => here[name] === was).map(([name]) => name));
         const saved = await saveTeamDetails(details, {
-          store, organizationId, ownerUserId, requestId, now, live, prints, over, progress, note,
+          store, organizationId, ownerUserId, requestId, now, live, prints, over, progress, note, outstanding,
           readImage: async (kind, sha256) => {
             const bytes = await client.businessDetailsImage(organizationId, kind);
             return bytes && createHash('sha256').update(bytes).digest('hex') === sha256 ? bytes : null;
@@ -78,9 +79,13 @@ export function createCarryTeamDetails(options: {
         });
         if (saved === 'over') return 'later';
         if (saved === 'again') continue;
-        progress.savedAs = saved === 'refused' ? key + REFUSED : key;
+        progress.refused = saved.refused.length > 0 ? await hereNow({ store, organizationId }, saved.refused) : null;
+        progress.savedAs = key;
         await note();
-        if (saved === 'refused') return 'waiting';
+        if (saved.refused.length > 0) {
+          logger.warn({ organizationId, fields: saved.refused }, 'team details refused; the Team service keeps them');
+          return 'waiting';
+        }
       }
       // BAR-382 (platform D-53): "taken" deletes Team's copy, and the other apps ask MTB3A for the country, which it
       // can't answer from what is saved here yet (MUT-2902, MUT-2903). So a business with a country stays in Team too.

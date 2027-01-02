@@ -69,6 +69,9 @@ function Card({ profileId, name }: { profileId: string; name: string }) {
     });
   };
 
+  // MUT-2913: a Malafat firm's type is its creator's to give.
+  if (identity.data?.setInMalafat?.includes('businessType')) return null;
+
   return (
     <section className="hp-banner hp-banner-info hp-type-prompt" aria-label={t('hosted.taxIdentity.type')}>
       <div className="hp-type-prompt-body">

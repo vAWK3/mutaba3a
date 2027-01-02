@@ -44,6 +44,7 @@ export const TaxIdentitySchema = z
     /** If-Match for PUT. 0 = nothing saved yet: send the PUT without If-Match. */
     version: z.number().int().min(0),
     warnings: z.array(z.enum(['WITHHOLDING_FILE_UNUSUAL'])),
+    setInMalafat: z.array(RegistrationFieldSchema).optional().openapi({ description: 'MUT-2913: on a Malafat firm, the fields this owner can’t change here (not its creator). Show them read-only. Absent otherwise.' }),
   })
   .openapi('TaxIdentity');
 

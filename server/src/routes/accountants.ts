@@ -217,7 +217,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
     return withWriteLevel([client], writeOn)[0]!;
   }
 
-  /** The public routes' guard (routes/invite-shared.ts): `nativeToo` for the check only, which changes nothing. */
+  /** The public routes' guard (routes/invite-shared.ts): `nativeToo` for the check, and for the waiting invite, which the Barmajiyat token in its body proves (never a cookie). */
   const publicGuard = (c: Context<AppEnv>, nativeToo = false): Promise<Date> => publicInviteGuard(c, { settings, ipLimiter, keyPrefix: 'accountant-invite', nativeToo });
 
   /** A PENDING grant for this token, unexpired at `now` unless `allowExpired`; anything else is the one 404. */
@@ -394,7 +394,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       tags: ['Sessions'],
       summary: 'The accountant invite waiting for the person who just signed in with Barmajiyat',
       description:
-        'MUT-2892. An accountant invited from the business’s setup page on Barmajiyat (the Team service) has no MTB3A link. With the Barmajiyat token they just signed in with, this opens each of those invitations as an MTB3A invite for 30 minutes and answers the first one’s token: show it with /check, then /accept (signed in) or /signup. Only invitations to the token’s verified address, at the level they give, and only that Barmajiyat account can accept. One already accepted, declined or removed is not opened again unless it is sent again. Gives no access by itself. `token` is null when none waits. Additive since 1.714.0-mut2892.',
+        'MUT-2892. An accountant invited from the business’s setup page on Barmajiyat (the Team service) has no MTB3A link. With the Barmajiyat token they just signed in with, this opens each of those invitations as an MTB3A invite for 30 minutes and answers the first one’s token: show it with /check, then /accept (signed in) or, in a browser, /signup. Only invitations to the token’s verified address, at the level they give, and only that Barmajiyat account can accept. One already accepted, declined or removed is not opened again unless it is sent again. Gives no access by itself. `token` is null when none waits. The phone app asks after a Barmajiyat sign-in. Additive since 1.714.0-mut2892.',
       security: [],
       request: { body: jsonBody(WaitingAccountantInviteRequestSchema) },
       responses: {
@@ -408,7 +408,8 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       },
     }),
     async (c) => {
-      const now = await publicGuard(c);
+      // The phone app too (MUT-2892): what proves the person is the token in the body, never a cookie.
+      const now = await publicGuard(c, true);
       if (!options.teamInvites || !newAccounts.verifier) return c.json({ token: null, profileId: null }, 200);
       const { idToken, inviteId } = c.req.valid('json');
       const claims = await checkedClaims(newAccounts.verifier, idToken, now, LINK_SIGN_IN_MS);

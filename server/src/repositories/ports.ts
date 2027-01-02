@@ -991,6 +991,10 @@ export interface TeamDetailsCarry {
   fields: string[];
   /** The business identity version right after the last of those saves; null = somebody else changed the business since. */
   identityVersion: number | null;
+  /** What MTB3A refused of `savedAs`: each name with a digest of what MTB3A had there then. */
+  refused: Record<string, string> | null;
+  /** Each name saved from Team with digests of what MTB3A had after saving it and of what Team had sent. */
+  supplied: Record<string, { here: string; team: string }>;
 }
 
 export type LinkIdentityOutcome = { linked: true; identity: BarmajiyatIdentityRecord; created: boolean } | { linked: false; reason: 'UID_TAKEN' | 'USER_LINKED' };
