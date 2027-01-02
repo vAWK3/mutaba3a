@@ -1,6 +1,7 @@
 import { ApiError } from '../errors.js';
 import { isMalafatFirm } from '../personal-profile.js';
 import type { IssuerDetailsRecord, Organization } from '../repositories/ports.js';
+import { mainOwnerOf } from '../co-owners.js';
 
 /**
  * MUT-726 (epic MUT-713, ADR-513 d5): a Malafat firm's invoicing setup is managed in Malafat. MTB3A stores it; the
@@ -18,6 +19,11 @@ export type ManagedBy = 'MALAFAT';
 
 export function managedByOf(organization: Pick<Organization, 'memberSyncAt'>, malafatFirmIssuing: boolean): ManagedBy | null {
   return malafatFirmIssuing && isMalafatFirm(organization) ? 'MALAFAT' : null;
+}
+
+/** MUT-2647: what a Malafat firm's documents print is its creator's (or named owner's) to change in MTB3A, nobody else's. */
+export function printedIsLocked(organization: Pick<Organization, 'memberSyncAt' | 'ownerUserId' | 'personalOwnerUserId' | 'firmOwnerUserId'>, malafatFirmIssuing: boolean, userId: string): boolean {
+  return managedByOf(organization, malafatFirmIssuing) !== null && userId !== mainOwnerOf(organization);
 }
 
 /** 409 CONFLICT `details.reason: MANAGED_IN_MALAFAT` (with the field, when one is named): this change is made in Malafat. */

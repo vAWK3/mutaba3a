@@ -7905,6 +7905,10 @@ model TeamDetailsCarry {
   savedAs         String?      @db.VarChar(96)
   fields          String[]     @default([]) @db.VarChar(32)
   identityVersion Int?
+  /// The names MTB3A refused, each with a digest of what MTB3A had then; null = nothing refused.
+  refused         Json?
+  /// Each name saved from Team, with digests of what MTB3A had after and of what Team sent.
+  supplied        Json?
   claimedUntil    DateTime?
   updatedAt       DateTime
 

@@ -1072,6 +1072,7 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 .hp-settle-rows { border: 0; padding: 0; margin: var(--space-4) 0 0; min-inline-size: 0; }
 .hp-settle-subhead { font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--muted); margin: var(--space-4) 0 var(--space-1); }
 .hp-settle-list { list-style: none; margin: 0; padding: 0; }
+.hp-redate-payment-list { list-style: none; margin: 0; padding: 0; }
 .hp-settle-row { padding-block: var(--space-2); border-block-end: 1px solid var(--border); }
 .hp-settle-row-main { display: flex; align-items: flex-start; gap: var(--space-2); }
 .hp-settle-row-main input { margin-block-start: var(--space-1); flex: none; }

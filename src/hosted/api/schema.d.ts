@@ -122239,6 +122239,8 @@ export interface components {
             changedByAccountant: components["schemas"]["TaxIdentityField"][];
             version: number;
             warnings: "WITHHOLDING_FILE_UNUSUAL"[];
+            /** @description MUT-2913: on a Malafat firm, the fields this owner can’t change here (not its creator). Show them read-only. Absent otherwise. */
+            setInMalafat?: components["schemas"]["TaxIdentityField"][];
         };
         /** @enum {string} */
         TaxIdentityField: "businessType" | "incomeTaxTrack" | "activity" | "legalName" | "companyNumber" | "idNumber" | "withholdingFileNumber" | "vatFileNumber";

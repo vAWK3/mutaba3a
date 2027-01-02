@@ -4,7 +4,7 @@ import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import type { SealedIdVault } from '../pii/sealed-id.js';
-import type { LedgerStore } from '../repositories/ports.js';
+import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
 import { TaxDetailsReminderSchema, TaxIdentityBackfillSummarySchema, TaxIdentityIdNumberSchema, TaxIdentitySchema, UpdateTaxIdentityRequestSchema } from '../tax-identity/schemas.js';
 import { setupLinkOrigin } from '../auth/account-setup.js';
@@ -12,8 +12,7 @@ import { assertTwoFactor } from '../auth/two-factor-flow.js';
 import type { SessionSettings } from '../auth/middleware.js';
 import type { Mailer } from '../email/ports.js';
 import { rulesOf } from '../jurisdictions/index.js';
-import { mainOwnerOf } from '../co-owners.js';
-import { managedByOf, managedInMalafat } from '../issuing/managed-by.js';
+import { managedInMalafat, printedIsLocked } from '../issuing/managed-by.js';
 import type { RegistrationField } from '../tax-identity/business-type.js';
 import { isBusinessProfile, ownsProfile } from '../personal-profile.js';
 import type { PushService } from '../push/service.js';
@@ -86,6 +85,12 @@ export function taxIdentityRoutes(options: { store: LedgerStore; vault: SealedId
     return { organization: await ownerTaxIdentityDoor(store, user.id, profileId), userId: user.id };
   }
 
+  /** MUT-2913: the owner's answer names the fields this person can't change here, so the screen doesn't offer them. */
+  const ownerAnswer = (c: Context<AppEnv>, organization: Organization, userId: string, record: Parameters<typeof serializeTaxIdentity>[0], warnings?: Parameters<typeof serializeTaxIdentity>[1]['warnings']) => ({
+    ...serializeTaxIdentity(record, { door: 'owner', ...(warnings ? { warnings } : {}) }),
+    ...(printedIsLocked(organization, c.get('malafatFirmIssuing'), userId) ? { setInMalafat: [...PRINTED_FIELDS] } : {}),
+  });
+
   const audit = (c: Context<AppEnv>, organizationId: string, userId: string, action: string, metadata: Record<string, string | string[]>) =>
     store.audit.append({ organizationId, actorType: 'USER', actorId: userId, action, entityType: 'tax_identity', entityId: organizationId, metadata, requestId: c.get('requestId') });
 
@@ -101,9 +106,9 @@ export function taxIdentityRoutes(options: { store: LedgerStore; vault: SealedId
       responses: { 200: { description: 'The tax identity', content: { 'application/json': { schema: TaxIdentitySchema } } }, ...DOOR_ERRORS },
     }),
     async (c) => {
-      const { organization } = await door(c, c.req.valid('param').profileId);
+      const { organization, userId } = await door(c, c.req.valid('param').profileId);
       const record = await store.taxIdentities.get(organization.id);
-      return c.json(serializeTaxIdentity(record, { door: 'owner' }), 200);
+      return c.json(ownerAnswer(c, organization, userId, record), 200);
     },
   );
 
@@ -127,15 +132,14 @@ export function taxIdentityRoutes(options: { store: LedgerStore; vault: SealedId
     async (c) => {
       const { organization, userId } = await door(c, c.req.valid('param').profileId);
       const now = c.get('now')();
-      // MUT-2647 (MUT-2611): what a Malafat firm's documents print is the creator's to change from a session.
-      const locked = managedByOf(organization, c.get('malafatFirmIssuing')) !== null && userId !== mainOwnerOf(organization);
+      const locked = printedIsLocked(organization, c.get('malafatFirmIssuing'), userId);
       const guard = (changed: readonly RegistrationField[]) => {
         const field = changed.find((f) => PRINTED_FIELDS.has(f));
         if (field) throw managedInMalafat(field);
       };
       const written = await writeTaxIdentity(store, vault, { organization, userId, by: 'OWNER', patch: c.req.valid('json'), expectedVersion: expectedVersionOf(c), now, ...(locked ? { guard } : {}), ...(c.get('oneBusinessIdentity') ? { copy: { secondStep: () => assertTwoFactor(c, store) } } : {}) });
       if (written.changedFields.length > 0) await audit(c, organization.id, userId, 'tax_identity.updated', { fields: written.changedFields, as: 'owner' });
-      return c.json(serializeTaxIdentity(written.record, { door: 'owner', warnings: written.warnings }), 200);
+      return c.json(ownerAnswer(c, organization, userId, written.record, written.warnings), 200);
     },
   );
 
@@ -170,10 +174,10 @@ export function taxIdentityRoutes(options: { store: LedgerStore; vault: SealedId
       responses: { 200: { description: 'The tax identity', content: { 'application/json': { schema: TaxIdentitySchema } } }, ...DOOR_ERRORS },
     }),
     async (c) => {
-      const { organization } = await door(c, c.req.valid('param').profileId);
+      const { organization, userId } = await door(c, c.req.valid('param').profileId);
       const now = c.get('now')();
       const record = await store.taxIdentities.markLater(organization.id, now);
-      return c.json(serializeTaxIdentity(record, { door: 'owner' }), 200);
+      return c.json(ownerAnswer(c, organization, userId, record), 200);
     },
   );
 

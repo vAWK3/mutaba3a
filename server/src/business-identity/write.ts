@@ -6,6 +6,7 @@ import type { TaxIdentityPatch, TaxIdentityWarning } from '../tax-identity/plan-
 import { writeTaxIdentity } from '../tax-identity/service.js';
 import { billingWithCountry, countryLocked } from './country.js';
 import { copyChanges, type IssuerIdentityCopy } from './compose.js';
+import type { RegistrationField } from '../tax-identity/business-type.js';
 
 /**
  * MUT-1970 (ADR-557): a partner app's write of a profile's business identity, through Business details' own write path
@@ -32,6 +33,8 @@ export interface BusinessIdentityWriteInput {
   /** For the audit rows: which app wrote it, and the request. */
   via: string;
   requestId: string | null;
+  /** Throws for a changed registration field the writer may not change (MUT-2647). */
+  guard?: (changed: readonly RegistrationField[]) => void;
 }
 
 export interface BusinessIdentityWritten {
@@ -66,7 +69,7 @@ export async function writeBusinessIdentity(store: LedgerStore, vault: SealedIdV
 
   if (Object.keys(identity).length > 0) {
     const record = await store.taxIdentities.get(organization.id);
-    const written = await writeTaxIdentity(store, vault, { organization, userId: input.userId, by: 'OWNER', patch: identity, expectedVersion: record?.version ?? null, now, copy: { secondStep } });
+    const written = await writeTaxIdentity(store, vault, { organization, userId: input.userId, by: 'OWNER', patch: identity, expectedVersion: record?.version ?? null, now, copy: { secondStep }, ...(input.guard ? { guard: input.guard } : {}) });
     warnings = written.warnings;
     if (written.changedFields.length > 0) {
       changedFields.push(...written.changedFields);
