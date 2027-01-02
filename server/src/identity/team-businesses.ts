@@ -16,8 +16,11 @@ import type { TeamClient, TeamOrg, TeamOrgRow } from './team-client.js';
 const OURS = 'mtb3a';
 const ORG_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+/** MUT-2901: a business exists without MTB3A (BAR-378); only one it is connected to gets a record here. */
+const connected = (org: TeamOrg): boolean => org.apps.includes(OURS);
+
 /** Whether MTB3A may make the record of this business for this person. */
-export const mayAdd = (org: TeamOrg, uid: string): boolean => org.ownerId === uid && org.source === 'TEAM' && org.home !== OURS;
+export const mayAdd = (org: TeamOrg, uid: string): boolean => org.ownerId === uid && org.source === 'TEAM' && org.home !== OURS && connected(org);
 
 /** The business's name in the Team service, or null. */
 export const nameOf = (org: TeamOrg): string | null => teamName(org.name ?? undefined) ?? null;
@@ -89,6 +92,8 @@ export function createAddOwnedTeamBusinesses(options: {
         if (!org) { refuse(orgId, REFUSED_BRIEFLY_MS); continue; }
         // One with no name yet waits for it: a person's own name is never given to a business.
         const name = nameOf(org);
+        // MUT-2901: its owner may connect MTB3A any minute.
+        if (!connected(org)) { refuse(orgId, REFUSED_BRIEFLY_MS); continue; }
         if (!mayAdd(org, link.uid) || !name) { refuse(orgId); continue; }
         if (over()) return;
         const made = await addTeamBusiness(store, org, { ownerUserId: userId, name, defaultCurrency: own.defaultCurrency, timezone: own.timezone, freeBusinessCap, connection: null, requestId, at });

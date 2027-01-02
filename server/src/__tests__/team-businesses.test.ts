@@ -122,6 +122,33 @@ describe('the owner opens MTB3A', () => {
   });
 });
 
+describe('a business that never connected MTB3A (MUT-2901)', () => {
+  it('gets no record; once MTB3A is connected, a visit a minute later makes it under the same id', async () => {
+    const org = orgOf({ home: 'malafat', apps: ['malafat'] });
+    const s = setup([org]);
+    const p = await s.owner();
+    await s.visit(p.id);
+    expect(await s.businesses(p.id)).toEqual([]);
+    expect(await s.store.organizations.getById(org.orgId)).toBeNull();
+    org.apps = ['malafat', 'mtb3a'];
+    s.advance(1.1);
+    await s.visit(p.id);
+    expect(await s.businesses(p.id)).toMatchObject([{ id: org.orgId }]);
+  });
+
+  it('as Team answers it: not in the list until MTB3A is connected, then made on the next visit', async () => {
+    const org = orgOf({ home: 'malafat', apps: ['malafat'] });
+    const rows: TeamOrgRow[] = [];
+    const s = setup([org], rows);
+    const p = await s.owner();
+    await s.visit(p.id);
+    org.apps = ['malafat', 'mtb3a'];
+    rows.push(rowOf(org));
+    await s.visit(p.id);
+    expect(await s.businesses(p.id)).toMatchObject([{ id: org.orgId }]);
+  });
+});
+
 describe('what the visit never does', () => {
   it('writes nothing once its time is over, and the next visit adds it', async () => {
     const org = orgOf();

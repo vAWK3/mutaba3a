@@ -60,7 +60,8 @@ describe('which email is which (MUT-1784)', () => {
   });
 
   it('lists each business’s own address, opening its branding', async () => {
-    const shop = profile({ business: true, owned: true });
+    // The person's own business: the harness profile is a Malafat firm, whose branding only its owner edits.
+    const shop = profile({ business: true, owned: true, writerOfRecord: null });
     portal(`/p/${ORG_A}/settings/security`, { 'GET /v1/business-brand': () => ok({ contacts: { phone: null, email: 'shop@olive.test', website: null }, tiers: { essential: [], recommended: [] } }) }, me([shop]));
     const list = await screen.findByRole('region', { name: 'Business emails' });
     await waitFor(() => expect(within(list).getByRole('link')).toHaveTextContent('shop@olive.test'));
