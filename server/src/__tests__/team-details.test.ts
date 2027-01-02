@@ -64,7 +64,7 @@ function setup(details: TeamBusinessDetails | null, files: Partial<Record<SignIm
   });
   const warned: unknown[] = [];
   const logger = { warn: (...args: unknown[]) => void warned.push(args) } as unknown as Logger;
-  const carry = createCarryTeamDetails({ store: h.store, client: t.client, now: h.now, live: ['IL'], prints: null });
+  const carry = createCarryTeamDetails({ store: h.store, client: t.client, now: h.now, live: ['IL'], prints: null, logger });
   const add = createAddOwnedTeamBusinesses({
     store: h.store, client: { organization }, now: h.now, logger, carry, ...(budgetMs === undefined ? {} : { budgetMs }),
     orgsOf: async () => [{ orgId: org.orgId, name: org.name, role: 'ADMIN', status: 'ACTIVE', source: 'TEAM', isOwner: true }],
@@ -130,6 +130,44 @@ describe('the owner’s first visit', () => {
     await s.visit(p.id);
     expect(await s.identity()).toMatchObject({ legalName: 'Olive Press Ltd', businessType: null, companyNumber: null, withholdingFileNumber: WITHHOLDING });
     expect(await s.store.issuing.getHeldContacts(s.id)).toEqual({ phone: null, email: null, website: 'https://olive.example' });
+    // Nothing typed is lost: Team is not told to delete it.
+    expect(s.client.takeBusinessDetails).not.toHaveBeenCalled();
+    expect(await s.pending()).toBe(true);
+  });
+});
+
+describe('a refused value keeps the details in Team until it is corrected', () => {
+  const wrong = { ...FULL, email: 'not-an-address' };
+
+  it('says which field to operators, once, and no value', async () => {
+    const s = setup(wrong);
+    const p = await s.owner();
+    await s.visit(p.id);
+    await s.visit(p.id);
+    expect(s.warned).toEqual([[{ organizationId: s.id, fields: ['email'] }, expect.any(String)]]);
+    expect(JSON.stringify(s.warned)).not.toContain('not-an-address');
+    expect(s.held.details).not.toBeNull();
+  });
+
+  it('corrected in Team: the next visit saves it and says taken', async () => {
+    const s = setup(wrong);
+    const p = await s.owner();
+    await s.visit(p.id);
+    s.held.details = { ...s.held.details!, email: 'hi@olive.example', version: 'v2' };
+    await s.visit(p.id);
+    expect((await s.store.issuing.getHeldContacts(s.id)).email).toBe('hi@olive.example');
+    expect(s.held.details).toBeNull();
+    expect(await s.pending()).toBe(false);
+  });
+
+  it('filled in MTB3A: the next visit says taken, and leaves what was emptied here alone', async () => {
+    const s = setup(wrong);
+    const p = await s.owner();
+    await s.visit(p.id);
+    await s.store.issuing.holdContacts(s.id, { email: 'typed@olive.example', website: null }, s.now());
+    await s.visit(p.id);
+    expect(await s.store.issuing.getHeldContacts(s.id)).toMatchObject({ email: 'typed@olive.example', website: null });
+    expect(s.held.details).toBeNull();
     expect(await s.pending()).toBe(false);
   });
 });
@@ -243,7 +281,8 @@ describe('what MTB3A holds already stays', () => {
     await s.visit(p.id);
     expect(await s.store.issuing.getIssuer(s.id)).toMatchObject({ legalName: 'Typed in invoicing', vatId: COMPANY, dealerType: 'LICENSED', phone: '03-1', email: 'hi@olive.example' });
     expect((await s.identity())?.vatFileNumber ?? null).toBeNull();
-    expect(await s.pending()).toBe(false);
+    // It would change what documents print: refused, so Team keeps it.
+    expect(await s.pending()).toBe(true);
   });
 });
 
@@ -349,7 +388,7 @@ describe('colour, links, letterhead, signature and stamp (BAR-389, BAR-390)', ()
     expect(s.client.takeBusinessDetails).not.toHaveBeenCalled();
     expect(s.held.details).not.toBeNull();
     expect(await s.identity()).toMatchObject({ legalName: 'Olive Press Ltd' });
-    expect(s.client.businessDetailsImage.mock.calls.filter((c) => c[1] === 'signature')).toHaveLength(1);
+    expect(s.client.businessDetailsImage.mock.calls.filter((c) => c[1] === 'signature')).toHaveLength(2);
   });
 });
 

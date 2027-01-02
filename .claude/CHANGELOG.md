@@ -4,6 +4,12 @@
 - Release: migration `20270102150000_mut2898_team_details` (one empty table, two nullable columns). Before or together with BAR-379's deploy (before-release.md).
 - Files: server/src/identity/{team-details,team-details-save,team-client,team-businesses}.ts, issuing/held-letterhead.ts, routes/partner-provisioning.ts, both stores; tests team-details, team-client-details, the storage contracts.
 
+## 2027-01-02 - A detail MTB3A refuses is not deleted from Team (MUT-2898, ADR-846)
+- Why: MTB3A told Team the details were taken even when it had left one out, and Team then deleted it.
+- Changed: while any value is refused, Team is not told; every visit tries again, so a correction in Team or a value filled in here ends it. A warning names the fields and the business, never a value.
+- Release: ships with MUT-2898. No migration.
+- Tests written, not run (Basel, 2 January): team-details.
+
 ## 2027-01-02 - team:backfill leaves another app's business alone (BAR-131)
 - Why: `team:backfill -- --apply` sent every business to the Team service. One that started in another app is refused there (409), and the run stopped before the businesses after it.
 - Changed: each business is asked about first. A home app that isn't MTB3A, or a team that runs itself (TEAM), is skipped and named, with nothing recorded as mirrored. A refusal as not MTB3A's no longer stops the run.
