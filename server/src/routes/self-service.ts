@@ -123,6 +123,20 @@ export function deviceSignupOpen(options: Pick<SelfServiceOptions, 'deviceSignup
   return Boolean(!options.barmajiyatOnly && options.deviceSignup && options.signupEnabled && options.openSignup && options.mailsLinks);
 }
 
+/** The last phone build that doesn't read `barmajiyatSignupOnly`: 0.15.0+57 on both platforms (58 is the first that does). */
+const LAST_BUILD_WITH_OWN_SIGNUP = 57;
+
+/**
+ * MUT-2598: an older phone answers `signup` with its own "Create account", whose code is never mailed while new accounts
+ * are made only through Barmajiyat. It is told signup is closed, so it hides that link. Its email-first screen has no
+ * "Continue with Barmajiyat" (58 adds it), so a new person makes the account on the web or after updating. Every phone
+ * since MUT-293 names its platform and build.
+ */
+export function phoneHasOnlyOwnSignup(header: (name: string) => string | undefined): boolean {
+  const platform = header('x-app-platform');
+  return (platform === 'ios' || platform === 'android') && Number.parseInt(header('x-app-build') ?? '', 10) <= LAST_BUILD_WITH_OWN_SIGNUP;
+}
+
 /** MUT-1044: the per-day limiters the phone's create path uses, built once per server. */
 export function deviceSignupLimiters(): { deviceSignupAskLimiter: PrunableRateLimiter; deviceSignupMailLimiter: PrunableRateLimiter; deviceSignupCreateLimiter: PrunableRateLimiter } {
   return {
@@ -236,7 +250,7 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
       c.header('Access-Control-Allow-Origin', '*');
       // MUT-2598: with sign-up only through Barmajiyat, the door is open when that sign-up is (no mail needed).
       const barmajiyatOnly = options.barmajiyatOnly ?? false;
-      const signup = options.signupEnabled && (barmajiyatOnly ? (options.barmajiyatSignIn ?? false) : mails);
+      const signup = options.signupEnabled && (barmajiyatOnly ? (options.barmajiyatSignIn ?? false) && !phoneHasOnlyOwnSignup((name) => c.req.header(name)) : mails);
       return c.json({ signup, ...(barmajiyatOnly ? { barmajiyatSignupOnly: true } : {}), recovery: mails && (options.mailHealth ? await options.mailHealth.healthy() : true), malafatSignIn: options.malafatSignIn ?? false, barmajiyatSignIn: options.barmajiyatSignIn ?? false, ...(options.barmajiyatSignIn && options.barmajiyatPasskeyDoor ? { barmajiyatPasskeyDoor: await options.barmajiyatPasskeyDoor() } : {}), barmajiyatLinkCode: options.barmajiyatLinkCode ?? false, signInCode: mails, starterPlan: options.starterPlan ?? false, openSignup: options.openSignup ?? false, deviceSignupCaptcha: deviceSignup && Boolean(options.deviceSignupCaptcha), emailReceipts: options.emailReceipts ?? false, booksCheck: options.booksCheck ?? false, support: options.support ?? false, emailFirstSignIn: options.emailFirstSignIn ?? false, ...(MORE_CURRENCIES_ON ? { newCurrencies: true as const } : {}) }, 200);
     },
   );
