@@ -136,12 +136,14 @@ describe('POST /jobs/v1/support/weekly (AC 2, 4)', () => {
     for (const op of [a, b]) {
       const [mail] = mailsOf(h, op.email);
       expect(mail).toBeDefined();
-      expect(mail!.text).toContain('Opened: 2 · was 1');
-      expect(mail!.text).toContain('Within promise: 50% · was 100%');
-      expect(mail!.text).toContain('P1 median first reply: 60 min · was –');
-      expect(mail!.text).toContain('Fix · guide · answer: 0 · 0 · 1 · was 0 · 0 · 0');
+      // MUT-2849: the shared mail design isolates each value's direction with invisible marks.
+      const text = mail!.text.replace(/[\u2066-\u2069]/g, '');
+      expect(text).toContain('Opened: 2 · was 1');
+      expect(text).toContain('Within promise: 50% · was 100%');
+      expect(text).toContain('P1 median first reply: 60 min · was –');
+      expect(text).toContain('Fix · guide · answer: 0 · 0 · 1 · was 0 · 0 · 0');
       expect(mail!.subject).toMatch(/^Support numbers · /);
-      expect(mail!.text + mail!.html + mail!.subject).not.toMatch(/SECRET|(?<![\w-])4417(?![\w-])|someone@example|Basel Sader/);
+      expect(text + mail!.html + mail!.subject).not.toMatch(/SECRET|(?<![\w-])4417(?![\w-])|someone@example|Basel Sader/);
     }
     expect(await read(await weekly(h))).toMatchObject({ operators: 2, sent: 0 });
     expect(mailsOf(h, a.email)).toHaveLength(1);
