@@ -10,6 +10,7 @@ import { defaultDisplayName } from '../auth/self-service.js';
 import { isSamePortalOrigin, requestClientIp, sessionDigest } from '../auth/sessions.js';
 import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
 import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
+import type { LimitsTable } from '../billing/plan-limits.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import type { Mailer } from '../email/ports.js';
 import { ApiError } from '../errors.js';
@@ -177,11 +178,12 @@ function teamGateError(reason: TeamGateReason): ApiError {
 }
 
 /** The plan's staff seats for a firm: Starter's `members`; null for a paid plan and under Malafat (MUT-2634: people aren't counted) and where no plan row applies. */
-export async function staffSeatsFor(store: LedgerStore, organization: Organization, now: Date): Promise<{ cap: number | null; plan: Awaited<ReturnType<typeof payerPlanOf>> }> {
+export async function staffSeatsFor(store: LedgerStore, organization: Organization, now: Date): Promise<{ cap: number | null; plan: Awaited<ReturnType<typeof payerPlanOf>>; limits: LimitsTable }> {
   // MUT-2634: a business with a line of its own is on its own plan.
   const own = await ownLineMeterOf(store, organization, now);
   const plan = own?.plan ?? (await payerPlanOf(store, organization, now));
-  return { plan, cap: stockLimitOf(plan, 'members', own?.limits ?? (await limitsOf(store, now))) };
+  const limits = own?.limits ?? (await limitsOf(store, now));
+  return { plan, cap: stockLimitOf(plan, 'members', limits), limits };
 }
 
 export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<AppEnv> {

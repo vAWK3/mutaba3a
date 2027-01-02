@@ -1,3 +1,7 @@
+## MUT-2863 (2027-01-02): a Malafat Partner owns the business in MTB3A
+- `money-rights.test.ts` and `routes-money-rights.test.ts` in `server/src/__tests__`: who may make an owner, the connected account and the team, the key, an owner in their own right, the last owner, the switch off.
+- Written and not run (sprint rule). Not covered: Postgres, a handover between making and ending, the plan's number of partners.
+
 ## MUT-2857 (2027-01-02): registered details on the setup page
 - `server/src/__tests__/routes-partner-setup.test.ts`, "lets every owner of a firm Malafat syncs…": a second owner saves once confirmed; a team Admin, somebody removed from the team and the same owner through Malafat are refused; the ID number stays the main owner's. The lock on MTB3A's own screens is in routes-malafat-firm-tax-identity.test.ts.
 - Written and not run (sprint rule).

@@ -78,6 +78,55 @@ export function describeLedgerStoreOwnerInvitesContract(name: string, makeStore:
       expect(await inviteGrantsOf(store, profile.id)).toHaveLength(1);
     });
 
+    describe('an owner through Malafat (MUT-2863)', () => {
+      const audit = (organizationId: string, userId: string): AuditEventInput => ({ organizationId, actorType: 'API_KEY', actorId: null, action: 'member.money_right_changed', entityType: 'user', entityId: userId, requestId: null });
+      const makeOwner = (store: LedgerStore, organizationId: string, byUserId: string, userId: string, maxOwners = MAX) =>
+        store.memberships.makeOwner({ organizationId, userId, uid: `uid-${userId}`, byUserId, at: at(3), maxOwners, audit: audit(organizationId, userId) });
+      const lower = (store: LedgerStore, organizationId: string, userId: string, ownersOnTeam: string[]) =>
+        store.memberships.lowerMoneyRight({ organizationId, userId, right: 'RECORD', ownersOnTeam, at: at(8), audit: audit(organizationId, userId) });
+      async function withPartner(store: LedgerStore) {
+        const { creator, profile } = await sharedProfile(store);
+        const partner = (await store.users.create(userInput('Lina Haddad'))).user;
+        await store.barmajiyatIdentities.link({ uid: `uid-${partner.id}`, userId: partner.id, proof: 'EMAIL', at: at(1), audit: [] });
+        return { creator, profile, partner };
+      }
+
+      it('becomes less with the key, and a handover waiting for them ends', async () => {
+        const store = await makeStore();
+        const { creator, profile, partner } = await withPartner(store);
+        expect(await makeOwner(store, profile.id, creator.id, partner.id)).toMatchObject({ kind: 'set', membership: { role: 'OWNER', ownerThroughMalafatAt: at(3) } });
+        const asked = await store.ownerInvites.requestHandover({ organizationId: profile.id, actorId: creator.id, toUserId: partner.id, locale: 'en', tokenDigest: `digest-${unique()}`, at: at(4), expiresAt: new Date(at(4).getTime() + OWNER_INVITE_TTL_MS), requestId: null });
+        if (asked.kind !== 'created') throw new Error(asked.kind);
+        expect(await lower(store, profile.id, partner.id, [])).toEqual({ kind: 'owner' });
+        expect(await lower(store, profile.id, partner.id, [creator.id])).toMatchObject({ kind: 'set', from: 'OWNER', membership: { role: 'BOOKKEEPER' } });
+        expect((await store.ownerInvites.findByDigest(asked.invite.tokenDigest!))?.status).toBe('CANCELLED');
+        expect(await auditOf(store, profile.id, 'owner_invite.cancelled')).toHaveLength(1);
+      });
+
+      it('owns it in their own right once they accept the invitation they had, or the operator grants it', async () => {
+        const store = await makeStore();
+        for (const how of ['invitation', 'grant'] as const) {
+          const { creator, profile, partner } = await withPartner(store);
+          const pending = how === 'invitation' ? await invited(store, creator, profile.id, partner.email) : null;
+          expect((await makeOwner(store, profile.id, creator.id, partner.id)).kind).toBe('set');
+          if (pending) expect(await accept(store, pending.tokenDigest!, partner)).toMatchObject({ kind: 'accepted', membership: { role: 'OWNER' } });
+          else await store.memberships.grantOwner(partner.id, profile.id, at(5), MAX, granted(partner.id, profile.id));
+          expect((await store.memberships.find(partner.id, profile.id))?.ownerThroughMalafatAt).toBeUndefined();
+          expect(await lower(store, profile.id, partner.id, [creator.id])).toEqual({ kind: 'owner' });
+        }
+      });
+
+      it('is refused without a place, and by somebody who is not an owner', async () => {
+        const store = await makeStore();
+        const { creator, profile, partner } = await withPartner(store);
+        await invited(store, creator, profile.id, 'a@studio.ps');
+        expect(await makeOwner(store, profile.id, creator.id, partner.id, 2)).toEqual({ kind: 'owner_limit', used: 2, cap: 2 });
+        const stranger = (await store.users.create(userInput('Sami'))).user;
+        expect(await makeOwner(store, profile.id, stranger.id, partner.id)).toEqual({ kind: 'not_owner' });
+        expect(await ownersOf(store, profile.id)).toEqual([creator.id]);
+      });
+    });
+
     it('refuses an accept from any address but the invited one (AC5)', async () => {
       const store = await makeStore();
       const { creator, profile } = await sharedProfile(store);
