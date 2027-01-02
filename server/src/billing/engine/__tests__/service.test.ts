@@ -146,6 +146,29 @@ describe('when the money and the answer come apart', () => {
       expect(addOn().map((c) => [c.month, c.status])).toEqual([['2027-04', 'paid']]);
     });
   }
+  it.each(['2027-04-20', '2027-05-02'])('an add-on its owner had ended before the held upgrade, retried %s, is not asked for again (MUT-2885)', async (back) => {
+    const { h, orgId } = await paying();
+    h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a', 'malafat'] }]));
+    const uid = Object.values((await h.store.read()).accounts)[0]!.ownerUid;
+    const call = (m: 'PUT' | 'DELETE', line: string, body?: object) => h.call(m, `/engine/v1/orgs/${orgId}/lines/${line}`, { uid, ...(body ? { body } : {}) });
+    const at = async (d: string, t = '12') => { h.setNow(new Date(`${d}T${t}:00:00Z`)); await h.engine.job(); };
+    expect((await call('PUT', 'malafat.starter', { interval: 'year' })).status).toBeLessThan(300);
+    expect((await call('PUT', 'malafat.custom_domain', {})).status).toBeLessThan(300);
+    await at('2027-04-02', '05');
+    expect((await call('DELETE', 'malafat.custom_domain')).status).toBeLessThan(300);
+    h.collector.failBefore = new BillHeld('total');
+    expect((await call('PUT', 'malafat.professional', { interval: 'year' })).status).toBe(503);
+    h.collector.failBefore = null;
+    const [held] = await h.store.heldPayments();
+    await at('2027-04-04');
+    const asked = h.collector.charged.length;
+    await at(back);
+    h.collector.results.set(held!.id, { paid: true, stripeInvoiceId: 'in_seen' });
+    await h.engine.retryHeld(held!.id, { stripeInvoiceId: 'in_seen' }, { reason: 'test', facts: {} });
+    await h.engine.job();
+    await at(`${back.slice(0, 8)}28`);
+    expect(h.collector.charged.slice(asked)).toEqual([]);
+  });
   it.each(['retried', 'closed'] as const)('a held upgrade retried leaves an add-on charge the card is already asked for, and that bill %s takes it once (MUT-2885)', async (end) => {
     const { h, orgId } = await paying();
     h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a', 'malafat'] }]));
