@@ -133,7 +133,8 @@ describe('MUT-2875: a read-only business takes its issued documents with it', ()
     const { h, w } = await setup();
     const id = await issue(h, w);
     const on = (await memberAs(h as unknown as Parameters<typeof memberAs>[0], w.profileId, 'BOOKKEEPER')).on(w.profileId);
-    await lapse(h, w);
+    // Without the bill this old trial would be locked, so an answer below is the unpaid bill's.
+    await h.store.billing.setTrialStart(w.owner.userId, new Date(h.now().getTime() - 47 * DAY));
     h.store.organizationLines = async (of) => (of.includes(w.profileId) ? [{ organizationId: w.profileId, tier: 'SOLO', until: null, unpaid: true }] : []);
     const before = await traces(h, w, id);
     const res = await produce(h, on, id, { channel: 'DOWNLOAD' });
