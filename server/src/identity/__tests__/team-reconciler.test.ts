@@ -96,6 +96,13 @@ describe('names (MUT-2722)', () => {
     expect(sent(team)).toEqual(['seed b1', 'seed b2']);
     expect([...team.copies].map(([id, c]) => [id, c.source, c.name])).toEqual([['b1', 'MIRROR', 'One'], ['b2', 'MIRROR', 'Two']]);
   });
+  it('sends the new name of a Malafat firm, as Malafat sent it here (MAL-2041)', async () => {
+    const firm = { organizationId: 'f1', profileType: null, ownerUserId: null, firmOwnerUserId: 'u1', personalOwnerUserId: null, memberSynced: true, firmEnabled: false };
+    const team = fakeTeam({ f1: { ownerId: 'uid-1', source: 'MIRROR', name: 'Sader', members: [owner] } });
+    await make(team, snapshot({ census: { orgs: [firm], memberships: [{ userId: 'u1', organizationId: 'f1', role: 'OWNER' }], invitations: [] }, names: new Map([['f1', 'Sader & Partners']]) })).run(false);
+    expect(team.calls).toContain('rename f1 Sader & Partners');
+    expect(team.copies.get('f1')!.name).toBe('Sader & Partners');
+  });
   it('fills one with no name and one that was renamed, TEAM ones too, and then sends nothing', async () => {
     const team = fakeTeam({ b1: { ownerId: 'uid-1', source: 'TEAM', name: null, members: [owner] }, b2: { ownerId: 'uid-1', source: 'MIRROR', name: 'Old', members: [owner] } });
     expect(await make(team, named('One')).run(false)).toMatchObject({ renamed: 2, nameStuck: 0, drift: 0, changed: 0, inSync: 1, skipped: 1 });

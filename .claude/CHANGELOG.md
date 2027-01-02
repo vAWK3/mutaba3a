@@ -12,6 +12,16 @@ No record of filings exists, only of downloads: each now writes its input expens
 - Changed: asking, adding a reason, replying, sending a file (uploaded or copied from MTB3A) and closing the question are open while the client is read-only. They write only the conversation: the "question open" mark on a record is read from the conversation, and no file is filed. The office's bill decides, and it is the office through which the person works that client: somebody in two offices was judged by the wrong one. A locked client stays refused, as before. No migration, no switch, no new text, no website change (the ask and reply controls were always shown).
 - Files: server/src/{billing/gate,auth/billing-gate,accountants/alert-routing,routes/inquiries,routes/threads}.ts; test billing-gate-person-routes.
 
+## 2027-01-02 — Team Admins change names and logo on the setup page (MUT-2891, 1.711.0)
+
+## 2027-01-02 — Malafat sends a renamed firm’s name (MAL-2041, 1.712.0)
+
+- `PUT /v1/integration/firm-name` (firm key, `integration:write`); audited; the Team sync passes the name on.
+
+## 2027-01-02 — Team Admins change names and logo on the setup page (MUT-2891, 1.709.0)
+
+- A Team Admin who is no owner in MTB3A may change the names per language and the logo; `rights.business.editNames` says so. Removal or demotion counts at once; Team silent refuses.
+
 ## 2027-01-02 - MUT-2890: a supplier's country; a supplier abroad is never a T line of the PCN874
 
 `vendors.country` (nullable, migration `20270102130000_mut2890_vendor_country`), `country` on `POST /v1/vendors` and `VendorDetail`, new `PATCH /v1/vendors/{vendorId}` (API 1.708.0-mut2890), records file 54. Portal: the country list on Add supplier and on the supplier's Details tab, for businesses with VAT periods. A country other than IL leaves the expense out of the file's input lines, counted in `excluded`; no country = as before. Never read off a receipt. The phone has no supplier form.

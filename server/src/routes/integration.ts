@@ -1,6 +1,6 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { keyAuth, requireCapability, requireScope, type AppEnv } from '../auth/middleware.js';
-import { canConnectToMalafat } from '../personal-profile.js';
+import { canConnectToMalafat, isMalafatFirm } from '../personal-profile.js';
 import { moneyInMtb3a } from '../malafat/two-way.js';
 import { missingScopes } from '../auth/scopes.js';
 import { PARTNER_APPS, partnerAppOpen, partnerScopeSet } from '../platform/partner-apps.js';
@@ -21,6 +21,8 @@ import {
   ErrorEnvelopeSchema,
   IntegrationProviderSchema,
   IntegrationStatusResponseSchema,
+  FirmNameRequestSchema,
+  FirmNameResponseSchema,
   MatterLinkRequestSchema,
   MatterLinkResponseSchema,
 } from '../schemas.js';
@@ -272,6 +274,38 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
       if (result.kind === 'kid_taken') throw new ApiError('CONFLICT', 'This kid already names another key; register the new key under a new kid', { field: 'jwk.kid', reason: 'KID_TAKEN' });
       const replaced = result.kind === 'created' && before.some((k) => k.retiredAt === null);
       return c.json({ kid: parsed.kid, created: result.kind === 'created', previousValidUntil: replaced ? retiresAt.toISOString() : null }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/integration/firm-name',
+      tags: ['Integration'],
+      summary: 'Send the firm’s new main name from Malafat (MAL-2041)',
+      description:
+        'A Malafat firm’s main name is Malafat’s: nobody in MTB3A can change it. Send it when the firm is renamed, and once for a firm whose names differ. Trimmed, 1 to 200 characters. Naturally idempotent (the name as it is answers `changed: false` and writes nothing), so a failed send is simply sent again. ' +
+        'Audited; MTB3A passes it on to the Team service. Since 1.712.0-mal2041.',
+      security: [{ apiKey: [] }],
+      middleware: [requireScope('integration:write'), requireCapability('member_sync')] as const,
+      request: { body: { required: true, content: { 'application/json': { schema: FirmNameRequestSchema } } } },
+      responses: {
+        200: { description: 'The firm’s main name, and whether this call changed it', content: { 'application/json': { schema: FirmNameResponseSchema } } },
+        409: { description: 'CONFLICT with details.reason NOT_CONNECTED: bind the tenant first; NOT_A_MALAFAT_FIRM: Malafat has never synced this business’s members, so its owners name it', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        422: { description: 'Validation', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        ...errorResponses,
+      },
+    }),
+    async (c) => {
+      const { organization, apiKey } = keyAuth(c);
+      const { name } = c.req.valid('json');
+      const integration = await store.integrations.findByOrganizationAndProvider(organization.id, apiKey.provider);
+      if (!integration || integration.status !== 'CONNECTED') throw new ApiError('CONFLICT', 'Bind this organization to its Malafat tenant first', { reason: 'NOT_CONNECTED' });
+      const notAFirm = () => new ApiError('CONFLICT', 'This business is not a Malafat firm', { reason: 'NOT_A_MALAFAT_FIRM' });
+      if (!isMalafatFirm(organization)) throw notAFirm();
+      const renamed = await store.organizations.renameMalafatFirm(organization.id, name, c.get('now')(), [{ organizationId: organization.id, actorType: 'API_KEY', actorId: apiKey.id, action: 'organization.updated', entityType: 'organization', entityId: organization.id, metadata: { fields: ['name'], via: apiKey.provider }, requestId: c.get('requestId') }]);
+      if (renamed.kind === 'not_found') throw notAFirm();
+      return c.json({ name, changed: renamed.kind === 'renamed' }, 200);
     },
   );
 

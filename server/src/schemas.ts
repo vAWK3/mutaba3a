@@ -207,6 +207,10 @@ export const MatterLinkRequestSchema = z
   .openapi('MatterLinkRequest');
 export const MatterLinkResponseSchema = z.object({ template: z.string().nullable() }).openapi('MatterLinkResponse');
 
+/** MAL-2041: a Malafat firm's main name, as the owner's rename takes it (`SetupChangeName.name`). */
+export const FirmNameRequestSchema = z.object({ name: z.string().trim().min(1).max(200) }).strict().openapi('FirmNameRequest');
+export const FirmNameResponseSchema = z.object({ name: z.string(), changed: z.boolean() }).openapi('FirmNameResponse');
+
 export const DisconnectIntegrationResponseSchema = z
   .object({
     integration: IntegrationSchema,

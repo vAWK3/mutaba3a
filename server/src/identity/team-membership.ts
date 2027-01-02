@@ -122,6 +122,8 @@ export interface TeamMembershipChecker {
   check(orgId: string, uid: string): Promise<MembershipCheck>;
   /** The access path's entry: MIRROR and LEGACY businesses get null and never reach the Team service. */
   forAccess(source: BusinessTeamSource, orgId: string, uid: string): Promise<MembershipCheck | null>;
+  /** MUT-2891: asks the Team service now, for a write. No cached answer and no outage grace: silent is UNAVAILABLE. */
+  fresh(orgId: string, uid: string): Promise<MembershipCheck>;
   /** After a change made here: the next check asks the Team service again. */
   forget(orgId: string, uid: string): Promise<void>;
 }
@@ -140,18 +142,23 @@ export function createTeamMembershipChecker(options: {
   const clock = options.now ?? Date.now;
   const ageSeconds = (entry: CachedMembership) => (clock() - entry.fetchedAt) / 1000;
 
+  /** The Team service's answer now, kept for the next check. */
+  const ask = async (key: string, orgId: string, uid: string): Promise<MembershipCheck> => {
+    // Aged from when it was asked, so a slow answer never stretches the minute. No row (404 ORG_NOT_FOUND or NOT_A_MEMBER,
+    // Team 0.6.0) ends access at once: it replaces a cached ACTIVE and is never served from grace.
+    const askedAt = clock();
+    const row = await client.memberOf(orgId, uid);
+    const entry: CachedMembership = { answer: row ? row.status : 'UNKNOWN', fetchedAt: askedAt, source: row?.source ?? null, role: row?.role ?? null, ...joined(row?.rejoined?.at) };
+    await store.set(key, entry, ENTRY_TTL_SECONDS);
+    return { verdict: entry.answer, stale: false, source: entry.source ?? null, role: entry.role ?? null, ...joined(entry.rejoinedAt) };
+  };
+
   const check = async (orgId: string, uid: string): Promise<MembershipCheck> => {
     const key = membershipCacheKey(pepper, orgId, uid);
     const cached = await store.get(key);
     if (cached && ageSeconds(cached) < FRESH_SECONDS) return { verdict: cached.answer, stale: false, source: cached.source ?? null, role: cached.role ?? null, ...joined(cached.rejoinedAt) };
     try {
-      // Aged from when it was asked, so a slow answer never stretches the minute. No row (404 ORG_NOT_FOUND or NOT_A_MEMBER,
-      // Team 0.6.0) ends access at once: it replaces a cached ACTIVE and is never served from grace.
-      const askedAt = clock();
-      const row = await client.memberOf(orgId, uid);
-      const entry: CachedMembership = { answer: row ? row.status : 'UNKNOWN', fetchedAt: askedAt, source: row?.source ?? null, role: row?.role ?? null, ...joined(row?.rejoined?.at) };
-      await store.set(key, entry, ENTRY_TTL_SECONDS);
-      return { verdict: entry.answer, stale: false, source: entry.source ?? null, role: entry.role ?? null, ...joined(entry.rejoinedAt) };
+      return await ask(key, orgId, uid);
     } catch (error) {
       const graced = cached?.answer === 'ACTIVE' && ageSeconds(cached) < GRACE_SECONDS;
       logger?.warn({ graced, error: error instanceof Error ? error.message : String(error) }, 'team service did not answer a membership check');
@@ -162,6 +169,14 @@ export function createTeamMembershipChecker(options: {
 
   return {
     check,
+    async fresh(orgId, uid) {
+      try {
+        return await ask(membershipCacheKey(pepper, orgId, uid), orgId, uid);
+      } catch (error) {
+        logger?.warn({ graced: false, error: error instanceof Error ? error.message : String(error) }, 'team service did not answer a membership check');
+        return { verdict: 'UNAVAILABLE', stale: false, source: null };
+      }
+    },
     async forAccess(source, orgId, uid) {
       return source === 'TEAM' ? check(orgId, uid) : null;
     },
