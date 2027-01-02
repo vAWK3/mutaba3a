@@ -511,6 +511,7 @@ describe('an office asks an unpaid client, and it answers', () => {
     const ask = () => w.send(w.accountant, 'POST', `/v1/clients/${w.studio}/document-requests`, NEW_REQUEST);
     expect((await ask()).status).toBe(201);
     const next = await person(w.h, { displayName: 'Next owner' });
+    await w.store.memberships.grantOwner(next.userId, w.office, w.h.now(), 5, { organizationId: w.office, actorType: 'SYSTEM', actorId: null, action: 'membership.granted', entityType: 'membership', entityId: next.userId, requestId: null });
     const handed = await w.store.memberships.handOver({ organizationId: w.office, fromUserId: null, toUserId: next.userId, maxOwnedProfiles: 10, businessCap: null, reason: 'operator', at: w.h.now(), actor: { actorType: 'SYSTEM', actorId: null, requestId: null } });
     expect(handed.kind).toBe('handed_over');
     expect(await w.store.accountantGrants.officeOf(w.accountant.userId)).toBeNull();
