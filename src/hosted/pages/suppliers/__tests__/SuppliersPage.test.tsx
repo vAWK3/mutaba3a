@@ -18,11 +18,11 @@ function api(features: string[], p = business(), extra: Record<string, Handler> 
     'GET /v1/me': () => ok(signedIn),
     'GET /v1/suppliers/overview': ({ url }) => ok({ items: url.searchParams.get('q') === 'zzz' ? [] : ITEMS, nextCursor: null, total: 1 }),
     'GET /v1/expense-categories': () => ok({ items: [] }),
-    [`GET /v1/vendors/${VENDOR}`]: () => ok({ id: VENDOR, name: 'Gulf Feed', registrationNo: null, phone: null, email: null, lastCategoryId: null, version: 1 }),
+    [`GET /v1/vendors/${VENDOR}`]: () => ok({ id: VENDOR, name: 'Gulf Feed', registrationNo: null, phone: null, email: null, country: null, lastCategoryId: null, version: 1 }),
     'GET /v1/expenses': () => ok({ items: [], nextCursor: null }),
     'GET /v1/bills': () => ok({ items: [], nextCursor: null }),
     'GET /v1/cheques': () => ok({ items: [], nextCursor: null }),
-    'POST /v1/vendors': () => ok({ id: VENDOR, name: 'Paz', registrationNo: null, phone: null, email: null, lastCategoryId: null, version: 1 }, 201),
+    'POST /v1/vendors': () => ok({ id: VENDOR, name: 'Paz', registrationNo: null, phone: null, email: null, country: null, lastCategoryId: null, version: 1 }, 201),
     ...extra,
   });
 }
@@ -60,6 +60,22 @@ describe('Suppliers', () => {
     const links = screen.getAllByRole('link', { name: /Suppliers/ });
     expect(links).toHaveLength(2);
     for (const link of links) expect(link).toHaveAttribute('href', `/p/${ORG_A}/suppliers`);
+  });
+
+  it('MUT-2890: sends the country picked for a new supplier, and saves it on the supplier’s page', async () => {
+    const saved = { id: VENDOR, name: 'Paz', registrationNo: null, phone: null, email: null, country: 'DE', lastCategoryId: null, version: 1 };
+    const calls = api(ON, business(), { [`PATCH /v1/vendors/${VENDOR}`]: () => ok(saved) });
+    const { user } = renderPortal(`/p/${ORG_A}/suppliers?newSupplier=1`);
+    await user.type(await screen.findByLabelText('Supplier'), 'Paz');
+    await user.selectOptions(screen.getByLabelText('Country'), 'CY');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/vendors')?.body).toEqual({ name: 'Paz', country: 'CY' }));
+    await user.click(await screen.findByRole('tab', { name: 'Details' }));
+    const select = await screen.findByLabelText('Country');
+    expect(select).toHaveValue('');
+    await user.selectOptions(select, 'DE');
+    await waitFor(() => expect(select).toHaveValue('DE'));
+    expect(calls.calls.find((c) => c.method === 'PATCH')?.body).toEqual({ country: 'DE' });
   });
 
   it('says there are none, and shows a failed read', async () => {

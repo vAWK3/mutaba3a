@@ -137,5 +137,6 @@ export async function buildVatDetailed(store: LedgerStore, profile: VatDetailedP
     issued: await withLateNumbers(store, organizationId, issuer.country, issued),
     expenses,
     vendorRegistrations: new Map(vendors.map((v) => [v.id, v.registrationNo])),
+    vendorCountries: new Map(vendors.map((v) => [v.id, v.country])),
   });
 }

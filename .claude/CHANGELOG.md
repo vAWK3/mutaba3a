@@ -1,3 +1,12 @@
+## 2027-01-02 - MUT-2890: a supplier's country; a supplier abroad is never a T line of the PCN874
+
+`vendors.country` (nullable, migration `20270102130000_mut2890_vendor_country`), `country` on `POST /v1/vendors` and `VendorDetail`, new `PATCH /v1/vendors/{vendorId}` (API 1.708.0-mut2890), records file 54. Portal: the country list on Add supplier and on the supplier's Details tab, for businesses with VAT periods. A country other than IL leaves the expense out of the file's input lines, counted in `excluded`; no country = as before. Never read off a receipt. The phone has no supplier form.
+
+## 2027-01-02 - Two unpaid bills: each has its own days (MUT-2888, BAR-369, billing port 0.21.0)
+- Why: a second unpaid bill took the first one's day, so paying the first still turned the business off on that day. Basel: the newer one has its own days from its own refusal.
+- Changed: an organization keeps the days of each open bill (`bills`), and `pastDue` is worked out from them: the first refusal, and the first read-only day. Any bill past its day turns the paid apps off; paying one never moves another's. Retries, and "refused again is off at once" (BAR-348), are for each bill. What was unpaid before keeps the days the business had.
+- Files: server/src/billing/engine/ledger.ts, the vendored contract, its harness and paid-while-behind tests.
+
 ## 2027-01-02 - MUT-2871: an Israeli business's VAT summary counts foreign-currency invoices in the shekels on them
 
 Basel, 2027-01-02. The output side of the VAT summary, its rows and the books band take each foreign-currency document's frozen shekels (`shekelsOf`, from `legalAmountsOf`); no rate is read again. A document counted whole is exactly its own figures (`shekelsCounted`). `linkedDocuments` now returns the money and base columns, so there are no extra reads. Bills, expenses and an Owed with no document stay in their own currency. Other countries and shekel documents are unchanged. No migration, no API change.

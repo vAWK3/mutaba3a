@@ -26,6 +26,8 @@ export interface Pcn874Input {
   expenses: readonly ExpenseForPcn874[];
   /** The registration number of each vendor the expenses name (vendorId → registrationNo). */
   vendorRegistrations: ReadonlyMap<string, string | null>;
+  /** MUT-2890: each such vendor's country, where a person said it (vendorId → alpha-2). */
+  vendorCountries?: ReadonlyMap<string, string | null>;
 }
 
 export interface Pcn874File {
@@ -99,7 +101,9 @@ function inputLines(input: Pcn874Input): { lines: Pcn874Line[]; excluded: number
   for (const e of candidates) {
     const registration = e.vendorId ? input.vendorRegistrations.get(e.vendorId) : null;
     const supplier = registration ? normalizeTaxId(registration) : null;
-    if (!supplier || e.currency !== 'ILS') {
+    const country = e.vendorId ? input.vendorCountries?.get(e.vendorId) : null;
+    // MUT-2890: a supplier abroad is never an Israeli input line (`T`), whatever digits its number has; not said = as before.
+    if (!supplier || e.currency !== 'ILS' || (country && country !== HOME_COUNTRY)) {
       excluded += 1;
       continue;
     }

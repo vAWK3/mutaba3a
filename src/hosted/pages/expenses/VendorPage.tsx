@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { Link } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -21,6 +21,7 @@ import { ChequeDrawer } from '../cheques/ChequeDrawer';
 import { useChequesPlace } from '../cheques/chequesPlace';
 import { chequeStateKey, orderCheques } from '../cheques/chequesRules';
 import { useSuppliersPlace } from '../suppliers/suppliersRules';
+import { asksSupplierCountry, SupplierCountry } from '../suppliers/SupplierCountry';
 import type { VendorSearch } from '../suppliers/vendorSearch';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
@@ -62,7 +63,7 @@ export function VendorPage({ vendorId, search, setSearch }: { vendorId: string; 
           <PageHeader title={v.name} />
           <SegmentedTabs<VendorTab> className="hp-tabs" options={tabs.map((value) => ({ value, label: t(TAB_LABEL[value]) }))} value={tab} onChange={(next) => setSearch(next === 'ledger' ? {} : { tab: next })} />
           {tab === 'details' ? (
-            <VendorDetails registrationNo={v.registrationNo} phone={v.phone} email={v.email} categoryId={v.lastCategoryId} />
+            <VendorDetails vendorId={v.id} country={v.country} writable={writable && profile.role !== 'SUBMITTER'} registrationNo={v.registrationNo} phone={v.phone} email={v.email} categoryId={v.lastCategoryId} />
           ) : tab === 'bills' ? (
             <VendorBills vendorId={vendorId} onOpen={(bill) => openRecord({ bill })} />
           ) : tab === 'cheques' ? (
@@ -242,12 +243,18 @@ function VendorExpenses({ items, all, more, documents, onOpen }: { items: Expens
   );
 }
 
-function VendorDetails({ registrationNo, phone, email, categoryId }: { registrationNo: string | null; phone: string | null; email: string | null; categoryId: string | null }) {
+function VendorDetails({ vendorId, country, writable, registrationNo, phone, email, categoryId }: { vendorId: string; country: string | null; writable: boolean; registrationNo: string | null; phone: string | null; email: string | null; categoryId: string | null }) {
   const profile = useProfile();
   const { t } = useLanguage();
   const categories = useExpenseCategories(profile.id);
   const category = categoryId ? categories.data?.find((c) => c.id === categoryId)?.name : undefined;
+  const client = useQueryClient();
+  const save = useMutation({
+    mutationFn: (next: string) => api.updateVendor(profile.id, vendorId, { country: next || null }),
+    onSuccess: (vendor) => client.setQueryData(profileKey(profile.id, 'vendor', vendorId), vendor),
+  });
   return (
+    <>
     <dl className="hp-facts" data-testid="vendor-details">
       <dt>{t('hosted.vendorPage.taxId')}</dt>
       <dd dir="ltr">{registrationNo ?? <span data-testid="vendor-no-tax-id">{t('hosted.vendorPage.noTaxId')}</span>}</dd>
@@ -270,5 +277,16 @@ function VendorDetails({ registrationNo, phone, email, categoryId }: { registrat
         </>
       )}
     </dl>
+    {asksSupplierCountry(profile) && (
+      <div className="form-group">
+        <SupplierCountry id="supplier-country" value={(save.isPending ? save.variables : country) ?? ''} disabled={!writable || save.isPending} onChange={(next) => save.mutate(next)} />
+        {save.isError && (
+          <p className="form-error" role="alert">
+            {t('hosted.cheques.errors.failed')}
+          </p>
+        )}
+      </div>
+    )}
+    </>
   );
 }

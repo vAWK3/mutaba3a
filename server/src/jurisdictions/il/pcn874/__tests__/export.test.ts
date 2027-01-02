@@ -165,3 +165,18 @@ describe('vatDetailedAvailability (AC2)', () => {
     expect(vatDetailedAvailability(profile, period, today)).toEqual({ ok: false, reason });
   });
 });
+
+describe('MUT-2890: a supplier abroad', () => {
+  const countries = (country: string | null) => new Map([...fixture.vendorRegistrations.keys()].map((id) => [id, country]));
+
+  it('leaves the committed fixture byte for byte when every supplier is in Israel or has no country', () => {
+    for (const country of ['IL', null]) expect(buildPcn874({ ...fixture, vendorCountries: countries(country) }).bytes).toEqual(new Uint8Array(readFileSync(FIXTURE)));
+  });
+
+  it('is never an input line, and its expenses are counted as left out', () => {
+    const before = buildPcn874(fixture);
+    const file = buildPcn874({ ...fixture, vendorCountries: countries('CY') });
+    expect(linesOf(file.bytes).filter((l) => l.startsWith('T'))).toEqual([]);
+    expect([file.inputs, file.excluded]).toEqual([0, before.excluded + before.inputs]);
+  });
+});
