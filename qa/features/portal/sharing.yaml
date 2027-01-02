@@ -107,10 +107,12 @@ features:
     steps:
       - On a 375px phone in Arabic, open Sharing with three accountants and two links
       - Open the invite drawer
+      - Send the invite from the phone
       - On a desktop in English and dark mode, open Sharing with links
     expect:
       - The page is right to left, one column, nothing scrolls sideways; emails read left to right; actions sit under each row's text
       - The drawer fills the screen and its email field reads left to right
+      - The invite is sent from the phone and its row shows, with no sideways scroll (MUT-2892)
       - On desktop the page shows two columns and has no axe violations
   - id: create-link
     title: Make a link with a PIN, see it once, copy it and a ready message that never holds the PIN

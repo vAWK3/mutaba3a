@@ -262,6 +262,15 @@ test('Arabic at 375px is one column with no sideways scroll; desktop passes axe'
     await expectNoHorizontalOverflow(page, 'Invite drawer, Arabic, 375px');
   });
 
+  await step('Send the invite from the phone', async () => {
+    const drawer = page.getByRole('dialog', { name: 'دعوة محاسب' });
+    await drawer.getByLabel('البريد الإلكتروني').fill('new@ledger.co');
+    await page.getByRole('button', { name: 'إرسال الدعوة' }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(row(page, 'new@ledger.co')).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'The invite sent, Arabic, 375px');
+  });
+
   await step('On a desktop in English and dark mode, open Sharing', async () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.emulateMedia({ colorScheme: 'dark' });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProfileMember } from '../../../api/client';
-import { defaultScope, hasManagers, managedCounts, managerChoices, managerName, matchesScope, needsOfficeSetup, officeOf, officeOn, ownedBusinesses } from '../managerRules';
+import { defaultScope, hasManagers, managedCounts, managerChoices, managerName, matchesScope, needsOfficeSetup, officeOf, officeOn, ownedBusinesses, seesClientBooks } from '../managerRules';
 
 const member = (over: Partial<ProfileMember>): ProfileMember => ({ name: 'Omar', role: 'BOOKKEEPER', malafatRole: null, pending: false, you: false, kind: 'member', userId: 'u1', ...over });
 
@@ -44,6 +44,17 @@ describe('manager rules (MUT-1552)', () => {
     expect(officeOf({ office: { profileId: 'p', role: 'OWNER' } })).toEqual({ profileId: 'p', role: 'OWNER' });
     expect(officeOf({ office: null })).toBeNull();
     expect(officeOf({})).toBeNull();
+  });
+
+  it('Client books shows to the role, an office member and an invited accountant, and to nobody else (MUT-2892)', () => {
+    const person = (over: Record<string, unknown> = {}) => ({ user: { roles: { business: true, accountant: false }, features: [] as string[], ...over } });
+    expect(seesClientBooks(person({ roles: { business: false, accountant: true } }))).toBe(true);
+    expect(seesClientBooks({ ...person(), office: { profileId: 'p', role: 'BOOKKEEPER' } })).toBe(true);
+    expect(seesClientBooks(person({ features: ['client_books'] }))).toBe(true);
+    expect(seesClientBooks(person())).toBe(false);
+    // The server says so, never the list of clients.
+    expect(seesClientBooks({ ...person(), clients: [{ status: 'active' }] })).toBe(false);
+    expect(seesClientBooks(undefined)).toBe(false);
   });
 
   it('office set-up shows only for an approved accountant while the switch is on and no office exists (MUT-1551)', () => {
