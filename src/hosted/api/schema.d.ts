@@ -112250,7 +112250,7 @@ export interface components {
                 inputs: number;
                 /** @description Expenses with VAT left out: no supplier VAT number, not in shekels, or a supplier outside Israel. */
                 excluded: number;
-                /** @description Since 1.710.0-mut2890: of the expenses left out, how many a file downloaded earlier for this period held (or may have), their supplier since marked outside Israel. */
+                /** @description Since 1.711.0-mut2890: of the expenses left out, how many a file downloaded earlier for this period held (or may have), their supplier since marked outside Israel. */
                 droppedAbroad?: number;
             };
             /**

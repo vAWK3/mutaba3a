@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.710.0-mut2890
+  version: 1.711.0-mut2890
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -31977,7 +31977,7 @@ components:
               description: "Expenses with VAT left out: no supplier VAT number, not in shekels, or a supplier outside Israel."
             droppedAbroad:
               type: integer
-              description: "Since 1.710.0-mut2890: of the expenses left out, how many a file downloaded earlier for this period held (or may have), their supplier since marked outside Israel."
+              description: "Since 1.711.0-mut2890: of the expenses left out, how many a file downloaded earlier for this period held (or may have), their supplier since marked outside Israel."
           required:
             - period
             - sales

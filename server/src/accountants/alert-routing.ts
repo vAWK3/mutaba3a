@@ -39,13 +39,16 @@ export async function routedGrantOf(store: RoutingStore, userId: string, organiz
   return null;
 }
 
-/** Who a client's alert reaches: one entry per person, the manager or the owners for an office's grants, the holder otherwise. */
-export async function routedAccountantsOf(store: RoutingStore, organizationId: string): Promise<RoutedRecipient[]> {
-  const grants = (await store.accountantGrants.listByOrganization(organizationId)).filter((g: AccountantGrantRecord) => g.status === 'ACTIVE' && g.accountantUserId !== null);
+/**
+ * Who a client's alert reaches: one entry per person, the manager or the owners for an office's grants, the holder
+ * otherwise. `holderId` (MUT-2894): through that accountant's access only, for what is between the client and them.
+ */
+export async function routedAccountantsOf(store: RoutingStore, organizationId: string, holderId?: string): Promise<RoutedRecipient[]> {
+  const grants = (await store.accountantGrants.listByOrganization(organizationId)).filter((g: AccountantGrantRecord) => g.status === 'ACTIVE' && g.accountantUserId !== null && (holderId === undefined || g.accountantUserId === holderId));
   const routed = new Map<string, RoutedRecipient>();
   for (const grant of grants) {
-    const holderId = grant.accountantUserId!;
-    const targets = grant.officeOrganizationId === null ? [{ userId: holderId, to: 'holder' as const }] : await officeRecipients(store, grant.officeOrganizationId, holderId, organizationId);
+    const userId = grant.accountantUserId!;
+    const targets = grant.officeOrganizationId === null ? [{ userId, to: 'holder' as const }] : await officeRecipients(store, grant.officeOrganizationId, userId, organizationId);
     for (const t of targets) if (!routed.has(t.userId)) routed.set(t.userId, t);
   }
   return [...routed.values()];
