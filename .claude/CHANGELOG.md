@@ -1,7 +1,8 @@
 ## 2027-01-02 - A pack beside a yearly plan that is ending is charged to its last day; a pack for a smaller plan booked next is sold (MUT-2905, BAR-375, BAR-374)
 - Why: once a plan paid by the year was ended, its monthly pack stayed on to the plan's last day and was never charged again.
 - `ledger.ts`: a pack whose last day is its plan's is charged until then, and its owner can still take it off sooner (`canEndOn`). One the owner took off is not charged again. A yearly pack that ends before its next year is over goes by the month. `tooEarly` lets a pack for a smaller plan booked next be sold while another bought plan of the app is on.
-- The contract is copied from platform ae9ed82: BAR-375 without the rules country (BAR-392), which is MUT-2902. Tests written, not run (Basel, 2 January).
+- A pack left over from a plan that was replaced today isn't charged again. One its owner took off ends on that day also when a later payer had kept it. In its last month it can be taken off before it is charged.
+- The contract is copied from platform eae397a: BAR-375 without the rules country (BAR-392), which is MUT-2902. Tests written, not run (Basel, 2 January).
 
 ## 2027-01-02 - What is paid by the year stays on when something else is refused (MUT-2889, BAR-371, platform contract 0.23.0 without the rules country, which is MUT-2902)
 - Why: Basel's five answers on BAR-371. A refused monthly pack, or another app's monthly bill, made a business read-only though its year was paid.

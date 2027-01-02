@@ -2210,6 +2210,20 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
       expect(rows.filter((c) => c.line === PACK).map((c) => [c.month, c.status])).toEqual([['2027-03', 'paid'], ['2027-04', 'paid']]);
     });
 
+    it('the same long after a given plan of the app: the pack doesn\'t end that night, and goes on with the plan that was booked (BAR-374)', async () => {
+      const PACK = 'mtb3a.pack_documents', pack = async () => (await bill(org)).lines.find((l: any) => l.line === PACK);
+      await ok(e.call('POST', `${at(org)}/gift`, { operator: true, body: { app: 'mtb3a', plan: 'solo', until: '2027-01-20', reason: 'pilot', by: 'basel' } }));
+      await ok(pay(org, owner.uid, await account(owner.uid)));
+      await e.advanceTo('2027-01-21');
+      await ok(add(org, 'mtb3a.business'));
+      await e.advanceTo('2027-03-10');
+      await ok(add(org, SOLO)); await ok(add(org, PACK));
+      expect(await pack()).not.toHaveProperty('endsAt');
+      await e.advanceTo('2027-04-10');
+      expect(await pack()).toMatchObject({ status: 'active' });
+      expect((await charges(org, '2027-03', '2027-04')).filter((c) => c.line === PACK).map((c) => c.month)).toEqual(['2027-03', '2027-04']);
+    });
+
     describe('a pack by the month beside a yearly plan that is ending (0.24.0, BAR-375)', () => {
       const PACK = 'mtb3a.pack_documents';
       const pack = async () => (await bill(org)).lines.find((l: any) => l.line === PACK);
@@ -2249,6 +2263,36 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         await e.advanceTo('2027-06-10');
         onlyOnce(await charges(org, ...months(1, 6)));
         expect(await packMonths(...months(1, 6))).toEqual(months(1, 6));
+      });
+      it('in its last month, before that is charged: it can still be taken off, and isn\'t charged then', async () => {
+        await ending();
+        await e.advanceTo('2027-12-02');
+        expect(await pack()).toMatchObject({ endsAt: '2027-12-31', canEndOn: '2027-12-31' });
+        await ok(end(org, PACK));
+        expect(await pack()).not.toHaveProperty('canEndOn');
+        await e.advanceTo('2027-12-20');
+        expect(await packMonths('2027-11', '2027-12')).toEqual(['2027-11']);
+      });
+      it('left over from a plan that was replaced today by one without it: not charged again', async () => {
+        await ok(pay(org, owner.uid, await account(owner.uid))); await ok(add(org, SOLO)); await ok(add(org, PACK));
+        await e.advanceTo('2027-03-02');
+        await ok(add(org, 'mtb3a.business'));
+        expect(await pack()).toMatchObject({ endsAt: '2027-03-31' });
+        await e.advanceTo('2027-04-10');
+        expect(await packMonths('2027-02', '2027-03', '2027-04')).toEqual(['2027-02']);
+      });
+      it('taken off by its owner, kept by a later payer who is then called off: it ends the day its owner said, also when the plan was ended meanwhile', async () => {
+        const a = await account(owner.uid), who = await e.seedPerson(), b = await account(who.uid);
+        await ok(pay(org, owner.uid, a)); await ok(add(org, SOLO, { interval: 'year' })); await ok(add(org, PACK, { interval: 'month' }));
+        await e.advanceTo('2027-02-10');
+        await ok(end(org, PACK));
+        const { request } = await ok(e.call('PUT', `${at(org)}/payer`, { uid: owner.uid, body: { email: who.email, lines: [{ line: PACK, interval: 'month' }] } }), 202);
+        await ok(e.call('POST', `${at(org)}/payer/requests/${request.id}/approve`, { uid: who.uid, body: { accountId: b } }));
+        await ok(end(org, SOLO));
+        await ok(pay(org, owner.uid, a));
+        expect(await pack()).toMatchObject({ endsAt: '2027-02-28' });
+        await e.advanceTo('2027-05-10');
+        expect(await packMonths(...months(1, 5))).toEqual(months(1, 2));
       });
       it('a pack by the year whose plan ends before its renewal is charged: that month, never the year', async () => {
         await ok(pay(org, owner.uid, await account(owner.uid))); await ok(add(org, SOLO, { interval: 'year' })); await ok(add(org, PACK, { interval: 'year' }));
