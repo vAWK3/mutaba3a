@@ -4,6 +4,11 @@
 - Release: migration `20270102150000_mut2898_team_details` (one empty table, two nullable columns). Before or together with BAR-379's deploy (before-release.md).
 - Files: server/src/identity/{team-details,team-details-save,team-client,team-businesses}.ts, issuing/held-letterhead.ts, routes/partner-provisioning.ts, both stores; tests team-details, team-client-details, the storage contracts.
 
+## 2027-01-02 - MUT-2913: a Malafat firm's printed fields are read-only for a partner who didn't create it
+- Why: the server refuses those fields (MUT-2647) but the portal still offered them, and Save failed with a general error.
+- Changed: the owner's tax identity answer names them (`setInMalafat`); the form shows them read-only with "Managed in Malafat", and the business-type card is not shown. The payment list in the income drawer has no stray bullets. API 1.718.0.
+- Tests written, not run (Basel, 2 January): routes-malafat-firm-tax-identity, TaxIdentityFormMalafat.
+
 ## 2027-01-02 - team:backfill leaves another app's business alone (BAR-131)
 - Why: `team:backfill -- --apply` sent every business to the Team service. One that started in another app is refused there (409), and the run stopped before the businesses after it.
 - Changed: each business is asked about first. A home app that isn't MTB3A, or a team that runs itself (TEAM), is skipped and named, with nothing recorded as mirrored. A refusal as not MTB3A's no longer stops the run.
