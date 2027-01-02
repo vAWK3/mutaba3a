@@ -77,7 +77,7 @@ export const ErrorEnvelopeSchema = z
   })
   .openapi('ErrorEnvelope');
 
-/** MUT-2861: a business's name per language; a language it filled none in is left out. */
+/** MUT-2861: a business's name per language; a language it filled none in is left out. Since 1.714.0-mut2861. */
 export const BusinessNamesSchema = z.object({ ar: z.string().optional(), he: z.string().optional(), en: z.string().optional() }).openapi('BusinessNames');
 
 export const ScopeSchema = z.enum(SCOPES).openapi('Scope');

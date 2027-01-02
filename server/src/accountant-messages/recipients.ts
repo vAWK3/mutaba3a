@@ -117,6 +117,7 @@ export async function resolveBooks(deps: ResolverDeps, profileIds: readonly stri
   if (profileIds.length === 0) return [];
   const { store } = deps;
   const ids = [...profileIds];
+  const brandNames = await store.businessBrand.names(ids);
   const [organizations, ownerEntries, views, accountant, officeName, cadence] = await Promise.all([
     Promise.all(ids.map((id) => store.organizations.getById(id))),
     store.memberships.listOwnersOf(ids),
@@ -146,7 +147,7 @@ export async function resolveBooks(deps: ResolverDeps, profileIds: readonly stri
     if (owners.length === 0) return;
     const vat = views.get(profileId);
     const vatFacts: VatFacts = { kind: vat ? effectiveKind(vat) : 'NONE', country: vat?.country ?? null, latest: vat?.latest ? { periodKey: vat.latest.periodKey, state: vat.latest.state } : null };
-    const names = (await store.businessBrand.names([profileId])).get(profileId);
+    const names = brandNames.get(profileId);
     const messages = owners.map((owner) =>
       ownerMessage({ owner, organization, names, accountantName: accountant?.displayName ?? null, officeName, vatFacts, bodies: input.bodies, sendAt: input.sendAt, now: input.now, sendableAt, muted: muted.has(owner.id), hasPush: pushOf.get(owner.id) ?? false, ...(input.locale ? { locale: input.locale } : {}) }),
     );

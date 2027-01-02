@@ -99892,6 +99892,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            names?: components["schemas"]["BusinessNames"];
             /** @enum {string} */
             source: "hosted";
             defaultCurrency: components["schemas"]["Currency"];
@@ -99984,6 +99985,11 @@ export interface components {
                 onBill?: boolean;
             } | null;
         };
+        BusinessNames: {
+            ar?: string;
+            he?: string;
+            en?: string;
+        };
         /** @enum {string} */
         Currency: "ILS" | "USD" | "EUR" | "JOD" | "GBP" | "EGP" | "LBP" | "KWD";
         IncomeCaptureRules: {
@@ -100049,6 +100055,7 @@ export interface components {
             /** Format: uuid */
             profileId: string;
             name: string;
+            names?: components["schemas"]["BusinessNames"];
             ownerName: string | null;
             /** Format: date-time */
             sharedSince: string;
@@ -100095,6 +100102,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             firmName: string;
+            firmNames?: components["schemas"]["BusinessNames"];
             /** @enum {string} */
             role: "OWNER" | "BOOKKEEPER" | "SUBMITTER";
             invitedByName: string | null;
@@ -100449,6 +100457,7 @@ export interface components {
             claim?: {
                 accountantName: string | null;
                 businessName: string | null;
+                businessNames?: components["schemas"]["BusinessNames"];
                 codeLocked: boolean;
             };
             wantedPlan?: components["schemas"]["WantedPlan"];
@@ -100868,6 +100877,7 @@ export interface components {
         };
         AccountantInviteCheck: {
             profileName: string;
+            profileNames?: components["schemas"]["BusinessNames"];
             ownerName: string | null;
             maskedEmail: string;
             expired: boolean;
@@ -101056,6 +101066,7 @@ export interface components {
             /** Format: uuid */
             invitationId: string;
             firmName: string;
+            firmNames?: components["schemas"]["BusinessNames"];
             inviterName: string | null;
             /** @enum {string} */
             role: "OWNER" | "BOOKKEEPER" | "SUBMITTER";
@@ -101136,6 +101147,7 @@ export interface components {
             /** @enum {string} */
             kind: "CO_OWNER" | "HANDOVER";
             profileName: string;
+            profileNames?: components["schemas"]["BusinessNames"];
             inviterName: string | null;
             maskedEmail: string;
             /** @enum {string} */
