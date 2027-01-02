@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brandedIssuer, hasContact, missingItems, withFixUrls, type MissingItem } from '../malafat-brand.js';
+import { brandedIssuer, hasContact, lockedItems, missingItems, withFixUrls, type MissingItem } from '../malafat-brand.js';
 import { assertUnchanged, brandImportPending, brandingInMtb3a, managedInMalafat } from '../managed-by.js';
 import type { BrandPackRecord, IssuerDetailsRecord } from '../../repositories/ports.js';
 
@@ -111,5 +111,22 @@ describe('the lock’s refusals', () => {
     expect(() => assertUnchanged({ phone: '1', email: undefined }, { phone: '2' }, brandingInMtb3a)).toThrow(expect.objectContaining({ code: 'VALIDATION_FAILED', details: { field: 'phone', reason: 'BRANDING_IN_MTB3A' } }));
     expect(() => assertUnchanged({ vatId: '9' }, null, (f) => managedInMalafat(f))).toThrow(expect.objectContaining({ code: 'CONFLICT', details: { reason: 'MANAGED_IN_MALAFAT', field: 'vatId' } }));
     expect(brandImportPending('logo')).toMatchObject({ code: 'CONFLICT', details: { reason: 'BRAND_IMPORT_PENDING', field: 'logo' } });
+  });
+});
+
+describe('someone who can’t change the printed details (MUT-2913)', () => {
+  const base = { malafat: pack().links, partner: true, returnTo: null, portalOrigin: 'https://portal.test', profileId: 'p-1' };
+  const items: MissingItem[] = (['firmName', 'taxIdentity', 'vatId', 'dealerType', 'address', 'contact'] as const).map((item) => ({ item, source: 'brand', required: true, fixIn: 'MTB3A' }));
+
+  it('gets no link to Business details for the printed items, and keeps the others', () => {
+    const out = lockedItems(withFixUrls(items, base));
+    expect(out.map((i) => [i.item, i.fixIn, Boolean(i.fixUrl)])).toEqual([
+      ['firmName', 'MALAFAT', false],
+      ['taxIdentity', 'MALAFAT', false],
+      ['vatId', 'MALAFAT', false],
+      ['dealerType', 'MALAFAT', false],
+      ['address', 'MTB3A', true],
+      ['contact', 'MTB3A', true],
+    ]);
   });
 });

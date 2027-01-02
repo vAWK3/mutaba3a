@@ -86,8 +86,8 @@ export function describeLedgerStorePartnerProfilesContract(name: string, makeSto
         const carry = { organizationId: i.organizationId, at: new Date(later.getTime() + 1_000), until: new Date(later.getTime() + 31_000) };
         expect(await store.businessTeams.pendingDetails([i.organizationId, randomUUID()])).toEqual([i.organizationId]);
         const claims = await Promise.all([1, 2].map(() => store.businessTeams.claimDetails(carry)));
-        expect(claims.filter(Boolean)).toEqual([{ savedAs: null, fields: [], identityVersion: null, refused: null }]);
-        const noted = { savedAs: 'v1', fields: ['legalName', 'phone'], identityVersion: 3, refused: { email: '' } };
+        expect(claims.filter(Boolean)).toEqual([{ savedAs: null, fields: [], identityVersion: null, refused: null, supplied: {} }]);
+        const noted = { savedAs: 'v1', fields: ['legalName', 'phone'], identityVersion: 3, refused: { email: '' }, supplied: { phone: { here: 'a1', team: 'b2' } } };
         await store.businessTeams.noteDetails({ organizationId: i.organizationId, ...noted, at: carry.at });
         expect(await store.businessTeams.claimDetails({ ...carry, at: carry.until, until: new Date(carry.until.getTime() + 30_000) })).toEqual(noted);
         await store.businessTeams.releaseDetails(i.organizationId);

@@ -19,8 +19,7 @@ import type { SealedIdVault } from '../pii/sealed-id.js';
 import { connectedProfile } from '../platform/entitlements/read.js';
 import type { IntegrationProvider, LedgerStore, Organization } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, IntegrationProviderSchema } from '../schemas.js';
-import { isBusinessProfile, ownerTaxIdentityDoor, PRINTED_FIELDS } from '../tax-identity/service.js';
-import { managedInMalafat, printedIsLocked } from '../issuing/managed-by.js';
+import { isBusinessProfile, ownerTaxIdentityDoor } from '../tax-identity/service.js';
 import { assertCountryUsable } from './billing-details.js';
 import type { PartnerServiceTokens } from './partner-provisioning.js';
 
@@ -239,11 +238,7 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
         if (Object.keys(patch).some((k) => k !== 'country' && k !== 'address')) throw new ApiError('VALIDATION_FAILED', 'Send the country alone or with the address', { field: 'country', reason: 'COUNTRY_ALONE' });
         assertCountryUsable(patch.country, c.get('invoicingJurisdictions'));
       }
-      // MUT-2913 (ADR-840): another app's token is its owner's own session here, so the firm's printed details stay
-      // the creator's. Malafat is where they are managed.
-      const locked = provider !== 'MALAFAT' && printedIsLocked(organization, c.get('malafatFirmIssuing'), caller.userId);
       const written = await writeBusinessIdentity(store, vault, {
-        ...(locked ? { guard: (changed) => { const field = changed.find((f) => PRINTED_FIELDS.has(f)); if (field) throw managedInMalafat(field); } } : {}),
         organization,
         userId: caller.userId,
         patch,
