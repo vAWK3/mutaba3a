@@ -4,7 +4,7 @@ import type { Logger } from '../logger.js';
 import type { LedgerStore, NewThreadDelivery, UserLocale } from '../repositories/ports.js';
 import { ACCOUNTANT_POLICY, clientSideOf } from './kinds/accountant.js';
 import { accountantStaffOf, clientChannelsOnly } from './kinds/accountant-side.js';
-import { accountantSideOf, routedSideOf } from './kinds/accountant-side.js';
+import { accountantSideOf, routedInThread } from './kinds/accountant-side.js';
 import { nextSendableAt } from '../accountant-messages/rules.js';
 import { mailWanted } from '../email/unsubscribe.js';
 import { CLIENT_NOTICE_WINDOW_MS, clientNoticePlan, type NoticePlan } from './kinds/accountant-notices.js';
@@ -184,7 +184,7 @@ async function clientWrites(deps: ThreadDeps, thread: ConversationThreadRecord, 
   const written = await append(deps, thread, { authorKind: 'person', authorUserId: input.userId, authorName: null, body: input.body, now: input.now, fileId: input.fileId, answerCode: input.answerCode, filedReceiptId: input.filedReceiptId });
   // MUT-1732: the accountant gets the app row, and push and mail at most once per 15 minutes per conversation, not in quiet hours.
   // MUT-1550: an office's client reaches its account manager, else the office owners; otherwise the conversation's accountant.
-  const routed = (await routedSideOf(deps.resolver, thread.organizationId, input.now)).filter((r) => r.to !== 'holder' || r.userId === thread.counterpartyUserId || thread.kind === 'document_inquiry');
+  const routed = await routedInThread(deps.resolver, thread, input.now);
   const side = routed.map((r) => r.userId);
   for (const r of routed) deps.events.routed?.({ kind: 'message_reply', to: r.to });
   const plans = await Promise.all(side.map(async (recipientUserId) => ({ recipientUserId, plan: await noticePlanFor(deps, thread.id, recipientUserId, input.now, input.help !== undefined) })));

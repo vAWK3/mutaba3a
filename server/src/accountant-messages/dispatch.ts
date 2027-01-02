@@ -14,7 +14,7 @@ import { personPlanOf } from '../usage/plan-of.js';
 import { userSubjectKey } from '../usage/subject.js';
 import { muteLinks } from './mute-token.js';
 import { readableBooksOf, resolveBooks } from './recipients.js';
-import { accountantSideOf, accountantStaffOf, clientChannelsOnly, routedSideOf } from '../support/kinds/accountant-side.js';
+import { accountantSideOf, accountantStaffOf, clientChannelsOnly, routedInThread } from '../support/kinds/accountant-side.js';
 import type { ThreadEvents } from '../support/kinds/events.js';
 import { accountantSenderName, clientSenderName } from './sender-name.js';
 import { DELIVERIES_PER_RUN, DELIVERY_LEASE_MS, SENDS_PER_RUN, STALE_SEND_MS } from './rules.js';
@@ -169,7 +169,11 @@ const collapseKeyOf = (d: ClaimedAccountantMessageDelivery): string => `thread:$
 async function stillTheAccountant(deps: DispatchDeps, d: ClaimedAccountantMessageDelivery): Promise<boolean> {
   const resolver = { store: deps.store, ...(deps.accountantPlan ? { accountantPlan: deps.accountantPlan } : {}), pushEnabled: deps.push.enabled };
   // MUT-1550: the person the alert was routed to (an account manager or an office owner) counts as the accountant here.
-  if ((await routedSideOf(resolver, d.organizationId, deps.now)).some((r) => r.userId === d.recipientUserId)) return true;
+  // MUT-2894: in a conversation, of that conversation's own accountant; a notice queued for anyone else is not sent.
+  const thread = d.threadId ? await deps.store.support.getConversation(d.threadId) : null;
+  if (!thread) return false;
+  if ((await routedInThread(resolver, thread, deps.now)).some((r) => r.userId === d.recipientUserId)) return true;
+  if (thread.kind !== 'document_inquiry' && thread.counterpartyUserId !== d.recipientUserId) return false;
   return (await accountantSideOf(resolver, d.organizationId, deps.now)).includes(d.recipientUserId);
 }
 
