@@ -49,6 +49,19 @@ const fixture: Pcn874Input = {
 
 const linesOf = (bytes: Uint8Array) => new TextDecoder().decode(bytes).split('\r\n').slice(0, -1);
 
+describe('MUT-2874: a client abroad', () => {
+  it('is never reported with an Israeli VAT number, whatever digits its own number has', () => {
+    const line = (customer: IssuedForPcn874['customer']) => {
+      const l = linesOf(buildPcn874({ ...fixture, issued: [sale({ customer })], expenses: [] }).bytes)[1]!;
+      return [l[0], l.slice(1, 10)];
+    };
+    expect(line({ taxId: CUSTOMER, country: 'CY' })).toEqual(['L', '000000000']);
+    expect(line({ taxId: '18', country: 'US' })).toEqual(['L', '000000000']);
+    expect(line({ taxId: CUSTOMER, country: 'IL' })).toEqual(['S', CUSTOMER]);
+    expect(line({ taxId: CUSTOMER })).toEqual(['S', CUSTOMER]);
+  });
+});
+
 /** A USD 10,000 + VAT invoice frozen at 3.70: ₪37,000 and ₪6,660 on the legal document. */
 const usd = (over: Partial<IssuedForPcn874> = {}) =>
   sale({ currency: 'USD', netMinor: 10_000_00n, vatMinor: 1_800_00n, baseCurrency: 'ILS', netBaseMinor: 37_000_00n, vatBaseMinor: 6_660_00n, grossBaseMinor: 43_660_00n, ...over } as Partial<IssuedForPcn874>);

@@ -82,10 +82,21 @@ describe('buildJournal (cash basis, double entry)', () => {
     const original = doc('TAX_INVOICE_RECEIPT', 5);
     const credit = doc('CREDIT_NOTE', 2, { originalId: original.id, refundId: 'r1', lines: [line('זיכוי', 50)] });
     const originals = new Map([[original.id, { docType: 'TAX_INVOICE_RECEIPT', number: 5 }]]);
-    const { entries } = buildJournal(input({ documents: [credit], originals, refunds: new Map([['r1', { amountMinor: shekels(40), method: 'CASH' as const }]]) }));
+    const { entries } = buildJournal(input({ documents: [credit], originals, refunds: new Map([['r1', { amountMinor: shekels(40), currency: 'ILS', method: 'CASH' as const }]]) }));
     expect(shape(entries[0]!)).toEqual(['D INC1800 5000', 'D VATOUT 900', `C ${CUSTOMER_KEY} 5900`, `D ${CUSTOMER_KEY} 4000`, 'C CASH 4000']);
     expect(entries[0]!.ref).toEqual({ number: '2', type: 330 });
     expect(entries[0]!.base).toEqual({ number: '5', type: 320 });
+  });
+
+  it('MUT-2873: part of a dollar note refunded is converted at the note\'s rate, never past it; another currency stops the file', () => {
+    const original = doc('TAX_INVOICE_RECEIPT', 5);
+    // ₪59 in shekels, $15.95 on the note itself.
+    const credit = { ...doc('CREDIT_NOTE', 2, { originalId: original.id, refundId: 'r1', lines: [line('זיכוי', 50)] }), currency: 'ILS', fxRate: '3.70000000', foreign: { currency: 'USD', grossMinor: 1_595n } };
+    const originals = new Map([[original.id, { docType: 'TAX_INVOICE_RECEIPT', number: 5 }]]);
+    const back = (amountMinor: bigint, currency = 'USD') => buildJournal(input({ documents: [credit], originals, refunds: new Map([['r1', { amountMinor, currency, method: 'CASH' as const }]]) })).entries[0]!.lines.slice(-1)[0]!.minor;
+    expect(back(1_000n)).toBe(3_700n);
+    expect(back(1_595n)).toBe(5_900n);
+    expect(() => back(1_000n, 'EUR')).toThrow('uniform file: the refund of credit note 2');
   });
 
   it('a credit note against a tax invoice that never posted income has no income to reverse', () => {
