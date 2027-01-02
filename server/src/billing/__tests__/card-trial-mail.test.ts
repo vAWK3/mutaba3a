@@ -15,6 +15,7 @@ import {
   type CardTrialMailRunOptions,
 } from '../card-trial-mail.js';
 import type { CardTrialMailSentEvent } from '../trial-events.js';
+import { readable } from '../../test/mail-text.js';
 
 /**
  * MUT-1356 (epic MUT-466, ADR-528): a card trial's mails. Three reminders before the charge (7 and 3 days before the
@@ -181,10 +182,10 @@ describe('runCardTrialMail (MUT-1356 reminders)', () => {
     expect(mail!.template).toBe('card-trial-7-days');
     expect(mail!.subject).toBe('Your MTB3A free trial ends on Monday, December 21, 2026');
     expect(mail!.text).toContain('Your free trial ends in 7 days');
-    expect(mail!.text).toContain('Plan: Pro, monthly');
-    expect(mail!.text).toContain('Charged on: Tuesday, December 22, 2026');
-    expect(mail!.text).toContain('Price: ₪29 a month, plus VAT where it applies');
-    expect(mail!.text).toContain('Card: Ending in 4242');
+    expect(readable(mail!.text)).toContain('Plan: Pro, monthly');
+    expect(readable(mail!.text)).toContain('Charged on: Tuesday, December 22, 2026');
+    expect(readable(mail!.text)).toContain('Price: ₪29 a month, plus VAT where it applies');
+    expect(readable(mail!.text)).toContain('Card: Ending in 4242');
     expect(mail!.text).toContain('Cancel by the end of Monday, December 21, 2026 and nothing is charged.');
     expect(mail!.text).toContain(`${ORIGIN}/?billing=true`);
     expect(h.events).toEqual([{ stage: 'seven_days', locale: 'en' }]);
@@ -226,9 +227,9 @@ describe('runCardTrialMail (MUT-1356 reminders)', () => {
     await h.run();
     const [mail] = h.outbox.list({ to: user.email });
     expect(mail!.subject).toBe('تنتهي تجربتك المجانية في متابعة يوم الاثنين، 21 كانون الأول 2026');
-    expect(mail!.text).toContain('يوم الخصم: الثلاثاء، 22 كانون الأول 2026');
-    expect(mail!.text).toContain('برنامج الاشتراك: «احترافي»، شهريًا');
-    expect(mail!.text).toContain('البطاقة: تنتهي بالأرقام 4242');
+    expect(readable(mail!.text)).toContain('يوم الخصم: الثلاثاء، 22 كانون الأول 2026');
+    expect(readable(mail!.text)).toContain('برنامج الاشتراك: «احترافي»، شهريًا');
+    expect(readable(mail!.text)).toContain('البطاقة: تنتهي بالأرقام 4242');
     expect(h.events).toEqual([{ stage: 'seven_days', locale: 'ar' }]);
   });
 
@@ -238,8 +239,8 @@ describe('runCardTrialMail (MUT-1356 reminders)', () => {
     h.stripe.set(subscriptionId, { ...(h.stripe.get(subscriptionId) as CardTrialFacts), interval: 'year', unitAmount: 29000, lookupKey: 'solo_list_yearly_ils' });
     await h.run();
     const [mail] = h.outbox.list({ to: user.email });
-    expect(mail!.text).toContain('Plan: Pro, yearly');
-    expect(mail!.text).toContain('Price: ₪290 a year, plus VAT where it applies');
+    expect(readable(mail!.text)).toContain('Plan: Pro, yearly');
+    expect(readable(mail!.text)).toContain('Price: ₪290 a year, plus VAT where it applies');
   });
 
   it('Stripe decides: cancelled, no longer trialing, no card, or gone, and nothing is mailed', async () => {
@@ -317,9 +318,9 @@ describe('sendCardTrialCharged (MUT-1356, invoice.paid)', () => {
     expect(mail!.template).toBe('card-trial-charged');
     expect(mail!.subject).toBe('Your MTB3A Pro plan has started');
     expect(mail!.html).toContain('We charged ₪33.93 to your card ending in 4242.');
-    expect(mail!.text).toContain('Amount: ₪33.93');
-    expect(mail!.text).toContain('Date: Tuesday, December 22, 2026');
-    expect(mail!.text).toContain('Next payment: Friday, January 22, 2027');
+    expect(readable(mail!.text)).toContain('Amount: ₪33.93');
+    expect(readable(mail!.text)).toContain('Date: Tuesday, December 22, 2026');
+    expect(readable(mail!.text)).toContain('Next payment: Friday, January 22, 2027');
     expect(mail!.text).toContain('https://invoice.stripe.com/i/acct_1/test_inv');
     expect(h.events).toEqual([{ stage: 'charged', locale: 'en' }]);
     // A webhook replay: the send log answers before any Stripe read.
@@ -353,7 +354,7 @@ describe('sendCardTrialCharged (MUT-1356, invoice.paid)', () => {
     expect(await h.charged(h.invoice(customer, subscriptionId, { hosted_invoice_url: null }))).toBe('sent');
     const [mail] = h.outbox.list({ to: user.email });
     expect(mail!.subject).toBe('بدأ اشتراكك في برنامج «احترافي» في متابعة');
-    expect(mail!.text).toContain('الدفعة التالية: الجمعة، 22 كانون الثاني 2027');
+    expect(readable(mail!.text)).toContain('الدفعة التالية: الجمعة، 22 كانون الثاني 2027');
     expect(mail!.text).not.toContain('invoice.stripe.com');
     expect(mail!.text).not.toContain('الفاتورة');
   });

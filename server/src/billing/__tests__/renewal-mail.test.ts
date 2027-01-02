@@ -5,6 +5,7 @@ import { MemoryMailTransport } from '../../email/transports/memory.js';
 import { MemoryLedgerStore } from '../../repositories/memory.js';
 import type { UserLocale } from '../../repositories/ports.js';
 import { RENEWAL_NOTICE_DAYS, runRenewalMail, type RenewalFacts, type RenewalMailRunOptions } from '../renewal-mail.js';
+import { readable } from '../../test/mail-text.js';
 
 /**
  * MUT-525 (TODO-1/D11, DD8): the pre-renewal notice. About 30 days before a launch-offer subscription's first
@@ -95,7 +96,7 @@ describe('runRenewalMail (MUT-525 DD8)', () => {
     const [mail] = h.outbox.list({ to: user.email });
     expect(mail!.template).toBe('offer-renewing-soon');
     expect(mail!.subject).toBe('Your MTB3A first year ends on November 14, 2027');
-    expect(mail!.text).toContain('New price: ₪290 a year, plus VAT where it applies');
+    expect(readable(mail!.text)).toContain('New price: ₪290 a year, plus VAT where it applies');
     expect(mail!.text).toContain(`${ORIGIN}/?billing=true`);
     expect(h.asked).toEqual([subscriptionId]);
     expect((await h.run()).summary).toMatchObject({ sent: 0, duplicate: 1 });
@@ -109,8 +110,8 @@ describe('runRenewalMail (MUT-525 DD8)', () => {
     const { summary } = await h.run();
     expect(summary).toMatchObject({ checked: 1, sent: 1, skipped: { notListPrice: 0 } });
     const [mail] = h.outbox.list({ to: user.email });
-    expect(mail!.text).toContain('Plan: Business, yearly');
-    expect(mail!.text).toContain('New price: ₪890 a year, plus VAT where it applies');
+    expect(readable(mail!.text)).toContain('Plan: Business, yearly');
+    expect(readable(mail!.text)).toContain('New price: ₪890 a year, plus VAT where it applies');
   });
 
   it('MUT-703: in Arabic the plan is named too', async () => {
@@ -125,7 +126,7 @@ describe('runRenewalMail (MUT-525 DD8)', () => {
     const h = harness();
     const { user } = await h.subscriber();
     await h.run();
-    expect(h.outbox.list({ to: user.email })[0]!.text).toContain('Plan: Freelancer, yearly');
+    expect(readable(h.outbox.list({ to: user.email })[0]!.text)).toContain('Plan: Freelancer, yearly');
   });
 
   it('writes Arabic to an Arabic reader', async () => {
@@ -169,7 +170,7 @@ describe('runRenewalMail (MUT-525 DD8)', () => {
     const { user, subscriptionId } = await h.subscriber();
     h.stripe.set(subscriptionId, { ...(h.stripe.get(subscriptionId) as RenewalFacts), unitAmount: 9000, currency: 'USD', lookupKey: 'freelancer_list_yearly_usd' });
     await h.run();
-    expect(h.outbox.list({ to: user.email })[0]!.text).toContain('New price: $90 a year');
+    expect(readable(h.outbox.list({ to: user.email })[0]!.text)).toContain('New price: $90 a year');
   });
 
   it('a suppressed address is skipped; a dry run mails nothing and says who would get it', async () => {

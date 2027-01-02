@@ -9,6 +9,7 @@ import { MemoryLedgerStore } from '../../repositories/memory.js';
 import type { UserLocale } from '../../repositories/ports.js';
 import { runComebackMail, type ComebackRunOptions } from '../comeback-mail.js';
 import type { ComebackOffer } from '../comeback.js';
+import { readable } from '../../test/mail-text.js';
 
 /**
  * MUT-534 (D10–D13): the daily come-back mail. Candidates are subscriptions Stripe ended 30–104 days ago; the rules
@@ -111,12 +112,14 @@ describe('runComebackMail (MUT-534)', () => {
     expect(mail!.text).toContain('⁨₪9⁩');
     expect(mail!.text).toContain('⁨₪270⁩');
     expect(mail!.html).toContain('step=subscribe');
-    // s.30A: an advertisement says so in the footer; it is no service email, and it offers its way out
-    expect(mail!.html).toContain('هذه رسالة إعلانية من متابعة');
-    expect(mail!.html).not.toContain('رسالة خدمة');
-    expect(mail!.text).toContain('هذه رسالة إعلانية من متابعة');
-    expect(mail!.text).not.toContain('بسبب إجراء على حسابك');
-    expect(mail!.html).toContain('data-opt-out');
+    // s.30A, in the footer's approved lines for an offer (BAR-358): who advertises, with address and contact, and the way out. It is no service email.
+    for (const part of [mail!.html, mail!.text]) {
+      expect(part).toContain('متابعة من برمجيات');
+      expect(part).toContain('Barmajiyat Ltd · 65 London Wall, London, UK · info@mtb3a.com');
+      expect(part).toContain('لا أريد هذه الرسائل');
+      expect(part).toContain(`${PORTAL}/mail-off?mail=offers#`);
+      expect(part).not.toMatch(/رسالة خدمة|بسبب إجراء على حسابك/);
+    }
     expect(await h.store.billing.retentionEventsOf(user.id)).toMatchObject([{ kind: 'COMEBACK_OFFERED', reason: 'day-30', stripeSubscriptionId: subscriptionId }]);
     const second = await h.run();
     expect(second.rows[0]).toMatchObject({ action: 'skip', skip: 'already-mailed' });
@@ -130,11 +133,12 @@ describe('runComebackMail (MUT-534)', () => {
     const [mail] = h.outbox.list({ to: user.email });
     expect(mail!.subject).toBe('Come back to MTB3A for $3 your first month');
     expect(mail!.text).toContain('then $9 a month');
-    expect(mail!.html).toContain('This is a promotional email from MTB3A');
-    expect(mail!.html).not.toContain('service email');
-    expect(mail!.text).toContain('This is a promotional email from MTB3A');
-    expect(mail!.text).not.toContain('because of an action on your MTB3A account');
-    expect(mail!.text).toContain('Unsubscribe.');
+    for (const part of [mail!.html, mail!.text]) {
+      expect(part).toContain('MTB3A by Barmajiyat');
+      expect(part).toContain('Barmajiyat Ltd · 65 London Wall, London, UK · info@mtb3a.com');
+      expect(part).toContain('Stop these emails');
+      expect(part).not.toMatch(/service email|because of an action on your MTB3A account/);
+    }
   });
 
   it('skips with a reason: never paid, a stay offer this year, covered by a grant, between the windows, suppressed', async () => {
@@ -178,7 +182,7 @@ describe('runComebackMail (MUT-534)', () => {
       // One read per plan a run needs.
       expect(asked.sort()).toEqual(['firm', 'solo']);
       const [firmMail] = h.outbox.list({ to: firm.user.email });
-      expect(firmMail!.text).toContain('Plan: Firm');
+      expect(readable(firmMail!.text)).toContain('Plan: Firm');
       expect(firmMail!.text).toContain('Come back to Firm for ₪82.17 for your first month, then ₪249 a month.');
       expect(firmMail!.text).not.toContain('Prefer a year?');
       const [legacyMail] = h.outbox.list({ to: legacy.user.email });

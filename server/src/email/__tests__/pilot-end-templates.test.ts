@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PilotEndMailVars } from '../ports.js';
 import { renderMail } from '../templates/index.js';
 import { pilotDay, savedTime } from '../templates/pilot-end-copy.js';
+import { readable } from '../../test/mail-text.js';
 
 /**
  * MUT-1104 (ADR-388): the pilot-end mails in ar, en and he: the date in the locale's own months (Levantine Arabic), the
@@ -42,7 +43,7 @@ describe('pilot-end mail copy', () => {
       expect(mail.text).toContain('137');
       expect(mail.text).toContain('41');
       expect(mail.text).toContain('https://portal.example.test/mail-off?mail=pilot-end#tok');
-      expect(mail.html).toContain('https://portal.example.test/?billing=true&amp;pilot_mail=d7&amp;step=subscribe');
+      expect(mail.html).toContain('https://portal.example.test/?billing=true&#38;pilot_mail=d7&#38;step=subscribe');
     }
   });
 
@@ -71,7 +72,7 @@ describe('pilot-end mail copy', () => {
 
   it('hides a zero count and all of the recap when the pilot did nothing countable', () => {
     const noAllocations = render('d14', 'en', { recap: { transactions: 5, allocationNumbers: 0, minutesSaved: 0 } });
-    expect(noAllocations.text).toContain('Transactions recorded: 5');
+    expect(readable(noAllocations.text)).toContain('Transactions recorded: 5');
     expect(noAllocations.text).not.toContain('Allocation numbers');
     expect(noAllocations.text).not.toContain('Time saved');
     expect(render('d14', 'en', { recap: null }).text).not.toContain('Transactions recorded');

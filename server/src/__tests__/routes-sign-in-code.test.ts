@@ -139,7 +139,9 @@ describe('asking for a code (MUT-618 AC2)', () => {
     const code = codeFor(h, real.email);
     expect(mail!.subject).toContain(code);
     expect(mail!.text).not.toMatch(/https?:\/\//);
-    expect(mail!.html).toContain('data-code');
+    // Alone in its element, so it can be read at a glance and copied whole; and alone on its line in the text part.
+    expect(mail!.html).toMatch(new RegExp(`>${code}<`));
+    expect(mail!.text.split('\n')).toContain(code);
   });
 
   it('does not mail an account Sign in with Malafat created (a password nobody chose)', async () => {
