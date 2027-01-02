@@ -1,3 +1,8 @@
+## 2027-01-02 - Ownership and money rights are tried from another business (MUT-2880)
+- Why: `memberships.setMoneyRight`, `makeOwner` and `lowerMoneyRight` (MUT-2856, MUT-2863) had no tenant isolation probe, and the coverage test failed. No leak was found.
+- Changed (tests only): probes for the three and for `removeOwner`; two more people in the isolation world; another firm's key and Partner on the routes; another business's owner in `ownersOnTeam`.
+- Files: server tests tenant-isolation-{world,paper-probes,lists}, store-contract-owner-invites, routes-money-rights.
+
 ## 2027-01-02 - The billing mails' tests read the shared design (MUT-2877)
 - Why: twenty tests still read the old layout (MUT-2849, d87c0cb9c). Each mail was read: plan, price, charge day, card, links and the way out are all there, in the HTML and in the text.
 - Changed (tests only): each value now sits between marks that keep its direction, which the tests take off (`server/src/test/mail-text.ts`); links escape `&` as `&#38;`; the sign-in code is looked for alone in its element and on its line. The come-back offer is checked for the approved footer of an offer (BAR-358): who advertises, the address, the contact and the stop link.

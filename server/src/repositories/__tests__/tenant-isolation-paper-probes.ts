@@ -247,6 +247,16 @@ write('feeProposals.transition', ({ s, org, w }) => s.feeProposals.transition(or
 read('memberships.listByOrganization', ({ s, org }) => s.memberships.listByOrganization(org));
 read('memberships.listOwnersOf', ({ s, org }) => s.memberships.listOwnersOf([org]));
 read('memberships.find', ({ s, org, w }) => s.memberships.find(w.userA, org));
+// MUT-2880 (MUT-2856, MUT-2863): ownership and money rights, each naming A's people. That a person is on the caller's
+// own team before they get more is the route's check (routes-money-rights.test.ts, another firm).
+const rights = ({ org, user }: Call) => ({ organizationId: org, actorType: 'USER' as const, actorId: user, action: 'member.money_right_changed', entityType: 'user', entityId: user, requestId: null });
+write('memberships.setMoneyRight', (c) => c.s.memberships.setMoneyRight({ organizationId: c.org, userId: c.w.staff.userId, right: 'NONE', at: at(20), mayRaise: false, maxStaff: null, audit: rights(c) }));
+const lower = (c: Call, userId: string) => c.s.memberships.lowerMoneyRight({ organizationId: c.org, userId, right: 'NONE', ownersOnTeam: [c.w.userA], at: at(20), audit: rights(c) });
+write('memberships.lowerMoneyRight', (c) => lower(c, c.w.staff.userId), 'A’s member’s right');
+write('memberships.lowerMoneyRight', (c) => lower(c, c.w.partner.userId), 'an ownership A made through Malafat');
+// As A's owner, so that the attack is refused for the organization and not for who asks.
+write('memberships.makeOwner', (c) => c.s.memberships.makeOwner({ organizationId: c.org, userId: c.w.staff.userId, uid: c.w.staff.uid, byUserId: c.w.userA, at: at(20), maxOwners: 5, audit: rights(c) }));
+write('memberships.removeOwner', ({ s, org, w }) => s.memberships.removeOwner({ organizationId: org, userId: w.partner.userId, actorId: w.userA, at: at(20), requestId: null }));
 read('accountantGrants.lastEnded', ({ s, org, w }) => s.accountantGrants.lastEnded(org, w.papers.endedEmail, null));
 read('accountantGrants.listByOrganization', ({ s, org }) => s.accountantGrants.listByOrganization(org));
 write('accountantGrants.invite', ({ s, org, user }) => s.accountantGrants.invite({ organizationId: org, inviteEmail: `${randomUUID()}@office.ps`, locale: 'ar', invitedByUserId: user, tokenDigest: digest(), at: at(20), expiresAt: at(9_999), max: 5, auditFor: noAudit }));

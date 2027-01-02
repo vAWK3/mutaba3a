@@ -98,6 +98,9 @@ export function describeLedgerStoreOwnerInvitesContract(name: string, makeStore:
         const asked = await store.ownerInvites.requestHandover({ organizationId: profile.id, actorId: creator.id, toUserId: partner.id, locale: 'en', tokenDigest: `digest-${unique()}`, at: at(4), expiresAt: new Date(at(4).getTime() + OWNER_INVITE_TTL_MS), requestId: null });
         if (asked.kind !== 'created') throw new Error(asked.kind);
         expect(await lower(store, profile.id, partner.id, [])).toEqual({ kind: 'owner' });
+        // MUT-2880: an owner of another business is no owner left here.
+        const { creator: elsewhere } = await sharedProfile(store);
+        expect(await lower(store, profile.id, partner.id, [elsewhere.id])).toEqual({ kind: 'owner' });
         expect(await lower(store, profile.id, partner.id, [creator.id])).toMatchObject({ kind: 'set', from: 'OWNER', membership: { role: 'BOOKKEEPER' } });
         expect((await store.ownerInvites.findByDigest(asked.invite.tokenDigest!))?.status).toBe('CANCELLED');
         expect(await auditOf(store, profile.id, 'owner_invite.cancelled')).toHaveLength(1);
