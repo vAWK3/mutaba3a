@@ -197,6 +197,7 @@ read('vendors.findByRegistration', ({ s, org }) => s.vendors.findByRegistration(
 read('vendors.findByName', ({ s, org }) => s.vendors.findByName(org, MARK));
 write('vendors.learnName', ({ s, org, w }) => s.vendors.learnName(org, w.vendor.id, 'Another name', at(20)));
 write('vendors.removeIfUnused', ({ s, org, w }) => s.vendors.removeIfUnused(org, w.unusedVendor.id));
+write('vendors.setCountry', ({ s, org, w }) => s.vendors.setCountry(org, w.vendor.id, 'CY', at(20)));
 
 // Expense receipts
 write('expenseReceipts.create', ({ s, make, w }) => s.expenseReceipts.create(make.receipt(w.expense.id), at(20)), 'on A’s expense');
