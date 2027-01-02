@@ -148,6 +148,9 @@ describe('personal profiles never reach the Team service (BAR-75)', () => {
       mirrorMember: async (orgId: string) => { touched.push(orgId); return { changed: true }; },
       rename: async (orgId: string) => { touched.push(orgId); return { created: false }; },
       changeOwner: async (orgId: string, ownerId: string) => { touched.push(orgId); return { ownerId, changed: true }; },
+      setNames: async (orgId: string) => { touched.push(orgId); },
+      setLogo: async (orgId: string) => { touched.push(orgId); },
+      removeLogo: async (orgId: string) => { touched.push(orgId); },
     };
     const plan = planBackfill(census, new Map(), NOW);
     const options = (dryRun: boolean) => ({ dryRun, known: { teams: new Map(), userIds: new Set<string>(), linkedUids: new Set<string>() }, records: { teams: { record: async (i: { organizationId: string }) => { touched.push(i.organizationId); } }, now: () => NOW } });

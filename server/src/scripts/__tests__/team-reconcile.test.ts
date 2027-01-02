@@ -68,6 +68,9 @@ describe('reconcileAll', () => {
         seed: async (id: string) => { calls.push(`seed ${id}`); return { created: true, changed: true }; },
         mirrorMember: async (id: string, who: string, _r: string, st: string) => { calls.push(`mirror ${id} ${who} ${st}`); return { changed: true }; },
         rename: async () => ({ created: false }),
+        setNames: async (id: string) => { calls.push(`names ${id}`); },
+        setLogo: async (id: string) => { calls.push(`logo ${id}`); },
+        removeLogo: async (id: string) => { calls.push(`no-logo ${id}`); },
         changeOwner: async (id: string, ownerId: string) => { calls.push(`owner ${id} ${ownerId}`); return { ownerId, changed: true }; },
       },
     };
@@ -114,6 +117,11 @@ describe('whose row is it', () => {
 });
 
 describe('what MTB3A records of a team', () => {
+  const noDetails = {
+    setNames: async () => { throw new Error('no names expected'); },
+    setLogo: async () => { throw new Error('no logo expected'); },
+    removeLogo: async () => { throw new Error('no logo expected'); },
+  };
   const team = (initial: TeamState | null) => {
     let state = initial;
     return {
@@ -123,6 +131,7 @@ describe('what MTB3A records of a team', () => {
         state: async () => structuredClone(state),
         seed: async (_o: string, ownerId: string, members: SeedMember[]) => { state = { ownerId, source: 'MIRROR', members }; return { created: true, changed: true }; },
         rename: async () => ({ created: false }),
+        ...noDetails,
         changeOwner: async (_o: string, ownerId: string, expectedOwnerId: string) => {
           if (state!.source !== 'MIRROR') throw new TeamClientError(409, 'NOT_MIRRORED');
           if (state!.ownerId === ownerId) return { ownerId, changed: false };
@@ -231,6 +240,7 @@ describe('what MTB3A records of a team', () => {
       seed: (id: string, ownerId: string, members: SeedMember[]) => pick(id).seed(id, ownerId, members),
       mirrorMember: (id: string, who: string, role: SeedMember['role'], st: SeedMember['status']) => pick(id).mirrorMember(id, who, role, st),
       rename: async () => ({ created: false }),
+      ...noDetails,
       changeOwner: async () => { throw new TeamClientError(status, code); },
     };
     const r = records([{ organizationId: 'b1', source: 'MIRROR', mirroredMemberIds: ['leaver', 'user-o'] }, { organizationId: 'b2', source: 'MIRROR', mirroredMemberIds: ['leaver', 'o'] }], { userIds: new Set(['user-o']) });
