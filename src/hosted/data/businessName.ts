@@ -35,7 +35,8 @@ export function useShownProfileName(): (profileId: string, fallback: string) => 
   return useCallback(
     (profileId: string, fallback: string) => {
       const profile = profiles?.find((p) => p.id === profileId);
-      return profile ? shown(profile) : fallback;
+      // A business with no name per language keeps what the answer said.
+      return profile?.names ? shown(profile) : fallback;
     },
     [profiles, shown],
   );
