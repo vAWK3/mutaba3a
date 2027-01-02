@@ -4,6 +4,7 @@ import type { Logger } from '../../logger.js';
 import type { EventPush } from '../../push/event-push.js';
 import type { LedgerStore, Organization } from '../../repositories/ports.js';
 import { mayReadHours, readersThrough } from './readers.js';
+import { businessName } from '../business-brand/names.js';
 
 /**
  * MUT-2575 (ADR-780): the hours for a month are in. A push and a bell row with the client's name and the month, never an
@@ -44,7 +45,7 @@ export function createHoursNotice({ store, eventPush, officeOn, events, logger }
         // Two calls at once ask for the same key, and only one of them gets it (`once`).
         eventKey: `payroll-hours:${organization.id}:${month}:${Math.floor(now.getTime() / QUIET_MS)}:${userId}`,
         data: { profileId: organization.id, month },
-        names: { client: organization.name },
+        names: { client: await businessName(store, organization, (await store.users.getById(userId))?.locale ?? 'ar') },
         vars: { year: Number(month.slice(0, 4)), month: Number(month.slice(5, 7)) },
         subjectRef: month,
         // Two months of one client are two notifications.

@@ -8,6 +8,8 @@ import { channelPlanFor, channelsUsed, type ChannelPlan } from './channels.js';
 import { fill } from './fill.js';
 import { cadenceExclusion, dayWindow, nextSendableAt, weekWindow } from './rules.js';
 import { MESSAGE_LOCALES, MESSAGE_VARIABLES, valuesFor, vatPeriodFor, type MessageVariable, type VatFacts } from './variables.js';
+import { pickName } from '../business-brand/names.js';
+import type { BusinessNames } from '../repositories/ports.js';
 
 /**
  * MUT-981 (epic MUT-977, plan §Recipients): the one recipient resolver. The Check step's preview, the send (which compares
@@ -144,8 +146,9 @@ export async function resolveBooks(deps: ResolverDeps, profileIds: readonly stri
     if (owners.length === 0) return;
     const vat = views.get(profileId);
     const vatFacts: VatFacts = { kind: vat ? effectiveKind(vat) : 'NONE', country: vat?.country ?? null, latest: vat?.latest ? { periodKey: vat.latest.periodKey, state: vat.latest.state } : null };
+    const names = (await store.businessBrand.names([profileId])).get(profileId);
     const messages = owners.map((owner) =>
-      ownerMessage({ owner, organization, accountantName: accountant?.displayName ?? null, officeName, vatFacts, bodies: input.bodies, sendAt: input.sendAt, now: input.now, sendableAt, muted: muted.has(owner.id), hasPush: pushOf.get(owner.id) ?? false, ...(input.locale ? { locale: input.locale } : {}) }),
+      ownerMessage({ owner, organization, names, accountantName: accountant?.displayName ?? null, officeName, vatFacts, bodies: input.bodies, sendAt: input.sendAt, now: input.now, sendableAt, muted: muted.has(owner.id), hasPush: pushOf.get(owner.id) ?? false, ...(input.locale ? { locale: input.locale } : {}) }),
     );
     const first = messages[0]!;
     const missing = MESSAGE_VARIABLES.filter((v) => messages.some((m) => m.missing.includes(v)));
@@ -155,6 +158,7 @@ export async function resolveBooks(deps: ResolverDeps, profileIds: readonly stri
 }
 
 function ownerMessage(input: {
+  names: BusinessNames | undefined;
   owner: UserRecord;
   organization: Organization;
   accountantName: string | null;
@@ -174,7 +178,7 @@ function ownerMessage(input: {
   let missing: MessageVariable[] = [];
   const body = bodies?.[locale];
   if (body) {
-    const values = valuesFor({ locale, clientName: owner.displayName, businessName: input.organization.name, accountantName: input.accountantName, officeName: input.officeName, vat: input.vatFacts, timezone: input.organization.timezone, now: input.sendAt });
+    const values = valuesFor({ locale, clientName: owner.displayName, businessName: pickName(input.names, locale, input.organization.name), accountantName: input.accountantName, officeName: input.officeName, vat: input.vatFacts, timezone: input.organization.timezone, now: input.sendAt });
     ({ text, missing } = fill(body, values));
   }
   const channels = channelPlanFor(

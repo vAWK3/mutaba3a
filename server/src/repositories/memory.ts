@@ -77,7 +77,8 @@ import { MemoryBillingInvoices } from './memory-billing-invoices.js';
 import { MemoryBooksCheck } from './memory-books-check.js';
 import { MemoryConsents } from './memory-consents.js';
 import { MemoryStepUp } from './memory-step-up.js';
-import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository, CustomerReminderLogRecord, CustomerReminderRepository, PrevLinkState, FixLinkTemplates, SavedItemRecord, SavedItemRepository, NotificationEventRecord, NotificationRepository } from './ports.js';
+import type { BrandPackRecord, BrandPackRepository, BusinessBrandRecord, BusinessBrandRepository,
+  BusinessNames, CustomerReminderLogRecord, CustomerReminderRepository, PrevLinkState, FixLinkTemplates, SavedItemRecord, SavedItemRepository, NotificationEventRecord, NotificationRepository } from './ports.js';
 import type { CollectionPolicyRecord, CollectionPolicyRepository, CollectionSequenceRecord, CollectionSequenceRepository } from '../collections/records.js';
 import type { CustomerPayMethodsRecord, CustomerPayMethodsRepository, PayMethodRecord, PayMethodRepository } from './ports.js';
 import type { AccountantClientRequestRecord, AccountantRequestRepository } from './ports.js';
@@ -10401,6 +10402,13 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly businessBrandMap = new Map<string, BusinessBrandRecord>();
 
   readonly businessBrand: BusinessBrandRepository = {
+    names: async (organizationIds) => {
+      const out = new Map<string, BusinessNames>();
+      for (const id of organizationIds) {
+        for (const l of this.businessBrandMap.get(id)?.locales ?? []) if (l.firmName?.trim()) out.set(id, { ...out.get(id), [l.locale]: l.firmName.trim() });
+      }
+      return out;
+    },
     get: async (organizationId) => {
       const r = this.businessBrandMap.get(organizationId);
       return r ? structuredClone(r) : null;

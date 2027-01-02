@@ -464,7 +464,7 @@ export const NOT_EXERCISED: readonly Listed[] = [
   },
   {
     reason: 'Settings flags read or written by organization id alone.',
-    methods: ['issuing.offerSendOrganizationIds', 'issuing.documentTypeSwitches', 'issuing.setDocumentTypeSwitches', 'issuing.learnedSignals', 'businessBrand.get', 'businessBrand.changed', 'businessBrand.save', 'brandPacks.get', 'integrations.fixLinksOf', 'accountingExport.getCardMap', 'accountingExport.putCardMap'],
+    methods: ['issuing.offerSendOrganizationIds', 'issuing.documentTypeSwitches', 'issuing.setDocumentTypeSwitches', 'issuing.learnedSignals', 'businessBrand.names', 'businessBrand.get', 'businessBrand.changed', 'businessBrand.save', 'brandPacks.get', 'integrations.fixLinksOf', 'accountingExport.getCardMap', 'accountingExport.putCardMap'],
   },
   {
     reason: 'Approval of an incoming invoice writes through payments, receivables and documents; those are exercised one by one.',

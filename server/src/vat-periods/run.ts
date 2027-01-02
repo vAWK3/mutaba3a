@@ -6,6 +6,7 @@ import type { Logger } from '../logger.js';
 import type { AuditEventInput, LedgerStore, VatPeriodRecord, VatSweepPerson, VatSweepTarget } from '../repositories/ports.js';
 import { effectiveKind, vatPackFor } from './pack.js';
 import type { VatPeriod } from './types.js';
+import { businessName } from '../business-brand/names.js';
 
 /**
  * MUT-782 (ADR-343): the daily VAT period sweep, shaped like MUT-767's unclaimed sweep (keyset pages, a per-run cap, a
@@ -158,7 +159,7 @@ async function mailOwners(options: VatPeriodSweepOptions, target: VatSweepTarget
         to: owner.email,
         template: 'vat-period-client',
         locale: owner.locale,
-        vars: { businessName: target.name, period: { kind: period.kind, year: period.year, firstMonth: period.firstMonth, lastMonth: period.lastMonth }, dueOn: due === null ? null : calendarDay(due), link, reminder, offLink: offLinkOf(options, owner.userId, 'period-notices') },
+        vars: { businessName: await businessName(options.store, { id: target.organizationId, name: target.name }, owner.locale), period: { kind: period.kind, year: period.year, firstMonth: period.firstMonth, lastMonth: period.lastMonth }, dueOn: due === null ? null : calendarDay(due), link, reminder, offLink: offLinkOf(options, owner.userId, 'period-notices') },
         headers: unsubscribeHeaders(options.origin.replace(/\/+$/, ''), 'period-notices', options.pepper, owner.userId),
         idempotencyKey: `${keyBase}:${owner.userId}`,
       });

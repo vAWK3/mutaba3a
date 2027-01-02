@@ -77,6 +77,9 @@ export const ErrorEnvelopeSchema = z
   })
   .openapi('ErrorEnvelope');
 
+/** MUT-2861: a business's name per language; a language it filled none in is left out. */
+export const BusinessNamesSchema = z.object({ ar: z.string().optional(), he: z.string().optional(), en: z.string().optional() }).openapi('BusinessNames');
+
 export const ScopeSchema = z.enum(SCOPES).openapi('Scope');
 export const CurrencySchema = z.enum(SUPPORTED_CURRENCIES).openapi('Currency');
 
@@ -1701,6 +1704,8 @@ export const HostedProfileSchema = z
     /** The organization id; send it as X-Mutaba3a-Profile. */
     id: z.string().uuid(),
     name: z.string(),
+    /** MUT-2861: show the one in the screen's language, else the English one, else `name`. Absent: it has none. */
+    names: BusinessNamesSchema.optional(),
     source: z.literal('hosted'),
     defaultCurrency: CurrencySchema,
     /** MUT-2773: the currencies this business chose, its default included; empty = never asked (offer all). Since 1.664.0-mut2773. */
@@ -2002,6 +2007,8 @@ export const AccountantClientSchema = z
   .object({
     profileId: z.string().uuid(),
     name: z.string(),
+    /** MUT-2861: as HostedProfile.names. */
+    names: BusinessNamesSchema.optional(),
     /** The profile's owner (else whoever invited); null if neither has an account any more. */
     ownerName: z.string().nullable(),
     /** When the accountant accepted. */
@@ -2441,6 +2448,8 @@ export const MeSchema = z
           .object({
             id: z.string().uuid(),
             firmName: z.string(),
+            /** MUT-2861: as HostedProfile.names. */
+            firmNames: BusinessNamesSchema.optional(),
             role: z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']),
             invitedByName: z.string().nullable(),
             expiresAt: z.string().datetime(),
@@ -2872,7 +2881,7 @@ export const SetupLinkCheckResponseSchema = z
        * and for which business, and asks for the claim code first (POST /v1/account-setup/claim-code); `codeLocked`
        * after five wrong codes (ask the accountant for a new one). Additive since 1.160.0-mut765.
        */
-      claim: z.object({ accountantName: z.string().nullable(), businessName: z.string().nullable(), codeLocked: z.boolean() }).optional(),
+      claim: z.object({ accountantName: z.string().nullable(), businessName: z.string().nullable(), /** MUT-2861. */ businessNames: BusinessNamesSchema.optional(), codeLocked: z.boolean() }).optional(),
       /** MUT-365: SIGNUP only: the plan chosen with the sign-up (null when none); absent on other links. Additive since 1.323.0-mut365. */
       wantedPlan: WantedPlanSchema.nullable().optional(),
       /**
@@ -3237,6 +3246,8 @@ export const AccountantInviteTokenRequestSchema = z.object({ token: SetupTokenSc
 export const AccountantInviteCheckResponseSchema = z
   .object({
     profileName: z.string(),
+    /** MUT-2861: as HostedProfile.names, for `profileName`. */
+    profileNames: BusinessNamesSchema.optional(),
     ownerName: z.string().nullable(),
     /** The invited address with most of its local part hidden, so the right person signs in. */
     maskedEmail: z.string(),
@@ -3330,6 +3341,8 @@ export const OwnerInviteCheckResponseSchema = z
   .object({
     kind: z.enum(['CO_OWNER', 'HANDOVER']),
     profileName: z.string(),
+    /** MUT-2861: as HostedProfile.names, for `profileName`. */
+    profileNames: BusinessNamesSchema.optional(),
     /** The main owner who invited; null once their account is gone. */
     inviterName: z.string().nullable(),
     /** The invited address with most of its local part hidden, so the right person signs in. */

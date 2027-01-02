@@ -31,6 +31,7 @@ import {
 } from '../schemas.js';
 import { effectiveKind } from './vat-periods.js';
 import type { z } from '@hono/zod-openapi';
+import { businessName } from '../business-brand/names.js';
 
 /**
  * MUT-980 (epic MUT-977, ADR-343 d1): an accountant's message templates, the office name, the starters and the
@@ -382,7 +383,7 @@ export function accountantMessageRoutes(options: { store: LedgerStore; baseStore
       const values = valuesFor({
         locale,
         clientName: owner?.displayName ?? null,
-        businessName: organization.name,
+        businessName: await businessName(baseStore, organization, locale),
         accountantName: accountant?.displayName ?? user.displayName,
         officeName,
         vat: {

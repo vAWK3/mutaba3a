@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { pageLayoutOf, socialLinksOf } from '../business-brand/defaults.js';
 import { businessIdentityChanged } from './prisma-partner-events.js';
-import type { AuditEventInput, BrandLocale, BusinessBrandRecord, BusinessBrandRepository } from './ports.js';
+import type { AuditEventInput, BrandLocale, BusinessBrandRecord, BusinessBrandRepository, BusinessNames } from './ports.js';
 
 type BrandRow = Prisma.BusinessBrandGetPayload<object>;
 type LocaleRow = Prisma.BusinessBrandLocaleGetPayload<object>;
@@ -23,6 +23,13 @@ const toBrand = (row: BrandRow, locales: LocaleRow[]): BusinessBrandRecord => ({
 /** MUT-1883 (ADR-542): the business profile's brand in Postgres (`auditRows` from prisma.ts). */
 export function prismaBusinessBrand(db: () => PrismaClient, auditRows: (events: AuditEventInput[], at: Date) => Prisma.AuditEventCreateManyInput[]): BusinessBrandRepository {
   return {
+    names: async (organizationIds) => {
+      const out = new Map<string, BusinessNames>();
+      if (organizationIds.length === 0) return out;
+      const rows = await db().businessBrandLocale.findMany({ where: { organizationId: { in: [...organizationIds] }, firmName: { not: null } }, select: { organizationId: true, locale: true, firmName: true } });
+      for (const r of rows) if (r.firmName?.trim()) out.set(r.organizationId, { ...out.get(r.organizationId), [r.locale]: r.firmName.trim() });
+      return out;
+    },
     get: async (organizationId) => {
       const [row, locales] = await Promise.all([db().businessBrand.findUnique({ where: { organizationId } }), db().businessBrandLocale.findMany({ where: { organizationId }, orderBy: { locale: 'asc' } })]);
       return row ? toBrand(row, locales) : null;

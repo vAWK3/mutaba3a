@@ -15,6 +15,7 @@ import { profilePlanSubscriptions, TRIAL_DAYS } from './entitlement.js';
 import { mailProfilesOf, monthEndedFor, profileBlockOf, summaryMonthOf, SUMMARY_ZONE, type ProfileBlock, type SummaryMonth } from './monthly-summary.js';
 import type { PlanGateway } from './stripe/plan-gateway.js';
 import { yearlySwitchLine } from './yearly-switch-line.js';
+import { businessName } from '../business-brand/names.js';
 
 /**
  * MUT-535 (plan D1–D13, ADR-259): the monthly summary mail. On days 1–7 of each month (Cloud Scheduler,
@@ -196,7 +197,7 @@ async function blocksFor(options: MonthlySummaryRunOptions, candidate: MonthlySu
   for (const { organization } of profiles) {
     const figures = await readProfileFigures(store, organization, month, now, posting, options.invoicingForAll ?? false, options.malafatFirmIssuing ?? false);
     if (!monthEndedFor(figures.today, month)) return { skip: 'month-not-over' };
-    const block = profileBlockOf({ id: organization.id, name: organization.name }, figures);
+    const block = profileBlockOf({ id: organization.id, name: await businessName(store, organization, candidate.locale) }, figures);
     if (block) blocks.push(block);
   }
   return blocks.length > 0 ? { blocks } : { skip: 'nothing-to-show' };

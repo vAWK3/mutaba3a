@@ -13,6 +13,7 @@ import type { RateLimiter } from '../rate-limit.js';
 import type { AccountantGrantRecord, LedgerStore, Organization, UserRecord } from '../repositories/ports.js';
 import { calendarDayOf } from '../routes/invite-shared.js';
 import { ACCOUNTANT_INVITE_TTL_MS, accountantInviteUrl, grantAudit } from './grants.js';
+import { businessName } from '../business-brand/names.js';
 
 /** Decision A: an invite never goes to a disposable or relay address (the same lists signup refuses or reviews). */
 let refusedInviteLists: ReadonlySet<string>[] | null = null;
@@ -78,7 +79,7 @@ export async function inviteAccountant(
       locale: result.grant.locale,
       vars: {
         ownerName: owner.displayName,
-        profileName: organization.name,
+        profileName: await businessName(store, organization, result.grant.locale),
         link: accountantInviteUrl(setupLinkOrigin(settings.portalOrigin, c.req.url), token),
         expiresOn: calendarDayOf(result.grant.inviteExpiresAt, organization.timezone),
       },
