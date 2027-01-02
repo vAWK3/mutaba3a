@@ -122,6 +122,18 @@ describe('MUT-1323: the detailed VAT report download', () => {
     expect(await line(await shared(h, d.owner, d.profileId))).toEqual(['S', CUSTOMER_TAX_ID, '123456789']);
   });
 
+  it('MUT-2874: a client marked abroad after a late number lends the line no number', async () => {
+    const h = harness();
+    const d = await dealer(h);
+    const client = await read(await h.app.request('/v1/customers', json({ name: 'No Number Ltd.', kind: 'BUSINESS' }, { ...d.on, ...idem() })));
+    const invoice = await issue(h, d, { customerId: client.id, lines: [{ description: 'A', kind: 'SERVICE', quantity: '1', unitPrice: '30000.00' }] });
+    expect((await h.app.request(`/v1/issued-documents/${invoice.id as string}/allocation-number`, json({ allocationNumber: '123456789' }, { ...d.on, ...idem() }))).status).toBe(200);
+    const moved = await h.app.request(`/v1/customers/${client.id as string}`, json({ country: 'CY', taxId: CUSTOMER_TAX_ID }, { ...d.on, 'If-Match': `"${client.version as number}"` }, 'PATCH'));
+    expect(moved.status, await moved.clone().text()).toBe(200);
+    const sale = (await (await fileOf(h, d.owner, d.profileId)).res.text()).split('\r\n')[1]!;
+    expect([sale[0], sale.slice(1, 10), sale.slice(-9)]).toEqual(['L', '000000000', '123456789']);
+  });
+
   it('MUT-2870: a USD invoice and its credit note are in the shekels frozen at issue, whatever the rate is later; a USD expense stays out', async () => {
     const h = harness();
     const d = await dealer(h);

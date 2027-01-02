@@ -1,3 +1,4 @@
+import { isForeignCustomer } from '../issuing/export.js';
 import { isNoMoneyDocType, isStatutoryDocType } from '../issuing/types.js';
 import { todayIn, type IsoDate } from '../dates.js';
 import { COUNTED } from '../expenses/approval.js';
@@ -113,7 +114,8 @@ async function withLateNumbers(store: LedgerStore, organizationId: string, count
       continue;
     }
     const card = !d.customer.taxId && d.customerId ? await store.customers.getById(organizationId, d.customerId) : null;
-    out.push({ ...d, allocationNumber, customer: card?.taxId ? { ...d.customer, taxId: card.taxId } : d.customer });
+    // MUT-2874: a card since marked abroad holds no Israeli number to lend.
+    out.push({ ...d, allocationNumber, customer: card?.taxId && !isForeignCustomer(card, country) ? { ...d.customer, taxId: card.taxId } : d.customer });
   }
   return out;
 }
