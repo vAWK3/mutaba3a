@@ -1,3 +1,8 @@
+## 2027-01-02 - A held plan upgrade stops the same month's charge under the smaller plan (MUT-2878)
+- Why: second read of 45a710bf0. The two-payer guard matched the line's name, so a held upgrade (written on the bigger plan) did not stop the daily run asking the card for the same month on the smaller one: paid twice.
+- Changed: for a plan, the guard matches the app and the month. Two tests: that one, and that on a shared document only who pays waits behind another payer's held payment.
+- Files: server/src/billing/engine/service.ts, its service.test.ts.
+
 ## 2027-01-02 - An offer mail's page title carries no advertisement label either (MUT-2881)
 - Why: the shared design writes "Ad · " into an offer's subject and `<title>`; only the subject was put back (ADR-602, BAR-358: no label for MTB3A in any language).
 - Changed: `renderLayout` writes an offer's title as its subject. The shared package is untouched.

@@ -58,6 +58,25 @@ describe('when the money and the answer come apart', () => {
     expect(h.collector.bills).toHaveLength(0);
     expect(alerts).toHaveLength(1);
   });
+  it('a month of a plan whose upgrade is held isn’t asked again under the smaller plan’s name (MUT-2878)', async () => {
+    const { h, orgId } = await paying();
+    h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a', 'makhzan'] }]));
+    const uid = Object.values((await h.store.read()).accounts)[0]!.ownerUid;
+    const take = (line: string) => h.call('PUT', `/engine/v1/orgs/${orgId}/lines/${line}`, { uid, body: {} });
+    expect((await take('makhzan.basic')).status).toBeLessThan(300);
+    h.setNow(new Date('2027-04-02T05:00:00Z')); await h.engine.job();
+    h.collector.failBefore = new BillHeld('total');
+    expect((await take('makhzan.plus')).status).toBe(503);
+    h.collector.failBefore = null;
+    const asked = h.collector.charged.length, [held] = await h.store.heldPayments();
+    expect(held!.lines.map((l) => [l.line, l.month])).toContainEqual(['makhzan.plus', '2027-04']);
+    h.setNow(new Date('2027-04-04T12:00:00Z')); await h.engine.job();
+    expect(h.collector.charged).toHaveLength(asked);
+    // The operator found nothing was kept: the month is asked for, once.
+    await h.engine.closeHeld(held!.id, { reason: 'test', facts: {} });
+    h.setNow(new Date('2027-04-05T12:00:00Z')); await h.engine.job();
+    expect(h.collector.charged).toHaveLength(asked + 1);
+  });
   it('a refused card is an answer, and buys nothing', async () => {
     const { h, buy, accountId, orgId } = await paying();
     h.collector.declining.add(`cus_${accountId}`);
@@ -158,6 +177,23 @@ describe('BAR-350: one business that can’t pass its days', () => {
     expect(months).toEqual([...new Set(months)]);
     expect(months).toEqual(expect.arrayContaining(['2027-04', '2027-05']));
     expect((await memory.waitingPayments(new Date('2100-01-01'))).length).toBe(0);
+  });
+  it('on a firm’s document with a month another payer’s held payment has, only who pays waits, and it is asked once it is closed (MUT-2878)', async () => {
+    const { h, uid, accountId, stuck: x, healthy: y, memory } = await firm();
+    h.setNow(new Date('2027-04-04T05:00:00Z')); await h.engine.job();
+    await memory.write((tx) => tx.putPayment({
+      id: 'pay_other', kind: 'step', accountId: 'ba_other', orgIds: [x], documentId: null, command: null, billTo: null, currency: 'ILS', taxMinor: 0, totalMinor: 3900, carriedMinor: 0,
+      lines: [{ orgId: x, line: 'mtb3a.solo', month: '2027-04', amountMinor: 3900, taxMinor: 0 }], status: 'held', stripeInvoiceId: null, createdAt: new Date('2027-04-04T05:00:00Z'), finishedAt: null,
+    }));
+    const asked = h.collector.charged.length;
+    h.setNow(new Date('2027-04-04T12:00:00Z')); await h.engine.job().catch(() => undefined);
+    const org = `/engine/v1/orgs/${y}`;
+    expect((await h.call('PUT', `${org}/discount`, { operator: true, body: { percent: 10, until: '2027-06-30' } })).status).toBeLessThan(300);
+    expect((await h.call('PUT', `${org}/payer`, { uid, body: { accountId } })).status).toBe(503);
+    expect(h.collector.charged).toHaveLength(asked);
+    await h.engine.closeHeld('pay_other', { reason: 'test', facts: {} });
+    h.setNow(new Date('2027-04-05T12:00:00Z')); await h.engine.job();
+    expect(h.collector.charged).toHaveLength(asked + 1);
   });
   it('on a firm’s document whose payment could not be written down, asks no card, and who pays waits for it', async () => {
     const { h, uid, accountId, stuck, healthy, memory } = await firm();
