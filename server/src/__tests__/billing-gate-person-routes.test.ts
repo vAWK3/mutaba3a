@@ -485,6 +485,7 @@ describe('an office asks an unpaid client, and it answers', () => {
 
   it('a locked client is asked too, one at a time and in a batch, and opens nothing in MTB3A itself', async () => {
     const { w, paid } = await two();
+    const talk = await thread(w);
     try {
       const a = await answers(w, () => locked.add(w.studio));
       const id = await w.ok(w.accountant, 'POST', '/v1/clients/document-request-batches', batchOf([w.studio, paid])).then((b) => b.id);
@@ -494,6 +495,7 @@ describe('an office asks an unpaid client, and it answers', () => {
       expect((await a.files()).status).toBe(402);
       expect((await a.post('decline', { reason: 'OTHER' })).status).toBe(402);
       expect((await w.send(w.owner, 'POST', '/v1/threads', { profileId: w.studio, grantId: w.grantId })).status).toBe(402);
+      expect((await w.send(w.owner, 'POST', `/v1/threads/${talk}/messages`, { body: 'Hello' })).status).toBe(402);
     } finally {
       locked.clear();
     }
