@@ -4,8 +4,12 @@
 - Changed: every owner may invite an accountant, with no operator grant (Basel, 2027-01-02). PIN share links and "Download a period" stay per person (`accountant_access`).
 - Fixed: an accountant's invite that ran out no longer blocks accepting that accountant's own request.
 - Not covered: an office that pressed Accept on the setup page (MUT-2682); the phone app. Not tested in a browser.
-- Migration: 20270102140000_mut2892_team_accountant_invite (three nullable columns). API 1.713.0-mut2892.
+- Migration: 20270102140000_mut2892_team_accountant_invite (three nullable columns). API 1.714.0-mut2892.
 - Files: server/src/accountants/{team-invites,team-offer}.ts, routes/accountants.ts, accountant-requests.ts, repositories; src/hosted/pages/auth/identity/IdentityReturnPage.tsx, pages/accountant-invite/AcceptInvitePage.tsx.
+
+## 2027-01-02 - MUT-2890: a re-downloaded PCN874 period knows what a supplier marked abroad takes out
+
+No record of filings exists, only of downloads: each now writes its input expense ids (`period.vat_detailed_lines`, hidden from API keys), and `vatDetailed.droppedAbroad` on the ticket counts the abroad expenses an earlier download held. Downloads made before this count the expenses that existed then. The file is unchanged and nothing is blocked; the portal line waits for approved wording.
 
 ## 2027-01-02 - A client's conversation is only its own office's (MUT-2894)
 - Why: with accountants in two offices, the owner or account manager of one could write in the client's conversation with the other, open its files, and was told of its messages.

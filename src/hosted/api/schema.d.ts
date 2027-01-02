@@ -4806,7 +4806,7 @@ export interface paths {
         put?: never;
         /**
          * The accountant invite waiting for the person who just signed in with Barmajiyat
-         * @description MUT-2892. An accountant invited from the business’s setup page on Barmajiyat (the Team service) has no MTB3A link. With the Barmajiyat token they just signed in with, this opens each of those invitations as an MTB3A invite for 30 minutes and answers the first one’s token: show it with /check, then /accept (signed in) or /signup. Only invitations to the token’s verified address, at the level they give, and only that Barmajiyat account can accept. One already accepted, declined or removed is not opened again unless it is sent again. Gives no access by itself. `token` is null when none waits. Additive since 1.713.0-mut2892.
+         * @description MUT-2892. An accountant invited from the business’s setup page on Barmajiyat (the Team service) has no MTB3A link. With the Barmajiyat token they just signed in with, this opens each of those invitations as an MTB3A invite for 30 minutes and answers the first one’s token: show it with /check, then /accept (signed in) or /signup. Only invitations to the token’s verified address, at the level they give, and only that Barmajiyat account can accept. One already accepted, declined or removed is not opened again unless it is sent again. Gives no access by itself. `token` is null when none waits. Additive since 1.714.0-mut2892.
          */
         post: {
             parameters: {
@@ -112452,8 +112452,10 @@ export interface components {
                 sales: number;
                 /** @description Input lines (approved expenses with VAT and the supplier's VAT number). */
                 inputs: number;
-                /** @description Expenses with VAT left out: no supplier VAT number, or not in shekels. */
+                /** @description Expenses with VAT left out: no supplier VAT number, not in shekels, or a supplier outside Israel. */
                 excluded: number;
+                /** @description Since 1.713.0-mut2890: of the expenses left out, how many a file downloaded earlier for this period held (or may have), their supplier since marked outside Israel. */
+                droppedAbroad?: number;
             };
             /**
              * @description Since 1.549.0-mut1640 (MUT-1640, DOCUMENTS_ZIP_JOB): `type=documents` only, the zip may not finish streaming in one request. Prepare it with POST /v1/period-downloads/documents-job instead.

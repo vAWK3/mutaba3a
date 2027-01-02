@@ -1,3 +1,4 @@
+import { droppedSinceDownload, VAT_DOWNLOAD_LINES, VAT_DOWNLOADED } from '../vat-periods/redownload.js';
 import { outputVatRowsOf } from '../summaries/output-vat.js';
 import { describe, expect, it } from 'vitest';
 import type { AppDependencies } from '../app.js';
@@ -212,6 +213,52 @@ describe('MUT-1323: the detailed VAT report download', () => {
     expect(agorot((summary.currencies as Array<{ outputVat: string }>)[0]!.outputVat)).toBe(frozen);
   });
 
+  it('MUT-2890: a period downloaded before says how many of its lines a supplier since marked abroad takes out', async () => {
+    const h = harness();
+    const d = await dealer(h);
+    await expense(h, d, { vendor: 'Print shop', vendorDetails: { registrationNo: SUPPLIER } });
+    const vendors = await read(await h.app.request('/v1/vendors', { headers: d.on }));
+    const id = (vendors.items as Array<{ id: string }>)[0]!.id;
+    const set = (country: string | null) => h.app.request(`/v1/vendors/${id}`, { method: 'PATCH', headers: { ...d.on, 'Content-Type': 'application/json' }, body: JSON.stringify({ country }) });
+    const dropped = async () => (await read(await mintVat(h, d.owner, d.profileId))).vatDetailed.droppedAbroad as number;
+
+    // Never downloaded: nothing to differ from.
+    await set('CY');
+    expect(await dropped()).toBe(0);
+    await set(null);
+    await (await fileOf(h, d.owner, d.profileId)).res.text();
+    expect(await dropped()).toBe(0);
+    await set('CY');
+    expect(await dropped()).toBe(1);
+    // It is said again after the file without the line is downloaded too: the earlier one still differs.
+    const res = (await fileOf(h, d.owner, d.profileId)).res;
+    expect(res.status).toBe(200);
+    expect((await res.text()).split('\r\n').filter((l) => l.startsWith('T'))).toEqual([]);
+    expect(await dropped()).toBe(1);
+    await set('IL');
+    expect(await dropped()).toBe(0);
+  });
+
+  it('MUT-2890: a download made before lines were kept counts the expenses that existed then, and only its own period', async () => {
+    const at = (iso: string) => new Date(iso);
+    const row = (action: string, metadata: Record<string, unknown>, createdAt: Date) => ({ action, metadata, createdAt });
+    const rows = [row(VAT_DOWNLOADED, { period: '2026-M10' }, at('2026-11-02T00:00:00Z')), row(VAT_DOWNLOADED, { period: '2026-M09' }, at('2026-11-05T00:00:00Z'))];
+    const store = { audit: { list: async (_org: string, filter: { action?: string }) => ({ items: rows.filter((r) => r.action === filter.action), nextCursor: null }) } } as never;
+    const abroad = [
+      { id: 'before', numbered: true, createdAt: at('2026-11-01T00:00:00Z') },
+      { id: 'after', numbered: true, createdAt: at('2026-11-03T00:00:00Z') },
+      { id: 'unnumbered', numbered: false, createdAt: at('2026-11-01T00:00:00Z') },
+    ];
+    const october = { key: '2026-M10', startDate: '2026-10-01', endDate: '2026-10-31' };
+    const august = { key: '2026-M08', startDate: '2026-08-01', endDate: '2026-08-31' };
+    expect(await droppedSinceDownload(store, 'org', october, abroad)).toBe(1);
+    expect(await droppedSinceDownload(store, 'org', august, abroad)).toBe(0);
+    // A recorded line counts whatever the supplier's number is now, and in a period of another kind over the same days.
+    rows.push(row(VAT_DOWNLOAD_LINES, { period: '2026-M10', startDate: '2026-10-01', endDate: '2026-10-31', inputExpenseIds: ['unnumbered'] }, at('2026-11-06T00:00:00Z')));
+    expect(await droppedSinceDownload(store, 'org', { key: '2026-B5', startDate: '2026-09-01', endDate: '2026-10-31' }, abroad)).toBe(1);
+    expect(await droppedSinceDownload(store, 'org', october, abroad)).toBe(2);
+  });
+
   it('an accountant gets the same file; audited as period.vat_detailed_downloaded with the counts; the stream only reads (AC7)', async () => {
     const h = harness();
     const d = await dealer(h);
@@ -226,8 +273,8 @@ describe('MUT-1323: the detailed VAT report download', () => {
     expect(rows).toHaveLength(2);
     expect(rows.map((r) => r.metadata)).toEqual(
       expect.arrayContaining([
-        { type: 'vat-detailed', kind: 'member', period: '2026-M10', sales: 1, inputs: 1, excluded: 1 },
-        { type: 'vat-detailed', kind: 'accountant', period: '2026-M10', sales: 1, inputs: 1, excluded: 1 },
+        { type: 'vat-detailed', kind: 'member', period: '2026-M10', sales: 1, inputs: 1, excluded: 1, lines: true },
+        { type: 'vat-detailed', kind: 'accountant', period: '2026-M10', sales: 1, inputs: 1, excluded: 1, lines: true },
       ]),
     );
     for (const kind of ['member', 'accountant'] as const) {
