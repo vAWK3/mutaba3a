@@ -97,6 +97,10 @@ interface BillDays {
 const turnsAppsOff = (b: BillDays): boolean => b.keeps !== undefined || b.alone === undefined;
 /** What nobody pays has no document: its days are kept under '', or `+` and the line or app they are for. */
 const isNobodys = (bill: string): boolean => bill === '' || bill.startsWith('+');
+/** What an add-on that goes was charged for, this month or later: bought again in those days, they aren't charged twice. */
+const keepAhead = (org: OrgState, l: OwnLine, day: Day): void => {
+  if ([...(l.paid ? [l.paid.to] : []), ...(l.tranches ?? []).map((t) => t.to)].some((to) => to >= firstOf(monthOf(day)))) (org.ahead ??= {})[l.line] = { ...(l.paid ? { paid: l.paid } : {}), ...(l.tranches ? { tranches: l.tranches } : {}) };
+};
 /** The first `n` of what is charged ahead, keeping what is paid furthest. */
 const keep = (tranches: readonly Tranche[], n: number): Tranche[] => [...tranches].sort((a, b) => (a.to < b.to ? 1 : -1)).flatMap((t) => {
   const some = Math.min(t.n, n);
@@ -383,7 +387,7 @@ export class Ledger {
     }
     if (org.pastDue) for (const l of org.lines) if (l.plan !== undefined && l.endsAt !== undefined && l.endsAt < day) (org.unpaidPlans ??= {})[appOf(l.line)] = l.plan;
     for (const l of org.lines) if (!l.plan && l.endsAt !== undefined && l.endsAt < day) {
-      if ([...(l.paid ? [l.paid.to] : []), ...(l.tranches ?? []).map((t) => t.to)].some((to) => to >= firstOf(monthOf(day)))) (org.ahead ??= {})[l.line] = { ...(l.paid ? { paid: l.paid } : {}), ...(l.tranches ? { tranches: l.tranches } : {}) };
+      keepAhead(org, l, day);
     }
     org.lines = org.lines.filter((l) => l.endsAt === undefined || l.endsAt >= day);
     for (const l of org.lines) if (l.lower && l.lower.from <= day) {
@@ -1576,7 +1580,7 @@ export class Ledger {
     // One plan of an app: this one takes the place of one that waits for the cover to end.
     if (c.plan) delete org.planned[app];
     // One that ended today, stopped for want of payment, is over: for a later day it is bought new (BAR-371).
-    if (day > today) org.lines = org.lines.filter((l) => l.line !== c.line || !l.stopped);
+    if (day > today) for (const l of org.lines.filter((x) => x.line === c.line && x.stopped)) { keepAhead(org, l, today); org.lines = org.lines.filter((x) => x !== l); }
     if (c.pack) return this.addPack(orgId, org, c, w, day);
     const mine = org.lines.find((l) => l.line === c.line);
     if (mine && w.interval !== undefined && w.interval !== boughtBy(mine)) throw new EngineError('INTERVAL_KEPT');
