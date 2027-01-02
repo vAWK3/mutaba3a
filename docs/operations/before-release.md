@@ -44,7 +44,7 @@ Never two on the same evening without a check between them.
 - [ ] Release a phone build with this change. Builds up to `v0.14.1+51` have no Barmajiyat signup: with the setting on they cannot make an account.
 - [ ] Check on that build, on a real iPhone and Android phone: "Continue with Barmajiyat" opens the page and comes back. The `https` return needs iOS 17.4.
 - [ ] Set `signup_barmajiyat_only = true` in `production.tfvars` and apply. Leave `self_signup_enabled = true`: off closes Barmajiyat signup too.
-- [ ] Decide the wording of two mails that still say "set a password": the accountant's setup mail and recovery for a never-claimed account.
+- [x] The two mails that said "set a password" (the accountant's setup mail and recovery for a never-claimed account) use the approved Barmajiyat words while `SIGNUP_BARMAJIYAT_ONLY` is on (2027-01-02).
 - [ ] Check: `curl -s https://app.mtb3a.com/v1/self-service` says `"barmajiyatSignupOnly": true`, and `POST /v1/signups` answers 404.
 
 Back: set it to `false` and apply.

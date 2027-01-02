@@ -391,7 +391,8 @@ export interface TemplateVars {
   /** MUT-366: a RESET link. */
   'reset-password': { link: string; validHours: number };
   /** MUT-366: a SETUP link for an operator-created account that never set a password. */
-  'finish-setup': { link: string; validHours: number };
+  /** `barmajiyat` (MUT-2598): SIGNUP_BARMAJIYAT_ONLY is on, so the link asks for a Barmajiyat account, not a password. */
+  'finish-setup': { link: string; validHours: number; barmajiyat?: boolean };
   /** This ticket: after every password set (`first`) or change. */
   'password-changed': { first: boolean; signInLink: string };
   /** MUT-367. */
@@ -521,7 +522,7 @@ export interface TemplateVars {
    * business. `validDays` is how long the link works (14); `reminder` (MUT-767) words it as a reminder with a fresh link.
    * The claim code is never in the mail: the accountant says it to the customer.
    */
-  'customer-setup': { accountantName: string; businessName: string; link: string; validDays: number; reminder?: boolean };
+  'customer-setup': { accountantName: string; businessName: string; link: string; validDays: number; reminder?: boolean; barmajiyat?: boolean };
   /** MUT-765: to the old address after the accountant changed it: the link sent here no longer works. */
   'customer-setup-cancelled': { accountantName: string; businessName: string };
   /**

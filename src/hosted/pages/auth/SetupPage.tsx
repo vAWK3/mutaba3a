@@ -31,7 +31,7 @@ import { aiStepDue, nextScanStage, pathStartFor, type PathStage, type SignupChoi
 import { NEW_PASSWORD_POLICY, answerWasLost, passwordProblem, redeemFailure, tokenFromHash, type PasswordProblem } from './setupLink';
 import { forgetSetupToken, keepSetupToken, keptSetupToken } from './identity/keptForTab';
 import { BarmajiyatSignUp } from './identity/newAccount';
-import { dropNewAccountProof, proofRefusalOf, signInWithProof, useNewAccountDoor } from './identity/newAccountProof';
+import { dropNewAccountProof, proofRefusalOf, signInWithProof, useNewAccountDoor, type ProofRefusal } from './identity/newAccountProof';
 import { TwoFactorFields } from '../../twoFactor/TwoFactorFields';
 import { HandoverClaimedMotion } from '../../components/HandoverClaimedMotion';
 import { ClaimCodeStep, ClaimContextLine, ClaimDeadEnd, ClaimStepCount } from './ClaimCodeStep';
@@ -108,6 +108,8 @@ function SetupLink({ token }: { token: string }) {
   });
   const link = check.data?.state === 'valid' ? check.data : null;
   const door = useNewAccountDoor();
+  /** MUT-2600: why the Barmajiyat account just used was refused, shown above "Continue with Barmajiyat". */
+  const [refused, setRefused] = useState<ProofRefusal | null>(null);
 
   // Before the form's first paint, so it never shows a frame in the wrong language (MUT-209)
   useLayoutEffect(() => {
@@ -135,12 +137,18 @@ function SetupLink({ token }: { token: string }) {
           <p className="hp-setup-lead" dir="ltr">
             {link.email}
           </p>
-          {link.purpose === 'SIGNUP' ? <BarmajiyatSignUp /> : <BarmajiyatSignUp next="/setup" onLeave={() => keepSetupToken(token!)} />}
+          {link.purpose === 'SIGNUP' ? <BarmajiyatSignUp /> : <BarmajiyatSignUp next="/setup" refusal={refused} onLeave={() => keepSetupToken(token!)} />}
         </section>
       </SetupLayout>
     );
   }
-  if (link.barmajiyat) Object.assign(form, { proof: door.proof, onProofRefused: door.drop });
+  if (link.barmajiyat) {
+    const onProofRefused = (refusal: ProofRefusal) => {
+      setRefused(refusal);
+      door.drop();
+    };
+    Object.assign(form, { proof: door.proof, onProofRefused });
+  }
   if (link.claim) return <ClaimSetup claim={link.claim} form={form} />;
   if (link.purpose === 'SIGNUP') return <SignupFlow form={form} />;
   return <SetupForm {...form} />;
@@ -285,7 +293,7 @@ interface SetupFormProps {
   termsAccepted?: boolean;
   /** MUT-2600: the Barmajiyat ID token that takes the password's place, on a first link while the server asks for one. */
   proof?: string | null;
-  onProofRefused?: () => void;
+  onProofRefused?: (refusal: ProofRefusal) => void;
 }
 
 type WantedPlan = NonNullable<Extract<SetupLinkCheck, { state: 'valid' }>['wantedPlan']>;
@@ -507,9 +515,10 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
     } catch (error) {
       if (refuseSecondStep(error)) return setPhase('idle');
       // Another address, or a proof that ran out: back to "Continue with Barmajiyat".
-      if (proof && proofRefusalOf(error)) {
+      const refusedProof = proof ? proofRefusalOf(error) : null;
+      if (refusedProof) {
         setPhase('idle');
-        return onProofRefused?.();
+        return onProofRefused?.(refusedProof);
       }
       // MUT-769: the code locked or changed since its step (a new link from the accountant): back to it.
       if (claim && isClaimRefusal(error)) return claim.onCodeRefused((error as ApiError).code === 'CLAIM_CODE_LOCKED');

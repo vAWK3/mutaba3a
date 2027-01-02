@@ -194,38 +194,39 @@ const resetPassword: Copy<'reset-password'> = {
   }),
 };
 
+/** `barmajiyat` (MUT-2598, SIGNUP_BARMAJIYAT_ONLY): the link asks for a Barmajiyat account, not a password. */
 const finishSetup: Copy<'finish-setup'> = {
-  en: ({ link, validHours }) => ({
+  en: ({ link, validHours, barmajiyat }) => ({
     subject: 'Finish setting up your MTB3A account',
-    preheader: 'Set a password to start.',
+    preheader: barmajiyat ? 'Sign in to start.' : 'Set a password to start.',
     headline: 'Your account is almost ready',
     intro: [
-      ['Your MTB3A account is waiting for you to set a password.'],
+      [barmajiyat ? 'Your MTB3A account is waiting for you to sign in with your Barmajiyat account.' : 'Your MTB3A account is waiting for you to set a password.'],
       [`The link works once and expires in ${enHours(validHours)}.`],
     ],
-    action: { label: 'Set your password', href: link },
+    action: { label: barmajiyat ? 'Sign in' : 'Set your password', href: link },
     outro: [[IGNORE.en]],
   }),
-  ar: ({ link, validHours }) => ({
+  ar: ({ link, validHours, barmajiyat }) => ({
     subject: 'أكمل إعداد حسابك في متابعة',
-    preheader: 'عيّن كلمة المرور لتبدأ.',
+    preheader: barmajiyat ? 'سجّل الدخول لتبدأ.' : 'عيّن كلمة المرور لتبدأ.',
     headline: 'حسابك شبه جاهز',
     intro: [
-      ['حسابك في متابعة بانتظار أن تعيّن كلمة المرور.'],
+      [barmajiyat ? 'حسابك في متابعة بانتظار أن تدخل بحساب برمجيات.' : 'حسابك في متابعة بانتظار أن تعيّن كلمة المرور.'],
       [`يعمل الرابط مرة واحدة وتنتهي صلاحيته بعد ${arHours(validHours)}.`],
     ],
-    action: { label: 'تعيين كلمة المرور', href: link },
+    action: { label: barmajiyat ? 'تسجيل الدخول' : 'تعيين كلمة المرور', href: link },
     outro: [[IGNORE.ar]],
   }),
-  he: ({ link, validHours }) => ({
+  he: ({ link, validHours, barmajiyat }) => ({
     subject: 'השלמת הגדרת חשבון MTB3A',
-    preheader: 'הגדירו סיסמה כדי להתחיל.',
+    preheader: barmajiyat ? 'היכנסו כדי להתחיל.' : 'הגדירו סיסמה כדי להתחיל.',
     headline: 'החשבון שלכם כמעט מוכן',
     intro: [
-      ['חשבון MTB3A שלכם ממתין להגדרת סיסמה.'],
+      [barmajiyat ? 'חשבון MTB3A שלכם ממתין לכניסה עם חשבון Barmajiyat.' : 'חשבון MTB3A שלכם ממתין להגדרת סיסמה.'],
       [`הקישור תקף לשימוש חד-פעמי ותוקפו יפוג בעוד ${heHours(validHours)}.`],
     ],
-    action: { label: 'הגדרת סיסמה', href: link },
+    action: { label: barmajiyat ? 'כניסה' : 'הגדרת סיסמה', href: link },
     outro: [[IGNORE.he]],
   }),
 };
@@ -2086,37 +2087,37 @@ const planChangeScheduled: Copy<'plan-change-scheduled'> = {
  * context line); the code he says in person is never in the mail. MUT-767: `reminder` words it as a reminder.
  */
 const customerSetup: Copy<'customer-setup'> = {
-  en: ({ accountantName, businessName, link, validDays, reminder }) => ({
+  en: ({ accountantName, businessName, link, validDays, reminder, barmajiyat }) => ({
     subject: reminder ? `Reminder: finish setting up “${businessName}” on MTB3A` : `${accountantName} set up “${businessName}” for you on MTB3A`,
-    preheader: 'Set a password with the code your accountant gave you.',
+    preheader: barmajiyat ? 'Sign in with the code your accountant gave you.' : 'Set a password with the code your accountant gave you.',
     headline: reminder ? 'Your account is still waiting' : 'Your account is ready to claim',
     intro: [
       [`${accountantName} set up “${businessName}” for you on MTB3A.`],
-      ['Open the link, type the code your accountant gave you, and set a password.'],
+      [barmajiyat ? 'Open the link, type the code your accountant gave you, and sign in with your Barmajiyat account. You can create one there.' : 'Open the link, type the code your accountant gave you, and set a password.'],
       [`The link works once and expires in ${enDays(validDays)}.`],
     ],
     action: { label: 'Set up my account', href: link },
     outro: [['Not expecting this? Ignore this email.']],
   }),
-  ar: ({ accountantName, businessName, link, validDays, reminder }) => ({
+  ar: ({ accountantName, businessName, link, validDays, reminder, barmajiyat }) => ({
     subject: reminder ? `تذكير: أكمل إعداد «${businessName}» في متابعة` : `${accountantName} أعدّ لك «${businessName}» في متابعة`,
-    preheader: 'عيّن كلمة المرور بالرمز الذي أعطاك إياه محاسبك.',
+    preheader: barmajiyat ? 'ادخل بالرمز الذي أعطاك إياه محاسبك.' : 'عيّن كلمة المرور بالرمز الذي أعطاك إياه محاسبك.',
     headline: reminder ? 'حسابك ما زال بانتظارك' : 'حسابك جاهز لتستلمه',
     intro: [
       [`أعدّ ${accountantName} لك «${businessName}» في متابعة.`],
-      ['افتح الرابط، واكتب الرمز الذي أعطاك إياه محاسبك، ثم عيّن كلمة المرور.'],
+      [barmajiyat ? 'افتح الرابط، واكتب الرمز الذي أعطاك إياه محاسبك، ثم ادخل بحساب برمجيات. يمكنك إنشاؤه هناك.' : 'افتح الرابط، واكتب الرمز الذي أعطاك إياه محاسبك، ثم عيّن كلمة المرور.'],
       [`يعمل الرابط مرة واحدة وتنتهي صلاحيته بعد ${arDays(validDays)}.`],
     ],
     action: { label: 'إعداد حسابي', href: link },
     outro: [['لا تتوقع هذه الرسالة؟ تجاهلها.']],
   }),
-  he: ({ accountantName, businessName, link, validDays, reminder }) => ({
+  he: ({ accountantName, businessName, link, validDays, reminder, barmajiyat }) => ({
     subject: reminder ? `תזכורת: השלימו את הגדרת “${businessName}” ב-MTB3A` : `החשבון “${businessName}” הוגדר עבורכם ב-MTB3A`,
-    preheader: 'הגדירו סיסמה עם הקוד שנמסר לכם על ידי רואה החשבון.',
+    preheader: barmajiyat ? 'היכנסו עם הקוד שנמסר לכם על ידי רואה החשבון.' : 'הגדירו סיסמה עם הקוד שנמסר לכם על ידי רואה החשבון.',
     headline: reminder ? 'החשבון שלכם עדיין ממתין' : 'החשבון שלכם מוכן לקבלה',
     intro: [
       [`החשבון “${businessName}” הוגדר עבורכם ב-MTB3A על ידי ${accountantName}.`],
-      ['פתחו את הקישור, הקלידו את הקוד שנמסר לכם על ידי רואה החשבון, והגדירו סיסמה.'],
+      [barmajiyat ? 'פתחו את הקישור, הקלידו את הקוד שנמסר לכם על ידי רואה החשבון, והיכנסו עם חשבון Barmajiyat. אפשר ליצור אותו שם.' : 'פתחו את הקישור, הקלידו את הקוד שנמסר לכם על ידי רואה החשבון, והגדירו סיסמה.'],
       [`הקישור פועל פעם אחת בלבד, ותוקפו פג לאחר ${heDays(validDays)}.`],
     ],
     action: { label: 'הגדרת החשבון שלי', href: link },

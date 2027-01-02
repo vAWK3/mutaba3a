@@ -119,7 +119,12 @@ export function IdentityReturnPage() {
   }
 
   async function answered(state: IdentityState, token: string) {
-    if (state.state === 'signed_in' && state.me) return signedIn(state.me);
+    if (state.state === 'signed_in' && state.me) {
+      // MUT-2600: a Barmajiyat account that is another MTB3A account's can't claim this one. The setup page still gets the
+      // proof, so its save says so; without it the page would only ask to continue with Barmajiyat again.
+      if (!door && next === SETUP_PATH && (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.barmajiyatSignupOnly) holdNewAccountProof(token);
+      return signedIn(state.me);
+    }
     const facts: Facts = { email: state.email ?? null, verified: state.emailVerified === true, exists: state.accountExists === true };
     // MUT-2599/2600: the page that asked for a new account gets the proof back and makes it with its own link.
     // Never at the door: its person has an account already, and the proof would be spent on a second one.

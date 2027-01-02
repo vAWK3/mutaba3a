@@ -1,3 +1,9 @@
+## 2027-01-02 - The two "set a password" mails ask for a Barmajiyat account while new accounts are made there (MUT-2598, MUT-2600)
+- Why: with SIGNUP_BARMAJIYAT_ONLY on, the link takes no password, so the recovery mail for a never-claimed account and the accountant's setup mail and reminder told the person to do something they couldn't. Words approved by Basel; switch off, both read as before.
+- Changed (server): `finish-setup` and `customer-setup` take `barmajiyat`; a claim made with Barmajiyat no longer mails "your password is set".
+- Changed (portal): `/setup` says why a Barmajiyat account was refused (another address, expired, unverified, already connected); one already connected to another MTB3A account reaches that answer instead of being asked to continue again.
+- Files: server/src/{email/ports,email/templates/copy,routes/account-setup,routes/accountant-customers,routes/accountant-sweep,routes/self-service,accountants/unclaimed-sweep,app}.ts, src/hosted/pages/auth/{SetupPage,identity/IdentityReturnPage}.tsx.
+
 ## 2027-01-02 - Four gaps in the store reviewers' business guard (MUT-2860)
 - Why: a second read of the guard found the receipt-read event still sent, Checkout refusing by address only, and two ways the business could still change owner.
 - Changed (server): `receipt_ai_read` is silenced with the read; Checkout (own and accountant activation) refuses whoever owns the business, and no longer refuses by address; account closure and purge never pass it to a co-owner; no handover of it is requested or accepted (409 `CONFLICT`, reason `REVIEWERS_BUSINESS`).

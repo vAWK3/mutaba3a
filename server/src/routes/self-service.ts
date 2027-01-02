@@ -460,7 +460,8 @@ export function selfServiceRoutes(deps: SelfServiceRouteDependencies): OpenAPIHo
         to: person.email,
         template: purpose === 'RESET' ? 'reset-password' : 'finish-setup',
         locale: input.locale ?? person.locale,
-        vars: { link: setupUrl(origin(c), token), validHours: hours },
+        // MUT-2598: a SETUP link is a never-claimed account's, which /setup claims with Barmajiyat while the switch is on.
+        vars: { link: setupUrl(origin(c), token), validHours: hours, ...(options.barmajiyatOnly && purpose === 'SETUP' ? { barmajiyat: true } : {}) },
         idempotencyKey: `recovery:${linkId}`,
       }),
     };

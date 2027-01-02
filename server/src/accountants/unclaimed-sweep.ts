@@ -57,6 +57,8 @@ export interface UnclaimedSweepOptions {
   now: Date;
   /** MUT-780 (ADR-352): the phone push on the digest's days; absent = none (push is dark). */
   push?: PushService;
+  /** SIGNUP_BARMAJIYAT_ONLY (MUT-2600): the reminder asks for a Barmajiyat account. Absent = off. */
+  barmajiyatOnly?: boolean;
 }
 
 interface AccountantTally {
@@ -168,7 +170,7 @@ async function remind(options: UnclaimedSweepOptions, row: UnclaimedSweepRow, ac
       to: result.email,
       template: 'customer-setup',
       locale: result.locale,
-      vars: { accountantName: accountant?.displayName ?? '', businessName: result.organization.name, link: setupUrl(options.origin, token), validDays: PROVISION_LINK_TTL_MS / DAY_MS, reminder: true },
+      vars: { accountantName: accountant?.displayName ?? '', businessName: result.organization.name, link: setupUrl(options.origin, token), validDays: PROVISION_LINK_TTL_MS / DAY_MS, reminder: true, ...(options.barmajiyatOnly ? { barmajiyat: true } : {}) },
       idempotencyKey: `customer-reminder:${row.userId}:${day}`,
     });
     sent = outcome.status === 'sent';
