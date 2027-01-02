@@ -2392,9 +2392,9 @@ export class PrismaLedgerStore implements LedgerStore {
     countLookupsSince: (accountantUserId, since) =>
       this.prisma.auditEvent.count({ where: { actorId: accountantUserId, action: 'accountant.customer_lookup_existing', createdAt: { gte: since } } }),
     listUnclaimed: async ({ limit }) => {
-      // The predicate of users_unclaimed_provisioned_idx (MUT-763): no password and provisioned.
+      // The predicate of users_unclaimed_provisioned_idx (MUT-763), no password and provisioned, and never claimed (MUT-2864).
       const rows = await this.prisma.user.findMany({
-        where: { passwordHash: null, provisionedAt: { not: null } },
+        where: { ...NEVER_CLAIMED, provisionedAt: { not: null } },
         orderBy: [{ provisionedAt: 'desc' }, { id: 'desc' }],
         take: limit,
         select: { id: true, email: true, displayName: true, provisionedByUserId: true, provisionedAt: true },
@@ -2410,7 +2410,7 @@ export class PrismaLedgerStore implements LedgerStore {
             const grantRow = await tx.accountantGrant.findFirst({ where: { accountantUserId: input.accountantUserId, status: 'ACTIVE', organization: { ownerUserId: input.customerUserId } }, orderBy: { createdAt: 'asc' } });
             const organization = grantRow ? await tx.organization.findUnique({ where: { id: grantRow.organizationId } }) : null;
             if (!grantRow || !organization) return { kind: 'not_found' };
-            if (person.passwordHash !== null) return { kind: 'claimed' };
+            if (await everClaimed(tx, input.customerUserId, person.passwordHash)) return { kind: 'claimed' };
             const email = input.email ?? person.email;
             if (email !== person.email) {
               await lockSignupAddress(tx, email);
@@ -2441,7 +2441,7 @@ export class PrismaLedgerStore implements LedgerStore {
         const [person] = await tx.$queryRaw<Array<{ passwordHash: string | null; provisionedByUserId: string | null }>>`SELECT "passwordHash", "provisionedByUserId" FROM "users" WHERE "id" = ${customerUserId}::uuid FOR NO KEY UPDATE`;
         if (!person || person.provisionedByUserId !== accountantUserId) return { kind: 'not_found' as const };
         if (!(await tx.accountantGrant.findFirst({ where: { accountantUserId, status: 'ACTIVE', organization: { ownerUserId: customerUserId } }, select: { id: true } }))) return { kind: 'not_found' as const };
-        if (person.passwordHash !== null) return { kind: 'claimed' as const };
+        if (await everClaimed(tx, customerUserId, person.passwordHash)) return { kind: 'claimed' as const };
         const { answer, changed } = await recordConsentChangeTx(tx, { userId: customerUserId, ...change });
         return { kind: 'recorded' as const, marketingEmail: deskMarketingEmail(answer, false), changed };
       }),
@@ -2468,7 +2468,7 @@ export class PrismaLedgerStore implements LedgerStore {
     sweepRows: async ({ limit, after }) => {
       const rows = await this.prisma.user.findMany({
         where: {
-          passwordHash: null,
+          ...NEVER_CLAIMED,
           provisionedAt: { not: null },
           deleteAfter: null,
           ...(after ? { OR: [{ provisionedAt: { gt: after.provisionedAt } }, { provisionedAt: after.provisionedAt, id: { gt: after.userId } }] } : {}),
@@ -2495,13 +2495,14 @@ export class PrismaLedgerStore implements LedgerStore {
       this.prisma.$transaction(async (tx) => {
         const [person] = await tx.$queryRaw<Array<{ passwordHash: string | null; provisionedAt: Date | null; deleteAfter: Date | null }>>`SELECT "passwordHash", "provisionedAt", "deleteAfter" FROM users WHERE id = ${userId}::uuid FOR NO KEY UPDATE`;
         if (!person || person.passwordHash !== null || person.deleteAfter !== null || !person.provisionedAt || person.provisionedAt.getTime() > provisionedBefore.getTime()) return false;
+        if (await everClaimed(tx, userId, person.passwordHash)) return false;
         await tx.user.update({ where: { id: userId }, data: { closeRequestedAt: person.provisionedAt, deleteAfter: at, closeEndedSubscriptionIds: [], purgeStartedAt: null, purgeLastTriedAt: null, updatedAt: at } });
         await tx.accountSetupToken.updateMany({ where: { userId, usedAt: null, cancelledAt: null }, data: { cancelledAt: at } });
         if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows([...audit], at) });
         return true;
       }),
     unclaimedCustomerOf: async (accountantUserId, customerUserId) => {
-      const row = await this.prisma.user.findFirst({ where: { id: customerUserId, provisionedByUserId: accountantUserId, passwordHash: null } });
+      const row = await this.prisma.user.findFirst({ where: { id: customerUserId, provisionedByUserId: accountantUserId, ...NEVER_CLAIMED } });
       return row ? toUser(row) : null;
     },
     customersOf: async (accountantUserId, { limit, before }) => {
@@ -2522,6 +2523,7 @@ export class PrismaLedgerStore implements LedgerStore {
         if (!r.provisionedAt) return [];
         const org = grants.find((g) => g.organization.ownerUserId === r.id)?.organization ?? null;
         const newest = links.find((l) => l.userId === r.id);
+        const claimed = r.passwordHash !== null || links.some((l) => l.userId === r.id && l.usedAt !== null);
         const mail = newest?.mailStatus;
         return [
           {
@@ -2530,8 +2532,8 @@ export class PrismaLedgerStore implements LedgerStore {
             displayName: r.displayName,
             locale: r.locale as UserLocale,
             provisionedAt: r.provisionedAt,
-            claimed: r.passwordHash !== null,
-            marketingEmail: deskMarketingEmail(mapNullable(consents.find((a) => a.userId === r.id) ?? null, toConsentAnswer), r.passwordHash !== null),
+            claimed,
+            marketingEmail: deskMarketingEmail(mapNullable(consents.find((a) => a.userId === r.id) ?? null, toConsentAnswer), claimed),
             profile: org ? { id: org.id, name: org.name } : null,
             link: newest
               ? {
@@ -11768,6 +11770,17 @@ const AGENT_WRITE_LOCK_SLOTS = 3;
 const SIGNUP_ADDRESS_LOCK = 366;
 async function lockSignupAddress(tx: Prisma.TransactionClient, email: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(${SIGNUP_ADDRESS_LOCK}::int, hashtext(${email}))`;
+}
+
+/**
+ * MUT-2864: whoever set a first password did it by redeeming a setup link, and the redeemed row stays for the account's
+ * life. An operator `--lock` clears the password but not that row, so a locked account still counts as claimed.
+ */
+const NEVER_CLAIMED = { passwordHash: null, setupLinks: { none: { usedAt: { not: null } } } } satisfies Prisma.UserWhereInput;
+
+/** Call it under the person's row lock: a redeem takes that lock first, so a claim can't land after this read. */
+async function everClaimed(tx: Prisma.TransactionClient, userId: string, passwordHash: string | null): Promise<boolean> {
+  return passwordHash !== null || (await tx.accountSetupToken.count({ where: { userId, usedAt: { not: null } } })) > 0;
 }
 
 async function insertTermsAcceptance(tx: Prisma.TransactionClient, userId: string, terms: TermsAcceptanceInput, at: Date): Promise<boolean> {

@@ -2490,6 +2490,11 @@ export class MemoryLedgerStore implements LedgerStore {
     },
   };
 
+  /** MUT-2864: a password, or a setup link ever redeemed: an operator `--lock` clears the first, never the second. */
+  private everClaimed(person: UserRecord): boolean {
+    return person.passwordHash !== null || [...this.setupLinks.values()].some((l) => l.userId === person.id && l.usedAt !== null);
+  }
+
   readonly provision: ProvisionRepository = {
     create: async (input) => {
       const approval = this.provisionApprovals.get(input.accountantUserId);
@@ -2583,7 +2588,7 @@ export class MemoryLedgerStore implements LedgerStore {
       [...this.provisionOrigins.entries()]
         .flatMap(([userId, origin]) => {
           const person = this.people.get(userId);
-          return person && person.passwordHash === null ? [{ userId, email: person.email, displayName: person.displayName, accountantUserId: origin.accountantUserId, provisionedAt: origin.provisionedAt }] : [];
+          return person && !this.everClaimed(person) ? [{ userId, email: person.email, displayName: person.displayName, accountantUserId: origin.accountantUserId, provisionedAt: origin.provisionedAt }] : [];
         })
         .sort((a, b) => b.provisionedAt.getTime() - a.provisionedAt.getTime())
         .slice(0, limit),
@@ -2594,7 +2599,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const grant = this.provisionGrantOf(input.customerUserId, input.accountantUserId);
       const organization = grant ? this.orgs.get(grant.organizationId) : undefined;
       if (!grant || !organization) return { kind: 'not_found' };
-      if (person.passwordHash !== null) return { kind: 'claimed' };
+      if (this.everClaimed(person)) return { kind: 'claimed' };
       const email = input.email ?? person.email;
       if (email !== person.email && [...this.people.values()].some((u) => u.email === email)) return { kind: 'email_taken' };
       this.assertSetupDigestFree(input.setupLink.tokenDigest);
@@ -2612,7 +2617,7 @@ export class MemoryLedgerStore implements LedgerStore {
     recordConsent: async ({ accountantUserId, customerUserId, change }) => {
       const person = this.people.get(customerUserId);
       if (!person || this.provisionOrigins.get(customerUserId)?.accountantUserId !== accountantUserId || !this.provisionGrantOf(customerUserId, accountantUserId)) return { kind: 'not_found' };
-      if (person.passwordHash !== null) return { kind: 'claimed' };
+      if (this.everClaimed(person)) return { kind: 'claimed' };
       const { answer, changed } = this.consents.recordChangeNow({ userId: customerUserId, ...change });
       return { kind: 'recorded', marketingEmail: deskMarketingEmail(answer, false), changed };
     },
@@ -2642,7 +2647,7 @@ export class MemoryLedgerStore implements LedgerStore {
       [...this.provisionOrigins.entries()]
         .flatMap(([userId, origin]) => {
           const person = this.people.get(userId);
-          return person && person.passwordHash === null && !person.closure
+          return person && !this.everClaimed(person) && !person.closure
             ? [{ userId, email: person.email, displayName: person.displayName, locale: person.locale, accountantUserId: origin.accountantUserId, provisionedAt: origin.provisionedAt }]
             : [];
         })
@@ -2661,7 +2666,7 @@ export class MemoryLedgerStore implements LedgerStore {
     expireUnclaimed: async ({ userId, provisionedBefore, at, audit }) => {
       const person = this.people.get(userId);
       const origin = this.provisionOrigins.get(userId);
-      if (!person || !origin || person.passwordHash !== null || person.closure || origin.provisionedAt.getTime() > provisionedBefore.getTime()) return false;
+      if (!person || !origin || this.everClaimed(person) || person.closure || origin.provisionedAt.getTime() > provisionedBefore.getTime()) return false;
       person.closure = { requestedAt: origin.provisionedAt, deleteAfter: at, endedSubscriptionIds: [], purgeStartedAt: null, purgeLastTriedAt: null };
       person.updatedAt = at;
       this.cancelOpenSetupLinks(userId, at);
@@ -2671,7 +2676,7 @@ export class MemoryLedgerStore implements LedgerStore {
     unclaimedCustomerOf: async (accountantUserId, customerUserId) => {
       const person = this.people.get(customerUserId);
       const origin = this.provisionOrigins.get(customerUserId);
-      return person && origin?.accountantUserId === accountantUserId && person.passwordHash === null ? { ...person } : null;
+      return person && origin?.accountantUserId === accountantUserId && !this.everClaimed(person) ? { ...person } : null;
     },
     customersOf: async (accountantUserId, { limit, before }) =>
       [...this.provisionOrigins.entries()]
@@ -2692,8 +2697,8 @@ export class MemoryLedgerStore implements LedgerStore {
               displayName: person.displayName,
               locale: person.locale,
               provisionedAt: origin.provisionedAt,
-              claimed: person.passwordHash !== null,
-              marketingEmail: deskMarketingEmail(this.consents.answerNow(userId, MARKETING_EMAIL_ID), person.passwordHash !== null),
+              claimed: this.everClaimed(person),
+              marketingEmail: deskMarketingEmail(this.consents.answerNow(userId, MARKETING_EMAIL_ID), this.everClaimed(person)),
               profile: organization ? { id: organization.id, name: organization.name } : null,
               link: newest
                 ? {

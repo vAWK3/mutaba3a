@@ -226,6 +226,21 @@ describe('the accountant’s setup actions (MUT-765)', () => {
     expect((await h.store.audit.listByOrganization(c.profileId, 50)).map((e) => e.action)).toContain('accountant.customer_email_changed');
   });
 
+  it('MUT-2864: after an operator lock, still refuses the accountant a claimed customer’s link and address', async () => {
+    const h = harness();
+    const accountant = await approved(h);
+    const c = await customer(h, accountant);
+    expect((await redeem(h, c.token, { claimCode: c.code })).status).toBe(200);
+    await h.store.accountSetup.issue({ userId: c.userId, tokenDigest: 'd'.repeat(64), purpose: 'RESET', at: h.now(), expiresAt: new Date(h.now().getTime() + DAY), lock: true, audit: [] });
+    for (const res of [await reissue(h, accountant, c.userId), await changeEmail(h, accountant, c.userId, 'moved@cafe-nour.ps')]) {
+      expect(res.status).toBe(403);
+      expect((await read(res)).error.code).toBe('CUSTOMER_CLAIMED');
+    }
+    expect((await h.store.users.getById(c.userId))?.email).toBe(c.email);
+    const page = await read(await h.app.request(CUSTOMERS, { headers: accountant.auth }));
+    expect(page.items[0]).toMatchObject({ userId: c.userId, state: 'claimed', link: null });
+  });
+
   it('refuses an address another account holds, and a throwaway one', async () => {
     const h = harness();
     const accountant = await approved(h);
