@@ -1,3 +1,9 @@
+## 2027-01-02 - team:backfill leaves another app's business alone (BAR-131)
+- Why: `team:backfill -- --apply` sent every business to the Team service. One that started in another app is refused there (409), and the run stopped before the businesses after it.
+- Changed: each business is asked about first. A home app that isn't MTB3A, or a team that runs itself (TEAM), is skipped and named, with nothing recorded as mirrored. A refusal as not MTB3A's no longer stops the run.
+- Not run against any database. Basel's word before anyone runs it with `--apply`.
+- Files: server/src/scripts/team-backfill/{seed,cli}.ts; test team-backfill.
+
 ## 2027-01-02 - No record for a business that never connected MTB3A (MUT-2901)
 - Why: since BAR-378 a business exists without MTB3A. Team hides it from MTB3A's key today; MTB3A now checks too, before it makes a record.
 - Changed: a Team business gets its record only when `mtb3a` is in its `apps`; one not connected is asked about again after a minute.
