@@ -15,7 +15,7 @@ const SUPPLIER_B = '000000018';
 const period = vatPeriodFromKey('2026-B5')!; // September–October 2026
 
 function sale(over: Partial<IssuedForPcn874>): IssuedForPcn874 {
-  return { docType: 'TAX_INVOICE', number: 1, documentDate: '2026-09-10', currency: 'ILS', netMinor: 1_000_00n, vatMinor: 180_00n, customer: { taxId: CUSTOMER }, allocationNumber: null, ...over };
+  return { docType: 'TAX_INVOICE', number: 1, documentDate: '2026-09-10', currency: 'ILS', netMinor: 1_000_00n, vatMinor: 180_00n, customer: { taxId: CUSTOMER }, allocationNumber: null, subtotalMinor: 0n, discountMinor: 0n, grossMinor: 0n, baseCurrency: null, netBaseMinor: null, vatBaseMinor: null, grossBaseMinor: null, ...over };
 }
 
 function cost(over: Partial<ExpenseForPcn874>): ExpenseForPcn874 {
@@ -48,6 +48,31 @@ const fixture: Pcn874Input = {
 };
 
 const linesOf = (bytes: Uint8Array) => new TextDecoder().decode(bytes).split('\r\n').slice(0, -1);
+
+/** A USD 10,000 + VAT invoice frozen at 3.70: ₪37,000 and ₪6,660 on the legal document. */
+const usd = (over: Partial<IssuedForPcn874> = {}) =>
+  sale({ currency: 'USD', netMinor: 10_000_00n, vatMinor: 1_800_00n, baseCurrency: 'ILS', netBaseMinor: 37_000_00n, vatBaseMinor: 6_660_00n, grossBaseMinor: 43_660_00n, ...over } as Partial<IssuedForPcn874>);
+
+describe('a document in a foreign currency', () => {
+  const of = (issued: IssuedForPcn874[]) => linesOf(buildPcn874({ ...fixture, issued, expenses: [] }).bytes);
+  const net = (line: string) => line.slice(-19, -9);
+  const vat = (line: string) => line.slice(-29, -20);
+
+  it('is written in the shekels frozen at issue, on its line and in the header totals, and a credit note takes them off', () => {
+    const [header, invoice, note] = of([usd({ number: 1 }), usd({ docType: 'CREDIT_NOTE', number: 2, netMinor: 1_000_00n, vatMinor: 180_00n, netBaseMinor: 3_700_00n, vatBaseMinor: 666_00n, grossBaseMinor: 4_366_00n } as Partial<IssuedForPcn874>)]);
+    expect([vat(invoice!), net(invoice!)]).toEqual(['000006660', '0000037000']);
+    expect([vat(note!), net(note!)]).toEqual(['000000666', '0000003700']);
+    expect(note!.slice(-20, -19)).toBe('-');
+    // Header: 37,000 − 3,700 sales and 6,660 − 666 VAT.
+    expect(header).toContain('+00000033300+000005994');
+  });
+
+  it('with no shekel figures on record refuses the whole file, naming the document', () => {
+    const bare = sale({ currency: 'USD', number: 7 });
+    expect(() => of([sale({ number: 1 }), bare])).toThrow('pcn874: tax invoice 7 of 2026-09-10 is in USD with no shekel figures on record; no file is made for this period');
+  });
+});
+
 
 describe('PCN874 (MUT-1323)', () => {
   const file = buildPcn874(fixture);

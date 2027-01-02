@@ -61,6 +61,7 @@ Israeli supplier. Not produced yet (MTB3A has no data for them): `M`, `Y`, `I` s
   document (Appendix C allows the number of the invoice in the reference field instead of an aggregate).
 - A number added after issuing (MUT-2799): where the document prints no customer tax id, that line takes the customer card's (`S`).
 - A period already submitted and downloaded again after a number was added differs on that line. MTB3A makes no reversing lines for a correction (the circular's last page); see the accountant questions.
+- A document in a foreign currency is written in the shekel figures frozen on it at issue (`legalAmountsOf`), never at a rate read at download time. One with no shekel figures stops the whole file (MUT-2870).
 - Inputs: approved expenses dated in the period, in ILS, with VAT above zero, as `T`. The counter party is the vendor's
   registration number. An expense without one is left out and counted (not deductible without it). The supplier's
   invoice number isn't recorded in MTB3A, so T5 is zeros (Appendix C note F allows zeros when unknown).
