@@ -14626,6 +14626,8 @@ The business's name is no longer the only detail MTB3A writes to a TEAM business
 
 **Amended 2027-01-02 (MUT-2891).** The main name too reaches a TEAM business whose owner in Team differs from MTB3A's: it is sent under the Team's owner, who stays. A MIRROR team's owner is still moved first.
 
+**Amended 2027-01-02 (MUT-2891, 2).** While MTB3A is connected, a Team Admin who is no owner in MTB3A changes the names per language and the logo on the setup page, and nothing else (`rights.business.editNames`). Only for a TEAM team, only through the SETUP provider, and the Team service is asked again at each such write (no cached answer, no outage grace: 503). The main name is not theirs.
+
 ## ADR-844: a change of plan sends Stripe no tax rate, and an address that moves re-taxes the schedule (MUT-2750; amends ADR-290, ADR-291, ADR-809), 2027-01-02
 
 **Status:** Built, not released. Seen in Stripe's test mode on 2027-01-02: see Consequences.

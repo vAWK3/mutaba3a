@@ -117613,6 +117613,8 @@ export interface components {
             business: {
                 read: boolean;
                 edit: boolean;
+                /** @description Change the names per language and the logo. With `edit` false (a Team Admin who is no owner in MTB3A, on the setup page) those alone: PATCH …/business/name takes `names` only. Since 1.710.0-mut2891. */
+                editNames: boolean;
                 /** @description Company, VAT file and withholding file numbers. */
                 taxNumbers: boolean;
                 papers: boolean;
@@ -117720,6 +117722,8 @@ export interface components {
             rights: {
                 read: boolean;
                 edit: boolean;
+                /** @description Change the names per language and the logo. With `edit` false (a Team Admin who is no owner in MTB3A, on the setup page) those alone: PATCH …/business/name takes `names` only. Since 1.710.0-mut2891. */
+                editNames: boolean;
                 /** @description Company, VAT file and withholding file numbers. */
                 taxNumbers: boolean;
                 papers: boolean;
