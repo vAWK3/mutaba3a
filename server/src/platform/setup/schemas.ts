@@ -40,7 +40,7 @@ export const SetupRightsSchema = z
     business: z.object({
       read: z.boolean(),
       edit: z.boolean(),
-      editNames: z.boolean().openapi({ description: 'Change the names per language and the logo. With `edit` false (a Team Admin who is no owner in MTB3A, on the setup page) those alone: PATCH …/business/name takes `names` only. Since 1.707.0-mut2891.' }),
+      editNames: z.boolean().openapi({ description: 'Change the names per language and the logo. With `edit` false (a Team Admin who is no owner in MTB3A, on the setup page) those alone: PATCH …/business/name takes `names` only. Since 1.709.0-mut2891.' }),
       taxNumbers: z.boolean().openapi({ description: 'Company, VAT file and withholding file numbers.' }),
       papers: z.boolean(),
       ownerId: z.boolean().openapi({ description: 'The owner’s own ID number: the main owner alone.' }),

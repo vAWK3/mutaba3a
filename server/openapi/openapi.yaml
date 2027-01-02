@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.708.0-mut2890
+  version: 1.709.0-mut2891
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -45404,7 +45404,7 @@ components:
               type: boolean
             editNames:
               type: boolean
-              description: "Change the names per language and the logo. With `edit` false (a Team Admin who is no owner in MTB3A, on the setup page) those alone: PATCH …/business/name takes `names` only. Since 1.707.0-mut2891."
+              description: "Change the names per language and the logo. With `edit` false (a Team Admin who is no owner in MTB3A, on the setup page) those alone: PATCH …/business/name takes `names` only. Since 1.709.0-mut2891."
             taxNumbers:
               type: boolean
               description: Company, VAT file and withholding file numbers.
@@ -45704,7 +45704,7 @@ components:
               type: boolean
             editNames:
               type: boolean
-              description: "Change the names per language and the logo. With `edit` false (a Team Admin who is no owner in MTB3A, on the setup page) those alone: PATCH …/business/name takes `names` only. Since 1.707.0-mut2891."
+              description: "Change the names per language and the logo. With `edit` false (a Team Admin who is no owner in MTB3A, on the setup page) those alone: PATCH …/business/name takes `names` only. Since 1.709.0-mut2891."
             taxNumbers:
               type: boolean
               description: Company, VAT file and withholding file numbers.
