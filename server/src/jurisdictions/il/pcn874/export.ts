@@ -39,6 +39,10 @@ export interface Pcn874File {
   excluded: number;
   sales: number;
   inputs: number;
+  /** The expenses written as `T` lines, and those left out whose supplier is abroad (MUT-2890). */
+  inputExpenseIds: string[];
+  /** `numbered`: with a number and in shekels, so only the country keeps it out. */
+  abroadExpenses: Array<{ id: string; numbered: boolean }>;
 }
 
 /** Sales document types and their sign (spec.md "How MTB3A fills it"); receipts and payment requests never appear. */
@@ -92,8 +96,10 @@ function saleLines(input: Pcn874Input): Pcn874Line[] {
     });
 }
 
-function inputLines(input: Pcn874Input): { lines: Pcn874Line[]; excluded: number } {
+function inputLines(input: Pcn874Input): { lines: Pcn874Line[]; excluded: number; inputExpenseIds: string[]; abroadExpenses: Array<{ id: string; numbered: boolean }> } {
   const lines: Pcn874Line[] = [];
+  const inputExpenseIds: string[] = [];
+  const abroadExpenses: Array<{ id: string; numbered: boolean }> = [];
   let excluded = 0;
   const candidates = input.expenses
     .filter((e) => e.deletedAt === null && (e.approval ?? 'APPROVED') === 'APPROVED' && inPeriod(e.occurredOn, input.period) && (e.vatMinor ?? 0n) !== 0n)
@@ -103,15 +109,18 @@ function inputLines(input: Pcn874Input): { lines: Pcn874Line[]; excluded: number
     const supplier = registration ? normalizeTaxId(registration) : null;
     const country = e.vendorId ? input.vendorCountries?.get(e.vendorId) : null;
     // MUT-2890: a supplier abroad is never an Israeli input line (`T`), whatever digits its number has; not said = as before.
-    if (!supplier || e.currency !== 'ILS' || (country && country !== HOME_COUNTRY)) {
+    const abroad = Boolean(country) && country !== HOME_COUNTRY;
+    if (!supplier || e.currency !== 'ILS' || abroad) {
+      if (abroad) abroadExpenses.push({ id: e.id, numbered: Boolean(supplier) && e.currency === 'ILS' });
       excluded += 1;
       continue;
     }
     const vat = e.vatMinor!;
     const net = e.netMinor ?? e.amountMinor - vat;
     lines.push({ type: 'T', counterparty: supplier, date: e.occurredOn, reference: null, vat: toShekels(vat), net: toShekels(net), allocation: e.allocationNumber });
+    inputExpenseIds.push(e.id);
   }
-  return { lines, excluded };
+  return { lines, excluded, inputExpenseIds, abroadExpenses };
 }
 
 /** Header totals from the rounded lines, so the header always equals the lines (AC3). */
@@ -134,12 +143,12 @@ export function buildPcn874(input: Pcn874Input): Pcn874File {
   const dealer = normalizeTaxId(input.dealer);
   if (!dealer) throw new RangeError('pcn874: the profile has no valid VAT number');
   const sales = saleLines(input);
-  const { lines: inputs, excluded } = inputLines(input);
+  const { lines: inputs, excluded, inputExpenseIds, abroadExpenses } = inputLines(input);
   const month = reportMonth(input.period);
   const records = [headerRecord(dealer, month, input.generatedOn, totalsOf(sales, inputs)), ...sales.map(transactionRecord), ...inputs.map(transactionRecord), closingRecord(dealer)];
   const text = records.map((r) => `${r}\r\n`).join('');
   if (!/^[\x20-\x7e\r\n]*$/.test(text)) throw new RangeError('pcn874: non-ASCII output');
-  return { bytes: new TextEncoder().encode(text), filename: `PCN874-${dealer}-${month}.txt`, excluded, sales: sales.length, inputs: inputs.length };
+  return { bytes: new TextEncoder().encode(text), filename: `PCN874-${dealer}-${month}.txt`, excluded, sales: sales.length, inputs: inputs.length, inputExpenseIds, abroadExpenses };
 }
 
 /** Why the file isn't offered for a period (AC2). */
