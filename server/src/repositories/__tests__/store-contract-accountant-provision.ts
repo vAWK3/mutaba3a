@@ -306,6 +306,16 @@ export function describeLedgerStoreAccountantProvisionContract(name: string, mak
         expect((await store.users.getById(claimed.user.id))?.email).toBe(claimed.user.email);
         expect(await store.provision.unclaimedCustomerOf(a.userId, claimed.user.id)).toBeNull();
         expect(await store.provision.expireUnclaimed({ userId: claimed.user.id, provisionedBefore: at(5000), at: at(5000), audit: [] })).toBe(false);
+        expect((await store.provision.listUnclaimed({ limit: 500 })).map((r) => r.userId)).not.toContain(claimed.user.id);
+        // Every page of the sweep: a database reused by earlier runs holds more than one.
+        const swept: Awaited<ReturnType<typeof store.provision.sweepRows>> = [];
+        for (;;) {
+          const last = swept.at(-1);
+          const page = await store.provision.sweepRows({ limit: 500, ...(last ? { after: { provisionedAt: last.provisionedAt, userId: last.userId } } : {}) });
+          swept.push(...page);
+          if (page.length < 500) break;
+        }
+        expect(swept.map((r) => r.userId).filter((id) => [claimed.user.id, never.user.id].includes(id))).toEqual([never.user.id]);
         const rows = await store.provision.customersOf(a.userId, { limit: 10 });
         expect(rows.find((r) => r.userId === claimed.user.id)).toMatchObject({ claimed: true, marketingEmail: null });
 

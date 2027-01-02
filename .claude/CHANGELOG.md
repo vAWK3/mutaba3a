@@ -1,3 +1,8 @@
+## 2027-01-02 - A customer's claimed account stays claimed after an operator lock (MUT-2864)
+- Why: "claimed" was read from the password, which an operator `--lock` clears, so the accountant who created the account got its setup actions back and the daily clean-up could close it.
+- Changed (server): claimed = a password, or a setup link ever redeemed. Used by the accountant's new link, address change, marketing choice, customer list and checkout, the operator's unclaimed list and the daily sweep. Unlocking stays the operator's. No migration, no new text.
+- Files: server/src/repositories/{prisma,memory,ports}.ts; tests store-contract-accountant-provision, routes-accountant-claim (written and typechecked, not run).
+
 ## 2027-01-02 - The two "set a password" mails ask for a Barmajiyat account while new accounts are made there (MUT-2598, MUT-2600)
 - Why: with SIGNUP_BARMAJIYAT_ONLY on, the link takes no password, so the recovery mail for a never-claimed account and the accountant's setup mail and reminder told the person to do something they couldn't. Words approved by Basel; switch off, both read as before.
 - Changed (server): `finish-setup` and `customer-setup` take `barmajiyat`; a claim made with Barmajiyat no longer mails "your password is set".
