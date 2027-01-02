@@ -14619,3 +14619,5 @@ The business's name is no longer the only detail MTB3A writes to a TEAM business
 3. **A refused logo** is logged by business id and not sent again by that server instance until the logo changes. Kept in memory, not in the database: Team has MTB3A's own limits (PNG or JPEG, 256 KB) but decodes the whole file, so a refusal is rare, not impossible.
 4. **A removed logo, or the last name cleared, is sent too** (Team 0.33.0): a business with nothing left is still compared.
 5. **Members first, across all businesses.** The run makes two passes: every business's member changes, then names and logos for all. A hanging details or logo route (10 s a call, 120 s for the job) delays no member; it can still leave later businesses' names and logos unsent in that run. The one name of MUT-2722 (`TEAM_NAMES`) still goes just before its own business's members. (The first build ordered them only within each business.)
+
+**Amended 2027-01-02 (MUT-2891).** The main name too reaches a TEAM business whose owner in Team differs from MTB3A's: it is sent under the Team's owner, who stays. A MIRROR team's owner is still moved first.

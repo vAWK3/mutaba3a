@@ -74,6 +74,15 @@ export const BrandLetterheadSchema = z
 
 const BrandContactsSchema = z.object({ phone: z.string().nullable(), email: z.string().nullable(), website: z.string().nullable() }).openapi('BrandContacts', { description: 'The issuer details’ contacts (PUT /v1/issuer sets them). D4: a phone or an email is required to issue.' });
 
+/** MUT-2891: what every member reads of the brand. */
+export const BusinessNamesAndLogoSchema = z
+  .object({
+    name: z.string(),
+    names: z.object({ ar: z.string().nullable(), en: z.string().nullable(), he: z.string().nullable() }).openapi({ description: 'The name per language, null where none is set.' }),
+    logo: z.boolean().openapi({ description: 'GET /v1/business-brand/logo has the file.' }),
+  })
+  .openapi('BusinessNamesAndLogo');
+
 export const BusinessBrandSchema = z
   .object({
     profileId: z.string().uuid(),
