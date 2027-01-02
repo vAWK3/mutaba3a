@@ -58,7 +58,7 @@ export async function referenceFile(store: LedgerStore, organizationId: string, 
       historyDocuments,
       historyExpenses,
       settled: new Set(invoices.filter((d) => !d.receivableId || owed.get(d.receivableId)?.settled === true).map((d) => d.id)),
-      refunds: new Map(refunds.map((r) => [r.id, { amountMinor: r.amountMinor, method: r.method }])),
+      refunds: new Map(refunds.map((r) => [r.id, { amountMinor: r.amountMinor, currency: r.currency, method: r.method }])),
     };
   }
   const house = args.house ?? UNIFORM_FILE_HOUSE_PLACEHOLDER;

@@ -41,6 +41,6 @@ export async function uniformFileBooksOf(store: LedgerStore, organizationId: str
     expenses,
     categories: new Map(categories.map((c) => [c.id, c.name])),
     historyExpenses,
-    refunds: new Map(refunds.map((r) => [r.id, { amountMinor: r.amountMinor, method: r.method }])),
+    refunds: new Map(refunds.map((r) => [r.id, { amountMinor: r.amountMinor, currency: r.currency, method: r.method }])),
   };
 }

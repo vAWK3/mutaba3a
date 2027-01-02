@@ -17,7 +17,7 @@ export interface GoldenRange {
   expenses: UniformFileExpense[];
   historyExpenses: UniformFileExpense[];
   categories: Map<string, string>;
-  refunds: Map<string, { amountMinor: bigint; method: 'CASH' | 'BANK' | 'CHEQUE' | 'CARD' | 'OTHER' }>;
+  refunds: Map<string, { amountMinor: bigint; currency: string; method: 'CASH' | 'BANK' | 'CHEQUE' | 'CARD' | 'OTHER' }>;
 }
 
 const CUSTOMERS = Array.from({ length: 60 }, (_, i) => ({
@@ -57,7 +57,7 @@ export function goldenRange(count: number, historyCount = Math.floor(count / 3))
       ...(i % 23 === 0 ? { discount: shekels(5) } : {}),
     });
     const made = { ...base, issuedAt: new Date(Date.UTC(year, 0, 1, 8, i % 60)) };
-    if (docType === 'CREDIT_NOTE' && made.refundId) refunds.set(made.refundId, { amountMinor: shekels(10 + (i % 40)), method: i % 2 ? 'BANK' : 'CASH' });
+    if (docType === 'CREDIT_NOTE' && made.refundId) refunds.set(made.refundId, { amountMinor: shekels(10 + (i % 40)), currency: 'ILS', method: i % 2 ? 'BANK' : 'CASH' });
     if (docType === 'TAX_INVOICE') {
       invoices.push(made);
       if (i % 3 !== 1) settled.add(made.id);

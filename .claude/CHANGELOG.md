@@ -3,6 +3,11 @@
 - Changed (server): a client with a country other than IL is an `L` line with zeros, as in the uniform file; a client card marked abroad lends a late-numbered line no number. Israeli files: same bytes. No migration, no switch, no new text.
 - Files: server/src/jurisdictions/il/pcn874/export.ts and its test, server/src/vat-periods/detailed-report.ts; docs/operations/tax-authority/pcn874/spec.md.
 
+## 2027-01-02 - A refund on a foreign-currency credit note is in the uniform file in shekels (MUT-2873)
+- Why: the journal posted the dollar figure as shekels to the customer and to cash or bank.
+- Changed (server): the refund is converted at the credit note's own frozen rate; refunding all of it is the note's shekel total. A refund in a currency the note has no rate for stops the file. Shekel files: same bytes. No migration, no switch, no new text.
+- Files: server/src/jurisdictions/il/uniform-file/journal.ts, server/src/issuing/uniform-file-books.ts; tests routes-issuing-foreign-currency, journal, golden-range.
+
 ## 2027-01-02 - The detailed VAT report writes foreign-currency invoices in shekels (MUT-2870)
 - Why: it wrote their dollar, euro or dinar figures as shekels.
 - Changed (server): sales lines read `legalAmountsOf`, the figures frozen at issue; header totals follow. A document with no shekel figures stops the file. Shekel documents: same bytes. No migration, no switch, no new text.
