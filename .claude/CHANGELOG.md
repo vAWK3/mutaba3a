@@ -1,3 +1,8 @@
+## 2027-01-02 - The setup page is told a Malafat firm's name is Malafat's (BAR-364)
+- Why: a firm's main name is changed in Malafat, so the business page shows it read-only.
+- Changed: `GET …/setup/business` carries `nameManagedInMalafat: true` for a Malafat firm.
+- Files: server/src/platform/setup/{business,schemas}.ts, openapi; test routes-partner-setup.
+
 ## 2027-01-02 - A client's conversation is only its own office's (MUT-2894)
 - Why: with accountants in two offices, the owner or account manager of one could write in the client's conversation with the other, open its files, and was told of its messages.
 - Changed: access, notices, and a notice still waiting to be sent go by the office that holds the conversation's own accountant's access (`routedInThread`). Anyone else: 404. Questions about a record stay shared by all the client's accountants.

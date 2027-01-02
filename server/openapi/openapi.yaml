@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.710.0-mut2894
+  version: 1.711.0-bar364
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -45611,6 +45611,9 @@ components:
           type: string
         names:
           $ref: "#/components/schemas/SetupNames"
+        nameManagedInMalafat:
+          type: boolean
+          description: "A Malafat firm: its main `name` is changed in Malafat, so show it read-only. The names per language, colour and links still change here. Left out otherwise (BAR-364)."
         colour:
           type: string
           nullable: true
