@@ -27,7 +27,8 @@ export const SETUP_PAGE_PROVIDER = 'SETUP';
 export type BankDetailsView = 'full' | 'last4' | 'none';
 
 export interface SetupRights {
-  business: { read: boolean; edit: boolean; taxNumbers: boolean; papers: boolean; ownerId: boolean };
+  /** `editNames`: the names per language and the logo (MUT-2891); true wherever `edit` is. */
+  business: { read: boolean; edit: boolean; editNames: boolean; taxNumbers: boolean; papers: boolean; ownerId: boolean };
   people: { read: boolean; edit: boolean; revealIdNumber: boolean };
   money: { read: boolean; edit: boolean; bankDetails: BankDetailsView; signatureAndStamp: boolean };
 }
@@ -42,11 +43,13 @@ export interface SetupFacts {
   role: MembershipRole | null;
   /** ACTIVE Admin of the business's team. */
   teamAdmin: boolean;
+  /** MUT-2891: that Admin of a business the Team service keeps, asking from the setup page. */
+  teamNamesAdmin?: boolean;
   /** A connected app named them as a person who manages employees (Mthool's HR manager, Basel 2026-12-28). */
   peopleEditor: boolean;
 }
 
-const NO_BUSINESS: SetupRights['business'] = { read: false, edit: false, taxNumbers: false, papers: false, ownerId: false };
+const NO_BUSINESS: SetupRights['business'] = { read: false, edit: false, editNames: false, taxNumbers: false, papers: false, ownerId: false };
 const NO_PEOPLE: SetupRights['people'] = { read: false, edit: false, revealIdNumber: false };
 const NO_MONEY: SetupRights['money'] = { read: false, edit: false, bankDetails: 'none', signatureAndStamp: false };
 
@@ -55,7 +58,7 @@ export const NO_RIGHTS: SetupRights = { business: NO_BUSINESS, people: NO_PEOPLE
 /** One row of the table per thing a person can be. */
 export const RIGHTS_TABLE = {
   owner: {
-    business: { read: true, edit: true, taxNumbers: true, papers: true, ownerId: false },
+    business: { read: true, edit: true, editNames: true, taxNumbers: true, papers: true, ownerId: false },
     people: { read: true, edit: true, revealIdNumber: true },
     money: { read: true, edit: true, bankDetails: 'full', signatureAndStamp: true },
   },
@@ -98,7 +101,7 @@ const BANK_ORDER: readonly BankDetailsView[] = ['none', 'last4', 'full'];
 
 function widest(a: SetupRights, b: SetupRights): SetupRights {
   return {
-    business: { read: a.business.read || b.business.read, edit: a.business.edit || b.business.edit, taxNumbers: a.business.taxNumbers || b.business.taxNumbers, papers: a.business.papers || b.business.papers, ownerId: a.business.ownerId || b.business.ownerId },
+    business: { read: a.business.read || b.business.read, edit: a.business.edit || b.business.edit, editNames: a.business.editNames || b.business.editNames, taxNumbers: a.business.taxNumbers || b.business.taxNumbers, papers: a.business.papers || b.business.papers, ownerId: a.business.ownerId || b.business.ownerId },
     people: { read: a.people.read || b.people.read, edit: a.people.edit || b.people.edit, revealIdNumber: a.people.revealIdNumber || b.people.revealIdNumber },
     money: {
       read: a.money.read || b.money.read,
@@ -115,7 +118,7 @@ export function personRights(facts: SetupFacts): SetupRights | null {
   if (rows.length === 0) return null;
   const rights = rows.map((row): SetupRights => RIGHTS_TABLE[row]).reduce(widest, NO_RIGHTS);
   // Basel 2026-12-27: the owner's own ID number is the main owner's alone, never a co-owner's.
-  return { ...rights, business: { ...rights.business, ownerId: facts.owner && facts.mainOwner } };
+  return { ...rights, business: { ...rights.business, editNames: rights.business.editNames || Boolean(facts.teamNamesAdmin), ownerId: facts.owner && facts.mainOwner } };
 }
 
 /** What is left of a person's rights through an app holding `held`. */
@@ -127,6 +130,7 @@ export function narrowed(rights: SetupRights, held: (permission: SetupPermission
     business: {
       read: rights.business.read && business,
       edit: rights.business.edit && business && held('business:write'),
+      editNames: rights.business.editNames && business && held('business:write'),
       taxNumbers: rights.business.taxNumbers && business,
       papers: rights.business.papers && business && held('papers:read'),
       ownerId: rights.business.ownerId && business && held('business:owner_id'),

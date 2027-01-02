@@ -3,10 +3,25 @@
 - Changed: a refused add-on beside a plan paid by the year stops alone, from its bill's own read-only day. Anything else refused turns off every app but one whose plan is paid by the year with nothing of its own refused but such add-ons. The same when nobody pays any more. Paid, only what was off comes back and is charged for this month. A pack ended while it is stopped ends that day and doesn't come back. A yearly plan refused and then paid is on again, and a pack still unpaid stops alone. What was unpaid before this turns everything off, as it did.
 - Files: server/src/billing/engine/ledger.ts and lines.ts, the vendored contract, paid-while-behind and per-business-billing tests.
 
+## 2027-01-02 - A client's conversation is only its own office's (MUT-2894)
+- Why: with accountants in two offices, the owner or account manager of one could write in the client's conversation with the other, open its files, and was told of its messages.
+- Changed: access, notices, and a notice still waiting to be sent go by the office that holds the conversation's own accountant's access (`routedInThread`). Anyone else: 404. Questions about a record stay shared by all the client's accountants.
+- Files: server/src/{accountants/alert-routing,support/threads,support/kinds/accountant,support/kinds/accountant-side,accountant-messages/dispatch}.ts; test routes-accountant-thread-offices.
+
 ## 2027-01-02 - An accountant asks about an unpaid client's records (MUT-2869)
 - Why: Basel, 2027-01-02: "Yes, allow questions". A new question about a record and messages in one already open; anything that edits the record stays refused.
 - Changed: asking, adding a reason, replying, sending a file (uploaded or copied from MTB3A) and closing the question are open while the client is read-only. They write only the conversation: the "question open" mark on a record is read from the conversation, and no file is filed. The office's bill decides, and it is the office through which the person works that client: somebody in two offices was judged by the wrong one. A locked client stays refused, as before. No migration, no switch, no new text, no website change (the ask and reply controls were always shown).
 - Files: server/src/{billing/gate,auth/billing-gate,accountants/alert-routing,routes/inquiries,routes/threads}.ts; test billing-gate-person-routes.
+
+## 2027-01-02 — Team Admins change names and logo on the setup page (MUT-2891, 1.711.0)
+
+## 2027-01-02 — Malafat sends a renamed firm’s name (MAL-2041, 1.712.0)
+
+- `PUT /v1/integration/firm-name` (firm key, `integration:write`); audited; the Team sync passes the name on.
+
+## 2027-01-02 — Team Admins change names and logo on the setup page (MUT-2891, 1.709.0)
+
+- A Team Admin who is no owner in MTB3A may change the names per language and the logo; `rights.business.editNames` says so. Removal or demotion counts at once; Team silent refuses.
 
 ## 2027-01-02 - MUT-2890: a supplier's country; a supplier abroad is never a T line of the PCN874
 

@@ -1,5 +1,6 @@
 import { readableBooksOf, type ResolverDeps } from '../../accountant-messages/recipients.js';
 import { routedAccountantsOf, type RoutedRecipient } from '../../accountants/alert-routing.js';
+import type { ConversationThreadRecord } from '../records.js';
 
 /**
  * MUT-1711 (ADR-508 §6-§7, MUT-1550's seam): the one function that names a profile's accountant side: who reads and writes
@@ -20,10 +21,19 @@ export async function accountantSideOf(deps: ResolverDeps, organizationId: strin
  * owners; a grant with no office reaches its holder (readable book). Read at send time, so reassigning moves new alerts
  * only. An office's people are not held to a plan's free books here: the office's plan is MUT-1724's.
  */
-export async function routedSideOf(deps: ResolverDeps, organizationId: string, now: Date): Promise<RoutedRecipient[]> {
-  const routed = await routedAccountantsOf(deps.store, organizationId);
+export async function routedSideOf(deps: ResolverDeps, organizationId: string, now: Date, holderId?: string): Promise<RoutedRecipient[]> {
+  const routed = await routedAccountantsOf(deps.store, organizationId, holderId);
   const kept = await Promise.all(routed.map(async (r) => (r.to !== 'holder' || (await readableBooksOf(deps, r.userId, now)).includes(organizationId) ? r : null)));
   return kept.filter((r): r is RoutedRecipient => r !== null);
+}
+
+/**
+ * MUT-2894: who a client's message in this thread reaches. A conversation is the client's with one accountant: only the
+ * people their access routes to, never another office's. A question about a record is every accountant's (ADR-747).
+ */
+export async function routedInThread(deps: ResolverDeps, thread: Pick<ConversationThreadRecord, 'kind' | 'organizationId' | 'counterpartyUserId'>, now: Date): Promise<RoutedRecipient[]> {
+  if (thread.kind === 'document_inquiry') return routedSideOf(deps, thread.organizationId, now);
+  return thread.counterpartyUserId === null ? [] : routedSideOf(deps, thread.organizationId, now, thread.counterpartyUserId);
 }
 
 /**

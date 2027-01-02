@@ -1,6 +1,6 @@
 import type { ResolverDeps } from '../../accountant-messages/recipients.js';
 import type { ConversationThreadRecord } from '../records.js';
-import { accountantSideOf, routedSideOf } from './accountant-side.js';
+import { accountantSideOf, routedInThread } from './accountant-side.js';
 import type { ThreadAccess, ThreadKindPolicy } from './policy.js';
 
 /**
@@ -11,7 +11,8 @@ import type { ThreadAccess, ThreadKindPolicy } from './policy.js';
  *     book readable). Otherwise 404: a grant that ended takes the thread away from them.
  *   - When the accountant is no longer on the accountant side (grant ended, book not readable, account deleted), the
  *     owners keep the thread read-only: a write answers 409 THREAD_ENDED. Nothing is deleted.
- *   - Anyone else: 404.
+ *   - The account manager, or the owners while none, of the office holding that accountant's access: as the accountant.
+ *   - Anyone else, another office of the same client included (MUT-2894): 404.
  * A block (403 THREAD_BLOCKED) is a rule of writing, not of access: kinds/accountant-rules.ts.
  */
 export const ACCOUNTANT_POLICY: ThreadKindPolicy<ConversationThreadRecord, ResolverDeps> = {
@@ -22,7 +23,8 @@ export const ACCOUNTANT_POLICY: ThreadKindPolicy<ConversationThreadRecord, Resol
       return (await accountantSideOf(deps, thread.organizationId, now)).includes(userId) ? { side: 'accountant', write: 'open' } : null;
     }
     // MUT-1550: the office's account manager (or an owner while none) opens and answers its client's conversation.
-    if (thread.counterpartyUserId !== null && (await routedSideOf(deps, thread.organizationId, now)).some((r) => r.userId === userId && r.to !== 'holder')) {
+    // MUT-2894: of the office that holds this accountant's access, never another office of the same client.
+    if ((await routedInThread(deps, thread, now)).some((r) => r.userId === userId)) {
       return { side: 'accountant', write: 'open' };
     }
     const owners = await deps.store.memberships.listOwnersOf([thread.organizationId]);

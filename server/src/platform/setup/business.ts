@@ -22,7 +22,7 @@ import { IssuerDetailsRequestSchema } from '../../schemas.js';
 import { PRINTED_FIELDS, writeTaxIdentity } from '../../tax-identity/service.js';
 import type { TaxIdentityPatch } from '../../tax-identity/plan-write.js';
 import * as R from './declare.js';
-import { assertConfirmed, assertMay, assertWritable, setupCaller, type SetupCaller, type SetupDoorOptions } from './door.js';
+import { assertConfirmed, assertMay, assertStillNamesAdmin, assertWritable, notAllowed, setupCaller, type SetupCaller, type SetupDoorOptions } from './door.js';
 import { assertVersion, setupVersion, setupWrite } from './writes.js';
 import { rulesOf } from '../../jurisdictions/index.js';
 import { SETUP_PAGE_PROVIDER } from './rights.js';
@@ -154,7 +154,12 @@ export function setupBusinessRoutes(app: OpenAPIHono<AppEnv>, options: SetupBusi
     },
   ) {
     const caller = await setupCaller(c, options, input.provider, input.profileId);
-    assertMay(caller, 'business', input.group === 'ownerId' ? 'ownerId' : 'edit');
+    // MUT-2891: a Team Admin who is no owner here changes the names per language and the logo, and nothing else.
+    const namesAlone = !caller.rights.business.edit && caller.rights.business.editNames
+      && (input.group === 'logo' || (input.group === 'name' && Object.keys(input.body as object).every((k) => k === 'names')));
+    if (namesAlone) await assertStillNamesAdmin(options, caller);
+    else if (!caller.rights.business.edit && caller.rights.business.editNames) throw notAllowed('business', 'edit');
+    else assertMay(caller, 'business', input.group === 'ownerId' ? 'ownerId' : 'edit');
     const now = options.now();
     if (input.confirm) assertConfirmed(caller, now);
     await assertWritable(c, store, caller.organization, now);

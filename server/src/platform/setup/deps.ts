@@ -8,5 +8,5 @@ export interface BusinessSetupDeps {
   /** Null = Sign in with Barmajiyat is off on this server, so no person can be checked (503). */
   verifier: IdentityVerifier | null;
   /** Null = no Team service here: nobody is a team Admin. */
-  team: Pick<TeamMembershipChecker, 'check'> | null;
+  team: Pick<TeamMembershipChecker, 'check' | 'fresh'> | null;
 }
