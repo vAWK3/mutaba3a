@@ -400,7 +400,7 @@ describe('MUT-2748: close', () => {
     await o.h.engine.saveCard(o.accountId, CARD);
     const [p] = o.held();
     expect(await o.run({ close: p!.id, ...WHY })).toBe(0);
-    expect((await o.store.read()).orgs[orgId]!.pastDue).toEqual({ since: '2027-04-04', readOnlyFrom: '2027-04-06', first: true });
+    expect((await o.store.read()).orgs[orgId]!.pastDue).toEqual({ since: '2027-04-04', readOnlyFrom: '2027-04-06' });
     s.collector.collect = good;
     await o.advance('2027-04-06');
     await o.h.engine.job();

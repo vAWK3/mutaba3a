@@ -113,4 +113,22 @@ describe('two unpaid bills, each with its own days (BAR-369)', () => {
     const l = new Ledger({ state, now: new Date('2027-06-20T12:00:00Z'), catalog: SUITE_CATALOG, newId: (p) => `${p}-${Math.random()}`, exempt: (id) => id === orgId });
     expect([org.pastDue, org.bills, l.subscription(orgId).status]).toEqual([undefined, undefined, 'active']);
   });
+  it('another card pays the first before a whole month was paid for: off still, and nothing is charged, until it answered for the second', async () => {
+    const { state, org, orgId, may } = await unpaidMay();
+    const second = another(state, may);
+    at(state, '2027-05-20').catchUp([orgId]);
+    at(state, '2027-05-20').collected(second, false);
+    for (const b of Object.values(org.bills!)) b.first = true;
+    const account = state.invoices[may]!.accountId, charges = Object.keys(state.charges).length;
+    at(state, '2027-05-20').cardSaved(account, CARD);
+    at(state, '2027-05-20').collected(may, true);
+    expect([state.orgs[orgId]!.pastDue!.readOnlyFrom, Object.keys(state.charges).length]).toEqual(['2027-05-18', charges]);
+    // Closed by the operator, so the card never answered: on again, and the second keeps its own day.
+    const closed = structuredClone(state);
+    at(closed, '2027-05-20').closed(second);
+    expect(closed.orgs[orgId]!.pastDue).toEqual({ since: '2027-05-20', readOnlyFrom: '2027-06-03' });
+    // Refused: off still, as of the day it went off.
+    at(state, '2027-05-20').collected(second, false);
+    expect(state.orgs[orgId]!.pastDue).toEqual({ since: '2027-05-20', readOnlyFrom: '2027-05-18' });
+  });
 });
