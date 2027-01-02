@@ -94,8 +94,11 @@ async function world(over: Partial<AppDependencies> = {}) {
   const grantId = (grants.items ?? grants)[0].id as string;
   expect((await h.app.request(`/v1/profiles/${studio}/accountants/${grantId}/write`, json({ canWrite: true }, owner.auth, 'PUT'))).status).toBe(200);
   const made = await h.app.request('/v1/accountant-office', json({ name: 'Dar Accounting', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, accountant.auth, 'PUT'));
-  expect(made.status).toBe(200);
-  const office = (await read(made)).office.profileId as string;
+  // With offices switched off there is no page to make one on; the person still marks a business as theirs.
+  const officesOn = over.accountantOffice !== false;
+  expect(made.status).toBe(officesOn ? 200 : 404);
+  const office = officesOn ? ((await read(made)).office.profileId as string) : await businessOf(h, accountant, 'Dar Accounting');
+  if (!officesOn) expect(await store.accountantGrants.adoptOffice({ accountantUserId: accountant.userId, organizationId: office, at: h.now() })).toBe(true);
   paying.add(office);
   const send = async (who: Person, method: string, path: string, body?: unknown, extra: Record<string, string> = {}): Promise<Response> =>
     h.app.request(path, body === undefined ? { method, headers: { ...who.auth, ...idem(), ...extra } } : json(body, { ...who.auth, ...idem(), ...extra }, method));
@@ -453,6 +456,8 @@ describe('an office asks an unpaid client, and it answers', () => {
     await w.ok(w.accountant, 'POST', `${one}/link`, {});
     await w.ok(w.accountant, 'POST', `${one}/remind`, {});
     expect((await a.files()).status).toBe(200);
+    // Makhzan's scan says yes.
+    makhzan.upload([...makhzan.requests.keys()].at(-1)!);
     await w.ok(w.accountant, 'POST', `${one}/documents/${asked.documents[0].id}/send-back`, { submission: 1, reason: 'Blurred' });
     await w.ok(w.accountant, 'POST', `${one}/cancel`, {});
     const signing = new FormData();
@@ -488,7 +493,7 @@ describe('an office asks an unpaid client, and it answers', () => {
     const talk = await thread(w);
     try {
       const a = await answers(w, () => locked.add(w.studio));
-      const id = await w.ok(w.accountant, 'POST', '/v1/clients/document-request-batches', batchOf([w.studio, paid])).then((b) => b.id);
+      const { id } = await w.ok(w.accountant, 'POST', '/v1/clients/document-request-batches', { ...batchOf([w.studio, paid]), documents: [{ documentType: 'bank_confirmation' }] });
       await run(w);
       expect(await w.ok(w.accountant, 'GET', `/v1/clients/document-request-batches/${id}`)).toMatchObject({ clients: [{ state: 'ASKED' }, { state: 'ASKED' }] });
       await w.ok(w.accountant, 'POST', `/v1/clients/${w.studio}/document-requests/${a.asked.id}/link`, {});
