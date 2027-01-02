@@ -22,7 +22,7 @@ describe('createTaxFollowsAddress', () => {
     const plan = withPlan();
     const retax = createTaxFollowsAddress({ plan, taxes: IL_ON, taxRateId: async () => 'txr_il' });
     expect(await retax.retax({ subscriptionId: 'sub_1', country: 'IL' })).toBe('changed');
-    expect(plan.retaxes).toEqual([{ subscriptionId: 'sub_1', itemId: plan.plans.get('sub_1')!.itemId, country: 'IL', taxRates: ['txr_il'] }]);
+    expect(plan.retaxes).toEqual([{ subscriptionId: 'sub_1', itemId: plan.plans.get('sub_1')!.itemId, country: 'IL', scheduleId: null, itemIsRight: false, taxRates: ['txr_il'] }]);
   });
 
   it('out of Israel: no rate, and no Stripe Tax', async () => {
@@ -37,6 +37,13 @@ describe('createTaxFollowsAddress', () => {
     const retax = createTaxFollowsAddress({ plan, taxes: IL_ON, taxRateId: async () => 'txr_il' });
     expect(await retax.retax({ subscriptionId: 'sub_1', country: 'IL' })).toBe('unchanged');
     expect(plan.retaxes).toEqual([]);
+  });
+
+  it('MUT-2750: one with a schedule is looked at even when the item matches, for its later parts may not', async () => {
+    const plan = new FakePlanGateway().withPlan('sub_1', 'cus_1', { taxRateIds: [], automaticTax: false, scheduleId: 'sch_1', managedBySchedule: true });
+    const retax = createTaxFollowsAddress({ plan, taxes: IL_ON, taxRateId: async () => 'txr_il' });
+    expect(await retax.retax({ subscriptionId: 'sub_1', country: 'JO' })).toBe('changed');
+    expect(plan.retaxes).toMatchObject([{ scheduleId: 'sch_1', itemIsRight: true, taxRates: [] }]);
   });
 
   it('Israel with no VAT rate in Stripe refuses (never taxed wrongly)', async () => {

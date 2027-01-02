@@ -77,7 +77,8 @@ export interface OwnLine {
 }
 /** `n` of a pack, charged ahead to `to`. */
 interface Tranche { n: number; to: Day }
-interface Paid { from: Day; to: Day; monthly?: true }
+/** `as`: the smaller plan whose price these days were paid at, its first day and the day they were charged from, which its price goes by, when it isn't the line's own (MUT-2886). */
+interface Paid { from: Day; to: Day; monthly?: true; as?: { line: string; since: Day; on: Day } }
 interface Unpaid { since: Day; readOnlyFrom: Day }
 /**
  * One unpaid bill's own days (BAR-369). `first`: no whole month was paid for yet. It isn't tried again by itself then, and a card that
@@ -1375,14 +1376,37 @@ export class Ledger {
    * for the payment, was never asked and is in the plan: it goes. (A step taken today has nothing charged after it.)
    */
   private dropUnasked(org: OrgState, line: string, today: Day): void {
-    for (const [key, c] of Object.entries(this.s.charges)) {
-      const doc = c.invoiceId === null ? undefined : this.s.invoices[c.invoiceId];
-      if (c.status !== 'due' || doc === undefined || doc.paymentId !== undefined || doc.issuedOn <= today || c.line !== line || this.s.orgs[c.orgId] !== org) continue;
-      delete this.s.charges[key];
-      delete org.whole?.[key];
+    for (const key of this.unasked(org, line, today)) {
+      this.takeBack(org, key);
       for (const l of org.lines) if (l.line === line) delete l.paid;
-      this.total(doc);
     }
+  }
+  /** Charges of a line written after `today`, which only a step that is finished late can see, and whose card was never asked. */
+  private unasked(org: OrgState, line: string, today: Day): string[] {
+    return Object.entries(this.s.charges).filter(([, c]) => {
+      const doc = c.invoiceId === null ? undefined : this.s.invoices[c.invoiceId];
+      return c.status === 'due' && doc !== undefined && doc.paymentId === undefined && doc.issuedOn > today && c.line === line && this.s.orgs[c.orgId] === org;
+    }).map(([key]) => key);
+  }
+  /**
+   * MUT-2886: what was charged for this month under the app's other plans while the payment of `plan` was held, also a plan that is over by
+   * now. `plan` pays for the month. Extra users already charged under another plan can't be put right here: it stays held, and is refunded.
+   */
+  private waitedFor(org: OrgState, plan: CatalogLine, today: Day): string[] {
+    const app = appOf(plan.line), month = monthOf(today);
+    const counted = Object.entries(org.quantities).some(([key, q]) => {
+      const [line, of] = key.split('|') as [string, Month];
+      return q.charged && of >= month && appOf(line) === app && !(plan.comesWith ?? []).includes(line);
+    });
+    if (counted) throw new Error('extra users of this month were charged under the plan before');
+    return this.catalog.apps.flatMap((a) => a.lines).filter((l) => l.plan && appOf(l.line) === app && l.line !== plan.line)
+      .flatMap((l) => this.unasked(org, l.line, today)).filter((key) => this.s.charges[key]!.month === month);
+  }
+  private takeBack(org: OrgState, key: string): void {
+    const doc = this.s.invoices[this.s.charges[key]!.invoiceId!]!;
+    delete this.s.charges[key];
+    delete org.whole?.[key];
+    this.total(doc);
   }
   /** `plan`, which was to include it, was called off or another took its place. A plan that ran and ended brings nothing back. */
   private freeIncluded(org: OrgState, plan: string): void {
@@ -1530,13 +1554,15 @@ export class Ledger {
       // It was ending only for the change this one replaces: so was what ended with it.
       if (current.endedWith === 'next') this.freeDependents(org, current.line);
       // A yearly plan charged by the month for now is compared and changed at the month's prices. The new one goes by the year from the next month.
-      const by = current.paid?.monthly && current.paid.to >= today ? { ...current, interval: 'month' as const } : current;
+      // MUT-2886: written since for this month. When the upgrade was paid, nothing was.
+      const waited = startOn === undefined ? this.waitedFor(org, c, today) : [];
+      const by = !waited.length && current.paid?.monthly && current.paid.to >= today ? { ...current, interval: 'month' as const } : current;
       const now = by.interval === interval ? price : this.price(org, { ...line, interval: by.interval }, account.currency, day);
       if (trialing(current, today) && day <= today) {
         if (current.trialEndsOn) line.trialEndsOn = current.trialEndsOn;
         org.lines = org.lines.filter((l) => l !== current);
       } else if (startOn === undefined && now > this.price(org, by, account.currency, day)) {
-        this.upgrade(orgId, org, by, line, now, account, today);
+        this.upgrade(orgId, org, by, line, now, account, today, waited);
         org.lines = org.lines.filter((l) => l !== current);
       } else {
         // One that starts with a new payer never starts before them. The plan before it stays until then, unless its owner ended it.
@@ -1577,6 +1603,7 @@ export class Ledger {
     } else if (c.trialDays && org.trialLeft?.[app]! >= day) line.trialEndsOn = org.trialLeft![app]!;
     else if (c.kind === 'flat' && day <= today) {
       // Beside a given plan whose last day is known, only up to that.
+      if (c.plan) for (const key of this.waitedFor(org, c, today)) this.takeBack(org, key);
       if (!c.plan) this.endBesideGift(org, app);
       this.chargeFlat(orgId, line, day, today);
       if (this.openCharges(orgId).length) throw new EngineError('PAYMENT_FAILED');
@@ -1665,16 +1692,22 @@ export class Ledger {
     }
   }
   /** A bigger plan starts now: the new price for the days left, less the old one's for the same days. The renewal day stays. */
-  private upgrade(orgId: string, org: OrgState, from: OwnLine, to: OwnLine, price: number, account: Account, today: Day): void {
-    const paid: Paid | null = from.paid && from.paid.to >= today ? from.paid : null;
+  private upgrade(orgId: string, org: OrgState, from: OwnLine, to: OwnLine, price: number, account: Account, today: Day, waited: readonly string[]): void {
+    for (const key of waited) this.takeBack(org, key);
+    const paid: Paid | null = !waited.length && from.paid && from.paid.to >= today ? from.paid : null;
     // Nothing is paid ahead: it is charged as one that starts today, by the year for a whole year.
     // Another account pays from next month: this one pays the month's price, and never the year (BAR-350).
     const whole = { ...to, interval: from.interval }, as = this.due(org, whole, today), byMonth = !paid && as !== whole;
     const fresh = this.coverage(org, as, today), full = byMonth ? this.price(org, as, account.currency, today) : price;
     const left = paid ? this.leftOf(from, paid, today) : fresh.share;
-    const credit = paid ? Math.round(this.price(org, from, account.currency, paid.from) * left) : 0;
+    const credit = paid ? Math.round(this.price(org, { ...from, ...(paid.as ? { line: paid.as.line, since: paid.as.since } : {}) }, account.currency, paid.as?.on ?? paid.from) * left) : 0;
     this.charge(orgId, { line: to, month: monthOf(today), amountMinor: Math.max(0, Math.round(full * left) - credit), currency: account.currency, covers: { from: today, to: paid?.to ?? fresh.period.to } }, today);
     to.paid = { from: today, to: paid?.to ?? fresh.period.to, ...(paid?.monthly || byMonth ? { monthly: true as const } : {}) };
+    // MUT-2886: a later month was charged under the smaller plan while this was held. It isn't charged again, and is worth what was paid for it.
+    const later = from.paid && from.paid.from > today ? from.paid : undefined;
+    // A year of the smaller plan isn't a year of the bigger one: it stays held, and is refunded.
+    if (later && monthOf(later.from) !== monthOf(later.to)) throw new Error('a year was charged under the plan before');
+    if (later) to.paid = { ...later, from: today, as: later.as ?? { line: from.line, since: from.since, on: later.from } };
     if (this.openCharges(orgId).length) throw new EngineError('PAYMENT_FAILED');
   }
   /** The part of an interval's price that the days from `day` on stand for. */
