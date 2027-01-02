@@ -1,3 +1,9 @@
+## 2027-01-02 - A month that was read-only all through isn't charged by count, also when the bill is paid before the count comes (MUT-2906, BAR-372)
+- Why: the count looked at what is unpaid now. Paid on 2 April, March was charged in full on 4 April though it was read-only all month.
+- `ledger.ts`: when something is on again, each month it was off all through is written on the organization (`closed`), and `setQuantity` reads it. This also holds for a second read-only stretch of a business whose days can't pass. A month that was open for some of its days is charged as before.
+- The day a counted line went off is kept while it stays off (`wentOff`), also over two bills paid one by one. The contract is copied from platform 9b7916f, without the rules country (MUT-2902). Left: MUT-2919.
+- Tests written, not run (Basel, 2 January).
+
 ## 2027-01-02 - A pack beside a yearly plan that is ending is charged to its last day; a pack for a smaller plan booked next is sold (MUT-2905, BAR-375, BAR-374)
 - Why: once a plan paid by the year was ended, its monthly pack stayed on to the plan's last day and was never charged again.
 - `ledger.ts`: a pack whose last day is its plan's is charged until then, and its owner can still take it off sooner (`canEndOn`). One the owner took off is not charged again. A yearly pack that ends before its next year is over goes by the month. `tooEarly` lets a pack for a smaller plan booked next be sold while another bought plan of the app is on.
