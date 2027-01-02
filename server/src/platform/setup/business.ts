@@ -115,7 +115,7 @@ export function setupBusinessRoutes(app: OpenAPIHono<AppEnv>, options: SetupBusi
     const versions = versionsOf(current);
     return c.json({
       ...current.name,
-      ...(isMalafatFirm(current.organization) ? { nameManagedInMalafat: true } : {}),
+      nameManagedInMalafat: isMalafatFirm(current.organization),
       ...legal,
       ...(rights.taxNumbers ? { companyNumber, vatFileNumber, withholdingFileNumber } : {}),
       address: current.address,
