@@ -450,7 +450,13 @@ export async function buildMe(
   // MUT-2611: a Partner of a connected firm may open its Malafat, where the firm's name and currency are changed.
   const partnerFirms = loaded.filter(({ organization, membership, malafatConnected }) => malafatConnected && organization.memberSyncAt !== null && membership.role === 'OWNER');
   const malafatUrls = new Map(
-    await Promise.all(partnerFirms.map(async ({ organization }) => [organization.id, malafatOfficeUrlOf((await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT'))?.displayName)] as const)),
+    await Promise.all(
+      partnerFirms.map(async ({ organization }) => {
+        const connection = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
+        // A connection no key bound (provisioning, the operator) is named after the firm, not by Malafat.
+        return [organization.id, malafatOfficeUrlOf(connection?.connectedByApiKeyId ? connection.displayName : null)] as const;
+      }),
+    ),
   );
   // MUT-2420 (ADR-785): what each business's rules offer, in one read.
   const businessIds = loaded.filter(({ organization }) => isBusinessProfile(organization)).map(({ organization }) => organization.id);

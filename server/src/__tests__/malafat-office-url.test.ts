@@ -21,11 +21,11 @@ describe('malafatOfficeUrlOf', () => {
 });
 
 describe('GET /v1/me on a Malafat firm', () => {
-  async function profileOf(role: MalafatRole, connectionName: string) {
+  async function profileOf(role: MalafatRole, connectionName: string, boundByKey = true) {
     const h = await delegatedHarness({ app: {} });
     const office = await malafatFirm(h);
     const connection = (await h.store.integrations.findByOrganizationAndProvider(office.organizationId, 'MALAFAT'))!;
-    await h.store.integrations.connect({ organizationId: office.organizationId, provider: 'MALAFAT', externalTenantId: connection.externalTenantId, displayName: connectionName, connectedByApiKeyId: connection.connectedByApiKeyId!, at: new Date() });
+    await h.store.integrations.connect({ organizationId: office.organizationId, provider: 'MALAFAT', externalTenantId: connection.externalTenantId, displayName: connectionName, connectedByApiKeyId: boundByKey ? connection.connectedByApiKeyId! : null, at: new Date() });
     const me = await read(await h.app.request('/v1/me', { headers: (await lawyer(h, office, role)).cookie }));
     return me.profiles.find((p: { id: string }) => p.id === office.organizationId);
   }
@@ -36,6 +36,10 @@ describe('GET /v1/me on a Malafat firm', () => {
 
   it.each(['BOOKKEEPER', 'ASSOCIATE'] as const)('gives a %s none', async (role) => {
     expect(await profileOf(role, 'Sader Law (sader.malafat.app)')).not.toHaveProperty('malafatUrl');
+  });
+
+  it('gives none where no key of Malafat named the connection', async () => {
+    expect(await profileOf('PARTNER', 'Sader (other.malafat.app)', false)).not.toHaveProperty('malafatUrl');
   });
 
   it('gives none where the connection names no address', async () => {
