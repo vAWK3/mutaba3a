@@ -100,6 +100,7 @@ This is the one question list for the accountant. Answers go to the register (`f
 
 8. Barmajiyat Ltd היא חברה בריטית שנשלטת על ידי תושב ישראל; לפי הבנתנו היא תושבת ישראל לצורכי מס. האם יכולה לפתוח תיק מע"מ בישראל (עוסק), ומה נדרש לשם כך? [לאימות: מעמד התושבות]
 9. לגבי לקוחות בישראל: (א) האם נאראבנד משמשת כמוכרת או כסוכנת, ואיזה מודל מתאים; (ב) כיצד מטופל מע"מ ברישיון בין החברות בתמחור עלות + 5%; (ג) מי מנפיק את מסמך המס ללקוח; (ד) כיצד לנסח את הרישיון כך שלא יהיה תת-רישיון של שירותי שע"ם, לאור סעיף 5(2) במכתב ההתחייבות.
+10. חשבונית שדווחה בקובץ PCN874 וקיבלה מספר הקצאה רק לאחר ההגשה: האם די בקובץ מתוקן לאותה תקופה, או שנדרשות שורות ביטול ודיווח מחדש? וכשמספר המע"מ של הלקוח לא הודפס על החשבונית, האם נכון לדווח את השורה עם מספרו?
 
 בברכה,
 באסל סאדר
@@ -113,4 +114,5 @@ This is the one question list for the accountant. Answers go to the register (`f
 - Question 8 has no ticket of its own. MUT-700 is the nearest; open a Jira task if Basel wants it tracked separately.
 - Question 8's premise (the UK company is an Israeli tax resident) is Basel's understanding, not checked by a source in the repo. The question asks the accountant to confirm it.
 - The Hebrew is a draft by the author of this file, not a reviewed text. Basel reviews and approves wording and names before anything is sent.
+- Question 10 comes from MUT-2799.
 - Nothing in this list has been sent to the accountant or to the Tax Authority.

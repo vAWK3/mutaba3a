@@ -10350,7 +10350,7 @@ export interface IssuingRepository {
   identityRows(after: string | null, limit: number): Promise<IssuerIdentityRow[]>;
   /** MUT-1963 (ADR-554 d7): the reconcile job's write for one profile, one transaction; `stale` when the identity moved on. Never touches issued documents. */
   reconcileIdentity(organizationId: string, write: IdentityReconcileWrite, at: Date): Promise<'applied' | 'stale'>;
-  /** MUT-924 (ADR-552): a document's clearances, oldest first; empty when it needed none. Readers still use `allocationNumber`. */
+  /** MUT-924 (ADR-552): a document's clearances, oldest first; empty when it needed none. Readers use `allocationNumber`; the PCN874 also reads late numbers (MUT-2799). */
   clearances(organizationId: string, documentId: string): Promise<IssuedDocumentClearanceRecord[]>;
   /** MUT-2829: the document this request issued, or null. Its answer may have been lost after it was written. */
   issuedByKey(organizationId: string, requestKey: string): Promise<IssuedDocumentRecord | null>;

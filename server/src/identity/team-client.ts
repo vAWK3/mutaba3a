@@ -106,7 +106,7 @@ export class TeamClient {
 
   /** 0.32.0: the business's logo, a PNG or a JPEG of at most 256 KB. 400 LOGO_TYPE, 413 LOGO_TOO_LARGE. */
   async setLogo(orgId: string, bytes: Uint8Array, contentType: string): Promise<void> {
-    await this.call('PUT', `/v1/orgs/${encodeURIComponent(orgId)}/logo`, new Blob([bytes], { type: contentType }));
+    await this.call('PUT', `/v1/orgs/${encodeURIComponent(orgId)}/logo`, new Blob([bytes as Uint8Array<ArrayBuffer>], { type: contentType }));
   }
 
   /** 0.33.0: takes away the logo MTB3A sent. */
