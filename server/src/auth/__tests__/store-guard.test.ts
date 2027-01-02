@@ -118,6 +118,8 @@ describe('STORE_ACCESS', () => {
       // MUT-559: the public invite signup, and selectProfile's last-viewed stamp, both on the unguarded store.
       // MUT-565: selectProfile's rank read, on the store beneath the guard.
       'accountantGrants.countActiveBefore',
+      // MUT-2892: from the public waiting route.
+      'accountantGrants.openTeamInvite',
       'accountantGrants.signupAndAccept',
       'accountantGrants.touchViewed',
       // MUT-981: the accountant-message dispatcher (a job) and the retention prune, on the unguarded store.
@@ -147,6 +149,7 @@ describe('STORE_ACCESS', () => {
       // BAR-38 (ADR-711 d5): the Identity link, read and written by the identity sign-in routes on the raw store.
       'barmajiyatIdentities.findByUid',
       'barmajiyatIdentities.link',
+      'barmajiyatIdentities.noteEmail',
       'barmajiyatIdentities.unlink',
       // MUT-358: grants, links, trial starts and Stripe's mirror are the operator's (and, from MUT-360, the webhook's).
       // MUT-360: the Stripe webhook's event bookkeeping, also on the unguarded store.

@@ -10,8 +10,9 @@ import type { LedgerStore } from './repositories/ports.js';
  *   no agent connects or calls, grant and AGENT_ACCESS_FOR_ALL notwithstanding. Never named in /v1/me's features.
  * `receipt_reading` was MUT-441's per-person grant for server reading; MUT-659 (Basel, 2026-11-22) reads everyone's
  * receipts while SERVER_OCR is on, so it is no longer a feature (its old grant rows were revoked by migration).
- * `accountant_access`: as an owner, the person may invite an accountant and make share links (MUT-577), while
- *   ACCOUNTANT_ACCESS / SHARE_LINKS are on. Listing and revoking need no feature; accountants and link visitors neither.
+ * `accountant_access`: as an owner, the person may make share links (MUT-577), while SHARE_LINKS is on. Inviting an
+ *   accountant needs no grant (MUT-2892, Basel, 2027-01-02: "Yes, every owner"), only ACCOUNTANT_ACCESS; the off row
+ *   stops both. /v1/me names `accountant_invites` for that. Listing and revoking need neither; accountants and link visitors neither.
  * `invoicing`: the person's business profiles issue invoices, receipts and credit notes (MUT-568, D1). Checked on the
  *   profile's owner, so co-owners and accountants under a grant see what the owner's flag allows.
  * `partner_program`: the person is an approved partner (MUT-580, epic MUT-579): they have a /join link and the people
@@ -79,13 +80,13 @@ export type FeatureEntry = { kind: 'launch'; keptOff?: KeptOff } | { kind: 'per_
 const ON_BY_DEFAULT: FeatureEntry = { kind: 'launch' };
 const PER_PERSON: FeatureEntry = { kind: 'per_person' };
 /** The three that still need a grant for each person when the rule was made (Basel, 2026-12-25). */
-const needsGrant = (ticket: string): FeatureEntry => ({ kind: 'launch', keptOff: { by: 'Basel', since: '2026-12-25', why: `${ticket}: opens per person, by an operator grant` } });
+const needsGrant = (ticket: string, what = ''): FeatureEntry => ({ kind: 'launch', keptOff: { by: 'Basel', since: '2026-12-25', why: `${ticket}: ${what}opens per person, by an operator grant` } });
 
 /** Every name in FEATURES, so a new one can't ship without saying what it is. A new feature is ON_BY_DEFAULT. */
 export const FEATURE_REGISTRY: Readonly<Record<Feature, FeatureEntry>> = {
   agent_access: ON_BY_DEFAULT,
   agent_access_off: { kind: 'deny' },
-  accountant_access: needsGrant('MUT-577'),
+  accountant_access: needsGrant('MUT-577', 'PIN share links only, '),
   invoicing: ON_BY_DEFAULT,
   partner_program: PER_PERSON,
   email_receipts: ON_BY_DEFAULT,
@@ -220,6 +221,15 @@ export async function featureOnFor(store: Pick<LedgerStore, 'features'>, userId:
  */
 export async function hasFeature(store: Pick<LedgerStore, 'features'>, userId: string, feature: Feature): Promise<boolean> {
   return holdsFeature(await store.features.activeFor(userId), feature);
+}
+
+/** MUT-2892: every owner may invite an accountant unless the operator turned accountant access off for them. Not share links. */
+export function mayInviteAccountant(held: readonly string[]): boolean {
+  return !isOff(held, 'accountant_access');
+}
+
+export async function canInviteAccountant(store: Pick<LedgerStore, 'features'>, userId: string): Promise<boolean> {
+  return mayInviteAccountant(await store.features.activeFor(userId));
 }
 
 /**

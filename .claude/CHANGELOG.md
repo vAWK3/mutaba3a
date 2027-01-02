@@ -1,7 +1,7 @@
 ## 2027-01-02 - A business that kept its details in Team starts here with them (MUT-2898, ADR-846)
 - Why: since BAR-378 a business exists without MTB3A, and BAR-379 keeps its details in the Team service. Without this, connecting MTB3A would start with an empty record and ask for everything again.
 - Changed: a record made from Team (the owner's first visit, or an app's sign-up with `organizationId`) is filled with the legal details, address and its country, contacts, colour, links, letterhead, signature and stamp, only where MTB3A has none. Then Team is told "taken", once. A stop on the way is finished by the next visit. No API change, no new text.
-- Release: migration `20270102140000_mut2898_team_details` (one empty table, two nullable columns). Before or together with BAR-379's deploy (before-release.md).
+- Release: migration `20270102150000_mut2898_team_details` (one empty table, two nullable columns). Before or together with BAR-379's deploy (before-release.md).
 - Files: server/src/identity/{team-details,team-details-save,team-client,team-businesses}.ts, issuing/held-letterhead.ts, routes/partner-provisioning.ts, both stores; tests team-details, team-client-details, the storage contracts.
 
 ## 2027-01-02 - No record for a business that never connected MTB3A (MUT-2901)
@@ -9,6 +9,15 @@
 - Changed: a Team business gets its record only when `mtb3a` is in its `apps`; one not connected is asked about again after a minute.
 - Release: before `TEAM_PROFILE_LIST` goes on after the BAR-378 deploy (before-release.md).
 - Files: server/src/identity/team-businesses.ts; test team-businesses.
+
+## 2027-01-02 - An accountant invited from the business's setup page reaches the client's books (MUT-2892, ADR-845)
+- Why: the setup page keeps the invitation in the Team service, which MTB3A never read: the person ended in their own books with no client.
+- Changed: after a Barmajiyat sign-in the portal asks `POST /v1/accountant-invites/waiting` and opens the invitation's own page before anything else: make the account or accept, then the client's books. Nobody new is asked whether they have an account on this path. `/waiting-invite?invite=<id>` is where the setup page and its mail send people (the phone app would take `/accountant-invite` and drop it). Only that Barmajiyat account can accept. Invitations already sent work while open, and for people already stuck at their next sign-in.
+- Changed: every owner may invite an accountant, with no operator grant (Basel, 2027-01-02). PIN share links and "Download a period" stay per person (`accountant_access`).
+- Fixed: an accountant's invite that ran out no longer blocks accepting that accountant's own request.
+- Not covered: an office that pressed Accept on the setup page (MUT-2682); the phone app. Not tested in a browser.
+- Migration: 20270102140000_mut2892_team_accountant_invite (three nullable columns). API 1.714.0-mut2892.
+- Files: server/src/accountants/{team-invites,team-offer}.ts, routes/accountants.ts, accountant-requests.ts, repositories; src/hosted/pages/auth/identity/IdentityReturnPage.tsx, pages/accountant-invite/AcceptInvitePage.tsx.
 
 ## 2027-01-02 - MUT-2890: a re-downloaded PCN874 period knows what a supplier marked abroad takes out
 

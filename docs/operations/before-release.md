@@ -35,7 +35,7 @@ Never two on the same evening without a check between them.
 
 - [ ] **MUT-2901 before `TEAM_PROFILE_LIST` (`team_profile_list`) goes on after the BAR-378 deploy:** the API released must include it. A safeguard: the API checks itself that MTB3A is connected before it makes a record, and doesn't rely only on the Team service hiding the business.
 
-- [ ] **MUT-2898 before or together with the Team service's BAR-379 deploy** (and BAR-389, BAR-390): from that deploy a business may keep its details in Team, and an API without MUT-2898 would start its record empty when it connects MTB3A, and never fill it later. MUT-2898 first is safe: while Team has no such routes, a new business stays marked and is asked about again on a later visit. Migration `20270102140000_mut2898_team_details` runs with the API.
+- [ ] **MUT-2898 before or together with the Team service's BAR-379 deploy** (and BAR-389, BAR-390): from that deploy a business may keep its details in Team, and an API without MUT-2898 would start its record empty when it connects MTB3A, and never fill it later. MUT-2898 first is safe: while Team has no such routes, a new business stays marked and is asked about again on a later visit. Migration `20270102150000_mut2898_team_details` runs with the API.
 
 - [x] 2026-12-31: Basel approved two new texts in English, Arabic and Hebrew: "Older than 12 months" (`hosted.waiting.older`) and "Mark {count} expenses Without receipt?" (`hosted.waiting.confirmNoReceipt`).
 - [x] 2026-12-30: Basel approved two new texts in English, Arabic and Hebrew: "Subscriptions aren't open yet." (`hosted.billing.openSoon`) and "Required while you issue documents." (`hosted.twoFactor.requiredNoteIssuing`).

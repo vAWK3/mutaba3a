@@ -635,6 +635,8 @@ const app = createApp({
   // BAR-77: the passkey service (the offer's passkey count, the door's kill switch); unset = the offer is hidden for linked accounts, the door stays on.
   passkeyService: config.PASSKEY_SERVICE_URL && config.PASSKEY_SERVICE_SECRET ? createPasskeyServiceClient({ baseUrl: config.PASSKEY_SERVICE_URL, app: 'mtb3a', secret: config.PASSKEY_SERVICE_SECRET }) : null,
   // BAR-78: the MIRROR reconciler (every 5 minutes on the scheduler); off = the job answers 404.
+  // MUT-2892: an accountant invited from the setup page finds the invitation when they sign in with Barmajiyat.
+  teamAccountantInvites: teamVisitClient,
   // BAR-69: /v1/me's profile list follows the Team service (off = MTB3A's own list).
   teamProfiles: config.TEAM_PROFILE_LIST && teamClient && teamChecker && teamOrgsOf ? createTeamProfilesView({ identities: store.barmajiyatIdentities, client: teamClient, checker: teamChecker, logger, orgsOf: teamOrgsOf }) : null,
   // BAR-131: a business its owner started in another app gets its record when they open MTB3A.

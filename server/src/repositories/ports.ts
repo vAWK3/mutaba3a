@@ -1,3 +1,4 @@
+import type { TeamInviteRef } from '../accountants/team-offer.js';
 import type { CopyKind } from '../issuing/copies.js';
 import type { ClearanceToWrite } from '../issuing/clearance.js';
 import type { Contacts, ContactsPatch } from '../issuing/held-contacts.js';
@@ -5469,7 +5470,31 @@ export interface AccountantGrantRecord {
   canWrite: boolean;
   /** MUT-2001 (ADR-626): how the grant came about. */
   origin: AccountantGrantOrigin;
+  /** MUT-2892: the Barmajiyat Team invitation this was opened from (accountants/team-offer.ts); null on MTB3A's own. */
+  teamInviteId: string | null;
+  teamInviteExpiresAt: Date | null;
+  /** The Barmajiyat account that may accept it. */
+  teamInviteUid: string | null;
   createdAt: Date;
+}
+
+/** MUT-2892: a waiting Team invitation, opened as an MTB3A invite for a short while (`expiresAt`). */
+export interface OpenTeamInviteInput {
+  organizationId: string;
+  /** Normalised (normalizeEmail): the address Barmajiyat verified. */
+  inviteEmail: string;
+  /** The person's MTB3A account, when they have one. */
+  accountantUserId: string | null;
+  invite: TeamInviteRef;
+  canWrite: boolean;
+  locale: UserLocale;
+  invitedByUserId: string | null;
+  tokenDigest: string;
+  at: Date;
+  expiresAt: Date;
+  max: number;
+  /** Written only when the grant is made, not when it is opened again. */
+  auditFor(grant: AccountantGrantRecord): AuditEventInput[];
 }
 
 export interface InviteAccountantInput {
@@ -5987,6 +6012,8 @@ export interface AccountantRequestRepository {
 }
 
 export interface AccountantGrantRepository {
+  /** MUT-2892: the PENDING grant for a Team invitation, made or opened again with a fresh token; null when it is not to be opened (`decideTeamOffer`). Under the profile's lock. */
+  openTeamInvite(input: OpenTeamInviteInput): Promise<AccountantGrantRecord | null>;
   /**
    * One transaction under the profile's row lock: ends an expired PENDING invite to the same address, then refuses
    * when a live one exists (`already_invited`) or the profile holds `max` live grants (`limit`), else creates a PENDING
