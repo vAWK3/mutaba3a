@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.706.0-mut2869
+  version: 1.707.0-mut2869
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -57478,6 +57478,35 @@ components:
         - essential
         - recommended
         - next
+    BusinessNamesAndLogo:
+      type: object
+      properties:
+        name:
+          type: string
+        names:
+          type: object
+          properties:
+            ar:
+              type: string
+              nullable: true
+            en:
+              type: string
+              nullable: true
+            he:
+              type: string
+              nullable: true
+          required:
+            - ar
+            - en
+            - he
+          description: The name per language, null where none is set.
+        logo:
+          type: boolean
+          description: GET /v1/business-brand/logo has the file.
+      required:
+        - name
+        - names
+        - logo
     UpdateBusinessBrandRequest:
       type: object
       properties:
@@ -109130,7 +109159,7 @@ paths:
         - serviceToken: []
           identityToken: []
       summary: Change the name, names per language, colour or social links (MUT-2506)
-      description: "Owners and co-owners. If-Match: the group’s `version`. 404 while BUSINESS_SETUP is off."
+      description: "Owners and co-owners. A Malafat firm’s main name is changed in Malafat (MANAGED_IN_MALAFAT, field `name`; MUT-2891); the names per language, colour and links still change here. If-Match: the group’s `version`. 404 while BUSINESS_SETUP is off."
       parameters:
         - schema:
             $ref: "#/components/schemas/SetupProvider"
@@ -109202,7 +109231,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; BRAND_IMPORT_PENDING; OPERATION_IN_PROGRESS for a key still running
+          description: CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; BRAND_IMPORT_PENDING, MANAGED_IN_MALAFAT; OPERATION_IN_PROGRESS for a key still running
           content:
             application/json:
               schema:
@@ -122495,6 +122524,67 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: "VALIDATION_FAILED: If-Match, or a field (details.field); PAGE_LAYOUT_OFF"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-brand/names:
+    get:
+      tags:
+        - Issuing
+      summary: The business’s names and whether it has a logo, for every member (MUT-2891)
+      description: Every member of the business profile, whatever their role, and nothing else of the brand record. On a business profile only (404 otherwise). Since 1.706.0-mut2891.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The names
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessNamesAndLogo"
+        "403":
+          description: INSUFFICIENT_SCOPE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not a business profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-brand/logo:
+    get:
+      tags:
+        - Issuing
+      summary: The business’s logo, for every member (MUT-2891)
+      description: The logo printed on new documents, for every member of the business profile, whatever their role. 404 without one, and on a profile that is not a business. Since 1.706.0-mut2891.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The image
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "403":
+          description: INSUFFICIENT_SCOPE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No logo, or not a business profile
           content:
             application/json:
               schema:

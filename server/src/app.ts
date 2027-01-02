@@ -1189,7 +1189,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.706.0-mut2869';
+export const API_VERSION = '1.707.0-mut2869';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -2732,7 +2732,7 @@ export function createApp(input: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-2418 (ADR-785): the business's own billing address.
   app.route('/', billingDetailsRoutes(store));
   // MUT-1883 (ADR-542): the business profile as one record, and its brand's own fields.
-  app.route('/', businessBrandRoutes(store));
+  app.route('/', businessBrandRoutes(store, deps.store));
   // MUT-1407: an accountant's client numbers and notes; `baseStore` for the plan check, as the VAT periods.
   // MUT-1837: the accountant's search across their client books' issued documents (ACCOUNTANT_ACCESS, 404 while off).
   // MUT-2542 (ADR-758): Waiting for you, on a profile and across an accountant's clients.

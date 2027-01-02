@@ -13,6 +13,7 @@ const ART_DIR = new URL('../../../../src/hosted/public/mail/v2/', import.meta.ur
 const FRAME = { to: 'sara@example.test', artOrigin: 'https://app.example.test', websiteOrigin: 'https://www.example.test' };
 const OFF = 'https://app.example.test/mail-off?mail=weekly-guide#tok_ABC123def';
 const LOCALES: UserLocale[] = ['ar', 'en', 'he'];
+const PROMOTIONAL = { en: 'This is a promotional email from MTB3A', ar: 'هذه رسالة إعلانية من متابعة', he: 'זוהי הודעה שיווקית מ-MTB3A' };
 const cases = WEEKLY_GUIDE_ORDER.flatMap(({ guideId }) => LOCALES.filter((l) => guideTextOf(guideId, l)).map((locale) => ({ guideId, locale })));
 const render = (guideId: (typeof WEEKLY_GUIDE_ORDER)[number]['guideId'], locale: UserLocale) =>
   renderMail('weekly-guide', locale, { guideId, link: `https://app.example.test/?guide=${guideId}`, offLink: OFF }, FRAME);
@@ -33,13 +34,15 @@ describe('weekly guide mail', () => {
     expect(mail.text).toContain(`${WORDS[locale].stop}\n${OFF}`);
     for (const part of [seen(mail.html), mail.text]) {
       expect(part).toContain(SENDER_LINE);
-      expect(part).not.toMatch(/promotional|פרסומת|إعلان|ترويج|advertis|שיווקית/i);
+      // MUT-2877 (Basel, 2027-01-02): the footer's one line says it is promotional; no advertisement wording anywhere else.
+      expect(part).toContain(PROMOTIONAL[locale]);
+      expect(part.replace(PROMOTIONAL[locale], '')).not.toMatch(/promotional|פרסומת|إعلان|ترويج|advertis|שיווקית/i);
     }
   });
 
   it('closes with the signature, the way out and the sender, and no recipient or Privacy line (BAR-358)', () => {
     const mail = render('receipts-by-email', 'en');
-    expect(mail.text.trim().split('\n\n').at(-1)).toBe(`${WORDS.en.signature('MTB3A')}\n${WORDS.en.stop}\n${OFF}\n${SENDER_LINE}`);
+    expect(mail.text.trim().split('\n\n').at(-1)).toBe(`${WORDS.en.signature('MTB3A')}\n${WORDS.en.stop}\n${OFF}\n${PROMOTIONAL.en}\n${SENDER_LINE}`);
     expect(mail.html).not.toContain('sara@example.test');
     expect(mail.html).not.toContain('/privacy');
     expect(mail.html).not.toContain('Narabnd');

@@ -67566,7 +67566,7 @@ export interface paths {
         head?: never;
         /**
          * Change the name, names per language, colour or social links (MUT-2506)
-         * @description Owners and co-owners. If-Match: the group’s `version`. 404 while BUSINESS_SETUP is off.
+         * @description Owners and co-owners. A Malafat firm’s main name is changed in Malafat (MANAGED_IN_MALAFAT, field `name`; MUT-2891); the names per language, colour and links still change here. If-Match: the group’s `version`. 404 while BUSINESS_SETUP is off.
          */
         patch: {
             parameters: {
@@ -67636,7 +67636,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; BRAND_IMPORT_PENDING; OPERATION_IN_PROGRESS for a key still running */
+                /** @description CONFLICT, details.reason VERSION_MISMATCH with details.current { version, values } (IDs and employee numbers as last 4 only), ACCOUNT_NOT_CONNECTED or ACCOUNT_UNAVAILABLE; BRAND_IMPORT_PENDING, MANAGED_IN_MALAFAT; OPERATION_IN_PROGRESS for a key still running */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -87798,6 +87798,121 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-brand/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business’s names and whether it has a logo, for every member (MUT-2891)
+         * @description Every member of the business profile, whatever their role, and nothing else of the brand record. On a business profile only (404 otherwise). Since 1.706.0-mut2891.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The names */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessNamesAndLogo"];
+                    };
+                };
+                /** @description INSUFFICIENT_SCOPE */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not a business profile */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/business-brand/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business’s logo, for every member (MUT-2891)
+         * @description The logo printed on new documents, for every member of the business profile, whatever their role. 404 without one, and on a profile that is not a business. Since 1.706.0-mut2891.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The image */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/png": string;
+                        "image/jpeg": string;
+                    };
+                };
+                /** @description INSUFFICIENT_SCOPE */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No logo, or not a business profile */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -122079,6 +122194,17 @@ export interface components {
              * @enum {string|null}
              */
             next: "logo" | "brandColor" | "languages" | "signature" | "stamp" | "letterhead" | null;
+        };
+        BusinessNamesAndLogo: {
+            name: string;
+            /** @description The name per language, null where none is set. */
+            names: {
+                ar: string | null;
+                en: string | null;
+                he: string | null;
+            };
+            /** @description GET /v1/business-brand/logo has the file. */
+            logo: boolean;
         };
         /** @description A field left out keeps its value; null clears it (`pageLayout`: null resets it). MUT-1883 (ADR-542). Since 1.457.0-mut1883. */
         UpdateBusinessBrandRequest: {
