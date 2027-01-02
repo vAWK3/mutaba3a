@@ -386,7 +386,7 @@ describe('MUT-750 (ADR-290): the Israeli VAT survives every item change', () => 
   });
 
   // Seen in Stripe's sandbox on 2026-12-30 (billing-tax.md, check 5): it refuses `tax_rates` with `pending_if_incomplete`, and
-  // keeps the item's own rate when none is sent. Expected to fail until both changes stop sending it; then drop `.fails` and the test above.
+  // keeps the item's own rate when none is sent. Expected to fail until both changes stop sending it (MUT-2750); then drop `.fails` and the test above.
   it.fails.each([
     ['the yearly switch', (g: ReturnType<typeof gatewayWith>['gateway']) => g.switchToYearly({ ...SWITCH, taxRates: ['txr_il'] })],
     ['an upgrade', (g: ReturnType<typeof gatewayWith>['gateway']) => g.changePlan({ ...SWITCH, taxRates: ['txr_il'], plan: 'business' })],

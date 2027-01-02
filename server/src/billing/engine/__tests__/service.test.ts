@@ -146,7 +146,7 @@ describe('when the money and the answer come apart', () => {
       expect(addOn().map((c) => [c.month, c.status])).toEqual([['2027-04', 'paid']]);
     });
   }
-  it('a held upgrade retried leaves an add-on charge the card is already asked for, and its bill adds up (MUT-2885)', async () => {
+  it.each(['retried', 'closed'] as const)('a held upgrade retried leaves an add-on charge the card is already asked for, and that bill %s takes it once (MUT-2885)', async (end) => {
     const { h, orgId } = await paying();
     h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a', 'malafat'] }]));
     const uid = Object.values((await h.store.read()).accounts)[0]!.ownerUid;
@@ -168,9 +168,17 @@ describe('when the money and the answer come apart', () => {
     const april = (await h.store.heldPayments()).find((p) => p.id !== upgrade!.id)!;
     expect(april.lines.map((l) => l.line)).toContain('malafat.custom_domain');
     await retry(upgrade!.id);
-    // The job takes up a payment once it has been left a while.
-    h.setNow(new Date('2027-04-04T13:00:00Z'));
-    await retry(april.id);
+    const asked = h.collector.charged.length;
+    if (end === 'retried') {
+      // The job takes up a payment once it has been left a while.
+      h.setNow(new Date('2027-04-04T13:00:00Z'));
+      await retry(april.id);
+    } else {
+      // Nothing of it was kept: April, add-on and all, was never paid for, and is asked for the first time that takes money.
+      await h.engine.closeHeld(april.id, { reason: 'test', facts: {} });
+      for (const d of ['2027-04-05', '2027-04-06']) { h.setNow(new Date(`${d}T12:00:00Z`)); await h.engine.job(); }
+    }
+    expect(h.collector.charged.slice(asked)).toEqual(end === 'retried' ? [] : [april.totalMinor]);
     expect(await h.store.heldPayments()).toEqual([]);
     const bill = memory.amend((s) => s.invoices[april.documentId!]!);
     expect([bill.status, bill.totalMinor]).toEqual(['paid', april.totalMinor]);
