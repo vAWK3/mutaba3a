@@ -2659,6 +2659,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       return bytes;
     }
 
+    /** A copy to look at: marked "copy", and nothing is recorded. */
+    async function viewCopy(c: Context<AppEnv>, doc: IssuedDocumentRecord) {
+      const bytes = await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(store, doc.organizationId, doc), ...(await copyFactsOf(store, doc.organizationId, doc, c.get('now')())) }));
+      return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
+    }
+
     /**
      * MUT-641: the original goes out on exactly one produced copy, signed once and kept with that copy's index; a
      * retry of that copy gets the same bytes. Until an original has been signed and kept (a signing outage), the next
@@ -2830,8 +2836,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           return c.json({ url, expiresAt: new Date(expiresAt * 1000).toISOString() }, 200);
         }
         signer();
-        const bytes = await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(store, organization.id, doc), ...(await copyFactsOf(store, organization.id, doc, c.get('now')())) }));
-        return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
+        return viewCopy(c, doc);
       },
     );
 
@@ -2854,8 +2859,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const doc = await store.issuing.getById(p.organizationId, p.documentId);
         if (!doc) throw gone();
         signer();
-        const bytes = await signedViewCopy(c, doc, async () => renderPdf(renderIssuedDocumentPdf, doc, { mark: 'COPY', originalNumber: await originalNumberOf(store, doc.organizationId, doc), ...(await copyFactsOf(store, doc.organizationId, doc, c.get('now')())) }));
-        return pdf(c, bytes, `${doc.docType.toLowerCase()}-${doc.number}.pdf`);
+        return viewCopy(c, doc);
       },
     );
 
@@ -2866,7 +2870,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         tags: ['Issuing'],
         summary: 'Produce a copy of a document as a PDF (download, email, share, send)',
         description:
-          'Records the copy and prints its mark: the first copy ever produced is the original ("מקור"), every later one a copy ("העתק"). A retry with the same Idempotency-Key gets the same copy. MUT-641: digitally signed; the signed original is kept and every later request for it gets the same bytes. Until the original has been signed and kept (a signing outage), every produced copy is the original. MUT-1184: channel SEND needs a `recipient` and a GIVEN digital-document consent for it (or an inline `consent`), else 409 DIGITAL_CONSENT_REQUIRED and no copy is recorded.',
+          'Records the copy and prints its mark: the first copy ever produced is the original ("מקור"), every later one a copy ("העתק"). A retry with the same Idempotency-Key gets the same copy. MUT-641: digitally signed; the signed original is kept and every later request for it gets the same bytes. Until the original has been signed and kept (a signing outage), every produced copy is the original. MUT-1184: channel SEND needs a `recipient` and a GIVEN digital-document consent for it (or an inline `consent`), else 409 DIGITAL_CONSENT_REQUIRED and no copy is recorded. MUT-2875: on a read-only business every download, print and share is a copy whatever `mark` or an earlier Idempotency-Key says, and records nothing; SEND is 402 SUBSCRIPTION_LAPSED (since 1.704.0-mut2875).',
         security: PERSON_OR_MALAFAT,
         // Not the idempotency middleware (it replays JSON): the copy keeps its request key, so a retry gets the same copy and mark.
         middleware: [requireScope('issuing:write')] as const,
@@ -2882,6 +2886,14 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         // A server that can't sign records no copy.
         signer();
         const body = c.req.valid('json');
+        // MUT-2875: a read-only business takes its documents with it and changes nothing: a copy, as the view gives, with
+        // no copy recorded and no original made or used up. Sending is a write.
+        const refusal = c.get('lapseRefusal');
+        if (refusal) {
+          if (body.channel === 'SEND') throw refusal;
+          c.header('x-document-mark', 'COPY');
+          return viewCopy(c, doc);
+        }
         const key = c.req.valid('header')['idempotency-key'];
         const now = c.get('now')();
         // MUT-2800: a certified copy only where the country offers one. A document whose original never went out gives

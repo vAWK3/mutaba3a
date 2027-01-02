@@ -345,6 +345,11 @@ export type AppEnv = {
     accountantPlan: AccountantPlanConfig;
     /** MUT-361: on a person-level route, each of the person's profiles' entitlements (a cross-profile read leaves LOCKED ones out). */
     personEntitlements: ReadonlyMap<string, Entitlement>;
+    /**
+     * MUT-2875: on a read-only business, the refusal of a write, for a route the gate lets in because it also reads
+     * (READ_POSTS). Such a route writes nothing while this is set, and throws it for whatever can only write.
+     */
+    lapseRefusal: ApiError | undefined;
     /** MUT-447: report an error a route handled itself (a partial answer), as the shell reports an unhandled one (ADR-091). */
     reportError: (err: unknown) => void;
     /** MUT-735 (ADR-281): the payer's plan, when a metered action resolved it this request; the access log's route statistics read it. */

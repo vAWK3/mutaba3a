@@ -9855,7 +9855,7 @@ export const IssuedCopyRequestSchema = z
   .discriminatedUnion('channel', [
     z.object({
       channel: z.enum(['DOWNLOAD', 'EMAIL', 'SHARE', 'PRINT']),
-      mark: z.enum(['COPY', 'CERTIFIED_COPY']).optional().openapi({ description: 'MUT-2800: what to make once the original has gone out (COPY when absent). While it has not, the original is given whatever this says. CERTIFIED_COPY where the country has one, else 422 CERTIFIED_COPY_UNAVAILABLE. The response’s X-Document-Mark says what was made. Since 1.674.0-mut2799.' }),
+      mark: z.enum(['COPY', 'CERTIFIED_COPY']).optional().openapi({ description: 'MUT-2800: what to make once the original has gone out (COPY when absent). While it has not, the original is given whatever this says. CERTIFIED_COPY where the country has one, else 422 CERTIFIED_COPY_UNAVAILABLE. The response’s X-Document-Mark says what was made. A read-only business always gets COPY. Since 1.674.0-mut2799.' }),
     }),
     z.object({ channel: z.literal('SEND'), recipient: ConsentContactInputSchema, consent: InlineConsentSchema.optional() }),
   ])
@@ -9985,7 +9985,7 @@ export const DownloadCheckSchema = z
       })
       .openapi('DownloadCheckCopies')
       .nullable()
-      .openapi({ description: 'Null for someone who may not issue (an accountant): their downloads are copies, ask nothing.' }),
+      .openapi({ description: 'Null for someone who may not issue (an accountant) and on a read-only business: their downloads are copies, ask nothing.' }),
     allocation: z
       .object({ items: z.array(MissingAllocationItemSchema), total: z.number().int().openapi({ description: 'Every document of the business without a number.' }), requestUrl: z.string().nullable() })
       .nullable()

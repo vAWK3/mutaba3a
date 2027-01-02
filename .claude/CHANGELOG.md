@@ -1,3 +1,8 @@
+## 2027-01-02 - An unpaid business downloads and prints the documents it has issued (MUT-2875)
+- Why: Download and Print in the portal, and Share on the phone, are a POST that records the copy, so the billing gate refused them on a read-only business, which reads and exports everything.
+- Changed (server): the gate lets that route and the check before a download in. On a read-only business the file is the copy the view gives: nothing is recorded, and an original that never went out stays owed until the business is open again. Sending, issuing, cancelling and allocation numbers stay refused. An open business: unchanged. No migration, no switch, no new text. API 1.704.0-mut2875.
+- Files: server/src/billing/gate.ts, auth/{billing-gate,middleware}.ts, routes/{issuing,after-issue}.ts; test billing-gate-issued-copies (new).
+
 ## 2027-01-02 - Twelve access tests say what the routes decide (MUT-2876)
 - Why: the tests of 1 and 2 January were merged without being run, so main had twelve failures in the tests that guard who may do what. Each was read against its route: none was a hole.
 - Changed (tests only): the session lists know `POST /v1/members` (MUT-1893) and closing without a password, which asks for a fresh confirmation (MUT-2586); the two walks that met the money-right routes' 404 turn their switch on and see the 403 (MUT-2856). The money-right tests read Owed in the portal, whose routes never took Malafat's token, and Record records an Owed as a Bookkeeper does (ADR-815 d3). The free-plan seat test runs on the free Starter.

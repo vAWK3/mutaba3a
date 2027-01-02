@@ -28,6 +28,7 @@ export async function gateSelectedProfile(c: Context<AppEnv>, auth: SessionAuth,
   const standing = standingOf(entitlement.state);
   const effective = auth.access === 'accountant' && standing === 'locked' ? 'read-only' : standing;
   if (profileGateRefuses(effective, c.req.method, endpoint)) throw lapsedError(auth.organization.id, entitlement);
+  if (effective !== 'open') c.set('lapseRefusal', lapsedError(auth.organization.id, entitlement));
 }
 
 /**
