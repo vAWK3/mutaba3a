@@ -368,17 +368,24 @@ describe('MUT-2748: close', () => {
     expect(await o.run({ close: o.p.id, ...WHY })).toBe(0);
     const other = ((await o.h.call('POST', '/engine/v1/accounts', { uid: o.uid, body: { name: 'New', currency: 'ILS', billTo: { legalName: 'New', email: 'new@office.example.test', address: { country: 'IL' } } } })).body as { id: string }).id;
     await o.h.engine.saveCard(other, CARD);
-    const payers: string[] = [];
-    o.s.collector.collect = async (bill) => { payers.push(bill.customer); throw new Error('no answer'); };
+    o.s.collector.collect = async () => { throw new Error('no answer'); };
     expect((await o.h.call('PUT', `/engine/v1/orgs/${o.orgId}/payer`, { uid: o.uid, body: { accountId: other } })).status).toBe(503);
     const step = o.store.allPayments.find((p) => p.accountId === other && p.status === 'pending')!;
     expect(step.lines.map((l) => l.month)).toContain('2027-04');
     if (status === 'held') await o.store.write((tx) => tx.putPayment({ ...step, status, finishedAt: new Date() }));
     await o.advance('2027-04-07');
     await o.h.engine.job();
-    expect(new Set(payers).size).toBe(1);
     expect(await o.store.payment(step.id)).toMatchObject({ status });
-    expect(o.store.allPayments.filter((p) => p.documentId === o.p.documentId)).toHaveLength(1);
+    const ofFirst = () => o.store.allPayments.filter((p) => p.documentId === o.p.documentId && p.id !== o.p.id);
+    expect(ofFirst()).toEqual([]);
+    // Settled: paid by the new one, the first owes nothing; closed, the first is asked after all.
+    if (status === 'held') await o.h.engine.closeHeld(step.id, { reason: WHY.reason, facts: {} });
+    o.answers(true);
+    await o.h.engine.job();
+    expect([(await o.doc()).status, ofFirst().map((p) => p.status)]).toEqual(status === 'held' ? ['paid', ['paid']] : ['void', []]);
+    expect(o.store.charges.filter((c) => c.month === '2027-04')).toMatchObject([{ status: 'paid', accountId: status === 'held' ? o.accountId : other }]);
+    await o.advance('2027-04-20');
+    expect(ofFirst()).toHaveLength(status === 'held' ? 1 : 0);
   });
 
   it('MUT-2878: held when another card was tried: closing it is no refusal of that card, so nothing is off at once', async () => {
