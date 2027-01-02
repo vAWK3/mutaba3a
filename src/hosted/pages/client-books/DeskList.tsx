@@ -48,7 +48,7 @@ interface DeskListMore {
   onClient: (row: DeskRow) => void;
   onVat: (row: DeskRow) => void;
   onOpen: DeskRowActionsProps['onOpen'];
-  onSubscribe: () => void;
+  onSubscribe: DeskRowActionsProps['onSubscribe'];
 }
 
 export function DeskList({ rows, vatBy, now, label, onContact, payslips, hints, managers, more, requests }: DeskListProps) {

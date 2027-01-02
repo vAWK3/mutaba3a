@@ -97,4 +97,30 @@ features:
       - Not now writes the answer later and the offer is gone
       - I don't have an accountant writes stop and the offer is gone; Sharing shows one row, "Have an accountant now?", with Invite
       - In Arabic the offer reads right to left with the right-to-left art
-
+  - id: from-setup-page-phone
+    title: On a phone, an accountant invited from the Barmajiyat setup page makes the account and lands in the client's books (MUT-2892)
+    tier: secondary
+    tickets: [MUT-2892]
+    paths:
+      - src/hosted/pages/auth/identity/**
+      - server/src/accountants/team-invites.ts
+    steps:
+      - Open the invitation's link at 375 px and sign in with Barmajiyat, in Arabic, Hebrew and English
+      - Create the account with a name and the terms
+    expect:
+      - The invitation opens right after Barmajiyat, naming the business, with no horizontal overflow
+      - No password, no "do you have an account?", no goals or budget; the client's book opens
+  - id: from-setup-page-existing
+    title: On a phone, someone with an account accepts the setup page's invitation (MUT-2892)
+    tier: secondary
+    tickets: [MUT-2892]
+    paths:
+      - src/hosted/pages/auth/identity/**
+      - server/src/accountants/team-invites.ts
+    steps:
+      - Open the invitation's link at 375 px and sign in with Barmajiyat
+      - Accept
+      - Leave, then open Client books
+    expect:
+      - The client's book opens
+      - Client books shows on their own pages and lists that client, with no Add client

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ownedOrCoOwnedProfilesOf } from '../../personal-profile.js';
 import type { AuditEventInput, CreateUserInput, LedgerStore } from '../ports.js';
 
 /**
@@ -42,6 +43,16 @@ export function describeLedgerStoreCoOwnersContract(name: string, makeStore: () 
       const first = await store.memberships.grantOwner(partner.id, profile.id, at(2), MAX, granted(partner.id, profile.id));
       expect(first).toMatchObject({ kind: 'granted', created: true, membership: { userId: partner.id, organizationId: profile.id, role: 'OWNER' } });
       expect(await store.memberships.grantOwner(partner.id, profile.id, at(3), MAX, granted(partner.id, profile.id))).toMatchObject({ kind: 'granted', created: false });
+    });
+
+    it('MUT-2916: lists the profile for its creator and its co-owner, until the co-owner leaves', async () => {
+      const { store, creator, partner, profile } = await sharedProfile(await makeStore());
+      const lists = async (userId: string) => (await ownedOrCoOwnedProfilesOf(store, userId)).some((o) => o.id === profile.id);
+      expect([await lists(creator.id), await lists(partner.id)]).toEqual([true, false]);
+      await store.memberships.grantOwner(partner.id, profile.id, at(2), MAX, granted(partner.id, profile.id));
+      expect([await lists(creator.id), await lists(partner.id)]).toEqual([true, true]);
+      await store.memberships.removeOwner({ organizationId: profile.id, userId: partner.id, actorId: partner.id, at: at(3), requestId: null });
+      expect([await lists(creator.id), await lists(partner.id)]).toEqual([true, false]);
     });
 
     it('refuses the built-in personal profile, an owned Personal one and an operator firm', async () => {
