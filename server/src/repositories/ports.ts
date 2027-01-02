@@ -10727,6 +10727,17 @@ export interface LinkedDocumentRow {
   paymentLineIds: string[];
   /** MUT-2194: what a credit note takes off its original. */
   grossMinor: bigint;
+  /** MUT-2871: the money as issued and the shekels frozen on it (`legalAmountsOf`), and a credit note's ledger credit. */
+  currency: string;
+  subtotalMinor: bigint;
+  discountMinor: bigint;
+  netMinor: bigint;
+  vatMinor: bigint;
+  baseCurrency: string | null;
+  netBaseMinor: bigint | null;
+  vatBaseMinor: bigint | null;
+  grossBaseMinor: bigint | null;
+  creditId: string | null;
   /** MUT-2076: the date the document carries (a tax event's date). */
   documentDate: IsoDate;
   issuedAt: Date;
