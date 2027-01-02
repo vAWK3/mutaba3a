@@ -1,3 +1,4 @@
+import { HOME_COUNTRY } from '../../../issuing/export.js';
 import { legalAmountsOf } from '../../../issuing/legal-amounts.js';
 import type { DealerType } from '../../../issuing/types.js';
 import type { ExpenseRecord, IssuedDocumentRecord } from '../../../repositories/ports.js';
@@ -48,7 +49,9 @@ export function reportMonth(period: VatPeriod): string {
   return `${period.year}${String(period.firstMonth).padStart(2, '0')}`;
 }
 
+/** MUT-2874: as the uniform file (MUT-1853): a client abroad's number is never an Israeli VAT number, whatever its digits. */
 function customerTaxId(customer: IssuedDocumentRecord['customer']): string | null {
+  if (customer['country'] && customer['country'] !== HOME_COUNTRY) return null;
   const raw = customer['taxId'];
   return typeof raw === 'string' ? normalizeTaxId(raw) : null;
 }

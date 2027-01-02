@@ -1,3 +1,8 @@
+## 2027-01-02 - The detailed VAT report never writes a foreign client's number as an Israeli VAT number (MUT-2874)
+- Why: a foreign number that passed the Israeli check digit went out as an identified Israeli customer.
+- Changed (server): a client with a country other than IL is an `L` line with zeros, as in the uniform file. Israeli files: same bytes. No migration, no switch, no new text.
+- Files: server/src/jurisdictions/il/pcn874/export.ts and its test; docs/operations/tax-authority/pcn874/spec.md.
+
 ## 2027-01-02 - The detailed VAT report writes foreign-currency invoices in shekels (MUT-2870)
 - Why: it wrote their dollar, euro or dinar figures as shekels.
 - Changed (server): sales lines read `legalAmountsOf`, the figures frozen at issue; header totals follow. A document with no shekel figures stops the file. Shekel documents: same bytes. No migration, no switch, no new text.
