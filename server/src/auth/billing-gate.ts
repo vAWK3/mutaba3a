@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { routedGrantOf } from '../accountants/alert-routing.js';
 import { officeClientGrant } from '../accountants/office.js';
 import { entitlementsFor, standingOfPerson } from '../billing/coverage.js';
 import type { Entitlement } from '../billing/entitlement.js';
@@ -7,7 +8,7 @@ import { deskOfPerson } from '../client-records/service.js';
 import { payrollGrantOf } from '../payroll/access.js';
 import { withDetailsDeadline } from '../billing-details/deadline.js';
 import type { ApiError } from '../errors.js';
-import type { LedgerStore } from '../repositories/ports.js';
+import type { AccountantGrantRecord, LedgerStore } from '../repositories/ports.js';
 import { isReviewers } from '../reviewers.js';
 import type { AppEnv, SessionAuth, SessionIdentity } from './middleware.js';
 
@@ -115,13 +116,23 @@ async function opensClient({ c, userId, store }: GatedRequest, organizationId: s
   return (await officeClientGrant(store, userId, organizationId)) !== null || (await payrollGrantOf(store, userId, organizationId, true)) !== null;
 }
 
+/**
+ * `clientDoor` admits by the office's desk while offices are on. A conversation (MUT-2869) admits who holds a grant of
+ * their own, then whom the client's alerts reach: a manager, an office's other owner.
+ */
+async function askingGrant({ store, userId, endpoint }: GatedRequest, organizationId: string, officeOn: boolean): Promise<AccountantGrantRecord | null> {
+  const desk = () => (officeOn ? officeClientGrant(store, userId, organizationId) : null);
+  const own = async () => (await store.accountantGrants.findActive(userId, organizationId)) ?? (await routedGrantOf(store, userId, organizationId));
+  return /\/(threads|inquiries)(\/|$)/.test(endpoint) ? ((await own()) ?? (await desk())) : ((await desk()) ?? (await own()));
+}
+
 /** The office that holds the client in the path, else the one the person works in. A desk with no office is the person's own. */
 async function gateOffice(r: GatedRequest): Promise<void> {
   const { accountantGrants } = r.store;
   const officeOn = r.c.get('accountantOffice') === true;
   const id = pathProfileId(r);
-  // The grant `clientDoor` asks by, so the office judged is the one that asks.
-  const grant = !id ? null : officeOn ? await officeClientGrant(r.store, r.userId, id) : await accountantGrants.findActive(r.userId, id);
+  // The grant the route admits by, so the office judged is the one that asks.
+  const grant = id ? await askingGrant(r, id, officeOn) : null;
   if (grant) return grant.officeOrganizationId ? gateBusiness(r, grant.officeOrganizationId) : gatePerson(r);
   const seat = officeOn ? ((await accountantGrants.officeMembershipOf(r.userId))?.officeId ?? null) : null;
   const office = seat ?? (await accountantGrants.officeOf(r.userId));
@@ -153,8 +164,8 @@ export async function gateBusinessWrite(c: Context<AppEnv>, store: GateStore, or
 }
 
 /**
- * MUT-2869 (Basel, 2027-01-02): the business writes to its accountant. Open while it is read-only; refused only when it is
- * locked, as reading the conversation is. Called as `gateBusinessWrite` is.
+ * MUT-2869 (Basel, 2027-01-02): the business writes to its accountant, or its accountant asks about one of its records.
+ * Open while the business is read-only; refused only when it is locked. Called as `gateBusinessWrite` is.
  */
 export async function gateAnswer(c: Context<AppEnv>, store: GateStore, organizationId: string): Promise<void> {
   const organization = await store.organizations.getById(organizationId);

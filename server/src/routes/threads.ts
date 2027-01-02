@@ -1,7 +1,7 @@
 import { createRoute, OpenAPIHono, type z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { readableBooksOf, type ResolverDeps } from '../accountant-messages/recipients.js';
-import { gateAnswer, gateBusinessWrite } from '../auth/billing-gate.js';
+import { gateAnswer } from '../auth/billing-gate.js';
 import type { AppEnv } from '../auth/middleware.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
@@ -625,10 +625,10 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
     return found;
   }
 
-  /** The same, to write in it: a question about the client's document is the client's, as asking it is (MUT-2869). */
+  /** The same, to write in it: a question is carried on while the client's bill is unpaid, as it is asked; not with a locked one (MUT-2869). */
   async function accountantThreadToWrite(c: Context<AppEnv>, profileId: string, id: string) {
     const found = await accountantThread(c, profileId, id);
-    if (found.thread.kind === 'document_inquiry') await gateBusinessWrite(c, baseStore, profileId);
+    if (found.thread.kind === 'document_inquiry') await gateAnswer(c, baseStore, profileId);
     return found;
   }
 

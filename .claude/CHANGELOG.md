@@ -1,3 +1,8 @@
+## 2027-01-02 - An accountant asks about an unpaid client's records (MUT-2869)
+- Why: Basel, 2027-01-02: "Yes, allow questions". A new question about a record and messages in one already open; anything that edits the record stays refused.
+- Changed: asking, adding a reason, replying, sending a file (uploaded or copied from MTB3A) and closing the question are open while the client is read-only. They write only the conversation: the "question open" mark on a record is read from the conversation, and no file is filed. The office's bill decides, and it is the office through which the person works that client: somebody in two offices was judged by the wrong one. A locked client stays refused, as before. No migration, no switch, no new text, no website change (the ask and reply controls were always shown).
+- Files: server/src/{billing/gate,auth/billing-gate,accountants/alert-routing,routes/inquiries,routes/threads}.ts; test billing-gate-person-routes.
+
 ## 2027-01-02 - MUT-2890: a supplier's country; a supplier abroad is never a T line of the PCN874
 
 `vendors.country` (nullable, migration `20270102130000_mut2890_vendor_country`), `country` on `POST /v1/vendors` and `VendorDetail`, new `PATCH /v1/vendors/{vendorId}` (API 1.708.0-mut2890), records file 54. Portal: the country list on Add supplier and on the supplier's Details tab, for businesses with VAT periods. A country other than IL leaves the expense out of the file's input lines, counted in `excluded`; no country = as before. Never read off a receipt. The phone has no supplier form.
@@ -28,7 +33,7 @@ Basel, 2027-01-02. The output side of the VAT summary, its rows and the books ba
 
 ## 2027-01-02 - A subscription with our VAT rate can upgrade and go yearly, and an address change reaches its schedule (MUT-2750, ADR-844)
 - Why: Stripe refuses `tax_rates` with `pending_if_incomplete`, and the re-tax after an address change left a scheduled downgrade with the old rate.
-- Changed: both changes send no rate (Stripe keeps the item's own); the re-tax rewrites the schedule when there is one. With no tax, requests are unchanged to the byte. Not run against Stripe: sandbox checks 5 and 9 are to be run again.
+- Changed: both changes send no rate (Stripe keeps the item's own); the re-tax rewrites the schedule when there is one. With no tax, requests are unchanged to the byte. Sandbox checks 5, 9 and 10 were run again in test mode on 2027-01-02 and pass. VAT on unused days is credited as Stripe does it (Basel, 2027-01-02).
 - Files: server/src/billing/stripe/{plan-gateway,retax,schedule-phases}.ts, server/src/scripts/billing-tax-remove.ts; tests plan-gateway, retax; docs/operations/billing-tax.md; .claude/DECISIONS.md (ADR-844).
 
 ## 2027-01-02 - A held plan upgrade stops the same month's charge under the smaller plan (MUT-2878)

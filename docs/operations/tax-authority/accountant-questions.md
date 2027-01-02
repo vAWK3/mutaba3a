@@ -117,4 +117,5 @@ This is the one question list for the accountant. Answers go to the register (`f
 - Question 8's premise (the UK company is an Israeli tax resident) is Basel's understanding, not checked by a source in the repo. The question asks the accountant to confirm it.
 - The Hebrew is a draft by the author of this file, not a reviewed text. Basel reviews and approves wording and names before anything is sent.
 - Question 10 comes from MUT-2799. Question 11 comes from MUT-2872, question 12 from MUT-2890.
+- Decided by Basel on 2027-01-02, so not a question in this list: on our own subscriptions, unused days are credited with the VAT paid on them, as Stripe does it (MUT-2750, `docs/operations/billing-tax.md`). It is his decision, not the accountant's answer; confirm it at the next meeting.
 - Nothing in this list has been sent to the accountant or to the Tax Authority.
