@@ -156,6 +156,8 @@ export interface OrgState {
   bills?: Record<string, BillDays>;
   /** By line that was off alone, or while another app stayed on, and was paid on a day that couldn't pass yet: that day. It is on from it, and charged for it once it does. */
   linesOn?: Record<string, Day>;
+  /** By counted line and month, one it was off all through for want of payment and came back after: its count is free (BAR-372). Gone once it is counted. */
+  closed?: Record<string, true>;
   /** By charge that isn't paid yet, the day after the first whole calendar month it pays for (BAR-348). */
   whole?: Record<string, Day>;
   /** The day after the first whole calendar month that was paid for. */
@@ -289,6 +291,8 @@ export const aloneOff = (org: OrgState, line: string, day: Day): boolean => {
   const from = aloneFrom(org, line);
   return (from !== undefined && day >= from) || (org.linesOn?.[line] !== undefined && day < org.linesOn[line]) || org.lines.some((l) => l.line === line && l.stopped === true);
 };
+/** The day a line went off for want of payment, while it is off on `day`. None while it waits for its days to pass after it was paid (`linesOn`): that stretch is over. */
+const lineSince = (org: OrgState, line: string, day: Day): Day | undefined => [offSince(org, day, appOf(line)), aloneFrom(org, line)].filter((d) => d !== undefined && d <= day).sort()[0];
 const lineOff = (org: OrgState, line: string, day: Day): boolean => offSince(org, day, appOf(line)) !== undefined || aloneOff(org, line, day);
 const billOf = (org: OrgState, c: Pick<OwnCharge, 'invoiceId' | 'line'>): string => c.invoiceId ?? [`+${c.line}`, `+${appOf(c.line)}`].find((k) => org.bills?.[k]) ?? '';
 /** Off for a bill nobody paid in time. A trial isn't on the bill yet, so it runs to its last day. */
@@ -778,7 +782,22 @@ export class Ledger {
     this.paidUp(orgId, day);
     return true;
   }
-  private paidUp(orgId: string, day: Day): void {
+  private paidUp(orgId: string, day: Day): void { this.keepingClosed(orgId, day, () => this.takeUp(orgId, day)); }
+  /**
+   * BAR-372: what was off until `day` and is on again after `pay`: each month it was off all through is free, also when its count
+   * comes later. Written the day it is paid, so it holds for days that can't pass yet too.
+   */
+  private keepingClosed(orgId: string, day: Day, pay: () => void): void {
+    const counted = (): Map<string, Day | undefined> => { const org = this.org(orgId); return new Map([...org.lines, ...org.counted].filter((l) => l.kind === 'per_unit').map((l) => [l.line, lineSince(org, l.line, day)])); };
+    const was = counted();
+    pay();
+    const org = this.org(orgId), now = counted();
+    for (const [line, since] of was) {
+      if (since === undefined || now.get(line) !== undefined) continue;
+      for (let m = since.endsWith('-01') ? monthOf(since) : addMonths(monthOf(since), 1); lastOf(m) < day; m = addMonths(m, 1)) (org.closed ??= {})[`${line}|${m}`] = true;
+    }
+  }
+  private takeUp(orgId: string, day: Day): void {
     const org = this.org(orgId);
     const was = this.offLines(org, day);
     this.daysToPay(orgId, day);
@@ -838,7 +857,8 @@ export class Ledger {
    * A bill is paid. Another past its own day keeps everything off. Else, off until now, it is charged for today at once: not before the days until today have passed, and where today can't
    * be charged (one of its lines has no price, say) the payment holds and today waits with them (BAR-354).
    */
-  private paidNow(orgId: string, today: Day): void {
+  private paidNow(orgId: string, today: Day): void { this.keepingClosed(orgId, today, () => this.paidToday(orgId, today)); }
+  private paidToday(orgId: string, today: Day): void {
     const org = this.org(orgId);
     const left = this.openCharges(orgId).map((c) => org.bills?.[billOf(org, c)]).filter((b) => !b || turnsAppsOff(b));
     if (org.pastDue!.paidOn === undefined) {
@@ -855,7 +875,8 @@ export class Ledger {
     if (waits.day >= today) waits.day = addDays(today, -1);
   }
   /** A bill is paid, and not everything was off for it (BAR-371): what had stopped is on again, and charged for today as in `paidNow`. What stayed on goes on by its own days. */
-  private partPaid(orgId: string, today: Day): void {
+  private partPaid(orgId: string, today: Day): void { this.keepingClosed(orgId, today, () => this.partPaidToday(orgId, today)); }
+  private partPaidToday(orgId: string, today: Day): void {
     const org = this.org(orgId), before = structuredClone(this.s), was = this.offLines(org, today);
     if (org.day >= today) {
       try { this.paidUp(orgId, today); return; }
@@ -2078,10 +2099,11 @@ export class Ledger {
       if (!window || window.line.line !== id) throw new EngineError('LINE_NOT_FOUND');
       const l = window.line;
       const units = Math.max(0, b.quantity - (c.includedUnits ?? 0));
-      const offFrom = [appFrom(org.pastDue, appOf(id)), aloneFrom(org, id)].filter((d) => d !== undefined).sort()[0];
-      const offAllMonth = offFrom !== undefined && offFrom <= firstOf(month) && !(org.pastDue?.paidOn !== undefined && org.pastDue.paidOn <= lastOf(month));
+      const since = lineSince(org, id, today), offFrom = [appFrom(org.pastDue, appOf(id)), aloneFrom(org, id)].filter((d) => d !== undefined).sort()[0];
+      const offAllMonth = org.closed?.[key] === true || (since !== undefined && since <= firstOf(month)) || (offFrom !== undefined && offFrom <= firstOf(month) && !(org.pastDue?.paidOn !== undefined && org.pastDue.paidOn <= lastOf(month)));
       const charged = units > 0 && !offAllMonth && !this.free;
       org.quantities[key] = { quantity: b.quantity, digest: b.digest, charged };
+      if (org.closed) delete org.closed[key];
       if (charged) {
         const link = this.payerFor(org, month);
         const currency = (link && this.s.accounts[link.accountId]?.currency) ?? this.currencyOf(org);

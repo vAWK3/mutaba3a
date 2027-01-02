@@ -2210,6 +2210,46 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
       expect(rows.filter((c) => c.line === PACK).map((c) => [c.month, c.status])).toEqual([['2027-03', 'paid'], ['2027-04', 'paid']]);
     });
 
+    describe('a month that was read-only all through is free by count too (0.25.0, BAR-372)', () => {
+      const counted = async (month: string) => (await ok(count(org, month, 5))).charged;
+      /** MTB3A and Mthool by the month from 1 January. February is refused on the 4th, and everything is read-only from the 18th. */
+      const closed = async () => {
+        const a = await account(owner.uid);
+        await ok(pay(org, owner.uid, a)); await ok(add(org, SOLO)); await ok(add(org, EMPLOYEES));
+        await e.advanceTo('2027-02-01');
+        await e.setCard(a, 'declines');
+        await e.advanceTo('2027-02-20');
+        expect(await bill(org)).toMatchObject({ readOnlyFrom: '2027-02-18' });
+        return a;
+      };
+      it('the bill is paid just before the count comes: that month is free, and one that was open for some days isn\'t', async () => {
+        const a = await closed();
+        await e.advanceTo('2027-04-02');
+        await e.setCard(a, 'pays');
+        await e.advanceTo('2027-04-04');
+        expect([await counted('2027-02'), await counted('2027-03')]).toEqual([true, false]);
+        expect(await counted('2027-03')).toBe(false);
+        expect((await charges(org, '2027-03')).filter((c) => c.line === EMPLOYEES)).toEqual([]);
+        await e.advanceTo('2027-05-04');
+        expect(await counted('2027-04')).toBe(true);
+        onlyOnce(await charges(org, '2027-02', '2027-03', '2027-04'));
+      });
+      it.each([['2027-03-31', true], ['2027-04-01', false]])('paid on %s: March is charged: %s', async (day, charge) => {
+        const a = await closed();
+        await e.advanceTo(day);
+        await e.setCard(a, 'pays');
+        await e.advanceTo('2027-04-04');
+        expect(await counted('2027-03')).toBe(charge);
+      });
+      it('two months closed, counted late: both are free', async () => {
+        const a = await closed();
+        await e.advanceTo('2027-05-02');
+        await e.setCard(a, 'pays');
+        await e.advanceTo('2027-05-04');
+        expect([await counted('2027-04'), await counted('2027-03'), await counted('2027-02')]).toEqual([false, false, true]);
+      });
+    });
+
     describe('a pack by the month beside a yearly plan that is ending (0.24.0, BAR-375)', () => {
       const PACK = 'mtb3a.pack_documents';
       const pack = async () => (await bill(org)).lines.find((l: any) => l.line === PACK);

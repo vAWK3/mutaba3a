@@ -66,6 +66,17 @@ describe('paid while its days wait', () => {
     org.pastDue = { since: '2027-05-04', readOnlyFrom: '2027-05-18', ...(paidOn ? { paidOn } : {}) };
     expect(at(state, '2027-07-04').setQuantity(orgId, 'mthool.employees', '2027-06', { quantity: 40, digest: 'd' }).charged).toBe(charged);
   });
+  it('read-only a second time before its days could pass, and paid: the month it was closed all through is free, the one it was open in isn\'t (BAR-372)', async () => {
+    const { state, org, orgId, may } = await unpaidMay();
+    org.lines.push({ line: 'mthool.employees', kind: 'per_unit', interval: 'month', since: '2027-03-10' });
+    at(state, '2027-05-20').collected(may, true);
+    const second = another(state, may);
+    at(state, '2027-05-22').collected(second, false);
+    expect(org.pastDue!.next).toMatchObject({ readOnlyFrom: '2027-06-05' });
+    at(state, '2027-08-02').collected(second, true);
+    const charged = (month: string) => at(state, '2027-08-04').setQuantity(orgId, 'mthool.employees', month, { quantity: 40, digest: month }).charged;
+    expect([charged('2027-06'), charged('2027-07')]).toEqual([true, false]);
+  });
 });
 
 describe('two unpaid bills, each with its own days (BAR-369)', () => {
