@@ -171,6 +171,8 @@ describe('PATCH …/business-identity (business:write, the owner’s delegated t
   async function mthoolToken(t: DelegatedHarness, p: Person, firm: MalafatFirm) {
     const res = await t.app.request('/admin/v1/oauth/confidential-clients', json({ name: 'Mthool', provider: 'MTHOOL', redirectUris: [MALAFAT_CB], jwksUri: 'https://mthool.example/jwks.json' }, ADMIN));
     const clientId = (await read(res)).clientId as string;
+    const connection = await t.store.integrations.findByProviderAndTenant('MTHOOL', `mt-${firm.tenant}`);
+    await t.store.integrations.setDelegation({ id: connection!.id, enabled: true, by: null, at: t.now(), audit: [] });
     return connectDelegated({ ...t, clientId }, p, { ...firm, tenant: `mt-${firm.tenant}` }, { scope: 'read business:read business:write' });
   }
   const viaMthool = (t: DelegatedHarness, firm: MalafatFirm, token: string, version: number, body: Record<string, unknown>) =>
