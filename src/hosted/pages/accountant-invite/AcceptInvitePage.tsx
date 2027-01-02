@@ -23,17 +23,21 @@ import { SUPPORT_EMAIL, TERMS_CLIENT_RELEASE, termsHref, termsLanguageOf } from 
 import { TermsEnglishNote } from '../../components/TermsEnglishNote';
 import { AccountantPlanLead, AccountantPlanOffer, atFreeCap, clientBooksOf, planCovers } from '../../components/AccountantPlanOffer';
 import { CLIENT_BOOKS_KEY } from '../../data/clientBooksQueries';
+import { goToIdentityPage, identityPageAnswers } from '../auth/identity/identityPage';
 import { BarmajiyatSignUp } from '../auth/identity/newAccount';
 import { dropNewAccountProof, newAccountProofHeld, proofRefusalOf, signInWithProof, useNewAccountDoor, type ProofRefusal } from '../auth/identity/newAccountProof';
 import { NEW_PASSWORD_POLICY, passwordProblem, tokenFromHash } from '../auth/setupLink';
 import {
   acceptOutcome,
+  barmajiyatInviteId,
   forgetInviteForTab,
   inviteEnds,
   inviteForTab,
+  inviteIsBarmajiyats,
   inviteView,
   rememberInviteForTab,
   signupFailure,
+  WAITING_INVITE_PATH,
   type InviteOutcome,
   type InviteView,
 } from './inviteState';
@@ -104,6 +108,77 @@ function Invite({ token }: { token: string }) {
   );
 }
 
+/**
+ * MUT-2892: `/waiting-invite?invite=<id>`, where the business's setup page and its mail send an invited accountant. There
+ * is no token in that link: the Barmajiyat account says whose invitation it is, so the person goes through its page and
+ * `/identity/return` opens the invitation. Its own path: the phone app opens `/accountant-invite*` and needs the token.
+ */
+export function WaitingInvitePage() {
+  const owesBarmajiyat = useOwesBarmajiyat();
+  if (owesBarmajiyat) return <BarmajiyatDoorPage />;
+  return <Frame context={null}><FindInvite /></Frame>;
+}
+
+function FindInvite() {
+  const { language } = useLanguage();
+  const { pathname, href } = useLocation();
+  const [down, setDown] = useState(false);
+  const leaving = useRef(false);
+
+  async function find() {
+    if (leaving.current) return;
+    leaving.current = true;
+    setDown(false);
+    if (await identityPageAnswers()) {
+      const id = barmajiyatInviteId();
+      // Whatever this tab kept is over: the answer is the account's own.
+      forgetInviteForTab();
+      return goToIdentityPage({ mode: 'signin', locale: language, next: pathname === WAITING_INVITE_PATH ? href : id ? `${WAITING_INVITE_PATH}?invite=${encodeURIComponent(id)}` : WAITING_INVITE_PATH });
+    }
+    leaving.current = false;
+    setDown(true);
+  }
+  useEffect(() => {
+    void find();
+    // Back from the Barmajiyat page, a browser may show this page as it was left.
+    const back = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      leaving.current = false;
+      setDown(true);
+    };
+    window.addEventListener('pageshow', back);
+    return () => window.removeEventListener('pageshow', back);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per visit
+  }, []);
+
+  return down ? <Unreachable onRetry={() => void find()} /> : <Checking />;
+}
+
+function Checking() {
+  const { t } = useLanguage();
+  return (
+    <div className="loading loading--section" role="status" aria-label={t('hosted.accountantInvite.checking')}>
+      <BrandLoader size={40} />
+    </div>
+  );
+}
+
+function Unreachable({ minutes, onRetry }: { minutes?: number | undefined; onRetry: () => void }) {
+  const { t } = useLanguage();
+  const tp = useTp();
+  return (
+    <section role="alert" className="hp-two-panel-form">
+      <p className="hp-banner hp-banner-error">
+        <ErrorIcon className="hp-banner-icon" />
+        <span>{minutes ? tp('hosted.auth.rateLimited', minutes) : t('hosted.accountantInvite.failed')}</span>
+      </p>
+      <Button variant="secondary" onClick={onRetry}>
+        {t('hosted.shareLink.retryButton')}
+      </Button>
+    </section>
+  );
+}
+
 function Frame({ context, children }: { context: ReactNode; children: ReactNode }) {
   return <TwoPanelLayout context={context}>{children}</TwoPanelLayout>;
 }
@@ -131,28 +206,14 @@ interface BodyProps {
 function Body({ view, token, invite, email, hasClients, onSignup, onOutcome, onRetry }: BodyProps) {
   const bizName = useShownName();
   const { t } = useLanguage();
-  const tp = useTp();
   switch (view.kind) {
     case 'checking':
-      return (
-        <div className="loading loading--section" role="status" aria-label={t('hosted.accountantInvite.checking')}>
-          <BrandLoader size={40} />
-        </div>
-      );
+      return <Checking />;
     case 'unreachable':
-      return (
-        <section role="alert" className="hp-two-panel-form">
-          <p className="hp-banner hp-banner-error">
-            <ErrorIcon className="hp-banner-icon" />
-            <span>{view.minutes ? tp('hosted.auth.rateLimited', view.minutes) : t('hosted.accountantInvite.failed')}</span>
-          </p>
-          <Button variant="secondary" onClick={onRetry}>
-            {t('hosted.shareLink.retryButton')}
-          </Button>
-        </section>
-      );
+      return <Unreachable minutes={view.minutes} onRetry={onRetry} />;
     case 'gone':
-      return <GoneCard />;
+      // Open for half an hour at a time; the account opens it again while the business still has it (back from paying, say).
+      return inviteIsBarmajiyats() ? <FindInvite /> : <GoneCard />;
     case 'invite':
       return <SignedOutInvite invite={invite!} onSignup={() => onSignup(true)} />;
     case 'signup':
@@ -509,7 +570,8 @@ function SignupForm({ token, invite, onBack, onOutcome }: { token: string; invit
 
   const busy = phase !== 'idle' && !(phase === 'waiting' && status === 'failed');
   const termsLink = termsHref(language, terms.version);
-  if (door.barmajiyatOnly && !door.proof) {
+  // MUT-2892: an invitation opened for a Barmajiyat account is taken up with that account, whatever the switch says.
+  if ((door.barmajiyatOnly || inviteIsBarmajiyats()) && !door.proof) {
     return (
       <section className="hp-two-panel-form" data-state="signup">
         <h1>{t('hosted.accountantInvite.signup.title')}</h1>

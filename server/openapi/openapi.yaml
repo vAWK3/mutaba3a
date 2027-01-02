@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.714.0-mut2861
+  version: 1.715.0-mut2861
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -3761,6 +3761,35 @@ components:
           pattern: ^[A-Za-z0-9_-]{43}$
       required:
         - token
+    WaitingAccountantInvite:
+      type: object
+      properties:
+        token:
+          type: string
+          nullable: true
+          description: "For the other `/v1/accountant-invites/*` routes, as the token of a mailed link; good for 30 minutes. null: none waits"
+        profileId:
+          type: string
+          nullable: true
+          description: The business whose books the person already has from such an invitation; null when there is none
+      required:
+        - token
+        - profileId
+    WaitingAccountantInviteRequest:
+      type: object
+      properties:
+        idToken:
+          type: string
+          minLength: 20
+          maxLength: 8192
+          description: The Barmajiyat Identity ID token just signed in with
+        inviteId:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: "The invitation the person came for, from its link: only that one is answered. Left out, or not one of theirs: the first that waits"
+      required:
+        - idToken
     AccountantInviteSignup:
       type: object
       properties:
@@ -64789,7 +64818,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
-          description: No such profile for you, or accountant access is off on this server or for your account (the operator’s accountant_access feature, MUT-577)
+          description: No such profile for you, or accountant access is off on this server or turned off for your account (MUT-2892)
           content:
             application/json:
               schema:
@@ -64977,6 +65006,62 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/accountant-invites/waiting:
+    post:
+      tags:
+        - Sessions
+      summary: The accountant invite waiting for the person who just signed in with Barmajiyat
+      description: "MUT-2892. An accountant invited from the business’s setup page on Barmajiyat (the Team service) has no MTB3A link. With the Barmajiyat token they just signed in with, this opens each of those invitations as an MTB3A invite for 30 minutes and answers the first one’s token: show it with /check, then /accept (signed in) or /signup. Only invitations to the token’s verified address, at the level they give, and only that Barmajiyat account can accept. One already accepted, declined or removed is not opened again unless it is sent again. Gives no access by itself. `token` is null when none waits. Additive since 1.714.0-mut2892."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WaitingAccountantInviteRequest"
+      responses:
+        "200":
+          description: The invite’s token, or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WaitingAccountantInvite"
+        "401":
+          description: UNAUTHENTICATED reason TOKEN_INVALID or TOKEN_STALE (the Barmajiyat sign-in is over 30 minutes old)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: accountant access is off"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many attempts from this address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "SERVICE_UNAVAILABLE: the token could not be checked, or the Team service did not answer; try again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/accountant-invites/accept:
     post:
       tags:
@@ -65056,7 +65141,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT (ACCOUNT_EXISTS, or details.reason PERSONAL_PROFILE, MUT-2449), or TERMS_VERSION_STALE
+          description: "CONFLICT (ACCOUNT_EXISTS, or details.reason PERSONAL_PROFILE, MUT-2449, or BARMAJIYAT_REQUIRED: an invite opened from Barmajiyat is taken up with `idToken` only, MUT-2892), or TERMS_VERSION_STALE"
           content:
             application/json:
               schema:

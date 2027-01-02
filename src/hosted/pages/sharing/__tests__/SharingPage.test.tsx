@@ -87,6 +87,17 @@ describe('who gets the Sharing page (D8)', () => {
     expect(screen.queryByRole('heading', { name: /Links/ })).not.toBeInTheDocument();
   });
 
+  it('MUT-2892: an owner without the grant invites an accountant, and gets no links and no download', async () => {
+    const base = on();
+    const { stub, user } = portal(`/p/${ORG_B}/you/sharing`, { [`GET /v1/profiles/${ORG_B}/share-links`]: () => ok({ items: [], limit: 3 }) }, { ...base, user: { ...base.user, features: ['accountant_invites'] } });
+    expect(await screen.findByText('Sami Khoury')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /links/i })).toBeNull();
+    expect(screen.queryByText(/download a period/i)).toBeNull();
+    expect(stub.calls.filter((c) => /share-links|period-downloads/.test(JSON.stringify(c)))).toEqual([]);
+    await user.click(screen.getAllByRole('button', { name: /invite/i })[0]!);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
   it('(h) a member of a hosted business profile (not an owner) goes back to the profile', async () => {
     const member = profile({ id: ORG_B, name: 'Partner Studio', owned: false, type: 'BUSINESS', isPersonalDefault: false, writerOfRecord: null });
     const { router, stub } = portal(`/p/${ORG_B}/you/sharing`, {}, on([personal, member]));

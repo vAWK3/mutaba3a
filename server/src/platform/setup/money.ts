@@ -10,7 +10,7 @@ import { ISSUER_LOGO_MAX_BYTES } from '../../business-brand/logo.js';
 import { brandImageOf } from '../../business-brand/partner.js';
 import { removeSignImage, saveSignImage, signImageTooLarge } from '../../business-brand/sign-image.js';
 import { ApiError } from '../../errors.js';
-import { hasFeature } from '../../features.js';
+import { canInviteAccountant } from '../../features.js';
 import { hasClearance } from '../../jurisdictions/offered.js';
 import { brandImportPending, managedByOf } from '../../issuing/managed-by.js';
 import { SIGN_IMAGE_KINDS, SIGN_IMAGE_SLOT, type SignImageKind } from '../../issuing/types.js';
@@ -264,7 +264,7 @@ export function setupMoneyRoutes(app: OpenAPIHono<AppEnv>, options: SetupMoneyOp
     const { status, body: answer } = await change(c, { provider, profileId, operation: 'setup.money.accountant.add', key: headers['idempotency-key'], request: body, confirm: true }, async (caller, now) => {
       const deps = accountantsOn();
       const owner = await store.users.getById(caller.person.userId!);
-      if (!owner || !(await hasFeature(store, owner.id, 'accountant_access'))) throw new ApiError('NOT_FOUND', 'Not found');
+      if (!owner || !(await canInviteAccountant(store, owner.id))) throw new ApiError('NOT_FOUND', 'Not found');
       assertNotYou(c.get('personalYou'), caller.organization);
       const grant = await inviteAccountant(c, { store, ...deps }, { owner, organization: caller.organization, email: body.email, locale: body.locale, canWrite: body.canWrite, now });
       await audit(c, caller, profileId, 'accountants', ['accountants']);

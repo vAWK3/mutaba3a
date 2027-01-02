@@ -142,6 +142,7 @@ import { closeOutState, decideSuiteClosure, footprintOf, type SuiteClosure } fro
 import { dayOf } from '../billing/engine/contract/calendar.js';
 import type { MemoryEngineStore } from '../billing/engine/store.js';
 import { isLiveGrant } from '../accountants/grants.js';
+import { decideTeamOffer } from '../accountants/team-offer.js';
 import { ACCOUNTANT_REQUEST_RESEND_GAP_MS, afterCursor, byNewest, isLiveRequest, requestRetryAfterSeconds } from '../accountants/requests.js';
 import type {
   PaymentFacts,
@@ -1627,25 +1628,42 @@ export class MemoryLedgerStore implements LedgerStore {
     invite: async (input) => {
       if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('accountant_grants.organizationId');
       const onProfile = [...this.accountantGrantMap.values()].filter((g) => g.organizationId === input.organizationId);
-      // An expired invite to the same address is ended, so a re-invite replaces it.
-      for (const g of onProfile) {
-        if (g.status === 'PENDING' && g.inviteEmail === input.inviteEmail && g.inviteExpiresAt <= input.at) Object.assign(g, { status: 'REVOKED', revokedAt: input.at, tokenDigest: null });
-      }
-      if (onProfile.some((g) => (g.status === 'PENDING' || g.status === 'ACTIVE') && g.inviteEmail === input.inviteEmail)) return { kind: 'already_invited' };
-      const live = onProfile.filter((g) => isLiveGrant(g, input.at)).length;
-      if (live >= input.max) return { kind: 'limit', count: live };
+      // An expired invite to the same address is ended, so a re-invite replaces it; so is one opened from a Team invitation (MUT-2892).
+      const replaced = onProfile.filter((g) => g.status === 'PENDING' && g.inviteEmail === input.inviteEmail && (g.inviteExpiresAt <= input.at || g.teamInviteId !== null));
+      const live = onProfile.filter((g) => isLiveGrant(g, input.at) && !replaced.includes(g));
+      if (live.some((g) => g.inviteEmail === input.inviteEmail)) return { kind: 'already_invited' };
+      if (live.length >= input.max) return { kind: 'limit', count: live.length };
       if ([...this.accountantGrantMap.values()].some((g) => g.tokenDigest === input.tokenDigest)) throw new UniqueViolation('accountant_grants.tokenDigest');
+      for (const g of replaced) Object.assign(g, { status: 'REVOKED', revokedAt: input.at, tokenDigest: null });
       const grant: AccountantGrantRecord = {
         id: randomUUID(), organizationId: input.organizationId, inviteEmail: input.inviteEmail, locale: input.locale, invitedByUserId: input.invitedByUserId,
-        accountantUserId: null, officeOrganizationId: null, status: 'PENDING', tokenDigest: input.tokenDigest, inviteExpiresAt: input.expiresAt, acceptedAt: null, revokedAt: null, dismissedAt: null, lastViewedAt: null, contactPhone: null, canWrite: input.canWrite ?? true, origin: 'OWNER_INVITE', createdAt: input.at,
+        accountantUserId: null, officeOrganizationId: null, status: 'PENDING', tokenDigest: input.tokenDigest, inviteExpiresAt: input.expiresAt, acceptedAt: null, revokedAt: null, dismissedAt: null, lastViewedAt: null, contactPhone: null, canWrite: input.canWrite ?? true, origin: 'OWNER_INVITE', teamInviteId: null, teamInviteExpiresAt: null, teamInviteUid: null, createdAt: input.at,
       };
       this.accountantGrantMap.set(grant.id, grant);
       this.pushEvents(input.auditFor({ ...grant }), input.at);
       return { kind: 'created', grant: { ...grant } };
     },
+    openTeamInvite: async (input) => {
+      const { organizationId, inviteEmail, accountantUserId, invite, at } = input;
+      if (!this.orgs.has(organizationId)) throw new ForeignKeyViolation('accountant_grants.organizationId');
+      const onProfile = [...this.accountantGrantMap.values()].filter((g) => g.organizationId === organizationId);
+      const theirs = onProfile.filter((g) => g.inviteEmail === inviteEmail || (accountantUserId !== null && g.accountantUserId === accountantUserId));
+      const decision = decideTeamOffer(theirs, onProfile.filter((g) => isLiveGrant(g, at)).length, input);
+      if (decision.kind === 'refuse') return null;
+      const opened = { tokenDigest: input.tokenDigest, inviteExpiresAt: input.expiresAt, canWrite: input.canWrite, teamInviteId: invite.id, teamInviteExpiresAt: invite.expiresAt, teamInviteUid: invite.uid };
+      if (decision.kind === 'renew') return { ...Object.assign(this.accountantGrantMap.get(decision.grantId)!, opened) };
+      for (const id of decision.expired) Object.assign(this.accountantGrantMap.get(id)!, { status: 'REVOKED', revokedAt: at, tokenDigest: null });
+      const grant: AccountantGrantRecord = {
+        id: randomUUID(), organizationId, inviteEmail, locale: input.locale, invitedByUserId: input.invitedByUserId, accountantUserId: null, officeOrganizationId: null, status: 'PENDING',
+        acceptedAt: null, revokedAt: null, dismissedAt: null, lastViewedAt: null, contactPhone: null, origin: 'OWNER_INVITE', createdAt: at, ...opened,
+      };
+      this.accountantGrantMap.set(grant.id, grant);
+      this.pushEvents(input.auditFor({ ...grant }), at);
+      return { ...grant };
+    },
     listByOrganization: async (organizationId) =>
       [...this.accountantGrantMap.values()]
-        .filter((g) => g.organizationId === organizationId && (g.status === 'PENDING' || g.status === 'ACTIVE'))
+        .filter((g) => g.organizationId === organizationId && (g.status === 'ACTIVE' || (g.status === 'PENDING' && g.teamInviteId === null)))
         .sort(compareByCreatedAtThenId)
         .map((g) => ({ ...g })),
     lastEnded: async (organizationId, inviteEmail, accountantUserId) => {
@@ -1894,10 +1912,12 @@ export class MemoryLedgerStore implements LedgerStore {
           Object.assign(p.invite, { status: 'ACTIVE', accountantUserId, acceptedAt: input.at, tokenDigest: null, officeOrganizationId: office });
           granted.push({ ...p.invite });
         } else if (p.kind === 'new') {
+          // MUT-2892: as Postgres, where one whose time ran out still holds the address's one place.
+          for (const g of this.accountantGrantMap.values()) if (g.organizationId === p.organizationId && g.status === 'PENDING' && g.inviteEmail === input.accountantEmail) Object.assign(g, { status: 'REVOKED', revokedAt: input.at, tokenDigest: null });
           const grant: AccountantGrantRecord = {
             id: randomUUID(), organizationId: p.organizationId, inviteEmail: input.accountantEmail, locale: r.locale, invitedByUserId: input.userId, accountantUserId,
             officeOrganizationId: office, status: 'ACTIVE', tokenDigest: null, inviteExpiresAt: input.at, acceptedAt: input.at, revokedAt: null, dismissedAt: null,
-            lastViewedAt: null, contactPhone: null, canWrite: true, origin: 'ACCOUNTANT_REQUEST', createdAt: input.at,
+            lastViewedAt: null, contactPhone: null, canWrite: true, origin: 'ACCOUNTANT_REQUEST', teamInviteId: null, teamInviteExpiresAt: null, teamInviteUid: null, createdAt: input.at,
           };
           this.accountantGrantMap.set(grant.id, grant);
           granted.push({ ...grant });
@@ -2565,6 +2585,9 @@ export class MemoryLedgerStore implements LedgerStore {
         contactPhone: null,
         canWrite: true,
         origin: 'OWNER_INVITE',
+        teamInviteId: null,
+        teamInviteExpiresAt: null,
+        teamInviteUid: null,
         createdAt: input.at,
       };
       this.accountantGrantMap.set(grant.id, grant);
@@ -5478,7 +5501,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private endOpenInvites(organizationId: string, userId: string, at: Date): FirmInvitationRecord[] {
     const email = this.people.get(userId)?.email;
     if (!email) return [];
-    for (const g of this.accountantGrantMap.values()) if (g.organizationId === organizationId && g.inviteEmail === email && g.status === 'PENDING') Object.assign(g, { status: 'REVOKED', revokedAt: at, tokenDigest: null });
+    const uid = [...this.identityLinks.values()].find((r) => r.userId === userId)?.uid;
+    for (const g of this.accountantGrantMap.values()) if (g.organizationId === organizationId && (g.inviteEmail === email || (uid !== undefined && g.teamInviteUid === uid)) && g.status === 'PENDING') Object.assign(g, { status: 'REVOKED', revokedAt: at, tokenDigest: null });
     for (const invite of this.ownerInvitesOn(organizationId)) {
       if (invite.inviteEmail === email && invite.status === 'PENDING' && invite.kind === 'CO_OWNER') Object.assign(invite, { status: 'CANCELLED', endedAt: at });
     }

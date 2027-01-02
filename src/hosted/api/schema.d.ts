@@ -4550,7 +4550,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description No such profile for you, or accountant access is off on this server or for your account (the operator’s accountant_access feature, MUT-577) */
+                /** @description No such profile for you, or accountant access is off on this server or turned off for your account (MUT-2892) */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -4795,6 +4795,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/accountant-invites/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The accountant invite waiting for the person who just signed in with Barmajiyat
+         * @description MUT-2892. An accountant invited from the business’s setup page on Barmajiyat (the Team service) has no MTB3A link. With the Barmajiyat token they just signed in with, this opens each of those invitations as an MTB3A invite for 30 minutes and answers the first one’s token: show it with /check, then /accept (signed in) or /signup. Only invitations to the token’s verified address, at the level they give, and only that Barmajiyat account can accept. One already accepted, declined or removed is not opened again unless it is sent again. Gives no access by itself. `token` is null when none waits. Additive since 1.714.0-mut2892.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WaitingAccountantInviteRequest"];
+                };
+            };
+            responses: {
+                /** @description The invite’s token, or null */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WaitingAccountantInvite"];
+                    };
+                };
+                /** @description UNAUTHENTICATED reason TOKEN_INVALID or TOKEN_STALE (the Barmajiyat sign-in is over 30 minutes old) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND: accountant access is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many attempts from this address */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description SERVICE_UNAVAILABLE: the token could not be checked, or the Team service did not answer; try again */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/accountant-invites/accept": {
         parameters: {
             query?: never;
@@ -4927,7 +5024,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT (ACCOUNT_EXISTS, or details.reason PERSONAL_PROFILE, MUT-2449), or TERMS_VERSION_STALE */
+                /** @description CONFLICT (ACCOUNT_EXISTS, or details.reason PERSONAL_PROFILE, MUT-2449, or BARMAJIYAT_REQUIRED: an invite opened from Barmajiyat is taken up with `idToken` only, MUT-2892), or TERMS_VERSION_STALE */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -100887,6 +100984,18 @@ export interface components {
         };
         AccountantInviteTokenRequest: {
             token: string;
+        };
+        WaitingAccountantInvite: {
+            /** @description For the other `/v1/accountant-invites/*` routes, as the token of a mailed link; good for 30 minutes. null: none waits */
+            token: string | null;
+            /** @description The business whose books the person already has from such an invitation; null when there is none */
+            profileId: string | null;
+        };
+        WaitingAccountantInviteRequest: {
+            /** @description The Barmajiyat Identity ID token just signed in with */
+            idToken: string;
+            /** @description The invitation the person came for, from its link: only that one is answered. Left out, or not one of theirs: the first that waits */
+            inviteId?: string;
         };
         AccountantInviteSignup: {
             email: string;

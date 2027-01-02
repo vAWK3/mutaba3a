@@ -1,6 +1,6 @@
 import { hasUnreadNotifications } from '../notifications/index.js';
 import { clientNotices, type ClientNotices, type NotificationContext } from '../notifications/context.js';
-import { agentAccessOf, visibleFeatures } from '../features.js';
+import { agentAccessOf, mayInviteAccountant, visibleFeatures } from '../features.js';
 import { SERVER_ONLY_GRANTS } from '../feature-grants.js';
 import { owedVatDefaultsOf } from '../income/owed-vat.js';
 import { coverageEndingOf } from '../billing/coverage-ending.js';
@@ -592,6 +592,8 @@ export async function buildMe(
   // MUT-2136 (ADR-648): grouped categories and the categories review, for everyone at once (portal and phone together).
   if (categorySetupOn && !features.includes('category_setup')) features.push('category_setup');
   if (budgetOn && !features.includes('budget')) features.push('budget');
+  // MUT-2892: inviting an accountant, for every owner; `accountant_access` still names the person's own share links.
+  if (accountantAccess && mayInviteAccountant(held) && !features.includes('accountant_invites')) features.push('accountant_invites');
   if (portalNavOn && !features.includes('portal_nav')) features.push('portal_nav');
   // MUT-2510 (epic MUT-2509, ADR-759): the phone's new navigation, for everyone at once.
   if (phoneNavOn && !features.includes('phone_nav')) features.push('phone_nav');

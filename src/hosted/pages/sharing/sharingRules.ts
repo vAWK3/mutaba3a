@@ -9,17 +9,25 @@ import { initialsOf } from '../../shell/initials';
  * the drawer never decides an error twice).
  */
 
-/** MUT-577: the operator's per-account switch for accountant access (MUT-433 features), named on /v1/me. */
+/** MUT-577: the operator's per-account grant (MUT-433 features), named on /v1/me: share links and the period download. */
 export const ACCOUNTANT_ACCESS_FEATURE = 'accountant_access';
+/** MUT-2892: inviting an accountant, named for everyone it isn't turned off for. */
+export const ACCOUNTANT_INVITES_FEATURE = 'accountant_invites';
 
 /**
  * D8 + MUT-577: an owner of the profile (creator or co-owner), signed in, on a server with accountant access
- * (`/v1/me.clients`), and the person's own `accountant_access` feature. Read defensively: a server that doesn't name
- * features yet (or not this one) keeps the page hidden.
+ * (`/v1/me.clients`), who may invite (MUT-2892: every owner) or holds the `accountant_access` grant. Read defensively:
+ * a server that names neither keeps the page hidden.
  */
 export function sharingOpen(me: { clients?: Me['clients']; user?: { features?: readonly string[] } }, profile: { owned?: boolean }): boolean {
-  const featured = Array.isArray(me.user?.features) && me.user.features.includes(ACCOUNTANT_ACCESS_FEATURE);
+  const features = Array.isArray(me.user?.features) ? me.user.features : [];
+  const featured = features.includes(ACCOUNTANT_INVITES_FEATURE) || features.includes(ACCOUNTANT_ACCESS_FEATURE);
   return featured && me.clients !== undefined && profile.owned === true;
+}
+
+/** MUT-2892: links with a PIN and "Download a period" stay with the person's own grant; the page alone doesn't open them. */
+export function linksGranted(me: { user?: { features?: readonly string[] } }): boolean {
+  return Array.isArray(me.user?.features) && me.user.features.includes(ACCOUNTANT_ACCESS_FEATURE);
 }
 
 /** The page's own search: `?invite=true` and `?newLink=true` open its drawers (the shell's drawer-key style, DESIGN.md). */

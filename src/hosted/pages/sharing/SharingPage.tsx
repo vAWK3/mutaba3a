@@ -20,7 +20,7 @@ import { DownloadPeriodRow } from './DownloadPeriodRow';
 import { InviteAccountantDrawer } from './InviteAccountantDrawer';
 import { LinksColumn } from './LinksColumn';
 import { NewShareLinkDrawer } from './NewShareLinkDrawer';
-import { SHARING_DRAWER_KEYS, inviteErrorOf, isolate, sharingOpen, type SharingSearch } from './sharingRules';
+import { SHARING_DRAWER_KEYS, inviteErrorOf, isolate, linksGranted, sharingOpen, type SharingSearch } from './sharingRules';
 import { useShownName } from '../../data/businessName';
 
 /**
@@ -28,7 +28,8 @@ import { useShownName } from '../../data/businessName';
  * and Links with a PIN (one column at 760 px and below). Invite and New link open side drawers by their URL keys
  * (`?invite=true`, `?newLink=true`; Basel 13244). Only an owner of the profile, signed in, on a server with
  * accountant access gets it (D8); anyone else goes back to You › Profiles. Nothing shared yet: the empty page (B5).
- * A server with SHARE_LINKS off answers the links list 404: the Links column hides and Accountants takes the page.
+ * A server with SHARE_LINKS off answers the links list 404: the Links column hides and Accountants takes the page; the
+ * same for an owner without the `accountant_access` grant, who also gets no download row (MUT-2892).
  */
 
 /** MUT-1657: `embedded` is the Accountant section of the profile's settings page, which names the profile and leads back itself. */
@@ -48,7 +49,8 @@ function SharingBody({ profile, search, embedded }: { profile: HostedProfile; se
   const showToast = useToast();
   const writable = useWritableFor(profile);
   const accountants = useAccountants(profile.id);
-  const links = useShareLinks(profile.id);
+  const granted = linksGranted(useMe());
+  const links = useShareLinks(profile.id, granted);
   const reinvite = useInviteAccountant(profile.id);
   // MUT-609: "I don't have an accountant" was the answer to the offer, and still nobody is invited or pending.
   const offerStopped = useInviteOfferStopped(profile.id, profile.type === 'BUSINESS').data === true;
@@ -107,12 +109,12 @@ function SharingBody({ profile, search, embedded }: { profile: HostedProfile; se
     }
   };
 
-  const linksOff = links.data?.off === true;
+  const linksOff = !granted || links.data?.off === true;
   const linksEmpty = linksOff || (links.data?.off === false && links.data.items.length === 0);
   const empty = accountants.data !== undefined && !accountants.isError && accountants.data.items.length === 0 && !links.isError && linksEmpty;
   const linkLimit = links.data?.off === false ? links.data.limit : undefined;
   // No accountants yet and the links still loading: wait, rather than show the columns and swap to the empty page
-  const deciding = accountants.data?.items.length === 0 && links.data === undefined && !links.isError;
+  const deciding = accountants.data?.items.length === 0 && granted && links.data === undefined && !links.isError;
 
   return (
     <div className="hp-sharing">
@@ -156,7 +158,7 @@ function SharingBody({ profile, search, embedded }: { profile: HostedProfile; se
       )}
 
       {/* MUT-314 (Basel 13244): the owner's own "Download a period", at the bottom of the page; hidden while the server has it off */}
-      <DownloadPeriodRow profile={profile} />
+      {granted && <DownloadPeriodRow profile={profile} />}
 
       {search.invite && <InviteAccountantDrawer profile={profile} listLimit={accountants.data?.limit} before={before ?? undefined} onClose={() => { setBefore(null); setDrawer({}); }} onInvited={(grant) => { setBefore(null); invited(grant); }} />}
       {search.newLink && !search.invite && !linksOff && <NewShareLinkDrawer profile={profile} listLimit={linkLimit} onClose={() => setDrawer({})} />}

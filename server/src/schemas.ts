@@ -77,7 +77,7 @@ export const ErrorEnvelopeSchema = z
   })
   .openapi('ErrorEnvelope');
 
-/** MUT-2861: a business's name per language; a language it filled none in is left out. Since 1.714.0-mut2861. */
+/** MUT-2861: a business's name per language; a language it filled none in is left out. Since 1.715.0-mut2861. */
 export const BusinessNamesSchema = z.object({ ar: z.string().optional(), he: z.string().optional(), en: z.string().optional() }).openapi('BusinessNames');
 
 export const ScopeSchema = z.enum(SCOPES).openapi('Scope');
@@ -3242,6 +3242,20 @@ export const AccountantGrantParamSchema = ProfileIdParamSchema.extend({ grantId:
 
 /** D3: the invite token travels in the body, never a path; the portal reads it from the link's fragment. */
 export const AccountantInviteTokenRequestSchema = z.object({ token: SetupTokenSchema }).openapi('AccountantInviteTokenRequest');
+
+/** MUT-2892 */
+export const WaitingAccountantInviteRequestSchema = z
+  .object({
+    idToken: z.string().min(20).max(8192).openapi({ description: 'The Barmajiyat Identity ID token just signed in with' }),
+    inviteId: z.string().min(1).max(100).optional().openapi({ description: 'The invitation the person came for, from its link: only that one is answered. Left out, or not one of theirs: the first that waits' }),
+  })
+  .openapi('WaitingAccountantInviteRequest');
+export const WaitingAccountantInviteSchema = z
+  .object({
+    token: z.string().nullable().openapi({ description: 'For the other `/v1/accountant-invites/*` routes, as the token of a mailed link; good for 30 minutes. null: none waits' }),
+    profileId: z.string().nullable().openapi({ description: 'The business whose books the person already has from such an invitation; null when there is none' }),
+  })
+  .openapi('WaitingAccountantInvite');
 
 export const AccountantInviteCheckResponseSchema = z
   .object({

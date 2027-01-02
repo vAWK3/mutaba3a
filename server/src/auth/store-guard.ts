@@ -1193,6 +1193,8 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-565: selectProfile's rank read runs on the store beneath the guard (like the view stamp).
     countActiveBefore: 'operator',
     signupAndAccept: 'operator',
+    // MUT-2892: opened from the public waiting route, beneath the guard; never by a signed-in request.
+    openTeamInvite: 'operator',
     revoke: 'sessionOnly',
     leave: 'sessionOnly',
     touchViewed: 'operator',
