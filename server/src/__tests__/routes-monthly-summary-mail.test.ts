@@ -111,6 +111,39 @@ describe('the monthly summary job and operator doors', () => {
   });
 });
 
+describe('a hidden Personal (MUT-2122)', () => {
+  it('MUT-2122: the monthly summary mail of someone who hid Personal holds no Personal name or figure', async () => {
+    const h = await harness();
+    async function withMoney() {
+      const p = await h.person();
+      const on = (profile: string) => ({ ...p.session, 'x-mutaba3a-profile': profile, 'idempotency-key': `hidden-${++seq}-abcdefgh` });
+      const business = (await read(await h.request('/v1/profiles', { headers: on(p.personal), body: { name: 'Visible Studio', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' } }))).id as string;
+      for (const [profile, amount] of [[p.personal, '7777.00'], [business, '3333.00']] as const) {
+        const res = await h.request('/v1/income', { headers: on(profile), body: { kind: 'received', amount, currency: 'ILS', occurredOn: '2026-11-10', title: 'November work' } });
+        expect(res.status, await res.clone().text()).toBe(201);
+      }
+      const email = (await h.store.users.getById(p.userId))!.email;
+      return { ...p, email, personalName: (await h.store.organizations.getById(p.personal))!.name };
+    }
+    const shown = await withMoney();
+    const hidden = await withMoney();
+    const patched = await h.request('/v1/me', { method: 'PATCH', headers: hidden.session, body: { personalHidden: true } });
+    expect(patched.status, await patched.clone().text()).toBe(200);
+    expect((await h.request(JOB, { headers: { 'x-job-token': JOB_TOKEN } })).status).toBe(200);
+    const textOf = (to: string) => {
+      const mail = h.outbox.list().find((m) => m.template === 'monthly-summary' && m.to === to)!;
+      return `${mail.subject}\n${mail.text}\n${mail.html ?? ''}`;
+    };
+    // The control: shown, Personal is in the mail under its name and with its figure.
+    expect(textOf(shown.email)).toContain('7,777');
+    expect(textOf(shown.email)).toContain(shown.personalName);
+    expect(textOf(hidden.email)).toContain('3,333');
+    expect(textOf(hidden.email)).toContain('Visible Studio');
+    expect(textOf(hidden.email)).not.toMatch(/7,?777/);
+    expect(textOf(hidden.email)).not.toContain(hidden.personalName);
+  });
+});
+
 describe('You › Account’s switch (D7)', () => {
   it('is on for a payer; off and back on returns to the default', async () => {
     const h = await harness();

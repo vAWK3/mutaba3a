@@ -64,6 +64,36 @@ describe('MUT-2827: what a bill too small to charge left owing', () => {
     expect(await get<AccountView>(`accounts/${accountId}`)).not.toHaveProperty('unpaid');
   });
 
+  it('MUT-2827: a payer request shows carriedMinor, and approving it charges exactly that much more', async () => {
+    const { h, uid, email, accountId, left } = await office();
+    await h.adapter.advanceTo('2027-04-01');
+    const orgId = await h.adapter.seedOrg(uid);
+    expect((await h.call('PUT', `/engine/v1/orgs/${orgId}/payer`, { uid, body: { email, lines: [{ line: 'makhzan.pro' }] } })).status).toBeLessThan(300);
+    const [request] = (await h.call('GET', `/engine/v1/people/${uid}/payer-requests`, { uid })).body as { id: string; first: (Carried & { accountId: string; totalMinor: number })[] }[];
+    const shown = request!.first.find((f) => f.accountId === accountId)!;
+    expect(shown.carriedMinor).toBe(left);
+    expect((await h.call('POST', `/engine/v1/orgs/${orgId}/payer/requests/${request!.id}/approve`, { uid, body: { accountId, carriedMinor: shown.carriedMinor } })).status).toBeLessThan(300);
+    expect(h.collector.charged).toEqual([shown.totalMinor + left]);
+  });
+
+  it('MUT-2827: the preview of a change of payer shows carriedMinor, and the change charges exactly that much more', async () => {
+    const { h, uid, accountId, small, left } = await office();
+    // Nothing more is billed to the account that owes: its one line ends with March.
+    expect((await h.call('DELETE', `/engine/v1/orgs/${small}/lines/makhzan.basic`, { uid })).status).toBeLessThan(300);
+    const other = ((await h.call('POST', '/engine/v1/accounts', { uid, body: { name: 'Other', currency: 'ILS', billTo: { legalName: 'Other', email: 'pay@other.example.test', address: { country: 'IL' } } } })).body as { id: string }).id;
+    await h.engine.saveCard(other, CARD);
+    const moving = await h.adapter.seedOrg(uid);
+    await h.call('PUT', `/engine/v1/orgs/${moving}/payer`, { uid, body: { accountId: other } });
+    expect((await h.call('PUT', `/engine/v1/orgs/${moving}/lines/makhzan.pro`, { uid, body: {} })).status).toBeLessThan(300);
+    await h.adapter.setCard(other, 'declines');
+    await h.adapter.advanceTo('2027-04-05');
+    const before = h.collector.charged.length;
+    const preview = (await h.call('POST', `/engine/v1/orgs/${moving}/payer/preview`, { uid, body: { accountId } })).body as { now?: Carried & { totalMinor: number } };
+    expect(preview.now?.carriedMinor).toBe(left);
+    expect((await h.call('PUT', `/engine/v1/orgs/${moving}/payer`, { uid, body: { accountId, carriedMinor: left } })).status).toBeLessThan(300);
+    expect(h.collector.charged.slice(before)).toEqual([preview.now!.totalMinor + left]);
+  });
+
   it('two purchases at once: one carries it', async () => {
     const { h, org, buy, left, invoices } = await office();
     await h.adapter.advanceTo('2027-04-01');

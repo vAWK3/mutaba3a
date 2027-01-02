@@ -144,6 +144,66 @@ describe('a tax invoice for a receipt (MUT-2167)', () => {
   });
 });
 
+describe('what a receipt’s tax invoice is refused for (MUT-2167, MUT-2168)', () => {
+  it('MUT-2167: a receipt whose Received was reversed is 422 RECEIPT_REVERSED, and no number is used', async () => {
+    // The money behind an issued receipt is never reversed by hand (409 HAS_DOCUMENT); a bounced cheque is how it goes back.
+    const h = issuingHarness({ store: new MemoryLedgerStore(), quotes: true, documentFlow: true, cheques: true });
+    const w = await world(h);
+    const cheque = { number: '000123', bankCode: '12', branch: '600', account: '987654321', maturityOn: '2026-11-05' };
+    const receipt = await w.receipt({ payment: undefined, payments: [{ method: 'CHEQUE', amount: '590.00', receivedOn: '2026-11-03', cheque }] });
+    const recorded = ((await read(await h.app.request('/v1/cheques', { headers: w.on }))) as { items: Array<{ id: string; version: number }> }).items[0]!;
+    const bounced = await h.app.request(`/v1/cheques/${recorded.id}/bounce`, { method: 'POST', headers: { ...w.on, 'if-match': String(recorded.version) } });
+    expect(bounced.status, await bounced.clone().text()).toBe(200);
+    const refused = await w.forReceipt(receipt.id);
+    expect(refused.status).toBe(422);
+    expect(await reasonOf(refused)).toBe('RECEIPT_REVERSED');
+    expect((await w.issue({})).number).toBe(1);
+  });
+
+  it('MUT-2167: a receipt’s tax invoice over the threshold for a business client asks for an allocation number like any other', async () => {
+    const h = harness();
+    const w = await world(h);
+    const business = ((await read(await h.app.request('/v1/customers', json({ name: 'Acme Holdings Ltd.', taxId: '516123452' }, { ...w.on, ...idem() })))) as { id: string }).id;
+    const receipt = await w.receipt({ customerId: business, lines: line('7080.00') });
+    const invoiceFor = (over: Record<string, unknown> = {}) => w.forReceipt(receipt.id, { customerId: business, lines: line('7080.00'), ...over });
+    const plain = await w.post({ customerId: business, lines: line('6000.00') });
+    const ofReceipt = await invoiceFor();
+    for (const res of [plain, ofReceipt]) {
+      expect(res.status).toBe(409);
+      expect(await reasonOf(res)).toBe('ALLOCATION_NUMBER_REQUIRED');
+    }
+    const entered = await invoiceFor({ manualAllocation: { number: '123456789', forNumber: 1 } });
+    expect(entered.status, await entered.clone().text()).toBe(201);
+    expect(await read(entered)).toMatchObject({ number: 1, allocationNumber: '123456789' });
+  });
+
+  it('MUT-2167: a receipt that has a tax invoice is not cancelled, and nothing changes', async () => {
+    const h = harness();
+    const w = await world(h);
+    const receipt = await w.receipt();
+    const invoice = (await read(await w.forReceipt(receipt.id))) as { id: string };
+    const snapshot = async () => ({ receipt: await w.get(receipt.id), invoice: await w.get(invoice.id), money: await w.money(), vat: await w.vat() });
+    const before = await snapshot();
+    const refused = await h.app.request(`/v1/issued-documents/${receipt.id}/cancel`, json({ reason: 'Wrong' }, { ...w.on, ...idem() }));
+    expect(refused.status, await refused.clone().text()).toBe(422);
+    expect(await reasonOf(refused)).toBe('NOT_A_PAYMENT_REQUEST');
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it('MUT-2168: a tax invoice against a cancelled transaction invoice is refused and uses no number', async () => {
+    const h = harness();
+    const w = await world(h);
+    const request = await w.issue({ docType: 'PAYMENT_REQUEST' });
+    const cancelled = await h.app.request(`/v1/issued-documents/${request.id}/cancel`, json({ reason: 'Wrong' }, { ...w.on, ...idem() }));
+    expect(cancelled.status, await cancelled.clone().text()).toBe(200);
+    const refused = await w.post({ appliesToDocumentId: request.id, pricesIncludeVat: true, lines: line('590.00') });
+    expect(refused.status, await refused.clone().text()).toBeGreaterThanOrEqual(400);
+    expect(refused.status).toBeLessThan(500);
+    expect(await w.vat()).toBe('0.00');
+    expect((await w.issue({})).number).toBe(1);
+  });
+});
+
 describe('the flow map: a receipt without its tax document (MUT-2167)', () => {
   it('the receipt\'s main step is the tax invoice for its amount; once issued, none, and the chain reads DOCUMENTS_RECEIPT', async () => {
     const h = harness();

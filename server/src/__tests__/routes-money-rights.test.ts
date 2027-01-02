@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type * as Reviewers from '../reviewers.js';
 import type { GivenMoneyRight } from '../repositories/ports.js';
 import type { TeamRoster, TeamStanding } from '../identity/team-roster.js';
 import { connectDelegated, lawyer, malafatFirm, type DelegatedHarness } from './helpers/delegated.js';
@@ -9,6 +10,13 @@ import { json, read, type Person } from './helpers/oauth-agent.js';
  * MUT-2856 (ADR-841): See, Record and Manage on a Malafat firm's money. A Partner gives one through Malafat; the firm's
  * key only ever lowers one; MTB3A reads its own row on every call.
  */
+/** The in-memory store makes its own ids: a test names one of them the reviewers' business (as reviewers-business.test.ts does). */
+const stand = vi.hoisted(() => ({ id: null as string | null }));
+vi.mock('../reviewers.js', async (original) => {
+  const real = await original<typeof Reviewers>();
+  return { ...real, isReviewers: (id: string | null | undefined) => real.isReviewers(id) || (stand.id !== null && id === stand.id) };
+});
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- response bodies, as in the other route tests
 type Body = any;
 
@@ -226,6 +234,24 @@ describe('owning the business through Malafat (MUT-2863)', () => {
     standings.set(w.partner.userId, 'unavailable');
     expect((await lower('NONE')).status).toBe(503);
     expect(await held()).toBe('OWNER');
+  });
+
+  it('MUT-2863: on the store reviewers’ business (Demo Bakery) ownership is neither given nor ended', async () => {
+    const { w, give, lower } = await withNewPartner();
+    const fresh = await world();
+    await connect(fresh.w, fresh.w.person.userId, 'uid-person');
+    try {
+      stand.id = fresh.w.firm.organizationId;
+      expect(await errorOf(await fresh.give('OWNER'))).toMatchObject({ status: 409, details: { reason: 'RIGHTS_NOT_GIVEN_HERE' } });
+      expect((await rowOf(fresh.w, fresh.w.person.userId))?.role).not.toBe('OWNER');
+      // An ownership already there is not ended there either.
+      stand.id = w.firm.organizationId;
+      expect(await errorOf(await give('NONE'))).toMatchObject({ status: 409, details: { reason: 'RIGHTS_NOT_GIVEN_HERE' } });
+      expect(await errorOf(await lower('NONE'))).toMatchObject({ status: 409, details: { reason: 'RIGHTS_NOT_GIVEN_HERE' } });
+      expect((await rowOf(w, w.person.userId))?.role).toBe('OWNER');
+    } finally {
+      stand.id = null;
+    }
   });
 
   it('is not there while the switch is off', async () => {

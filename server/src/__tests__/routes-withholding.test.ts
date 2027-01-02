@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MALAFAT_REQUIRED_SCOPES } from '../auth/scopes.js';
+import { MALAFAT_REQUIRED_SCOPES, SCOPES } from '../auth/scopes.js';
 import { carriedWithholding, sameEntries } from '../payments/correct.js';
 import { ADMIN, accountantHarness, businessOf, idem, json, person, read, shared, type AccountantHarness } from './helpers/accountants.js';
 
@@ -206,6 +206,41 @@ describe('tax withheld set on a payment already recorded (MUT-2763)', () => {
     const v = await world(off);
     const plain = await settled(off, v, '2000.00', { method: 'BANK' });
     expect(await reasonOf(await set(off, v, plain.payment, { withholding: { percent: '5' } }))).toBe('WITHHOLDING_UNAVAILABLE');
+  });
+
+  it('MUT-2763: correcting only the date or the notes keeps what was withheld, and the Owed stays settled', async () => {
+    // POST …/correct is the API key's (and Malafat's) route; a person corrects through PUT …/withholding.
+    const h = accountantHarness({ withholdingTax: true });
+    const org = (await read(await h.app.request('/admin/v1/organizations', json({ name: 'Firm', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, ADMIN)))) as { id: string };
+    const key = (await read(await h.app.request(`/admin/v1/organizations/${org.id}/api-keys`, json({ name: 'Malafat', scopes: SCOPES }, ADMIN)))) as { secret: string };
+    const auth = { authorization: `Bearer ${key.secret}` };
+    const ok = async (res: Response | Promise<Response>) => {
+      const r = await res;
+      expect(r.status, await r.clone().text()).toBeLessThan(300);
+      return read(r);
+    };
+    await ok(h.app.request('/v1/settings/vat', json({ rateBasisPoints: 1800, effectiveFrom: '2015-01-01' }, auth, 'PUT')));
+    const customer = await ok(h.app.request('/v1/customers', json({ name: 'Haddad' }, { ...auth, ...idem() })));
+    const project = await ok(h.app.request('/v1/projects', json({ customerId: customer.id, name: 'Lawsuit', currency: 'ILS' }, { ...auth, ...idem() })));
+    const agreement = { projectId: project.id, amount: '3894.00', pricingBasis: 'VAT_EXCLUSIVE', vatTreatment: 'EXEMPT', agreementDate: '2026-10-01', paymentTerms: 'EOM', installments: [{ label: 'I1', amount: '3894.00', trigger: { type: 'IMMEDIATE' }, dueDate: '2026-11-01' }] };
+    const terms = await ok(h.app.request('/v1/agreements/preview', json(agreement, auth)));
+    await ok(h.app.request('/v1/agreements', json({ ...agreement, previewToken: terms.previewToken }, { ...auth, ...idem() })));
+    const owed = ((await ok(h.app.request(`/v1/receivables?projectId=${project.id}`, { headers: auth }))).items as Array<{ id: string }>)[0]!;
+    const money = { customerId: customer.id, currency: 'ILS', amount: '3894.00', allocations: [{ receivableId: owed.id, amount: '3894.00' }], withholding: { amount: '194.70' } };
+    const allocation = await ok(h.app.request('/v1/allocations/preview', json(money, auth)));
+    const recorded = await ok(h.app.request('/v1/payments', json({ ...money, receivedOn: '2026-11-05', method: 'BANK', previewToken: allocation.previewToken }, { ...auth, ...idem() })));
+    const payment = (recorded.payment ?? recorded) as { id: string; withheld: string };
+    expect(payment.withheld).toBe('194.70');
+    const correct = async (id: string, over: Record<string, unknown>) => {
+      const body = { amount: '3894.00', receivedOn: '2026-11-05', method: 'BANK', allocations: money.allocations, ...over };
+      const preview = await ok(h.app.request(`/v1/payments/${id}/correct/preview`, json(body, auth)));
+      return (await ok(h.app.request(`/v1/payments/${id}/correct`, json({ ...body, previewToken: preview.previewToken, reasonCode: 'ENTERED_BY_MISTAKE' }, { ...auth, ...idem() })))).payment as { id: string };
+    };
+    const dated = await correct(payment.id, { receivedOn: '2026-11-04' });
+    expect(dated).toMatchObject({ receivedOn: '2026-11-04', amount: '3894.00', withheld: '194.70' });
+    const noted = await correct(dated.id, { receivedOn: '2026-11-04', notes: 'Certificate received' });
+    expect(noted).toMatchObject({ notes: 'Certificate received', withheld: '194.70' });
+    expect(await read(await h.app.request(`/v1/receivables/${owed.id}`, { headers: auth }))).toMatchObject({ outstanding: '0.00' });
   });
 
   it('money left on account stays there', async () => {

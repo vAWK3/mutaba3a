@@ -77,6 +77,14 @@ describe('a change after the last time-stamp (MUT-2486)', () => {
     expect(check.problems).toContain('the signature does not cover the whole file');
   });
 
+  it('MUT-2486: an object header naming another generation than its cross-reference entry is refused', async () => {
+    const { text, from, root, replaced } = await sample();
+    const at = text.indexOf(`\n${root} 0 obj`, from - 1) + 1;
+    expect(at).toBeGreaterThanOrEqual(from);
+    const check = checkSignedPdf(replaced(at + String(root).length + 1, '1'));
+    expect(check.intact).toBe(false);
+  });
+
   it.each([
     ['a freed entry', ' n\r\n', 1, 'f'],
     ['another /Root', '/Root ', 6, '9'],
