@@ -114,17 +114,13 @@ export function IdentityReturnPage() {
     queryClient.setQueryData(ME_KEY, me);
     adoptAccountLocale(me.user.locale);
     // MUT-2771: this account is linked, so only a Barmajiyat count known to be none may be offered one (passkeyPrompt.ts).
-    if (me.user.identity?.passkeys === 0 && passkeySupport() && passkeyOffer.due()) return setStep({ kind: 'offer', next });
+    // Not on the way back to a setup link: adding a passkey leaves the page, and the proof kept in memory with it.
+    if (next !== SETUP_PATH && me.user.identity?.passkeys === 0 && passkeySupport() && passkeyOffer.due()) return setStep({ kind: 'offer', next });
     void navigate({ ...(next ? { to: safeNext(next) } : firstRunPath(me)), replace: true } as never);
   }
 
   async function answered(state: IdentityState, token: string) {
-    if (state.state === 'signed_in' && state.me) {
-      // MUT-2600: a Barmajiyat account that is another MTB3A account's can't claim this one. The setup page still gets the
-      // proof, so its save says so; without it the page would only ask to continue with Barmajiyat again.
-      if (!door && next === SETUP_PATH && (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.barmajiyatSignupOnly) holdNewAccountProof(token);
-      return signedIn(state.me);
-    }
+    if (state.state === 'signed_in' && state.me) return signedIn(state.me);
     const facts: Facts = { email: state.email ?? null, verified: state.emailVerified === true, exists: state.accountExists === true };
     // MUT-2599/2600: the page that asked for a new account gets the proof back and makes it with its own link.
     // Never at the door: its person has an account already, and the proof would be spent on a second one.
@@ -145,6 +141,9 @@ export function IdentityReturnPage() {
 
   /** Any call that can finish with a session: a second step, then the person; otherwise the step's own refusal. */
   async function settle(call: Promise<IdentityState>, token: string, onRefused: (error: unknown) => void) {
+    // MUT-2600: a Barmajiyat account that is another MTB3A account's signs in here, past its second step too, and can't
+    // claim this one. The setup page still gets the proof, so its save says so instead of asking to continue again.
+    if (!door && next === SETUP_PATH && (await queryClient.fetchQuery(selfServiceQuery).catch(() => null))?.barmajiyatSignupOnly) holdNewAccountProof(token);
     try {
       await answered(await call, token);
     } catch (error) {

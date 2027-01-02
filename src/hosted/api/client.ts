@@ -903,7 +903,8 @@ const CHANGE_PASSWORD_PATH = '/v1/me/password';
  * MUT-562: a share link's visitor routes answer 401 SHARE_VIEW_EXPIRED when the visitor's 8 hours end. That is the
  * link page's own PIN-again state, never the end of whoever is signed in on this browser.
  */
-const SESSIONLESS_401 = /^\/v1\/(share-links|form-101)\//;
+// MUT-2600: a setup link takes no session either; its 401 is about the Barmajiyat proof sent with it.
+const SESSIONLESS_401 = /^\/v1\/((share-links|form-101)\/|account-setup(\/|$))/;
 function withQuery(path: string, query?: Record<string, QueryValue | readonly QueryValue[]>): string {
   const params = new URLSearchParams();
   for (const [key, given] of Object.entries(query ?? {})) {
