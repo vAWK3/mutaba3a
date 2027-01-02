@@ -99,6 +99,7 @@ export const SetupBusinessSchema = z
   .object({
     name: z.string(),
     names: SetupNamesSchema,
+    nameManagedInMalafat: z.boolean().optional().openapi({ description: 'A Malafat firm: its main `name` is changed in Malafat, so show it read-only. The names per language, colour and links still change here. Left out otherwise (BAR-364).' }),
     colour: optionalText.openapi({ description: '`#rrggbb`' }),
     social: SetupSocialSchema,
     legalName: optionalText,

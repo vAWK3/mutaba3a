@@ -1,3 +1,8 @@
+## 2027-01-02 - The setup page is told a Malafat firm's name is Malafat's (BAR-364)
+- Why: a firm's main name is changed in Malafat, so the business page shows it read-only.
+- Changed: `GET …/setup/business` carries `nameManagedInMalafat: true` for a Malafat firm.
+- Files: server/src/platform/setup/{business,schemas}.ts, openapi; test routes-partner-setup.
+
 ## 2027-01-02 - MUT-2890: the portal warns when a re-downloaded VAT file leaves out earlier expenses
 
 A second line under the file, from `vatDetailed.droppedAbroad`; Basel approved the words (ar/en/he).
