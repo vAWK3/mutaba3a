@@ -7,6 +7,7 @@ import { entitlementsFor } from '../../coverage.js';
 import { SUITE_CATALOG } from '../catalog.js';
 import { personFacts } from '../facts.js';
 import { emptyState } from '../ledger.js';
+import { BillHeld } from '../collector.js';
 import { PrismaEngineStore } from '../prisma-store.js';
 import { CARD, harness } from './harness.js';
 
@@ -30,6 +31,40 @@ if (!url) {
   afterAll(async () => { await empty(); await prisma.$disconnect(); });
 
   engineConformance(async (start) => { await empty(); last = harness(start, { store, newOrg: randomUUID }); return last.adapter; });
+
+  describe('MUT-2885: a held upgrade to a plan with the add-on in it, retried', () => {
+    it('takes the add-on’s unasked charge back, and asks for it no more', async () => {
+      await empty();
+      last = harness('2027-03-10', { store, newOrg: randomUUID });
+      const h = last, { uid } = await h.adapter.seedPerson(), orgId = randomUUID();
+      h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a', 'malafat'] }]));
+      const { body } = await h.call('POST', '/engine/v1/accounts', { uid, body: { name: 'A', currency: 'ILS', billTo: { legalName: 'A', email: 'a@example.test', address: { country: 'IL' } } } });
+      const accountId = (body as { id: string }).id;
+      // The operator's note goes in its audit log.
+      await prisma.organization.create({ data: { id: orgId, name: 'A', slug: `org-${orgId}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' } });
+      await h.engine.saveCard(accountId, CARD);
+      await h.call('PUT', `/engine/v1/orgs/${orgId}/payer`, { uid, body: { accountId } });
+      const take = (line: string, choice: object = {}) => h.call('PUT', `/engine/v1/orgs/${orgId}/lines/${line}`, { uid, body: choice });
+      expect((await take('malafat.starter', { interval: 'year' })).status).toBeLessThan(300);
+      expect((await take('malafat.custom_domain')).status).toBeLessThan(300);
+      h.setNow(new Date('2027-04-02T05:00:00Z')); await h.engine.job();
+      h.collector.failBefore = new BillHeld('total');
+      expect((await take('malafat.professional', { interval: 'year' })).status).toBe(503);
+      h.collector.failBefore = null;
+      const asked = h.collector.charged.length, [held] = await store.heldPayments();
+      const april = () => prisma.suiteCharge.findMany({ where: { orgId, line: 'malafat.custom_domain', month: '2027-04' } });
+      h.setNow(new Date('2027-04-04T12:00:00Z')); await h.engine.job();
+      expect(await april()).toMatchObject([{ status: 'due' }]);
+      h.collector.results.set(held!.id, { paid: true, stripeInvoiceId: 'in_seen' });
+      await h.engine.retryHeld(held!.id, { stripeInvoiceId: 'in_seen' }, { reason: 'test', facts: {} });
+      h.setNow(new Date('2027-04-05T12:00:00Z')); await h.engine.job();
+      expect(await store.heldPayments()).toEqual([]);
+      expect(await april()).toEqual([]);
+      expect(h.collector.charged).toHaveLength(asked);
+      // The one error is the held payment's own line for the operator.
+      h.errors.length = 0;
+    });
+  });
 
   describe('Postgres itself', () => {
     it('refuses a second charge for one organization, line and month, whatever the rules let through', async () => {
