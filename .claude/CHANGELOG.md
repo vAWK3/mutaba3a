@@ -1,3 +1,7 @@
+## 2027-01-02 - MUT-2890: a re-downloaded PCN874 period knows what a supplier marked abroad takes out
+
+No record of filings exists, only of downloads: each now writes its input expense ids (`period.vat_detailed_lines`, hidden from API keys), and `vatDetailed.droppedAbroad` on the ticket counts the abroad expenses an earlier download held. Downloads made before this count the expenses that existed then. The file is unchanged and nothing is blocked; the portal line waits for approved wording.
+
 ## 2027-01-02 - An accountant asks about an unpaid client's records (MUT-2869)
 - Why: Basel, 2027-01-02: "Yes, allow questions". A new question about a record and messages in one already open; anything that edits the record stays refused.
 - Changed: asking, adding a reason, replying, sending a file (uploaded or copied from MTB3A) and closing the question are open while the client is read-only. They write only the conversation: the "question open" mark on a record is read from the conversation, and no file is filed. The office's bill decides, and it is the office through which the person works that client: somebody in two offices was judged by the wrong one. A locked client stays refused, as before. No migration, no switch, no new text, no website change (the ask and reply controls were always shown).
