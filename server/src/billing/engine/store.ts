@@ -120,7 +120,7 @@ export class MemoryEngineStore implements EngineStore {
     save: async (before, after) => {
       for (const key of Object.keys(after.charges)) if (!before.charges[key] && this.s.charges[key]) throw new Error(`charge ${key} exists`);
       const next = structuredClone(after);
-      for (const o of Object.values(next.orgs)) Object.assign(o, { covered: [], granted: [] });
+      for (const o of Object.values(next.orgs)) { Object.assign(o, { covered: [], granted: [] }); delete o.behind; }
       this.s = { ...next, given: {}, events: [...this.s.events, ...next.events] };
     },
     answer: async (key) => structuredClone(this.answers.get(key) ?? null),

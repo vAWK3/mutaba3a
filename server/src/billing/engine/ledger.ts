@@ -109,7 +109,7 @@ const keep = (tranches: readonly Tranche[], n: number): Tranche[] => [...tranche
 });
 const bought = (tranches: readonly Tranche[] | undefined, day: Day): number => sum((tranches ?? []).filter((t) => t.to >= day).map((t) => t.n));
 /** When and how the person's plan is paid. */
-export type CoverTerms = Omit<PersonCover, 'app' | 'plan' | 'paidThrough'> & { /** Absent: the end of this month. */ paidThrough?: Day };
+export type CoverTerms = Omit<PersonCover, 'app' | 'plan' | 'paidThrough'> & { /** Absent: the end of this month. */ paidThrough?: Day; /** Its last day, once it was ended. Not set because a payment failed. Never told. */ endsOn?: Day };
 /** A plan the organization was given itself, moved from a person's grant. `charged`: its charges of this app when it moved. One more, and the move can't be undone. */
 export interface OwnGrant extends PlanGrant { grantRef: string; charged: number; /** A plan an operator gave (BAR-350), one for each app: why, who, and the add-ons given with it. */ gift?: { reason: string; by: string; addOns: string[] } }
 /** A plan somebody was given, over these organizations of the state. From today's facts on every load; never stored here. */
@@ -144,6 +144,10 @@ export interface OrgState {
   fees: Record<string, NewSetupFee & { charged: boolean }>;
   /** The first day paid features are off, after a planned line of an organization that isn't free was ended. */
   lapses?: Day;
+  /** By app, the last day a person's own plan or grant was seen over it. Gone once what was beside it has its last day (BAR-417). */
+  personOn?: Record<string, Day>;
+  /** The plans its owner pays for that something else hides today, a grant or Malafat: only how long what is beside one goes on is read from them. From today's facts; never stored. */
+  behind?: { app: string; plan: string; endsOn?: Day }[];
   handover?: { claimedOn: Day; graceEndsOn: Day };
   /** The day of each month it was claimed in. Kept: the month is counted after the handover is over. */
   claims: Record<Month, Day>;
@@ -275,8 +279,8 @@ export const alive = (l: OwnLine, day: Day) => l.since <= day && (l.endsAt === u
 /** Days ahead a trial elsewhere may still run: a mistyped year would be free for ever. */
 const MAX_TRIAL_LEFT = 90;
 const boughtBy = (l: OwnLine): Interval => (l.yearly ? 'year' : l.interval);
-/** Its last day comes from a given plan's, not from somebody ending it (BAR-350). */
-const byGift = (l: OwnLine): boolean => l.endedWith?.startsWith('gift:') ?? false;
+/** Its last day comes from a given plan's (BAR-350) or a person's own (BAR-417), not from somebody ending it. */
+const byGift = (l: OwnLine): boolean => /^(gift|person):/.test(l.endedWith ?? '');
 /** An add-on whose last day comes from a plan's, not from its owner taking it off: until then it goes on, and is charged (BAR-375). */
 const withAPlan = (l: OwnLine): boolean => !l.plan && l.endedWith !== undefined;
 const trialing = (l: OwnLine, day: Day) => l.trialEndsOn !== undefined && day <= l.trialEndsOn;
@@ -390,6 +394,13 @@ export class Ledger {
       this.endBesideGift(org, app);
     }
     const started = Object.entries(org.planned).filter(([, p]) => p.from <= day).flatMap(([app, p]) => this.startPlanned(org, app, p));
+    // A person's plan that is gone was on until yesterday: what was beside it isn't charged today.
+    for (const app of new Set([...Object.keys(org.personOn ?? {}), ...org.covered.map((c) => c.app), ...org.lines.map((l) => appOf(l.line))])) {
+      this.endBesidePerson(id, org, app, addDays(day, -1));
+      // Kept while an add-on waits for its first day: that is looked at then.
+      const waits = org.lines.some((l) => appOf(l.line) === app && !l.plan && l.since > day && this.cat(l.line).requires && !this.comesWithAPlan(l.line));
+      if (org.personOn?.[app] !== undefined && org.personOn[app] < day && !waits) delete org.personOn[app];
+    }
     org.counted.push(...org.lines.filter((l) => l.kind === 'per_unit' && l.endsAt !== undefined && l.endsAt < day));
     for (const l of org.lines.filter((x) => x.endsAt !== undefined && x.endsAt < day && x.since <= x.endsAt)) {
       const app = appOf(l.line), known = (org.ended ??= {})[app];
@@ -1404,6 +1415,7 @@ export class Ledger {
       p.from = first !== undefined && first > after ? first : after;
       if (p.from > after) p.late = true; else delete p.late;
     }
+    this.endBesidePerson(orgId, org, app, org.day);
     this.endBesideGift(org, app);
     this.byMonth(org);
   }
@@ -1566,6 +1578,49 @@ export class Ledger {
     if (gone.length) for (const l of plans()) { this.endIncluded(org, this.cat(l.line), l); this.endDependents(org, l.line, today, today); }
     this.follow(orgId, org, app);
     this.pricedForAll(org);
+  }
+  /**
+   * BAR-417: an add-on or a pack bought beside a person's own plan ends with it, unless a plan that follows needs it. A plan that is
+   * gone with no day known before leaves it on for what is charged. Worked out again every day, and when something is bought.
+   * One that waits for its first day is looked at that day, and never starts when nothing carries it.
+   * `seen`: the last day it was on for sure when nothing carries it any more.
+   */
+  private endBesidePerson(orgId: string, org: OrgState, app: string, seen: Day): void {
+    const day = org.day, mark = `person:${app}`, grants = this.grantsOn(orgId, org, day).filter((g) => g.app === app && !('gift' in g && g.gift));
+    if (grants.length || [...org.covered, ...(org.behind ?? [])].some((c) => c.app === app && (c.endsOn === undefined || c.endsOn >= day))) (org.personOn ??= {})[app] = day;
+    const was = org.personOn?.[app];
+    for (const l of org.lines) {
+      const needs = this.cat(l.line).requires;
+      // What ended yesterday has ended: nothing gives it another period.
+      if (l.endedWith === mark && l.endsAt! >= day) { delete l.endsAt; delete l.endedWith; }
+      else if (was === undefined) continue;
+      if (appOf(l.line) !== app || l.plan || !needs || l.endsAt !== undefined || l.since > day || this.comesWithAPlan(l.line) || this.giftOn(org, app, day)) continue;
+      const last = this.carriedTo(org, app, needs, grants, day);
+      if (last === 'open') continue;
+      const paid = this.cat(l.line).pack ? (l.tranches ?? []).map((t) => t.to) : l.paid ? [l.paid.to] : [];
+      Object.assign(l, { endsAt: last ?? [seen, ...paid].sort().at(-1)!, endedWith: mark });
+    }
+  }
+  /** The last day one of these plans is on, each starting by the day after the one before it: a person's, a grant's or its own. `null`: none is on `day`. */
+  private carriedTo(org: OrgState, app: string, needs: readonly string[], grants: readonly PlanGrant[], day: Day): Day | 'open' | null {
+    const p = org.planned[app];
+    const spans: { needed: boolean; from?: Day; to?: Day }[] = [
+      ...[...org.covered, ...(org.behind ?? [])].filter((c) => c.app === app).map((c) => ({ needed: needs.includes(`${c.app}.${c.plan}`), ...(c.endsOn ? { to: c.endsOn } : {}) })),
+      ...grants.map((g) => ({ needed: needs.includes(`${g.app}.${g.plan}`), ...(g.until ? { to: g.until } : {}) })),
+      ...org.lines.filter((x) => x.plan && appOf(x.line) === app).map((x) => ({ needed: needs.includes(x.line), from: x.since, ...(x.endsAt ? { to: x.endsAt } : {}) })),
+      ...(p ? [{ needed: needs.includes(p.line), from: p.from }] : []),
+    ];
+    let last: Day | null = null;
+    for (let at = day; ;) {
+      const on = spans.filter((x) => (x.from === undefined || x.from <= at) && (x.to === undefined || x.to >= at)), good = on.filter((x) => x.needed);
+      if (good.some((x) => x.to === undefined)) return 'open';
+      // Another plan of the app carries it only up to one that needs it (BAR-374).
+      const ends = (good.length ? good : on).flatMap((x) => x.to ?? []);
+      if (!ends.length) return last;
+      const to = ends.sort().at(-1)!;
+      if (good.length) last = to;
+      at = addDays(to, 1);
+    }
   }
   /**
    * BAR-350: an add-on or a pack bought beside a given plan goes on when a plan that follows needs it bought. Without one, or when
@@ -2172,7 +2227,7 @@ export class Ledger {
       const ends = [...new Set(keys.map((k) => k.key))].map((key) => { const days = keys.filter((k) => k.key === key).map((k) => k.until); return [key, days.includes(undefined) ? undefined : days.sort().at(-1)] as const; });
       return {
         orgId, status: s.status, ...(s.payer ? { payerAccountId: s.payer.accountId } : {}), lines: s.lines, ...(s.nextCharge ? { nextCharge: s.nextCharge } : {}),
-        covers: org.covered.map(({ app, paidThrough, ...c }) => ({ ...c, app: appOf(`${app}.`), paidThrough: paidThrough ?? periodOf(today).to })),
+        covers: org.covered.map(({ app, paidThrough, endsOn: _e, ...c }) => ({ ...c, app: appOf(`${app}.`), paidThrough: paidThrough ?? periodOf(today).to })),
         grants: ends.map(([key]) => key), grantsUntil: Object.fromEntries(ends.flatMap(([key, until]) => (until ? [[key, until]] : []))),
         planGrants: given.map(({ app, plan, until }) => ({ app, plan, ...(until ? { until } : {}) })), trialsUsed: org.trials.map((a) => appOf(`${a}.`)),
       };
