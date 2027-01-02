@@ -2,6 +2,20 @@
 
 Basel, 2027-01-02. The output side of the VAT summary, its rows and the books band take each foreign-currency document's frozen shekels (`shekelsOf`, from `legalAmountsOf`); no rate is read again. A document counted whole is exactly its own figures (`shekelsCounted`). `linkedDocuments` now returns the money and base columns, so there are no extra reads. Bills, expenses and an Owed with no document stay in their own currency. Other countries and shekel documents are unchanged. No migration, no API change.
 
+## 2027-01-02 - MUT-2765: /recover fills in the email the phone app passes after a #
+
+`/recover#email=…` (Basel, 2027-01-02): `takeLinkedEmail` runs first in `src/hosted/main.tsx`, puts a plausible address in the field's memory and takes the fragment off the address before the router, Sentry or PostHog start. Nothing is sent until the person presses send. Deploy the portal before the phone build that sends it. Not tested in a browser.
+
+## 2027-01-02 - A held upgrade can be retried after the next charge day (MUT-2886)
+- Why: an upgrade held on 2 April was priced with April unpaid. On the 4th April was written under the smaller plan, and the retry then took it for paid, credited it, got another total and was held again.
+- Changed: finishing it takes back that month's charge of the smaller plan, when its card was never asked, and prices the upgrade as it was paid. A later month already charged under the smaller plan stays, isn't charged again, and is credited at what was paid for it if the plan changes again. It is held again, and refunded, when a year or extra users were charged under the smaller plan meanwhile. Found by the second reader: a smaller plan its owner had ended before the upgrade was still asked for that month, which was paid twice. Closed instead, April is asked for once, as before.
+- Files: server/src/billing/engine/ledger.ts; tests service, prisma-engine; docs/operations/billing-tax.md.
+
+## 2027-01-02 - A subscription with our VAT rate can upgrade and go yearly, and an address change reaches its schedule (MUT-2750, ADR-844)
+- Why: Stripe refuses `tax_rates` with `pending_if_incomplete`, and the re-tax after an address change left a scheduled downgrade with the old rate.
+- Changed: both changes send no rate (Stripe keeps the item's own); the re-tax rewrites the schedule when there is one. With no tax, requests are unchanged to the byte. Not run against Stripe: sandbox checks 5 and 9 are to be run again.
+- Files: server/src/billing/stripe/{plan-gateway,retax,schedule-phases}.ts, server/src/scripts/billing-tax-remove.ts; tests plan-gateway, retax; docs/operations/billing-tax.md; .claude/DECISIONS.md (ADR-844).
+
 ## 2027-01-02 - A held plan upgrade stops the same month's charge under the smaller plan (MUT-2878)
 - Why: second read of 45a710bf0. The two-payer guard matched the line's name, so a held upgrade (written on the bigger plan) did not stop the daily run asking the card for the same month on the smaller one: paid twice.
 - Changed: for a plan, the guard matches the app and the month, and an add-on the held plan includes. Three tests: those two, and that on a shared document only who pays waits behind another payer’s held payment.
@@ -34,7 +48,7 @@ Basel, 2027-01-02. The output side of the VAT summary, its rows and the books ba
 
 ## 2027-01-02 - An unpaid business downloads and prints the documents it has issued (MUT-2875)
 - Why: Download and Print in the portal, and Share on the phone, are a POST that records the copy, so the billing gate refused them on a read-only business, which reads and exports everything.
-- Changed (server): the gate lets that route and the check before a download in. On a read-only business the file is the copy the view gives: nothing is recorded, and an original that never went out stays owed until the business is open again. Sending, issuing, cancelling and allocation numbers stay refused. An open business: unchanged. No migration, no switch, no new text. API 1.704.0-mut2875.
+- Changed (server): the gate lets that route and the check before a download in, and both answer as on an open business, as the zip already did (Basel, 2027-01-02): an original that never went out goes out as the original, later ones are copies, and each is recorded. Issuing, sending (channel EMAIL too), cancelling and allocation numbers stay refused. An open business: unchanged. No migration, no switch, no new text. API 1.705.0-mut2875.
 - Files: server/src/billing/gate.ts, auth/{billing-gate,middleware}.ts, routes/{issuing,after-issue}.ts; test billing-gate-issued-copies (new).
 
 ## 2027-01-02 - Twelve access tests say what the routes decide (MUT-2876)

@@ -66,6 +66,40 @@ if (!url) {
     });
   });
 
+  describe('MUT-2886: a held monthly upgrade, retried after the smaller plan’s charge day', () => {
+    it('takes that month’s unasked charge back with its row and its bill, and both months are paid for once', async () => {
+      await empty();
+      last = harness('2027-03-10', { store, newOrg: randomUUID });
+      const h = last, { uid } = await h.adapter.seedPerson(), orgId = randomUUID();
+      h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['malafat'] }]));
+      const { body } = await h.call('POST', '/engine/v1/accounts', { uid, body: { name: 'A', currency: 'ILS', billTo: { legalName: 'A', email: 'a@example.test', address: { country: 'IL' } } } });
+      const accountId = (body as { id: string }).id;
+      await prisma.organization.create({ data: { id: orgId, name: 'A', slug: `org-${orgId}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' } });
+      await h.engine.saveCard(accountId, CARD);
+      await h.call('PUT', `/engine/v1/orgs/${orgId}/payer`, { uid, body: { accountId } });
+      const take = (line: string) => h.call('PUT', `/engine/v1/orgs/${orgId}/lines/${line}`, { uid, body: {} });
+      const at = async (t: string) => { h.setNow(new Date(t)); await h.engine.job(); };
+      expect((await take('malafat.starter')).status).toBeLessThan(300);
+      await at('2027-04-02T05:00:00Z');
+      h.collector.failBefore = new BillHeld('total');
+      expect((await take('malafat.professional')).status).toBe(503);
+      h.collector.failBefore = null;
+      const asked = h.collector.charged.length, [held] = await store.heldPayments();
+      await at('2027-04-04T12:00:00Z');
+      await at('2027-05-04T12:00:00Z');
+      h.collector.results.set(held!.id, { paid: true, stripeInvoiceId: 'in_seen' });
+      await h.engine.retryHeld(held!.id, { stripeInvoiceId: 'in_seen' }, { reason: 'test', facts: {} });
+      await at('2027-05-05T12:00:00Z');
+      expect(await store.heldPayments()).toEqual([]);
+      const rows = await prisma.suiteCharge.findMany({ where: { orgId, month: { gte: '2027-04' } }, orderBy: { month: 'asc' } });
+      expect(rows.map((c) => [c.line, c.month, c.status, c.totalMinor])).toEqual([['malafat.professional', '2027-04', 'paid', held!.totalMinor], ['malafat.starter', '2027-05', 'paid', 28320]]);
+      expect(await prisma.suiteDocument.count({ where: { accountId, status: { in: ['due', 'open'] } } })).toBe(0);
+      await at('2027-06-04T12:00:00Z');
+      expect(h.collector.charged.slice(asked)).toEqual([28320, Math.round(72000 * 1.18)]);
+      h.errors.length = 0;
+    });
+  });
+
   describe('Postgres itself', () => {
     it('refuses a second charge for one organization, line and month, whatever the rules let through', async () => {
       await empty();

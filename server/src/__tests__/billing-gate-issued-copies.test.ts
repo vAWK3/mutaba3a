@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { inspectPdf, pageText } from '../issuing/pdf/__tests__/pdf-inspection.js';
 import { ADMIN, businessOf, idem, json, person, read, shared, type Person } from './helpers/accountants.js';
 import { memberAs } from './helpers/payroll.js';
-import { downloadHarness, type DownloadHarness } from './helpers/period-downloads.js';
+import { downloadHarness, streamRequest, zipOf, type DownloadHarness } from './helpers/period-downloads.js';
 
 /**
- * MUT-2875: a read-only business downloads, prints and shares the documents it has issued, and nothing is written by it.
- * On an open business the same route records the copy and hands out the original once.
+ * MUT-2875 (Basel, 2027-01-02): a read-only business downloads, prints and shares the documents it has issued as the zip
+ * does: the original while it is owed, then copies, each recorded. Nothing else that writes is open to it.
  */
 const DAY = 24 * 60 * 60 * 1000;
 const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
@@ -54,40 +53,75 @@ const setup = async () => {
 };
 
 describe('MUT-2875: a read-only business takes its issued documents with it', () => {
-  for (const given of [true, false]) {
-    it(`downloads, prints and shares a copy of a document whose original ${given ? 'already went out' : 'never went out'}, and nothing is recorded`, async () => {
-      const { h, w } = await setup();
-      const id = await issue(h, w);
-      if (given) expect((await produce(h, w.on, id, { channel: 'DOWNLOAD' })).headers.get('x-document-mark')).toBe('ORIGINAL');
-      await lapse(h, w);
-      const before = await traces(h, w, id);
-      const files: Buffer[] = [];
-      for (const body of [{ channel: 'DOWNLOAD' }, { channel: 'PRINT' }, { channel: 'SHARE' }, { channel: 'DOWNLOAD', mark: 'CERTIFIED_COPY' }]) {
-        const res = await produce(h, w.on, id, body);
-        expect(res.status, JSON.stringify(body)).toBe(200);
-        expect(res.headers.get('x-document-mark')).toBe('COPY');
-        files.push(await bytesOf(res));
-      }
-      const view = await bytesOf(await h.app.request(`/v1/issued-documents/${id}/pdf`, { headers: w.on }));
-      for (const file of files) expect(Buffer.compare(file, view)).toBe(0);
-      expect(pageText((await inspectPdf(new Uint8Array(view))).pages[0]!).replace(/\s+/g, '')).toContain('העתק');
-      expect(await traces(h, w, id)).toEqual(before);
-      // Paid again: an original that never went out is still owed, and recording starts again.
-      await reopen(h, w);
-      expect((await produce(h, w.on, id, { channel: 'DOWNLOAD' })).headers.get('x-document-mark')).toBe(given ? 'COPY' : 'ORIGINAL');
-      expect((await traces(h, w, id)).events.length).toBe(before.events.length + 1);
-    }, 30_000);
-  }
-
-  it('the check before a download answers, and offers no choice of original or certified copy', async () => {
+  it('an owed original goes out once, as the original, and is recorded; what follows is a copy', async () => {
     const { h, w } = await setup();
     const id = await issue(h, w);
-    const check = async () => h.app.request('/v1/issued-documents/download-check', json({ ids: [id] }, w.on));
-    expect((await read(await check())).copies).toMatchObject({ original: 1 });
     await lapse(h, w);
-    const res = await check();
-    expect(res.status).toBe(200);
-    expect((await read(res)).copies).toBeNull();
+    const before = await traces(h, w, id);
+    expect(before.events.filter((e: { kind: string }) => e.kind === 'DOWNLOADED')).toEqual([]);
+    const key = idem();
+    const first = await produce(h, w.on, id, { channel: 'DOWNLOAD' }, key);
+    expect(first.status).toBe(200);
+    expect(first.headers.get('x-document-mark')).toBe('ORIGINAL');
+    const original = await bytesOf(first);
+    expect(Buffer.compare(original, Buffer.from((await h.store.issuing.getOriginalPdf(w.profileId, id))!.bytes))).toBe(0);
+    // A lost answer asked again with its key: the same file, no second copy.
+    const again = await produce(h, w.on, id, { channel: 'DOWNLOAD' }, key);
+    expect(again.headers.get('x-document-mark')).toBe('ORIGINAL');
+    expect(Buffer.compare(await bytesOf(again), original)).toBe(0);
+    for (const [body, mark] of [[{ channel: 'PRINT' }, 'COPY'], [{ channel: 'SHARE' }, 'COPY'], [{ channel: 'DOWNLOAD', mark: 'CERTIFIED_COPY' }, 'CERTIFIED_COPY']] as const) {
+      const res = await produce(h, w.on, id, body);
+      expect(res.status, JSON.stringify(body)).toBe(200);
+      expect(res.headers.get('x-document-mark')).toBe(mark);
+      expect(Buffer.compare(await bytesOf(res), original)).not.toBe(0);
+    }
+    const after = await traces(h, w, id);
+    expect(after.events.length).toBe(before.events.length + 4);
+    expect(after).toMatchObject({ document: before.document, audit: before.audit, mails: before.mails, keeper: 0 });
+  }, 30_000);
+
+  it('leaves what a zip of the same document leaves, and uses no document number', async () => {
+    const { h, w } = await setup();
+    const [one, zipped] = [await issue(h, w), await issue(h, w)];
+    await lapse(h, w);
+    const zip = async () => {
+      const { ticket } = await read(await h.app.request('/v1/issued-documents/zip-ticket', json({ ids: [zipped], locale: 'en' }, w.on)));
+      return Object.keys(await zipOf(await streamRequest(h, { ticket })));
+    };
+    const single = async () => (await produce(h, w.on, one, { channel: 'DOWNLOAD' })).headers.get('x-document-mark');
+    expect([await single(), await zip()]).toEqual(['ORIGINAL', ['Tax invoice 2 - Original.pdf']]);
+    expect([await single(), await zip()]).toEqual(['COPY', ['Tax invoice 2 - Copy.pdf']]);
+    const left = async (id: string) => {
+      const { events, keeper, originals } = await traces(h, w, id);
+      return { events: events.filter((e: { kind: string }) => e.kind === 'DOWNLOADED').map((e: Record<string, unknown>) => [e.copyIndex, e.copyMark, e.certifiedCopy]), keeper, originals: originals.length };
+    };
+    expect(await left(one)).toEqual(await left(zipped));
+    expect((await left(one)).events).toHaveLength(2);
+    await reopen(h, w);
+    const next = await h.store.issuing.getById(w.profileId, await issue(h, w));
+    expect(next!.number).toBe(3);
+  }, 30_000);
+
+  it('an open business is as it was: the original, then a copy, with the channel EMAIL too', async () => {
+    const { h, w } = await setup();
+    const id = await issue(h, w);
+    const marks = [];
+    for (const channel of ['DOWNLOAD', 'DOWNLOAD', 'EMAIL']) marks.push((await produce(h, w.on, id, { channel })).headers.get('x-document-mark'));
+    expect(marks).toEqual(['ORIGINAL', 'COPY', 'COPY']);
+  });
+
+  it('the check before a download answers as on an open business', async () => {
+    const { h, w } = await setup();
+    const id = await issue(h, w);
+    await lapse(h, w);
+    const check = async () => {
+      const res = await h.app.request('/v1/issued-documents/download-check', json({ ids: [id] }, w.on));
+      expect(res.status).toBe(200);
+      return (await read(res)).copies;
+    };
+    expect(await check()).toMatchObject({ original: 1, given: 0, choices: [] });
+    await produce(h, w.on, id, { channel: 'DOWNLOAD' });
+    expect(await check()).toMatchObject({ original: 0, given: 1, choices: ['COPY', 'CERTIFIED_COPY'] });
   });
 
   it('issuing, sending, adding an allocation number and cancelling stay refused, and write nothing', async () => {
@@ -97,6 +131,7 @@ describe('MUT-2875: a read-only business takes its issued documents with it', ()
     const before = await traces(h, w, id);
     await lapsed(await issueAs(h, w));
     await lapsed(await produce(h, w.on, id, { channel: 'SEND', recipient: { email: 'client@example.test' } }));
+    await lapsed(await produce(h, w.on, id, { channel: 'EMAIL' }));
     await lapsed(await h.app.request(`/v1/issued-documents/${id}/send`, json({ channel: 'EMAIL', to: 'client@example.test' }, { ...w.on, ...idem() })));
     await lapsed(await h.app.request('/v1/issued-documents/send-batch', json({ ids: [id] }, { ...w.on, ...idem() })));
     await lapsed(await h.app.request(`/v1/issued-documents/${id}/allocation-number`, json({ allocationNumber: '123456789' }, w.on)));
@@ -110,12 +145,15 @@ describe('MUT-2875: a read-only business takes its issued documents with it', ()
     const accountant: Person = await shared(h, w.owner, w.profileId);
     const on = accountant.on(w.profileId);
     await lapse(h, w);
+    const before = await traces(h, w, id);
     expect((await h.app.request(`/v1/issued-documents/${id}/pdf`, { headers: on })).status).toBe(200);
     const check = await h.app.request('/v1/issued-documents/download-check', json({ ids: [id] }, on));
     expect(check.status).toBe(200);
     expect((await read(check)).copies).toBeNull();
     expect((await h.app.request('/v1/issued-documents/zip-ticket', json({ ids: [id] }, on))).status).toBe(200);
     expect((await produce(h, on, id, { channel: 'DOWNLOAD' })).status).toBe(403);
+    // Their visit is logged for the owner, as on any client; the document is as it was.
+    expect(await traces(h, w, id)).toEqual({ ...before, audit: expect.any(Number) });
   });
 
   it("another business's document stays hidden, read-only or not", async () => {
@@ -129,17 +167,17 @@ describe('MUT-2875: a read-only business takes its issued documents with it', ()
     expect((await produce(h, w.owner.on(other.profileId), id, { channel: 'DOWNLOAD' })).status).toBe(404);
   });
 
-  it('a bill that was not paid: a Bookkeeper downloads a copy, sends nothing, and nothing is recorded', async () => {
+  it('a bill that was not paid: a Bookkeeper downloads the original and sends nothing', async () => {
     const { h, w } = await setup();
     const id = await issue(h, w);
     const on = (await memberAs(h as unknown as Parameters<typeof memberAs>[0], w.profileId, 'BOOKKEEPER')).on(w.profileId);
     // Without the bill this old trial would be locked, so an answer below is the unpaid bill's.
     await h.store.billing.setTrialStart(w.owner.userId, new Date(h.now().getTime() - 47 * DAY));
     h.store.organizationLines = async (of) => (of.includes(w.profileId) ? [{ organizationId: w.profileId, tier: 'SOLO', until: null, unpaid: true }] : []);
-    const before = await traces(h, w, id);
     const res = await produce(h, on, id, { channel: 'DOWNLOAD' });
     expect(res.status).toBe(200);
-    expect(res.headers.get('x-document-mark')).toBe('COPY');
+    expect(res.headers.get('x-document-mark')).toBe('ORIGINAL');
+    const before = await traces(h, w, id);
     await lapsed(await produce(h, on, id, { channel: 'SEND', recipient: { email: 'client@example.test' } }));
     expect(await traces(h, w, id)).toEqual(before);
   });
