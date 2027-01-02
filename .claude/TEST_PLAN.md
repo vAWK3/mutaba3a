@@ -77,7 +77,8 @@
 - `billing/stripe/__tests__/retax.test.ts`: moves with the tax on and off; a switch re-taxes nobody whose address stays. `billing/engine/__tests__/{service,stripe-collector}.test.ts`: the engine's tax off, on, `ZZ`, and a charge written before a switch.
 - `billing/engine/__tests__/tax-off.test.ts`: each way to start or change a Makhzan plan, and a line of each other app, with the tax off (no tax reaches Stripe, the amount is the price shown) and on (18% on top); a plan bought with 18% before the switch.
 - `scripts/__tests__/billing-tax-check.test.ts`: what is missing, on a fake Stripe that asserts only GETs.
-- `scripts/__tests__/billing-tax-remove.test.ts`: the dry run writes nothing; `--yes` with no proration, twice; a country that is on; a scheduled downgrade; what it leaves. `billing/stripe/__tests__/plan-gateway.test.ts`: automatic tax off on each change and in the preview.
+- `scripts/__tests__/billing-tax-remove.test.ts`: the dry run writes nothing; `--yes` with no proration, twice; a country that is on; a scheduled downgrade; what it leaves. `billing/stripe/__tests__/plan-gateway.test.ts`: automatic tax off on each change and in the preview; MUT-2750: a subscription with our rate (paid, refused, 3-D Secure, pressed twice), a schedule re-taxed in every part, and requests with no tax unchanged to the byte.
+- `billing/engine/__tests__/service.test.ts` and `prisma-engine.test.ts` (MUT-2886): a held monthly upgrade retried in the same month, the next one and on its charge day; closed; held after the month was paid; what else is on the bill; a yearly renewal.
 - Portal: `data/__tests__/billingPlans.vat.test.ts`, `BillingDrawer.plans.test.tsx`. Recorded flow `portal.plans.no-vat-while-off` written, not recorded.
 - Not covered: Stripe's own answers to the changes that turn automatic tax off, and to the removal script (sandbox check, `docs/operations/billing-tax.md`).
 

@@ -377,24 +377,6 @@ describe('MUT-750 (ADR-290): the Israeli VAT survives every item change', () => 
     expect(await gateway.planOf('sub_1')).toMatchObject({ taxRateIds: ['txr_il'], automaticTax: false });
   });
 
-  it("the yearly switch sends the item's rates explicitly; none when it has none", async () => {
-    const { gateway, seen } = gatewayWith(() => ({ status: 200, body: subscription({ items: { object: 'list', data: [ilItem] } }) }));
-    await gateway.switchToYearly({ ...SWITCH, taxRates: ['txr_il'] });
-    expect(seen[0]!.form.get('items[0][tax_rates][0]')).toBe('txr_il');
-    await gateway.switchToYearly(SWITCH);
-    expect([...seen[1]!.form.keys()].some((k) => k.includes('tax_rates'))).toBe(false);
-  });
-
-  // Seen in Stripe's sandbox on 2026-12-30 (billing-tax.md, check 5): it refuses `tax_rates` with `pending_if_incomplete`, and
-  // keeps the item's own rate when none is sent. Expected to fail until both changes stop sending it (MUT-2750); then drop `.fails` and the test above.
-  it.fails.each([
-    ['the yearly switch', (g: ReturnType<typeof gatewayWith>['gateway']) => g.switchToYearly({ ...SWITCH, taxRates: ['txr_il'] })],
-    ['an upgrade', (g: ReturnType<typeof gatewayWith>['gateway']) => g.changePlan({ ...SWITCH, taxRates: ['txr_il'], plan: 'business' })],
-  ] as const)('%s of a subscription with our rate goes through', async (_, change) => {
-    const refusing = gatewayWith((r) => (r.form.get('payment_behavior') === 'pending_if_incomplete' && [...r.form.keys()].some((k) => k.includes('tax_rates')) ? { status: 400, body: { error: { type: 'invalid_request_error', message: 'not supported' } } } : { status: 200, body: subscription() }));
-    expect(await change(refusing.gateway)).toMatchObject({ outcome: 'switched' });
-  });
-
   it('retax into Israel: the rate on the item, Stripe Tax off, no proration, keyed on the country', async () => {
     const { gateway, seen } = gatewayWith(() => ({ status: 200, body: subscription() }));
     await gateway.retax({ subscriptionId: 'sub_1', itemId: 'si_1', country: 'IL', taxRates: ['txr_il'] });
@@ -453,13 +435,13 @@ describe('MUT-2740: no change of plan leaves Stripe’s automatic tax on', () =>
 });
 
 describe('MUT-734 (ADR-291): plan changes through Stripe', () => {
-  it('an upgrade moves the item at the proration date, charged now, keeping its tax rates, keyed', async () => {
+  it('an upgrade moves the item at the proration date, charged now, naming no tax rates, keyed', async () => {
     const { gateway, seen } = gatewayWith(() => ({ status: 200, body: subscription() }));
     expect(await gateway.changePlan({ ...SWITCH, yearlyPriceId: 'price_business_m', taxRates: ['txr_il'], plan: 'business' })).toMatchObject({ outcome: 'switched' });
     const call = seen[0]!;
     expect(route(call)).toBe('POST /v1/subscriptions/sub_1');
     expect(call.form.get('items[0][price]')).toBe('price_business_m');
-    expect(call.form.get('items[0][tax_rates][0]')).toBe('txr_il');
+    expect([...call.form.keys()].some((k) => k.includes('tax_rates'))).toBe(false);
     expect(call.form.get('proration_behavior')).toBe('always_invoice');
     expect(call.form.get('payment_behavior')).toBe('pending_if_incomplete');
     expect(call.form.get('metadata[mutaba3a_plan]')).toBe('business');
@@ -517,5 +499,151 @@ describe('MUT-734 (ADR-291): plan changes through Stripe', () => {
     const { gateway, seen } = gatewayWith(() => ({ status: 200, body: { id: 'sub_sched_1', object: 'subscription_schedule' } }));
     await gateway.releaseSchedule('sub_sched_1');
     expect(route(seen[0]!)).toBe('POST /v1/subscription_schedules/sub_sched_1/release');
+  });
+});
+
+/**
+ * MUT-2750 (ADR-844). Stripe here is a small copy of what its sandbox did on 2026-12-30 and of what its page on pending
+ * updates says: `tax_rates` is refused with `pending_if_incomplete`, an item keeps its rate when none is sent, and nothing
+ * of a change is applied until its invoice is paid.
+ */
+describe('MUT-2750: a change of plan of a subscription with our rate', () => {
+  type Card = 'succeeded' | 'requires_action' | 'requires_payment_method';
+  const rate = (id: string) => ({ id, object: 'tax_rate', percentage: 18, inclusive: false });
+  function stripeWith(rates: string[], card: Card) {
+    const live = { price: 'price_m', rates, discounts: ['di_1'], pending: null as string | null };
+    const invoices: { id: string; intent: Card }[] = [];
+    const view = () => subscription({ automatic_tax: { enabled: false }, discounts: live.discounts, pending_update: live.pending === null ? null : { expires_at: 1 }, latest_invoice: invoices.at(-1)?.id ?? 'in_0', items: { object: 'list', data: [{ id: 'si_1', current_period_end: 1_823_000_000, price: { id: live.price }, tax_rates: live.rates.map(rate) }] } });
+    const http = gatewayWith((r) => {
+      if (r.path.startsWith('/v1/invoices/')) {
+        const found = invoices.find((i) => r.path.endsWith(i.id))!;
+        return { status: 200, body: { id: found.id, object: 'invoice', hosted_invoice_url: `https://invoice.stripe.com/i/${found.id}`, payments: list([{ payment: { payment_intent: { id: 'pi_1', object: 'payment_intent', status: found.intent } } }]) } };
+      }
+      if (r.method === 'GET') return { status: 200, body: view() };
+      if (r.form.get('payment_behavior') !== 'pending_if_incomplete' || [...r.form.keys()].some((k) => k.includes('tax_rates') || k.startsWith('automatic_tax'))) return { status: 400, body: { error: { type: 'invalid_request_error', message: 'not supported' } } };
+      invoices.push({ id: `in_${invoices.length + 1}`, intent: card });
+      live.pending = null;
+      if (card === 'succeeded') Object.assign(live, { price: r.form.get('items[0][price]'), ...(r.form.get('discounts') === '' ? { discounts: [] } : {}) });
+      else live.pending = r.form.get('items[0][price]');
+      return { status: 200, body: view() };
+    });
+    return { ...http, live, invoices };
+  }
+  const CHANGES = [
+    ['the yearly switch', (g: ReturnType<typeof gatewayWith>['gateway'], taxRates: string[]) => g.switchToYearly({ ...SWITCH, taxRates })],
+    ['an upgrade', (g: ReturnType<typeof gatewayWith>['gateway'], taxRates: string[]) => g.changePlan({ ...SWITCH, taxRates, plan: 'business', dropDiscounts: true })],
+  ] as const;
+
+  it.each(CHANGES)('%s goes through, and the item keeps the rate it was sold with', async (_, change) => {
+    const s = stripeWith(['txr_il'], 'succeeded');
+    expect(await change(s.gateway, ['txr_il'])).toMatchObject({ outcome: 'switched' });
+    expect(await s.gateway.planOf('sub_1')).toMatchObject({ price: null, taxRateIds: ['txr_il'] });
+    expect(s.live).toMatchObject({ price: 'price_y', rates: ['txr_il'] });
+    expect(s.invoices).toHaveLength(1);
+  });
+
+  it.each(CHANGES.flatMap(([name, change]) => [[name, 'refused', 'requires_payment_method', 'payment-failed', change], [name, 'waiting for the bank', 'requires_action', 'payment-needs-action', change]] as const))('%s with the payment %s leaves the plan, its rate and its discount as they were', async (_, __, card, outcome, change) => {
+    const s = stripeWith(['txr_il'], card);
+    expect(await change(s.gateway, ['txr_il'])).toMatchObject({ outcome });
+    expect(s.live).toEqual({ price: 'price_m', rates: ['txr_il'], discounts: ['di_1'], pending: 'price_y' });
+    expect(s.seen.filter((r) => r.method === 'POST')).toHaveLength(1);
+  });
+
+  it('pressed twice on one preview, it sends Stripe one key: one change, one invoice', async () => {
+    const s = stripeWith(['txr_il'], 'requires_action');
+    await s.gateway.changePlan({ ...SWITCH, taxRates: ['txr_il'], plan: 'business' });
+    await s.gateway.changePlan({ ...SWITCH, taxRates: ['txr_il'], plan: 'business' });
+    const [one, two] = s.seen.filter((r) => r.method === 'POST');
+    expect(one!.headers.get('idempotency-key')).toBe(two!.headers.get('idempotency-key'));
+    expect(one!.form.toString()).toBe(two!.form.toString());
+  });
+
+  it('the preview still names the rate, so the amount agreed to has the tax in it', async () => {
+    const { gateway, seen } = gatewayWith(() => ({ status: 200, body: { object: 'invoice', amount_due: 43518, currency: 'ils', lines: list([]) } }));
+    expect((await gateway.previewYearlySwitch({ ...SWITCH, taxRates: ['txr_il'] })).amountDue).toBe(43518);
+    expect(seen[0]!.form.get('subscription_details[items][0][tax_rates][0]')).toBe('txr_il');
+  });
+
+  it('a downgrade names the rate in both parts: a schedule may carry it', async () => {
+    const { gateway, seen } = gatewayWith(() => ({ status: 200, body: { id: 'sub_sched_1', object: 'subscription_schedule', phases: [{ start_date: 1_790_000_000, end_date: 1_792_000_000 }] } }));
+    await gateway.scheduleDowngrade({ subscriptionId: 'sub_1', currentPriceId: 'a', targetPriceId: 'b', interval: 'month', periodEnd: new Date('2026-12-15T00:00:00Z'), plan: 'solo', taxRates: ['txr_il'] });
+    expect([0, 1].map((i) => seen[1]!.form.get(`phases[${i}][items][0][tax_rates][0]`))).toEqual(['txr_il', 'txr_il']);
+  });
+
+  it('with no tax, every request is what it was before this change, to the byte', async () => {
+    const { gateway, seen } = gatewayWith((r) => (r.path === '/v1/invoices/create_preview' ? { status: 200, body: { object: 'invoice', amount_due: 1, currency: 'ils', lines: list([]) } } : { status: 200, body: subscription() }));
+    for (const taxRates of [undefined, []]) {
+      const input = { ...SWITCH, ...(taxRates ? { taxRates } : {}) };
+      await gateway.previewYearlySwitch(input);
+      await gateway.switchToYearly(input);
+      await gateway.changePlan({ ...input, plan: 'business', dropDiscounts: true });
+    }
+    const at = PRORATION.getTime() / 1000;
+    const sent = [
+      `customer=cus_1&subscription=sub_1&automatic_tax[enabled]=false&subscription_details[items][0][id]=si_1&subscription_details[items][0][price]=price_y&subscription_details[proration_behavior]=always_invoice&subscription_details[proration_date]=${at}`,
+      `items[0][id]=si_1&items[0][price]=price_y&proration_behavior=always_invoice&proration_date=${at}&payment_behavior=pending_if_incomplete`,
+      `items[0][id]=si_1&items[0][price]=price_y&proration_behavior=always_invoice&proration_date=${at}&payment_behavior=pending_if_incomplete&metadata[mutaba3a_plan]=business&discounts=`,
+    ];
+    expect(seen.map((r) => decodeURIComponent(r.form.toString()))).toEqual([...sent, ...sent]);
+  });
+});
+
+describe('MUT-2750: an address that moves while a lower plan is waiting', () => {
+  const phase = (start: number, end: number, price: string, rates: string[], over: object = {}) => ({
+    start_date: start, end_date: end, currency: 'ils', proration_behavior: 'none', automatic_tax: { enabled: true }, add_invoice_items: [], default_tax_rates: [], discounts: [{ discount: 'di_1', coupon: null, promotion_code: null }], metadata: { mutaba3a_plan: price },
+    items: [{ price, plan: price, quantity: 1, metadata: {}, discounts: [], tax_rates: rates }], ...over,
+  });
+  const schedule = (rates: string[], over: object = {}, whole: object = {}) => ({ id: 'sch_1', object: 'subscription_schedule', status: 'active', current_phase: { start_date: 200, end_date: 300 }, phases: [phase(100, 200, 'old', rates), phase(200, 300, 'business', rates), phase(300, 400, 'solo', rates, over)], ...whole });
+  const RETAX = { subscriptionId: 'sub_1', itemId: 'si_1', scheduleId: 'sch_1' };
+
+  it.each([
+    ['in', 'IL', [], ['txr_il']],
+    ['out', 'JO', ['txr_il'], []],
+  ] as const)('%s: one change, of the schedule, in the days left and after, all else kept', async (_, country, before, after) => {
+    const { gateway, seen } = gatewayWith(() => ({ status: 200, body: schedule([...before]) }));
+    await gateway.retax({ ...RETAX, country, taxRates: [...after] });
+    expect(seen.map(route)).toEqual(['GET /v1/subscription_schedules/sch_1', 'POST /v1/subscription_schedules/sch_1']);
+    const rates = (i: number) => (after.length > 0 ? { [`phases[${i}][items][0][tax_rates][0]`]: after[0] } : { [`phases[${i}][items][0][tax_rates]`]: '' });
+    expect(Object.fromEntries(seen[1]!.form)).toEqual({
+      proration_behavior: 'none',
+      ...Object.assign({}, ...([['business', '200', '300'], ['solo', '300', '400']] as const).map(([price, from, to], i) => ({
+        ...rates(i), [`phases[${i}][items][0][price]`]: price, [`phases[${i}][items][0][quantity]`]: '1', [`phases[${i}][start_date]`]: from, [`phases[${i}][end_date]`]: to, [`phases[${i}][proration_behavior]`]: 'none',
+        [`phases[${i}][automatic_tax][enabled]`]: 'false', [`phases[${i}][discounts][0][discount]`]: 'di_1', [`phases[${i}][metadata][mutaba3a_plan]`]: price,
+      }))),
+    });
+    expect(seen[1]!.headers.get('idempotency-key')).toMatch(new RegExp(`^mut2750-retax-sub_1-${country}-\\d+$`));
+  });
+
+  it('with no tax anywhere, now or before, it is read and nothing is sent, also when a part couldn’t be sent back', async () => {
+    const clean = schedule([], { automatic_tax: { enabled: false }, add_invoice_items: [{ price: 'fee', quantity: 1 }] });
+    clean.phases[1]!.automatic_tax = { enabled: false };
+    const { gateway, seen } = gatewayWith(() => ({ status: 200, body: clean }));
+    expect(await gateway.retax({ ...RETAX, country: 'JO', taxRates: [], itemIsRight: true })).toBe('unchanged');
+    expect(seen.map(route)).toEqual(['GET /v1/subscription_schedules/sch_1']);
+  });
+
+  it('a later part that says nothing of automatic tax takes the schedule’s own, so it is sent when that is on', async () => {
+    const quiet = schedule([], { automatic_tax: null }, { default_settings: { automatic_tax: { enabled: true } } });
+    quiet.phases[1]!.automatic_tax = { enabled: false };
+    const { gateway, seen } = gatewayWith(() => ({ status: 200, body: quiet }));
+    expect(await gateway.retax({ ...RETAX, country: 'JO', taxRates: [], itemIsRight: true })).toBe('changed');
+    expect(seen[1]!.form.get('phases[1][automatic_tax][enabled]')).toBe('false');
+  });
+
+  it('an item that is right with a later part that isn’t is sent', async () => {
+    const mixed = schedule(['txr_il']);
+    mixed.phases[1]!.items[0]!.tax_rates = [];
+    const { gateway, seen } = gatewayWith(() => ({ status: 200, body: mixed }));
+    expect(await gateway.retax({ ...RETAX, country: 'JO', taxRates: [], itemIsRight: true })).toBe('changed');
+    expect(seen).toHaveLength(2);
+  });
+
+  it.each([
+    ['a part that can’t be sent back whole', schedule(['txr_il'], { add_invoice_items: [{ price: 'fee', quantity: 1 }] }), 'schedule_add_invoice_items'],
+    ['a schedule that isn’t running', schedule(['txr_il'], {}, { status: 'released', current_phase: null }), 'schedule_not_running'],
+  ])('%s changes nothing and fails for good, so the operator is told', async (_, body, code) => {
+    const { gateway, seen } = gatewayWith(() => ({ status: 200, body }));
+    await expect(gateway.retax({ ...RETAX, country: 'JO', taxRates: [] })).rejects.toMatchObject({ code, transient: false });
+    expect(seen.filter((r) => r.method === 'POST')).toEqual([]);
   });
 });
