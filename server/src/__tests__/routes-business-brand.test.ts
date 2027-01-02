@@ -7,6 +7,7 @@ import { ADMIN, accountantHarness, businessOf, json, person, read, type Accounta
 import { delegatedHarness, lawyer, malafatFirm } from './helpers/delegated.js';
 import { FIRM_ISSUER, seedBrandPack, setUpFromMalafat } from './helpers/malafat-issuing.js';
 import { PEPPER } from './helpers/payroll.js';
+import { reroleMember } from './helpers/roles.js';
 
 /**
  * MUT-1883 (ADR-542): the business profile as one record (GET /v1/business-brand) and its brand's own fields
@@ -159,5 +160,43 @@ describe('applyBrandPatch', () => {
     expect(brand).toMatchObject({ disclaimer: null, replyToEmail: 'a@b.co', documentLanguages: ['en'], pageLayout: DEFAULT_PAGE_LAYOUT });
     expect(changed).toEqual(['replyToEmail', 'disclaimer']);
     expect(applyBrandPatch(current, { documentLanguages: ['en'] }).changed).toEqual([]);
+  });
+});
+
+describe('GET /v1/business-brand/names and /logo (MUT-2891)', () => {
+  async function withSubmitter() {
+    const h = accountantHarness({});
+    const w = await business(h);
+    expect((await h.app.request('/v1/issuer/logo', { method: 'PUT', headers: { ...w.on, 'content-type': 'image/png' }, body: PNG })).status).toBe(204);
+    expect((await putBrand(h, w.on, { locales: { ar: { firmName: 'ستوديو حداد' } }, replyToEmail: 'hello@haddad.studio' }, 0)).status).toBe(200);
+    const member = await person(h, { displayName: 'Noor' });
+    await h.store.memberships.grant(member.userId, w.profileId, h.now());
+    await reroleMember(h.store, member.userId, w.profileId, 'SUBMITTER');
+    return { h, w, member, on: member.on(w.profileId) };
+  }
+
+  it('a Submitter reads the names and the logo, and nothing else of the record', async () => {
+    const { h, on } = await withSubmitter();
+    const res = await h.app.request('/v1/business-brand/names', { headers: on });
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect(await read(res)).toEqual({ name: 'Haddad Studio', names: { ar: 'ستوديو حداد', en: null, he: null }, logo: true });
+    const logo = await h.app.request('/v1/business-brand/logo', { headers: on });
+    expect([logo.status, logo.headers.get('content-type')]).toEqual([200, 'image/png']);
+    for (const path of ['/v1/business-brand', '/v1/issuer', '/v1/issuer/logo']) {
+      expect((await h.app.request(path, { headers: on })).status, path).toBeGreaterThanOrEqual(403);
+    }
+    expect((await putBrand(h, on, { brandColor: '#000000' }, 1)).status).toBe(403);
+  });
+
+  it('nobody outside the business reads them', async () => {
+    const { h, w } = await withSubmitter();
+    const stranger = await business(h);
+    for (const path of ['/v1/business-brand/names', '/v1/business-brand/logo']) {
+      const res = await h.app.request(path, { headers: stranger.owner.on(w.profileId) });
+      expect([403, 404], path).toContain(res.status);
+      expect(await res.text()).not.toContain('حداد');
+      expect((await h.app.request(path)).status, path).toBe(401);
+    }
+    expect((await read(await h.app.request('/v1/business-brand/names', { headers: stranger.on }))).names.ar).toBeNull();
   });
 });
