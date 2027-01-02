@@ -84,7 +84,8 @@ info:
       `quantity`: each one added is charged in full at once, in a further charge of the same line and month if there is one.
       Fewer, or ending it (`DELETE`), applies from the first of next month, whatever is charged ahead, with nothing given back;
       asked for again before then, what is charged ahead isn't charged twice. Its limits in the entitlements are added to the
-      plan's, times the quantity. A pack ends with its plan.
+      plan's, times the quantity. A pack ends with its plan, and is charged
+      until that day like any other, unless its owner took it off (0.24.0, BAR-375).
     - An account can be in `EUR` (0.13.0): it is charged the catalog's EUR rows, and a line with none is `409 NO_PRICE`. The
       door picks the currency; the engine only keeps to the account's. `shown` on a catalog price is never charged.
     - A per-unit price can have a monthly minimum (`minimumMinor` in the catalog, 0.10.0): a month with any unit above what the
@@ -2420,7 +2421,7 @@ components:
         since: { $ref: '#/components/schemas/Day' }
         trialEndsOn: { $ref: '#/components/schemas/Day' }
         endsAt: { $ref: '#/components/schemas/Day', description: The last day it is on }
-        canEndOn: { $ref: '#/components/schemas/Day', description: "The last day it would be on if ended today. Absent before it starts, and once it has an `endsAt`, unless that day comes from a given plan and ending it today would be sooner" }
+        canEndOn: { $ref: '#/components/schemas/Day', description: "The last day it would be on if ended today. Absent before it starts, and once it has an `endsAt`, unless that day comes from a plan that is ending and ending it today would be sooner" }
         offFrom: { $ref: '#/components/schemas/Day', description: "While something is unpaid: the first day the line is off if that isn't paid. Absent: what is unpaid doesn't turn it off (0.22.0)" }
         quantity: { type: integer, description: "A per-unit line: the last closed month's count. A pack that can be bought more than once: how many are on" }
         next: { type: object, required: [quantity, from], description: "A pack bought fewer of: how many there are from the first of next month. Or the number the next payer said yes to, from their first day (0.20.0)", properties: { quantity: { type: integer, minimum: 1 }, from: { $ref: '#/components/schemas/Day' } } }
