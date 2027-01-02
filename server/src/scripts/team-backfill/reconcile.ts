@@ -35,9 +35,10 @@ import { teamName, type TeamPlan } from './plan.js';
  *
  * NAMES BY LANGUAGE AND THE LOGO (MUT-2862), when the snapshot carries them: compared with what MTB3A itself last sent
  * (the state's `details`), so an unchanged business sends nothing and the logo's file is read only when its SHA-256 differs.
- * A business with nothing left in the snapshot is still compared: a cleared name and a removed logo are sent too. Members go
- * first. A seeded business gets them in the same run. A logo the service refuses is not sent again by this process until it
- * changes. Neither is drift, and neither holds back anyone's membership.
+ * A business with nothing left in the snapshot is still compared: a cleared name and a removed logo are sent too. Two
+ * passes: every business's member changes are sent first, then names and logos for all, so a hanging details or logo route
+ * delays nobody's membership. A seeded business gets them in the same run. A logo the service refuses is not sent again by
+ * this process until it changes. Neither is drift.
  *
  * Every other row is left as it is. It is reported `unsure` when it could have been MTB3A's: the uid of a linked MTB3A
  * person with no record, or an id shaped like an MTB3A user id that no account has (a purge, or another app's id). The
@@ -207,6 +208,9 @@ export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | '
     }
   };
 
+  /** The businesses in the team, whose names and logo the second pass sends. */
+  const detailsDue: Array<{ orgId: string; sent: SentDetails | undefined }> = [];
+
   for (const desired of plans) {
     const { orgId } = desired;
     const before = known.teams.get(orgId);
@@ -277,6 +281,8 @@ export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | '
       const diff = planReconcile(desired, actual, { mirrored, userIds: known.userIds, linkedUids: known.linkedUids });
       if (diff.kind === 'skip') {
         report.skipped.push({ orgId, reason: diff.reason });
+        // An owner that could not be settled: nothing is sent about this business.
+        if (diff.reason === 'OWNER_CHANGED') inTeam = null;
         // Changed again since this run's own change: the next run reads it again.
         if (actual && diff.reason === 'OWNER_CHANGED') report.ownerStuck.push({ orgId, teamOwnerId: actual.ownerId, ownerId: desired.ownerId, linked: actual.ownerId === desired.ownerUserId, because: 'OWNER_MISMATCH' });
         // The access path asks the Team service only about a business recorded TEAM.
@@ -309,9 +315,11 @@ export async function reconcileAll(client: Pick<TeamClient, 'state' | 'seed' | '
     } catch (e) {
       report.skipped.push({ orgId, reason: e instanceof Error ? e.message : 'ERROR' });
     } finally {
-      // After the members, however the business's turn ended; it never throws.
-      if (inTeam) await sendDetails(orgId, inTeam.sent);
+      // However the business's turn ended.
+      if (inTeam) detailsDue.push({ orgId, sent: inTeam.sent });
     }
   }
+  // After everyone's members; it never throws.
+  for (const { orgId, sent } of detailsDue) await sendDetails(orgId, sent);
   return report;
 }
