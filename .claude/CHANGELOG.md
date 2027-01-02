@@ -1,3 +1,8 @@
+## 2027-01-02 - A Malafat firm's Partner gets the firm's Malafat address (MUT-2611)
+- Why: the phone says a firm's name and currency are managed in Malafat, and nothing opened Malafat.
+- Changed: `GET /v1/me` adds `profiles[].malafatUrl` for a Partner while connected, read from the name Malafat gave the connection (`server/src/malafat/office-url.ts`). Only a malafat.app address can come out. Additive. API 1.719.0.
+- Files: server/src/{malafat/office-url.ts,routes/me.ts,schemas.ts}; test malafat-office-url (written, not run: Basel, 2 January).
+
 ## 2027-01-02 - A pack beside a person's own plan ends with that plan (BAR-417)
 - Why: the pack went on, and was charged every month, after its owner's plan was gone.
 - `ledger.ts`: `endBesidePerson` gives it that plan's last day once the plan was ended (`endsOn` in `facts.ts`), or what is already charged when the plan is gone with no day known before. Worked out again every day and when something is bought, so a plan renewed in time, or one of the business's own, carries it on. `personOn` keeps the last day the person's plan was seen.
