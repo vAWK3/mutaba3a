@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import type { AttachmentStorage } from '../attachments/storage.js';
-import { agentWriteGate } from '../auth/billing-gate.js';
+import { readOnlyAmong } from '../auth/billing-gate.js';
 import { firmRoleOf } from '../auth/firm-roles.js';
 import type { AppEnv } from '../auth/middleware.js';
 import { profileWriterOf } from '../auth/writability.js';
@@ -40,7 +40,8 @@ export async function fileAnswerAsReceipt(
   if (!file || file.threadId !== thread.id || file.uploadedByUserId !== user.id || file.messageId !== null || file.status !== 'READY') throw new ApiError('NOT_FOUND', 'Not found');
   const [organization, expense, membership] = await Promise.all([store.organizations.getById(thread.organizationId), store.expenses.getById(thread.organizationId, thread.subjectId!), store.memberships.find(user.id, thread.organizationId)]);
   if (!organization || !expense || !membership) return null;
-  await agentWriteGate(store, organization, now, options.billingGate);
+  // MUT-2869: the answer goes to the accountant; an unpaid business's expense takes no receipt.
+  if ((await readOnlyAmong(store, [organization.id], { now, enforced: options.billingGate })).size > 0) return null;
   assertExpenseHoldsReceipts(expense, organization, firmRoleOf(organization, membership.role), 'attach');
   const writerOfRecord = await profileWriterOf(store, organization.id);
   const actor: ReceiptActor = {

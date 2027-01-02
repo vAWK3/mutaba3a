@@ -1,9 +1,10 @@
-import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
+import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { defaultBusinessBrand } from '../business-brand/defaults.js';
+import { brandImageOf } from '../business-brand/partner.js';
 import { readBusinessBrand } from '../business-brand/read.js';
-import { BusinessBrandSchema, HoldContactsRequestSchema, UpdateBusinessBrandRequestSchema } from '../business-brand/schemas.js';
+import { BusinessBrandSchema, BusinessNamesAndLogoSchema, HoldContactsRequestSchema, UpdateBusinessBrandRequestSchema } from '../business-brand/schemas.js';
 import { applyBrandPatch } from '../business-brand/update.js';
 import { validationError } from '../agreements/compose.js';
 import { ApiError } from '../errors.js';
@@ -21,6 +22,7 @@ import { versionMismatch } from './shared.js';
  *
  *   GET /v1/business-brand   anyone on the profile who reads its issuing (accountants included)
  *   PUT /v1/business-brand   the profile's owners (a Malafat firm's Partners); If-Match = `version`
+ *   GET /v1/business-brand/names, /logo   every member, a Submitter too; nothing else of the record (MUT-2891)
  *
  * What other routes own is read here and written there: Business details (identity), PUT /v1/issuer (contacts),
  * PUT /v1/issuer/defaults (letterhead), the image routes. PUT writes only the brand's own fields, the page layout among
@@ -32,7 +34,11 @@ export const BUSINESS_BRAND_PATH = '/v1/business-brand';
 
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 
-export function businessBrandRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
+/**
+ * `beneath` is the store under the role guard, for the two member reads only (MUT-2891): a Submitter's role takes the
+ * `issuing` domain, where the brand and the logo are kept, and these two answer nothing else of it.
+ */
+export function businessBrandRoutes(store: LedgerStore, beneath: LedgerStore): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
   /** The selected profile, if it is a business profile (a Personal profile has no business brand: 404). */
@@ -55,6 +61,43 @@ export function businessBrandRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       responses: { 200: { description: 'The business profile', content: { 'application/json': { schema: BusinessBrandSchema } } }, 404: errorResponse('Not a business profile'), 403: errorResponse('INSUFFICIENT_SCOPE') },
     }),
     async (c) => c.json(await readBusinessBrand(store, profileOf(c), c.get('oneBusinessIdentity'), sessionAuth(c).access !== 'accountant'), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: `${BUSINESS_BRAND_PATH}/names`,
+      tags: ['Issuing'],
+      summary: 'The business’s names and whether it has a logo, for every member (MUT-2891)',
+      description: 'Every member of the business profile, whatever their role, and nothing else of the brand record. On a business profile only (404 otherwise). Since 1.706.0-mut2891.',
+      security: PERSON,
+      middleware: [requireScope('entitlements:read')] as const,
+      responses: { 200: { description: 'The names', content: { 'application/json': { schema: BusinessNamesAndLogoSchema } } }, 404: errorResponse('Not a business profile'), 403: errorResponse('INSUFFICIENT_SCOPE') },
+    }),
+    async (c) => {
+      const organization = profileOf(c);
+      const [brand, setup] = await Promise.all([beneath.businessBrand.get(organization.id), beneath.issuing.getSetup(organization.id)]);
+      const nameIn = (locale: 'ar' | 'en' | 'he') => brand?.locales.find((l) => l.locale === locale)?.firmName ?? null;
+      return c.json({ name: organization.name, names: { ar: nameIn('ar'), en: nameIn('en'), he: nameIn('he') }, logo: Boolean(setup?.logoId) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: `${BUSINESS_BRAND_PATH}/logo`,
+      tags: ['Issuing'],
+      summary: 'The business’s logo, for every member (MUT-2891)',
+      description: 'The logo printed on new documents, for every member of the business profile, whatever their role. 404 without one, and on a profile that is not a business. Since 1.706.0-mut2891.',
+      security: PERSON,
+      middleware: [requireScope('entitlements:read')] as const,
+      responses: { 200: { description: 'The image', content: { 'image/png': { schema: z.string().openapi({ format: 'binary' }) }, 'image/jpeg': { schema: z.string().openapi({ format: 'binary' }) } } }, 404: errorResponse('No logo, or not a business profile'), 403: errorResponse('INSUFFICIENT_SCOPE') },
+    }),
+    async (c) => {
+      const logo = await brandImageOf(beneath, profileOf(c).id, 'logo');
+      if (!logo) throw new ApiError('NOT_FOUND', 'No logo');
+      return c.body(logo.bytes as Uint8Array<ArrayBuffer>, 200, { 'Content-Type': logo.contentType, 'Cache-Control': 'private, no-cache', 'X-Content-Type-Options': 'nosniff' });
+    },
   );
 
   app.openapi(

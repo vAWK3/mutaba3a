@@ -52,10 +52,10 @@ describe('profileGateRefuses', () => {
     expect(profileGateRefuses('read-only', 'PATCH', 'PATCH /v1/expenses/:expenseId')).toBe(true);
     expect(profileGateRefuses('read-only', 'DELETE', 'DELETE /v1/expenses/:expenseId')).toBe(true);
   });
-  it('opens the page to sign on a read-only profile, but takes no document or decline (MUT-1851)', () => {
+  it('lets a read-only profile answer what an office asked of it: the page to sign, a document, a decline (MUT-1851, MUT-2869)', () => {
     expect(profileGateRefuses('read-only', 'POST', 'POST /v1/document-requests/:requestId/sign-link')).toBe(false);
-    expect(profileGateRefuses('read-only', 'POST', 'POST /v1/document-requests/:requestId/documents/:documentId/files')).toBe(true);
-    expect(profileGateRefuses('read-only', 'POST', 'POST /v1/document-requests/:requestId/decline')).toBe(true);
+    expect(profileGateRefuses('read-only', 'POST', 'POST /v1/document-requests/:requestId/documents/:documentId/files')).toBe(false);
+    expect(profileGateRefuses('read-only', 'POST', 'POST /v1/document-requests/:requestId/decline')).toBe(false);
   });
   it('lets a locked profile reach only the records export and the period download (MUT-314)', () => {
     expect(profileGateRefuses('locked', 'GET', 'GET /v1/expenses')).toBe(true);

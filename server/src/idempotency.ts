@@ -50,8 +50,6 @@ export interface ClaimOps {
 export interface IdempotentOutcome {
   status: number;
   body: unknown;
-  /** Refused for now with nothing done: the key is released, so the same request can be sent again with it. */
-  refusedForNow?: boolean;
 }
 
 /**
@@ -103,7 +101,7 @@ export async function runIdempotent(
   // MUT-2591: Makhzan's monthly limit is the same: nothing was made, and a bigger plan opens it.
   // MUT-2832: a closed month saved nothing, and the person may reopen it from the form and press Save again.
   // MUT-2869: an unpaid business's refusal too: the same key succeeds once the bill is paid.
-  if (outcome.status >= 500 || outcome.status === 429 || outcome.refusedForNow === true || (outcome.status === 402 && isLapsedBody(outcome.body)) || (outcome.status === 409 && (isPlanLimitBody(outcome.body) || isMonthlyLimitBody(outcome.body) || isPeriodClosedBody(outcome.body) || isEarlierAccessBody(outcome.body))) || (outcome.status === 422 && isKeyReusedBody(outcome.body))) {
+  if (outcome.status >= 500 || outcome.status === 429 || (outcome.status === 402 && isLapsedBody(outcome.body)) || (outcome.status === 409 && (isPlanLimitBody(outcome.body) || isMonthlyLimitBody(outcome.body) || isPeriodClosedBody(outcome.body) || isEarlierAccessBody(outcome.body))) || (outcome.status === 422 && isKeyReusedBody(outcome.body))) {
     await ops.fail({ key, at: now });
   } else {
     await ops.complete({ key, responseStatus: outcome.status, responseBody: outcome.body, at: (input.completedAt ?? (() => now))() });
@@ -146,7 +144,7 @@ async function withIdempotency(c: Context<AppEnv>, next: Next, operation: string
     } catch {
       parsed = null;
     }
-    return { status: res.status, body: parsed, refusedForNow: c.get('refusedForNow') === true };
+    return { status: res.status, body: parsed };
   });
   if (outcome.replayed) {
     c.header('Idempotent-Replayed', 'true');

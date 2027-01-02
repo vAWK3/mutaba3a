@@ -1,7 +1,7 @@
 import { createRoute, OpenAPIHono, type z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { readableBooksOf, type ResolverDeps } from '../accountant-messages/recipients.js';
-import { gateBusinessWrite } from '../auth/billing-gate.js';
+import { gateAnswer, gateBusinessWrite } from '../auth/billing-gate.js';
 import type { AppEnv } from '../auth/middleware.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
@@ -292,7 +292,7 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       const { user } = c.get('identity');
       const { profileId, grantId } = c.req.valid('json');
       const now = c.get('now')();
-      if ((await ownedOrganizationsOf(baseStore, user.id)).includes(profileId)) await gateBusinessWrite(c, baseStore, profileId);
+      if ((await ownedOrganizationsOf(baseStore, user.id)).includes(profileId)) await gateAnswer(c, baseStore, profileId);
       const { thread, created } = await clientOpensThread(deps, { userId: user.id, organizationId: profileId, grantId, locale: user.locale as UserLocale, channel: channelOf(c), now, requestId: c.get('requestId') });
       const { access } = await conversationAccess(deps, thread.id, user.id, now);
       return c.json(await detailOf(thread, access, user.id), created ? 201 : 200);
@@ -305,10 +305,10 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
     return found;
   }
 
-  /** The same, to write in it: the business's own side is a write of the business (MUT-2869). */
+  /** The same, to write in it: a read-only business still writes to its accountant (MUT-2869). */
   async function clientThreadToWrite(c: Context<AppEnv>, id: string) {
     const found = await clientThread(c, id);
-    await gateBusinessWrite(c, baseStore, found.thread.organizationId);
+    await gateAnswer(c, baseStore, found.thread.organizationId);
     return found;
   }
 

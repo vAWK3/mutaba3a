@@ -5611,7 +5611,7 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 - A co-owner's own subscription still doesn't cover a shared profile (TD-193): the portal tells them to ask its creator.
 - API 1.60.0-mut361.
 
-**Addendum (MUT-2869, 2027-01-02):** the person's best standing decides only reads and what has no business yet. A person-level write is gated by the business it changes: the one in the path (`pathProfile` for members, `client` for its accountants too), the accountant's `office` (`desk` for what they keep of their own), or, when the record or body names it, by the route itself (`gateBusinessWrite`). The table is checked against the server's own route set, and an unclassified write fails closed.
+**Addendum (MUT-2869, 2027-01-02):** the person's best standing decides only reads and what has no business yet. A person-level write is gated by the business it changes: the one in the path (`pathProfile` for members, `client` for its accountants too), the accountant's `office` (`desk` for what they keep of their own), or, when the record or body names it, by the route itself (`gateBusinessWrite`). The table is checked against the server's own route set, and an unclassified write fails closed. Basel, same day: a read-only business still writes to its accountant (`gateAnswer`) and answers what an office asked of it (`ANSWERS_WHILE_READ_ONLY`); an office's request for documents or a signature follows the office's bill, never the client's. Filing what came in the client's papers is the client's write.
 
 **Addendum (MUT-2875, 2027-01-02):** a route that takes records out and also does something else is let in by `READ_POSTS` and asks `c.get('lapseRefusal')`, which the door sets on a business that isn't open, and throws it for the rest. The one such route is `POST /v1/issued-documents/{id}/pdf`. Basel, 2027-01-02: read-only, a single download, print or share does what the zip does: the original while it is owed, then copies, each recorded. EMAIL and SEND stay 402.
 
@@ -14623,6 +14623,8 @@ The business's name is no longer the only detail MTB3A writes to a TEAM business
 3. **A refused logo** is logged by business id and not sent again by that server instance until the logo changes. Kept in memory, not in the database: Team has MTB3A's own limits (PNG or JPEG, 256 KB) but decodes the whole file, so a refusal is rare, not impossible.
 4. **A removed logo, or the last name cleared, is sent too** (Team 0.33.0): a business with nothing left is still compared.
 5. **Members first, across all businesses.** The run makes two passes: every business's member changes, then names and logos for all. A hanging details or logo route (10 s a call, 120 s for the job) delays no member; it can still leave later businesses' names and logos unsent in that run. The one name of MUT-2722 (`TEAM_NAMES`) still goes just before its own business's members. (The first build ordered them only within each business.)
+
+**Amended 2027-01-02 (MUT-2891).** The main name too reaches a TEAM business whose owner in Team differs from MTB3A's: it is sent under the Team's owner, who stays. A MIRROR team's owner is still moved first.
 
 ## ADR-844: a change of plan sends Stripe no tax rate, and an address that moves re-taxes the schedule (MUT-2750; amends ADR-290, ADR-291, ADR-809), 2027-01-02
 
