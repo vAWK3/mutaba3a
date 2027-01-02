@@ -452,12 +452,13 @@ describe('a bill that is not paid (MUT-2813)', () => {
    * Pro bought on 10 January. Every charge before `declines` is paid, the next one is refused (they are made on the 4th), and it is
    * `day` now. By default February, a whole month, was paid and March was refused: 14 days, so read-only from 18 March.
    */
-  async function unpaid({ declines = '2027-02-05', day = '2027-03-18', yearly = false, pack = false } = {}) {
+  async function unpaid({ declines = '2027-02-05', day = '2027-03-18', yearly = false, pack = false, makhzan = false } = {}) {
     const h = setup({ gate: true });
     const p = await owner(h);
     const id = await created(h, p, 'Studio');
     await buy(h, p, id, 'mtb3a.solo', yearly ? { interval: 'year' } : {});
     if (pack) expect((await h.engine.call('PUT', `/engine/v1/orgs/${id}/lines/mtb3a.pack_receipts`, { uid: p.uid, body: { interval: 'month' } })).status).toBeLessThan(300);
+    if (makhzan) expect((await h.engine.call('PUT', `/engine/v1/orgs/${id}/lines/makhzan.basic`, { uid: p.uid, body: {} })).status).toBeLessThan(300);
     const [accountId] = Object.keys((await h.engine.store.read({ orgIds: [id] })).accounts);
     const to = async (d: string) => {
       await h.engine.adapter.advanceTo(d);
@@ -525,6 +526,17 @@ describe('a bill that is not paid (MUT-2813)', () => {
     }
     await pay();
     expect(await scans('2027-03-20')).toBe(700);
+  });
+  it('another app unpaid on the same bill: MTB3A, paid by the year, stays open; paid by the month, it is read-only with it', async () => {
+    const { h, p, id, to } = await unpaid({ declines: DAY, day: '2027-02-06', yearly: true, makhzan: true });
+    for (const day of ['2027-02-06', '2027-03-20']) {
+      await to(day);
+      expect(await billing(h, p, id), day).toMatchObject({ state: 'ACTIVE', source: 'STRIPE', tier: 'SOLO' });
+      expect((await spend(h, p, id)).status, day).toBe(201);
+    }
+    const monthly = await unpaid({ declines: DAY, day: '2027-02-06', makhzan: true });
+    expect(await billing(monthly.h, monthly.p, monthly.id)).toMatchObject({ state: 'READ_ONLY', tier: 'SOLO', onBill: true });
+    expect((await spend(monthly.h, monthly.p, monthly.id)).status).toBe(402);
   });
   it('a pack beside a plan by the month is on its bill: read-only, as before', async () => {
     const { h, p, id } = await unpaid({ declines: DAY, day: '2027-02-06', pack: true });

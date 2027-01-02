@@ -2174,7 +2174,7 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
       });
     });
 
-    describe('a refused pack beside a plan paid by the year: only the pack stops (0.22.0, BAR-371)', () => {
+    describe('what is paid by the year stays on when something else is refused (0.22.0, BAR-371)', () => {
       const PACK = 'mtb3a.pack_receipts', KEY = 'mtb3a.books_check', LIMIT = 'mtb3a.scans_per_month';
       const answer = (orgId: string) => ok(e.call('GET', `${at(orgId)}/entitlements`));
       const most = async (orgId: string): Promise<number> => (await answer(orgId)).items.find((i: any) => i.key === LIMIT).limits.max;
@@ -2252,6 +2252,22 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         await e.setCard(a, { pays: [year] });
         expect(await on(org, KEY)).toBe(true);
       });
+      it('the plan and its pack are refused on two bills, and the plan is paid: it is on again, and only the pack stays off', async () => {
+        const { a, plan, both } = await bought('2027-01-10');
+        await e.setCard(a, 'declines');
+        await e.advanceTo('2028-01-05');
+        const first = (await charges(org, '2027-02'))[0]!.invoiceId as string, year = (await charges(org, '2028-01'))[0]!.invoiceId as string;
+        await e.setCard(a, { pays: [first] });
+        const again = (await charges(org, '2028-01')).find((c) => c.line === PACK)!.invoiceId as string;
+        expect(again).not.toBe(year);
+        await e.advanceTo('2028-01-19');
+        expect(await on(org, KEY)).toBe(false);
+        await e.setCard(a, { pays: [year] });
+        expect([await on(org, KEY), await most(org), (await answer(org)).states]).toEqual([true, plan, undefined]);
+        expect(await bill(org)).toMatchObject({ status: 'past_due' });
+        await e.setCard(a, 'pays');
+        expect([await most(org), (await bill(org)).status]).toEqual([both, 'active']);
+      });
       it('a plan by the month is on the same bill as its pack: the whole business, as before', async () => {
         const { a } = await bought('2027-01-10', false);
         await e.setCard(a, 'declines');
@@ -2260,24 +2276,131 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         await e.advanceTo('2027-02-06');
         expect(await on(org, KEY)).toBe(false);
       });
-      it('another app\'s line on the same bill: the whole business, as before', async () => {
-        const { a } = await bought('2027-01-10');
+      const line = async (orgId: string, id: string): Promise<any> => (await bill(orgId)).lines.find((l: any) => l.line === id);
+      it('another app\'s monthly plan on the same bill: the pack stops and that app is off, and the app paid by the year stays on', async () => {
+        const { a, plan, both } = await bought('2027-01-01');
         await ok(add(org, BASIC));
         await e.setCard(a, 'declines');
         await e.advanceTo('2027-02-04');
-        expect((await bill(org)).readOnlyFrom).toBe('2027-02-06');
-        await e.advanceTo('2027-02-06');
+        expect((await bill(org)).readOnlyFrom).toBe('2027-02-18');
+        expect([(await line(org, PACK)).offFrom, (await line(org, BASIC)).offFrom, await line(org, SOLO)]).toEqual(['2027-02-18', '2027-02-18', expect.not.objectContaining({ offFrom: expect.anything() })]);
+        await e.advanceTo('2027-02-17');
+        expect([await most(org), await on(org, 'docs.signatures')]).toEqual([both, true]);
+        await e.advanceTo('2027-02-18');
+        expect([await most(org), await on(org, 'docs.signatures'), await on(org, KEY)]).toEqual([plan, false, true]);
+        expect((await answer(org)).states).toEqual([{ app: 'makhzan', state: 'unpaid', since: '2027-02-18', lines: [BASIC] }]);
+        // Neither is charged while it is off.
+        await e.advanceTo('2027-04-20');
+        expect(await charges(org, '2027-03', '2027-04')).toEqual([]);
+        await e.setCard(a, 'pays');
+        expect([await most(org), await on(org, 'docs.signatures'), (await bill(org)).status, (await answer(org)).states]).toEqual([both, true, 'active', undefined]);
+        const rows = await charges(org, '2027-02', '2027-03', '2027-04');
+        onlyOnce(rows);
+        expect(rows.map((c) => `${c.line} ${c.month}`).sort()).toEqual([`${BASIC} 2027-02`, `${BASIC} 2027-04`, `${PACK} 2027-02`, `${PACK} 2027-04`].sort());
+      });
+      it('the app paid by the year renews while another app is off, and its refused renewal turns it off on its own day', async () => {
+        const a = await account(owner.uid);
+        await ok(pay(org, owner.uid, a)); await ok(add(org, SOLO, { interval: 'year' })); await ok(add(org, BASIC));
+        await e.setCard(a, 'declines');
+        await e.advanceTo('2028-01-03');
+        expect([await on(org, KEY), await on(org, 'docs.signatures')]).toEqual([true, false]);
+        await e.advanceTo('2028-01-04');
+        expect((await charges(org, '2028-01')).map((c) => [c.line, c.status])).toEqual([[SOLO, 'open']]);
+        expect([(await line(org, SOLO)).offFrom, (await line(org, BASIC)).offFrom, (await bill(org)).readOnlyFrom]).toEqual(['2028-01-18', '2027-02-18', '2027-02-18']);
+        await e.advanceTo('2028-01-17');
+        expect(await on(org, KEY)).toBe(true);
+        await e.advanceTo('2028-01-18');
+        expect(await on(org, KEY)).toBe(false);
+        expect((await answer(org)).states.map((x: any) => [x.app, x.since])).toEqual([['makhzan', '2027-02-18'], ['mtb3a', '2028-01-18']]);
+        // Each comes back with its own bill.
+        const old = (await charges(org, '2027-02'))[0]!.invoiceId as string, year = (await charges(org, '2028-01'))[0]!.invoiceId as string;
+        await e.setCard(a, { pays: [year] });
+        expect([await on(org, KEY), await on(org, 'docs.signatures')]).toEqual([true, false]);
+        await e.setCard(a, { pays: [old] });
+        expect([await on(org, KEY), await on(org, 'docs.signatures')]).toEqual([true, true]);
+        onlyOnce(await charges(org, '2028-01'));
+      });
+      it('an app paid by the month is off with the others, as before', async () => {
+        const a = await account(owner.uid);
+        await ok(pay(org, owner.uid, a)); await ok(add(org, SOLO)); await ok(add(org, BASIC));
+        await e.setCard(a, 'declines');
+        await e.advanceTo('2027-02-18');
+        expect([await on(org, KEY), await on(org, 'docs.signatures')]).toEqual([false, false]);
+      });
+      it('a Malafat add-on beside a plan paid by the year stops alone, and is charged for the days left when it is paid', async () => {
+        const ADDON = 'malafat.annex_generator', ADDS = 'legal.annex_generator', CASES = 'legal.case_management';
+        const a = await account(owner.uid);
+        await ok(pay(org, owner.uid, a)); await ok(add(org, PROFESSIONAL, { interval: 'year' }));
+        await e.advanceTo('2027-01-15');
+        await ok(add(org, ADDON, { interval: 'month' }));
+        await e.advanceTo('2027-03-01');
+        await e.setCard(a, 'declines');
+        await e.advanceTo('2027-03-04');
+        expect((await bill(org))).not.toHaveProperty('readOnlyFrom');
+        expect((await line(org, ADDON)).offFrom).toBe('2027-03-18');
+        await e.advanceTo('2027-03-17');
+        expect([await on(org, ADDS), await on(org, CASES)]).toEqual([true, true]);
+        await e.advanceTo('2027-03-18');
+        expect([await on(org, ADDS), await on(org, CASES), (await answer(org)).states]).toEqual([false, true, undefined]);
+        await e.advanceTo('2027-05-20');
+        expect((await charges(org, '2027-04', '2027-05')).filter((c) => c.line === ADDON)).toEqual([]);
+        await e.setCard(a, 'pays');
+        expect([await on(org, ADDS), (await bill(org)).status]).toEqual([true, 'active']);
+        const rows = (await charges(org, '2027-03', '2027-04', '2027-05')).filter((c) => c.line === ADDON), full = await priceOf(org, ADDON);
+        expect(rows.map((c) => [c.month, c.status, c.amountMinor])).toEqual([['2027-03', 'paid', full], ['2027-05', 'paid', Math.round((full * 12) / 31)]]);
+      });
+      it('a plan paid by the year and nobody left to pay its pack: only the pack stops', async () => {
+        const { plan, both } = await bought('2027-01-01');
+        await e.advanceTo('2027-01-10');
+        await ok(e.call('DELETE', `${at(org)}/payer`, { uid: owner.uid }));
+        await e.advanceTo('2027-03-04');
+        expect((await charges(org, '2027-03')).map((c) => [c.line, c.status])).toEqual([[PACK, 'open']]);
+        const b = await bill(org);
+        expect(b).not.toHaveProperty('readOnlyFrom');
+        expect((await line(org, PACK)).offFrom).toBe('2027-03-18');
+        await e.advanceTo('2027-03-17');
+        expect(await most(org)).toBe(both);
+        await e.advanceTo('2027-03-18');
+        expect([await most(org), await on(org, KEY), (await answer(org)).states]).toEqual([plan, true, undefined]);
+        // A new payer pays what is open, and it is on again.
+        await ok(pay(org, owner.uid, await account(owner.uid)));
+        expect([await most(org), (await bill(org)).status]).toEqual([both, 'active']);
+        onlyOnce(await charges(org, '2027-03'));
+      });
+      it('nobody pays the plan\'s next year either: it is off on its own day, not on the pack\'s', async () => {
+        const { plan } = await bought('2027-01-01');
+        await e.advanceTo('2027-01-10');
+        await ok(e.call('DELETE', `${at(org)}/payer`, { uid: owner.uid }));
+        await e.advanceTo('2028-01-04');
+        expect([await most(org), await on(org, KEY), (await bill(org)).readOnlyFrom]).toEqual([plan, true, '2028-01-18']);
+        await e.advanceTo('2028-01-18');
         expect(await on(org, KEY)).toBe(false);
       });
-      it('ended by its owner while it is unpaid: nothing more is charged, and the business stays open', async () => {
+      it('a stopped pack ends the day its owner ends it: what was refused is paid, and it doesn\'t come back', async () => {
         const { a, plan } = await bought('2027-01-10');
         await e.setCard(a, 'declines');
-        await e.advanceTo('2027-02-10');
-        await ok(end(org, PACK));
-        await e.advanceTo('2027-03-10');
-        expect([await most(org), await on(org, KEY)]).toEqual([plan, true]);
+        await e.advanceTo('2027-03-05');
+        expect((await line(org, PACK)).canEndOn).toBe('2027-03-05');
+        const ended = await ok(end(org, PACK));
+        expect(ended.lines.find((l: any) => l.line === PACK).endsAt).toBe('2027-03-05');
         await e.setCard(a, 'pays');
-        expect([await most(org), (await bill(org)).status, await charges(org, '2027-03')]).toEqual([plan, 'active', []]);
+        expect([await most(org), (await bill(org)).status]).toEqual([plan, 'active']);
+        await e.advanceTo('2027-03-06');
+        expect([await most(org), await on(org, KEY), (await bill(org)).lines.map((l: any) => l.line)]).toEqual([plan, true, [SOLO]]);
+        expect((await charges(org, '2027-02', '2027-03')).map((c) => [c.line, c.month, c.status])).toEqual([[PACK, '2027-02', 'paid']]);
+        // Bought again, it is charged as a new one.
+        await ok(add(org, PACK, { interval: 'month' }));
+        expect((await charges(org, '2027-03')).map((c) => [c.line, c.status])).toEqual([[PACK, 'paid']]);
+      });
+      it('ended by its owner before it stops: it keeps its last day, as any pack', async () => {
+        const { a, both } = await bought('2027-01-01');
+        await e.setCard(a, 'declines');
+        await e.advanceTo('2027-02-10');
+        const ended = await ok(end(org, PACK));
+        expect(ended.lines.find((l: any) => l.line === PACK).endsAt).toBe('2027-02-28');
+        expect(await most(org)).toBe(both);
+        await e.advanceTo('2027-03-10');
+        expect([await on(org, KEY), await charges(org, '2027-03')]).toEqual([true, []]);
       });
     });
 

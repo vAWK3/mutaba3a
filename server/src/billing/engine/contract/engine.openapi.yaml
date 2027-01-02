@@ -69,12 +69,16 @@ info:
       they are on again until the next one's day. While they stay off, `readOnlyFrom` and `since` in the entitlements stay the day
       they went off. One bill for several organizations gives each its own days. A bill made void has none. What
       is charged when a new owner's days to choose a payer are over, and nobody pays, is past its day at once.
-    - A refused bill with nothing of the organization's on it but packs, each beside a plan by the year that is paid, stops the packs and nothing else
-      (0.22.0, BAR-371). From that bill's own read-only day their limits aren't added to the plan's, and they aren't charged for new
-      months. Everything else stays on and is charged as usual: `status` is `past_due`, `unpaid` says what is owed, there is no
-      `readOnlyFrom`, and no app enters `states`. Paid, they are on again, and this month's is charged then if it wasn't,
-      except for a pack its owner has taken off. A bill with the plan itself on it, an add-on that isn't a pack, or a line of another app, turns everything off as above. What a bill turns off is set when it
-      is refused: it stays so when the plan ends or renews.
+    - What is paid by the year stays on (0.22.0, BAR-371). A refused add-on (a line that `requires` a plan: a pack, a Malafat add-on,
+      extra users) beside a plan that is paid by the year stops alone, from its bill's own read-only day. Anything else refused turns
+      off, from that day, every app of the organization except one whose plan is paid by the year and has nothing of its own refused but
+      such add-ons. Before its charge day, a plan paid to the end of last month counts as paid. It is the same when nobody pays any
+      more. Each line's `offFrom` in the subscription is its day; `readOnlyFrom` is the first day an app is off, and isn't there when
+      none will be. What a bill turns off is set when it is refused, and doesn't change when a plan renews, ends or changes.
+      Once a plan by the year is paid, a bill still unpaid turns it off no more, and an add-on on that bill stops alone.
+      What is on is charged as usual; what is off isn't in the entitlements and isn't charged for new months. Only an app that
+      is off enters `states`. Paid, what was off is on again, and this month's is charged then if it wasn't. An add-on that has stopped
+      alone and is ended by its owner ends that day: only what is unpaid is still to be paid, and paying doesn't bring it back.
     - A pack (`pack` in the catalog, 0.12.0) is a flat line beside a plan it `requires`, billed by the plan's interval, or by the month
       when asked (0.19.0). It is charged in full the day it is bought, for that month, or to the end of the plan's year with that month whole. `many` packs take a
       `quantity`: each one added is charged in full at once, in a further charge of the same line and month if there is one.
@@ -2417,6 +2421,7 @@ components:
         trialEndsOn: { $ref: '#/components/schemas/Day' }
         endsAt: { $ref: '#/components/schemas/Day', description: The last day it is on }
         canEndOn: { $ref: '#/components/schemas/Day', description: "The last day it would be on if ended today. Absent before it starts, and once it has an `endsAt`, unless that day comes from a given plan and ending it today would be sooner" }
+        offFrom: { $ref: '#/components/schemas/Day', description: "While something is unpaid: the first day the line is off if that isn't paid. Absent: what is unpaid doesn't turn it off (0.22.0)" }
         quantity: { type: integer, description: "A per-unit line: the last closed month's count. A pack that can be bought more than once: how many are on" }
         next: { type: object, required: [quantity, from], description: "A pack bought fewer of: how many there are from the first of next month. Or the number the next payer said yes to, from their first day (0.20.0)", properties: { quantity: { type: integer, minimum: 1 }, from: { $ref: '#/components/schemas/Day' } } }
         amountMinor: { $ref: '#/components/schemas/Minor', description: "The price: of the interval for a flat line, of one unit for a per-unit line" }
@@ -2436,7 +2441,7 @@ components:
         payer: { $ref: '#/components/schemas/PayerNow' }
         nextPayer: { $ref: '#/components/schemas/PayerNext' }
         graceEndsOn: { $ref: '#/components/schemas/Day' }
-        readOnlyFrom: { $ref: '#/components/schemas/Day', description: "The first day paid features are off if nothing is paid. Not there when all that is unpaid is packs beside a paid yearly plan: only they stop (0.22.0)" }
+        readOnlyFrom: { $ref: '#/components/schemas/Day', description: "The first day paid features are off if nothing is paid. Not there when only add-ons beside a plan paid by the year are unpaid: each line's `offFrom` says what stops (0.22.0)" }
         unpaid: { $ref: '#/components/schemas/Unpaid' }
         lines: { type: array, items: { $ref: '#/components/schemas/Line' } }
         covered: { type: array, items: { $ref: '#/components/schemas/CoveredLine' } }

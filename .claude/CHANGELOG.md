@@ -1,6 +1,6 @@
-## 2027-01-02 - A refused monthly pack stops only the pack when the yearly plan is paid (MUT-2889, BAR-371, billing port 0.22.0)
-- Why: Basel (BAR-348): a paid yearly plan keeps working when its monthly pack's charge is refused. The whole business became read-only.
-- Changed: a refused bill with only packs on it, beside a plan paid by the year, turns nothing else off. From its own read-only day the packs add nothing to the plan's limits and aren't charged; paid, they are on again and this month's is charged once. Any other refused bill works as before.
+## 2027-01-02 - What is paid by the year stays on when something else is refused (MUT-2889, BAR-371, billing port 0.22.0)
+- Why: Basel's five answers on BAR-371. A refused monthly pack, or another app's monthly bill, made a business read-only though its year was paid.
+- Changed: a refused add-on beside a plan paid by the year stops alone, from its bill's own read-only day. Anything else refused turns off every app but one whose plan is paid by the year with nothing of its own refused but such add-ons. The same when nobody pays any more. Paid, only what was off comes back and is charged for this month. A pack ended while it is stopped ends that day and doesn't come back. A yearly plan refused and then paid is on again, and a pack still unpaid stops alone. What was unpaid before this turns everything off, as it did.
 - Files: server/src/billing/engine/ledger.ts and lines.ts, the vendored contract, paid-while-behind and per-business-billing tests.
 
 ## 2027-01-02 - Two unpaid bills: each has its own days (MUT-2888, BAR-369, billing port 0.21.0)
