@@ -2303,6 +2303,18 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
         await e.advanceTo('2027-05-10');
         expect(await packMonths(...months(1, 5))).toEqual(months(1, 2));
       });
+      it('its plan had been ended, and another takes its place today: the pack ends with this month, never on and free to the old last day', async () => {
+        await ok(pay(org, owner.uid, await account(owner.uid))); await ok(add(org, SOLO, { interval: 'year' })); await ok(add(org, PACK, { interval: 'month' }));
+        await e.advanceTo('2027-02-10');
+        await ok(end(org, SOLO));
+        expect(await pack()).toMatchObject({ endsAt: '2027-12-31' });
+        await e.advanceTo('2027-03-10');
+        await ok(add(org, 'mtb3a.business'));
+        expect(await pack()).toMatchObject({ endsAt: '2027-03-31' });
+        await e.advanceTo('2027-06-10');
+        expect(await pack()).toBeUndefined();
+        expect(await packMonths(...months(1, 6))).toEqual(months(1, 3));
+      });
       it('the same when the plan ends on the very day the pack does: that month isn\'t charged', async () => {
         const a = await account(owner.uid), who = await e.seedPerson(), b = await account(who.uid);
         await ok(pay(org, owner.uid, a)); await ok(add(org, SOLO)); await ok(add(org, PACK));
