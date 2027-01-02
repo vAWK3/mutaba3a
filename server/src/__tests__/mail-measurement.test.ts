@@ -202,9 +202,7 @@ describe('product news with MAIL_LINK_TRACKING', () => {
     expect((await campaigns(h, op.token))[0]).toMatchObject({ mail: 'product-news', optedOut: 1 });
   });
 
-  // Since the shared design (d87c0cb9c) the text part also prints the measuring link under the sentence. Turns red,
-  // to be made an ordinary `it`, when that is fixed.
-  it.fails('MUT-2884: the text part shows the plain address only', async () => {
+  it('MUT-2884: the text part shows the plain address only', async () => {
     const { h, events } = measured({ productNews: { enabled: true, hebrew: false } });
     const p = await person(h);
     await optIn(h, p.id);
@@ -213,6 +211,7 @@ describe('product news with MAIL_LINK_TRACKING', () => {
     await sendNews(h);
     const mail = h.outbox.list().find((m) => m.template === 'product-news' && m.to === p.email)!;
     expect(mail.text).not.toContain('/go/');
+    expect(mail.text.split(`${PORTAL}/capture`)).toHaveLength(2);
   });
 
   it('off: plain addresses, no link of ours, nothing recorded', async () => {

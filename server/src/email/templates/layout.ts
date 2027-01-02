@@ -104,18 +104,17 @@ const flat = (s: string): string => s.replace(/\s+/g, ' ');
 const valueOf = (p: Exclude<Inline, string>) => ({ value: flat('ltr' in p ? p.ltr : p.mailto), ltr: true });
 
 const textBlocks = (type: 'text' | 'note', paragraphs: Inline[][]): Block[] =>
-  paragraphs.flatMap((parts): Block[] => [
-    { type, text: parts.map((p) => (typeof p === 'string' ? { literal: flat(p) } : valueOf(p))) },
-    // A linked value inside a sentence: its link follows the paragraph.
-    ...parts.flatMap((p): Block[] => (typeof p === 'object' && 'ltr' in p && p.href ? [{ type: 'link', label: [{ value: p.ltr, ltr: true }], link: checkedHref(p.href) }] : [])),
-  ]);
+  paragraphs.map((parts): Block => ({ type, text: parts.map((p) => (typeof p === 'string' ? { literal: flat(p) } : valueOf(p))) }));
 
-/** The shared design has no link inside a sentence, so a mail address is wrapped where it was drawn (HTML only). */
+/**
+ * The shared design has no link inside a sentence, so an address or linked value is wrapped where it was drawn (HTML only;
+ * the text part keeps the words as they are, MUT-2052). In the order the paragraphs are drawn.
+ */
 function linked(drawn: string, paragraphs: Inline[][]): string {
   let out = drawn, from = 0;
   for (const p of paragraphs.flat()) {
     if (typeof p === 'string') continue;
-    const href = 'mailto' in p ? `mailto:${p.mailto}` : undefined;
+    const href = 'ltr' in p ? p.href && checkedHref(p.href) : `mailto:${p.mailto}`;
     const span = words([valueOf(p)]);
     const at = out.indexOf(span, from);
     if (at < 0) continue;
