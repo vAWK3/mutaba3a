@@ -99920,6 +99920,8 @@ export interface components {
             business: boolean;
             managedInMalafat: boolean;
             moneyInMtb3a: boolean;
+            /** @description The firm’s own Malafat (https://{slug}.malafat.app), for its Partners while connected; on GET /v1/me only. Absent when Malafat sent no address. Since 1.719.0-mut2611. */
+            malafatUrl?: string;
             /** @description MUT-2612. Additive since 1.628.0-mut2612. */
             matters: {
                 /** @enum {string} */

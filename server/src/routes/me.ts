@@ -28,6 +28,7 @@ import { resolveTrialPrompt } from '../billing/trial-prompt.js';
 import { passkeyPromptView } from '../auth/passkey-prompt.js';
 import { termsAccepted, type CurrentTerms } from '../legal.js';
 import { resolveMalafatSuggestions } from '../malafat-suggestions.js';
+import { malafatOfficeUrlOf } from '../malafat/office-url.js';
 import { mattersViews } from '../matters/view.js';
 import { SUPPORTED_CURRENCIES } from '../money.js';
 import type { LedgerStore, Organization, OwnerInviteRecord, ProfileOwnerEntry, SecurityAlertRecord, UserRecord } from '../repositories/ports.js';
@@ -446,6 +447,11 @@ export async function buildMe(
     loaded.map(({ organization, membership }) => ({ organization, membershipRole: membership.role })),
     planAt,
   );
+  // MUT-2611: a Partner of a connected firm may open its Malafat, where the firm's name and currency are changed.
+  const partnerFirms = loaded.filter(({ organization, membership, malafatConnected }) => malafatConnected && organization.memberSyncAt !== null && membership.role === 'OWNER');
+  const malafatUrls = new Map(
+    await Promise.all(partnerFirms.map(async ({ organization }) => [organization.id, malafatOfficeUrlOf((await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT'))?.displayName)] as const)),
+  );
   // MUT-2420 (ADR-785): what each business's rules offer, in one read.
   const businessIds = loaded.filter(({ organization }) => isBusinessProfile(organization)).map(({ organization }) => organization.id);
   const rulesFacts = coreInvoicingOn ? await store.issuing.rulesFactsOf(businessIds) : null;
@@ -458,6 +464,7 @@ export async function buildMe(
     return {
       ...withOwedVatDefault(hosted.get(organization.id)!, owedVatDefaults.get(organization.id)),
       matters: matters.get(organization.id) ?? null,
+      ...(malafatUrls.get(organization.id) ? { malafatUrl: malafatUrls.get(organization.id) } : {}),
       ...(rulesFacts && isBusinessProfile(organization) ? { jurisdiction: jurisdictionViewOf(rulesFacts.get(organization.id), organization.memberSyncAt === null ? detailsDeadlineOf(store.billingDetails.due, entitlements?.get(organization.id)) : null) } : {}),
       billing: entitlement ? serializeEntitlement(entitlement) : null,
       ...(taxStates && isBusinessProfile(organization) ? { taxIdentityState: taxIdentityStateOf(taxStates.get(organization.id)) } : {}),

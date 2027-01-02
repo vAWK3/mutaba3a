@@ -186,7 +186,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.718.0-mut2913
+  version: 1.719.0-mut2611
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -1188,6 +1188,9 @@ components:
           type: boolean
         moneyInMtb3a:
           type: boolean
+        malafatUrl:
+          type: string
+          description: The firm’s own Malafat (https://{slug}.malafat.app), for its Partners while connected; on GET /v1/me only. Absent when Malafat sent no address. Since 1.719.0-mut2611.
         matters:
           type: object
           nullable: true

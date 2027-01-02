@@ -1774,6 +1774,8 @@ export const HostedProfileSchema = z
     managedInMalafat: z.boolean(),
     /** MUT-1899 (ADR-662): a Malafat-synced profile whose money MTB3A owns (the operator's per-profile switch): the portal offers income, clients and matters reads there. Additive since 1.479.0-mut1899. */
     moneyInMtb3a: z.boolean(),
+    /** MUT-2611: the connected firm's Malafat address; Partners only, on GET /v1/me. */
+    malafatUrl: z.string().optional().openapi({ description: 'The firm’s own Malafat (https://{slug}.malafat.app), for its Partners while connected; on GET /v1/me only. Absent when Malafat sent no address. Since 1.719.0-mut2611.' }),
     /** MUT-2612 (ADR-793): Malafat's matters on this profile; null = none, and the client never says "matter" for them. */
     matters: z
       .object({

@@ -1,3 +1,8 @@
+## 2027-01-02 - A Malafat firm's Partner gets the firm's Malafat address (MUT-2611)
+- Why: the phone says a firm's name and currency are managed in Malafat, and nothing opened Malafat.
+- Changed: `GET /v1/me` adds `profiles[].malafatUrl` for a Partner while connected, read from the name Malafat gave the connection (`server/src/malafat/office-url.ts`). Only a malafat.app address can come out. Additive. API 1.719.0.
+- Files: server/src/{malafat/office-url.ts,routes/me.ts,schemas.ts}; test malafat-office-url (written, not run: Basel, 2 January).
+
 ## 2027-01-02 - A pack beside a yearly plan that is ending is charged to its last day; a pack for a smaller plan booked next is sold (MUT-2905, BAR-375, BAR-374)
 - Why: once a plan paid by the year was ended, its monthly pack stayed on to the plan's last day and was never charged again.
 - `ledger.ts`: a pack whose last day is its plan's is charged until then, and its owner can still take it off sooner (`canEndOn`). One the owner took off is not charged again. A yearly pack that ends before its next year is over goes by the month. `tooEarly` lets a pack for a smaller plan booked next be sold while another bought plan of the app is on.
