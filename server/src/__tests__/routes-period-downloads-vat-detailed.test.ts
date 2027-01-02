@@ -156,6 +156,24 @@ describe('MUT-1323: the detailed VAT report download', () => {
     expect(lines).toHaveLength(3);
   });
 
+  it('MUT-2890: a supplier said to be abroad is never an input line; one with no country is written as before', async () => {
+    const h = harness();
+    const d = await dealer(h);
+    await expense(h, d, { vendor: 'Print shop', vendorDetails: { registrationNo: SUPPLIER } });
+    const lines = async () => (await (await fileOf(h, d.owner, d.profileId)).res.text()).split('\r\n').filter((l) => l.startsWith('T'));
+    const before = await lines();
+    expect(before).toHaveLength(1);
+    const vendors = await read(await h.app.request('/v1/vendors', { headers: d.on }));
+    const id = (vendors.items as Array<{ id: string }>)[0]!.id;
+    const set = (country: string | null) => h.app.request(`/v1/vendors/${id}`, { method: 'PATCH', headers: { ...d.on, 'Content-Type': 'application/json' }, body: JSON.stringify({ country }) });
+    for (const [country, expected] of [['IL', before], ['CY', []], ['PS', []], [null, before]] as const) {
+      expect((await set(country)).status).toBe(200);
+      expect(await lines()).toEqual(expected);
+    }
+    expect((await set('cyprus')).status).toBe(422);
+    expect((await set('XX')).status).toBe(422);
+  });
+
   it('MUT-2871: the VAT summary of a mixed month agrees with the PCN874, line by line and to the agora on the frozen figures', async () => {
     const h = harness();
     const d = await dealer(h);

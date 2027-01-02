@@ -1823,6 +1823,7 @@ export const api = {
     request<Get<'/v1/suppliers/overview'>>('GET', '/v1/suppliers/overview', { profileId, query, signal }),
   /** MUT-2551: add a supplier by hand; the same one again is returned, not doubled. */
   createVendor: (profileId: string, body: Schemas['CreateVendorRequest']) => request<Schemas['VendorDetail']>('POST', '/v1/vendors', { profileId, body }),
+  updateVendor: (profileId: string, vendorId: string, body: Schemas['UpdateVendorRequest']) => request<Schemas['VendorDetail']>('PATCH', `/v1/vendors/${vendorId}`, { profileId, body }),
   vendor: (profileId: string, vendorId: string) => request<Schemas['VendorDetail']>('GET', `/v1/vendors/${encodeURIComponent(vendorId)}`, { profileId }),
   vendorLastPayment: (profileId: string, vendorId: string) => request<VendorLastPayment>('GET', `/v1/vendors/${encodeURIComponent(vendorId)}/last-payment`, { profileId }),
   /** MUT-1468: an expense that was not paid yet becomes a bill, atomically (the expense is deleted, its receipts move). */
