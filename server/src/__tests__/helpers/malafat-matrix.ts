@@ -78,13 +78,28 @@ export async function matrixWorld({ door, role, on, app }: { door: Door; role: R
     if (preview.status !== 200) return preview;
     return send(`/v1/payments/${paymentId}/allocations`, { allocations, previewToken: (await read(preview)).previewToken }, headers);
   };
+  const retainerBody = (projectId: string) => ({ projectId, monthlyAmount: '200.00', pricingBasis: 'VAT_EXCLUSIVE', startMonth: today.slice(0, 7), billingDay: 1, paymentTerms: 'EOM' });
+  const createRetainer = async (headers: Headers, projectId: string): Promise<Response> => {
+    const body = retainerBody(projectId);
+    const preview = await h.app.request('/v1/retainers/preview', json(body, headers));
+    if (preview.status !== 200) return preview;
+    return send('/v1/retainers', { ...body, previewToken: (await read(preview)).previewToken }, headers);
+  };
+  /** A running retainer Malafat made (200.00 ILS a month). */
+  const retainer = async (): Promise<string> => (await must(await createRetainer(key, (await project()).id), 201)).agreement.id;
+  /** A change that has a preview: the first refusal (of the preview or of the write) is the answer. */
+  const previewed = async (headers: Headers, path: string, body: Record<string, unknown>): Promise<Response> => {
+    const preview = await h.app.request(`${path}/preview`, json(body, headers));
+    if (preview.status !== 200) return preview;
+    return send(path, { ...body, previewToken: (await read(preview)).previewToken }, headers);
+  };
   const correct = async (headers: Headers, paymentId: string): Promise<Response> => {
     const body = { amount: '250.00', receivedOn: today, method: 'BANK', allocations: [] };
     const preview = await h.app.request(`/v1/payments/${paymentId}/correct/preview`, json(body, headers));
     if (preview.status !== 200) return preview;
     return send(`/v1/payments/${paymentId}/correct`, { ...body, previewToken: (await read(preview)).previewToken, reasonCode: 'ENTERED_BY_MISTAKE' }, headers);
   };
-  return { h, firm, key, partner, partnerHeaders, person, session, as, today, yesterday, edit, customer, project, installment, owed, capture, pay, allocate, correct, createAgreement, send, get, must, expense: (headers: Headers = as) => addExpense(h, headers) };
+  return { h, firm, key, partner, partnerHeaders, person, session, as, today, yesterday, edit, customer, project, installment, owed, capture, pay, allocate, correct, createAgreement, createRetainer, retainer, previewed, send, get, must, expense: (headers: Headers = as) => addExpense(h, headers) };
 }
 export type MatrixWorld = Awaited<ReturnType<typeof matrixWorld>>;
 
@@ -95,12 +110,15 @@ export const OPERATIONS: Record<string, (w: MatrixWorld) => Response | Promise<R
   'add a matter': (w) => w.send('/v1/projects', { customerId: w.customer.id, name: `Matter ${unique()}`, currency: 'ILS' }),
   'create an agreement': async (w) => w.createAgreement(w.as, (await w.project()).id),
   'cancel an agreement': async (w) => w.send(`/v1/agreements/${(await w.installment()).agreementId}/cancel`, {}),
-  'create a retainer': async (w) => {
-    const body = { projectId: (await w.project()).id, monthlyAmount: '200.00', pricingBasis: 'VAT_EXCLUSIVE', startMonth: w.today.slice(0, 7), billingDay: 1, paymentTerms: 'EOM' };
-    const preview = await w.h.app.request('/v1/retainers/preview', json(body, w.as));
-    if (preview.status !== 200) return preview;
-    return w.send('/v1/retainers', { ...body, previewToken: (await read(preview)).previewToken });
+  'create a retainer': async (w) => w.createRetainer(w.as, (await w.project()).id),
+  'add to an agreement': async (w) => w.send(`/v1/agreements/${(await w.installment()).agreementId}/supplements`, { amount: '100.00', effectiveDate: w.today, distribution: 'NEW_INSTALLMENT', newInstallment: { label: 'I2', trigger: { type: 'IMMEDIATE' } } }),
+  'lower an agreement': async (w) => w.previewed(w.as, `/v1/agreements/${(await w.installment()).agreementId}/reduce`, { by: '100.00', reasonCode: 'DISCOUNT' }),
+  'change a retainer': async (w) => {
+    const [year, month] = w.today.split('-').map(Number) as [number, number];
+    const effectiveMonth = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 7);
+    return w.previewed(w.as, `/v1/retainers/${await w.retainer()}/changes`, { effectiveMonth, monthlyAmount: '250.00', reason: 'New terms' });
   },
+  'end a retainer': async (w) => w.send(`/v1/retainers/${await w.retainer()}/cancel`, { effectiveDate: w.today, finalMonth: 'FULL' }),
   'record income received': (w) => w.send('/v1/income', { kind: 'received', amount: '80.00', currency: 'ILS', occurredOn: w.today, customerId: w.customer.id }),
   'record income owed': async (w) => w.send('/v1/income', { kind: 'owed', amount: '80.00', currency: 'ILS', occurredOn: w.today, projectId: (await w.project()).id, title: 'Opinion' }),
   'record a payment on an installment (Malafat’s form)': async (w) => w.pay(w.as, [{ receivableId: (await w.installment()).id, amount: '400.00' }]),
