@@ -5,6 +5,7 @@ import type { Language } from '../../../lib/i18n/types';
 import { parseLedgerSearch, type LedgerSearch } from '../ledger/ledgerRules';
 import { parseDocumentKey } from './clientDocumentsRules';
 import type { AccountantClient, AccountantClientWithStats, ActivitySummary, Currency, Entry } from '../../api/client';
+import { matchesBusinessName } from '../../data/businessName';
 
 /**
  * MUT-562: the Client books desk's rules, pure so each is a unit test. A client book's period is whole months (D5, the
@@ -222,10 +223,10 @@ export function totalsOf(summary: Pick<ActivitySummary, 'currencies'>): Currency
 // ---- The list ------------------------------------------------------------------------------------------------------
 
 /** The desk's search box: any part of the owner's or the profile's name, ignoring case and Arabic and Hebrew letter variants (MUT-1408's fold). */
-export function matchesClient(client: Pick<AccountantClient, 'name' | 'ownerName'>, query: string): boolean {
+export function matchesClient(client: Pick<AccountantClient, 'name' | 'names' | 'ownerName'>, query: string): boolean {
   const q = foldText(query);
   if (!q) return true;
-  return [client.name, client.ownerName ?? ''].some((text) => foldText(text).includes(q));
+  return matchesBusinessName(client, query) || foldText(client.ownerName ?? '').includes(q);
 }
 
 /** AW4: an ended client stays, faded, until removed. */

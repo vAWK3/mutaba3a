@@ -6,6 +6,7 @@ import { visibleProfiles } from '../data/visibleProfiles';
 import { ME_KEY, useMe } from '../session/me';
 import { RadioCards } from './RadioCards';
 import { RowGroup } from './YouRows';
+import { useShownName } from '../data/businessName';
 
 /**
  * MUT-2124 (epic MUT-2120, ADR-638): Settings › Ways to log › Logging starts in. One radio list of the profiles the person
@@ -17,6 +18,7 @@ const NAME = 'logging-starts-in';
 const LABEL_ID = 'logging-starts-in-label';
 
 export function LoggingStartsInRows() {
+  const bizName = useShownName();
   const t = useT();
   const me = useMe();
   const queryClient = useQueryClient();
@@ -40,7 +42,7 @@ export function LoggingStartsInRows() {
         <RadioCards
           name={NAME}
           labelledBy={LABEL_ID}
-          options={shown.map((p) => ({ value: p.id, label: p.name }))}
+          options={shown.map((p) => ({ value: p.id, label: bizName(p) }))}
           value={shown.some((p) => p.id === current) ? current : ''}
           onChange={(id) => choose.mutate(id)}
         />

@@ -60,6 +60,7 @@ import { useR17Text } from './useR17Text';
 import { trackVatAtRiskOpened } from '../../analytics/vatAtRisk';
 import { useBooksState, useCheckOnChange, type Books } from '../../data/booksMonths';
 import './booksCheck.css';
+import { useShownName } from '../../data/businessName';
 
 /**
  * The Books check report (MUT-1062, ux.md §4, Basel's pick A). It reads the server's report and applies its fixes; it
@@ -134,6 +135,7 @@ function writeLastOpened(profileId: string, at: number) {
 }
 
 function Report({ profileId, data, readOnly, accountant, books, month }: { profileId: string; data: BooksCheckLatest; readOnly: boolean; accountant: boolean; books: Books | null; month: string | undefined }) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const showToast = useToast();
   const navigate = useNavigate();
@@ -174,7 +176,8 @@ function Report({ profileId, data, readOnly, accountant, books, month }: { profi
   const pairRows = useMemo(() => allGroups.find((g) => g.kind === 'profiles')?.rows ?? [], [allGroups]);
   const samePayments = useMemo(() => allGroups.find((g) => g.kind === 'samepay')?.rows ?? [], [allGroups]);
   const me = useMe();
-  const thisName = me.profiles.find((p) => p.id === profileId)?.name ?? null;
+  const thisProfile = me.profiles.find((p) => p.id === profileId);
+  const thisName = thisProfile ? bizName(thisProfile) : null;
   const [leavingPairs, setLeavingPairs] = useState<ReadonlyMap<string, { row: Row; index: number }>>(new Map());
   const [stalePairs, setStalePairs] = useState<ReadonlySet<string>>(new Set());
   const summary = summaryOf(findings);

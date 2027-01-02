@@ -33,6 +33,7 @@ import {
   type DeadState,
   type FirmInviteOutcome,
 } from './firmInviteState';
+import { useShownName } from '../../data/businessName';
 
 /**
  * `/firm-invite#<token>` (MUT-1130, MUT-306's mail link; ux §3.1): "Join {firm}?" as a full page before the app. Public,
@@ -95,6 +96,7 @@ function Checking() {
 // ---- A link from the mail ----------------------------------------------------------------------------------------
 
 function FromToken({ token }: { token: string }) {
+  const bizName = useShownName();
   const me = useQuery(meQuery);
   const check = useQuery({
     queryKey: ['firmInvite', 'check', token],
@@ -114,7 +116,7 @@ function FromToken({ token }: { token: string }) {
   if (check.isPending || signedIn === null) return <Checking />;
 
   const invite = check.data;
-  const shown: Shown = { invitationId: invite.invitationId, firm: invite.firmName, role: invite.role, inviter: invite.inviterName, expiresAt: invite.expiresAt };
+  const shown: Shown = { invitationId: invite.invitationId, firm: bizName({ name: invite.firmName, names: invite.firmNames }), role: invite.role, inviter: invite.inviterName, expiresAt: invite.expiresAt };
   if (signedIn) return <JoinCard shown={shown} onOutcome={setOutcome} />;
   if (created) return <SignInFirst shown={shown} next={`${INVITE_PATH}?id=${shown.invitationId}`} />;
   if (invite.account === 'new' && !existing) return <NewAccount invite={invite} token={token} shown={shown} onExisting={() => setExisting(true)} onCreated={() => { forgetInviteForTab(); setCreated(true); }} onOutcome={setOutcome} />;
@@ -312,6 +314,7 @@ function NewAccount({ invite, token, shown, onExisting, onCreated, onOutcome }: 
 // ---- The invitation of someone who is signed in -----------------------------------------------------------------
 
 function FromMe({ invitationId }: { invitationId: string | null }) {
+  const bizName = useShownName();
   const navigate = useNavigate();
   const me = useQuery(meQuery);
   const [outcome, setOutcome] = useState<FirmInviteOutcome | null>(null);
@@ -323,7 +326,7 @@ function FromMe({ invitationId }: { invitationId: string | null }) {
 
   if (outcome) return <Refused outcome={outcome} onRetry={() => setOutcome(null)} />;
   if (!invitation) return <Checking />;
-  const shown: Shown = { invitationId: invitation.id, firm: invitation.firmName, role: invitation.role, inviter: invitation.invitedByName, expiresAt: invitation.expiresAt };
+  const shown: Shown = { invitationId: invitation.id, firm: bizName({ name: invitation.firmName, names: invitation.firmNames }), role: invitation.role, inviter: invitation.invitedByName, expiresAt: invitation.expiresAt };
   return <JoinCard shown={shown} onOutcome={setOutcome} />;
 }
 

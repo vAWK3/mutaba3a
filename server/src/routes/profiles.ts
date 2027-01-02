@@ -95,16 +95,17 @@ export function profileRoutes(store: LedgerStore, options: { registerTeam?: Regi
 
   /** One profile as the profile routes return it (MUT-182 D1: the /v1/me builder), its owners included (outside voice OV4). */
   async function profileView(organization: Organization, user: UserRecord, membership: MembershipRecord | null, invitesAt: Date | null, businessDetails: boolean) {
-    const [owners, logoIds, invites] = await Promise.all([
+    const [owners, logoIds, invites, names] = await Promise.all([
       store.memberships.listOwnersOf([organization.id]),
       store.issuing.logoOrganizationIds([organization.id]),
       // MUT-1098: the profile's owner invites, only while OWNER_INVITES is on (`invitesAt` null = off).
       invitesAt ? store.ownerInvites.listFor([organization.id]) : null,
+      store.businessBrand.names([organization.id]),
     ]);
     // MUT-704: the creator's plan decides how many owners the business may have (the legacy cap off the flag).
     const planOwnerCap = profileOwnerOf(organization) === user.id ? (await profileOwnerCap(store, organization, user.id, invitesAt ?? new Date())).cap : null;
     // MUT-959: the owner's `team_access` (the profile's `team`).
-    const view = hostedProfileFor(await withOwnerTeamAccessOne(store, organization), null, user.id, membership, owners, logoIds.has(organization.id), invites && invitesAt ? { rows: invites, at: invitesAt } : null, planOwnerCap);
+    const view = hostedProfileFor(await withOwnerTeamAccessOne(store, organization), null, user.id, membership, owners, logoIds.has(organization.id), invites && invitesAt ? { rows: invites, at: invitesAt } : null, planOwnerCap, null, names.get(organization.id));
     const matters = (await mattersViews(store, [{ organization, membershipRole: membership?.role ?? null }], new Date())).get(organization.id) ?? null;
     const profile = { ...view, matters };
     // MUT-1606 (ADR-488): the transfer answer, while BUSINESS_DETAILS is on.

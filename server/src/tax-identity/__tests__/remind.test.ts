@@ -16,6 +16,7 @@ function world(users: UserRecord[]) {
   const pushes: Array<{ userId: string; request: PushRequest }> = [];
   const mails: Array<SendInput<'tax-details-reminder'>> = [];
   const store = {
+    businessBrand: { names: async () => new Map() },
     memberships: { listOwnersOf: async () => users.map((u) => ({ organizationId: ORG.id, userId: u.id })) },
     users: { getById: async (id: string) => users.find((u) => u.id === id) ?? null },
   } as unknown as LedgerStore;

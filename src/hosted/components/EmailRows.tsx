@@ -10,6 +10,7 @@ import { useMe } from '../session/me';
 import { profilePagePath } from '../shell/youRoutes';
 import { RowFact, RowGroup, RowNavLink } from './YouRows';
 import { RowIcon } from './RowIcon';
+import { useShownName } from '../data/businessName';
 
 const ownBusinesses = (profiles: readonly HostedProfile[]) => profiles.filter((p) => p.business === true && brandEditable(p));
 
@@ -47,6 +48,7 @@ export function PersonEmailRows() {
 
 /** Each business's own address, the one its customers see; a row opens where it is changed (Branding › Identity). */
 export function BusinessEmailRows({ workId }: { workId: string | null }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const businesses = ownBusinesses(useMe().profiles);
   const brands = useQueries({ queries: businesses.map((p) => ({ queryKey: brandKey(p.id), queryFn: ({ signal }: { signal: AbortSignal }) => api.businessBrand(p.id, signal), retry: false })) });
@@ -55,7 +57,7 @@ export function BusinessEmailRows({ workId }: { workId: string | null }) {
     <RowGroup label={t('hosted.emails.businesses')}>
       {businesses.map((p, i) => {
         const email = brands[i]?.data?.contacts.email;
-        return <RowNavLink key={p.id} label={<bdi dir="auto">{p.name}</bdi>} lead={<RowIcon icon={EmailIcon} />} sub={email ? <bdi dir="ltr">{email}</bdi> : undefined} to={profilePagePath(workId ?? p.id, p.id, 'brand')} search={{ tab: 'identity' }} />;
+        return <RowNavLink key={p.id} label={<bdi dir="auto">{bizName(p)}</bdi>} lead={<RowIcon icon={EmailIcon} />} sub={email ? <bdi dir="ltr">{email}</bdi> : undefined} to={profilePagePath(workId ?? p.id, p.id, 'brand')} search={{ tab: 'identity' }} />;
       })}
     </RowGroup>
   );

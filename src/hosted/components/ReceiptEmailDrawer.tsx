@@ -19,6 +19,7 @@ import { Skeleton, Unreachable } from './QueryView';
 import { useToast } from './Toast';
 import { usePaymentsClosed } from '../data/usePaymentsClosed';
 import { visibleProfiles } from '../data/visibleProfiles';
+import { useShownName } from '../data/businessName';
 
 /**
  * Receipts by email (MUT-1075, epic MUT-1067, layout B "Where receipts land"): one drawer with three sections, Address,
@@ -131,6 +132,7 @@ function Switcher({ enabled }: { enabled: boolean }) {
 // ---- Your addresses -------------------------------------------------------------------------------------------------
 
 function Senders({ data, profileId }: { data: ReceiptEmail; profileId: string | undefined }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const me = useMe();
   const showToast = useToast();
@@ -143,7 +145,10 @@ function Senders({ data, profileId }: { data: ReceiptEmail; profileId: string | 
   // The one open now is always offered: someone back in a business they don't own can choose it for their address.
   const current = useOptionalProfile();
   const choices = profiles.some((p) => p.owned) ? profiles.filter((p) => p.owned || p.id === current?.id) : profiles;
-  const nameOf = (id: string) => profiles.find((p) => p.id === id)?.name ?? '';
+  const nameOf = (id: string) => {
+    const found = profiles.find((p) => p.id === id);
+    return found ? bizName(found) : '';
+  };
 
   const send = (sender: ReceiptEmailSender) => {
     timers.current.delete(sender.id);
@@ -222,6 +227,7 @@ function statusText(t: ReturnType<typeof useLanguage>['t'], sender: ReceiptEmail
 }
 
 function SenderRow({ sender, profileName, fixedProfile, choices, onRemove, onChanged }: { sender: ReceiptEmailSender; profileName: string; fixedProfile: boolean; choices: readonly HostedProfile[]; onRemove: () => void; onChanged: () => void }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const [note, setNote] = useState<string | null>(null);
   const resend = useMutation({
@@ -255,7 +261,7 @@ function SenderRow({ sender, profileName, fixedProfile, choices, onRemove, onCha
             <select className="input" value={sender.profileId} disabled={move.isPending} onChange={(e) => move.mutate(e.target.value)}>
               {choices.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name}
+                  {bizName(p)}
                 </option>
               ))}
             </select>
@@ -287,6 +293,7 @@ function SenderRow({ sender, profileName, fixedProfile, choices, onRemove, onCha
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function AddForm({ data, profileId, choices }: { data: ReceiptEmail; profileId: string | undefined; choices: readonly HostedProfile[] }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const current = useOptionalProfile();
   const refresh = useInvalidateReceiptEmail();
@@ -357,7 +364,7 @@ function AddForm({ data, profileId, choices }: { data: ReceiptEmail; profileId: 
               <select className="input" value={target} onChange={(e) => setTarget(e.target.value)}>
                 {choices.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name}
+                    {bizName(p)}
                   </option>
                 ))}
               </select>

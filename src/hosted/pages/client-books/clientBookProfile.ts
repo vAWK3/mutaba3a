@@ -7,13 +7,14 @@ import type { AccountantClient, HostedProfile } from '../../api/client';
  * data, as `ExpenseDrawer` does. Where the grant does not carry `canWrite` every access is `read`, so every gate closes.
  * The office writes with a bookkeeper's money role (never an owner's): no invoicing, no Sharing, no settings (design §16).
  */
-export function clientBookProfile(client: Pick<AccountantClient, 'profileId' | 'name' | 'profileType' | 'canWrite'>): HostedProfile {
+export function clientBookProfile(client: Pick<AccountantClient, 'profileId' | 'name' | 'names' | 'profileType' | 'canWrite'>): HostedProfile {
   const writes = client.canWrite === true;
   const access = writes ? 'read-write' : 'read';
   const type = client.profileType === 'business' ? 'BUSINESS' : client.profileType === 'personal' ? 'PERSONAL' : null;
   return {
     id: client.profileId,
     name: client.name,
+    names: client.names,
     source: 'hosted',
     defaultCurrency: 'ILS',
     currencies: [],

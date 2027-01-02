@@ -15,7 +15,7 @@ export type PlanMove = 'change' | 'subscribe' | 'included' | 'none';
 /** Review D4: a payment covers the profiles the person created (the server's list), not every profile they co-own. */
 export function billingProfilesOf(billing: Pick<BillingOverview, 'coveredProfileIds'>, me: Pick<Me, 'profiles'>): BillingProfile[] {
   const covered = new Set(billing.coveredProfileIds);
-  return me.profiles.map((p) => ({ id: p.id, name: p.name, owned: covered.has(p.id), billing: p.billing }));
+  return me.profiles.map((p) => ({ id: p.id, name: p.name, names: p.names, owned: covered.has(p.id), billing: p.billing }));
 }
 
 export function planMoveOf(billing: BillingOverview, me: Pick<Me, 'profiles'>, now: Date): PlanMove {

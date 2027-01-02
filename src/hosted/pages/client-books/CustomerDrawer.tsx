@@ -17,6 +17,7 @@ import { canTakeCardFor, type DeskRow } from './deskRules';
 import { TakeCardPane } from './TakeCardPane';
 import { useTakesCard } from './useTakesCard';
 import { TrialSummary } from './DeskTrial';
+import { useShownName } from '../../data/businessName';
 
 /**
  * MUT-768 (accountant channel, DR-3): one customer's drawer on `?customer=`. Resend link and New code (one server
@@ -39,6 +40,7 @@ export interface CustomerDrawerProps {
 }
 
 export function CustomerDrawer({ row, pane, onClose, onPane }: CustomerDrawerProps) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const queryClient = useQueryClient();
   const customer = row.customer!;
@@ -126,7 +128,7 @@ export function CustomerDrawer({ row, pane, onClose, onPane }: CustomerDrawerPro
     <Drawer title={title} onClose={onClose} closeLabel={closeLabel}>
       {banner && <ProfileBanner banner={banner} />}
       <p>
-        <strong dir="auto">{row.name}</strong>
+        <strong dir="auto">{bizName(row)}</strong>
         <br />
         <bdi dir="auto">{row.ownerName}</bdi> · <bdi dir="ltr">{customer.email}</bdi>
       </p>

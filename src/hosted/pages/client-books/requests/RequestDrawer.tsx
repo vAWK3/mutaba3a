@@ -16,6 +16,7 @@ import { Problem } from './Problem';
 import { ReplacePaper } from './ReplacePaper';
 import { canAdd, documentTag, fileOpens, forEmptyPlaces, isOpenRequest, REASON_MAX, requestProblem, requestState } from './requestRules';
 import { useDocumentName } from './useDocumentName';
+import { useShownName } from '../../../data/businessName';
 
 /**
  * MUT-1850: one request. Each document with its state, View, Send back and Add to business papers; Add all for the empty
@@ -28,11 +29,12 @@ interface Props {
 }
 
 export function RequestDrawer({ client, requestId, onClose }: Props) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const query = useDocumentRequest(client.profileId, requestId);
   if (query.data && !query.isError) return <Request client={client} request={query.data} onClose={onClose} onStale={() => void query.refetch()} />;
   return (
-    <Drawer title={client.name} onClose={onClose} closeLabel={t('common.close')}>
+    <Drawer title={bizName(client)} onClose={onClose} closeLabel={t('common.close')}>
       {query.isError ? <Unreachable onRetry={() => void query.refetch()} /> : <Skeleton rows={5} />}
     </Drawer>
   );
@@ -53,6 +55,7 @@ async function openSigned(fetchUrl: () => Promise<{ url: string }>) {
 }
 
 function Request({ client, request, onClose, onStale }: { client: AccountantClientWithStats; request: DocumentRequest; onClose: () => void; onStale: () => void }) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const showToast = useToast();
   const clientId = client.profileId;
@@ -149,7 +152,7 @@ function Request({ client, request, onClose, onStale }: { client: AccountantClie
         }
       >
         <p className="hp-muted">
-          <bdi dir="auto">{client.name}</bdi>
+          <bdi dir="auto">{bizName(client)}</bdi>
         </p>
         <Problem code={problem} />
         <ReplacePaper
@@ -173,7 +176,7 @@ function Request({ client, request, onClose, onStale }: { client: AccountantClie
         }
       >
         <p className="hp-muted">
-          <bdi dir="auto">{client.name}</bdi>
+          <bdi dir="auto">{bizName(client)}</bdi>
         </p>
         {!options.isPending && <LinkAndCode link={link} phone={options.data?.recipient.phone ?? client.contactPhone ?? client.ownerPhone ?? null} language={options.data?.language ?? 'ar'} />}
       </Drawer>
@@ -223,7 +226,7 @@ function Request({ client, request, onClose, onStale }: { client: AccountantClie
     ) : undefined;
 
   return (
-    <Drawer title={client.name} onClose={onClose} closeLabel={t('common.close')} footer={footer}>
+    <Drawer title={bizName(client)} onClose={onClose} closeLabel={t('common.close')} footer={footer}>
       <p className="hp-req-sub">
         <span className="hp-muted">
           {request.dueOn ? `${t('hosted.docRequests.dueOn', { date: formatDay(request.dueOn, language) })}` : formatDay(request.createdAt.slice(0, 10), language)}

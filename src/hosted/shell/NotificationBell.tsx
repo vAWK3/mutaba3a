@@ -8,6 +8,7 @@ import { useNotificationTitle } from '../notifications/useNotificationTitle';
 import { useOpenNotification } from '../notifications/useOpenNotification';
 import { useDotPhase } from '../support/useSupport';
 import { keepTabInside } from './focusLoop';
+import { useShownProfileName } from '../data/businessName';
 
 /**
  * The notification bell (MUT-2084, epic MUT-2041): in the header between ✦ and the You island, signed in and behind
@@ -63,12 +64,14 @@ function Bell() {
 }
 
 function BellPanel({ onClose }: { onClose: () => void }) {
+  const shownProfile = useShownProfileName();
   const t = useT();
   const list = useNotifications(true);
   const open = useOpenNotification();
   const titleOf = useNotificationTitle();
   const panelRef = useRef<HTMLDivElement>(null);
-  const items = list.data?.items ?? [];
+  // MUT-2861: the row's business, and the titles that name it, read in the screen's language.
+  const items = (list.data?.items ?? []).map((item) => (item.profileId && item.profileName ? { ...item, profileName: shownProfile(item.profileId, item.profileName) } : item));
   const markAll = useMarkAllNotificationsRead();
   const dot = useUnreadDot();
   const anyUnread = list.isSuccess && (dot || items.some((item) => !item.read));

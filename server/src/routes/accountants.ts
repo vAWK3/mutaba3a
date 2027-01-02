@@ -65,6 +65,7 @@ import { publicInviteGuard } from './invite-shared.js';
 import { PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
 import { partnerLinkRefereesOf } from '../partners/view.js';
 import { inviteAccountant, isRefusedInviteDomain } from '../accountants/invite.js';
+import { profileNamesOf } from '../business-brand/names.js';
 
 /**
  * MUT-559 (ADR-245): accountant access to one profile.
@@ -372,6 +373,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       return c.json(
         {
           profileName: organization.name,
+          ...(await profileNamesOf(store, organization.id)),
           ownerName: await ownerNameOf(store, organization, grant),
           maskedEmail: maskEmail(grant.inviteEmail),
           expired: grant.inviteExpiresAt <= now,

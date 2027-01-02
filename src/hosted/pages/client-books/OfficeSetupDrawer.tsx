@@ -4,6 +4,7 @@ import { Button } from '../../../components/ui/Button';
 import { Drawer } from '../../components/Drawer';
 import { useSetUpOffice } from '../../data/clientManagerQueries';
 import { OFFICE_DEFAULTS } from './managerRules';
+import { useShownName, type NamedBusiness } from '../../data/businessName';
 
 /**
  * MUT-1551 (epic MUT-1368, ADR-512 d3, wireframe A): an approved accountant names their office: one of the Business
@@ -12,7 +13,8 @@ import { OFFICE_DEFAULTS } from './managerRules';
  */
 const NEW = 'new';
 
-export function OfficeSetupDrawer({ owned, onClose }: { owned: ReadonlyArray<{ id: string; name: string }>; onClose: () => void }) {
+export function OfficeSetupDrawer({ owned, onClose }: { owned: ReadonlyArray<{ id: string } & NamedBusiness>; onClose: () => void }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const set = useSetUpOffice();
   const [choice, setChoice] = useState<string>(owned.length === 1 ? owned[0]!.id : NEW);
@@ -40,7 +42,7 @@ export function OfficeSetupDrawer({ owned, onClose }: { owned: ReadonlyArray<{ i
         {owned.map((profile) => (
           <label key={profile.id} className="hp-office-choice">
             <input type="radio" name="office" value={profile.id} checked={choice === profile.id} onChange={() => setChoice(profile.id)} />
-            <bdi dir="auto">{profile.name}</bdi>
+            <bdi dir="auto">{bizName(profile)}</bdi>
           </label>
         ))}
         <label className="hp-office-choice">

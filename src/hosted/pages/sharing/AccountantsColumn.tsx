@@ -12,6 +12,7 @@ import { useToast } from '../../components/Toast';
 import { Switch } from '../../../components/ui/Switch';
 import { useRevokeAccountant, useSetAccountantWrite } from '../../data/sharingQueries';
 import { grantRow, isolate, revokeErrorOf, type GrantRow } from './sharingRules';
+import { useShownName } from '../../data/businessName';
 
 /**
  * MUT-561 (B1): the Accountants column. Each invite or reader with one action on its row (DESIGN.md › Rows with their
@@ -101,6 +102,7 @@ interface AccountantItemProps {
 }
 
 function AccountantItem({ grant, profile, flash, writable, reinviting, atLimit, limitId, onInviteAgain }: AccountantItemProps) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const showToast = useToast();
   const revoke = useRevokeAccountant(profile.id);
@@ -135,7 +137,7 @@ function AccountantItem({ grant, profile, flash, writable, reinviting, atLimit, 
       }
     }
     void trackPortal('accountant_revoked', { was });
-    const vars = { name: isolate(name), profile: isolate(profile.name) };
+    const vars = { name: isolate(name), profile: isolate(bizName(profile)) };
     showToast(was === 'active' ? t('hosted.sharing.accountants.stopped', vars) : t('hosted.sharing.accountants.cancelled', vars), { tone: 'info' });
   };
 
@@ -181,7 +183,7 @@ function AccountantItem({ grant, profile, flash, writable, reinviting, atLimit, 
       {confirming && (
         <InPlaceConfirm
           appearance="row"
-          message={row.action === 'stop' ? t('hosted.sharing.accountants.stopConfirm', { name: isolate(name), profile: isolate(profile.name) }) : t('hosted.sharing.accountants.cancelConfirm', { name: isolate(name) })}
+          message={row.action === 'stop' ? t('hosted.sharing.accountants.stopConfirm', { name: isolate(name), profile: isolate(bizName(profile)) }) : t('hosted.sharing.accountants.cancelConfirm', { name: isolate(name) })}
           cancelLabel={row.action === 'stop' ? t('common.cancel') : t('hosted.sharing.accountants.keep')}
           confirmLabel={row.action === 'stop' ? t('hosted.sharing.accountants.stopAction') : t('hosted.sharing.accountants.cancelAction')}
           onCancel={cancelConfirm}

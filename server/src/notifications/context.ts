@@ -4,8 +4,9 @@ import type { HoursDesk } from '../payroll/hours/desk.js';
 import { isVisibleProfile, visibilityUserOf } from '../profile-visibility.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { NOTIFICATION_WINDOW_DAYS } from './types.js';
+import { businessName } from '../business-brand/names.js';
 
-export type NotificationStore = Pick<LedgerStore, 'support' | 'memberships' | 'organizations' | 'users' | 'accountantRequests' | 'accountantGrants' | 'notifications' | 'budgets' | 'expenses' | 'expenseReceipts' | 'bills' | 'supplierCredits' | 'payments' | 'customers'>;
+export type NotificationStore = Pick<LedgerStore, 'support' | 'memberships' | 'organizations' | 'users' | 'accountantRequests' | 'accountantGrants' | 'notifications' | 'budgets' | 'expenses' | 'expenseReceipts' | 'bills' | 'supplierCredits' | 'payments' | 'customers' | 'businessBrand'>;
 
 export interface NotificationContext {
   store: NotificationStore;
@@ -62,5 +63,5 @@ export async function profileNameFor(ctx: NotificationContext, profileId: string
   if (!membership && !grant) return null;
   const organization = await ctx.store.organizations.getById(profileId);
   if (!organization || !isVisibleProfile(await visibilityUserOf(ctx.store, ctx.userId), organization)) return null;
-  return organization.name;
+  return businessName(ctx.store, organization, (await ctx.store.users.getById(ctx.userId))?.locale ?? 'ar');
 }

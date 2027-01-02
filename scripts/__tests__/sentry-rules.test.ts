@@ -59,6 +59,11 @@ const PINNED_VERSIONS: Record<string, { rules: string; fixtures: string }> = {
     rules: '413632b5aad0e4dfe5a6bd699e411850ee2d3085f04022dcd17a5527619b2877',
     fixtures: '57b52d64dbe9e6c0e28b4412098ce1b760fa45ffd020307e8110681482ddca61',
   },
+  // MUT-2315: projectRules no longer expects the geo rule (the change merged without its version).
+  '1.8.0': {
+    rules: 'c857751ae69e6e200c5f7abb95989560630adb06589e3836cd2566dc4b514c1d',
+    fixtures: '24efb7d7f2f845ccd48b2a6cb1e9e5231e427bd9dd1cf7106063b91430c938f6',
+  },
 };
 
 const SURFACES = ['api', 'portal', 'landing', 'capture-app'];

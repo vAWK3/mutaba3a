@@ -43,7 +43,7 @@ import { billOutstanding, billPaymentState, daysOverdue } from './bills/state.js
 import type { PayablesCurrency } from './bills/aging.js';
 import { scanReporting } from './attachments/scan/flag.js';
 import { isAccentKey } from './issuing/types.js';
-import type {
+import type { BusinessNames,
   QuoteConversionView,
   FromQuoteView,
   PaymentAccountRecord,
@@ -143,6 +143,8 @@ export function hostedProfileFor(
   planOwnerCap: number | null = null,
   /** MUT-2856: what the caller's money right makes of their role (`moneyStandingOf`); null = the role alone. */
   money: MoneyStanding | null = null,
+  /** MUT-2861: `businessBrand.names` for this profile. */
+  names: BusinessNames | undefined = undefined,
 ) {
   const owned = ownsProfile(organization, userId, membership?.role ?? null);
   // MUT-305 (R1): the role that applies here (firm features on, or members synced by Malafat), else null.
@@ -153,6 +155,7 @@ export function hostedProfileFor(
   return {
     id: organization.id,
     name: organization.name,
+    ...(names ? { names } : {}),
     source: 'hosted' as const,
     defaultCurrency: organization.defaultCurrency as Currency,
     currencies: (organization.currencies ?? []) as Currency[],

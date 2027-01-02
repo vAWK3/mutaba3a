@@ -39,6 +39,7 @@ export const useOwnWithdrawals = (profileId: string, enabled: boolean) =>
 export interface PayingBusiness {
   id: string;
   name: string;
+  names?: HostedProfile['names'];
 }
 
 /** The businesses the person can pay themselves from: theirs, a sole trader, with Pay yourself on. */
@@ -51,7 +52,7 @@ export function usePayingBusinesses(enabled: boolean): PayingBusiness[] {
   });
   return owned.flatMap((p, i) => {
     const type = identities[i]?.data?.businessType;
-    return type === 'LICENSED' || type === 'EXEMPT' ? [{ id: p.id, name: p.name }] : [];
+    return type === 'LICENSED' || type === 'EXEMPT' ? [{ id: p.id, name: p.name, names: p.names }] : [];
   });
 }
 

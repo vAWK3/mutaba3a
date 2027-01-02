@@ -25,6 +25,7 @@ import { YouGetStarted } from './YouGetStarted';
 import { YouHelp } from './YouHelp';
 import { YouNotifications } from './YouNotifications';
 import { AboutPane, PrivacyPane, SecurityPane, WaysPane, useBillingRowText } from './SettingsPanes';
+import { useShownName } from '../../data/businessName';
 
 const NARROW_QUERY = '(max-width: 759px)';
 
@@ -40,6 +41,7 @@ const LIST_GROUPS = ['security', 'plan', 'notifications', 'privacy', 'ways', 'ab
  * the page and a group opens as its own route with a back link. `profile` is null on the profile-less `/settings`.
  */
 export function SettingsPage({ group, profile, search }: { group: SettingsGroup | null; profile: HostedProfile | null; search: YouSearch }) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const drawers = useAccountDrawers();
   const profileId = profile?.id ?? null;
@@ -91,7 +93,7 @@ export function SettingsPage({ group, profile, search }: { group: SettingsGroup 
         {/* MUT-2540: a profile with no Business page (Personal, a submitter's view of a firm) keeps its own settings here. */}
         {nav && profile && navKindOf(profile) !== 'business' && (
           <RowGroup>
-            <RowNavLink label={t('hosted.shell.chip.settingsOf', { name: profile.name })} lead={<RowIcon icon={SettingsIcon} />} to={profilePagePath(profile.id, profile.id)} />
+            <RowNavLink label={t('hosted.shell.chip.settingsOf', { name: bizName(profile) })} lead={<RowIcon icon={SettingsIcon} />} to={profilePagePath(profile.id, profile.id)} />
           </RowGroup>
         )}
         {nav && <SignOutRow />}

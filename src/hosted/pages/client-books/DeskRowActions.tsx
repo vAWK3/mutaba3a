@@ -13,6 +13,7 @@ import { usePaymentsClosed } from '../../data/usePaymentsClosed';
 import { addMonths, monthOfDate, periodLabel } from './clientBooksRules';
 import { nextActionOf, setupActionOf, type DeskRow, type SetupAction } from './deskRules';
 import { useTakesCard } from './useTakesCard';
+import { useShownName } from '../../data/businessName';
 
 export interface DeskRowActionsProps {
   row: DeskRow;
@@ -37,6 +38,7 @@ function SubscribeToRead({ name, onSubscribe }: { name: string; onSubscribe: () 
 
 /** What a desk row can do, the same in the table and in the narrow list. */
 export function DeskRowActions({ row, all, onOpen, onSubscribe, canAsk = false }: DeskRowActionsProps) {
+  const bizName = useShownName();
   const takesCard = useTakesCard();
   if (row.state === 'ended' && row.client) return <RemoveEnded client={row.client} />;
   const locked = (row.client as ClientRowWithPlan | null)?.needsPlan === true;
@@ -44,7 +46,7 @@ export function DeskRowActions({ row, all, onOpen, onSubscribe, canAsk = false }
   const setup = action && row.customer ? <SetupButton row={row} action={action} onOpen={onOpen} /> : null;
   const rest =
     locked && row.client ? (
-      <SubscribeToRead name={row.name} onSubscribe={onSubscribe} />
+      <SubscribeToRead name={bizName(row)} onSubscribe={onSubscribe} />
     ) : row.client ? (
       <LastMonthReport client={row.client} />
     ) : null;
@@ -63,19 +65,21 @@ export function DeskRowActions({ row, all, onOpen, onSubscribe, canAsk = false }
 
 /** MUT-1850: from the desk, the ask drawer opens on the client's page. */
 function AskButton({ row, profileId }: { row: DeskRow; profileId: string }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   return (
-    <Link to="/client-books/$profileId" params={{ profileId }} search={{ view: 'documents', docRequest: 'new' } as never} className="btn btn-ghost btn-sm hp-desk-row-action" aria-label={t('hosted.docRequests.askAria', { profile: row.name })}>
+    <Link to="/client-books/$profileId" params={{ profileId }} search={{ view: 'documents', docRequest: 'new' } as never} className="btn btn-ghost btn-sm hp-desk-row-action" aria-label={t('hosted.docRequests.askAria', { profile: bizName(row) })}>
       {t('hosted.docRequests.ask')}
     </Link>
   );
 }
 
 function SetupButton({ row, action, onOpen }: { row: DeskRow; action: SetupAction; onOpen: DeskRowActionsProps['onOpen'] }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const label = t(action === 'trialLength' ? 'hosted.desk.trial.change' : `hosted.desk.next.${action}`);
   return (
-    <Button variant="ghost" size="sm" className="hp-desk-row-action" onClick={() => onOpen(row, action === 'takeCard' ? 'card' : undefined)} aria-label={t('hosted.desk.nextAria', { action: label, profile: row.name })}>
+    <Button variant="ghost" size="sm" className="hp-desk-row-action" onClick={() => onOpen(row, action === 'takeCard' ? 'card' : undefined)} aria-label={t('hosted.desk.nextAria', { action: label, profile: bizName(row) })}>
       {label}
     </Button>
   );
@@ -97,6 +101,7 @@ export function HeldInvoices({ row, held }: { row: DeskRow; held: ReadonlyMap<st
 
 /** AW4: Remove on an ended row, confirmed in place (DESIGN.md › Destructive confirm). */
 function RemoveEnded({ client }: { client: AccountantClientWithStats }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const remove = useRemoveClientBook();
   const [asking, setAsking] = useState(false);
@@ -104,7 +109,7 @@ function RemoveEnded({ client }: { client: AccountantClientWithStats }) {
     return (
       <InPlaceConfirm
         appearance="row"
-        message={t('hosted.clientBooks.removeConfirm', { profile: client.name })}
+        message={t('hosted.clientBooks.removeConfirm', { profile: bizName(client) })}
         cancelLabel={t('hosted.clientBooks.removeNo')}
         confirmLabel={t('hosted.clientBooks.removeYes')}
         busy={remove.isPending}
@@ -120,7 +125,7 @@ function RemoveEnded({ client }: { client: AccountantClientWithStats }) {
     );
   }
   return (
-    <Button variant="ghost" size="sm" aria-label={t('hosted.clientBooks.removeAria', { profile: client.name })} onClick={() => setAsking(true)}>
+    <Button variant="ghost" size="sm" aria-label={t('hosted.clientBooks.removeAria', { profile: bizName(client) })} onClick={() => setAsking(true)}>
       {t('hosted.clientBooks.remove')}
     </Button>
   );
@@ -128,6 +133,7 @@ function RemoveEnded({ client }: { client: AccountantClientWithStats }) {
 
 /** Basel 13244: the row's "Download {last month}" is last month's Excel report only, straight to the stream. */
 function LastMonthReport({ client }: { client: AccountantClientWithStats }) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const [month] = useState(() => addMonths(monthOfDate(new Date()), -1));
   const [busy, setBusy] = useState(false);
@@ -155,7 +161,7 @@ function LastMonthReport({ client }: { client: AccountantClientWithStats }) {
   }
   return (
     <span className="hp-row-download">
-      <Button variant="ghost" size="sm" onClick={() => void download()} disabled={busy} aria-label={t('hosted.clientBooks.download.monthAria', { month: label, profile: client.name })}>
+      <Button variant="ghost" size="sm" onClick={() => void download()} disabled={busy} aria-label={t('hosted.clientBooks.download.monthAria', { month: label, profile: bizName(client) })}>
         {t('hosted.clientBooks.download.month', { month: label })}
       </Button>
       {problem && (

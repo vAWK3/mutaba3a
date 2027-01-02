@@ -10,6 +10,7 @@ import { ME_KEY, useMe } from '../session/me';
 import { ErrorIcon } from '../../components/icons/generated';
 import { SUPPORT_EMAIL } from '../terms';
 import { Drawer } from './Drawer';
+import { useShownName } from '../data/businessName';
 
 /**
  * MUT-333 (ADR-188, D2, D13): Close my account, from You › Account (drawer-first, `?closeAccount=true`). It says
@@ -23,6 +24,7 @@ const FORM_ID = 'hosted-close-account-form';
 type Banner = { kind: 'confirm'; problem: ConfirmProblem } | { kind: 'wrongPassword' | 'stripeDown' | 'billingMissing' | 'unreachable' } | { kind: 'blocked'; profiles: string[] } | { kind: 'blockedPayer'; accounts: string[] };
 
 export function CloseAccountDrawer({ onClose, onDownload, atDoor = false }: { onClose: () => void; onDownload: () => void; /** Opened from the compulsory Barmajiyat screen: what blocks closing can't be settled from there. */ atDoor?: boolean }) {
+  const bizName = useShownName();
   const t = useT();
   const { language } = useLanguage();
   const me = useMe();
@@ -43,7 +45,7 @@ export function CloseAccountDrawer({ onClose, onDownload, atDoor = false }: { on
     return problem ? { kind: 'confirm', problem } : null;
   });
   const [pending, setPending] = useState(false);
-  const impact = closeAccountImpactOf(me);
+  const impact = closeAccountImpactOf(me, bizName);
 
   useEffect(barmajiyatProblemShown, []);
 

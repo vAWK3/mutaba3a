@@ -4,6 +4,7 @@ import { Drawer } from '../../components/Drawer';
 import { PhoneForm } from '../../components/PhoneForm';
 import { useSetClientContactPhone } from '../../data/clientBooksQueries';
 import type { DeskRow } from './deskRules';
+import { useShownName } from '../../data/businessName';
 
 /**
  * MUT-762 (desk v2): one client's contact, on `?contact=`. The email is read-only. The phone is the client's own when
@@ -11,6 +12,7 @@ import type { DeskRow } from './deskRules';
  * nobody else. On a phone-width desk this is where a row's contact opens.
  */
 export function ClientContactDrawer({ row, onClose }: { row: DeskRow; onClose: () => void }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const client = row.client as AccountantClientWithStats;
   const save = useSetClientContactPhone();
@@ -18,7 +20,7 @@ export function ClientContactDrawer({ row, onClose }: { row: DeskRow; onClose: (
   return (
     <Drawer title={t('hosted.desk.contact.title')} onClose={onClose} closeLabel={t('common.close')}>
       <p>
-        <strong dir="auto">{row.name}</strong>
+        <strong dir="auto">{bizName(row)}</strong>
         {row.ownerName && row.ownerName !== row.name && (
           <>
             <br />

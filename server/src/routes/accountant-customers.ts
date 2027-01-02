@@ -51,6 +51,7 @@ import {
 import { hasFeature } from '../features.js';
 import type { ServerEvents } from '../analytics/server-events.js';
 import { clientSurfaceOf, emitMarketingEmailChanged, marketingEmailRow, type MarketingEmailChange } from '../consent/marketing-email.js';
+import { businessName } from '../business-brand/names.js';
 
 export type { AccountantTrialConfig };
 
@@ -278,7 +279,7 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
         if (result.kind === 'account_exists') return existing();
         if (marketing) emitMarketingEmailChanged(options.serverEvents, marketing);
 
-        const mailSent = await mailSetupLink(c, { customerId: result.user.id, to: email, locale, businessName: result.organization.name, tokenDigest: sessionDigest(settings.pepper, token), token });
+        const mailSent = await mailSetupLink(c, { customerId: result.user.id, to: email, locale, businessName: await businessName(store, result.organization, locale), tokenDigest: sessionDigest(settings.pepper, token), token });
         claimCode = code;
         // MUT-844: counted by the creation-spike alert (monitoring.tf); never the code or the address.
         logger.info({ userId: result.user.id, accountantUserId: user.id, event: 'claim_code_issued' }, 'claim code issued');
@@ -531,8 +532,8 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
         if (result.kind === 'not_found' || result.kind === 'held') throw new ApiError('NOT_FOUND', 'Customer not found');
         if (result.kind === 'claimed') throw new ApiError('CUSTOMER_CLAIMED', 'The customer has claimed the account');
         if (result.kind === 'email_taken') throw new ApiError('CONFLICT', 'Another account has that address', { reason: 'EMAIL_TAKEN' });
-        const mailSent = await mailSetupLink(c, { customerId: customerUserId, to: result.email, locale: result.locale, businessName: result.organization.name, tokenDigest, token });
-        if (newEmail !== undefined && result.previousEmail !== result.email) await tellOldAddress(result.previousEmail, result.locale, user.displayName, result.organization.name, customerUserId, tokenDigest);
+        const mailSent = await mailSetupLink(c, { customerId: customerUserId, to: result.email, locale: result.locale, businessName: await businessName(store, result.organization, result.locale), tokenDigest, token });
+        if (newEmail !== undefined && result.previousEmail !== result.email) await tellOldAddress(result.previousEmail, result.locale, user.displayName, await businessName(store, result.organization, result.locale), customerUserId, tokenDigest);
         claimCode = code;
         logger.info({ userId: customerUserId, accountantUserId: user.id, event: 'claim_code_issued' }, 'claim code issued');
         return { status: 200, body: { email: result.email, linkExpiresAt: expiresAt.toISOString(), mailSent } };

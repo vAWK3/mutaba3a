@@ -19,6 +19,8 @@ import { focusOrigin, forgetOrigin, noteOrigin, notePage, SEARCH_BUTTON_ID, sear
 import { GROUP_TITLE, isSearchKey, MAX_QUERY, pagesMatching, scopesOf, targetOf, type ClientMatch, type PageMatch, type SearchItem, type SearchKind, type SearchScope } from './searchRules';
 import { usePortalSearch } from './usePortalSearch';
 import './search.css';
+import { useShownClientName } from '../../data/clientBooksQueries';
+import { useShownName, useShownProfileName } from '../../data/businessName';
 
 /**
  * MUT-2546 (ADR-765): the search at the top of every page, from its button or `/`. Its state is `?find=1`, so Back closes
@@ -113,6 +115,7 @@ interface Group {
 }
 
 function Panel({ profile, model, scopes, label, onClose }: { profile: HostedProfile | null; model: NavModel; scopes: SearchScope[]; label: string; onClose: () => void }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const navigate = useNavigate();
   const id = useId();
@@ -122,6 +125,9 @@ function Panel({ profile, model, scopes, label, onClose }: { profile: HostedProf
   const [scopeAt, setScopeAt] = useState(0);
   const [kind, setKind] = useState<SearchKind | null>(null);
   const scope = scopes[scopeAt] ?? scopes[0]!;
+  // MUT-2861: a result names its business by id: the person's own, or on the desk their client's.
+  const shownProfile = useShownProfileName();
+  const shownClient = useShownClientName(scope.kind === 'clients');
   const { state, found, retry } = usePortalSearch(typed, scope, kind);
 
   const groups = useMemo<Group[]>(() => {
@@ -250,7 +256,7 @@ function Panel({ profile, model, scopes, label, onClose }: { profile: HostedProf
                   input.current?.focus();
                 }}
               >
-                {option.kind === 'business' ? <bdi dir="auto">{option.name}</bdi> : t('hosted.nav.allBusinesses')}
+                {option.kind === 'business' ? <bdi dir="auto">{bizName(option)}</bdi> : t('hosted.nav.allBusinesses')}
               </button>
             ))}
           </div>
@@ -275,7 +281,7 @@ function Panel({ profile, model, scopes, label, onClose }: { profile: HostedProf
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => pick(option)}
                   >
-                    <Row option={option} named={scope.kind !== 'business'} />
+                    <Row option={option} named={scope.kind !== 'business'} nameOf={scope.kind === 'clients' ? shownClient : shownProfile} />
                   </div>
                 );
               })}
@@ -322,21 +328,21 @@ const text = (value: string | null) => value && <bdi dir="auto">{value}</bdi>;
 const code = (value: string | null) => value && <bdi dir="ltr">{value}</bdi>;
 
 /** `named`: the row says whose it is, since the results are of more than one business. */
-function Row({ option, named }: { option: Option; named: boolean }) {
+function Row({ option, named, nameOf }: { option: Option; named: boolean; /** MUT-2861: the shown name of a result's business. */ nameOf: (profileId: string, fallback: string) => string }) {
   const { t, language } = useLanguage();
   if (option.type === 'more') return <span className="hp-search-more">{t('hosted.states.showMore')}</span>;
   if (option.type === 'page') return <span className="hp-desk-result-main">{option.page.label}</span>;
   if (option.type === 'client') {
-    const { name, ownerName } = option.client;
+    const { profileId, name, ownerName } = option.client;
     return (
       <span className="hp-desk-result-main">
-        <bdi dir="auto">{name}</bdi>
+        <bdi dir="auto">{nameOf(profileId, name)}</bdi>
         <Facts items={[ownerName !== name && text(ownerName)]} />
       </span>
     );
   }
   const { kind, item } = option;
-  const whose = named && text(item.profileName);
+  const whose = named && text(item.profileName && nameOf(item.profileId, item.profileName));
   if (kind === 'customers' || kind === 'suppliers') {
     return (
       <span className="hp-desk-result-main">
