@@ -2391,6 +2391,8 @@ export function engineConformance(make: (start: string) => Promise<EngineAdapter
       });
       it.each([['a pack', SOLO, PACK], ['an add-on', PROFESSIONAL, 'malafat.annex_generator']])('%s whose month was paid after it stopped, taken by a later payer who is then called off: bought again that month, it isn\'t charged twice', async (_, plan, extra) => {
         const a = await account(owner.uid), who = await e.seedPerson(), b = await account(who.uid);
+        // No whole month is paid for yet by 4 February, so it stops on the 6th.
+        await e.advanceTo('2027-01-10');
         await ok(pay(org, owner.uid, a)); await ok(add(org, plan, { interval: 'year' }));
         await e.advanceTo('2027-01-15');
         await ok(add(org, extra, { interval: 'month' }));
