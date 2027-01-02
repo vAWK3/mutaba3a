@@ -96,6 +96,14 @@ describe('giving and taking a right', () => {
     expect((await give('NONE', 'uid-new')).status).toBe(200);
   });
 
+  it('MUT-2882: taking from somebody off the team answers the same with and without an MTB3A account', async () => {
+    const { w, give, uids } = await world();
+    uids.set('uid-outside', (await lawyer(w.h, await malafatFirm(w.h as DelegatedHarness), 'INTERN')).userId);
+    const answers = await Promise.all(['uid-outside', 'uid-stranger'].map(async (uid) => { const e = await errorOf(await give('NONE', uid)); return [e.status, e.code]; }));
+    expect(answers[0]).toEqual(answers[1]);
+    expect(answers[0]![0]).toBe(404);
+  });
+
   it('is not there while the switch is off, nor on a firm the Team service doesn’t keep', async () => {
     const off = await world({ off: true });
     expect((await off.give('SEE')).status).toBe(404);

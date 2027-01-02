@@ -159,9 +159,10 @@ export function moneyRightRoutes(options: { store: LedgerStore; roster: TeamRost
         if (standing !== 'active') throw notOnTeam();
       };
       if (!userId) {
+        // MUT-2882: off this team it answers as for somebody with an account, so neither says whether there is one.
+        assertOnTeam(await roster.standingOfUid(organization.id, uid));
         // Nobody here has nothing already.
         if (right === 'NONE') return c.json({ uid, right }, 200);
-        assertOnTeam(await roster.standingOfUid(organization.id, uid));
         throw noAccount();
       }
       let member = await store.memberships.find(userId, organization.id);
