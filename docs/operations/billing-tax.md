@@ -107,7 +107,11 @@ DATABASE_URL=… STRIPE_SECRET_KEY=… npm run billing:held -- --live     # with
 - Closing a monthly bill also needs `MALAFAT_PAYS`, `STARTER_PLAN`, `PILOT_END` and `PAID_BUSINESS_CAPS`, as the server has them.
 - Use `--apply` only once every server runs the version that has this command: an older one doesn't make its checks.
 - Retried after the 4th of a later month, what was bought is on, and the months that began while it was held are not charged.
-  A monthly upgrade can't be retried once the next charge day has passed (MUT-2886): it is held again, so refund it and close it.
+  An upgrade can be retried after the next charge day too (MUT-2886): what waited under the smaller plan for the month it pays for
+  is taken back. A later month already charged under the smaller plan stays as it is, and isn't charged again. These are held again,
+  so refund them in Stripe and close them: a yearly plan's upgrade, once another year was charged under the smaller plan; one
+  whose extra users were already charged under the smaller plan; one taken after the month was paid, when its owner had ended the
+  smaller plan and that is over by now; and a second upgrade taken after one that was retried like this, past another charge day.
   Retry a held upgrade only once every server runs the same version.
   A retried upgrade takes back what waited meanwhile for an add-on the new plan includes.
 
@@ -133,8 +137,9 @@ Each step needs Basel's command.
   - A subscription with automatic tax on: it must end with our rate or Stripe's tax, never both and never neither.
 - In the Stripe sandbox, with the country on, Stripe's own checkout page and its invoice were both seen to show the price,
   the VAT on its own line, and the total. Seen for Israel on 2026-12-30.
-- Two faults the sandbox showed are fixed: a subscription with our rate can't upgrade or switch to yearly (check 5), and an
-  address change doesn't reach a scheduled downgrade (check 9).
+- Checks 5 and 9 pass in the sandbox. Their two faults are fixed in the code (MUT-2750, ADR-844) and tried only on a fake
+  Stripe: a subscription with our rate couldn't upgrade or switch to yearly, and an address change didn't reach a scheduled
+  downgrade.
 
 1. Barmajiyat Ltd is registered for the tax, and its number is on the invoices Stripe issues. No setting of ours holds
    that number; check it in Stripe.
@@ -194,7 +199,8 @@ A changed percent is a new Stripe rate: change the layer, run `billing:plans`, r
 
 ## Checks in the Stripe sandbox
 
-**Run on 2026-12-30: 1 to 4 and 6 to 8 pass, 5 fails in part, 9 and 10 are findings.** The results are under the table.
+**Run on 2026-12-30: 1 to 4 and 6 to 8 pass, 5 fails in part, 9 and 10 are findings.** The results are under the table. 5 and 9
+are fixed since and not run again.
 
 Tests use a fake Stripe, so only these show what Stripe itself does. Use a local server on the sandbox key with
 `BILLING_TAX_JURISDICTIONS` empty unless a line says otherwise. Write down the invoice id and its subtotal, tax and total.
@@ -235,7 +241,7 @@ Amounts are in shekels: subtotal, tax, total. The test customers are deleted, so
 | 8 | Pass. Both parts lost the rate, nothing else changed. At the change, 50% off: | `in_1UsGm2C8SzNwSeznTNRKXc4q` | 89.00 | 0 | 44.50 |
 | 9 | **Finding: the next part brings the rate back** | `in_1UsGmzC8SzNwSeznNfrAVZUr` | 89.00 | 16.02 | 105.02 |
 | 10, after `billing:tax-remove` | **Finding: the unused days are credited with their VAT** (-₪343.20 and -₪61.78). Same as the preview | `in_1UsGpCC8SzNwSeznTpJ3QOkV` | 368.80 | -61.78 | 307.02 |
-| 10, rate still on it | The server's call is refused, as 5. The same call without the rate charges VAT on both parts, as previewed | `in_1UsGovC8SzNwSeznd1lphPwN` | 368.80 | 66.38 | 435.18 |
+| 10, rate still on it | The server's call was refused, as 5. The same call without the rate charges VAT on both parts, as previewed | `in_1UsGovC8SzNwSeznd1lphPwN` | 368.80 | 66.38 | 435.18 |
 
 How they were run:
 
@@ -247,14 +253,14 @@ How they were run:
 - **6 to 8 and 10:** Stripe leaves test-clock customers out of a plain list, so the script's list call was given the clock's
   id. It also ran unchanged on one subscription without a clock (6).
 
-**5, the cause.** Stripe doesn't take `tax_rates` together with `pending_if_incomplete`. `switchToYearly` and `changePlan`
-(`server/src/billing/stripe/plan-gateway.ts`) send the subscription's own rate again, so **nobody whose subscription carries
-our rate can upgrade or switch to yearly.** The yearly switch answers 409 `BILLING_ACCOUNT_NEEDS_HELP`, after a preview that
-works. Without `tax_rates` Stripe takes the call and keeps the rate by itself. Nobody without a rate is affected, so not
-new sales while every country is off. `plan-gateway.test.ts` has an expected failure for it.
+**5, the cause, fixed since (MUT-2750, ADR-844).** Stripe doesn't take `tax_rates` together with `pending_if_incomplete`, and
+`switchToYearly` and `changePlan` (`server/src/billing/stripe/plan-gateway.ts`) sent the subscription's own rate again. Now they
+send none, and Stripe keeps the item's own: the accepted call of check 10. Nobody without a rate was affected. **Run 5 again**
+with a subscription that carries the rate, on a card that is refused and one that needs 3-D Secure: that was seen only without a rate.
 
-**9, the cause.** `retax` changes the subscription, not its schedule. After an address change, the scheduled downgrade
-charges the old country's tax again. `billing:tax-remove` does change the schedule.
+**9, the cause, fixed since (MUT-2750, ADR-844).** `retax` changed the subscription, not its schedule. Now it changes the schedule,
+in every part left, as `billing:tax-remove` does (check 8). When a part can't be sent back whole, nothing changes and the address
+change answers `STRIPE_RETAX_FAILED`: change it in Stripe, then resend the event. **Run 9 again** through an address change.
 
 **With Israel on** (local server only), the price, `VAT (18%)` on its own line and the total are on Stripe's page and its
 invoice page:
