@@ -269,7 +269,7 @@ export const NOT_AN_ORGANIZATIONS: readonly Listed[] = [
   },
   {
     reason: 'The organization row itself, or the lookup that finds which organization a request is for: routes compare it with the memberships of the person or the key.',
-    methods: ['organizations.getById', 'organizations.getByIds', 'organizations.getBySlug', 'organizations.list', 'organizations.updateOwned', 'organizations.typeChangeImpact', 'organizations.setRequireApproval', 'organizations.closeMonth', 'organizations.reopenMonth', 'apiKeys.findByPrefix', 'sessions.findByDigest', 'integrations.findByProviderAndTenant'],
+    methods: ['businessBrand.names', 'organizations.getById', 'organizations.getByIds', 'organizations.getBySlug', 'organizations.list', 'organizations.updateOwned', 'organizations.typeChangeImpact', 'organizations.setRequireApproval', 'organizations.closeMonth', 'organizations.reopenMonth', 'apiKeys.findByPrefix', 'sessions.findByDigest', 'integrations.findByProviderAndTenant'],
   },
   {
     reason: 'Keyed by the person, their email, session or sign-in challenge: a row on no organization. The route passes the signed-in user’s.',
@@ -464,7 +464,7 @@ export const NOT_EXERCISED: readonly Listed[] = [
   },
   {
     reason: 'Settings flags read or written by organization id alone.',
-    methods: ['issuing.offerSendOrganizationIds', 'issuing.documentTypeSwitches', 'issuing.setDocumentTypeSwitches', 'issuing.learnedSignals', 'businessBrand.names', 'businessBrand.get', 'businessBrand.changed', 'businessBrand.save', 'brandPacks.get', 'integrations.fixLinksOf', 'accountingExport.getCardMap', 'accountingExport.putCardMap'],
+    methods: ['issuing.offerSendOrganizationIds', 'issuing.documentTypeSwitches', 'issuing.setDocumentTypeSwitches', 'issuing.learnedSignals', 'businessBrand.get', 'businessBrand.changed', 'businessBrand.save', 'brandPacks.get', 'integrations.fixLinksOf', 'accountingExport.getCardMap', 'accountingExport.putCardMap'],
   },
   {
     reason: 'Approval of an incoming invoice writes through payments, receivables and documents; those are exercised one by one.',
