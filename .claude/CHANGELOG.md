@@ -33,7 +33,7 @@ Basel, 2027-01-02. The output side of the VAT summary, its rows and the books ba
 
 ## 2027-01-02 - A subscription with our VAT rate can upgrade and go yearly, and an address change reaches its schedule (MUT-2750, ADR-844)
 - Why: Stripe refuses `tax_rates` with `pending_if_incomplete`, and the re-tax after an address change left a scheduled downgrade with the old rate.
-- Changed: both changes send no rate (Stripe keeps the item's own); the re-tax rewrites the schedule when there is one. With no tax, requests are unchanged to the byte. Not run against Stripe: sandbox checks 5 and 9 are to be run again.
+- Changed: both changes send no rate (Stripe keeps the item's own); the re-tax rewrites the schedule when there is one. With no tax, requests are unchanged to the byte. Sandbox checks 5, 9 and 10 were run again in test mode on 2027-01-02 and pass. VAT on unused days is credited as Stripe does it (Basel, 2027-01-02).
 - Files: server/src/billing/stripe/{plan-gateway,retax,schedule-phases}.ts, server/src/scripts/billing-tax-remove.ts; tests plan-gateway, retax; docs/operations/billing-tax.md; .claude/DECISIONS.md (ADR-844).
 
 ## 2027-01-02 - A held plan upgrade stops the same month's charge under the smaller plan (MUT-2878)
