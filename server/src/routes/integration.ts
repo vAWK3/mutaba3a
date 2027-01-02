@@ -24,6 +24,7 @@ import {
   MatterLinkRequestSchema,
   MatterLinkResponseSchema,
 } from '../schemas.js';
+import { isReviewers } from '../reviewers.js';
 import { takesMoneyRights } from './money-rights.js';
 import { serializeApiKey, serializeIntegration, serializeOrganization } from '../serializers.js';
 
@@ -116,7 +117,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
       const integration = await store.integrations.findByOrganizationAndProvider(organization.id, apiKey.provider);
       if (!integration || integration.status !== 'CONNECTED') throw new ApiError('CONFLICT', 'Bind this organization to its Malafat tenant first', { reason: 'NOT_CONNECTED' });
       // MUT-2856: on such a firm an owner gives each person their rights, so the firm's key never sends roles.
-      if (c.get('malafatMoneyRights') && (await takesMoneyRights(store, organization.id))) {
+      if (c.get('malafatMoneyRights') && (isReviewers(organization.id) || (await takesMoneyRights(store, organization.id)))) {
         throw new ApiError('CONFLICT', 'The firm’s owners give its people their rights; only lower one with PUT /v1/integration/members/{uid}/money-right', { reason: 'RIGHTS_GIVEN_BY_OWNERS' });
       }
       const result = await store.externalIdentities.syncMembers({

@@ -4,6 +4,11 @@
 - Changed (portal): `/setup` says why a Barmajiyat account was refused (another address, expired, unverified, already connected); one already connected to another MTB3A account reaches that answer instead of being asked to continue again.
 - Files: server/src/{email/ports,email/templates/copy,routes/account-setup,routes/accountant-customers,routes/accountant-sweep,routes/self-service,accountants/unclaimed-sweep,app}.ts, src/hosted/pages/auth/{SetupPage,identity/IdentityReturnPage}.tsx.
 
+## 2027-01-02 - A Malafat firm's new Partner owns its business here, and stops with the role, off (MUT-2863, ADR-843)
+- Why: nothing made a new Partner an owner in MTB3A, and a former one could stay one.
+- Changed (server), behind MALAFAT_MONEY_RIGHTS (off): `PUT /v1/members/money-rights/{uid}` takes OWNER from a Partner who owns the business; the firm's key ends only an ownership made that way, never the main owner's or the last. Migration `20270102120000_mut2863_owner_through_malafat` (one nullable column).
+- Files: server/src/{auth/money-rights,auth/store-guard,routes/money-rights,routes/firm-members,repositories/ports,repositories/prisma,repositories/prisma-partner-profiles,repositories/memory}.ts; tests money-rights, routes-money-rights (written and typechecked, not run).
+
 ## 2027-01-02 - Four gaps in the store reviewers' business guard (MUT-2860)
 - Why: a second read of the guard found the receipt-read event still sent, Checkout refusing by address only, and two ways the business could still change owner.
 - Changed (server): `receipt_ai_read` is silenced with the read; Checkout (own and accountant activation) refuses whoever owns the business, and no longer refuses by address; account closure and purge never pass it to a co-owner; no handover of it is requested or accepted (409 `CONFLICT`, reason `REVIEWERS_BUSINESS`).

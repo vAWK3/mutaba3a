@@ -14412,6 +14412,20 @@ Callers: Books check R2 (a receipt that arrives), R6, R8; the connector's look-a
 - **Already elsewhere, uploaded statements:** linked there by default only for the same vendor and in one other profile; found in two, nothing is chosen.
 - `vendorFilingsBy` stays for the inbox's matching (`unassigned/`).
 
+## ADR-843: Malafat's Partner role makes an owner in MTB3A, and ends only the ownership it made (MUT-2863; amends ADR-841), 2027-01-02
+
+**Context.** With money rights on (ADR-841), nothing made a new Partner of a Malafat firm an owner here, or stopped a former one from being one. Making an owner gives the most a person can have, and the firm's key may only ever take.
+
+**Decision.**
+1. Making one goes by the Partner's door, as every raise: `PUT /v1/members/money-rights/{uid}` with `OWNER`, as the signed-in Partner who changed the role. They must be an owner here, read again under the business's lock, and it is never for themselves. The key's route has no such value, and `makeOwner` is a store method no key reaches.
+2. The person needs an MTB3A account connected to that Barmajiyat account, and a place on the team at that moment. Nobody gets an account or a mail from this.
+3. `memberships.ownerThroughMalafatAt` marks an ownership made here. Somebody who was an owner already is never marked. A handover, an operator's grant or an owner invitation they accept takes the mark off, and so does any other role.
+4. The key's route ends a marked ownership by lowering it to the right the new role gives. It refuses (409 OWNER) for any other owner, for the main owner, and when no other owner with a working account would be left on the team (an owner removed and added again since does not count). The Partner's door ends none.
+5. Owners take no staff seat. Their number follows the plan that staff seats are read from, and `OWNERS_CEILING` where it has none.
+6. The store reviewers' business takes no money right at all, in the routes and in both stores.
+
+**Consequences.** Partners who became owners before this, from Malafat's list or a seat kept from it, are not marked: they stay owners after leaving the role, and Malafat says so. So does a marked Partner who has become the main owner. Nothing of this happens with `MALAFAT_MONEY_RIGHTS` off.
+
 ## ADR-841: an owner gives each person of a Malafat firm one money right, kept in MTB3A (MUT-2856; builds on ADR-711, ADR-837 and ADR-543), 2027-01-02
 
 **Context.** Malafat's firms set what each person may do on Malafat's roles screen (MAL-1904). On money MTB3A had three roles, sent by the firm's key from Malafat's member list, and nothing between a Bookkeeper and an owner.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MoneyRightHeld } from '../repositories/ports.js';
+import type { GivenMoneyRight } from '../repositories/ports.js';
 import type { TeamRoster, TeamStanding } from '../identity/team-roster.js';
 import { connectDelegated, lawyer, malafatFirm, type DelegatedHarness } from './helpers/delegated.js';
 import { matrixWorld, OPERATIONS, type MatrixWorld } from './helpers/malafat-matrix.js';
@@ -33,10 +33,10 @@ async function world(options: { off?: boolean; mirror?: boolean } = {}) {
   known(w.person, 'uid-person');
   known(w.partner, 'uid-partner');
   const partner = (await connectDelegated(w.h, w.partner, w.firm)).headers();
-  const give = (right: MoneyRightHeld, uid = 'uid-person', headers: Record<string, string> = partner) => w.h.app.request(`/v1/members/money-rights/${uid}`, json({ right }, headers, 'PUT'));
-  const lower = (right: MoneyRightHeld, uid = 'uid-person', key = w.key) => w.h.app.request(`/v1/integration/members/${uid}/money-right`, json({ right }, key, 'PUT'));
+  const give = (right: GivenMoneyRight, uid = 'uid-person', headers: Record<string, string> = partner) => w.h.app.request(`/v1/members/money-rights/${uid}`, json({ right }, headers, 'PUT'));
+  const lower = (right: GivenMoneyRight, uid = 'uid-person', key = w.key) => w.h.app.request(`/v1/integration/members/${uid}/money-right`, json({ right }, key, 'PUT'));
   const held = async (headers = w.as) => (await read(await w.h.app.request('/v1/me', { headers }))).profiles[0].moneyRight as string | undefined;
-  return { w, partner, give, lower, held, standings, uids };
+  return { w, partner, give, lower, held, standings, uids, rejoined };
 }
 
 const errorOf = async (res: Response) => ({ status: res.status, ...(await read(res)).error }) as Body;
@@ -63,10 +63,11 @@ describe('giving and taking a right', () => {
     const second = await lawyer(w.h, w.firm, 'PARTNER');
     uids.set('uid-second', second.userId);
     expect(await errorOf(await give('NONE', 'uid-second'))).toMatchObject({ status: 409, details: { reason: 'OWNER' } });
-    expect((await give('MANAGE')).status).toBe(200);
-    // Somebody who manages the money gives nobody a right, themselves included.
+    // `lawyer` sends the firm's whole list again, which decides every role: so before the right is given.
     const third = await lawyer(w.h, w.firm, 'INTERN');
     uids.set('uid-third', third.userId);
+    expect((await give('MANAGE')).status).toBe(200);
+    // Somebody who manages the money gives nobody a right, themselves included.
     expect(await errorOf(await give('SEE', 'uid-third', w.as))).toMatchObject({ status: 403, code: 'ROLE_NOT_PERMITTED' });
     expect(await held()).toBe('MANAGE');
   });
@@ -122,6 +123,106 @@ describe('the firm’s key', () => {
     const sync = await w.h.app.request('/v1/integration/members', json({ members: w.firm.seats }, { ...w.key, 'idempotency-key': 'sync-mut-2856' }, 'PUT'));
     expect(await errorOf(sync)).toMatchObject({ status: 409, details: { reason: 'RIGHTS_GIVEN_BY_OWNERS' } });
     expect((await w.h.app.request('/v1/members/money-rights/uid-person', json({ right: 'MANAGE' }, w.key, 'PUT'))).status).toBe(403);
+  });
+});
+
+describe('owning the business through Malafat (MUT-2863)', () => {
+  const connect = (w: MatrixWorld, userId: string, uid: string) => w.h.store.barmajiyatIdentities.link({ uid, userId, proof: 'PASSWORD', at: w.h.now(), audit: [] });
+  const rowOf = (w: MatrixWorld, userId: string) => w.h.store.memberships.find(userId, w.firm.organizationId);
+  /** A second Partner made one here, beside the first. */
+  async function withNewPartner() {
+    const all = await world();
+    await connect(all.w, all.w.person.userId, 'uid-person');
+    expect((await all.give('OWNER')).status).toBe(200);
+    return all;
+  }
+
+  it('a Partner makes a new one an owner, and the history says who', async () => {
+    const { w, held, give } = await withNewPartner();
+    expect(await held()).toBe('OWNER');
+    expect(await rowOf(w, w.person.userId)).toMatchObject({ role: 'OWNER', moneyRightByUserId: w.partner.userId, ownerThroughMalafatAt: expect.any(Date) });
+    expect((await give('OWNER')).status).toBe(200);
+    const rows = (await w.h.store.audit.listByOrganization(w.firm.organizationId, 200)).filter((e) => e.action === 'member.money_right_changed');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ actorType: 'USER', actorId: w.partner.userId, entityId: w.person.userId, metadata: { from: 'NONE', to: 'OWNER' } });
+  });
+
+  it('needs the person’s own connected account and a place on the team', async () => {
+    const { w, give, held, standings } = await world();
+    expect(await errorOf(await give('OWNER'))).toMatchObject({ status: 409, details: { reason: 'NO_ACCOUNT' } });
+    await connect(w, w.person.userId, 'uid-person');
+    standings.set(w.person.userId, 'not_on_team');
+    expect((await give('OWNER')).status).toBe(404);
+    standings.set(w.person.userId, 'unavailable');
+    expect((await give('OWNER')).status).toBe(503);
+    expect(await held()).toBe('NONE');
+  });
+
+  it('is never given by the key, by somebody who is not an owner, or to oneself', async () => {
+    const { w, give, lower, held, uids } = await world();
+    await connect(w, w.person.userId, 'uid-person');
+    expect((await lower('OWNER')).status).toBe(422);
+    expect((await give('OWNER', 'uid-person', w.key)).status).toBe(403);
+    const third = await lawyer(w.h, w.firm, 'INTERN');
+    uids.set('uid-third', third.userId);
+    expect((await give('MANAGE')).status).toBe(200);
+    expect(await held()).toBe('MANAGE');
+    expect(await errorOf(await give('OWNER', 'uid-third', w.as))).toMatchObject({ status: 403, code: 'ROLE_NOT_PERMITTED' });
+    expect(await errorOf(await give('OWNER', 'uid-person', w.as))).toMatchObject({ status: 403 });
+    expect(await held()).toBe('MANAGE');
+  });
+
+  it('is not given by a Partner who just left the team', async () => {
+    const { w, give, held, standings, rejoined } = await world();
+    await connect(w, w.person.userId, 'uid-person');
+    standings.set(w.partner.userId, 'not_on_team');
+    expect((await give('OWNER')).status).toBe(403);
+    standings.set(w.partner.userId, 'unavailable');
+    expect((await give('OWNER')).status).toBe(503);
+    standings.set(w.partner.userId, 'active');
+    rejoined.add(w.partner.userId);
+    expect((await give('OWNER')).status).toBe(403);
+    expect(await held()).toBe('NONE');
+  });
+
+  it('ends with the firm’s key, and leaves what the new role gives', async () => {
+    const { w, give, lower, held } = await withNewPartner();
+    expect(await errorOf(await give('NONE'))).toMatchObject({ status: 409, details: { reason: 'OWNER' } });
+    expect((await lower('RECORD')).status).toBe(200);
+    expect(await held()).toBe('RECORD');
+    const row = await rowOf(w, w.person.userId);
+    expect(row).toMatchObject({ role: 'BOOKKEEPER', moneyRight: 'RECORD' });
+    expect(row?.ownerThroughMalafatAt).toBeUndefined();
+    expect(await errorOf(await lower('MANAGE'))).toMatchObject({ status: 409, details: { reason: 'RAISE_REFUSED' } });
+  });
+
+  it('never ends for somebody who owns it in their own right, whatever Malafat asks', async () => {
+    const { w, give, lower, uids } = await world();
+    const second = await lawyer(w.h, w.firm, 'PARTNER');
+    uids.set('uid-second', second.userId);
+    await connect(w, second.userId, 'uid-second');
+    expect((await give('OWNER', 'uid-second')).status).toBe(200);
+    expect((await rowOf(w, second.userId))?.ownerThroughMalafatAt).toBeUndefined();
+    expect(await errorOf(await lower('NONE', 'uid-second'))).toMatchObject({ status: 409, details: { reason: 'OWNER' } });
+  });
+
+  it('never leaves the business without an owner who is on the team', async () => {
+    const { w, lower, held, standings, rejoined } = await withNewPartner();
+    rejoined.add(w.partner.userId);
+    expect(await errorOf(await lower('NONE'))).toMatchObject({ status: 409, details: { reason: 'OWNER' } });
+    rejoined.clear();
+    standings.set(w.partner.userId, 'not_on_team');
+    expect(await errorOf(await lower('NONE'))).toMatchObject({ status: 409, details: { reason: 'OWNER' } });
+    standings.set(w.partner.userId, 'unavailable');
+    expect((await lower('NONE')).status).toBe(503);
+    expect(await held()).toBe('OWNER');
+  });
+
+  it('is not there while the switch is off', async () => {
+    const { w, give } = await world({ off: true });
+    await connect(w, w.person.userId, 'uid-person');
+    expect((await give('OWNER')).status).toBe(404);
+    expect((await rowOf(w, w.person.userId))?.role).not.toBe('OWNER');
   });
 });
 

@@ -455,6 +455,7 @@ Wording draft in `landing.privacyPolicy.support` (en, ar; the website policy has
 
 ## server
 
+- [ ] **2027-01-02, MUT-2863 (API 1.703.0-mut2863, ADR-843): a Malafat firm's new Partner becomes an owner here, and stops with the role.** ⚠️ MIGRATION `20270102120000_mut2863_owner_through_malafat` (additive: one nullable column on `memberships`; the running server ignores it): after MUT-2856's and before the API, or every read of a member fails. Behind `malafat_money_rights`, off, and turned on with it.
 - [ ] **2027-01-02, MUT-2862 (API 1.702.0-mut2862, ADR-842): names by language and logo to the Team service.** No migration. Behind the new `team_brand`. `team_brand = true` is in production.tfvars (main checkout) since 2027-01-02, set by the MUT-2862 session on Basel's decision as that session reports it; not applied. The first job run after the next API release sends every business's language names and logo to Team. Needs Team 0.33.0 and the logo bucket live (reported live, not verified here), `DETAILS_OWNER_APP=mtb3a` (its default) and the send-order fix (this commit).
 
 - [ ] **2027-01-02, MUT-2856 (API 1.701.0-mut2856, ADR-841): See, Record and Manage on a Malafat firm's money.** ⚠️ MIGRATION `20270102090000_mut2856_money_rights` (additive: one enum and three nullable columns on `memberships`; the running server ignores them): before the API. Behind `malafat_money_rights`, off: nothing is stored or read.

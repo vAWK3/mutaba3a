@@ -134,7 +134,7 @@ import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js'
 import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
 import { issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail, currenciesWrite } from '../personal-profile.js';
-import { heldMoneyRight, moneyRightRefusal, roleFromSeat, seatRoleAtSignIn, storedMoneyRight, type SeatSource } from '../auth/money-rights.js';
+import { givenRightOf, makeOwnerRefusal, mayEndOwnership, moneyRightRefusal, ownsThroughMalafat, roleFromSeat, seatRoleAtSignIn, storedMoneyRight, type SeatSource } from '../auth/money-rights.js';
 import { firmAuditRow, invitationAudit, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal, withOwnerTeamAccessOne } from '../firm.js';
 import { OWNERS_CEILING, grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
@@ -246,6 +246,8 @@ import type {
   FirmInvitationRecord,
   FirmInvitationRepository,
   AddFromTeamResult,
+  MakeOwnerInput,
+  MakeOwnerResult,
   SetMoneyRightInput,
   SetMoneyRightResult,
   DecideFirmInvitationResult,
@@ -803,9 +805,9 @@ export class PrismaLedgerStore implements LedgerStore {
           }
           // MUT-373: an owned profile's co-owners stay OWNER.
           const owners = teamOwnersOf(current, input.ownerUserIds, members.filter((m) => m.role === 'OWNER').map((m) => m.userId));
-          await tx.membership.updateMany({ where: { organizationId: id, userId: { in: owners } }, data: { role: 'OWNER' } });
+          await tx.membership.updateMany({ where: { organizationId: id, userId: { in: owners } }, data: { role: 'OWNER', ownerThroughMalafatAt: null } });
           await endStaffPayroll(tx, id, owners);
-          await tx.membership.updateMany({ where: { organizationId: id, userId: { notIn: owners } }, data: { role: 'BOOKKEEPER' } });
+          await tx.membership.updateMany({ where: { organizationId: id, userId: { notIn: owners } }, data: { role: 'BOOKKEEPER', ownerThroughMalafatAt: null } });
           if (owner) {
             await tx.userFeatureGrant.upsert({
               where: { userId_feature: { userId: owner, feature: 'team_access' } },
@@ -4552,19 +4554,23 @@ export class PrismaLedgerStore implements LedgerStore {
   };
 
   /** MUT-2856: one person's money right, under the row lock of setRole and removeMember, so what is held can't change before the write. */
-  private writeMoneyRight(input: SetMoneyRightInput): Promise<SetMoneyRightResult> {
+  private writeMoneyRight(input: SetMoneyRightInput, ownersOnTeam: readonly string[] = []): Promise<SetMoneyRightResult> {
     return translate(() =>
       this.prisma.$transaction(async (tx): Promise<SetMoneyRightResult> => {
         const { organizationId, userId, right, at } = input;
         await lockOrganization(tx, organizationId);
-        const organization = await tx.organization.findUnique({ where: { id: organizationId }, select: { ownerUserId: true, personalOwnerUserId: true } });
+        const organization = await tx.organization.findUnique({ where: { id: organizationId }, select: { id: true, ownerUserId: true, personalOwnerUserId: true, firmOwnerUserId: true } });
         const person = await tx.user.findUnique({ where: { id: userId }, select: { email: true } });
         if (!organization || !person) return { kind: 'not_found' };
         const key = { userId_organizationId: { userId, organizationId } };
         const existing = mapNullable(await tx.membership.findUnique({ where: key }), toMembership);
-        const refusal = moneyRightRefusal(organization, userId, existing, right, input.mayRaise);
+        // MUT-2863: an ownership made through Malafat may end, while another owner who can act is left.
+        const others = ownsThroughMalafat(existing)
+          ? await tx.membership.findMany({ where: { organizationId, role: 'OWNER', userId: { in: ownersOnTeam.filter((id) => id !== userId) }, user: USABLE_ACCOUNT }, select: { userId: true } })
+          : [];
+        const refusal = moneyRightRefusal(organization, userId, existing, right, input.mayRaise, mayEndOwnership(organization, existing, others.map((o) => o.userId)));
         if (refusal) return refusal;
-        const from = existing ? heldMoneyRight(existing) : null;
+        const from = givenRightOf(existing);
         if (existing && from === right) return { kind: 'unchanged', membership: existing };
         const stored = storedMoneyRight(right);
         if (!existing) {
@@ -4577,11 +4583,54 @@ export class PrismaLedgerStore implements LedgerStore {
           }
           await startAccess(tx, { organizationId, userId, at });
         }
-        const data = { ...stored, moneyRightByUserId: input.audit.actorType === 'USER' ? input.audit.actorId : null, moneyRightAt: at };
+        const data = { ...stored, moneyRightByUserId: input.audit.actorType === 'USER' ? input.audit.actorId : null, moneyRightAt: at, ownerThroughMalafatAt: null };
         const row = existing ? await tx.membership.update({ where: key, data }) : await tx.membership.create({ data: { userId, organizationId, createdAt: at, ...data } });
         if (existing && existing.role !== stored.role) await endStaffPayroll(tx, organizationId, [userId]);
-        await tx.auditEvent.createMany({ data: auditRows([{ ...input.audit, metadata: { ...(input.audit.metadata ?? {}), from, to: right } }], at) });
+        // As `removeOwner`: a handover waiting for somebody who is no longer an owner ends.
+        const handover = from === 'OWNER' ? await tx.ownerInvite.findFirst({ where: { organizationId, kind: 'HANDOVER', status: 'PENDING', targetUserId: userId } }) : null;
+        if (handover) await tx.ownerInvite.update({ where: { id: handover.id }, data: { status: 'CANCELLED', endedAt: at } });
+        const cancelled = handover ? [{ ...ownerInviteAudit(toOwnerInvite(handover), 'owner_invite.cancelled', null, input.audit.requestId ?? null, { reason: 'receiver_removed' }), actorType: input.audit.actorType, actorId: input.audit.actorId }] : [];
+        await tx.auditEvent.createMany({ data: auditRows([{ ...input.audit, metadata: { ...(input.audit.metadata ?? {}), from, to: right } }, ...cancelled], at) });
         return { kind: 'set', membership: toMembership(row), from };
+      }),
+    );
+  }
+
+  /** MUT-2863: a new Partner of a Malafat firm becomes an owner, under the same lock as every other change of a role here. */
+  private writeOwner(input: MakeOwnerInput): Promise<MakeOwnerResult> {
+    return translate(() =>
+      this.prisma.$transaction(async (tx): Promise<MakeOwnerResult> => {
+        const { organizationId, userId, at } = input;
+        await lockOrganization(tx, organizationId);
+        const organization = await tx.organization.findUnique({ where: { id: organizationId }, select: { id: true, ownerUserId: true, personalOwnerUserId: true, firmOwnerUserId: true } });
+        const person = await tx.user.findFirst({ where: { id: userId, ...USABLE_ACCOUNT }, select: { email: true } });
+        if (!organization || !person) return { kind: 'not_found' };
+        const members = (await tx.membership.findMany({ where: { organizationId } })).map(toMembership);
+        const link = await tx.barmajiyatIdentity.findUnique({ where: { userId }, select: { uid: true } });
+        const refusal = makeOwnerRefusal({ organization, by: members.find((m) => m.userId === input.byUserId) ?? null, userId, usable: true, linkedUid: link?.uid ?? null, uid: input.uid });
+        if (refusal) return refusal;
+        const existing = members.find((m) => m.userId === userId) ?? null;
+        // An owner already, in whatever way: how they became one stays as it is written.
+        if (existing?.role === 'OWNER') return { kind: 'unchanged', membership: existing };
+        const invites = await tx.ownerInvite.findMany({ where: { organizationId, status: 'PENDING', kind: 'CO_OWNER', NOT: { inviteEmail: person.email } }, select: { kind: true, status: true, expiresAt: true } });
+        const used = seatsUsed(members.filter((m) => m.role === 'OWNER').length, invites, at);
+        if (used >= input.maxOwners) return { kind: 'owner_limit', used, cap: input.maxOwners };
+        if (!existing) {
+          const open = await tx.firmInvitation.findFirst({ where: { organizationId, email: person.email, status: 'PENDING' } });
+          if (open) {
+            await tx.firmInvitation.update({ where: { id: open.id }, data: { status: 'REVOKED', decidedAt: at } });
+            await writeAudit(tx, [invitationAudit(toFirmInvitation(open), 'invitation.revoked', input.byUserId, input.audit.requestId ?? null)], at);
+          }
+          await startAccess(tx, { organizationId, userId, at });
+        }
+        // `moneyRightAt` is set with it, so a seat kept from Malafat's old list never undoes it (roleFromSeat).
+        const data = { role: 'OWNER' as const, moneyRight: null, moneyRightByUserId: input.byUserId, moneyRightAt: at, ownerThroughMalafatAt: at };
+        const row = existing
+          ? await tx.membership.update({ where: { userId_organizationId: { userId, organizationId } }, data })
+          : await tx.membership.create({ data: { userId, organizationId, createdAt: at, ...data } });
+        if (existing) await endStaffPayroll(tx, organizationId, [userId]);
+        await tx.auditEvent.createMany({ data: auditRows([{ ...input.audit, metadata: { ...(input.audit.metadata ?? {}), from: givenRightOf(existing), to: 'OWNER' } }], at) });
+        return { kind: 'set', membership: toMembership(row) };
       }),
     );
   }
@@ -4633,7 +4682,8 @@ export class PrismaLedgerStore implements LedgerStore {
               select: { id: true },
             });
             if (!granted) await tx.auditEvent.createMany({ data: auditRows([audit], at) });
-            const row = await tx.membership.findUniqueOrThrow({ where: { userId_organizationId: { userId, organizationId } } });
+            // MUT-2863: from now on they own it in their own right.
+            const row = await tx.membership.update({ where: { userId_organizationId: { userId, organizationId } }, data: { ownerThroughMalafatAt: null } });
             return { kind: 'granted' as const, membership: toMembership(row), created: false };
           }
           await startAccess(tx, { organizationId, userId, at });
@@ -4695,7 +4745,7 @@ export class PrismaLedgerStore implements LedgerStore {
           if (!current) return { kind: 'not_found' as const };
           if (current === input.role && !member?.moneyRightAt) return { kind: 'unchanged' as const, membership: toMembership(await tx.membership.findUniqueOrThrow({ where: key })) };
           // MUT-2856: a role an owner sets replaces the money right given before it.
-          const row = await tx.membership.update({ where: key, data: { role: input.role, moneyRight: null, moneyRightByUserId: null, moneyRightAt: null } });
+          const row = await tx.membership.update({ where: key, data: { role: input.role, moneyRight: null, moneyRightByUserId: null, moneyRightAt: null, ownerThroughMalafatAt: null } });
           if (current !== input.role) await endStaffPayroll(tx, input.organizationId, [input.userId]);
           await tx.auditEvent.createMany({ data: auditRows([roleChangedAudit(input.audit, current, input.role)], input.at) });
           return { kind: 'updated' as const, membership: toMembership(row), from: current };
@@ -4728,7 +4778,8 @@ export class PrismaLedgerStore implements LedgerStore {
         }),
       ),
     setMoneyRight: (input) => this.writeMoneyRight(input),
-    lowerMoneyRight: (input) => this.writeMoneyRight({ ...input, mayRaise: false, maxStaff: null }),
+    lowerMoneyRight: ({ ownersOnTeam, ...input }) => this.writeMoneyRight({ ...input, mayRaise: false, maxStaff: null }, ownersOnTeam),
+    makeOwner: (input) => this.writeOwner(input),
     // MUT-306: the same row lock as setRole, so a removal and a role change can't both pass the owner count.
     removeMember: (input) =>
       translate(() =>
@@ -10313,16 +10364,24 @@ function toOwnerInvite(row: Prisma.OwnerInviteGetPayload<object>): OwnerInviteRe
 async function ownerSeatRefusalTx(tx: Tx, invite: OwnerInviteRecord, userId: string | null): Promise<Exclude<OwnerInviteAcceptRefusal, { kind: 'email_mismatch' }> | null> {
   const organization = await tx.organization.findUnique({ where: { id: invite.organizationId } });
   if (!organization) return { kind: 'not_co_ownable' };
-  const members = await tx.membership.findMany({ where: { organizationId: invite.organizationId }, select: { userId: true, role: true } });
-  const role = userId ? (members.find((m) => m.userId === userId)?.role ?? null) : null;
+  const members = await tx.membership.findMany({ where: { organizationId: invite.organizationId }, select: { userId: true, role: true, ownerThroughMalafatAt: true } });
+  const member = members.find((m) => m.userId === userId) ?? null;
+  const role = userId ? (member?.role ?? null) : null;
+  // MUT-2863: an owner through Malafat may accept: from then on they own it in their own right.
+  if (userId && ownsThroughMalafat(member) && profileOwnerOf(organization) !== userId) return null;
   if (userId && (role === 'OWNER' || profileOwnerOf(organization) === userId)) return { kind: 'already_owner' };
   return grantOwnerRefusal(organization, role, ownerIdsOf(organization, members).length, OWNERS_CEILING);
 }
 
 /** MUT-1098: the writes of an accept (refusals already checked, row lock held): membership, invite, the accountant grant it ends, audits. */
 async function acceptOwnerInviteTx(tx: Tx, invite: OwnerInviteRecord, userId: string, at: Date, requestId: string | null) {
-  await startAccess(tx, { organizationId: invite.organizationId, userId, at });
-  const membership = await tx.membership.create({ data: { userId, organizationId: invite.organizationId, role: 'OWNER', createdAt: at } });
+  const key = { userId_organizationId: { userId, organizationId: invite.organizationId } };
+  // A row here is an owner's through Malafat (ownerSeatRefusalTx refuses every other): accepting only takes the mark off.
+  const isOwner = (await tx.membership.count({ where: { userId, organizationId: invite.organizationId } })) > 0;
+  if (!isOwner) await startAccess(tx, { organizationId: invite.organizationId, userId, at });
+  const membership = isOwner
+    ? await tx.membership.update({ where: key, data: { ownerThroughMalafatAt: null } })
+    : await tx.membership.create({ data: { userId, organizationId: invite.organizationId, role: 'OWNER', createdAt: at } });
   const accepted = toOwnerInvite(await tx.ownerInvite.update({ where: { id: invite.id }, data: { status: 'ACCEPTED', acceptedUserId: userId, endedAt: at } }));
   // AC5: an accountant who becomes an owner stops reading the profile as its accountant.
   const grant = await tx.accountantGrant.findFirst({ where: { organizationId: invite.organizationId, accountantUserId: userId, status: 'ACTIVE' }, select: { id: true } });
@@ -10423,6 +10482,8 @@ async function handoverRefusalTx(tx: Tx, organization: Organization, fromUserId:
  */
 async function handOverTx(tx: Tx, input: { organizationId: string; fromUserId: string; toUserId: string; at: Date; keepFrom: boolean; keepInviteId?: string }): Promise<Organization> {
   const organization = await tx.organization.update({ where: { id: input.organizationId }, data: { ownerUserId: input.toUserId, updatedAt: input.at } });
+  // MUT-2863: whoever is or was the main owner owns it in their own right, however they first became an owner.
+  await tx.membership.updateMany({ where: { organizationId: input.organizationId, userId: { in: [input.fromUserId, input.toUserId] } }, data: { ownerThroughMalafatAt: null } });
   if (input.keepFrom) {
     await tx.membership.upsert({
       where: { userId_organizationId: { userId: input.fromUserId, organizationId: input.organizationId } },
@@ -10534,13 +10595,16 @@ async function revokeOAuthGrantsAuditedInTx(tx: Prisma.TransactionClient, userId
   return count;
 }
 
+/** An account that can act: active, and not waiting to be deleted. */
+const USABLE_ACCOUNT = { status: 'ACTIVE', closeRequestedAt: null } as const;
+
 /** MUT-594: a seat's membership, created or re-roled by D3. */
 async function upsertSeatMembershipInTx(tx: Prisma.TransactionClient, userId: string, organizationId: string, seatRole: MembershipRole, at: Date, source: SeatSource): Promise<void> {
   await startAccess(tx, { organizationId, userId, at });
   const where = { userId_organizationId: { userId, organizationId } };
   const role = roleFromSeat(mapNullable(await tx.membership.findUnique({ where }), toMembership), seatRole, source);
   if (!role) return;
-  await tx.membership.upsert({ where, create: { userId, organizationId, role, createdAt: at }, update: { role, moneyRight: null, moneyRightByUserId: null, moneyRightAt: null } });
+  await tx.membership.upsert({ where, create: { userId, organizationId, role, createdAt: at }, update: { role, moneyRight: null, moneyRightByUserId: null, moneyRightAt: null, ...(role === 'OWNER' ? {} : { ownerThroughMalafatAt: null }) } });
   if (role !== 'BOOKKEEPER') await endStaffPayroll(tx, organizationId, [userId]);
 }
 
@@ -11919,7 +11983,8 @@ function toPasskey(row: Prisma.PasskeyGetPayload<object>): PasskeyRecord {
 
 function toMembership(row: Prisma.MembershipGetPayload<object>): MembershipRecord {
   const given = row.moneyRightAt ? { moneyRight: row.moneyRight, moneyRightByUserId: row.moneyRightByUserId, moneyRightAt: row.moneyRightAt } : {};
-  return { userId: row.userId, organizationId: row.organizationId, role: row.role, createdAt: row.createdAt, ...given };
+  const made = row.ownerThroughMalafatAt ? { ownerThroughMalafatAt: row.ownerThroughMalafatAt } : {};
+  return { userId: row.userId, organizationId: row.organizationId, role: row.role, createdAt: row.createdAt, ...given, ...made };
 }
 
 function toBarmajiyatIdentity(row: { id: string; uid: string; userId: string; proof: string; linkedAt: Date; email: string | null }): BarmajiyatIdentityRecord {
