@@ -19,6 +19,7 @@ import { HoldNote } from './HoldNote';
 import { MessageFields } from './MessageFields';
 import { channelsKey, earliestScheduleDay, jerusalemInstant, recipientsBucket, scheduleTimes } from './messageRules';
 import { contentOf, filterOf, goingIds, initialSend, sendBody, sendReducer, type PeriodKind, type SendState, type Source, type Step, type WhoKind } from './sendRules';
+import { useShownName } from '../../../data/businessName';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const sourceOfRef = (ref: string | undefined): Source | null => (!ref ? null : ref.startsWith('starter:') ? { kind: 'starter', key: ref.slice(8) } : UUID.test(ref) ? { kind: 'template', id: ref } : null);
@@ -173,6 +174,7 @@ function MessageStep({ state, dispatch }: { state: SendState; dispatch: Dispatch
 
 /** Step 2: who. One choice, and the live count from the resolver. */
 function WhoStep({ state, dispatch, data, loading }: { state: SendState; dispatch: Dispatch; data: MessageRecipients | undefined; loading: boolean }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const books = useClientBooks();
   const readable = (books.data?.items ?? []).filter((book) => book.status === 'active' && !book.needsPlan);
@@ -220,7 +222,7 @@ function WhoStep({ state, dispatch, data, loading }: { state: SendState; dispatc
                       {book.clientNumber}
                     </span>
                   )}
-                  <span dir="auto">{book.name}</span>
+                  <span dir="auto">{bizName(book)}</span>
                 </label>
               </li>
             ))}

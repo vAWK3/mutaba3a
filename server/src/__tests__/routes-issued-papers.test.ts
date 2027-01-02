@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
-import { ADMIN, businessOf, idem, issuingHarness, json, person, read, type AccountantHarness } from './helpers/accountants.js';
+import { ADMIN, businessOf, idem, issuingHarness, json, person, read, shared, type AccountantHarness } from './helpers/accountants.js';
+import { reroleMember } from './helpers/roles.js';
+import { FakeScanner } from '../attachments/scan/scanner-client.js';
+import { markAllClean } from '../attachments/__tests__/scan-support.js';
 
 /**
  * MUT-2176 (epic MUT-2175, ADR-643): an outside paper on an issued document over the routes, on the memory store, behind
@@ -12,8 +15,8 @@ const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: '
 const FILE = { filename: 'delivery.pdf', mimeType: 'application/pdf', sizeBytes: 2048 };
 const keyOf = (url: string) => new URL(url).pathname.replace(/^\/+/, '').replace(/^upload\//, '');
 
-const harness = (papers: boolean, storage: MemoryAttachmentStorage) =>
-  issuingHarness({ store: new MemoryLedgerStore(), quotes: true, documentFlow: true, linkedPapers: papers, attachments: storage, attachmentUrlTtlSeconds: 600 });
+const harness = (papers: boolean, storage: MemoryAttachmentStorage, extra: Parameters<typeof issuingHarness>[0] = {}) =>
+  issuingHarness({ store: new MemoryLedgerStore(), quotes: true, documentFlow: true, linkedPapers: papers, attachments: storage, attachmentUrlTtlSeconds: 600, ...extra });
 
 async function world(h: AccountantHarness) {
   const owner = await person(h);
@@ -29,7 +32,7 @@ async function world(h: AccountantHarness) {
     return (await read(res)) as { id: string; number: number };
   };
   const get = async (id: string) => read(await h.app.request(`/v1/issued-documents/${id}`, { headers: on }));
-  return { owner, on, issue, get };
+  return { owner, profileId, on, issue, get };
 }
 
 describe('MUT-2176: LINKED_PAPERS off', () => {
@@ -44,9 +47,9 @@ describe('MUT-2176: LINKED_PAPERS off', () => {
 });
 
 describe('MUT-2176: a paper on an issued document', () => {
-  async function start() {
+  async function start(extra: Parameters<typeof issuingHarness>[0] = {}) {
     const storage = new MemoryAttachmentStorage();
-    const h = harness(true, storage);
+    const h = harness(true, storage, extra);
     const w = await world(h);
     const doc = await w.issue();
     const add = async (extra: Record<string, unknown> = {}, upload = true) => {
@@ -103,6 +106,84 @@ describe('MUT-2176: a paper on an issued document', () => {
     const { paper } = await add({}, false);
     const res = await complete(paper.id);
     expect(res.status).toBe(422);
+  });
+
+  it('MUT-2176: an accountant and a read-only member are refused attach, link and unlink, and still read papers[]', async () => {
+    const { h, w, doc, add, complete } = await start();
+    const { paper } = await add();
+    await complete(paper.id);
+    const accountant = await shared(h, w.owner, w.profileId);
+    const member = await person(h);
+    await h.store.memberships.grant(member.userId, w.profileId, h.now());
+    await reroleMember(h.store as MemoryLedgerStore, member.userId, w.profileId, 'SUBMITTER');
+    const papers = `/v1/issued-documents/${doc.id}/papers`;
+    for (const headers of [accountant.on(w.profileId), member.on(w.profileId)]) {
+      const refused = [
+        await h.app.request(papers, json({ ...FILE, kind: 'ORDER' }, headers)),
+        await h.app.request(`${papers}/${paper.id}/link`, { method: 'POST', headers }),
+        await h.app.request(`${papers}/${paper.id}`, { method: 'DELETE', headers }),
+      ];
+      expect(refused.map((r) => r.status)).toEqual([403, 403, 403]);
+    }
+    // The read-only accountant still reads them. A Submitter reads no issued document at all (the role table).
+    const seen = await h.app.request(`/v1/issued-documents/${doc.id}`, { headers: accountant.on(w.profileId) });
+    expect(seen.status, await seen.clone().text()).toBe(200);
+    expect((await read(seen)).papers.map((p: { id: string }) => p.id)).toEqual([paper.id]);
+    expect((await w.get(doc.id)).papers).toHaveLength(1);
+  });
+
+  it('MUT-2176: with scanning on, a paper that is not CLEAN answers ATTACHMENT_NOT_READY on download', async () => {
+    const { h, w, add, complete } = await start({ attachmentScanner: new FakeScanner(), attachmentScan: true });
+    const { paper } = await add();
+    expect((await complete(paper.id)).status).toBe(200);
+    const download = () => h.app.request(`/v1/attachments/${paper.id}/download`, { headers: w.on });
+    const early = await download();
+    expect(early.status).toBe(422);
+    expect((await read(early)).error).toMatchObject({ details: { reason: 'ATTACHMENT_NOT_READY', scanStatus: 'PENDING' } });
+    await markAllClean(h.store);
+    expect((await download()).status).toBe(200);
+  });
+
+  it('MUT-2176: link and unlink are each audited with the person’s name on them', async () => {
+    const { h, w, doc, add, complete } = await start();
+    const { paper } = await add();
+    await complete(paper.id);
+    const url = `/v1/issued-documents/${doc.id}/papers/${paper.id}`;
+    expect((await h.app.request(url, { method: 'DELETE', headers: w.on })).status).toBe(200);
+    expect((await h.app.request(`${url}/link`, { method: 'POST', headers: w.on })).status).toBe(200);
+    const rows = (await h.store.audit.listByOrganization(w.profileId, 200)).filter((r) => r.action.startsWith('issued_document.paper_') && (r.metadata as { attachmentId?: string }).attachmentId === paper.id);
+    const of = (action: string) => rows.filter((r) => r.action === action).map((r) => [r.actorType, r.actorId, r.entityId]);
+    expect(of('issued_document.paper_unlinked')).toEqual([['USER', w.owner.userId, doc.id]]);
+    // The upload links it once, the link above once more.
+    expect(of('issued_document.paper_linked')).toEqual([['USER', w.owner.userId, doc.id], ['USER', w.owner.userId, doc.id]]);
+  });
+
+  it('MUT-2176: another business’s owner cannot upload, complete, link or unlink a paper on this business’s document', async () => {
+    const { h, w, doc, add, complete } = await start();
+    const { paper } = await add();
+    await complete(paper.id);
+    // A second paper of the first business, uploaded and not yet completed.
+    const pending = await add({ number: '5535' });
+    const outsider = await person(h);
+    expect((await h.app.request(`/admin/v1/users/${outsider.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
+    const theirs = outsider.on(await businessOf(h, outsider, 'Other Studio'));
+    expect((await h.app.request('/v1/issuer', json(ISSUER, theirs, 'PUT'))).status).toBe(200);
+    const base = `/v1/issued-documents/${doc.id}/papers`;
+    const refusedLeavingThemAsTheyWere = async () => {
+      const before = (await w.get(doc.id)).papers;
+      const answers = [
+        await h.app.request(base, json({ ...FILE, kind: 'ORDER' }, theirs)),
+        await h.app.request(`${base}/${pending.paper.id}/complete`, { method: 'POST', headers: theirs }),
+        await h.app.request(`${base}/${paper.id}/link`, { method: 'POST', headers: theirs }),
+        await h.app.request(`${base}/${paper.id}`, { method: 'DELETE', headers: theirs }),
+      ];
+      expect(answers.map((r) => r.status)).toEqual([404, 404, 404, 404]);
+      expect((await w.get(doc.id)).papers).toEqual(before);
+    };
+    await refusedLeavingThemAsTheyWere();
+    // Nor can they take the paper once its own business unlinked it.
+    expect((await h.app.request(`${base}/${paper.id}`, { method: 'DELETE', headers: w.on })).status).toBe(200);
+    await refusedLeavingThemAsTheyWere();
   });
 
   it('papers list in link order', async () => {

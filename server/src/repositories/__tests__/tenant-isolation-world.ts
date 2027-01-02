@@ -282,6 +282,7 @@ export async function seedWorld(store: LedgerStore) {
   const [bFinding] = await store.booksCheck.findingsOfRun(B, bRun.id);
   // MUT-2791: B has no invoicing details, so its contacts are held on the profile.
   await store.issuing.holdContacts(B, { phone: '050-5550000' }, at(1));
+  await store.issuing.holdLetterhead(B, { documentStyle: 'MODERN', signerName: 'B signer' });
 
   const papers = await seedPapers(store, { org: A, user: user.id, customer: customer.id, project: proposed.id, invoice: invoice.id, quote: quote.id, receiptDoc: receiptDoc.id, run: run.id, finding: foundFinding!.id });
 

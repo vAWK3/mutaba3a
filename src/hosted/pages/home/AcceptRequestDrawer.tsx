@@ -16,6 +16,7 @@ import { useMe } from '../../session/me';
 import { isolate, shortDay } from '../sharing/sharingRules';
 import { pickableProfiles, pickState, preticked, type PickState } from './acceptRequestRules';
 import { visibleProfiles } from '../../data/visibleProfiles';
+import { useShownName } from '../../data/businessName';
 
 /**
  * MUT-2002 (MUT-1425 R2, wireframe B): the accept drawer, over whatever page is open (`?request=<id>`: the Home card, the push,
@@ -60,6 +61,7 @@ export function AcceptRequestDrawer({ id, onClose }: { id: string; onClose: () =
 }
 
 function RequestBody({ request, title, onClose }: { request: ReceivedAccountantRequest; title: string; onClose: () => void }) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const tp = useTp();
   const me = useMe();
@@ -91,7 +93,7 @@ function RequestBody({ request, title, onClose }: { request: ReceivedAccountantR
     setProblem(false);
     try {
       const done = await accept.mutateAsync({ id: request.id, profileIds: [...ticked] });
-      const names = done.granted.flatMap((grant) => owned.filter((profile) => profile.id === grant.profileId).map((profile) => profile.name));
+      const names = done.granted.flatMap((grant) => owned.filter((profile) => profile.id === grant.profileId).map((profile) => bizName(profile)));
       if (done.granted.length > 0) {
         void trackPortal('accountant_request_answered', { answer: 'accepted', profiles: done.granted.length > 1 ? 'several' : 'one' });
         const name = isolate(request.accountant.name);
@@ -155,6 +157,7 @@ function RequestBody({ request, title, onClose }: { request: ReceivedAccountantR
 }
 
 function ProfilePick({ profile, state, checked, onToggle }: { profile: HostedProfile; state: PickState; checked: boolean; onToggle: () => void }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const id = useId();
   const locked = state !== 'open';
@@ -163,7 +166,7 @@ function ProfilePick({ profile, state, checked, onToggle }: { profile: HostedPro
       <label className="hp-pick" htmlFor={id}>
         <input id={id} type="checkbox" checked={locked ? state === 'shared' : checked} disabled={locked} onChange={onToggle} />
         <span className="hp-pick-text">
-          <bdi dir="auto">{profile.name}</bdi>
+          <bdi dir="auto">{bizName(profile)}</bdi>
         </span>
         {locked && <span className="hp-muted">{t(state === 'shared' ? 'hosted.invites.request.shared' : 'hosted.invites.request.full')}</span>}
       </label>

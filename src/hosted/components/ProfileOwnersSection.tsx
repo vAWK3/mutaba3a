@@ -16,6 +16,7 @@ import { useSupportDrawers } from '../support/useSupportDrawers';
 import { ProfileBanner } from './ProfileBanner';
 import { mapOwnerError, type ProfileBanner as Banner } from './profileApiErrors';
 import { useToast } from './Toast';
+import { useShownName } from '../data/businessName';
 
 /**
  * MUT-373 (ADR-163): who owns a Business profile, in its edit pane between the form and firm features (design
@@ -62,6 +63,7 @@ export interface ProfileOwnersSectionProps {
 }
 
 export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveConfirmChange, quietHeading = false, clientCounts }: ProfileOwnersSectionProps) {
+  const bizName = useShownName();
   const t = useT();
   const tp = useTp();
   const support = useSupportDrawers();
@@ -126,7 +128,7 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
     queryClient.setQueryData<Me>(ME_KEY, (current) => withOwnerRemoved(current, profileId, owner.userId));
     refreshMe();
     setExiting(null);
-    showToast(t('hosted.profiles.owners.removed', { name: ownerLabel(owner), profile: profile.name }), { tone: 'info' });
+    showToast(t('hosted.profiles.owners.removed', { name: ownerLabel(owner), profile: bizName(profile) }), { tone: 'info' });
     const next = rest[index] ?? rest[index - 1];
     queueMicrotask(() => ((next && triggers.current.get(next.userId)) || headingRef.current)?.focus());
   };
@@ -280,7 +282,7 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
       if (verdict === 'accept') {
         void trackPortal('handover_accepted', {});
         void trackPortal('profile_handed_over', { mode: 'accepted' });
-        showToast(t('hosted.profiles.owners.takeover.done', { profile: profile.name }), { tone: 'info' });
+        showToast(t('hosted.profiles.owners.takeover.done', { profile: bizName(profile) }), { tone: 'info' });
       } else {
         void trackPortal('handover_declined', {});
       }
@@ -301,7 +303,7 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
       {banner && <ProfileBanner banner={banner} />}
       {offer && (
         <div className="hp-confirm hp-owner-takeover" role="group" aria-labelledby={`${ids}-takeover`}>
-          <h3 id={`${ids}-takeover`}>{t('hosted.profiles.owners.takeover.title', { name: offer.fromName ?? offer.fromEmail ?? '', profile: profile.name })}</h3>
+          <h3 id={`${ids}-takeover`}>{t('hosted.profiles.owners.takeover.title', { name: offer.fromName ?? offer.fromEmail ?? '', profile: bizName(profile) })}</h3>
           <p>{t('hosted.profiles.owners.takeover.fact')}</p>
           {takeOverError?.kind === 'planLimit' && (
             <p className="form-hint">
@@ -330,7 +332,7 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
           const confirming = confirm?.kind === 'remove' && confirm.owner.userId === owner.userId;
           const label = ownerLabel(owner);
           const receivesHandover = view.handover?.invite.targetUserId === owner.userId;
-          const removeBody = t('hosted.profiles.owners.removeBody', { name: label, profile: profile.name });
+          const removeBody = t('hosted.profiles.owners.removeBody', { name: label, profile: bizName(profile) });
           return (
             <li
               key={owner.userId}
@@ -534,7 +536,7 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
         (confirm?.kind === 'handover' ? (
           confirm.to ? (
             <OwnerConfirm
-              title={t('hosted.profiles.owners.handover.title', { profile: profile.name, name: ownerLabel(confirm.to) })}
+              title={t('hosted.profiles.owners.handover.title', { profile: bizName(profile), name: ownerLabel(confirm.to) })}
               body={`${t('hosted.profiles.owners.handover.fact1', { name: ownerLabel(confirm.to) })} ${t('hosted.profiles.owners.handover.fact2', { name: ownerLabel(confirm.to) })}`}
               variant="primary"
               action={requestHandover.isPending ? t('hosted.profiles.owners.sending') : t('hosted.profiles.owners.handover.confirm', { name: ownerLabel(confirm.to) })}
@@ -565,9 +567,9 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
       {actions.canLeave &&
         (confirm?.kind === 'leave' ? (
           <OwnerConfirm
-            title={t('hosted.profiles.owners.leaveTitle', { profile: profile.name })}
-            body={t('hosted.profiles.owners.leaveBody', { profile: profile.name })}
-            action={remove.isPending ? t('hosted.profiles.owners.leaving') : t('hosted.profiles.owners.leaveConfirm', { profile: profile.name })}
+            title={t('hosted.profiles.owners.leaveTitle', { profile: bizName(profile) })}
+            body={t('hosted.profiles.owners.leaveBody', { profile: bizName(profile) })}
+            action={remove.isPending ? t('hosted.profiles.owners.leaving') : t('hosted.profiles.owners.leaveConfirm', { profile: bizName(profile) })}
             pending={remove.isPending}
             onCancel={() => close('leave')}
             onConfirm={() => void runLeave()}
@@ -577,7 +579,7 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
             type="button"
             ref={(node) => void triggers.current.set('leave', node)}
             className="hp-link-button hp-danger press hp-owner-action"
-            aria-label={t('hosted.profiles.owners.leaveAria', { profile: profile.name })}
+            aria-label={t('hosted.profiles.owners.leaveAria', { profile: bizName(profile) })}
             onClick={() => open({ kind: 'leave' })}
           >
             {t('hosted.profiles.owners.leave')}

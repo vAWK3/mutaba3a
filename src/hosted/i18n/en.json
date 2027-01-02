@@ -5667,6 +5667,7 @@
         "issued": {"one": "{count} issued document", "other": "{count} issued documents"},
         "vatDetailed": "Detailed VAT report (PCN874)",
         "vatExcluded": {"one": "{count} expense left out: no supplier number, or supplier outside Israel", "other": "{count} expenses left out: no supplier number, or supplier outside Israel"},
+        "vatDropped": {"one": "1 expense from the earlier file is left out: its supplier is marked outside Israel", "other": "{count} expenses from the earlier file are left out: their supplier is marked outside Israel"},
         "about": "about {size}",
         "tooLarge": "Too large for one download. Pick a shorter period.",
         "rateLimited": {

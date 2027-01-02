@@ -51,7 +51,7 @@ import { docTypeName, documentNumberLabel } from '../issuing/labels.js';
 import { amendmentOf, convertRefusal, convertStartOf, defaultValidUntil, QUOTE_VALIDITY_MAX_DAYS, quoteFacts, shareOf, validUntilRefusal, type ConvertStart, type QuoteFacts, type ShareChoice } from '../issuing/quote.js';
 import { positionOf, type RoundRefusal } from '../issuing/quote-rounds.js';
 import { sampleDocument } from '../issuing/sample.js';
-import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, ORDER_REF_TYPES, issueAccent, isNoMoneyDocType, SIGN_IMAGE_SLOT, type DealerType, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
+import { DEFAULT_DOCUMENT_STYLE, DOCUMENT_STYLES, ISSUED_DOC_TYPES, ORDER_REF_TYPES, issueAccent, isNoMoneyDocType, SIGN_IMAGE_SLOT, type DealerType, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { documentTypeSettings, isTypeOn, type DocumentTypeSetting } from '../issuing/document-switches.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE } from '../issuing/documents-due.js';
 import { customerSkipAllowed } from '../issuing/next-step.js';
@@ -384,7 +384,7 @@ export function detailsGaps(issuer: Pick<IssuerDetailsRecord, 'address' | 'city'
 /** The details' defaults before the defaults step is saved. */
 const DEFAULTS: Pick<IssuerDetailsInput, 'ink' | 'documentStyle' | 'defaultLanguage' | 'paymentTermsDays' | 'bankDetails' | 'footerNote' | 'pricesIncludeVat' | 'offerAfterSave' | 'defaultDocumentsPreference' | 'offerSendAfterIssue' | 'accent' | 'signLine' | 'signerName'> = {
   ink: 'BLACK',
-  documentStyle: 'PROFESSIONAL',
+  documentStyle: DEFAULT_DOCUMENT_STYLE,
   defaultLanguage: 'he',
   paymentTermsDays: null,
   bankDetails: null,

@@ -322,7 +322,7 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateRule>> = {
     'GET /v1/me/accountant-messages', 'GET /v1/me/accountant-messages/:id', 'POST /v1/me/accountant-messages/:id/read', 'GET /v1/me/accountant-message-mutes', 'PUT /v1/me/accountant-message-mutes/:accountantUserId',
     'POST /v1/me/accountant-message-blocks/:accountantUserId', 'DELETE /v1/me/accountant-message-blocks/:accountantUserId',
     'GET /v1/me/accountant-requests', 'POST /v1/me/accountant-requests/:id/decline', 'POST /v1/clients/invites/:grantId/accept', 'POST /v1/clients/invites/:grantId/decline',
-    'POST /v1/invitations/:invitationId/accept', 'POST /v1/invitations/:invitationId/decline', 'POST /v1/team/invites/:id/accept',
+    'POST /v1/invitations/:invitationId/accept', 'POST /v1/invitations/:invitationId/decline',
     'DELETE /v1/profiles/:profileId/devices/:deviceId', 'DELETE /v1/receipt-email/senders/:senderId',
     // MUT-764: an accountant never pays to take a client on.
     'POST /v1/clients/requests', 'POST /v1/clients/requests/:id/cancel', 'POST /v1/clients/requests/:id/resend',

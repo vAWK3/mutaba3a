@@ -19,6 +19,7 @@ import { useReviewFindings } from './useReviewFindings';
 import { DocumentKindChip } from './DocumentKindChip';
 import { useCreditNoteReview } from './useCreditNoteReview';
 import { visibleProfiles } from '../../data/visibleProfiles';
+import { useShownName, useShownProfileName } from '../../data/businessName';
 
 /**
  * MUT-1630 (epic MUT-1402, MUT-1444 layout A refined): one To review item in a drawer over the list. Wide (1040) beside the
@@ -52,6 +53,8 @@ export interface ReviewDrawerProps {
 const inField = (target: EventTarget | null): boolean => target instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName);
 
 export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, onConfirm, onFile, onRemove, onRoute, onKind, onCreditDone, onDelete, onUnknown }: ReviewDrawerProps) {
+  const shownProfile = useShownProfileName();
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const me = useMe();
   const profile = useProfile();
@@ -186,7 +189,7 @@ export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, on
             )}
             {alsoIn && (
               <p className="hp-review-also" role="note">
-                <span>{t('hosted.review.alsoIn.chip', { p: alsoIn.profileName })}</span>
+                <span>{t('hosted.review.alsoIn.chip', { p: shownProfile(alsoIn.profileId, alsoIn.profileName) })}</span>
                 <Link to={`/p/${alsoIn.profileId}/expenses/receipts`} className="hp-review-open">
                   {t('hosted.review.alsoIn.open')}
                 </Link>
@@ -209,7 +212,7 @@ export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, on
                     {item.profileId === null && <option value="">{t('hosted.review.chip.PROFILE')}</option>}
                     {visibleProfiles(me, me.profiles).map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.name}
+                        {bizName(p)}
                       </option>
                     ))}
                   </select>

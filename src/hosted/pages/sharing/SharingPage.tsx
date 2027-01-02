@@ -21,6 +21,7 @@ import { InviteAccountantDrawer } from './InviteAccountantDrawer';
 import { LinksColumn } from './LinksColumn';
 import { NewShareLinkDrawer } from './NewShareLinkDrawer';
 import { SHARING_DRAWER_KEYS, inviteErrorOf, isolate, linksGranted, sharingOpen, type SharingSearch } from './sharingRules';
+import { useShownName } from '../../data/businessName';
 
 /**
  * MUT-561 (layout B, Basel 13236): one profile's Sharing page, `/p/$profileId/you/sharing`. Two columns, Accountants
@@ -41,6 +42,7 @@ export function SharingPage({ profile, search, embedded = false }: { profile: Ho
 type Raw = Record<string, unknown>;
 
 function SharingBody({ profile, search, embedded }: { profile: HostedProfile; search: SharingSearch; embedded: boolean }) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -124,7 +126,7 @@ function SharingBody({ profile, search, embedded }: { profile: HostedProfile; se
             </span>{' '}
             {t('hosted.sharing.back')}
           </Link>
-          <h1 className="hp-sharing-title">{t('hosted.sharing.title', { profile: isolate(profile.name) })}</h1>
+          <h1 className="hp-sharing-title">{t('hosted.sharing.title', { profile: isolate(bizName(profile)) })}</h1>
         </>
       )}
       {offerStopped && noneYet && (

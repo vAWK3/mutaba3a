@@ -19,6 +19,7 @@ import { noteAddress, useCameFrom } from './cameFrom';
 import { PLACE_ICONS } from './placeIcons';
 import { useNavSections, type NavItem, type NavModel } from './useNavSections';
 import './nav.css';
+import { useShownName } from '../../data/businessName';
 
 /**
  * The portal's frame with `portal_nav` on (MUT-2540, ADR-757, the approved sidebar design): a bar on top with the
@@ -33,6 +34,7 @@ const ALL_BUTTON_ID = 'hp-nav-all-button';
 
 /** `add` is the + (MUT-2541), drawn in the top bar or, on a narrow screen, in the middle of the bottom bar. */
 export function PortalNav({ profile, add }: { profile: HostedProfile | null; add?: ReactNode }) {
+  const bizName = useShownName();
   const t = useT();
   const me = useMe();
   const narrow = useMediaQuery(NARROW_NAV_QUERY);
@@ -41,7 +43,8 @@ export function PortalNav({ profile, add }: { profile: HostedProfile | null; add
   const pathname = useLocation({ select: (location) => location.pathname });
   useEffect(() => noteAddress(href), [href]);
   const office = officeOf(me);
-  const deskName = me.profiles.find((candidate) => candidate.id === office?.profileId)?.name ?? t('hosted.clientBooks.title');
+  const officeProfile = me.profiles.find((candidate) => candidate.id === office?.profileId);
+  const deskName = officeProfile ? bizName(officeProfile) : t('hosted.clientBooks.title');
   const waiting = model.sections.flatMap((section) => section.items).find((item) => item.id === 'waiting');
 
   return (

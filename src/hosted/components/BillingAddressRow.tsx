@@ -8,6 +8,7 @@ import { useMe } from '../session/me';
 import { useProfileDrawers } from '../shell/ProfileDrawers';
 import { BillingAccountRow } from './BillingAddressFields';
 import { RowButton, RowGroup } from './YouRows';
+import { useShownName } from '../data/businessName';
 
 /** The businesses whose billing address this person keeps: their own, where the server asks for one. */
 const billedProfilesOf = (me: Pick<Me, 'profiles'>): HostedProfile[] => me.profiles.filter((p) => p.owned === true && isBusinessProfile(p) && Boolean(p.jurisdiction));
@@ -34,6 +35,7 @@ export function BillingAddressRow({ profile, label }: { profile: HostedProfile; 
 
 /** Billing's own part: every business's address, and the one account that pays for them all. */
 export function BillingAddresses() {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const me = useMe();
   const profiles = billedProfilesOf(me);
@@ -42,7 +44,7 @@ export function BillingAddresses() {
     <>
       <RowGroup label={t('hosted.billingAddress.title')}>
         {profiles.map((profile) => (
-          <BillingAddressRow key={profile.id} profile={profile} label={<bdi>{profile.name}</bdi>} />
+          <BillingAddressRow key={profile.id} profile={profile} label={<bdi>{bizName(profile)}</bdi>} />
         ))}
       </RowGroup>
       <BillingAccountRow me={me} />

@@ -10,6 +10,7 @@ import { mayExportRecords } from '../data/roleAccess';
 import { ErrorIcon } from '../../components/icons/generated';
 import { Drawer } from './Drawer';
 import { useToast } from './Toast';
+import { useShownName } from '../data/businessName';
 
 /**
  * Settings › Your data, signed in (MUT-325, ADR-156): the account menu's
@@ -30,6 +31,7 @@ function isAbort(error: unknown): boolean {
 }
 
 export function HostedYourDataDrawer({ onClose }: { onClose: () => void }) {
+  const bizName = useShownName();
   const t = useT();
   const toast = useToast();
   const me = useMe();
@@ -94,7 +96,7 @@ export function HostedYourDataDrawer({ onClose }: { onClose: () => void }) {
               <li key={p.id}>
                 <label className="hp-pick" htmlFor={`${ids}-${p.id}`}>
                   <input id={`${ids}-${p.id}`} type="checkbox" checked={picked.has(p.id)} onChange={() => toggle(p.id)} />
-                  <span className="hp-pick-text">{p.name}</span>
+                  <span className="hp-pick-text">{bizName(p)}</span>
                 </label>
               </li>
             ))}

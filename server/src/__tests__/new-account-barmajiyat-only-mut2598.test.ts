@@ -50,6 +50,16 @@ const reasonOf = async (res: Response) => (await read(res)).error.details?.reaso
 const exists = async (h: AccountantHarness, email: string) => (await h.store.users.findByEmail(email)) !== null;
 const mailed = (h: AccountantHarness, to: string, template: string) => h.transport.list({ to }).filter((m) => m.template === template);
 const linked = async (h: AccountantHarness, uid: string) => h.store.barmajiyatIdentities.findByUid(uid);
+const cookieOf = (res: Response) => `mut_session=${/mut_session=([^;]*)/.exec(res.headers.get('set-cookie') ?? '')?.[1] ?? ''}`;
+
+/** Signs in through Barmajiyat and reads GET /v1/me with that session. */
+async function meAfterSignIn(h: AccountantHarness, idToken: string) {
+  const signedIn = await h.app.request('/v1/auth/identity', json({ idToken }, SAME_ORIGIN));
+  expect((await read(signedIn.clone())).state).toBe('signed_in');
+  const me = await h.app.request('/v1/me', { headers: { cookie: cookieOf(signedIn), ...SAME_ORIGIN } });
+  expect(me.status).toBe(200);
+  return read(me);
+}
 
 async function firmOwner(h: AccountantHarness) {
   const owner = await person(h, { displayName: 'Rana Saleh' });
@@ -67,20 +77,22 @@ async function invited(off: AccountantHarness, on: AccountantHarness, kind: Invi
     const { owner, firmId } = await firmOwner(off);
     expect((await off.app.request('/v1/members/invitations', json({ email, role: 'BOOKKEEPER' }, { ...owner.on(firmId), ...idem() }))).status).toBe(202);
     const token = /\/firm-invite#([A-Za-z0-9_-]{43})/.exec(mailed(off, email, 'firm-invite').at(-1)!.text)![1]!;
-    return (credential: Record<string, unknown>) => on.app.request('/v1/invitations/redeem', json({ token, acceptedTermsVersion: CURRENT_TERMS.version, ...credential }, SAME_ORIGIN));
+    return Object.assign((credential: Record<string, unknown>) => on.app.request('/v1/invitations/redeem', json({ token, acceptedTermsVersion: CURRENT_TERMS.version, ...credential }, SAME_ORIGIN)), { profileId: firmId, token });
   }
   const owner: Person = await person(off, { displayName: 'Basel Sader' });
   const profileId = await businessOf(off, owner, 'Sader Studio');
   if (kind === 'co-owner') {
     expect((await off.app.request(`/v1/profiles/${profileId}/owner-invites`, json({ email }, { ...owner.auth, ...idem() }))).status).toBe(201);
     const token = /\/owner-invite#([A-Za-z0-9_-]{43})/.exec(mailed(off, email, 'owner-invite').at(-1)!.text)![1]!;
-    return (credential: Record<string, unknown>) =>
-      on.app.request('/v1/owner-invites/signup', json({ token, acceptedTermsVersion: CURRENT_TERMS.version, turnstileToken: 'ok', ...credential }, SAME_ORIGIN));
+    return Object.assign(
+      (credential: Record<string, unknown>) => on.app.request('/v1/owner-invites/signup', json({ token, acceptedTermsVersion: CURRENT_TERMS.version, turnstileToken: 'ok', ...credential }, SAME_ORIGIN)),
+      { profileId },
+    );
   }
   expect((await inviteAccountant(off, owner, profileId, email)).status).toBe(201);
   const token = inviteTokenFor(off, email);
   // signupFromInvite sends a password of its own: `undefined` leaves it out.
-  return (credential: Record<string, unknown>) => signupFromInvite(on, token, { password: undefined, turnstileToken: 'ok', ...credential });
+  return Object.assign((credential: Record<string, unknown>) => signupFromInvite(on, token, { password: undefined, turnstileToken: 'ok', ...credential }), { profileId });
 }
 
 describe.each(['firm', 'co-owner', 'accountant'] as const)('MUT-2599: a %s invitation', (kind) => {
@@ -104,6 +116,31 @@ describe.each(['firm', 'co-owner', 'accountant'] as const)('MUT-2599: a %s invit
     expect(await linked(on, uid)).toMatchObject({ userId: user.id });
     const signedIn = await on.app.request('/v1/auth/identity', json({ idToken }, SAME_ORIGIN));
     expect((await read(signedIn)).state).toBe('signed_in');
+  });
+
+  it('MUT-2599: after the redeem, GET /v1/me shows exactly the invited role', async () => {
+    const { off, on, idTokenFor } = setup();
+    const redeem = await invited(off, on, kind, email);
+    const { idToken } = idTokenFor(email);
+    expect((await redeem({ idToken })).status).toBeLessThan(300);
+    // A firm redeem makes the account only; the person signs in and accepts the invitation (MUT-306).
+    if (kind === 'firm') {
+      const signedIn = await on.app.request('/v1/auth/identity', json({ idToken }, SAME_ORIGIN));
+      const headers = { cookie: cookieOf(signedIn), ...SAME_ORIGIN };
+      const { invitationId } = await read(await on.app.request('/v1/invitations/check', json({ token: (redeem as { token?: string }).token }, SAME_ORIGIN)));
+      const accepted = await on.app.request(`/v1/invitations/${invitationId}/accept`, json({}, { ...headers, ...idem() }));
+      expect(accepted.status, await accepted.clone().text()).toBe(200);
+    }
+    const me = await meAfterSignIn(on, idToken);
+    const profile = me.profiles.find((p: { id: string }) => p.id === redeem.profileId);
+    const books = (me.clients ?? []).filter((c: { profileId: string }) => c.profileId === redeem.profileId);
+    if (kind === 'firm') expect([profile.role, profile.owned, books]).toEqual(['BOOKKEEPER', false, []]);
+    else if (kind === 'co-owner') expect([profile.owned, books]).toEqual([true, []]);
+    else {
+      // A grant, never a membership.
+      expect(profile).toBeUndefined();
+      expect(books).toMatchObject([{ profileId: redeem.profileId, status: 'active' }]);
+    }
   });
 
   it('refuses another address, an unverified one, a stale or unknown sign-in; nothing is made', async () => {
@@ -211,6 +248,64 @@ describe('MUT-2600: an account made for someone', () => {
     expect((await redeem(on, token, { idToken })).status).not.toBe(200);
     expect((await redeem(on, token, { idToken, claimCode: made.claimCode })).status).toBe(200);
     expect(await linked(on, uid)).toMatchObject({ userId: made.customer.userId });
+  });
+
+  async function accountantMade(off: AccountantHarness, on: AccountantHarness) {
+    const accountant = await person(off, { sharing: false, displayName: 'Hadi Khatib' });
+    await off.store.provision.setApproval({ userId: accountant.userId, enabled: true, createLimitPerDay: null, lookupLimitPerDay: null, at: off.now() });
+    const email = 'owner@cafe-nour.ps';
+    const res = await on.app.request('/v1/accountant/customers', json({ email, displayName: 'Samer Haddad', profileName: 'Café Nour', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', locale: 'en' }, { ...accountant.auth, ...idem() }));
+    expect(res.status).toBe(201);
+    const made = await read(res);
+    const token = /setup#([A-Za-z0-9_-]{43})/.exec(mailed(on, email, 'customer-setup').at(-1)!.text)![1]!;
+    return { email, made, token };
+  }
+
+  it('MUT-2600: a Barmajiyat account with another address is refused: no account, membership or session', async () => {
+    const { off, on, idTokenFor } = setup();
+    const operator = await operatorMade(off);
+    const { email, made, token } = await accountantMade(off, on);
+    for (const [link, invitedEmail, extra] of [[operator, 'made@studio.ps', {}], [token, email, { claimCode: made.claimCode }]] as const) {
+      const person = (await on.store.users.findByEmail(invitedEmail))!;
+      const before = await on.store.memberships.listByUser(person.id);
+      const { idToken, uid } = idTokenFor(`stranger-to-${invitedEmail}`);
+      const res = await redeem(on, link, { idToken, ...extra });
+      expect((await read(res.clone())).error.code).toBe('INVITE_EMAIL_MISMATCH');
+      expect(res.headers.get('set-cookie')).toBeNull();
+      expect(await exists(on, `stranger-to-${invitedEmail}`)).toBe(false);
+      expect(await linked(on, uid)).toBeNull();
+      expect(await on.store.sessions.countLiveForUser(person.id, on.now())).toBe(0);
+      expect(await on.store.memberships.listByUser(person.id)).toEqual(before);
+      // The link is still unused, for the invited address.
+      expect((await check(on, link)).state).toBe('valid');
+    }
+  });
+
+  it('MUT-2600: the invitation mails carry the Barmajiyat link and words, never the set-password ones', async () => {
+    const { off, on } = setup();
+    await operatorMade(off);
+    expect((await on.app.request('/v1/account-recovery', json({ email: 'made@studio.ps', turnstileToken: 'ok' }, SAME_ORIGIN))).status).toBe(202);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const { email, token } = await accountantMade(off, on);
+    const mails = [mailed(on, 'made@studio.ps', 'finish-setup').at(-1)!, mailed(on, email, 'customer-setup').at(-1)!];
+    expect(mails[0]!.text).toContain('sign in with your Barmajiyat account');
+    expect(mails[1]!.text).toContain('sign in with your Barmajiyat account');
+    for (const mail of mails) {
+      expect(`${mail.subject}\n${mail.text}\n${mail.html ?? ''}`).not.toMatch(/set (a|your) password|waiting for you to set/i);
+      // The link in the mail is one the setup page redeems with Barmajiyat, not with a password.
+      const link = /setup#([A-Za-z0-9_-]{43})/.exec(mail.text)![1]!;
+      expect(await check(on, link)).toMatchObject({ state: 'valid', barmajiyat: true });
+    }
+    expect(mails[1]!.text).toContain(`setup#${token}`);
+  });
+
+  it('MUT-2600: after the first sign-in, GET /v1/me lists the business made for the person', async () => {
+    const { off, on, idTokenFor } = setup();
+    const { email, made, token } = await accountantMade(off, on);
+    const { idToken } = idTokenFor(email);
+    expect((await redeem(on, token, { idToken, claimCode: made.claimCode })).status).toBe(200);
+    const me = await meAfterSignIn(on, idToken);
+    expect(me.profiles.find((p: { id: string }) => p.id === made.profile.id)).toMatchObject({ name: 'Café Nour', type: 'BUSINESS', owned: true });
   });
 
   it('a reset link of an account that has signed in still takes a password', async () => {

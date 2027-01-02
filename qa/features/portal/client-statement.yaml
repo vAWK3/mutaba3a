@@ -10,7 +10,7 @@ paths:
   - src/hosted/components/ledger/LedgerCard.tsx
   - src/hosted/format/statementCsv.ts
   - src/hosted/data/statementExport.ts
-  - src/lib/csv.ts
+  - server/src/period-pack/csv.ts
 # MUT-665 (ADR-355 point 9): the same drawer makes the two PDFs and manages the live link; the public page is /s#token.
   - src/hosted/components/ledger/StatementLinkSection.tsx
   - src/hosted/data/statementLinks.ts

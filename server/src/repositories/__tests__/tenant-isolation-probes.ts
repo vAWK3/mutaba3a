@@ -13,6 +13,12 @@ export { probes as LEDGER_PROBES };
 const office = (userId: string) => ({ userId, office: false });
 const approved: ApprovedReceiptFields = { occurredOn: '2026-12-05', amountMinor: '5000', currency: 'ILS', vendor: null, categoryId: null };
 
+// A Malafat firm's name (MAL-2041): the id is the calling key's own, so another firm's key renames only its own firm.
+write('organizations.renameMalafatFirm', async ({ s, org }) => {
+  await s.externalIdentities.syncMembers({ organizationId: org, tenantId: `t-${org}`, members: [], at: at(20), audit: [] });
+  return s.organizations.renameMalafatFirm(org, 'Renamed firm', at(20), []);
+});
+
 // Customers
 write('customers.create', ({ s, org }) => s.customers.create({ organizationId: org, name: 'New', email: null, phone: null, notes: null }, at(20)));
 read('customers.namesOf', ({ s, org, w }) => s.customers.namesOf(org, [w.customer.id]));
@@ -197,6 +203,7 @@ read('vendors.findByRegistration', ({ s, org }) => s.vendors.findByRegistration(
 read('vendors.findByName', ({ s, org }) => s.vendors.findByName(org, MARK));
 write('vendors.learnName', ({ s, org, w }) => s.vendors.learnName(org, w.vendor.id, 'Another name', at(20)));
 write('vendors.removeIfUnused', ({ s, org, w }) => s.vendors.removeIfUnused(org, w.unusedVendor.id));
+write('vendors.setCountry', ({ s, org, w }) => s.vendors.setCountry(org, w.vendor.id, 'CY', at(20)));
 
 // Expense receipts
 write('expenseReceipts.create', ({ s, make, w }) => s.expenseReceipts.create(make.receipt(w.expense.id), at(20)), 'on A’s expense');
@@ -381,9 +388,11 @@ write('bankStatementReads.remove', ({ s, org, w }) => s.bankStatementReads.remov
 // Issued documents
 // A has invoicing details, so it holds nothing (MUT-2791): B, which has none until the putIssuer probe below, is where the write works.
 writeOwn('issuing.holdContacts', ({ s, org }) => s.issuing.holdContacts(org, { phone: '050-0000000' }, at(20)));
+writeOwn('issuing.holdLetterhead', ({ s, org }) => s.issuing.holdLetterhead(org, { documentStyle: 'MINIMAL', signerName: 'Changed' }));
 write('issuing.putIssuer', ({ s, org, w }) => s.issuing.putIssuer(org, { ...issuerDetails, legalName: 'Changed' }, org === w.B ? null : 1, at(20)));
 read('issuing.getIssuer', ({ s, org }) => s.issuing.getIssuer(org));
 read('issuing.getHeldContacts', ({ s, org }) => s.issuing.getHeldContacts(org));
+read('issuing.getHeldLetterhead', ({ s, org }) => s.issuing.getHeldLetterhead(org));
 read('issuing.rulesFactsOf', ({ s, org }) => s.issuing.rulesFactsOf([org]));
 read('issuing.getSetup', ({ s, org }) => s.issuing.getSetup(org));
 read('issuing.counters', ({ s, org }) => s.issuing.counters(org));

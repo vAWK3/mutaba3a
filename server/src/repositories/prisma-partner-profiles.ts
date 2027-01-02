@@ -85,6 +85,8 @@ export function prismaPartnerProfiles(db: () => PrismaClient, malafatPays: () =>
           });
           await tx.membership.create({ data: { userId: input.ownerUserId, organizationId: organization.id, role: 'OWNER', createdAt: input.at } });
           await tx.businessTeam.create({ data: { organizationId: organization.id, source: 'TEAM', mirroredMemberIds: [], updatedAt: input.at } });
+          // MUT-2898: with the record, so a stop right after it still leaves the details to be taken.
+          await tx.teamDetailsCarry.create({ data: { organizationId: organization.id, updatedAt: input.at } });
           await giveBusinessRole(tx, input.ownerUserId, input.at);
           const integration = input.connection
             ? await tx.integration.create({ data: { organizationId: organization.id, ...input.connection, displayName: input.name, status: 'CONNECTED', connectedByApiKeyId: null, connectedAt: input.at } })

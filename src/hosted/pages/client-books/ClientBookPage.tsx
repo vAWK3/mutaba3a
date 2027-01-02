@@ -83,6 +83,7 @@ import {
   type ClientBookSearch,
   type Period,
 } from './clientBooksRules';
+import { useShownName } from '../../data/businessName';
 
 /**
  * `/client-books/$profileId` (MUT-562, layout C2/C3): one client's book, read-only. "{owner} · {profile}" with the
@@ -124,10 +125,11 @@ export function ClientBookPage({ profileId, search, setSearch }: ClientBookPageP
 }
 
 function NeedsPlan({ client }: { client: AccountantClientWithStats }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
   return (
     <section className="hp-empty hp-client-gone" role="status">
-      <h1>{t('hosted.clientBooks.needsPlanTitle', { profile: client.name })}</h1>
+      <h1>{t('hosted.clientBooks.needsPlanTitle', { profile: bizName(client) })}</h1>
       <AccountantPlanLead text={t('hosted.clientBooks.planPrompt', { count: 3 })} />
       <AccountantPlanOffer returnPath={`/client-books/${client.profileId}`} place="client_books" />
       <Link to="/client-books" className="btn btn-secondary btn-md">
@@ -138,8 +140,9 @@ function NeedsPlan({ client }: { client: AccountantClientWithStats }) {
 }
 
 function NoLongerShared({ client }: { client: AccountantClientWithStats | null }) {
+  const bizName = useShownName();
   const { t } = useLanguage();
-  const profile = client?.name ?? '';
+  const profile = client ? bizName(client) : '';
   return (
     <section className="hp-empty hp-client-gone" role="status">
       <Scene name="share-ended" motion="drop-in" />
@@ -153,6 +156,7 @@ function NoLongerShared({ client }: { client: AccountantClientWithStats | null }
 }
 
 function ClientBook({ client, search, setSearch, onGone }: { client: AccountantClientWithStats; search: ClientBookSearch; setSearch: (next: ClientBookSearch) => void; onGone: () => void }) {
+  const bizName = useShownName();
   const { t, language, direction } = useLanguage();
   const [current] = useState(() => monthOfDate(new Date()));
   const profileId = client.profileId;
@@ -168,7 +172,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   const office = client.canWrite !== undefined;
   const writes = canWriteClient(client);
   const books = useClientBooks();
-  const nameOf = (id: string) => books.data?.items.find((item) => item.profileId === id)?.name ?? '';
+  const nameOf = (id: string) => bizName(books.data?.items.find((item) => item.profileId === id) ?? { name: '' });
   const nav = usePortalNav();
   const me = useMe();
   const [order] = useState(() => {
@@ -301,7 +305,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
     <div className="hp-desk hp-client-book" data-travel={String(travel)}>
       <header className="hp-page-header hp-client-book-head">
         {office || nav ? (
-          <ClientBookBand profileId={profileId} name={client.name} ownerName={client.ownerName} step={step} nameOf={nameOf} readOnly={writes ? null : office ? t('hosted.officeBook.readOnlyOff') : t('hosted.clientBooks.readOnly', { date: dayLabel(client.sharedSince, language) })} search={search as Record<string, unknown>} />
+          <ClientBookBand profileId={profileId} name={bizName(client)} ownerName={client.ownerName} step={step} nameOf={nameOf} readOnly={writes ? null : office ? t('hosted.officeBook.readOnlyOff') : t('hosted.clientBooks.readOnly', { date: dayLabel(client.sharedSince, language) })} search={search as Record<string, unknown>} />
         ) : (
           <>
             <Link to="/client-books" className="hp-back">
@@ -310,10 +314,10 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
             <h1>
               {client.ownerName ? (
                 <>
-                  <bdi dir="auto">{client.ownerName}</bdi> · <bdi dir="auto">{client.name}</bdi>
+                  <bdi dir="auto">{client.ownerName}</bdi> · <bdi dir="auto">{bizName(client)}</bdi>
                 </>
               ) : (
-                <bdi dir="auto">{client.name}</bdi>
+                <bdi dir="auto">{bizName(client)}</bdi>
               )}
             </h1>
             <p className="hp-read-only-line">{t('hosted.clientBooks.readOnly', { date: dayLabel(client.sharedSince, language) })}</p>
@@ -325,7 +329,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
             {t('hosted.booksCheck.title')}
           </Link>
         )}
-        <ClientReceiptEmail profileId={profileId} profileName={client.name} />
+        <ClientReceiptEmail profileId={profileId} profileName={bizName(client)} />
         {nav && (
           <>
             {conversationsOn && (
@@ -352,7 +356,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
         )}
       </header>
       {nav && vatItem && (
-        <ClientPeriodStrip profileId={profileId} name={client.name} item={vatItem} next={nextId ? { profileId: nextId, name: nameOf(nextId) } : null} onNext={goNext} onAsk={() => openPanel('ask')} onPeriod={() => openPanel('period')} />
+        <ClientPeriodStrip profileId={profileId} name={bizName(client)} item={vatItem} next={nextId ? { profileId: nextId, name: nameOf(nextId) } : null} onNext={goNext} onAsk={() => openPanel('ask')} onPeriod={() => openPanel('period')} />
       )}
       {/* MUT-1952 (ADR-560): the issues the Tax Authority holds for this client's allocation numbers; nothing while there are none. */}
       <ClientHolds profileId={profileId} />

@@ -8,6 +8,7 @@ import { api, type HostedProfile, type Me } from '../api/client';
 import { visibleProfiles } from '../data/visibleProfiles';
 import { ME_KEY, useMe } from '../session/me';
 import { RadioCards } from './RadioCards';
+import { useShownName } from '../data/businessName';
 
 /**
  * MUT-2134 (epic MUT-2120, ADR-638, wireframe A): the first expense or income, with two or more shown profiles and no
@@ -25,6 +26,7 @@ function opensEntry(search: Record<string, unknown>): boolean {
 }
 
 export function WhereLoggingStartsDialog({ profile }: { profile: Pick<HostedProfile, 'id'> }) {
+  const bizName = useShownName();
   const t = useT();
   const titleId = useId();
   const me = useMe();
@@ -46,7 +48,7 @@ export function WhereLoggingStartsDialog({ profile }: { profile: Pick<HostedProf
   const shown = visibleProfiles(me, me.profiles);
   if (shown.length < 2 || me.user.defaultProfileId || !opensEntry(search) || dismissedAt === href) return null;
   // Business profiles first, Personal last: the order the landing falls back on.
-  const options = [...shown.filter((p) => !p.isPersonalDefault), ...shown.filter((p) => p.isPersonalDefault)].map((p) => ({ value: p.id, label: p.name }));
+  const options = [...shown.filter((p) => !p.isPersonalDefault), ...shown.filter((p) => p.isPersonalDefault)].map((p) => ({ value: p.id, label: bizName(p) }));
   return (
     <BlockingDialog labelledBy={titleId} className="hp-card hp-signin-card hp-terms-dialog">
       <h2 id={titleId}>{t('hosted.settings.landing.title')}</h2>

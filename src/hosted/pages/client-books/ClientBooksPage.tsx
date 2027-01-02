@@ -72,6 +72,7 @@ import { useDeskRequests, type DeskRequests } from './requests/useDeskRequests';
 import { heldByClient } from './heldInvoices';
 import { useDeskWaitingList } from '../../data/waitingQueries';
 import { useDeskPlace, useKeepDeskTab, useKeptScroll } from './deskPlace';
+import { useShownName } from '../../data/businessName';
 
 /**
  * `/client-books` (MUT-562, layout C1): the accountant's desk, every client book shared with them. MUT-768 (accountant
@@ -93,6 +94,7 @@ const PHONE_QUERY = '(max-width: 600px)';
 const ACTIVATING_TICK_MS = 5_000;
 
 export function ClientBooksPage() {
+  const bizName = useShownName();
   const { t } = useLanguage();
   const books = useClientBooks();
   const search = useSearch({ strict: false }) as DeskSearch;
@@ -202,7 +204,7 @@ export function ClientBooksPage() {
         today,
       )
         .slice(0, isPhone ? undefined : DROPDOWN_CLIENTS)
-        .map((row) => ({ profileId: row.client!.profileId, name: row.name, ownerName: row.ownerName, clientNumber: row.client!.clientNumber ?? null, matched: matchOf.get(row.key)! }))
+        .map((row) => ({ profileId: row.client!.profileId, name: bizName(row), ownerName: row.ownerName, clientNumber: row.client!.clientNumber ?? null, matched: matchOf.get(row.key)! }))
     : [];
   const results: DeskResult[] = [
     ...clientResults.map((client) => ({ kind: 'client' as const, client })),
@@ -322,7 +324,7 @@ export function ClientBooksPage() {
   const drawers = (
     <>
       {search.newCustomer && approved && <AddCustomerDrawer onClose={closeDrawers} />}
-      {vatRow?.client && vatBy?.has(vatRow.client.profileId) && <VatPeriodDrawer profileId={vatRow.client.profileId} name={vatRow.name} item={vatBy?.get(vatRow.client.profileId)} onClose={closeDrawers} />}
+      {vatRow?.client && vatBy?.has(vatRow.client.profileId) && <VatPeriodDrawer profileId={vatRow.client.profileId} name={bizName(vatRow)} item={vatBy?.get(vatRow.client.profileId)} onClose={closeDrawers} />}
       {clientRow?.client && <ClientDrawer key={clientRow.key} row={clientRow} onClose={closeDrawers} manager={managed ? { choices: managers, canEdit: isPartnerOfOffice } : null} />}
       {identityOn && search.ranges && <NumberRangesDrawer onClose={closeDrawers} />}
       {contactRow?.client && <ClientContactDrawer key={contactRow.key} row={contactRow} onClose={closeDrawers} />}
@@ -610,6 +612,7 @@ function useDeskMatches(items: readonly DeskRow[], query: string) {
 }
 
 function ClientBooksTable({ identity, onClient, items, query, filter, manager, vatBy, vatFilter, filing, isPhone, nav, held, requests, sort, onSort, now, onContact, onVat, onSubscribe, onOpen }: TableProps) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const tp = useTp();
   // MUT-1412: the table sorts by No. or Client name on a tap of the header; a second tap returns to the desk's own order.
@@ -662,14 +665,14 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
         cell: (row) => (
           <>
             {row.client && row.state !== 'ended' && !needsPlan(row.client) ? (
-              <Link to="/client-books/$profileId" params={{ profileId: row.client.profileId }} aria-label={t('hosted.clientBooks.open', { profile: row.name })}>
+              <Link to="/client-books/$profileId" params={{ profileId: row.client.profileId }} aria-label={t('hosted.clientBooks.open', { profile: bizName(row) })}>
                 <Lit on={searched && matchOf.get(row.key) === 'name'}>
-                  <bdi dir="auto">{row.name}</bdi>
+                  <bdi dir="auto">{bizName(row)}</bdi>
                 </Lit>
               </Link>
             ) : (
               <Lit on={searched && matchOf.get(row.key) === 'name'}>
-                <bdi dir="auto">{row.name}</bdi>
+                <bdi dir="auto">{bizName(row)}</bdi>
               </Lit>
             )}
             {row.ownerName && row.ownerName !== row.name && (
@@ -696,7 +699,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
               </div>
             )}
             {identity && row.client && row.state !== 'ended' && !needsPlan(row.client) && (
-              <button type="button" className="hp-link-button press" onClick={() => onClient(row)} aria-label={t('hosted.desk.identity.openAria', { profile: row.name })} data-testid="client-open-drawer">
+              <button type="button" className="hp-link-button press" onClick={() => onClient(row)} aria-label={t('hosted.desk.identity.openAria', { profile: bizName(row) })} data-testid="client-open-drawer">
                 {t('hosted.desk.identity.details')}
               </button>
             )}
@@ -841,7 +844,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
                           {phone}
                         </bdi>
                       ) : (
-                        <button type="button" className="hp-link-button press hp-muted" onClick={() => onContact(row)} aria-label={t('hosted.desk.contact.aria', { profile: row.name })}>
+                        <button type="button" className="hp-link-button press hp-muted" onClick={() => onContact(row)} aria-label={t('hosted.desk.contact.aria', { profile: bizName(row) })}>
                           <bdi dir="ltr">{phone}</bdi>
                         </button>
                       )}
@@ -849,7 +852,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
                   </div>
                 ) : (
                   <div>
-                    <button type="button" className="hp-link-button press" onClick={() => onContact(row)} aria-label={t('hosted.desk.contact.aria', { profile: row.name })}>
+                    <button type="button" className="hp-link-button press" onClick={() => onContact(row)} aria-label={t('hosted.desk.contact.aria', { profile: bizName(row) })}>
                       {t('hosted.desk.contact.addPhone')}
                     </button>
                   </div>
@@ -899,11 +902,11 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
                 );
                 // MUT-2543: the period is confirmed in the client's book, beside its entries
                 return nav && period ? (
-                  <Link to="/client-books/$profileId" params={{ profileId: row.client.profileId }} className="hp-vat-cell" aria-label={t('hosted.vat.openAria', { profile: row.name })}>
+                  <Link to="/client-books/$profileId" params={{ profileId: row.client.profileId }} className="hp-vat-cell" aria-label={t('hosted.vat.openAria', { profile: bizName(row) })}>
                     {inside}
                   </Link>
                 ) : (
-                  <button type="button" className="hp-vat-cell" onClick={() => onVat(row)} aria-label={t('hosted.vat.openAria', { profile: row.name })}>
+                  <button type="button" className="hp-vat-cell" onClick={() => onVat(row)} aria-label={t('hosted.vat.openAria', { profile: bizName(row) })}>
                     {inside}
                   </button>
                 );

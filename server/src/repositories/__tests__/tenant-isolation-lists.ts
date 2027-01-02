@@ -20,6 +20,10 @@ export const OPERATOR_ONLY: readonly Listed[] = [
     methods: ['businessTeams.listTeamSourced', 'businessTeams.record', 'businessTeams.addMirrored'],
   },
   {
+    reason: 'MUT-2898: taking a new business’s details from the Team service, on its owner’s visit or an app’s sign-up, beneath the guard; names of fields only.',
+    methods: ['businessTeams.pendingDetails', 'businessTeams.claimDetails', 'businessTeams.noteDetails', 'businessTeams.releaseDetails', 'businessTeams.endDetails'],
+  },
+  {
     reason: 'Provisioning by the operator: it mints the key that will name the organization.',
     methods: ['apiKeys.create'],
   },
@@ -269,7 +273,7 @@ export const NOT_AN_ORGANIZATIONS: readonly Listed[] = [
   },
   {
     reason: 'The organization row itself, or the lookup that finds which organization a request is for: routes compare it with the memberships of the person or the key.',
-    methods: ['organizations.getById', 'organizations.getByIds', 'organizations.getBySlug', 'organizations.list', 'organizations.updateOwned', 'organizations.typeChangeImpact', 'organizations.setRequireApproval', 'organizations.closeMonth', 'organizations.reopenMonth', 'apiKeys.findByPrefix', 'sessions.findByDigest', 'integrations.findByProviderAndTenant'],
+    methods: ['businessBrand.names', 'organizations.getById', 'organizations.getByIds', 'organizations.getBySlug', 'organizations.list', 'organizations.updateOwned', 'organizations.typeChangeImpact', 'organizations.setRequireApproval', 'organizations.closeMonth', 'organizations.reopenMonth', 'apiKeys.findByPrefix', 'sessions.findByDigest', 'integrations.findByProviderAndTenant'],
   },
   {
     reason: 'Keyed by the person, their email, session or sign-in challenge: a row on no organization. The route passes the signed-in user’s.',

@@ -15,6 +15,7 @@ import type { DeskRequests } from './requests/useDeskRequests';
 import { managerName } from './managerRules';
 import { edgeOf, pillOf, type DeskRow } from './deskRules';
 import type { ClientVat } from './vatPeriodRules';
+import { useShownName } from '../../data/businessName';
 
 
 /**
@@ -63,6 +64,7 @@ export function DeskList({ rows, vatBy, now, label, onContact, payslips, hints, 
 const needsPlan = (client: AccountantClientWithStats | null) => (client as { needsPlan?: boolean } | null)?.needsPlan === true;
 
 function DeskListRow({ row, item, now, onContact, payslips, hint, managers, more, requests }: { requests: DeskRequests; more: DeskListMore | null; managers: DeskListProps['managers']; row: DeskRow; item: ClientVat | undefined; now: Date; onContact: (row: DeskRow) => void; payslips: DeskListProps['payslips']; hint: string | null }) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const slips = payslips && row.client && row.state !== 'ended' ? monthCount(payslips.by.get(row.client.profileId)) : null;
   const edge = edgeOf(row, item, now);
@@ -77,11 +79,11 @@ function DeskListRow({ row, item, now, onContact, payslips, hint, managers, more
     <li className={['hp-desk-list-row', more ? 'hp-desk-list-row--more' : '', edge ? `hp-edge-${edge}` : '', row.state === 'ended' ? 'hp-row-ended' : ''].filter(Boolean).join(' ')}>
       <div className="hp-desk-list-main">
         {openable ? (
-          <Link to="/client-books/$profileId" params={{ profileId: row.client!.profileId }} aria-label={t('hosted.clientBooks.open', { profile: row.name })}>
-            <bdi dir="auto">{row.name}</bdi>
+          <Link to="/client-books/$profileId" params={{ profileId: row.client!.profileId }} aria-label={t('hosted.clientBooks.open', { profile: bizName(row) })}>
+            <bdi dir="auto">{bizName(row)}</bdi>
           </Link>
         ) : (
-          <bdi dir="auto">{row.name}</bdi>
+          <bdi dir="auto">{bizName(row)}</bdi>
         )}
         <MatchHint value={hint} />
         {managers && row.client && (
@@ -118,24 +120,24 @@ function DeskListRow({ row, item, now, onContact, payslips, hint, managers, more
       {more ? (
         <div className="hp-desk-list-actions">
           {openable && (
-            <Button variant="ghost" size="sm" onClick={() => onContact(row)} aria-label={t('hosted.desk.contact.aria', { profile: row.name })}>
+            <Button variant="ghost" size="sm" onClick={() => onContact(row)} aria-label={t('hosted.desk.contact.aria', { profile: bizName(row) })}>
               {t('hosted.desk.contact.title')}
             </Button>
           )}
           {openable && more.identity && (
-            <Button variant="ghost" size="sm" onClick={() => more.onClient(row)} aria-label={t('hosted.desk.identity.openAria', { profile: row.name })}>
+            <Button variant="ghost" size="sm" onClick={() => more.onClient(row)} aria-label={t('hosted.desk.identity.openAria', { profile: bizName(row) })}>
               {t('hosted.desk.identity.details')}
             </Button>
           )}
           {openable && more.vat && !item?.period && (
-            <Button variant="ghost" size="sm" onClick={() => more.onVat(row)} aria-label={t('hosted.vat.openAria', { profile: row.name })}>
+            <Button variant="ghost" size="sm" onClick={() => more.onVat(row)} aria-label={t('hosted.vat.openAria', { profile: bizName(row) })}>
               {t('hosted.vat.unset')}
             </Button>
           )}
           <DeskRowActions row={row} all onOpen={more.onOpen} onSubscribe={more.onSubscribe} canAsk={requests.canAsk} />
         </div>
       ) : openable && (
-        <Button variant="ghost" size="sm" onClick={() => onContact(row)} aria-label={t('hosted.desk.contact.aria', { profile: row.name })}>
+        <Button variant="ghost" size="sm" onClick={() => onContact(row)} aria-label={t('hosted.desk.contact.aria', { profile: bizName(row) })}>
           {t('hosted.desk.contact.title')}
         </Button>
       )}

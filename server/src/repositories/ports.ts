@@ -2,6 +2,7 @@ import type { TeamInviteRef } from '../accountants/team-offer.js';
 import type { CopyKind } from '../issuing/copies.js';
 import type { ClearanceToWrite } from '../issuing/clearance.js';
 import type { Contacts, ContactsPatch } from '../issuing/held-contacts.js';
+import type { HeldLetterhead } from '../issuing/held-letterhead.js';
 import type { PaperCopyRepository } from '../business-papers/copies.js';
 import type { DocumentRequestRepository } from '../document-requests/records.js';
 import type { OrganizationRulesFacts } from '../jurisdictions/organization.js';
@@ -972,6 +973,24 @@ export interface BusinessTeamRepository {
   record(input: { organizationId: string; source: 'MIRROR' | 'TEAM'; mirroredMemberIds: readonly string[]; at: Date }): Promise<void>;
   /** Adds rows to what a MIRROR record already names, in one statement, so ids another writer recorded meanwhile stay. False: no MIRROR record. */
   addMirrored(input: { organizationId: string; memberIds: readonly string[]; at: Date }): Promise<boolean>;
+  /** MUT-2898: the ones among these businesses whose details in the Team service are still to be taken. `addFromTeam` marks each new one. */
+  pendingDetails(organizationIds: readonly string[]): Promise<string[]>;
+  /** Takes the work until `until`, in one statement: null when there is none, or another visit has it. */
+  claimDetails(input: { organizationId: string; at: Date; until: Date }): Promise<TeamDetailsCarry | null>;
+  noteDetails(input: TeamDetailsCarry & { organizationId: string; at: Date }): Promise<void>;
+  /** Gives the work back before its time. */
+  releaseDetails(organizationId: string): Promise<void>;
+  /** The details were taken, or there are none: never asked again. */
+  endDetails(organizationId: string): Promise<void>;
+}
+/** MUT-2898: how far taking a business's details from the Team service got. */
+export interface TeamDetailsCarry {
+  /** The Team version all of which is saved here; null = none yet. */
+  savedAs: string | null;
+  /** The names, never the values, of what was saved from Team. */
+  fields: string[];
+  /** The business identity version right after the last of those saves; null = somebody else changed the business since. */
+  identityVersion: number | null;
 }
 
 export type LinkIdentityOutcome = { linked: true; identity: BarmajiyatIdentityRecord; created: boolean } | { linked: false; reason: 'UID_TAKEN' | 'USER_LINKED' };
@@ -9558,7 +9577,12 @@ export interface BusinessBrandRecord {
 
 export type BusinessBrandInput = Omit<BusinessBrandRecord, 'version' | 'updatedAt'>;
 
+/** MUT-2861: the names a business filled in per language; a language left out has none. */
+export type BusinessNames = Partial<Record<BrandLocale, string>>;
+
 export interface BusinessBrandRepository {
+  /** MUT-2861: of these businesses, those with a name in some language. Anyone who belongs to a business reads them. */
+  names(organizationIds: readonly string[]): Promise<Map<string, BusinessNames>>;
   get(organizationId: string): Promise<BusinessBrandRecord | null>;
   /**
    * Writes the whole brand (the route merged the patch) when `expectedVersion` is the stored one (0 = no row yet), its
@@ -10421,6 +10445,10 @@ export interface IssuingRepository {
    * moves the business identity version and tells connected partner apps, in the same transaction.
    */
   holdContacts(organizationId: string, patch: ContactsPatch, at: Date): Promise<{ kind: 'held'; contacts: Contacts; changed: Array<keyof Contacts> } | { kind: 'issuer_exists'; version: number }>;
+  /** MUT-2898: the letterhead's style and signer held until the details exist (both null once they do). */
+  getHeldLetterhead(organizationId: string): Promise<HeldLetterhead>;
+  /** Replaces them while there are no details; nothing written otherwise. */
+  holdLetterhead(organizationId: string, letterhead: HeldLetterhead): Promise<'held' | 'issuer_exists'>;
   /**
    * MUT-2639 (ADR-785): what picks each organization's rules, in one read: its confirmed billing country, else its issuer
    * details' country, else null; with its own time zone and currency. An organization that is gone is absent.
@@ -10428,7 +10456,7 @@ export interface IssuingRepository {
   rulesFactsOf(organizationIds: readonly string[]): Promise<Map<string, OrganizationRulesFacts>>;
   /**
    * Creates the details (expectedVersion null) or updates them (If-Match); `stale` on a version mismatch. MUT-2791: a
-   * create takes the held contacts where `input` has none, and clears them.
+   * create takes the held contacts where `input` has none, and clears them. MUT-2898: the held letterhead likewise.
    */
   putIssuer(organizationId: string, input: IssuerDetailsInput, expectedVersion: number | null, at: Date): Promise<UpdateResult<IssuerDetailsRecord> | { kind: 'created'; record: IssuerDetailsRecord }>;
   /** MUT-646: the setup's progress; null before any step was taken. */

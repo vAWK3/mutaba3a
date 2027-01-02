@@ -13,6 +13,7 @@ import { BODY_MAX, bodiesOf, fromDisplay, insertAt, localesOffered, MESSAGE_LOCA
 import { MessagePreview } from './MessagePreview';
 import { LangTextarea } from './LangTextarea';
 import { VariableChips } from './VariableChips';
+import { useShownName } from '../../../data/businessName';
 
 type Failure = 'save' | 'stale' | 'amount' | 'long' | null;
 
@@ -24,6 +25,7 @@ const emptyTexts = (): Record<MessageLocale, string> => ({ ar: '', en: '', he: '
  * client the accountant picks. A save adds a version (PATCH with If-Match); a stale one says so and reloads.
  */
 export function TemplateEditor({ id, onClose, onSaved }: { id: string | 'new'; onClose: () => void; onSaved: (id: string) => void }) {
+  const bizName = useShownName();
   const { t, language } = useLanguage();
   const labelOf = (variable: MessageVariable) => t(`hosted.msg.var.${variable}`);
   const templates = useMessageTemplates();
@@ -199,7 +201,7 @@ export function TemplateEditor({ id, onClose, onSaved }: { id: string | 'new'; o
               <option value="">{t('hosted.msg.ed.noClient')}</option>
               {readable.map((book) => (
                 <option key={book.profileId} value={book.profileId}>
-                  {book.name}
+                  {bizName(book)}
                 </option>
               ))}
             </select>

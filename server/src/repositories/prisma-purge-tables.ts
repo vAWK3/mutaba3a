@@ -218,6 +218,8 @@ export const PURGE_PROFILE_TABLES = [
   'regular_dismissals',
   // BAR-46: what the business's team in the Team service was last known as (also ON DELETE CASCADE).
   'business_teams',
+  // MUT-2898: its details in the Team service still to be taken (also ON DELETE CASCADE).
+  'team_details_carries',
   // MUT-2505: who manages employees there, and the setup's write lease (also ON DELETE CASCADE).
   'setup_people_editors',
   'setup_write_leases',

@@ -60,6 +60,7 @@ import { calendarDayOf, publicInviteGuard } from './invite-shared.js';
 import { PERSON } from './security.js';
 import { IdempotencyHeaderSchema } from './shared.js';
 import { businessTrialStarted, type TrialEvents } from '../billing/trial-events.js';
+import { businessName, profileNamesOf } from '../business-brand/names.js';
 
 /**
  * MUT-1098 (ADR-387, epic MUT-1097): a Business profile's main owner invites a partner to own it with them.
@@ -225,7 +226,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
         locale: invite.locale,
         vars: {
           inviterName: inviter.displayName.trim() || inviter.email,
-          profileName: organization.name,
+          profileName: await businessName(store, organization, invite.locale),
           link: ownerInviteUrl(portalOrigin(c), token),
           expiresOn: calendarDayOf(invite.expiresAt, organization.timezone),
         },
@@ -249,7 +250,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
         to: invite.inviteEmail,
         template: 'owner-handover',
         locale: invite.locale,
-        vars: { name: from.displayName.trim() || from.email, profileName: organization.name, link: ownerInviteUrl(portalOrigin(c), token), expiresOn: calendarDayOf(invite.expiresAt, organization.timezone) },
+        vars: { name: from.displayName.trim() || from.email, profileName: await businessName(store, organization, invite.locale), link: ownerInviteUrl(portalOrigin(c), token), expiresOn: calendarDayOf(invite.expiresAt, organization.timezone) },
         idempotencyKey: `owner-handover:${invite.id}`,
       });
       if (result.status !== 'sent') logger.info({ template: 'owner-handover', outcome: result.status }, 'handover request not sent');
@@ -267,7 +268,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
         to: from.email,
         template: 'owner-handed-over',
         locale: from.locale,
-        vars: { name: receiver.displayName.trim() || receiver.email, profileName: organization.name, link: `${portalOrigin(c).replace(/\/+$/, '')}/p/${organization.id}` },
+        vars: { name: receiver.displayName.trim() || receiver.email, profileName: await businessName(store, organization, from.locale), link: `${portalOrigin(c).replace(/\/+$/, '')}/p/${organization.id}` },
         idempotencyKey: `owner-handed-over:${inviteId}`,
       });
       if (result.status !== 'sent') logger.info({ template: 'owner-handed-over', outcome: result.status }, 'handed-over note not sent');
@@ -419,6 +420,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
         {
           kind: invite.kind,
           profileName: organization.name,
+          ...(await profileNamesOf(store, organization.id)),
           inviterName: inviter ? inviter.displayName.trim() || inviter.email : null,
           maskedEmail: maskEmail(invite.inviteEmail),
           state: reason === 'expired' ? ('expired' as const) : ('open' as const),

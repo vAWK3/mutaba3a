@@ -6,6 +6,7 @@ import { todayIn } from '../dates.js';
 import type { Logger } from '../logger.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { vatPackFor } from './pack.js';
+import { businessName } from '../business-brand/names.js';
 
 export interface PeriodReadyMailDeps {
   store: LedgerStore;
@@ -52,7 +53,7 @@ export async function notifyAccountantsPeriodReady(deps: PeriodReadyMailDeps, or
         template: 'period-ready',
         locale: accountant.locale,
         vars: {
-          profileName: organization.name,
+          profileName: await businessName(deps.store, organization, accountant.locale),
           period: { kind: period.kind, year: period.year, firstMonth: period.firstMonth, lastMonth: period.lastMonth },
           expenses: counts?.expenses ?? 0,
           withReceipt: counts?.withReceipt ?? 0,
