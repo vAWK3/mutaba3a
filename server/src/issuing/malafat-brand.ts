@@ -123,9 +123,12 @@ export interface FixLinkContext {
 /** The items that are the firm's printed details: for someone who can't change them, they are fixed in Malafat. */
 const PRINTED_ITEMS: ReadonlySet<MissingItem['item']> = new Set(['firmName', 'taxIdentity', 'vatId', 'dealerType']);
 
-/** MUT-2913: no link to fields Business details shows read-only to this person. */
+/**
+ * MUT-2913: no link to fields Business details shows read-only to this person. Applied to the linked items: an item
+ * that was MTB3A's gets no Malafat link in its place, since Malafat shows these details read-only too.
+ */
 export function lockedItems(items: readonly MissingItem[]): MissingItem[] {
-  return items.map((i) => (PRINTED_ITEMS.has(i.item) && i.fixIn === 'MTB3A' ? { ...i, fixIn: 'MALAFAT' as const } : i));
+  return items.map((i) => (PRINTED_ITEMS.has(i.item) && i.fixIn === 'MTB3A' ? { item: i.item, source: i.source, required: i.required, fixIn: 'MALAFAT' as const } : i));
 }
 
 /**

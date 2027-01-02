@@ -1108,12 +1108,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
    * without them (Malafat refuses them on those pages). `returnTo` rides along only when it is a page of this portal (the
    * phone opens the same host). MUT-1883: an MTB3A item links to its portal page for everyone who opens the page.
    */
-  async function fixLinksFor(c: Context<AppEnv>, found: readonly MissingItem[], pack: BrandPackRecord | null, returnTo: string | null = null): Promise<MissingItem[]> {
+  async function fixLinksFor(c: Context<AppEnv>, items: readonly MissingItem[], pack: BrandPackRecord | null, returnTo: string | null = null): Promise<MissingItem[]> {
     const { organization, user, membershipRole } = sessionAuth(c);
-    const items = printedIsLocked(organization, c.get('malafatFirmIssuing'), user.id) ? lockedItems(found) : found;
     // MUT-1883: Malafat's templates outlive the pack on the profile's Malafat connection (the import copies them there).
     const malafat = pack?.links ?? (items.some((i) => i.fixIn === 'MALAFAT') ? await store.integrations.fixLinksOf(organization.id, 'MALAFAT') : null);
-    return withFixUrls(items, { malafat, partner: ownsProfile(organization, user.id, membershipRole), returnTo: portalPage(c, returnTo), portalOrigin: tax.portalOrigin, profileId: organization.id });
+    const linked = withFixUrls(items, { malafat, partner: ownsProfile(organization, user.id, membershipRole), returnTo: portalPage(c, returnTo), portalOrigin: tax.portalOrigin, profileId: organization.id });
+    return printedIsLocked(organization, c.get('malafatFirmIssuing'), user.id) ? lockedItems(linked) : linked;
   }
 
   /**
