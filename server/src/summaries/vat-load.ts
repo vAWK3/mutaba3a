@@ -4,9 +4,9 @@ import { COUNTED } from '../expenses/approval.js';
 import { isTaxInvoiceKind } from '../expenses/backing.js';
 import { amountBackingOfReceivable, type IncomeBackingFacts } from '../income/amount-backing.js';
 import { listAll } from '../repositories/list-all.js';
-import type { BillCursor, ExpenseCursor, LedgerStore, PageCursor, ReceivableRecord } from '../repositories/ports.js';
+import type { BillCursor, ExpenseCursor, LedgerStore, PageCursor, LinkedDocumentRow, ReceivableRecord } from '../repositories/ports.js';
 import { billsRequestShare, documentsReceipt } from '../issuing/receipt-invoice.js';
-import { countsThroughOwed, countedByItself, outputVatRowOfCreditNote, outputVatRowOfDocument, outputVatRowsOf, paidMoneyOf, paidOwedBy, paymentIdsOf, type OutputFacts, type OwedCredit, type PaidMoney } from './output-vat.js';
+import { countsThroughOwed, countedByItself, outputVatRowOfCreditNote, outputVatRowOfDocument, outputVatRowsOf, paidMoneyOf, paidOwedBy, paymentIdsOf, shekelsOf, type Shekels, type OutputFacts, type OwedCredit, type PaidMoney } from './output-vat.js';
 import { vatRowsOf, type VatRow, type VatSources } from './vat-summary.js';
 
 /**
@@ -77,6 +77,19 @@ export async function vatSourcesOf(store: LedgerStore, organizationId: string, f
   return { rows: vatRowsOf(all), sources: all };
 }
 
+/** MUT-2871: the frozen shekels on the documents behind the Owed, by document and by the ledger credit a credit note made. */
+function shekelsBehind(rows: readonly LinkedDocumentRow[]) {
+  const documents = new Map<string, Shekels>();
+  const credits = new Map<string, Shekels>();
+  for (const d of rows) {
+    const frozen = shekelsOf(d);
+    if (!frozen) continue;
+    documents.set(d.id, frozen);
+    if (d.docType === 'CREDIT_NOTE' && d.creditId) credits.set(d.creditId, frozen);
+  }
+  return { documents, credits };
+}
+
 interface UnownedInvoice {
   kind: 'receipt' | 'request';
   shareReceivableId: string | null;
@@ -105,7 +118,7 @@ async function creditedInvoicesOf(store: LedgerStore, organizationId: string, id
  * payment requests' cancellations. Which documents back an Owed is the income backing's own selection
  * (`amountBackingOfReceivable`), so the VAT and the Owed's state read the same documents. An Owed with none is absent.
  */
-async function outputFactsOf(store: LedgerStore, organizationId: string, owed: readonly Pick<ReceivableRecord, 'id' | 'origin' | 'originId' | 'creditedMinor' | 'vatMinor'>[], dayOf: (at: Date) => string): Promise<Map<string, OutputFacts>> {
+async function outputFactsOf(store: LedgerStore, organizationId: string, owed: readonly Pick<ReceivableRecord, 'id' | 'currency' | 'origin' | 'originId' | 'creditedMinor' | 'vatMinor'>[], dayOf: (at: Date) => string): Promise<Map<string, OutputFacts>> {
   const receivables = [...new Map(owed.map((r) => [r.id, r])).values()];
   const out = new Map<string, OutputFacts>();
   if (receivables.length === 0) return out;
@@ -130,9 +143,11 @@ async function outputFactsOf(store: LedgerStore, organizationId: string, owed: r
   const unowned = await creditedInvoicesOf(store, organizationId, rows.filter((d) => d.docType === 'TAX_INVOICE' && d.receivableId === null).map((d) => d.id));
   const usesOf = new Map<string, PaidMoney[]>();
   for (const m of [...money.values()].flat()) usesOf.set(m.paymentId, [...(usesOf.get(m.paymentId) ?? []), m]);
+  const shekels = shekelsBehind(rows);
   const creditsOf = new Map<string, OwedCredit[]>();
   for (const c of await store.receivables.creditsOn(organizationId, receivables.filter((r) => r.creditedMinor > 0n).map((r) => r.id))) {
-    creditsOf.set(c.receivableId, [...(creditsOf.get(c.receivableId) ?? []), { id: c.id, on: c.effectiveDate, minor: c.amountMinor, vatMinor: c.vatMinor }]);
+    const note = shekels.credits.get(c.id);
+    creditsOf.set(c.receivableId, [...(creditsOf.get(c.receivableId) ?? []), { id: c.id, on: c.effectiveDate, minor: c.amountMinor, vatMinor: c.vatMinor, ...(note ? { shekels: note } : {}) }]);
   }
   const base: IncomeBackingFacts = {
     documents: rows.map((d) => ({ ...d, cancelled: requestFacts.get(d.id)?.status === 'CANCELLED' })),
@@ -160,7 +175,8 @@ async function outputFactsOf(store: LedgerStore, organizationId: string, owed: r
         const restInvoice = d.docType === 'RECEIPT' ? rows.find((i) => i.docType === 'TAX_INVOICE' && i.receivableId === r.id && i.originalId === d.id) : undefined;
         // MUT-2841: on an Owed recorded without VAT such money counts through its own tax document alone.
         const counts = !own ? null : (r.vatMinor ?? 0n) > 0n ? new Map(paymentIds.flatMap((id) => [...countsThroughOwed(usesOf.get(id) ?? [], own.issuedAt)])) : new Map<PaidMoney, bigint>();
-        return [{ docType: d.docType, documentDate: restInvoice && restInvoice.documentDate > row.documentDate ? restInvoice.documentDate : row.documentDate, issuedAt: row.issuedAt, ...(counts ? { counts } : {}), paymentIds, billsOwed, ...(credited ? { credited: { invoiceId: d.id, ...credited } } : {}) }];
+        const frozen = shekels.documents.get(restInvoice?.id ?? own?.id ?? row.id) ?? shekels.documents.get(row.id);
+        return [{ ...(frozen ? { shekels: frozen } : {}), docType: d.docType, documentDate: restInvoice && restInvoice.documentDate > row.documentDate ? restInvoice.documentDate : row.documentDate, issuedAt: row.issuedAt, ...(counts ? { counts } : {}), paymentIds, billsOwed, ...(credited ? { credited: { invoiceId: d.id, ...credited } } : {}) }];
       }),
       money: money.get(r.id) ?? [],
       credits: creditsOf.get(r.id) ?? [],

@@ -1,3 +1,7 @@
+## 2027-01-02 - MUT-2871: an Israeli business's VAT summary counts foreign-currency invoices in the shekels on them
+
+Basel, 2027-01-02. The output side of the VAT summary, its rows and the books band take each foreign-currency document's frozen shekels (`shekelsOf`, from `legalAmountsOf`); no rate is read again. A document counted whole is exactly its own figures (`shekelsCounted`). `linkedDocuments` now returns the money and base columns, so there are no extra reads. Bills, expenses and an Owed with no document stay in their own currency. Other countries and shekel documents are unchanged. No migration, no API change.
+
 ## 2027-01-02 - A held plan upgrade stops the same month's charge under the smaller plan (MUT-2878)
 - Why: second read of 45a710bf0. The two-payer guard matched the line's name, so a held upgrade (written on the bigger plan) did not stop the daily run asking the card for the same month on the smaller one: paid twice.
 - Changed: for a plan, the guard matches the app and the month, and an add-on the held plan includes. Three tests: those two, and that on a shared document only who pays waits behind another payer’s held payment.
