@@ -50,7 +50,7 @@ export class EngineBusy extends Error {
 
 /** A business whose days up to today have not passed: nothing is changed or charged for it until they have. */
 export class DaysBehind extends EngineBusy {}
-/** A document whose payment, or refusal, could not be written down: its card isn't asked. */
+/** A document whose payment, or refusal, could not be written down, or some of which a held payment already asked for: its card isn't asked. */
 export class DocumentStuck extends EngineBusy {}
 /** What may go on while a document is stuck because of another business on it. Not who pays: that waits for the document (BAR-354). */
 const BESIDE_STUCK = new Set<string>(['putLine', 'endLine', 'endPlanned', 'givePlan', 'changeGift', 'markTrialUsed', 'putDiscount', 'dropDiscount', 'putSetupFee', 'dropSetupFee', 'setSoldTo', 'documentIssued', 'handover', 'askPayer', 'deny', 'withdraw']);
@@ -354,12 +354,12 @@ export class BillingEngine {
       await tx.note({ ...note, orgIds: p.orgIds, action: 'billing.payment_retried', paymentId: id }, this.now());
     });
   }
-  /** MUT-2748: the operator saw in Stripe that nothing is kept for this held payment. It ends as a refused card does. */
+  /** MUT-2748: the operator saw in Stripe that nothing is kept for this held payment. It ends as a refused card does, and a month's bill is asked for again from tomorrow. */
   async closeHeld(id: string, note: Pick<OperatorNote, 'reason' | 'facts'>, owed?: Owed): Promise<void> {
     const seen = await this.o.store.payment(id);
     if (!seen) throw new NotHeld();
     await this.change(seen.orgIds, this.now(), (l) => {
-      if (seen.documentId !== null && l.state.invoices[seen.documentId]?.paymentId === id) l.collected(seen.documentId, false);
+      if (seen.documentId !== null && l.state.invoices[seen.documentId]?.paymentId === id) l.closed(seen.documentId);
     }, seen.documentId !== null ? { documentIds: [seen.documentId] } : {}, async (tx) => {
       const p = await this.heldOne(tx, id);
       if (owed && (await tx.waiting({ orgIds: [], accountIds: [p.accountId] })).length) throw new EngineBusy();
@@ -457,6 +457,10 @@ export class BillingEngine {
       const doc = state.invoices[id];
       if (!doc || doc.paymentId !== undefined || (doc.status !== 'due' && doc.status !== 'open')) return null;
       const rows = Object.values(state.charges).filter((c) => c.invoiceId === id);
+      // MUT-2878: a new payer's card is already asked for some of it, or was and the operator has to look. Nobody pays for it twice.
+      const elsewhere = (await tx.waiting({ orgIds: [...new Set(rows.map((c) => c.orgId))], accountIds: [] })).filter((p) => p.lines.some((l) => rows.some((c) => c.orgId === l.orgId && c.line === l.line && c.month === l.month)));
+      if (elsewhere.some((p) => p.status === 'held')) throw new DocumentStuck();
+      if (elsewhere.length) return { others: elsewhere };
       // Either answer of the card must be one that can be written down: tried on a copy before any money is taken.
       for (const paid of [true, false]) {
         try { this.ledger(structuredClone(before), facts, now).collected(id, paid); }

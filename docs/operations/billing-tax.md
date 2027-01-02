@@ -94,12 +94,15 @@ DATABASE_URL=… STRIPE_SECRET_KEY=… npm run billing:held -- --live     # with
   first, then retry. When the price has changed since, refund it in Stripe, then close it.
 - **Close**, when Stripe has none of it: no invoice, a void one, or one refunded in full by hand, to the card and not as a credit. A draft is deleted, and an open
   one voided, in Stripe first. The business can buy again. A closed **monthly bill** stays unpaid and the server asks the card
-  for it again from the next day, also after a refund.
+  for it again from the next day, also after a refund. Before the business has paid for one whole calendar month, that is once:
+  closed on 5 April and refused on the 6th, its paid apps are read-only from the 7th until it pays (BAR-348).
 - An invoice made out to another name or country is refused. Give the business a right one first, then retry with
   `--other-name`; or refund it and close.
 - A bill too small to charge: Stripe took nothing and keeps it owed on the customer's balance. Retry it. If it is held again,
   take the bill's total off the balance in Stripe, with the payment's id in the note, then close it. Only while it is still on the
   balance: below zero, the next bill is held.
+- A held payment also stops any other bill with the same month of the same business on it, a firm's shared bill too: nobody is asked twice.
+  Settle it before that bill's read-only date.
 - Closing a monthly bill also needs `MALAFAT_PAYS`, `STARTER_PLAN`, `PILOT_END` and `PAID_BUSINESS_CAPS`, as the server has them.
 - Use `--apply` only once every server runs the version that has this command: an older one doesn't make its checks.
 - Retried after the 4th of a later month, what was bought is on, and the months that began while it was held are not charged.
