@@ -77,8 +77,8 @@ export interface OwnLine {
 }
 /** `n` of a pack, charged ahead to `to`. */
 interface Tranche { n: number; to: Day }
-/** `as`: the smaller plan whose price these days were paid at, and its first day, which its price goes by, when it isn't the line's own (MUT-2886). */
-interface Paid { from: Day; to: Day; monthly?: true; as?: { line: string; since: Day } }
+/** `as`: the smaller plan whose price these days were paid at, its first day and the day they were charged from, which its price goes by, when it isn't the line's own (MUT-2886). */
+interface Paid { from: Day; to: Day; monthly?: true; as?: { line: string; since: Day; on: Day } }
 /** `first`: no whole month was paid for yet. Nothing is tried again by itself then, and a card that is refused again turns everything off at once. */
 interface Unpaid { since: Day; readOnlyFrom: Day; first?: true }
 /** The first `n` of what is charged ahead, keeping what is paid furthest. */
@@ -1625,14 +1625,14 @@ export class Ledger {
     const whole = { ...to, interval: from.interval }, as = this.due(org, whole, today), byMonth = !paid && as !== whole;
     const fresh = this.coverage(org, as, today), full = byMonth ? this.price(org, as, account.currency, today) : price;
     const left = paid ? this.leftOf(from, paid, today) : fresh.share;
-    const credit = paid ? Math.round(this.price(org, { ...from, ...paid.as }, account.currency, paid.from) * left) : 0;
+    const credit = paid ? Math.round(this.price(org, { ...from, ...(paid.as ? { line: paid.as.line, since: paid.as.since } : {}) }, account.currency, paid.as?.on ?? paid.from) * left) : 0;
     this.charge(orgId, { line: to, month: monthOf(today), amountMinor: Math.max(0, Math.round(full * left) - credit), currency: account.currency, covers: { from: today, to: paid?.to ?? fresh.period.to } }, today);
     to.paid = { from: today, to: paid?.to ?? fresh.period.to, ...(paid?.monthly || byMonth ? { monthly: true as const } : {}) };
     // MUT-2886: a later month was charged under the smaller plan while this was held. It isn't charged again, and is worth what was paid for it.
     const later = from.paid && from.paid.from > today ? from.paid : undefined;
     // A year of the smaller plan isn't a year of the bigger one: it stays held, and is refunded.
     if (later && monthOf(later.from) !== monthOf(later.to)) throw new Error('a year was charged under the plan before');
-    if (later) to.paid = { ...later, from: today, as: later.as ?? { line: from.line, since: from.since } };
+    if (later) to.paid = { ...later, from: today, as: later.as ?? { line: from.line, since: from.since, on: later.from } };
     if (this.openCharges(orgId).length) throw new EngineError('PAYMENT_FAILED');
   }
   /** The part of an interval's price that the days from `day` on stand for. */

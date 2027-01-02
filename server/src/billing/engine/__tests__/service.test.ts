@@ -346,7 +346,10 @@ describe('when the money and the answer come apart', () => {
     const net = Math.round((firm * 22) / 31) - Math.round((24000 * 22) / 31);
     expect(since(t)).toEqual([STARTER, net + Math.round(net * 0.18)]);
   });
-  it('that credit is at the price the smaller plan was sold at, not one that came later (MUT-2886)', async () => {
+  it.each([
+    ['in its first year', '2027-02-02', ['2027-01-04'], ['2027-02-04', '2027-03-04', '2027-03-10'], '2027-03', 3920, '2027-04-04'],
+    ['its first year over since', '2027-12-02', ['2027-11-04'], ['2027-12-04', '2028-01-04', '2028-01-10'], '2028-01', 4900, '2028-02-04'],
+  ] as const)('that credit is what the smaller plan was charged at, %s (MUT-2886)', async (_, on, before, after, month, charged, next) => {
     const h = harness('2026-12-28');
     h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a', 'makhzan'] }]));
     const { uid } = await h.adapter.seedPerson(), orgId = await h.adapter.seedOrg(uid);
@@ -357,24 +360,24 @@ describe('when the money and the answer come apart', () => {
     const at = async (d: string, t = '12') => { h.setNow(new Date(`${d}T${t}:00:00Z`)); await h.engine.job(); };
     const memory = h.store as MemoryEngineStore;
     expect((await take('makhzan.basic')).status).toBeLessThan(300);
-    await at('2027-01-04');
-    await at('2027-02-02', '05');
+    for (const d of before) await at(d);
+    await at(on, '05');
     h.collector.failBefore = new BillHeld('total');
     expect((await take('makhzan.plus')).status).toBe(503);
     h.collector.failBefore = null;
     const [held] = await h.store.heldPayments();
-    for (const d of ['2027-02-04', '2027-03-04', '2027-03-10']) await at(d);
-    const march = memory.charges.find((c) => c.line === 'makhzan.basic' && c.month === '2027-03')!;
+    for (const d of after) await at(d);
+    const small = memory.charges.find((c) => c.line === 'makhzan.basic' && c.month === month)!;
     h.collector.results.set(held!.id, { paid: true, stripeInvoiceId: 'in_seen' });
     await h.engine.retryHeld(held!.id, { stripeInvoiceId: 'in_seen' }, { reason: 'test', facts: {} });
     await h.engine.job();
     expect(await h.store.heldPayments()).toEqual([]);
     expect((await take('makhzan.pro')).status).toBeLessThan(300);
     const pro = memory.charges.find((c) => c.line === 'makhzan.pro')!;
-    await at('2027-04-04');
-    const full = memory.charges.find((c) => c.line === 'makhzan.pro' && c.month === '2027-04')!;
-    expect(march.amountMinor).toBe(3920);
-    expect(pro.amountMinor).toBe(Math.round((full.amountMinor * 22) / 31) - Math.round((march.amountMinor * 22) / 31));
+    await at(next);
+    const full = memory.charges.find((c) => c.line === 'makhzan.pro' && c.month === next.slice(0, 7))!;
+    expect(small.amountMinor).toBe(charged);
+    expect(pro.amountMinor).toBe(Math.round((full.amountMinor * 22) / 31) - Math.round((small.amountMinor * 22) / 31));
   });
   it('extra users of the month already charged under the smaller plan: it stays held, and nothing changes (MUT-2886)', async () => {
     const t = await heldMonthly('2027-04-02');
