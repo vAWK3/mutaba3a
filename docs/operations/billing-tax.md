@@ -137,9 +137,7 @@ Each step needs Basel's command.
   - A subscription with automatic tax on: it must end with our rate or Stripe's tax, never both and never neither.
 - In the Stripe sandbox, with the country on, Stripe's own checkout page and its invoice were both seen to show the price,
   the VAT on its own line, and the total. Seen for Israel on 2026-12-30.
-- Checks 5 and 9 pass in the sandbox. Their two faults are fixed in the code (MUT-2750, ADR-844) and tried only on a fake
-  Stripe: a subscription with our rate couldn't upgrade or switch to yearly, and an address change didn't reach a scheduled
-  downgrade.
+- Checks 5 and 9 pass in the sandbox. Seen on 2027-01-02, after their two faults were fixed (MUT-2750, ADR-844).
 
 1. Barmajiyat Ltd is registered for the tax, and its number is on the invoices Stripe issues. No setting of ours holds
    that number; check it in Stripe.
@@ -199,8 +197,8 @@ A changed percent is a new Stripe rate: change the layer, run `billing:plans`, r
 
 ## Checks in the Stripe sandbox
 
-**Run on 2026-12-30: 1 to 4 and 6 to 8 pass, 5 fails in part, 9 and 10 are findings.** The results are under the table. 5 and 9
-are fixed since and not run again.
+**Run on 2026-12-30: 1 to 4 and 6 to 8 pass, 5 fails in part, 9 and 10 are findings.** 5 and 9 were then
+fixed. **Run again on 2027-01-02: 5, 9 and 10 pass.** Both sets of results are under the table.
 
 Tests use a fake Stripe, so only these show what Stripe itself does. Use a local server on the sandbox key with
 `BILLING_TAX_JURISDICTIONS` empty unless a line says otherwise. Write down the invoice id and its subtotal, tax and total.
@@ -213,7 +211,7 @@ Prepare: `npm --prefix server run billing:plans -- --apply` with the sandbox key
 | 2 | The same with the launch coupon, yearly | Discount line, no tax line, total = price less the discount |
 | 3 | A subscription with automatic tax on: the yearly switch | It goes through, the charge is the previewed amount, automatic tax is off after it |
 | 4 | The same, an upgrade to a bigger plan | As 3 |
-| 5 | An upgrade that changes the rate, the metadata and removes the discount in one call, with `pending_if_incomplete`, on a card that pays and on one that needs 3-D Secure | Stripe accepts the call. Unpaid: the old plan, rate and discount stay. Paid: all three are changed |
+| 5 | A subscription with our rate: an upgrade that changes the metadata and removes the discount in one call, with `pending_if_incomplete` and no tax rate sent, on a card that pays, one that is refused and one that needs 3-D Secure. The same for the yearly switch | Stripe accepts the call. Unpaid: the old plan, rate and discount stay. Paid: the plan is changed and the rate kept; an upgrade also changes the metadata and drops the discount |
 | 6 | `billing:tax-remove` on a plain subscription with our rate, then renew | The next invoice has no tax; no proration and no invoice at the time of the change |
 | 7 | The same on a past-due one | The open invoice keeps its VAT, the next one has none |
 | 8 | The same on one with a scheduled downgrade | Both parts lose the rate; dates, prices, discount and metadata are unchanged |
@@ -255,12 +253,11 @@ How they were run:
 
 **5, the cause, fixed since (MUT-2750, ADR-844).** Stripe doesn't take `tax_rates` together with `pending_if_incomplete`, and
 `switchToYearly` and `changePlan` (`server/src/billing/stripe/plan-gateway.ts`) sent the subscription's own rate again. Now they
-send none, and Stripe keeps the item's own: the accepted call of check 10. Nobody without a rate was affected. **Run 5 again**
-with a subscription that carries the rate, on a card that is refused and one that needs 3-D Secure: that was seen only without a rate.
+send none, and Stripe keeps the item's own: the accepted call of check 10. Nobody without a rate was affected.
 
 **9, the cause, fixed since (MUT-2750, ADR-844).** `retax` changed the subscription, not its schedule. Now it changes the schedule,
 in every part left, as `billing:tax-remove` does (check 8). When a part can't be sent back whole, nothing changes and the address
-change answers `STRIPE_RETAX_FAILED`: change it in Stripe, then resend the event. **Run 9 again** through an address change.
+change answers `STRIPE_RETAX_FAILED`: change it in Stripe, then resend the event.
 
 **With Israel on** (local server only), the price, `VAT (18%)` on its own line and the total are on Stripe's page and its
 invoice page:
@@ -269,3 +266,31 @@ invoice page:
 |---|---|---|---|---|---|
 | Monthly | 39.00 | | 7.02 | 46.02 | `in_1UsGrUC8SzNwSezn6UG6ZQZb` |
 | Yearly, launch coupon | 429.00 | -214.50 | 38.61 | 253.11 | `in_1UsGriC8SzNwSeznZI3658i7` |
+
+### Run again, 2027-01-02
+
+Checks 5, 9 and 10 in test mode, on the code with MUT-2750 (ebc29855a), `BILLING_TAX_JURISDICTIONS` empty. All pass. Every
+invoice's total was the previewed amount where there was a preview (5 and 10). The test customers are deleted.
+
+| # | Result | Invoice | Subtotal | Tax | Total |
+|---|---|---|---|---|---|
+| 5, upgrade, card pays | Pass. Plan, metadata and discount change, the rate stays | `in_1UtOOrC8SzNwSezn1j2VitU2` | 58.29 | 10.49 | 68.78 |
+| 5, upgrade, card refused | Pass. Old plan, metadata, rate and discount stay; the invoice is open | `in_1UtOP5C8SzNwSeznWn5BqXwO` | 58.29 | 10.49 | 68.78 |
+| 5, upgrade, 3-D Secure | Pass. Unpaid: all stays. Then paid: as the card that pays | `in_1UtOPHC8SzNwSeznzO1x8glz` | 58.29 | 10.49 | 68.78 |
+| 5, yearly, card pays | Pass. Yearly, the rate stays | `in_1UtOPUC8SzNwSeznClWmMmTT` | 195.20 | 35.14 | 230.34 |
+| 5, yearly, card refused | Pass. Stays monthly with its rate; the invoice is open | `in_1UtOPiC8SzNwSeznGEt4AjAM` | 195.20 | 35.14 | 230.34 |
+| 5, yearly, 3-D Secure | Pass. Unpaid: stays monthly. Then paid: yearly, the rate stays | `in_1UtOPuC8SzNwSezn2XB4H1V1` | 195.20 | 35.14 | 230.34 |
+| 9, address moved from Israel to the UK | Pass. Both parts lost the rate, nothing else changed, no invoice at the change. After the change date: | `in_1UtOQGC8SzNwSeznufKVFRKh` | 89.00 | 0 | 89.00 |
+| 10, rate still on it | Pass. VAT on both parts | `in_1UtOQaC8SzNwSeznY2kc0Ga0` | 368.80 | 66.38 | 435.18 |
+| 10, rate taken off first | As on 2026-12-30: the unused days are credited with their VAT (-₪343.20 and -₪61.78). Basel decided to leave it so, see below | `in_1UtOQnC8SzNwSeznkW7FjeC4` | 368.80 | -61.78 | 307.02 |
+
+Limits of this run:
+
+- The server's Stripe code was called directly: no web server, no portal page and no webhook delivery. For 9, Stripe's own
+  `customer.updated` event was read from Stripe and handed to the server's handler, with the memory store.
+- The 3-D Secure invoices were completed by paying with a good test card. Nobody went through the bank's approval page.
+- For the last row the rate was taken off with the server's re-tax call, not `billing:tax-remove`.
+
+**VAT on unused days: decided by Basel, 2027-01-02** ("leave it as Stripe does it"). When a plan paid with VAT is changed after
+its rate was taken off, the unused days are credited with the VAT paid on them: 307.02 to pay in the last row. This is his own
+decision, not the accountant's answer. No new work.
