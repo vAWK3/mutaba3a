@@ -45,3 +45,31 @@
   .hp-xdoc-row .hp-doc-narrow-date { display: block; grid-area: date; color: var(--muted); font-size: var(--text-label); }
   .hp-xdoc-date, .hp-xdoc-due, .hp-xdoc-vat { display: none; }
 }
+
+/* MUT-2595: the list with Category and Client needs more room, and gives the two up first when it has none. */
+.hp-xdoc-list--columns .hp-xdoc-head,
+.hp-xdoc-list--columns .hp-xdoc-row {
+  grid-template-columns: minmax(6.5rem, 1.2fr) minmax(6.5rem, 1.4fr) minmax(4.5rem, 1fr) minmax(4.5rem, 1fr) 5.5rem 5.5rem 6.5rem 6rem 7.5rem;
+  gap: var(--space-2);
+}
+.hp-xdoc-list--columns.hp-xdoc-list--no-vat .hp-xdoc-head,
+.hp-xdoc-list--columns.hp-xdoc-list--no-vat .hp-xdoc-row { grid-template-columns: minmax(6.5rem, 1.2fr) minmax(6.5rem, 1.4fr) minmax(4.5rem, 1fr) minmax(4.5rem, 1fr) 5.5rem 5.5rem 6.5rem 7.5rem; }
+.hp-xdoc-category, .hp-xdoc-client { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@container (max-width: 66rem) {
+  .hp-xdoc-list--columns .hp-xdoc-category,
+  .hp-xdoc-list--columns .hp-xdoc-client { display: none; }
+  .hp-xdoc-list--columns .hp-xdoc-head,
+  .hp-xdoc-list--columns .hp-xdoc-row { grid-template-columns: minmax(6.5rem, 1.2fr) minmax(7rem, 1.6fr) 6.5rem 6.5rem 7rem 8rem 9rem; }
+  .hp-xdoc-list--columns.hp-xdoc-list--no-vat .hp-xdoc-head,
+  .hp-xdoc-list--columns.hp-xdoc-list--no-vat .hp-xdoc-row { grid-template-columns: minmax(6.5rem, 1.2fr) minmax(7rem, 1.6fr) 6.5rem 6.5rem 7rem 9rem; }
+}
+@container (max-width: 57rem) {
+  .hp-xdoc-list--columns .hp-xdoc-row,
+  .hp-xdoc-list--columns.hp-xdoc-list--no-vat .hp-xdoc-row { grid-template-columns: 1fr auto; }
+}
+.hp-xdoc-item.row-flash { animation: saved-flash-fade 1.5s ease-out forwards; box-shadow: inset 3px 0 0 var(--accent); }
+[dir="rtl"] .hp-xdoc-item.row-flash { box-shadow: inset -3px 0 0 var(--accent); }
+@media (prefers-reduced-motion: reduce) {
+  .hp-xdoc-item.row-flash { animation: none; background-color: var(--accent-subtle); }
+}
