@@ -87,7 +87,11 @@ info:
       Fewer, or ending it (`DELETE`), applies from the first of next month, whatever is charged ahead, with nothing given back;
       asked for again before then, what is charged ahead isn't charged twice. Its limits in the entitlements are added to the
       plan's, times the quantity. A pack ends with its plan, and is charged
-      until that day like any other, unless its owner took it off (0.24.0, BAR-375).
+      until that day like any other, unless its owner took it off (0.24.0, BAR-375). It is the same beside a person's own plan
+      (0.26.0, BAR-417): once that plan was ended, its last day is the pack's. One that is gone with no day known before (stopped,
+      paused, or its payment failed for good) leaves the pack on for what is charged, and nothing more is charged. A payment that
+      failed changes nothing while the plan is on. Renewed before the pack's last day, the pack goes on; after it, it stays ended.
+      One that waits for a later payer never starts when no plan carries it that day.
     - An account can be in `EUR` (0.13.0): it is charged the catalog's EUR rows, and a line with none is `409 NO_PRICE`. The
       door picks the currency; the engine only keeps to the account's. `shown` on a catalog price is never charged.
     - A per-unit price can have a monthly minimum (`minimumMinor` in the catalog, 0.10.0): a month with any unit above what the

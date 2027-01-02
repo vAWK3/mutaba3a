@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MALAFAT_OPTIONAL_SCOPES, SCOPES } from '../auth/scopes.js';
 import { partnerMayHold, partnerScopeSet } from '../platform/partner-apps.js';
 import { profileIdVault } from '../pii/sealed-id.js';
-import { connectDelegated, delegatedHarness, lawyer, malafatFirm, type DelegatedHarness, type MalafatFirm } from './helpers/delegated.js';
+import { connectDelegated, delegatedHarness, lawyer, MALAFAT_CB, malafatFirm, type DelegatedHarness, type MalafatFirm } from './helpers/delegated.js';
 import { partnerPerson, partnerPersonVerifier } from './helpers/partner-person.js';
 import { registerStepUpKey, stepUpFor, type StepUpKey } from './helpers/malafat-issuing.js';
 import { accountantHarness, businessOf, person, shared } from './helpers/accountants.js';
@@ -165,6 +165,39 @@ describe('PATCH …/business-identity (business:write, the owner’s delegated t
     const res = await patch(t, firm, bearer(conn.access_token), { legalName: 'Nope' });
     expect(res.status).toBe(403);
     expect((await errorOf(res)).details).toMatchObject({ reason: 'NOT_OWNER' });
+  });
+
+  /** MUT-2857, MUT-2913: every owner changes the registered details, and an owner in Mthool is one. */
+  async function mthoolToken(t: DelegatedHarness, p: Person, firm: MalafatFirm) {
+    const res = await t.app.request('/admin/v1/oauth/confidential-clients', json({ name: 'Mthool', provider: 'MTHOOL', redirectUris: [MALAFAT_CB], jwksUri: 'https://mthool.example/jwks.json' }, ADMIN));
+    const clientId = (await read(res)).clientId as string;
+    const connection = await t.store.integrations.findByProviderAndTenant('MTHOOL', `mt-${firm.tenant}`);
+    await t.store.integrations.setDelegation({ id: connection!.id, enabled: true, by: null, at: t.now(), audit: [] });
+    return connectDelegated({ ...t, clientId }, p, { ...firm, tenant: `mt-${firm.tenant}` }, { scope: 'read business:read business:write' });
+  }
+  const viaMthool = (t: DelegatedHarness, firm: MalafatFirm, token: string, version: number, body: Record<string, unknown>) =>
+    t.app.request(path(firm.organizationId, 'MTHOOL'), json(body, { ...bearer(token), 'if-match': String(version) }, 'PATCH'));
+
+  it('a co-owner’s call from Mthool changes the registered details', async () => {
+    const t = await h();
+    const { firm } = await firmWithPartner(t);
+    const coOwner = await lawyer(t, firm);
+    const conn = await mthoolToken(t, coOwner, firm);
+    const version = (await read(await readIdentity(t, firm.organizationId))).version as number;
+    const res = await viaMthool(t, firm, conn.access_token, version, { businessType: 'COMPANY', legalName: 'Sader Law Ltd', companyNumber: COMPANY_NO });
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect(await t.store.taxIdentities.get(firm.organizationId)).toMatchObject({ legalName: 'Sader Law Ltd', companyNumber: COMPANY_NO });
+  });
+
+  it('a Mthool call by somebody below owner is refused NOT_OWNER', async () => {
+    const t = await h();
+    const { firm } = await firmWithPartner(t);
+    const associate = await lawyer(t, firm, 'ASSOCIATE');
+    const conn = await mthoolToken(t, associate, firm);
+    const res = await viaMthool(t, firm, conn.access_token, 0, { legalName: 'Nope' });
+    expect(res.status).toBe(403);
+    expect((await errorOf(res)).details).toMatchObject({ reason: 'NOT_OWNER' });
+    expect(await t.store.taxIdentities.get(firm.organizationId)).toBeNull();
   });
 
   it('a stale version is 409 before anything is written; a missing If-Match is 422', async () => {

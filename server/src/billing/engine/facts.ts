@@ -33,11 +33,18 @@ export function personFacts(o: { store: FactsStore; catalog: Catalog; idsAfter: 
 
   const paidOnce = (facts: Pick<BillingFactsRecord, 'subscriptions'>, userId: string) => facts.subscriptions.some((s) => s.userId === userId && !NEVER_PAID_STATUSES.has(s.status));
 
+  const planOf = ({ state, tier }: Entitlement) => ((state === 'ACTIVE' || state === 'GRACE') && tier !== null && tier !== 'STARTER' ? PLAN[tier] : null);
+  /** The subscription an answer comes from. */
+  const subOf = (organization: Organization, e: Entitlement, facts: BillingFactsRecord) =>
+    e.source === 'STRIPE' && planOf(e) !== null ? facts.subscriptions.find((s) => s.tier === e.tier && s.currentPeriodEnd.getTime() === e.until?.getTime() && (s.userId === profileOwnerOf(organization) || s.organizationId === organization.id)) : undefined;
+  /** BAR-417: only a plan that was ended has a last day. One whose payment failed, or that will pause, goes on until it is gone. */
+  const endOf = (e: Entitlement, sub: BillingFactsRecord['subscriptions'][number] | undefined) => (sub?.cancelAtPeriodEnd && e.until ? { endsOn: dayOf(new Date(e.until.getTime() - 1)) } : {});
+
   const factOf = (organization: Organization, entitlement: Entitlement, facts: BillingFactsRecord, rows: readonly ProfileEntitlementRecord[], uids: ReadonlyMap<string, string>, now: Date): PersonFacts => {
     const owner = profileOwnerOf(organization);
-    const { source, state, tier } = entitlement;
-    const on = (state === 'ACTIVE' || state === 'GRACE') && tier !== null && tier !== 'STARTER' ? PLAN[tier] : null;
-    const sub = source === 'STRIPE' && on !== null ? facts.subscriptions.find((s) => s.tier === tier && s.currentPeriodEnd.getTime() === entitlement.until?.getTime() && (s.userId === owner || s.organizationId === organization.id)) : undefined;
+    const { source, state } = entitlement;
+    const on = planOf(entitlement);
+    const sub = subOf(organization, entitlement, facts);
     // MUT-2858: also while its own gift is on, when it will wait once that ends: its plan is sold to start the day after the gift.
     const onItsOwn = waitsForItsBill(entitlement) || entitlement.waitsAfterGift === true || (!!organization.billedSeparatelyAt && facts.linesLeftOut?.has(organization.id) === true);
     const live = rows.filter((r) => r.revokedAt === null && r.startsAt <= now && (r.endsAt === null || r.endsAt > now));
@@ -49,6 +56,7 @@ export function personFacts(o: { store: FactsStore; catalog: Catalog; idsAfter: 
         interval: intervalOfLookupKey(sub?.priceLookupKey ?? null) ?? 'month', currency: sub?.priceLookupKey?.endsWith('_usd') ? 'USD' : 'ILS',
         ...(entitlement.until ? { paidThrough: dayOf(new Date(entitlement.until.getTime() - 1)) } : {}),
         renews: sub !== undefined && !sub.cancelAtPeriodEnd && sub.pausedFrom === null && state === 'ACTIVE',
+        ...endOf(entitlement, sub),
       }] : [],
       granted: [
         ...(on !== null && (source === 'PILOT_GRACE' || source === 'TRIAL') ? grantsOf(on).map((g) => ({ key: g.key, ...(g.limits ? { limits: g.limits } : {}) })) : []),
@@ -96,7 +104,15 @@ export function personFacts(o: { store: FactsStore; catalog: Catalog; idsAfter: 
       const malafat = new Set(integrations.filter((i) => i.status === 'CONNECTED').map((i) => i.organizationId));
       const { entitlements, facts } = await entitlementsWithFactsFor({ billing, planLimits: store.planLimits }, organizations.map((organization) => ({ organization, malafatConnected: malafat.has(organization.id) })), now);
       const uids = await uidsOf(organizations, facts, now);
-      const found = new Map(organizations.map((x, i) => [x.id, factOf(x, entitlements.get(x.id)!, facts, rows[i]!, uids, now)]));
+      // BAR-417: a grant or Malafat hides a plan the owner still pays for. Asked again without them, only for who has a subscription.
+      const hidden = organizations.filter((x) => entitlements.get(x.id)!.source !== 'STRIPE' && facts.subscriptions.some((s) => s.userId === profileOwnerOf(x) || s.organizationId === x.id));
+      const without: LedgerStore['billing'] = Object.create(store.billing, { factsFor: { value: async (): Promise<BillingFactsRecord> => ({ ...facts, grants: [] }) } });
+      const paid = hidden.length ? (await entitlementsWithFactsFor({ billing: without, planLimits: store.planLimits }, hidden.map((organization) => ({ organization, malafatConnected: false })), now)).entitlements : new Map<string, Entitlement>();
+      const behindOf = (x: Organization): Pick<PersonFacts, 'behind'> => {
+        const e = paid.get(x.id), plan = e?.source === 'STRIPE' ? planOf(e) : null;
+        return e && plan ? { behind: [{ app: 'mtb3a', plan, ...endOf(e, subOf(x, e, facts)) }] } : {};
+      };
+      const found = new Map(organizations.map((x, i) => [x.id, { ...factOf(x, entitlements.get(x.id)!, facts, rows[i]!, uids, now), ...behindOf(x) }]));
       // An organization that MTB3A doesn't know has no person plan here, and can still buy.
       return new Map(orgIds.map((id) => [id, found.get(id) ?? NOTHING]));
     },

@@ -231,10 +231,10 @@ async function save(db: Db, before: State, after: State, now: Date): Promise<voi
   if (people.gone.length) await db.suitePerson.deleteMany({ where: { uid: { in: people.gone } } });
   for (const [uid, email] of [...people.made, ...people.changed]) await db.suitePerson.upsert({ where: { uid }, create: { uid, email }, update: { email } });
 
-  const bare = (orgs: State['orgs']) => Object.fromEntries(Object.entries(orgs).map(([id, o]) => [id, { ...o, covered: [], granted: [] }]));
+  const bare = (orgs: State['orgs']) => Object.fromEntries(Object.entries(orgs).map(([id, o]) => [id, { ...o, covered: [], granted: [], behind: undefined }]));
   const orgs = changes(bare(before.orgs), bare(after.orgs));
   for (const [orgId, o] of [...orgs.made, ...orgs.changed]) {
-    const { covered: _c, granted: _g, day, version, ...state } = o;
+    const { covered: _c, granted: _g, behind: _b, day, version, ...state } = o;
     const row = { day, version, state: json(state), accountIds: uniq(o.links.map((l) => l.accountId)), counted: [...o.lines, ...o.counted].some((l) => l.kind === 'per_unit') };
     await db.suiteOrg.upsert({ where: { orgId }, create: { orgId, ...row }, update: row });
   }

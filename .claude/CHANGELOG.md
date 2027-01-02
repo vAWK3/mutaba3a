@@ -3,6 +3,13 @@
 - Changed: `GET /v1/me` adds `profiles[].malafatUrl` for a Partner while connected, read from the name Malafat gave the connection (`server/src/malafat/office-url.ts`). Only a malafat.app address can come out. Additive. API 1.719.0.
 - Files: server/src/{malafat/office-url.ts,routes/me.ts,schemas.ts}; test malafat-office-url (written, not run: Basel, 2 January).
 
+## 2027-01-02 - A pack beside a person's own plan ends with that plan (BAR-417)
+- Why: the pack went on, and was charged every month, after its owner's plan was gone.
+- `ledger.ts`: `endBesidePerson` gives it that plan's last day once the plan was ended (`endsOn` in `facts.ts`), or what is already charged when the plan is gone with no day known before. Worked out again every day and when something is bought, so a plan renewed in time, or one of the business's own, carries it on. `personOn` keeps the last day the person's plan was seen.
+- A payment that failed changes nothing while MTB3A keeps the plan on.
+- `facts.ts` also tells a plan the owner pays for that a grant or Malafat hides (`behind`), so a dated grant doesn't end the pack. A pack waiting for a later payer never starts when no plan carries it that day.
+- Files: ledger.ts, facts.ts, the vendored contract; tests facts, harness, the shared contract. Tests written, not run (Basel, 2 January).
+
 ## 2027-01-02 - A month that was read-only all through isn't charged by count, also when the bill is paid before the count comes (MUT-2906, BAR-372)
 - Why: the count looked at what is unpaid now. Paid on 2 April, March was charged in full on 4 April though it was read-only all month.
 - `ledger.ts`: when something is on again, each month it was off all through is written on the organization (`closed`), and `setQuantity` reads it. This also holds for a second read-only stretch of a business whose days can't pass. A month that was open for some of its days is charged as before.
