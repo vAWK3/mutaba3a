@@ -146,6 +146,35 @@ describe('when the money and the answer come apart', () => {
       expect(addOn().map((c) => [c.month, c.status])).toEqual([['2027-04', 'paid']]);
     });
   }
+  it('a held upgrade retried leaves an add-on charge the card is already asked for, and its bill adds up (MUT-2885)', async () => {
+    const { h, orgId } = await paying();
+    h.options.facts.of = async (ids) => new Map(ids.map((id) => [id, { covered: [], granted: [], trialled: ['mtb3a', 'malafat'] }]));
+    const uid = Object.values((await h.store.read()).accounts)[0]!.ownerUid;
+    const take = (line: string) => h.call('PUT', `/engine/v1/orgs/${orgId}/lines/${line}`, { uid, body: {} });
+    const memory = h.store as MemoryEngineStore;
+    const hold = async (fn: () => Promise<unknown>) => { h.collector.failBefore = new BillHeld('total'); await fn(); h.collector.failBefore = null; };
+    const retry = async (id: string) => {
+      h.collector.results.set(id, { paid: true, stripeInvoiceId: `in_${id}` });
+      await h.engine.retryHeld(id, { stripeInvoiceId: `in_${id}` }, { reason: 'test', facts: {} });
+      await h.engine.job();
+    };
+    expect((await take('malafat.starter')).status).toBeLessThan(300);
+    expect((await take('malafat.custom_domain')).status).toBeLessThan(300);
+    h.setNow(new Date('2027-03-20T05:00:00Z')); await h.engine.job();
+    await hold(() => take('malafat.professional'));
+    const [upgrade] = await h.store.heldPayments();
+    // April is past what the monthly upgrade pays for, so its bill is asked, and is held too.
+    await hold(async () => { h.setNow(new Date('2027-04-04T12:00:00Z')); await h.engine.job().catch(() => undefined); });
+    const april = (await h.store.heldPayments()).find((p) => p.id !== upgrade!.id)!;
+    expect(april.lines.map((l) => l.line)).toContain('malafat.custom_domain');
+    await retry(upgrade!.id);
+    // The job takes up a payment once it has been left a while.
+    h.setNow(new Date('2027-04-04T13:00:00Z'));
+    await retry(april.id);
+    expect(await h.store.heldPayments()).toEqual([]);
+    const bill = memory.amend((s) => s.invoices[april.documentId!]!);
+    expect([bill.status, bill.totalMinor]).toEqual(['paid', april.totalMinor]);
+  });
   it('a refused card is an answer, and buys nothing', async () => {
     const { h, buy, accountId, orgId } = await paying();
     h.collector.declining.add(`cus_${accountId}`);

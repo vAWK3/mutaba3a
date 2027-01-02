@@ -1301,7 +1301,7 @@ export class Ledger {
   private dropUnasked(lines: OwnLine[], l: OwnLine, today: Day): void {
     for (const [key, c] of Object.entries(this.s.charges)) {
       const doc = c.invoiceId === null ? undefined : this.s.invoices[c.invoiceId];
-      if (c.status !== 'due' || doc === undefined || doc.issuedOn <= today || c.line !== l.line || lines !== this.s.orgs[c.orgId]?.lines) continue;
+      if (c.status !== 'due' || doc === undefined || doc.paymentId !== undefined || doc.issuedOn <= today || c.line !== l.line || lines !== this.s.orgs[c.orgId]?.lines) continue;
       delete this.s.charges[key];
       delete this.s.orgs[c.orgId]!.whole?.[key];
       delete l.paid;
